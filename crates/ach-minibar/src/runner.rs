@@ -1,0 +1,622 @@
+use crate::*;
+use ach_core::*;
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpawnConfig {
+    pub side: u8,
+    pub definition: String,
+    pub position: Point2,
+    #[serde(default = "one")]
+    pub health_fraction: f32,
+}
+fn one() -> f32 {
+    1.0
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SensorConfig {
+    pub sight: f32,
+    pub radar: f32,
+    pub error: f32,
+}
+impl Default for SensorConfig {
+    fn default() -> Self {
+        Self {
+            sight: 450.0,
+            radar: 0.0,
+            error: 32.0,
+        }
+    }
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct EpisodeConfig {
+    pub schema_version: u32,
+    pub name: String,
+    pub seed: u64,
+    pub max_ticks: u64,
+    pub map_size: Point2,
+    pub starting_resources: ResourceAmount,
+    pub block_factory_exit: bool,
+    pub catalog_path: Option<PathBuf>,
+    pub map_path: Option<PathBuf>,
+    pub spawns: Vec<SpawnConfig>,
+    pub bots: [BotConfig; 2],
+    pub sensors: [SensorConfig; 2],
+}
+impl Default for EpisodeConfig {
+    fn default() -> Self {
+        let a = BotConfig::default();
+        let b = BotConfig {
+            region: Region {
+                center: Point2::new(650.0, 200.0),
+                radius: 230.0,
+            },
+            rally: Point2::new(800.0, 200.0),
+            product: "fixture-foe".into(),
+            ..BotConfig::default()
+        };
+        Self {
+            schema_version: 1,
+            name: "synthetic-hold".into(),
+            seed: 7,
+            max_ticks: 300,
+            map_size: Point2::new(1024.0, 512.0),
+            starting_resources: ResourceAmount::new(1000.0, 1000.0),
+            block_factory_exit: false,
+            catalog_path: None,
+            map_path: None,
+            spawns: vec![
+                SpawnConfig {
+                    side: 0,
+                    definition: "fixture-ranger".into(),
+                    position: Point2::new(200.0, 200.0),
+                    health_fraction: 1.0,
+                },
+                SpawnConfig {
+                    side: 0,
+                    definition: "fixture-ranger".into(),
+                    position: Point2::new(200.0, 240.0),
+                    health_fraction: 1.0,
+                },
+                SpawnConfig {
+                    side: 1,
+                    definition: "fixture-foe".into(),
+                    position: Point2::new(650.0, 200.0),
+                    health_fraction: 1.0,
+                },
+                SpawnConfig {
+                    side: 1,
+                    definition: "fixture-foe".into(),
+                    position: Point2::new(650.0, 240.0),
+                    health_fraction: 1.0,
+                },
+            ],
+            bots: [a, b],
+            sensors: [SensorConfig::default(), SensorConfig::default()],
+        }
+    }
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SideOutcome {
+    pub side: u8,
+    pub mission: MissionKind,
+    pub success: bool,
+    pub actor_completed: bool,
+    pub actor_status: MissionStatus,
+    pub actor_reason: Option<TerminalReason>,
+    pub surviving_units: usize,
+    pub losses: usize,
+    pub delivered: bool,
+    pub delivered_on_time: bool,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EpisodeSummary {
+    pub schema_version: u32,
+    pub name: String,
+    pub seed: u64,
+    pub ticks: u64,
+    pub terminated: bool,
+    pub truncated: bool,
+    pub outcomes: Vec<SideOutcome>,
+    pub issued_actions: usize,
+    pub proposed: usize,
+    pub suppressed: usize,
+    pub rejected: usize,
+    pub completion_disagreements: usize,
+    pub tiers: std::collections::BTreeMap<Tier, usize>,
+}
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct ProfileTimes {
+    pub formation_selection_ns: u128,
+    pub formation_execution_ns: u128,
+    pub formation_selections: u64,
+    pub formation_executions: u64,
+    pub observation_ns: u128,
+    pub controller_ns: u128,
+    pub world_ns: u128,
+}
+pub struct EpisodeResult {
+    pub summary: EpisodeSummary,
+    pub decisions: Vec<DecisionRecord>,
+    pub state_hashes: Vec<(u64, u64)>,
+    pub actions: Vec<minibar::QueuedAction>,
+    pub jobs: Vec<Option<ach_core::brains::quartermaster::SupplyJob>>,
+    pub profile: ProfileTimes,
+}
+/// Replays actual engine orders from the initial scenario, without any bot.
+pub fn replay_actions(
+    config: &EpisodeConfig,
+    actions: &[minibar::QueuedAction],
+    ticks: u64,
+) -> Result<Vec<(u64, u64)>, AdapterError> {
+    if ticks > config.max_ticks {
+        return Err(err("replay exceeds scenario tick limit"));
+    }
+    let mut world = build_world(config)?;
+    let mut ordered = actions.to_vec();
+    ordered.sort_by_key(|a| (a.apply_at_tick, a.side, a.sequence));
+    let mut index = 0;
+    let mut hashes = vec![];
+    while world.tick < ticks {
+        world.observation(0).map_err(err)?;
+        world.observation(1).map_err(err)?;
+        while index < ordered.len() && ordered[index].apply_at_tick <= world.tick {
+            world.enqueue_action(ordered[index].clone());
+            index += 1;
+        }
+        world.step();
+        hashes.push((world.tick, world.state_hash()));
+    }
+    Ok(hashes)
+}
+use minibar::placement::BuildFacing;
+use minibar::{
+    ObservationPolicy, StrategyCadence, StrategyController, Vec2, World, WorldCatalog, WorldConfig,
+};
+use std::{collections::BTreeMap, sync::Arc, time::Instant};
+impl EpisodeConfig {
+    pub fn validate(&self) -> Result<(), AdapterError> {
+        if self.schema_version != 1 {
+            return Err(err("unsupported scenario schema_version"));
+        }
+        if self.name.is_empty()
+            || !self
+                .name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+            || !self.starting_resources.valid()
+            || self.max_ticks == 0
+            || self.max_ticks > 1_000_000
+            || !self.map_size.finite()
+            || self.map_size.x < 64.0
+            || self.map_size.z < 64.0
+            || self.spawns.is_empty()
+            || self.spawns.len() > 10_000
+        {
+            return Err(err("invalid scenario size, name or tick limit"));
+        }
+        for b in &self.bots {
+            HierarchyBot::new(b.clone())?;
+            if b.region.center.clamp(self.map_size) != b.region.center {
+                return Err(err("mission center outside map"));
+            }
+            if b.rally.clamp(self.map_size) != b.rally {
+                return Err(err("mission rally outside map"));
+            }
+            if (self.map_path.is_some() || self.catalog_path.is_some())
+                && [
+                    Point2::new(0.0, 0.0),
+                    Point2::new(self.map_size.x, 0.0),
+                    Point2::new(0.0, self.map_size.z),
+                    self.map_size,
+                ]
+                .iter()
+                .any(|p| !b.region.contains(*p))
+            {
+                return Err(err(
+                    "external maps and catalogs require authority covering the whole map; restricted terrain routes and custom mover leashes are not yet supported",
+                ));
+            }
+        }
+        for sensor in &self.sensors {
+            if [sensor.sight, sensor.radar, sensor.error]
+                .iter()
+                .any(|v| !v.is_finite() || *v < 0.0)
+            {
+                return Err(err("invalid sensor range/error"));
+            }
+        }
+        for spawn in &self.spawns {
+            if spawn.side > 1
+                || spawn.position.clamp(self.map_size) != spawn.position
+                || !spawn.position.finite()
+                || !spawn.health_fraction.is_finite()
+                || spawn.health_fraction <= 0.0
+                || spawn.health_fraction > 1.0
+            {
+                return Err(err("invalid spawn position, side or health fraction"));
+            }
+        }
+        if (0..2).any(|side| !self.spawns.iter().any(|s| s.side == side)) {
+            return Err(err("scenario requires both sides"));
+        }
+        Ok(())
+    }
+}
+pub fn build_world(c: &EpisodeConfig) -> Result<World, AdapterError> {
+    c.validate()?;
+    let map = if let Some(path) = &c.map_path {
+        let json = std::fs::read_to_string(path).map_err(err)?;
+        let (source, _) =
+            minibar::MapSource::from_json(&json, minibar::map::HelloMapOptions::default())
+                .map_err(err)?;
+        Arc::new(minibar::CompiledMap::compile(source).map_err(err)?)
+    } else {
+        fixtures::flat_map(c.map_size.x, c.map_size.z)
+    };
+    if map.width != c.map_size.x || map.depth != c.map_size.z {
+        return Err(err("map_size must match the loaded map"));
+    }
+    let defs = if let Some(path) = &c.catalog_path {
+        minibar::catalog::load_catalog(path)
+            .map_err(err)?
+            .units
+            .into_values()
+            .collect()
+    } else {
+        let mut ranger = fixtures::synthetic_unit("fixture-ranger", 100.0);
+        let mut foe = fixtures::synthetic_unit("fixture-foe", 80.0);
+        let mut factory = fixtures::synthetic_factory();
+        for (d, sensor) in [(&mut ranger, &c.sensors[0]), (&mut foe, &c.sensors[1])] {
+            d.strategic.sight_distance = Some(sensor.sight);
+            d.strategic.radar_radius = Some(sensor.radar);
+        }
+        factory.strategic.sight_distance = Some(c.sensors[0].sight);
+        factory.strategic.radar_radius = Some(c.sensors[0].radar);
+        vec![ranger, foe, factory]
+    };
+    let catalog = Arc::new(WorldCatalog::new(defs).map_err(err)?);
+    for spawn in &c.spawns {
+        if catalog.id(&spawn.definition).is_none() {
+            return Err(err(format!(
+                "unknown spawn definition {}",
+                spawn.definition
+            )));
+        }
+    }
+    let config = WorldConfig {
+        starting_resources: minibar::economy::Resources::new(
+            c.starting_resources.metal,
+            c.starting_resources.energy,
+        ),
+        observation_policy: ObservationPolicy::Filtered {
+            line_of_sight_range: 0.0,
+            radar_range: 0.0,
+            radar_position_resolution: c.sensors[0].error.max(c.sensors[1].error),
+            remember_last_seen: true,
+        },
+        ..Default::default()
+    };
+    let mut w = World::new(map, catalog, config).map_err(err)?;
+    for spawn in &c.spawns {
+        let def = w.catalog.id(&spawn.definition).expect("validated");
+        let id = w
+            .spawn_active(
+                spawn.side,
+                def,
+                Vec2::new(spawn.position.x, spawn.position.z),
+                if spawn.side == 0 {
+                    BuildFacing::East
+                } else {
+                    BuildFacing::West
+                },
+            )
+            .map_err(err)?;
+        let u = w.entities.get_mut(id).expect("spawned");
+        u.health *= spawn.health_fraction as f64;
+    }
+    if c.block_factory_exit {
+        let factories: Vec<_> = w
+            .entities
+            .iter()
+            .filter(|(_, u)| u.role == minibar::EntityRole::Factory)
+            .map(|(id, _)| id)
+            .collect();
+        for factory in factories {
+            w.set_factory_exit_blocked(factory, true).map_err(err)?;
+        }
+    }
+    w.enable_combat(c.seed, "BOT", 16.0).map_err(err)?;
+    Ok(w)
+}
+pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
+    let mut w = build_world(c)?;
+    let mut controllers = vec![];
+    for side in 0..2 {
+        controllers.push(StrategyController::new(
+            side,
+            StrategyCadence::EVERY_TICK,
+            MiniBarStrategy::new(HierarchyBot::new(c.bots[side as usize].clone())?),
+        ));
+    }
+    let mut losses = crate::evaluation::LossLedger::default();
+    let mut decisions = vec![];
+    let mut state_hashes = vec![];
+    let mut actions = vec![];
+    let mut times = ProfileTimes::default();
+    let mut rejected = 0;
+    let mut violations = [0usize; 2];
+    let mut revisions = [0u32; 2];
+    let limit = c.max_ticks.min(c.bots[0].deadline.0);
+    let mut early_terminal = false;
+    while w.tick < limit {
+        for (side, controller) in controllers.iter_mut().enumerate() {
+            let t = Instant::now();
+            let o = w.observation(side as u8).map_err(err)?;
+            let snapshot = observation::from_observation(&w, &o)?;
+            times.observation_ns += t.elapsed().as_nanos();
+            controller.strategy_mut().supply_snapshot(snapshot);
+            let t = Instant::now();
+            let commands = controller.poll(&o);
+            times.controller_ns += t.elapsed().as_nanos();
+            if let Some(e) = controller.strategy_mut().error.take() {
+                return Err(e);
+            }
+            if let Some(step) = controller.strategy_mut().last.take() {
+                decisions.push(step.decision);
+            }
+            actions.extend(commands.clone());
+            w.enqueue_actions(commands);
+        }
+        let t = Instant::now();
+        losses.before_step(&w);
+        w.step();
+        losses.after_step(&w);
+        times.world_ns += t.elapsed().as_nanos();
+        rejected += w
+            .action_decisions
+            .iter()
+            .filter(|d| d.result.is_err())
+            .count();
+        for (side, controller) in controllers.iter_mut().enumerate() {
+            let host = controller.strategy_mut();
+            let commands = host.pending.feedback(&w, side as u8);
+            let production = production_feedback(
+                &w,
+                side as u8,
+                host.bot.quartermaster.job.as_ref(),
+                &mut host.production_project,
+            );
+            host.supply_feedback(AdapterFeedback {
+                commands,
+                production,
+            });
+            if let Some(o) = host.bot.mission() {
+                if revisions[side] != o.revision {
+                    violations[side] = 0;
+                    revisions[side] = o.revision;
+                }
+                if let SuccessCondition::OccupyUntil { region, .. } = o.success
+                    && !crate::evaluation::controls_region(&w, side as u8, region)
+                {
+                    violations[side] += 1;
+                }
+            }
+        }
+        state_hashes.push((w.tick, w.state_hash()));
+        if w.entities.iter().all(|(_, u)| u.owner != 0)
+            || w.entities.iter().all(|(_, u)| u.owner != 1)
+        {
+            early_terminal = true;
+            break;
+        }
+        if controllers[0].strategy().bot.mission().is_some_and(|o| {
+            o.kind == MissionKind::Withdraw && crate::evaluation::reached_rally(&w, 0, o.rally)
+        }) {
+            early_terminal = true;
+            break;
+        }
+    }
+    // The last step can reach a deadline or deliver an acknowledgment between
+    // controller cadences. Observe that state through the same legal boundary.
+    for (side, controller) in controllers.iter_mut().enumerate() {
+        decisions.push(controller.strategy_mut().finish(&w, side as u8)?);
+    }
+    let terminated = early_terminal || w.tick >= c.bots[0].deadline.0;
+    let truncated = !terminated && w.tick >= c.max_ticks;
+    let mut outcomes = vec![];
+    let mut jobs = vec![];
+    for (side, controller) in controllers.iter().enumerate() {
+        let bot = &controller.strategy().bot;
+        let profile = bot.formation_profile();
+        times.formation_selection_ns += profile.0;
+        times.formation_execution_ns += profile.1;
+        times.formation_selections += profile.2;
+        times.formation_executions += profile.3;
+        let order = bot.mission().ok_or_else(|| err("no mission was issued"))?;
+        let own = crate::evaluation::combat_count(&w, side as u8);
+        let success =
+            crate::evaluation::objective_met(&w, side as u8, order, &losses, violations[side]);
+        let actor_status = bot.status();
+        let actor_reason = bot.status_reason();
+        let actor_completed = actor_status == MissionStatus::Completed;
+        let job = bot.quartermaster.job.clone();
+        let delivered = job
+            .as_ref()
+            .is_some_and(|j| j.stage == ach_core::brains::quartermaster::JobStage::Delivered);
+        outcomes.push(SideOutcome {
+            side: side as u8,
+            mission: order.kind,
+            success,
+            actor_completed,
+            actor_status,
+            actor_reason,
+            surviving_units: own,
+            losses: losses.count(side as u8),
+            delivered,
+            delivered_on_time: delivered && job.as_ref().is_some_and(|j| !j.late),
+        });
+        jobs.push(job);
+    }
+    let mut tiers = BTreeMap::new();
+    for d in &decisions {
+        for e in &d.events {
+            *tiers.entry(e.tier).or_insert(0) += 1;
+        }
+    }
+    let summary = EpisodeSummary {
+        schema_version: 1,
+        name: c.name.clone(),
+        seed: c.seed,
+        ticks: w.tick,
+        terminated,
+        truncated,
+        outcomes: outcomes.clone(),
+        issued_actions: actions.len(),
+        proposed: decisions.iter().map(|d| d.proposed).sum(),
+        suppressed: decisions.iter().map(|d| d.suppressed).sum(),
+        rejected,
+        completion_disagreements: outcomes
+            .iter()
+            .filter(|o| o.success != o.actor_completed)
+            .count(),
+        tiers,
+    };
+    Ok(EpisodeResult {
+        summary,
+        decisions,
+        state_hashes,
+        actions,
+        jobs,
+        profile: times,
+    })
+}
+fn production_feedback(
+    w: &World,
+    side: u8,
+    job: Option<&ach_core::brains::quartermaster::SupplyJob>,
+    tracked: &mut Option<(JobId, minibar::construction::ProjectId)>,
+) -> Vec<ProductionEvent> {
+    use minibar::{WorldEvent, construction::FactoryState};
+    let Some(j) = job else {
+        *tracked = None;
+        return vec![];
+    };
+    let factory = minibar::EntityId::from_raw(j.factory.0);
+    if tracked.is_some_and(|(id, _)| id != j.id) {
+        *tracked = None;
+    }
+    if let Some(
+        FactoryState::Constructing { project_id, .. }
+        | FactoryState::Releasing { project_id, .. }
+        | FactoryState::ExitBlocked { project_id, .. },
+    ) = w.factory_state(factory)
+    {
+        *tracked = Some((j.id, *project_id));
+    } else if tracked.is_none() {
+        // This host dispatches one production job per side. A newly placed own
+        // product identifies that job even if combat removed its factory in
+        // the same step. Never inspect hostile construction or match by cost.
+        let candidates: Vec<_> = w
+            .events
+            .iter()
+            .filter_map(|event| {
+                if let WorldEvent::ProjectPlaced { project_id, entity } = event
+                    && let Some(unit) = w.entities.get(*entity)
+                    && unit.owner == side
+                    && w.catalog
+                        .get(unit.definition)
+                        .is_some_and(|d| d.name == j.request.product)
+                {
+                    Some(*project_id)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        if candidates.len() == 1 {
+            *tracked = Some((j.id, candidates[0]));
+        }
+    }
+    let mut events = vec![];
+    if let Some((_, project_id)) = tracked
+        && let Some(p) = w.construction.get(*project_id)
+    {
+        events.push(ProductionEvent::Progress {
+            job: j.id,
+            progress: p.progress,
+            spent: j.cost.scale(p.progress),
+        });
+    }
+    if w.entities.get(factory).is_none_or(|e| e.owner != side) {
+        events.push(ProductionEvent::Blocked {
+            job: j.id,
+            blocker: Blocker::MissingPrerequisite,
+        });
+        return events;
+    }
+    for e in &w.events {
+        match e {
+            WorldEvent::FactoryReleased { factory: f, entity } if *f == factory => {
+                events.push(ProductionEvent::Released {
+                    job: j.id,
+                    unit: UnitId(entity.to_raw()),
+                })
+            }
+            WorldEvent::FactoryExitBlocked { factory: f, .. } if *f == factory => {
+                events.push(ProductionEvent::Blocked {
+                    job: j.id,
+                    blocker: Blocker::ExitBlocked,
+                })
+            }
+            _ => {}
+        }
+    }
+    events
+}
+
+#[cfg(test)]
+mod feedback_tests {
+    use super::*;
+
+    #[test]
+    fn factory_loss_still_reports_its_final_project_expenditure() {
+        let mut config = EpisodeConfig::default();
+        config.bots[0].request_reinforcement = true;
+        config.spawns.push(SpawnConfig {
+            side: 0,
+            definition: "fixture-factory".into(),
+            position: Point2::new(100.0, 350.0),
+            health_fraction: 1.0,
+        });
+        let run = run_episode(&config).unwrap();
+        let job = run.jobs[0].as_ref().unwrap();
+        let mut world = build_world(&config).unwrap();
+        let factory = minibar::EntityId::from_raw(job.factory.0);
+        let product = world.catalog.id("fixture-ranger").unwrap();
+        world.queue_factory(factory, product).unwrap();
+        world.step();
+        world.step();
+        world.step();
+        let project = match world.factory_state(factory).unwrap() {
+            minibar::construction::FactoryState::Constructing { project_id, .. } => *project_id,
+            state => panic!("{state:?}"),
+        };
+        // Construction advances before combat can destroy the factory. The
+        // product's own project remains available after that factory disappears.
+        let before = world.construction.get(project).unwrap().progress;
+        let mut tracked = Some((job.id, project));
+        world.step();
+        assert!(world.construction.get(project).unwrap().progress > before);
+        world.destroy_entity(factory);
+        let actual = ResourceAmount::new(
+            world.teams[0].economy.metal.stats.spent,
+            world.teams[0].economy.energy.stats.spent,
+        );
+        let feedback = production_feedback(&world, 0, Some(job), &mut tracked);
+        assert!(feedback.iter().any(|e|matches!(e,ProductionEvent::Progress{spent,..} if (spent.metal-actual.metal).abs()<1e-6 && (spent.energy-actual.energy).abs()<1e-6)),"{feedback:?}; actual {actual:?}");
+    }
+}

@@ -1,0 +1,10 @@
+[package]
+name = "ach-minibar"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ach-core = { path = "../ach-core" }
+minibar = { package = "visigoth-simulator", path = "../../../minibar" }
+serde.workspace = true
+serde_json.workspace = true

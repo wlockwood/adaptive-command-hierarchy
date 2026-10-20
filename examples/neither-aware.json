@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "name": "neither-aware",
+  "seed": 7,
+  "max_ticks": 300,
+  "bots": [
+    {
+      "mission": "hold",
+      "region": {
+        "center": {
+          "x": 250.0,
+          "z": 200.0
+        },
+        "radius": 230.0
+      },
+      "rally": {
+        "x": 100.0,
+        "z": 200.0
+      },
+      "deadline": 240,
+      "expires": 300
+    },
+    {
+      "mission": "defend",
+      "region": {
+        "center": {
+          "x": 650.0,
+          "z": 200.0
+        },
+        "radius": 230.0
+      },
+      "rally": {
+        "x": 800.0,
+        "z": 200.0
+      },
+      "deadline": 240,
+      "expires": 300,
+      "product": "fixture-foe"
+    }
+  ],
+  "sensors": [
+    {
+      "sight": 0,
+      "radar": 0
+    },
+    {
+      "sight": 0,
+      "radar": 0
+    }
+  ]
+}

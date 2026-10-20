@@ -1,0 +1,101 @@
+use crate::*;
+use ach_core::*;
+pub fn actor_snapshot(world: &minibar::World, side: u8) -> Result<ActorSnapshot, AdapterError> {
+    let observation = world.observation(side).map_err(err)?;
+    from_observation(world, &observation)
+}
+pub fn from_observation(
+    world: &minibar::World,
+    o: &minibar::StrategyObservation,
+) -> Result<ActorSnapshot, AdapterError> {
+    use minibar::{ObservationVisibility as V, StrategyEntityKind};
+    let mut s = ActorSnapshot::empty(
+        o.side,
+        Tick(o.tick),
+        Point2::new(o.map_size.x, o.map_size.z),
+    );
+    s.resources = ResourceAmount::new(o.metal.stored, o.energy.stored);
+    let mut known = std::collections::BTreeSet::new();
+    for entity in &o.entities {
+        if entity.kind == StrategyEntityKind::Feature {
+            continue;
+        }
+        if entity.visibility == V::Own {
+            let own = world
+                .entities
+                .get(entity.id)
+                .filter(|e| e.owner == o.side)
+                .ok_or_else(|| err("owned observation does not match own state"))?;
+            let def = world
+                .catalog
+                .get(own.definition)
+                .ok_or_else(|| err("missing own definition"))?;
+            known.insert(def.name.clone());
+            for product in &def.strategic.build_options {
+                known.insert(product.clone());
+            }
+            s.units.push(OwnUnit {
+                id: UnitId(entity.id.to_raw()),
+                definition: def.name.clone(),
+                position: Point2::new(entity.position.x, entity.position.z),
+                health: own.health as f32,
+                max_health: def.health,
+                active: own.is_active(),
+                role: role(def),
+                range: def.weapons.iter().map(|w| w.range).fold(0.0, f32::max),
+                speed: def.movement.max_speed,
+            });
+        } else if entity.side < 2 && entity.side != o.side {
+            if let Some(name) = &entity.definition {
+                known.insert(name.clone());
+            }
+            s.contacts.push(Contact {
+                id: UnitId(entity.id.to_raw()),
+                position: Point2::new(entity.position.x, entity.position.z),
+                identity: entity.definition.clone(),
+                health_fraction: entity.health_fraction,
+                visibility: match entity.visibility {
+                    V::LineOfSight => Visibility::LineOfSight,
+                    V::Radar => Visibility::Radar,
+                    V::Sonar => Visibility::Sonar,
+                    V::Ghost => Visibility::Ghost,
+                    _ => Visibility::Remembered,
+                },
+                age_seconds: entity.age_seconds,
+                position_error: entity.position_error,
+            });
+        }
+    }
+    for name in known {
+        if let Some((_, d)) = world.catalog.get_by_name(&name) {
+            s.profiles.insert(name, profile(d));
+        }
+    }
+    s.units.sort_by_key(|u| u.id);
+    s.contacts.sort_by_key(|c| c.id);
+    s.validate()?;
+    Ok(s)
+}
+pub fn role(d: &minibar::UnitDef) -> UnitRole {
+    if d.strategic.is_factory {
+        UnitRole::Factory
+    } else if d.strategic.is_builder {
+        UnitRole::Builder
+    } else {
+        UnitRole::Combat
+    }
+}
+pub fn profile(d: &minibar::UnitDef) -> UnitProfile {
+    UnitProfile {
+        name: d.name.clone(),
+        health: d.health,
+        cost: ResourceAmount::new(d.metal_cost as f64, d.energy_cost as f64),
+        build_time: d.strategic.build_time as f64,
+        build_power: d.strategic.build_speed as f64,
+        speed: d.movement.max_speed,
+        range: d.weapons.iter().map(|w| w.range).fold(0.0, f32::max),
+        damage: d.weapons.iter().map(|w| w.damage).sum(),
+        role: role(d),
+        build_options: d.strategic.build_options.clone(),
+    }
+}

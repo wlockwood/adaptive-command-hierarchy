@@ -1,0 +1,167 @@
+use crate::*;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Visibility {
+    LineOfSight,
+    Radar,
+    Sonar,
+    Ghost,
+    Remembered,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Contact {
+    pub id: UnitId,
+    pub position: Point2,
+    pub identity: Option<String>,
+    pub health_fraction: Option<f32>,
+    pub visibility: Visibility,
+    pub age_seconds: f32,
+    pub position_error: f32,
+}
+impl Contact {
+    pub fn current(&self) -> bool {
+        matches!(
+            self.visibility,
+            Visibility::LineOfSight | Visibility::Radar | Visibility::Sonar
+        )
+    }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UnitRole {
+    Combat,
+    Factory,
+    Builder,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UnitProfile {
+    pub name: String,
+    pub health: f32,
+    pub cost: ResourceAmount,
+    pub build_time: f64,
+    pub build_power: f64,
+    pub speed: f32,
+    pub range: f32,
+    pub damage: f32,
+    pub role: UnitRole,
+    pub build_options: Vec<String>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct OwnUnit {
+    pub id: UnitId,
+    pub definition: String,
+    pub position: Point2,
+    pub health: f32,
+    pub max_health: f32,
+    pub active: bool,
+    pub role: UnitRole,
+    pub range: f32,
+    pub speed: f32,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ActorSnapshot {
+    pub schema_version: u32,
+    pub tick: Tick,
+    pub side: u8,
+    pub map_size: Point2,
+    pub resources: ResourceAmount,
+    pub units: Vec<OwnUnit>,
+    pub contacts: Vec<Contact>,
+    pub profiles: BTreeMap<String, UnitProfile>,
+}
+impl ActorSnapshot {
+    pub fn empty(side: u8, tick: Tick, map_size: Point2) -> Self {
+        Self {
+            schema_version: 1,
+            tick,
+            side,
+            map_size,
+            resources: ResourceAmount::default(),
+            units: vec![],
+            contacts: vec![],
+            profiles: BTreeMap::new(),
+        }
+    }
+    pub fn current_contacts(&self) -> impl Iterator<Item = &Contact> {
+        self.contacts.iter().filter(|c| c.current())
+    }
+    pub fn profile_for_contact(&self, c: &Contact) -> Option<&UnitProfile> {
+        self.profiles.get(c.identity.as_ref()?)
+    }
+    pub fn own(&self, id: UnitId) -> Option<&OwnUnit> {
+        self.units.iter().find(|u| u.id == id)
+    }
+    pub fn validate(&self) -> Result<(), CoreError> {
+        if self.schema_version != SCHEMA_VERSION {
+            return Err(CoreError::UnsupportedSchema);
+        }
+        let in_map = |p: Point2| {
+            p.finite()
+                && p.x >= 0.0
+                && p.z >= 0.0
+                && p.x <= self.map_size.x
+                && p.z <= self.map_size.z
+        };
+        if self.side > 1
+            || !self.map_size.finite()
+            || self.map_size.x <= 0.0
+            || self.map_size.z <= 0.0
+            || !self.resources.valid()
+        {
+            return Err(CoreError::InvalidInput);
+        }
+        let mut ids = std::collections::BTreeSet::new();
+        for u in &self.units {
+            if !ids.insert(u.id)
+                || !in_map(u.position)
+                || !u.health.is_finite()
+                || !u.max_health.is_finite()
+                || u.health < 0.0
+                || u.max_health <= 0.0
+                || u.health > u.max_health + 0.01
+                || !u.range.is_finite()
+                || u.range < 0.0
+                || !u.speed.is_finite()
+                || u.speed < 0.0
+            {
+                return Err(CoreError::InvalidInput);
+            }
+        }
+        for c in &self.contacts {
+            if !ids.insert(c.id)
+                || !c.position.finite()
+                || c.health_fraction
+                    .is_some_and(|h| !h.is_finite() || !(0.0..=1.0).contains(&h))
+                || !c.age_seconds.is_finite()
+                || c.age_seconds < 0.0
+                || !c.position_error.is_finite()
+                || c.position_error < 0.0
+            {
+                return Err(CoreError::InvalidInput);
+            }
+        }
+        for p in self.profiles.values() {
+            if !p.health.is_finite()
+                || p.health <= 0.0
+                || !p.cost.valid()
+                || !p.build_time.is_finite()
+                || p.build_time < 0.0
+                || !p.build_power.is_finite()
+                || p.build_power < 0.0
+                || !p.speed.is_finite()
+                || p.speed < 0.0
+                || !p.range.is_finite()
+                || p.range < 0.0
+                || !p.damage.is_finite()
+                || p.damage < 0.0
+            {
+                return Err(CoreError::InvalidInput);
+            }
+        }
+        Ok(())
+    }
+}

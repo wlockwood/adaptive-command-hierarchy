@@ -1,0 +1,10 @@
+[package]
+name = "ach-runner"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ach-core = { path = "../ach-core" }
+ach-minibar = { path = "../ach-minibar" }
+serde.workspace = true
+serde_json.workspace = true

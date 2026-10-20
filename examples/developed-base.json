@@ -1,0 +1,204 @@
+{
+  "schema_version": 1,
+  "name": "developed-base",
+  "seed": 7,
+  "max_ticks": 300,
+  "bots": [
+    {
+      "mission": "hold",
+      "region": {
+        "center": {
+          "x": 250.0,
+          "z": 200.0
+        },
+        "radius": 230.0
+      },
+      "rally": {
+        "x": 100.0,
+        "z": 200.0
+      },
+      "deadline": 240,
+      "expires": 300,
+      "request_reinforcement": true
+    },
+    {
+      "mission": "defend",
+      "region": {
+        "center": {
+          "x": 650.0,
+          "z": 200.0
+        },
+        "radius": 230.0
+      },
+      "rally": {
+        "x": 800.0,
+        "z": 200.0
+      },
+      "deadline": 240,
+      "expires": 300,
+      "product": "fixture-foe"
+    }
+  ],
+  "spawns": [
+    {
+      "side": 0,
+      "definition": "fixture-ranger",
+      "position": {
+        "x": 180,
+        "z": 120
+      }
+    },
+    {
+      "side": 0,
+      "definition": "fixture-ranger",
+      "position": {
+        "x": 210,
+        "z": 120
+      }
+    },
+    {
+      "side": 0,
+      "definition": "fixture-ranger",
+      "position": {
+        "x": 240,
+        "z": 120
+      }
+    },
+    {
+      "side": 0,
+      "definition": "fixture-ranger",
+      "position": {
+        "x": 180,
+        "z": 165
+      }
+    },
+    {
+      "side": 0,
+      "definition": "fixture-ranger",
+      "position": {
+        "x": 210,
+        "z": 165
+      }
+    },
+    {
+      "side": 0,
+      "definition": "fixture-ranger",
+      "position": {
+        "x": 240,
+        "z": 165
+      }
+    },
+    {
+      "side": 0,
+      "definition": "fixture-ranger",
+      "position": {
+        "x": 180,
+        "z": 210
+      }
+    },
+    {
+      "side": 0,
+      "definition": "fixture-ranger",
+      "position": {
+        "x": 210,
+        "z": 210
+      }
+    },
+    {
+      "side": 0,
+      "definition": "fixture-ranger",
+      "position": {
+        "x": 240,
+        "z": 210
+      }
+    },
+    {
+      "side": 1,
+      "definition": "fixture-foe",
+      "position": {
+        "x": 650,
+        "z": 120
+      }
+    },
+    {
+      "side": 1,
+      "definition": "fixture-foe",
+      "position": {
+        "x": 680,
+        "z": 120
+      }
+    },
+    {
+      "side": 1,
+      "definition": "fixture-foe",
+      "position": {
+        "x": 710,
+        "z": 120
+      }
+    },
+    {
+      "side": 1,
+      "definition": "fixture-foe",
+      "position": {
+        "x": 650,
+        "z": 165
+      }
+    },
+    {
+      "side": 1,
+      "definition": "fixture-foe",
+      "position": {
+        "x": 680,
+        "z": 165
+      }
+    },
+    {
+      "side": 1,
+      "definition": "fixture-foe",
+      "position": {
+        "x": 710,
+        "z": 165
+      }
+    },
+    {
+      "side": 1,
+      "definition": "fixture-foe",
+      "position": {
+        "x": 650,
+        "z": 210
+      }
+    },
+    {
+      "side": 1,
+      "definition": "fixture-foe",
+      "position": {
+        "x": 680,
+        "z": 210
+      }
+    },
+    {
+      "side": 1,
+      "definition": "fixture-foe",
+      "position": {
+        "x": 710,
+        "z": 210
+      }
+    },
+    {
+      "side": 0,
+      "definition": "fixture-factory",
+      "position": {
+        "x": 100,
+        "z": 350
+      }
+    },
+    {
+      "side": 1,
+      "definition": "fixture-factory",
+      "position": {
+        "x": 850,
+        "z": 350
+      }
+    }
+  ]
+}

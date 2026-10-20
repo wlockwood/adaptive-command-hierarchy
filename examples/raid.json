@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "name": "raid",
+  "seed": 7,
+  "max_ticks": 600,
+  "bots": [
+    {
+      "mission": "raid",
+      "region": {
+        "center": {
+          "x": 450,
+          "z": 230
+        },
+        "radius": 450
+      },
+      "rally": {
+        "x": 100.0,
+        "z": 200.0
+      },
+      "deadline": 480,
+      "expires": 600
+    },
+    {
+      "mission": "defend",
+      "region": {
+        "center": {
+          "x": 650.0,
+          "z": 200.0
+        },
+        "radius": 230.0
+      },
+      "rally": {
+        "x": 800.0,
+        "z": 200.0
+      },
+      "deadline": 480,
+      "expires": 600,
+      "product": "fixture-foe"
+    }
+  ]
+}

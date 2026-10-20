@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "name": "crossing",
+  "seed": 7,
+  "max_ticks": 300,
+  "bots": [
+    {
+      "mission": "raid",
+      "region": {
+        "center": {
+          "x": 450,
+          "z": 250
+        },
+        "radius": 450
+      },
+      "rally": {
+        "x": 100.0,
+        "z": 200.0
+      },
+      "deadline": 240,
+      "expires": 300
+    },
+    {
+      "mission": "raid",
+      "region": {
+        "center": {
+          "x": 550,
+          "z": 250
+        },
+        "radius": 450
+      },
+      "rally": {
+        "x": 800.0,
+        "z": 200.0
+      },
+      "deadline": 240,
+      "expires": 300,
+      "product": "fixture-foe"
+    }
+  ],
+  "spawns": [
+    {
+      "side": 0,
+      "definition": "fixture-ranger",
+      "position": {
+        "x": 200,
+        "z": 100
+      }
+    },
+    {
+      "side": 0,
+      "definition": "fixture-ranger",
+      "position": {
+        "x": 200,
+        "z": 132
+      }
+    },
+    {
+      "side": 1,
+      "definition": "fixture-foe",
+      "position": {
+        "x": 500,
+        "z": 380
+      }
+    },
+    {
+      "side": 1,
+      "definition": "fixture-foe",
+      "position": {
+        "x": 500,
+        "z": 412
+      }
+    }
+  ]
+}
