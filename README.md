@@ -97,6 +97,8 @@ Use the comparison's seed and learner side when reproducing a row. `heuristic`, 
 
 ## Train platoon plans
 
+Use the [BAR-backed role curriculum](examples/bar-platoon-curriculum/README.md) for new role training. It imports actual Pawn, Blitz, Rocketeer, Centurion and Shellshocker definitions through MiniBAR's unit DB and exporter. The commands below describe the earlier frozen synthetic experiment; its qualification does not transfer to the new catalog.
+
 Build and train from this directory in PowerShell:
 
 ```powershell

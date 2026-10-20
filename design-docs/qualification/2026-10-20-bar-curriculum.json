@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "status": "BAR-backed curriculum integration verified; training quality and model promotion remain open",
+  "rust_workspace_tests": 285,
+  "workspace_strict_clippy": "passed",
+  "workspace_fmt": "passed",
+  "native_fixture_contract": "21 cases, source sensor radii, zero rejected orders",
+  "role_stats_and_movement": "source HP/range/speed/cost, projectile/burst/reload; at least2 units advance100bytick150 and actual damage/casualties",
+  "deadline_supervisor_smoke": {
+    "workCounts": {
+      "completedEpisodesTotal": 1278,
+      "completedGenerationsTotal": 3,
+      "nativeTicksTotal": 2113380,
+      "runs": [
+        {
+          "completedEpisodes": 1278,
+          "run": "campaign-hidden16-seed1",
+          "nativeTicks": 2113380,
+          "bestDevelopmentScore": 347.95466666666675,
+          "completedGenerations": 3
+        }
+      ]
+    },
+    "bestRun": "campaign-hidden16-seed1",
+    "currentOperation": "initial",
+    "lastValidCheckpoint": {
+      "checkpointTimeUtc": "2026-10-20T11:09:01.3254114Z",
+      "run": "campaign-hidden16-seed1",
+      "completedGeneration": 3,
+      "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\bar-supervisor-deadline-smoke2\\runs\\campaign-hidden16-seed1\\checkpoint.json"
+    },
+    "lastStderrLog": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\bar-supervisor-deadline-smoke2\\logs\\campaign-hidden16-seed1_0001_20261020T110850212Z.stderr.log",
+    "childPid": null,
+    "supervisorPid": 71004,
+    "state": "deadline_reached",
+    "bestDevelopmentScore": 347.95466666666675,
+    "lastStdoutLog": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\bar-supervisor-deadline-smoke2\\logs\\campaign-hidden16-seed1_0001_20261020T110850212Z.stdout.log",
+    "lastExitCode": -1,
+    "startedAtUtc": "2026-10-20T11:08:50.1691915+00:00",
+    "schemaVersion": 1,
+    "updatedAtUtc": "2026-10-20T11:09:04.2435759+00:00",
+    "currentChunkGenerations": 64,
+    "deadline": "2026-10-20T04:09:04.0000000-07:00",
+    "currentRun": "campaign-hidden16-seed1"
+  },
+  "short_training_smoke": {
+    "best_development_score": 687.3100000000001,
+    "best_generation": 0,
+    "best_scripted_baseline": {
+      "policy": "direct",
+      "stats": {
+        "actions": 1035,
+        "episodes": 6,
+        "final_missions": {
+          "defend": 2,
+          "raid": 2,
+          "withdraw": 2
+        },
+        "invalid_episodes": 0,
+        "losses": 0,
+        "native_ticks": 10260,
+        "protected_target_health_sum": 2.0,
+        "protected_target_observations": 2,
+        "raid_target_damage_sum": 2.0,
+        "raid_target_observations": 2,
+        "raw_final_successes": 4,
+        "rejected_actions": 0,
+        "requested_missions": {
+          "defend": 2,
+          "raid": 2,
+          "withdraw": 2
+        },
+        "score": 687.3100000000001,
+        "successes": 4
+      }
+    },
+    "completed_episodes": 870,
+    "native_ticks": 1421954,
+    "reward_contract": {
+      "action_penalty_cap": 3,
+      "engine_rejection": "hard invalid",
+      "protected_asset_health_cap": 8,
+      "qualified_requested_goal": 1000,
+      "retained_named_raid_damage_cap": 20,
+      "schema": "ach-mission-effect-v2",
+      "survival_cap": 12
+    }
+  },
+  "source_catalog_sha256": "f6625b89b2366459ca68113a3d4a8be27c9ea5716d60aa04cb21ffd013ace0b6",
+  "notes": [
+    "Deadline smoke used an earlier scenario-map snapshot; its result validates process lifecycle only. Final role data and moving-force smoke are separate.",
+    "Existing synthetic 24/24 qualification does not apply to this new curriculum."
+  ],
+  "launch": {
+    "started_at": "2026-10-20T04:14:35-07:00",
+    "stop_at": "2026-10-20T07:00:00-07:00",
+    "supervisor_pid": 66700,
+    "status_file": "runs/bar-overnight-2026-10-20/status.json",
+    "frozen_bundle": "runs/bar-overnight-2026-10-20-bundle",
+    "trainer_sha256": "4d068f74c9198176f1430d109676829098f78a678bafa2e7e11cf0bb1eb56cfa",
+    "model_status": "unpromoted; future outcomes not asserted"
+  }
+}

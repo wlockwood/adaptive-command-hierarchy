@@ -20,3 +20,7 @@ Plan position: [functional platoon campaign](design-docs/ACH-Functional-Platoons
 - [ ] **Higher hierarchy learning and full BAR adapter:** follow the staged [training workflow](design-docs/AI-Training-Workflow-v2.md) after lower-level competence and mechanics qualification.
 
 Completed foundations: [first POC](design-docs/ACH-First-Milestone-Results.md), [offline inspector](design-docs/ACH-Replay-Inspector-Results.md), and [target protection/contested scenarios](design-docs/ACH-Contested-Objectives-Results.md). The first POC plan's old unchecked bullets are historical; completion evidence and declared limits govern delivered scope.
+
+- [x] **BAR-backed role data (ACH-601):** source-checked sample units, a separate native curriculum, real movement layers and reconnaissance, preserving synthetic qualification history.
+- [ ] **Overnight BAR role training:** run frozen hidden-8/16 policies with seeds 1/2 until 07:00 Pacific on 2026-10-20; select by development only, then evaluate comparative mission outcomes and role execution before promotion.
+- [ ] **Observed destruction evidence (ACH-603):** Claude design job covers visible kills and positively associated wrecks without revealing unseen deaths.
