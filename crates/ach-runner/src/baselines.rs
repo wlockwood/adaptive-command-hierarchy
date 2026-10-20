@@ -151,6 +151,28 @@ struct Paired {
     engine_actions_delta: i64,
 }
 
+fn paired_regressions(
+    candidate: &[(usize, bool, bool)],
+    reference: &[(usize, bool, bool)],
+) -> (Vec<usize>, Vec<usize>) {
+    let mut requested = Vec::new();
+    let mut final_goal = Vec::new();
+    for &(case_id, requested_success, final_success) in candidate {
+        let Some((_, reference_requested, reference_final)) =
+            reference.iter().find(|(id, _, _)| *id == case_id)
+        else {
+            continue;
+        };
+        if !requested_success && *reference_requested {
+            requested.push(case_id);
+        }
+        if !final_success && *reference_final {
+            final_goal.push(case_id);
+        }
+    }
+    (requested, final_goal)
+}
+
 // Seed metadata and timings are not behavioral measurements. Compare only the
 // outcomes, counts and formation reports actually exposed by this evaluator.
 fn same_reported_behavior(a: &Row, b: &Row) -> bool {
@@ -331,12 +353,36 @@ pub(crate) fn compare(
         .iter()
         .skip(1)
         .map(|&selector| {
+            let candidate_outcomes: Vec<_> = rows
+                .iter()
+                .filter(|row| row.selector == selector)
+                .map(|row| {
+                    (
+                        row.case_id,
+                        row.requested_mission_success,
+                        row.summary.outcomes[side].success,
+                    )
+                })
+                .collect();
+            let reference_outcomes: Vec<_> = rows
+                .iter()
+                .filter(|row| row.selector == "heuristic")
+                .map(|row| {
+                    (
+                        row.case_id,
+                        row.requested_mission_success,
+                        row.summary.outcomes[side].success,
+                    )
+                })
+                .collect();
+            let (requested_regressions, final_regressions) =
+                paired_regressions(&candidate_outcomes, &reference_outcomes);
             let mut pair = Paired {
                 selector: selector.into(),
                 requested_mission_gain_cases: vec![],
-                requested_mission_regression_cases: vec![],
+                requested_mission_regression_cases: requested_regressions,
                 final_mission_gain_cases: vec![],
-                final_mission_regression_cases: vec![],
+                final_mission_regression_cases: final_regressions,
                 mission_changed_cases: vec![],
                 learner_losses_delta: 0,
                 engine_actions_delta: 0,
@@ -349,16 +395,10 @@ pub(crate) fn compare(
                 if row.requested_mission_success && !heuristic.requested_mission_success {
                     pair.requested_mission_gain_cases.push(row.case_id);
                 }
-                if !row.requested_mission_success && heuristic.requested_mission_success {
-                    pair.requested_mission_regression_cases.push(row.case_id);
-                }
                 let final_success = row.summary.outcomes[side].success;
                 let reference_success = heuristic.summary.outcomes[side].success;
                 if final_success && !reference_success {
                     pair.final_mission_gain_cases.push(row.case_id);
-                }
-                if !final_success && reference_success {
-                    pair.final_mission_regression_cases.push(row.case_id);
                 }
                 if row.final_mission_changed || heuristic.final_mission_changed {
                     pair.mission_changed_cases.push(row.case_id);
@@ -432,7 +472,7 @@ pub(crate) fn compare(
         "hindsight_diagnostic":{"criterion":"requested and final mission success shown separately; not a deployable selector or an optimal-switching upper bound","cases":hindsight},
         "seed_sensitivity":seed_sensitivity,
         "timing":{"evaluation_seconds":elapsed,"episodes_per_second":total as f64/elapsed.max(f64::EPSILON),"native_ticks":rows.iter().map(|row|row.summary.ticks).sum::<u64>()},
-        "known_limits":["Synthetic development fixtures, not sealed tests or BAR validation","Legacy heuristic is the pairing reference; tactical is an unpromoted rule-based candidate, not learned or presumed superior","Fixed modes retain lifecycle, dwell and authority rules; mode request share is a label count, not causal control time","Reported executing mode is the existing accepted-mode report, not measured physical execution","Requested-mission success conservatively requires the final mission kind to remain the requested kind; final-mission pairings expose revised-goal regressions separately","Check seed_sensitivity: repeated seeds can produce identical metrics and must not be counted as independent evidence","Sequential native evaluations retain internal traces; parallel training is deferred"]
+        "known_limits":["Synthetic development fixtures, not sealed tests or BAR validation","Legacy heuristic is the pairing reference; tactical is an unpromoted rule-based candidate, not learned or presumed superior","Fixed modes retain lifecycle, dwell and authority rules; mode request share is a label count, not causal control time","Reported executing mode is the existing accepted-mode report, not measured physical execution","Requested-mission success conservatively requires the final mission kind to remain the requested kind; final-mission pairings expose revised-goal regressions separately","Check seed_sensitivity: repeated seeds can produce identical metrics and must not be counted as independent evidence","Sequential formation comparisons retain internal traces; ach-train separately uses compact parallel native episodes"]
     });
     if let Some(parent) = output.parent() {
         fs::create_dir_all(parent)?;
@@ -466,4 +506,32 @@ pub(crate) fn compare(
         output.join("baseline-report.json").display()
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::paired_regressions;
+
+    #[test]
+    fn paired_regressions_keep_requested_and_final_goal_failures_distinct() {
+        let candidate = [
+            (0, false, false), // candidate loses the replacement that reference completed
+            (1, false, false), // regressed on both the requested and final goals
+            (2, true, true),
+            (3, false, false), // no regression where the reference also failed
+            (4, false, true),  // completed a replacement but missed a requested-goal win
+        ];
+        let reference = [
+            (0, false, true),
+            (1, true, true),
+            (2, true, false),
+            (3, false, false),
+            (4, true, true),
+        ];
+
+        assert_eq!(
+            paired_regressions(&candidate, &reference),
+            (vec![1, 4], vec![0, 1])
+        );
+    }
 }

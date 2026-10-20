@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "name": "raid-open-road",
+  "seed": 7,
+  "max_ticks": 630,
+  "map_size": {
+    "x": 1024,
+    "z": 512
+  },
+  "starting_resources": {
+    "metal": 400,
+    "energy": 400
+  },
+  "catalog_path": "../inputs/catalog.json",
+  "spawns": [
+    {
+      "side": 0,
+      "definition": "line-infantry",
+      "position": {
+        "x": 230,
+        "z": 190
+      }
+    },
+    {
+      "side": 0,
+      "definition": "line-infantry",
+      "position": {
+        "x": 230,
+        "z": 250
+      }
+    },
+    {
+      "side": 0,
+      "definition": "raider",
+      "position": {
+        "x": 175,
+        "z": 220
+      }
+    },
+    {
+      "side": 0,
+      "definition": "skirmisher",
+      "position": {
+        "x": 175,
+        "z": 280
+      }
+    },
+    {
+      "side": 1,
+      "definition": "guard",
+      "position": {
+        "x": 610,
+        "z": 205
+      }
+    },
+    {
+      "side": 1,
+      "definition": "line-infantry",
+      "position": {
+        "x": 610,
+        "z": 285
+      }
+    },
+    {
+      "side": 1,
+      "definition": "raider",
+      "position": {
+        "x": 700,
+        "z": 190
+      }
+    },
+    {
+      "side": 1,
+      "definition": "factory-asset",
+      "position": {
+        "x": 790,
+        "z": 256
+      },
+      "name": "enemy-asset"
+    },
+    {
+      "side": 1,
+      "definition": "guard",
+      "position": {
+        "x": 680,
+        "z": 245
+      }
+    }
+  ],
+  "bots": [
+    {
+      "mission": "raid",
+      "region": {
+        "center": {
+          "x": 512,
+          "z": 256
+        },
+        "radius": 700
+      },
+      "rally": {
+        "x": 120,
+        "z": 256
+      },
+      "deadline": 600,
+      "expires": 630,
+      "product": "line-infantry",
+      "cadences": {
+        "execution": 15
+      },
+      "platoon_policy": "coordinated"
+    },
+    {
+      "mission": "defend",
+      "region": {
+        "center": {
+          "x": 512,
+          "z": 256
+        },
+        "radius": 700
+      },
+      "rally": {
+        "x": 900,
+        "z": 256
+      },
+      "deadline": 600,
+      "expires": 630,
+      "product": "line-infantry",
+      "cadences": {
+        "execution": 15
+      },
+      "platoon_policy": "legacy"
+    }
+  ],
+  "sensors": [
+    {
+      "sight": 850,
+      "radar": 0,
+      "error": 8
+    },
+    {
+      "sight": 850,
+      "radar": 0,
+      "error": 8
+    }
+  ],
+  "mission_targets": [
+    "enemy-asset",
+    "enemy-asset"
+  ]
+}

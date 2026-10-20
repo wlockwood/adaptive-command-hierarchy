@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "name": "raid-northwest-insertion",
+  "seed": 101,
+  "max_ticks": 750,
+  "map_size": { "x": 1024, "z": 512 },
+  "starting_resources": { "metal": 400, "energy": 400 },
+  "catalog_path": "../inputs/catalog.json",
+  "spawns": [
+    { "side": 0, "definition": "skirmisher", "position": { "x": 140, "z": 75 } },
+    { "side": 0, "definition": "raider", "position": { "x": 205, "z": 115 } },
+    { "side": 0, "definition": "line-infantry", "position": { "x": 155, "z": 165 } },
+    { "side": 0, "definition": "artillery", "position": { "x": 225, "z": 205 } },
+    { "side": 0, "definition": "guard", "position": { "x": 280, "z": 125 } },
+    { "side": 1, "definition": "guard", "position": { "x": 680, "z": 315 } },
+    { "side": 1, "definition": "line-infantry", "position": { "x": 735, "z": 355 } },
+    { "side": 1, "definition": "raider", "position": { "x": 700, "z": 420 } },
+    { "side": 1, "definition": "skirmisher", "position": { "x": 780, "z": 400 } },
+    { "side": 1, "definition": "factory-asset", "position": { "x": 875, "z": 435 }, "name": "enemy-asset" }
+  ],
+  "bots": [
+    { "mission": "raid", "region": { "center": { "x": 512, "z": 256 }, "radius": 700 }, "rally": { "x": 90, "z": 70 }, "deadline": 720, "expires": 750, "product": "line-infantry", "cadences": { "execution": 15 }, "platoon_policy": "coordinated" },
+    { "mission": "defend", "region": { "center": { "x": 512, "z": 256 }, "radius": 700 }, "rally": { "x": 930, "z": 455 }, "deadline": 720, "expires": 750, "product": "line-infantry", "cadences": { "execution": 15 }, "platoon_policy": "legacy" }
+  ],
+  "sensors": [ { "sight": 850, "radar": 0, "error": 8 }, { "sight": 850, "radar": 0, "error": 8 } ],
+  "mission_targets": [ "enemy-asset", "enemy-asset" ]
+}

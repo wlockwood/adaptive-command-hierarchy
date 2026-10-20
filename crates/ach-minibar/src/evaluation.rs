@@ -80,6 +80,10 @@ impl LossLedger {
             .get(&unit.0)
             .is_some_and(|loss| loss.tick >= issued && loss.tick <= deadline)
     }
+
+    pub(crate) fn contains_entity(&self, unit: UnitId) -> bool {
+        self.destroyed.contains_key(&unit.0)
+    }
 }
 
 pub(crate) fn objective_met(
@@ -216,6 +220,25 @@ mod tests {
             target: UnitId(original.to_raw()),
         };
         assert!(objective_met(&world, 1, &order, &losses, 0));
+    }
+
+    #[test]
+    fn destruction_proof_is_bound_to_the_exact_target_identity() {
+        let mut world = crate::fixtures::test_world();
+        let def = world.catalog.id("fixture-factory").unwrap();
+        let target = world
+            .spawn_active(0, def, Vec2::new(200.0, 200.0), BuildFacing::East)
+            .unwrap();
+        let distractor = world
+            .spawn_active(0, def, Vec2::new(280.0, 200.0), BuildFacing::East)
+            .unwrap();
+        let mut losses = LossLedger::default();
+        losses.before_step(&world);
+        assert!(world.destroy_entity(distractor));
+        losses.after_step(&world);
+
+        assert!(losses.contains_entity(UnitId(distractor.to_raw())));
+        assert!(!losses.contains_entity(UnitId(target.to_raw())));
     }
 
     #[test]

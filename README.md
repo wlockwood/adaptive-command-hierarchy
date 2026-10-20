@@ -1,17 +1,16 @@
 # Adaptive Command Hierarchy
 
-Adaptive Command Hierarchy (ACH) is a deterministic Beyond All Reason bot POC. It currently runs inside MiniBAR, with a simulator-independent Rust core that can later be hosted by a full BAR adapter. The initial controllers use rules; no neural policies have been trained.
+Adaptive Command Hierarchy (ACH) is a Beyond All Reason bot prototype running inside MiniBAR. Its simulator-independent Rust core coordinates persistent squads through complete platoon plans. Scripted controllers provide the baseline; a small shared neural policy can select plans and train through native parallel episodes. Full BAR hosting remains future work.
 
 From this repository in PowerShell:
 
 ```powershell
 pwsh -NoProfile -File tools/bootstrap-minibar.ps1
-cargo run -p ach-runner --locked -- --scenario examples/hold.json --out runs/first-hold
-cargo run -p ach-runner --locked -- --scenario examples/reinforcement.json --out runs/first-reinforcement
-Start-Process .\runs\first-reinforcement\replay.html
+cargo run --release -p ach-runner --locked -- --scenario examples/platoon-curriculum/development/raid-ringed-nest.json --out runs/first-platoon
+Start-Process .\runs\first-platoon\replay.html
 ```
 
-Setup requires Git, Rust/Cargo supporting edition 2024, and MiniBAR at `../minibar`, revision `8994234ef8ec954c729a3d4fb72664337949964b`. The bootstrap command checks an existing checkout without resetting it. If MiniBAR is absent, explicitly add `-CloneIfMissing` to create the pinned sibling checkout. No MiniBAR patch is required. Cargo uses this repository's lockfile; the first dependency fetch requires network access unless the crates are already cached.
+Setup requires Git, Rust/Cargo supporting edition 2024, and MiniBAR at `../minibar`. The supported baseline is revision `8994234ef8ec954c729a3d4fb72664337949964b` plus the included [routing fix](patches/minibar-route-start.patch), also committed locally in MiniBAR as `3d758b0`. Bootstrap checks an existing checkout without resetting it; add `-ApplyRoutingPatch` to apply the reviewed fix explicitly. If MiniBAR is absent, add `-CloneIfMissing` to create the pinned checkout and apply the fix. It corrects exact endpoint caching and movement circling the route's start. Cargo uses this repository's lockfile; the first dependency fetch requires network access unless the crates are cached.
 
 The runner prints mission outcomes and writes an evidence directory. Choose a new output path for each run; existing paths are refused. `--seed`, `--max-ticks`, and `--doctrine preserve|raid|sacrifice` override the scenario; doctrine applies to side 0. Run `cargo run -p ach-runner -- --help` for the command syntax.
 
@@ -94,7 +93,40 @@ cargo run --release -p ach-runner --locked -- --scenario examples/defend.json --
 Start-Process .\runs\encircle-defense\replay.html
 ```
 
-Use the comparison's seed and learner side when reproducing a row. `heuristic`, `tactical`, `charge`, `hold`, `orbit`, `encircle`, and `kite` are available; the default remains `heuristic`. The [TODO list](TODO.md) tracks selector learning and the deferred native parallel training path.
+Use the comparison's seed and learner side when reproducing a row. `heuristic`, `tactical`, `charge`, `hold`, `orbit`, `encircle`, and `kite` are available; the default remains `heuristic`. The [TODO list](TODO.md) tracks selector learning and remaining platoon qualification.
+
+## Train platoon plans
+
+Build and train from this directory in PowerShell:
+
+```powershell
+cargo run --release -p ach-train --locked -- --config examples/platoon-curriculum/campaign.json --out runs/my-platoon-campaign
+```
+
+The campaign uses six training families and three separate development families. Each generation prints goal completion, development fitness, the strongest scripted baseline, episode/tick counts, throughput, ETA and rejected actions. Four corrected 64-generation campaigns evaluated 104,664 episodes and 57.63 million native ticks at about 354–371 episodes/second each while running two campaigns concurrently. The four choices are Direct, Screen, Pincer and Regroup. One network serves the platoon; squads keep their own assignments and executor state. Withdrawal and expired authority remain scripted.
+
+The run saves `best-policy.json`, `checkpoint.json`, `training.jsonl` and `report.json`. To add 32 generations with the same sources and inputs:
+
+```powershell
+cargo run --release -p ach-train --locked -- --resume runs/my-platoon-campaign --generations 32
+```
+
+Resume restores optimizer and random state. It refuses changed source, catalog, map or configuration identities. Run a new campaign after implementation changes; loading old weights for a separately recorded evaluation is supported. Use a new output directory for each campaign.
+
+Run your selected policy and open its decisions:
+
+```powershell
+cargo run --release -p ach-runner --locked -- --scenario examples/platoon-curriculum/development/raid-ringed-nest.json --platoon-model runs/my-platoon-campaign/best-policy.json --out runs/my-platoon-replay
+Start-Process .\runs\my-platoon-replay\replay.html
+```
+
+The mission panel shows the recorded plan, stage and each squad's role, anchor and requested mode. To compare the same policy against six scripted controls:
+
+```powershell
+cargo run --release -p ach-runner --locked -- --compare-platoons examples/platoon-curriculum/assessment --platoon-model runs/my-platoon-campaign/best-policy.json --out runs/my-platoon-comparison
+```
+
+Comparison defaults to seeds 53/67/79/97. These assessment families have already been evaluated during implementation; they are regressions, not a fresh sealed test. V4 selected the eight-hidden-unit seed-1 model at generation 53 by development score 685.566. It passed the original 24-case functional assessment (24/24, 24 combat losses, zero rejects), matching coordinated and fixed Pincer on goals while using fewer losses than either (35 and 32). On six separately authored transfer families, it completed 16/24 (RAID 8/8, DEFEND 8/8, WITHDRAW 0/8), with 48 combat losses and zero rejects; fixed Pincer also completed 16/24 with 46 losses. These are exposed synthetic regressions, and ambush withdrawal/generalization remain open. The selected weights remain experimental and unpromoted. The [v4 qualification receipt](design-docs/qualification/2026-10-20-functional-platoons.json) is authoritative for the final results; see the [results](design-docs/ACH-Functional-Platoons-Results.md), [curriculum](examples/platoon-curriculum/README.md) and [functional platoon plan](design-docs/ACH-Functional-Platoons-Plan.md) for context and experiment boundaries.
 
 ## Code and checks
 
@@ -103,6 +135,7 @@ Use the comparison's seed and learner side when reproducing a row. `heuristic`, 
 | [ach-core](crates/ach-core/src/lib.rs) | Contracts, observations, ownership/budget services, formations, controllers and runtime |
 | [ach-minibar](crates/ach-minibar/src/lib.rs) | Stateful MiniBAR Strategy adapter, native-tick episodes, legal feedback and separate evaluation |
 | [ach-runner](crates/ach-runner/src/main.rs) | Scenario CLI and evidence artifacts |
+| [ach-train](crates/ach-train/src/lib.rs) | Parallel native policy training, checkpoint/resume and development comparisons |
 
 ```powershell
 cargo test --workspace --locked
@@ -112,13 +145,13 @@ node --test crates/ach-runner/viewer/model.test.js
 pwsh -NoProfile -File tools/validate-ach.ps1 -Profile Smoke -OutputRoot runs/my-smoke
 ```
 
-The smoke script builds release mode, runs the 13 scenarios with seeds 7 and 19, checks evidence/controller coverage and engine rejection counts, and records a verification receipt with the executable's SHA-256. Source/configuration fingerprints in the portable runner are explicitly labeled FNV-1a-64, not cryptographic hashes. Timing counters separate formation selection, deterministic geometry, observation conversion, overall controller work and world stepping.
+The smoke script builds release mode, runs the 13 scenarios with seeds 7 and 19, checks evidence/controller coverage, continuous per-tick HOLD semantics, attacker pressure and engine rejection counts, and records a verification receipt with the executable's SHA-256. The final v4 smoke receipt covers all 26 cases with zero rejects. Final v4 verification also recorded 282 workspace tests, 16 JavaScript tests, 497 MiniBAR engine tests and this 26-case smoke run. Source/configuration fingerprints in the portable runner are explicitly labeled FNV-1a-64, not cryptographic hashes. Timing counters separate formation selection, deterministic geometry, observation conversion, overall controller work and world stepping.
 
 Node is needed only for viewer development tests. `tools/check-inspector.cjs` exercises the actual offline UI using development-only Playwright/Chromium; pass `--replay`, `--radar`, `--combat`, `--screenshots`, and, if necessary, `--playwright-module` and `--browser` paths. Opening an exported replay requires only a browser.
 
 ## Scope and coordination
 
-This is a ground-combat and small-production POC for two sides. It does not provide competitive full-game strategy, a general economy/tech planner, trained policies, team coordination, special-ability control, or full BAR loading. MiniBAR remains an approximate simulator; BAR/Recoil fidelity and formation rankings have not been validated. Success in a fixture is not evidence of bot strength.
+This is a ground-combat and small-production prototype for two sides. It does not provide competitive full-game strategy, a general economy/tech planner, team coordination, special-ability control, or full BAR loading. Learned plan selection is experimental; the scripted fallback remains available. MiniBAR remains an approximate simulator; BAR/Recoil fidelity and formation rankings have not been validated. Success in a fixture is not evidence of bot strength.
 
 The first mission receiver binds Operations controller 2 to platoon controller 10. It supports the primary movement circle and no-pursuit constraint; unsupported preservation, nested-region and budget constraints are rejected explicitly. Production budgets are enforced separately by the ledger. General reflex leases and per-unit learned decisions remain future work.
 
@@ -126,6 +159,7 @@ The first mission receiver binds Operations controller 2 to platoon controller 1
 - [Replay inspector results and qualification](design-docs/ACH-Replay-Inspector-Results.md)
 - [Target defense and contested scenario results](design-docs/ACH-Contested-Objectives-Results.md)
 - [Formation baseline comparison results](design-docs/ACH-Formation-Baselines-Results.md)
+- [Platoon implementation, training and remaining performance gaps](design-docs/ACH-Functional-Platoons-Results.md)
 - [MiniBAR bridge qualification](design-docs/MiniBAR-Bridge-Qualification.md)
 - [Approved first milestone](design-docs/ACH-First-Milestone.md) and [implementation plan](design-docs/ACH-First-Milestone-Plan.md)
 - [Hierarchy design](design-docs/Hierarchical-Brains-v2.md) and [training workflow](design-docs/AI-Training-Workflow-v2.md)

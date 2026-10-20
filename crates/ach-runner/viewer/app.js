@@ -103,6 +103,22 @@
     if (report?.basis) rows.push(["Report basis", human(report.basis)]);
     if (report?.recommended) rows.push(["Recommended", human(report.recommended)]);
     box.append(details(rows));
+    if (state.platoonPlan) {
+      const plan = state.platoonPlan, card = element("div", "formation-card platoon-plan-card");
+      card.append(element("strong", "", `Platoon plan · ${human(plan.plan)}`));
+      card.append(element("div", "formation-stages", `${human(plan.stage)} · started tick ${plan.started} · stage tick ${plan.stage_started}`));
+      const requests = [];
+      if (plan.requested != null) requests.push(["Requested", human(plan.requested)]);
+      if (plan.pending != null) requests.push(["Pending request", human(plan.pending)]);
+      if (requests.length) card.append(details(requests));
+      for (const squad of plan.squads) {
+        const line = element("p", "platoon-squad-role");
+        line.textContent = `Squad ${squad.squad} · ${human(squad.role)} · anchor ${position(squad.anchor)} · mode ${human(squad.mode)} · target ${squad.target ?? "none"} (${human(squad.target_state)}) · ${squad.units} units`;
+        card.append(line);
+      }
+      card.append(element("p", "platoon-rationale", plan.rationale));
+      box.append(card);
+    }
     for (const squad of state.hierarchy.squads) {
       if (!squad.report) continue;
       const report = squad.report, card = element("div", "formation-card");

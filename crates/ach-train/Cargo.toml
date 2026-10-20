@@ -1,0 +1,16 @@
+[package]
+name = "ach-train"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+ach-core = { path = "../ach-core" }
+ach-minibar = { path = "../ach-minibar" }
+minibar = { package = "visigoth-simulator", path = "../../../minibar" }
+rayon = "1.11"
+serde.workspace = true
+serde_json.workspace = true
+
+[[bin]]
+name = "ach-train"
+path = "src/main.rs"

@@ -1,0 +1,185 @@
+{
+  "schema_version": 1,
+  "name": "withdraw-double-pursuit",
+  "seed": 61,
+  "max_ticks": 510,
+  "map_size": {
+    "x": 1024,
+    "z": 512
+  },
+  "starting_resources": {
+    "metal": 400,
+    "energy": 400
+  },
+  "catalog_path": "../inputs/catalog.json",
+  "spawns": [
+    {
+      "side": 0,
+      "definition": "guard",
+      "position": {
+        "x": 440,
+        "z": 105
+      }
+    },
+    {
+      "side": 0,
+      "definition": "line-infantry",
+      "position": {
+        "x": 470,
+        "z": 160
+      }
+    },
+    {
+      "side": 0,
+      "definition": "raider",
+      "position": {
+        "x": 500,
+        "z": 215
+      }
+    },
+    {
+      "side": 0,
+      "definition": "skirmisher",
+      "position": {
+        "x": 470,
+        "z": 270
+      }
+    },
+    {
+      "side": 0,
+      "definition": "artillery",
+      "position": {
+        "x": 500,
+        "z": 325
+      }
+    },
+    {
+      "side": 0,
+      "definition": "line-infantry",
+      "position": {
+        "x": 440,
+        "z": 380
+      }
+    },
+    {
+      "side": 0,
+      "definition": "guard",
+      "position": {
+        "x": 520,
+        "z": 380
+      }
+    },
+    {
+      "side": 0,
+      "definition": "raider",
+      "position": {
+        "x": 520,
+        "z": 160
+      }
+    },
+    {
+      "side": 1,
+      "definition": "raider",
+      "position": {
+        "x": 680,
+        "z": 80
+      }
+    },
+    {
+      "side": 1,
+      "definition": "artillery",
+      "position": {
+        "x": 720,
+        "z": 145
+      }
+    },
+    {
+      "side": 1,
+      "definition": "guard",
+      "position": {
+        "x": 760,
+        "z": 215
+      }
+    },
+    {
+      "side": 1,
+      "definition": "line-infantry",
+      "position": {
+        "x": 720,
+        "z": 295
+      }
+    },
+    {
+      "side": 1,
+      "definition": "skirmisher",
+      "position": {
+        "x": 680,
+        "z": 370
+      }
+    },
+    {
+      "side": 1,
+      "definition": "raider",
+      "position": {
+        "x": 780,
+        "z": 340
+      }
+    }
+  ],
+  "bots": [
+    {
+      "mission": "withdraw",
+      "region": {
+        "center": {
+          "x": 512,
+          "z": 256
+        },
+        "radius": 700
+      },
+      "rally": {
+        "x": 100,
+        "z": 256
+      },
+      "deadline": 480,
+      "expires": 510,
+      "product": "line-infantry",
+      "cadences": {
+        "execution": 15
+      },
+      "platoon_policy": "coordinated"
+    },
+    {
+      "mission": "raid",
+      "region": {
+        "center": {
+          "x": 512,
+          "z": 256
+        },
+        "radius": 700
+      },
+      "rally": {
+        "x": 920,
+        "z": 256
+      },
+      "deadline": 480,
+      "expires": 510,
+      "product": "line-infantry",
+      "cadences": {
+        "execution": 15
+      },
+      "platoon_policy": "legacy"
+    }
+  ],
+  "sensors": [
+    {
+      "sight": 850,
+      "radar": 0,
+      "error": 8
+    },
+    {
+      "sight": 850,
+      "radar": 0,
+      "error": 8
+    }
+  ]
+}

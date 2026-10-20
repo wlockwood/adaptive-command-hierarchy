@@ -18,6 +18,31 @@
     map.get(key).push(value);
   }
   const missionKey = mission => mission ? `${mission.id}:${mission.revision}` : "";
+  function parsePlatoonPlan(detail) {
+    let value;
+    try { value = typeof detail === "string" ? JSON.parse(detail) : detail; }
+    catch { return null; }
+    const record = item => item !== null && typeof item === "object" && !Array.isArray(item);
+    const optionalText = item => item == null || typeof item === "string";
+    if (!record(value) || !record(value.mission) || typeof value.mission.id !== "string" ||
+        !(typeof value.mission.revision === "string" || Number.isInteger(value.mission.revision)) ||
+        typeof value.plan !== "string" || typeof value.stage !== "string" ||
+        !Number.isFinite(value.started) || !Number.isFinite(value.stage_started) ||
+        !optionalText(value.requested) || !optionalText(value.pending) ||
+        typeof value.rationale !== "string" || !Array.isArray(value.squads)) return null;
+    const squads = [];
+    for (const squad of value.squads) {
+      if (!record(squad) || typeof squad.squad !== "string" || typeof squad.role !== "string" ||
+          !record(squad.anchor) || !Number.isFinite(squad.anchor.x) || !Number.isFinite(squad.anchor.z) ||
+          !optionalText(squad.target) || !optionalText(squad.target_state) || !optionalText(squad.mode) ||
+          !Number.isInteger(squad.units) || squad.units < 0) return null;
+      squads.push({ squad: squad.squad, role: squad.role, anchor: { x: squad.anchor.x, z: squad.anchor.z },
+        target: squad.target ?? null, target_state: squad.target_state ?? null, mode: squad.mode ?? null, units: squad.units });
+    }
+    return { mission: { id: value.mission.id, revision: value.mission.revision }, plan: value.plan, stage: value.stage,
+      started: value.started, stage_started: value.stage_started, requested: value.requested ?? null,
+      pending: value.pending ?? null, squads, rationale: value.rationale };
+  }
   function objectiveText(mission) {
     const goal = mission?.success;
     if (!goal) return "Not recorded";
@@ -30,7 +55,7 @@
   }
   function prepare(data) {
     if (data.schema_version !== 1 || !Array.isArray(data.frames) || !data.frames.length) throw new Error("Unsupported or empty inspector recording.");
-    const sides = [0, 1].map(() => ({ records: [], missions: [], ownership: [], squads: new Map(), reports: new Map(), commands: new Map(), results: new Map(), events: [] }));
+    const sides = [0, 1].map(() => ({ records: [], missions: [], ownership: [], squads: new Map(), reports: new Map(), plans: new Map(), commands: new Map(), results: new Map(), events: [] }));
     const decisions = [...(data.decisions || [])].sort((a, b) => a.tick - b.tick);
     for (const record of decisions) {
       const side = sides[record.side];
@@ -46,7 +71,14 @@
         if (unit != null) append(side.commands, id(unit), { ...proposal, tick });
       }
       for (const result of record.feedback?.commands || []) append(side.results, id(result.proposal), { ...result, tick });
-      for (const event of record.events || []) side.events.push({ ...event, tick, side: record.side, category: "decision" });
+      for (const event of record.events || []) {
+        side.events.push({ ...event, tick, side: record.side, category: "decision" });
+        if (String(event.tier).toLowerCase() === "platoon" && event.event === "platoon_plan" &&
+            (event.side == null || event.side === record.side)) {
+          const report = parsePlatoonPlan(event.detail);
+          if (report) append(side.plans, missionKey(report.mission), { tick, value: report });
+        }
+      }
       for (const ack of record.order_acks || []) side.events.push({ tick, side: record.side, tier: "operations", event: "order_ack", category: "acknowledgement", detail: JSON.stringify(ack) });
       for (const closure of record.closures || []) side.events.push({ tick, side: record.side, tier: "operations", event: "mission_closed", category: "report", detail: JSON.stringify(closure) });
       for (const production of record.feedback?.production || []) {
@@ -95,13 +127,14 @@
     const ownUnits = actor?.units || [];
     const mission = latest(index.missions, tick)?.value || null;
     const report = latest(index.reports.get(missionKey(mission)) || [], tick)?.value || null;
+    const platoonPlan = mission ? latest(index.plans.get(missionKey(mission)) || [], tick)?.value || null : null;
     const ownership = latest(index.ownership, tick)?.value || [];
     // Some old fixtures omit assignment; membership is still grounded in ownership.
     const currentSquads = [...index.squads.values()].map(history => latest(history, tick)?.value).filter(value => value && (!value.assignment || missionKey(value.assignment) === missionKey(mission)));
     const state = { tick, frame: { tick: frame.tick }, side, referee, mode, ownUnits,
       units: referee ? frame.referee.units : ownUnits,
       contacts: referee ? [] : (actor?.contacts || []).map(contactView),
-      resources: actor?.resources || null, mission, report, ownership,
+      resources: actor?.resources || null, mission, report, ownership, platoonPlan,
       record: latest(index.records, tick), hierarchy: hierarchy(ownUnits, ownership, currentSquads),
       events: index.events.slice(0, before(index.events, tick)),
       summary: referee && tick === data.final_tick ? data.summary : null

@@ -1,0 +1,174 @@
+{
+  "schema_version": 1,
+  "name": "raid-two-lane-breach",
+  "seed": 43,
+  "max_ticks": 750,
+  "map_size": {
+    "x": 1024,
+    "z": 512
+  },
+  "starting_resources": {
+    "metal": 400,
+    "energy": 400
+  },
+  "catalog_path": "../inputs/catalog.json",
+  "spawns": [
+    {
+      "side": 0,
+      "definition": "raider",
+      "position": {
+        "x": 180,
+        "z": 110
+      }
+    },
+    {
+      "side": 0,
+      "definition": "line-infantry",
+      "position": {
+        "x": 220,
+        "z": 170
+      }
+    },
+    {
+      "side": 0,
+      "definition": "skirmisher",
+      "position": {
+        "x": 180,
+        "z": 225
+      }
+    },
+    {
+      "side": 0,
+      "definition": "guard",
+      "position": {
+        "x": 220,
+        "z": 280
+      }
+    },
+    {
+      "side": 0,
+      "definition": "line-infantry",
+      "position": {
+        "x": 180,
+        "z": 335
+      }
+    },
+    {
+      "side": 0,
+      "definition": "artillery",
+      "position": {
+        "x": 220,
+        "z": 390
+      }
+    },
+    {
+      "side": 1,
+      "definition": "guard",
+      "position": {
+        "x": 610,
+        "z": 135
+      }
+    },
+    {
+      "side": 1,
+      "definition": "artillery",
+      "position": {
+        "x": 670,
+        "z": 205
+      }
+    },
+    {
+      "side": 1,
+      "definition": "raider",
+      "position": {
+        "x": 620,
+        "z": 325
+      }
+    },
+    {
+      "side": 1,
+      "definition": "line-infantry",
+      "position": {
+        "x": 720,
+        "z": 260
+      }
+    },
+    {
+      "side": 1,
+      "definition": "skirmisher",
+      "position": {
+        "x": 770,
+        "z": 310
+      }
+    },
+    {
+      "side": 1,
+      "definition": "factory-asset",
+      "position": {
+        "x": 855,
+        "z": 256
+      },
+      "name": "enemy-asset"
+    }
+  ],
+  "bots": [
+    {
+      "mission": "raid",
+      "region": {
+        "center": {
+          "x": 512,
+          "z": 256
+        },
+        "radius": 700
+      },
+      "rally": {
+        "x": 100,
+        "z": 256
+      },
+      "deadline": 720,
+      "expires": 750,
+      "product": "line-infantry",
+      "cadences": {
+        "execution": 15
+      },
+      "platoon_policy": "coordinated"
+    },
+    {
+      "mission": "defend",
+      "region": {
+        "center": {
+          "x": 512,
+          "z": 256
+        },
+        "radius": 700
+      },
+      "rally": {
+        "x": 920,
+        "z": 256
+      },
+      "deadline": 720,
+      "expires": 750,
+      "product": "line-infantry",
+      "cadences": {
+        "execution": 15
+      },
+      "platoon_policy": "legacy"
+    }
+  ],
+  "sensors": [
+    {
+      "sight": 850,
+      "radar": 0,
+      "error": 8
+    },
+    {
+      "sight": 850,
+      "radar": 0,
+      "error": 8
+    }
+  ],
+  "mission_targets": [
+    "enemy-asset",
+    "enemy-asset"
+  ]
+}

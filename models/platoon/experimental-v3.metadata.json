@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "model_sha256": "5bf4486f3eeb723160c661ae6bf0c38b763c964ea4cca43a7b4f8b1d771f5a04",
+  "source_build": {
+    "ach": "443f64aa733307a6",
+    "algorithm": "fnv1a64-path-and-content-v1",
+    "minibar": "24850bc6e5114c95",
+    "stage": "cargo-build"
+  },
+  "selected_run": "platoon-campaign-v3-hidden8-seed1",
+  "selection_criterion": "highest development score; training score tie break; selected before assessment/transfer reevaluation",
+  "status": "historical experimental v3, unpromoted; reevaluation on a newer executor is a different experiment",
+  "qualification": "../../design-docs/qualification/2026-10-20-platoons-v3.json"
+}

@@ -1,5 +1,7 @@
 # ACH implementation checkpoint
 
+Current continuation: the user's direction to train until platoons function is tracked in the [functional platoon plan](ACH-Functional-Platoons-Plan.md) and [TODO](../TODO.md). The v4 learned model passed the original 24-case functional assessment, while the separate transfer suite exposed a complete withdrawal failure (0/8). The model remains unpromoted; the [v4 qualification receipt](qualification/2026-10-20-functional-platoons.json) records the result, and the older checkpoint below remains a historical record of what was unimplemented at that commit.
+
 This checkpoint records the completed work after the initial POC commit `8e0df61`.
 
 Checkpoint commit: `bfd789c`. Subsequent [S1 headroom development results](ACH-S1-Headroom-Results.md) add a candidate and separate families; full S1 qualification remains open and the candidate is not promoted. The items below describe the checkpoint itself.

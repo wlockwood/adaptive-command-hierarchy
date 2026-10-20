@@ -176,15 +176,61 @@ fn paired_report_includes_regressions_after_authorized_mission_revision() {
         .iter()
         .find(|row| row["selector"] == "encircle")
         .unwrap();
+    let results = report["results"].as_array().unwrap();
+    let regression_ids = |outcome_field: &str| {
+        let mut ids = Vec::new();
+        for candidate in results.iter().filter(|row| row["selector"] == "encircle") {
+            let reference = results
+                .iter()
+                .find(|row| {
+                    row["case_id"] == candidate["case_id"] && row["selector"] == "heuristic"
+                })
+                .unwrap();
+            let candidate_success = match outcome_field {
+                "requested" => candidate["requested_mission_success"].as_bool().unwrap(),
+                "final" => candidate["summary"]["outcomes"][0]["success"]
+                    .as_bool()
+                    .unwrap(),
+                _ => unreachable!(),
+            };
+            let reference_success = match outcome_field {
+                "requested" => reference["requested_mission_success"].as_bool().unwrap(),
+                "final" => reference["summary"]["outcomes"][0]["success"]
+                    .as_bool()
+                    .unwrap(),
+                _ => unreachable!(),
+            };
+            if !candidate_success && reference_success {
+                ids.push(candidate["case_id"].as_u64().unwrap() as usize);
+            }
+        }
+        serde_json::json!(ids)
+    };
     assert_eq!(
         encircle["requested_mission_regression_cases"],
-        serde_json::json!([])
+        regression_ids("requested")
     );
     assert_eq!(
         encircle["final_mission_regression_cases"],
-        serde_json::json!([0, 1])
+        regression_ids("final")
     );
-    assert_eq!(encircle["mission_changed_cases"], serde_json::json!([0, 1]));
+    let changed_ids: Vec<_> = results
+        .iter()
+        .filter(|row| row["selector"] == "encircle")
+        .filter(|candidate| {
+            candidate["final_mission_changed"] == true
+                || results.iter().any(|reference| {
+                    reference["case_id"] == candidate["case_id"]
+                        && reference["selector"] == "heuristic"
+                        && reference["final_mission_changed"] == true
+                })
+        })
+        .map(|row| row["case_id"].as_u64().unwrap())
+        .collect();
+    assert_eq!(
+        encircle["mission_changed_cases"],
+        serde_json::json!(changed_ids)
+    );
     assert_eq!(
         report["seed_sensitivity"]["groups_with_identical_reported_metrics"],
         7

@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "name": "defend-central-factory",
+  "seed": 11,
+  "max_ticks": 570,
+  "map_size": {
+    "x": 1024,
+    "z": 512
+  },
+  "starting_resources": {
+    "metal": 400,
+    "energy": 400
+  },
+  "catalog_path": "../inputs/catalog.json",
+  "spawns": [
+    {
+      "side": 0,
+      "definition": "line-infantry",
+      "position": {
+        "x": 365,
+        "z": 205
+      }
+    },
+    {
+      "side": 0,
+      "definition": "guard",
+      "position": {
+        "x": 365,
+        "z": 275
+      }
+    },
+    {
+      "side": 0,
+      "definition": "skirmisher",
+      "position": {
+        "x": 430,
+        "z": 180
+      }
+    },
+    {
+      "side": 0,
+      "definition": "line-infantry",
+      "position": {
+        "x": 430,
+        "z": 320
+      }
+    },
+    {
+      "side": 1,
+      "definition": "raider",
+      "position": {
+        "x": 760,
+        "z": 205
+      }
+    },
+    {
+      "side": 1,
+      "definition": "line-infantry",
+      "position": {
+        "x": 760,
+        "z": 285
+      }
+    },
+    {
+      "side": 1,
+      "definition": "artillery",
+      "position": {
+        "x": 830,
+        "z": 240
+      }
+    },
+    {
+      "side": 1,
+      "definition": "guard",
+      "position": {
+        "x": 830,
+        "z": 300
+      }
+    },
+    {
+      "side": 0,
+      "definition": "factory-asset",
+      "position": {
+        "x": 285,
+        "z": 256
+      },
+      "name": "home-asset"
+    }
+  ],
+  "bots": [
+    {
+      "mission": "defend",
+      "region": {
+        "center": {
+          "x": 512,
+          "z": 256
+        },
+        "radius": 700
+      },
+      "rally": {
+        "x": 160,
+        "z": 256
+      },
+      "deadline": 540,
+      "expires": 570,
+      "product": "line-infantry",
+      "cadences": {
+        "execution": 15
+      },
+      "platoon_policy": "coordinated"
+    },
+    {
+      "mission": "raid",
+      "region": {
+        "center": {
+          "x": 512,
+          "z": 256
+        },
+        "radius": 700
+      },
+      "rally": {
+        "x": 900,
+        "z": 256
+      },
+      "deadline": 540,
+      "expires": 570,
+      "product": "line-infantry",
+      "cadences": {
+        "execution": 15
+      },
+      "platoon_policy": "legacy"
+    }
+  ],
+  "sensors": [
+    {
+      "sight": 850,
+      "radar": 0,
+      "error": 8
+    },
+    {
+      "sight": 850,
+      "radar": 0,
+      "error": 8
+    }
+  ],
+  "mission_targets": [
+    "home-asset",
+    "home-asset"
+  ]
+}

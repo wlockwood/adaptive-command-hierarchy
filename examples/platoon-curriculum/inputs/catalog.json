@@ -1,0 +1,239 @@
+{
+  "type": "hello",
+  "protocol": 1,
+  "catalog_version": 1,
+  "game_version": "ACH platoon curriculum synthetic data; not BAR unit statistics",
+  "unit_catalog": {
+    "line-infantry": {
+      "health": 180,
+      "metal_cost": 65,
+      "energy_cost": 25,
+      "build_time": 35,
+      "sight_distance": 850,
+      "radar_radius": 0,
+      "flanking": {
+        "mode": 0
+      },
+      "simulation": {
+        "max_speed": 52,
+        "reverse_speed": 0,
+        "acceleration": 180,
+        "braking": 180,
+        "turn_rate": 270,
+        "turn_in_place": true,
+        "turn_in_place_angle_limit": 90,
+        "radius": 7,
+        "height": 0,
+        "weapons": [
+          {
+            "name": "line-infantry-gun",
+            "damage": 34,
+            "range": 110,
+            "reload": 0.7,
+            "hitscan": true,
+            "turret": true,
+            "accuracy": 0.035,
+            "moving_accuracy": 0.035,
+            "spray_angle": 0,
+            "target_move_error": 0,
+            "area_of_effect": 0
+          }
+        ]
+      },
+      "is_mobile": true,
+      "movement_class": "BOT"
+    },
+    "raider": {
+      "health": 135,
+      "metal_cost": 65,
+      "energy_cost": 25,
+      "build_time": 35,
+      "sight_distance": 850,
+      "radar_radius": 0,
+      "flanking": {
+        "mode": 0
+      },
+      "simulation": {
+        "max_speed": 64,
+        "reverse_speed": 0,
+        "acceleration": 180,
+        "braking": 180,
+        "turn_rate": 270,
+        "turn_in_place": true,
+        "turn_in_place_angle_limit": 90,
+        "radius": 7,
+        "height": 0,
+        "weapons": [
+          {
+            "name": "raider-gun",
+            "damage": 28,
+            "range": 82,
+            "reload": 0.7,
+            "hitscan": true,
+            "turret": true,
+            "accuracy": 0.06,
+            "moving_accuracy": 0.06,
+            "spray_angle": 0,
+            "target_move_error": 0,
+            "area_of_effect": 0
+          }
+        ]
+      },
+      "is_mobile": true,
+      "movement_class": "BOT"
+    },
+    "skirmisher": {
+      "health": 155,
+      "metal_cost": 65,
+      "energy_cost": 25,
+      "build_time": 35,
+      "sight_distance": 850,
+      "radar_radius": 0,
+      "flanking": {
+        "mode": 0
+      },
+      "simulation": {
+        "max_speed": 48,
+        "reverse_speed": 0,
+        "acceleration": 180,
+        "braking": 180,
+        "turn_rate": 270,
+        "turn_in_place": true,
+        "turn_in_place_angle_limit": 90,
+        "radius": 7,
+        "height": 0,
+        "weapons": [
+          {
+            "name": "skirmisher-gun",
+            "damage": 26,
+            "range": 155,
+            "reload": 0.7,
+            "hitscan": true,
+            "turret": true,
+            "accuracy": 0.025,
+            "moving_accuracy": 0.025,
+            "spray_angle": 0,
+            "target_move_error": 0,
+            "area_of_effect": 0
+          }
+        ]
+      },
+      "is_mobile": true,
+      "movement_class": "BOT"
+    },
+    "guard": {
+      "health": 260,
+      "metal_cost": 65,
+      "energy_cost": 25,
+      "build_time": 35,
+      "sight_distance": 850,
+      "radar_radius": 0,
+      "flanking": {
+        "mode": 0
+      },
+      "simulation": {
+        "max_speed": 43,
+        "reverse_speed": 0,
+        "acceleration": 180,
+        "braking": 180,
+        "turn_rate": 270,
+        "turn_in_place": true,
+        "turn_in_place_angle_limit": 90,
+        "radius": 7,
+        "height": 0,
+        "weapons": [
+          {
+            "name": "guard-gun",
+            "damage": 38,
+            "range": 95,
+            "reload": 0.7,
+            "hitscan": true,
+            "turret": true,
+            "accuracy": 0.0,
+            "moving_accuracy": 0.0,
+            "spray_angle": 0,
+            "target_move_error": 0,
+            "area_of_effect": 0
+          }
+        ]
+      },
+      "is_mobile": true,
+      "movement_class": "BOT"
+    },
+    "artillery": {
+      "health": 145,
+      "metal_cost": 65,
+      "energy_cost": 25,
+      "build_time": 35,
+      "sight_distance": 850,
+      "radar_radius": 0,
+      "flanking": {
+        "mode": 0
+      },
+      "simulation": {
+        "max_speed": 38,
+        "reverse_speed": 0,
+        "acceleration": 180,
+        "braking": 180,
+        "turn_rate": 270,
+        "turn_in_place": true,
+        "turn_in_place_angle_limit": 90,
+        "radius": 7,
+        "height": 0,
+        "weapons": [
+          {
+            "name": "artillery-gun",
+            "damage": 42,
+            "range": 220,
+            "reload": 0.7,
+            "hitscan": true,
+            "turret": true,
+            "accuracy": 0.04,
+            "moving_accuracy": 0.04,
+            "spray_angle": 0,
+            "target_move_error": 0,
+            "area_of_effect": 0
+          }
+        ]
+      },
+      "is_mobile": true,
+      "movement_class": "BOT"
+    },
+    "factory-asset": {
+      "health": 760,
+      "metal_cost": 65,
+      "energy_cost": 25,
+      "build_time": 35,
+      "sight_distance": 850,
+      "radar_radius": 0,
+      "flanking": {
+        "mode": 0
+      },
+      "simulation": {
+        "max_speed": 0,
+        "reverse_speed": 0,
+        "acceleration": 180,
+        "braking": 180,
+        "turn_rate": 270,
+        "turn_in_place": true,
+        "turn_in_place_angle_limit": 90,
+        "radius": 18,
+        "height": 24,
+        "weapons": []
+      },
+      "is_mobile": false,
+      "is_building": true,
+      "is_factory": true,
+      "is_builder": true,
+      "build_options": [
+        "line-infantry"
+      ],
+      "build_speed": 25,
+      "build_distance": 180,
+      "footprint": [
+        3,
+        3
+      ]
+    }
+  }
+}

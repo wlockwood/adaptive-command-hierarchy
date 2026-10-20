@@ -1,0 +1,153 @@
+--- a/src/routing.rs
++++ b/src/routing.rs
+@@ -117,6 +117,8 @@
+     start_cell: (u32, u32),
+     goal_cell: (u32, u32),
+     quantized_radius: u16,
++    exact_start: (u32, u32),
++    exact_goal: (u32, u32),
+ }
+ 
+ /// Fixed-capacity route cache invalidated by dynamic obstacle topology changes.
+@@ -146,6 +148,8 @@
+             start_cell,
+             goal_cell,
+             quantized_radius: (request.unit_radius.round() as u16).max(1),
++            exact_start: (request.start.x.to_bits(), request.start.z.to_bits()),
++            exact_goal: (request.goal.x.to_bits(), request.goal.z.to_bits()),
+         };
+ 
+         if let Some((route, epoch)) = self.entries.get(&key)
+@@ -172,6 +176,8 @@
+             start_cell,
+             goal_cell,
+             quantized_radius: (request.unit_radius.round() as u16).max(1),
++            exact_start: (request.start.x.to_bits(), request.start.z.to_bits()),
++            exact_goal: (request.goal.x.to_bits(), request.goal.z.to_bits()),
+         };
+         self.entries.insert(key, (route, current_movement_epoch));
+     }
+@@ -672,6 +678,20 @@
+     }
+ 
+     #[test]
++    fn same_cells_preserve_exact_requested_endpoints() {
++        let map = test_map(160.0, 160.0);
++        let grid = OccupancyGrid::new(160.0, 160.0, 16.0).unwrap();
++        let mut router = GridRouter::new();
++        let first = RouteRequest::new(Vec2::new(16.0, 16.0), Vec2::new(144.0, 144.0), "land");
++        let second = RouteRequest::new(Vec2::new(20.0, 20.0), Vec2::new(148.0, 148.0), "land");
++        router.find_route(&map, &grid, &first);
++        let actual = router.find_route(&map, &grid, &second);
++        assert_eq!(actual.status, RouteStatus::Complete);
++        assert_eq!(actual.waypoints.first(), Some(&second.start));
++        assert_eq!(actual.waypoints.last(), Some(&second.goal));
++    }
++
++    #[test]
+     fn wall_closes_route_and_gap_enables_it() {
+         let map = test_map(160.0, 160.0);
+         let mut grid = OccupancyGrid::new(160.0, 160.0, 16.0).unwrap();
+--- a/src/world.rs
++++ b/src/world.rs
+@@ -2538,7 +2538,12 @@
+             let route = self.router.find_route(&self.map, &self.occupancy, &request);
+             self.record_wall_route_delay(owner, speed, &request, &route);
+             let terminal = route.status;
+-            compiled.extend(route.waypoints);
++            compiled.extend(
++                route
++                    .waypoints
++                    .into_iter()
++                    .skip_while(|p| *p == segment_start),
++            );
+             if matches!(terminal, RouteStatus::Complete | RouteStatus::AlreadyAtGoal) {
+                 segment_start = goal;
+             } else {
+@@ -2762,7 +2767,7 @@
+             let route = self.router.find_route(&self.map, &self.occupancy, &request);
+             self.record_wall_route_delay(owner, speed, &request, &route);
+             if route.status != RouteStatus::Unreachable {
+-                waypoints.extend(route.waypoints);
++                waypoints.extend(route.waypoints.into_iter().skip_while(|p| *p == start));
+             }
+         }
+         if waypoints.is_empty() {
+@@ -5904,6 +5909,77 @@
+     }
+ 
+     #[test]
++    fn movement_queue_keeps_a_distinct_destination_close_to_start() {
++        let mut world = combat_world(100.0);
++        let start = Vec2::new(32.0, 32.0);
++        let goal = Vec2::new(32.25, 32.25);
++        let id = world
++            .spawn_active(0, UnitDefId(0), start, BuildFacing::East)
++            .unwrap();
++        world.movement_goals.insert(id, VecDeque::from([goal]));
++        world.rebuild_movement_order(id);
++        assert_eq!(world.planned_route(id), vec![goal]);
++    }
++
++    #[test]
++    fn routed_combat_movement_does_not_revisit_the_implicit_start() {
++        for shared_goal in [false, true] {
++            let mut world = combat_world(100.0);
++            let starts = [Vec2::new(32.0, 32.0), Vec2::new(37.0, 37.0)];
++            let goals = [
++                Vec2::new(96.0, 80.0),
++                if shared_goal {
++                    Vec2::new(96.0, 80.0)
++                } else {
++                    Vec2::new(96.0, 112.0)
++                },
++            ];
++            let units = starts.map(|position| {
++                world
++                    .spawn_active(0, UnitDefId(0), position, BuildFacing::East)
++                    .unwrap()
++            });
++            world.enable_combat(17, "BOT", 16.0).unwrap();
++            for (index, id) in units.iter().copied().enumerate() {
++                world.enqueue_action(QueuedAction {
++                    side: 0,
++                    sequence: index as u64 + 1,
++                    apply_at_tick: 0,
++                    action: StrategyAction::Move {
++                        entities: vec![id],
++                        destination: goals[index],
++                        mode: OrderMode::Replace,
++                    },
++                });
++            }
++            world.step();
++            for id in units {
++                let route = world.planned_route(id);
++                assert_eq!(
++                    route.first(),
++                    Some(&goals[usize::from(id == units[1])]),
++                    "the exact start is not a movement destination"
++                );
++            }
++            for _ in 0..180 {
++                world.step();
++            }
++            for (index, id) in units.iter().copied().enumerate() {
++                assert!(
++                    world
++                        .entities
++                        .get(id)
++                        .unwrap()
++                        .position
++                        .distance(starts[index])
++                        > 40.0,
++                    "must advance instead of circling the collision-displaced start"
++                );
++            }
++        }
++    }
++
++    #[test]
+     fn combat_world_applies_orders_damage_and_weapon_resource_costs() {
+         let mut world = combat_world(15.0);
+         let attacker = world

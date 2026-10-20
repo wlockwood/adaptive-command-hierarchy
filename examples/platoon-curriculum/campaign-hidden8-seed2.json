@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "train": [
+    "training/raid-open-road.json",
+    "training/raid-crossfire.json",
+    "training/defend-central-factory.json",
+    "training/defend-split-approaches.json",
+    "training/withdraw-west-rally.json",
+    "training/withdraw-north-flank.json"
+  ],
+  "development": [
+    "development/raid-ringed-nest.json",
+    "development/defend-eastern-factory.json",
+    "development/withdraw-southwest-column.json"
+  ],
+  "seeds": [
+    7,
+    19
+  ],
+  "development_seeds": [
+    31,
+    43
+  ],
+  "side": 0,
+  "generations": 64,
+  "population": 32,
+  "workers": 8,
+  "seed": 2,
+  "sigma": 0.12,
+  "learning_rate": 0.04,
+  "hidden": 8
+}

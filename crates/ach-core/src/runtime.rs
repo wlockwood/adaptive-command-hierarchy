@@ -59,6 +59,25 @@ impl SelectorPolicy {
         }
     }
 }
+/// Complete platoon plan policy. Historical fixtures retain `Legacy`;
+/// coordinated and learned policies share the same bounded plan candidates.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlatoonPolicy {
+    #[default]
+    Legacy,
+    Coordinated,
+    Direct,
+    Screen,
+    Pincer,
+    Regroup,
+    Learned,
+}
+impl PlatoonPolicy {
+    pub fn is_legacy(&self) -> bool {
+        *self == Self::Legacy
+    }
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct BotConfig {
@@ -77,6 +96,10 @@ pub struct BotConfig {
     pub cadences: Cadences,
     #[serde(skip_serializing_if = "SelectorPolicy::is_heuristic")]
     pub selector: SelectorPolicy,
+    #[serde(skip_serializing_if = "PlatoonPolicy::is_legacy")]
+    pub platoon_policy: PlatoonPolicy,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub platoon_model: Option<crate::policy::DensePolicy>,
 }
 impl Default for BotConfig {
     fn default() -> Self {
@@ -97,12 +120,15 @@ impl Default for BotConfig {
             product: "fixture-ranger".into(),
             cadences: Cadences::default(),
             selector: SelectorPolicy::Heuristic,
+            platoon_policy: PlatoonPolicy::Legacy,
+            platoon_model: None,
         }
     }
 }
 use crate::brains::{
     operations::OperationsController,
     platoon::PlatoonController,
+    platoon_plan::{PlanStage, PlatoonPlanKind, PlatoonPlanner, SquadDirective},
     quartermaster::{QuartermasterController, SupplyInput},
     squad::SquadController,
     strategy::StrategyController,
@@ -119,6 +145,13 @@ pub struct HierarchyBot {
     strategy: StrategyController,
     operations: OperationsController,
     platoon: PlatoonController,
+    planner: PlatoonPlanner,
+    waypoint_settler: crate::brains::unit::UnitWaypointSettler,
+    withdrawal_navigator: crate::brains::withdrawal::WithdrawalNavigator,
+    plan_directives: BTreeMap<SquadId, SquadDirective>,
+    plan_mission: Option<MissionKey>,
+    plan_context: crate::platoon_policy::PlatoonPolicyContext,
+    last_plan_detail: Option<String>,
     squads: BTreeMap<SquadId, SquadController>,
     members: BTreeMap<SquadId, Vec<UnitId>>,
     last_report: Option<MissionReport>,
@@ -129,6 +162,12 @@ pub struct HierarchyBot {
 }
 impl HierarchyBot {
     pub fn new(config: BotConfig) -> Result<Self, CoreError> {
+        if let Some(model) = &config.platoon_model {
+            crate::platoon_policy::validate_model(model)?;
+        }
+        if config.platoon_policy == PlatoonPolicy::Learned && config.platoon_model.is_none() {
+            return Err(CoreError::Missing);
+        }
         let c = &config.cadences;
         if [
             c.strategy,
@@ -163,6 +202,13 @@ impl HierarchyBot {
             strategy: StrategyController,
             operations: OperationsController,
             platoon: PlatoonController::default(),
+            planner: PlatoonPlanner::default(),
+            waypoint_settler: Default::default(),
+            withdrawal_navigator: Default::default(),
+            plan_directives: BTreeMap::new(),
+            plan_mission: None,
+            plan_context: Default::default(),
+            last_plan_detail: None,
             squads: BTreeMap::new(),
             members: BTreeMap::new(),
             last_report: None,
@@ -360,6 +406,7 @@ impl HierarchyBot {
         let mut reports = vec![];
         let mut squad_reports = vec![];
         let mut proposed = 0;
+        let mut navigation_events = BTreeMap::new();
         for result in &feedback.commands {
             let _ = self.scheduler.acknowledge(result.clone());
         }
@@ -533,12 +580,112 @@ impl HierarchyBot {
         let active = self.book.active().cloned();
         if let Some(order) = &active {
             let terminal = self.book.state().terminal();
+            if self.config.platoon_policy != PlatoonPolicy::Legacy && !terminal {
+                let live_members: BTreeMap<_, Vec<_>> = self
+                    .members
+                    .iter()
+                    .filter_map(|(&id, units)| {
+                        let mut live: Vec<_> = units
+                            .iter()
+                            .copied()
+                            .filter(|id| s.own(*id).is_some_and(|u| u.active && u.health > 0.0))
+                            .collect();
+                        live.sort();
+                        live.dedup();
+                        (!live.is_empty()).then_some((id, live))
+                    })
+                    .collect();
+                let changed_members = self.plan_directives.len() != live_members.len()
+                    || live_members.iter().any(|(id, units)| {
+                        self.plan_directives
+                            .get(id)
+                            .is_none_or(|d| d.assignment.units != *units)
+                    });
+                if initial
+                    || self.plan_mission != Some(order.key())
+                    || changed_members
+                    || s.tick.0.is_multiple_of(self.config.cadences.platoon)
+                {
+                    if self.plan_mission != Some(order.key()) {
+                        // A new parent revision revokes the previous plan's
+                        // dwell. Expose a fresh decision state before inference.
+                        self.plan_context = Default::default();
+                    }
+                    let requested = match self.config.platoon_policy {
+                        PlatoonPolicy::Direct => Some(PlatoonPlanKind::Direct),
+                        PlatoonPolicy::Screen => Some(PlatoonPlanKind::Screen),
+                        PlatoonPolicy::Pincer => Some(PlatoonPlanKind::Pincer),
+                        PlatoonPolicy::Regroup => Some(PlatoonPlanKind::Regroup),
+                        PlatoonPolicy::Learned => {
+                            let model = self
+                                .config
+                                .platoon_model
+                                .as_ref()
+                                .ok_or(CoreError::Missing)?;
+                            let input = crate::platoon_policy::features(
+                                order,
+                                s,
+                                &self.members,
+                                self.plan_context,
+                            );
+                            let mask =
+                                crate::platoon_policy::action_mask(order, s, self.plan_context);
+                            Some(PlatoonPlanKind::ALL[model.choose(&input, &mask)?])
+                        }
+                        _ => None,
+                    };
+                    let output = self.planner.update(order, s, &self.members, requested);
+                    let report = &output.report;
+                    let stage = match report.stage {
+                        PlanStage::Approach => 0,
+                        PlanStage::Staging => 1,
+                        PlanStage::Commit => 2,
+                        PlanStage::Screen => 3,
+                        PlanStage::Engaged => 4,
+                        PlanStage::Assemble => 5,
+                        PlanStage::Assembled => 6,
+                        PlanStage::Withdraw => 7,
+                        PlanStage::Expired => 8,
+                    };
+                    let plan = PlatoonPlanKind::ALL
+                        .iter()
+                        .position(|p| *p == report.plan)
+                        .expect("known plan");
+                    let detail = plan_detail(report)?;
+                    if self.last_plan_detail.as_ref() != Some(&detail) {
+                        events.push(event(
+                            Tier::Platoon,
+                            "platoon_plan",
+                            Some(order.key()),
+                            detail.clone(),
+                        ));
+                        self.last_plan_detail = Some(detail);
+                    }
+                    self.plan_context.plan = Some(plan);
+                    self.plan_context.plan_started = report.started;
+                    self.plan_context.stage = Some(stage);
+                    self.plan_context.stage_started = report.stage_started;
+                    self.plan_directives = output
+                        .directives
+                        .into_iter()
+                        .map(|d| (d.assignment.squad, d))
+                        .collect();
+                    self.plan_mission = Some(order.key());
+                }
+            }
             self.scheduler.set_region(Some(order.region));
             self.scheduler
                 .set_mission(if terminal { None } else { Some(order.key()) });
             if initial || s.tick.0.is_multiple_of(self.config.cadences.execution) {
                 for (&id, units) in &self.members {
-                    let mut a = self.platoon.assignment(order, id, units.clone());
+                    let directive = (self.config.platoon_policy != PlatoonPolicy::Legacy
+                        && !terminal)
+                        .then(|| self.plan_directives.get(&id))
+                        .flatten();
+                    let mut a = directive.map_or_else(
+                        || self.platoon.assignment(order, id, units.clone()),
+                        |d| d.assignment.clone(),
+                    );
                     if terminal {
                         a.kind = if matches!(
                             order.kind,
@@ -553,6 +700,15 @@ impl HierarchyBot {
                     let controller = self.squads.entry(id).or_default();
                     controller.selection_interval = self.config.cadences.squad;
                     controller.selector = self.config.selector;
+                    if let Some(directive) = directive {
+                        controller.selector = match directive.mode {
+                            FormationMode::Charge => SelectorPolicy::Charge,
+                            FormationMode::Hold => SelectorPolicy::Hold,
+                            FormationMode::Orbit => SelectorPolicy::Orbit,
+                            FormationMode::Encircle => SelectorPolicy::Encircle,
+                            FormationMode::Kite => SelectorPolicy::Kite,
+                        };
+                    }
                     let output = if terminal {
                         controller.fallback(&a, s)
                     } else {
@@ -569,12 +725,76 @@ impl HierarchyBot {
                             next_id: &mut self.next_proposal,
                         },
                     );
+                    let commands = if self.config.platoon_policy != PlatoonPolicy::Legacy {
+                        let commands =
+                            self.waypoint_settler
+                                .process(commands, &output.formation, s, a.kind);
+                        let prior = commands.clone();
+                        let commands = if terminal {
+                            commands
+                        } else {
+                            crate::brains::assault::AssaultNavigator::redirect(order, s, commands)
+                        };
+                        for (old, new) in prior.iter().zip(&commands) {
+                            if old.command != new.command {
+                                navigation_events.insert(
+                                    new.id,
+                                    DecisionEvent {
+                                        tier: Tier::Unit,
+                                        event: "assault_navigation".into(),
+                                        mission: Some(order.key()),
+                                        unit: Some(new.command.unit()),
+                                        detail: format!(
+                                            "short-range cover standoff; proposed {:?}; actual {:?}",
+                                            old.command, new.command
+                                        ),
+                                    },
+                                );
+                            }
+                        }
+                        let prior = commands.clone();
+                        let completed = self.book.state() == MissionStatus::Completed;
+                        let commands = self
+                            .withdrawal_navigator
+                            .redirect(order, s, completed, commands);
+                        for (old, new) in prior.iter().zip(&commands) {
+                            if old.command != new.command {
+                                let unit = new.command.unit();
+                                navigation_events.insert(
+                                    new.id,
+                                    DecisionEvent {
+                                        tier: Tier::Unit,
+                                        event: "withdrawal_navigation".into(),
+                                        mission: Some(order.key()),
+                                        unit: Some(unit),
+                                        detail: format!(
+                                            "{}; rally {:?}; waypoint {:?}; actual {:?}",
+                                            if completed {
+                                                "post-arrival safety"
+                                            } else {
+                                                "rally approach"
+                                            },
+                                            order.rally,
+                                            self.withdrawal_navigator.last_waypoint(unit),
+                                            new.command
+                                        ),
+                                    },
+                                );
+                            }
+                        }
+                        commands
+                    } else {
+                        commands
+                    };
                     proposed += commands.len();
                     for command in commands {
                         self.scheduler.submit(command);
                     }
                 }
                 self.platoon.consume_reports(&squad_reports);
+                self.plan_context.mean_squad_quality =
+                    squad_reports.iter().map(|r| r.quality).sum::<f32>()
+                        / squad_reports.len().max(1) as f32;
                 events.push(event(
                     Tier::Squad,
                     "formation_execution",
@@ -591,6 +811,11 @@ impl HierarchyBot {
         }
         let before = self.scheduler.suppressed;
         let commands = self.scheduler.drain(s.tick, &self.roster);
+        for command in &commands {
+            if let Some(event) = navigation_events.remove(&command.id) {
+                events.push(event);
+            }
+        }
         let suppressed = self.scheduler.suppressed - before;
         let decision = DecisionRecord {
             schema_version: 1,
@@ -612,6 +837,28 @@ impl HierarchyBot {
         Ok(BotStep { commands, decision })
     }
 }
+fn plan_detail(report: &impl Serialize) -> Result<String, CoreError> {
+    fn identifiers(value: &mut serde_json::Value) {
+        match value {
+            serde_json::Value::Object(fields) => {
+                for (name, value) in fields {
+                    if ["id", "squad", "target"].contains(&name.as_str())
+                        && let Some(id) = value.as_u64()
+                    {
+                        *value = serde_json::Value::String(id.to_string());
+                    } else {
+                        identifiers(value);
+                    }
+                }
+            }
+            serde_json::Value::Array(items) => items.iter_mut().for_each(identifiers),
+            _ => {}
+        }
+    }
+    let mut value = serde_json::to_value(report).map_err(|_| CoreError::InvalidInput)?;
+    identifiers(&mut value);
+    serde_json::to_string(&value).map_err(|_| CoreError::InvalidInput)
+}
 fn event(tier: Tier, name: &str, mission: Option<MissionKey>, detail: String) -> DecisionEvent {
     DecisionEvent {
         tier,
@@ -619,5 +866,19 @@ fn event(tier: Tier, name: &str, mission: Option<MissionKey>, detail: String) ->
         mission,
         unit: None,
         detail,
+    }
+}
+
+#[cfg(test)]
+mod plan_event_tests {
+    #[test]
+    fn plan_event_identifier_strings_preserve_u64_without_changing_counts() {
+        let report = serde_json::json!({"mission":{"id":u64::MAX,"revision":7},"squads":[{"squad":u64::MAX-1,"target":u64::MAX-2,"units":3}],"started":9007199254740993_u64});
+        let encoded = super::plan_detail(&report).unwrap();
+        let decoded: serde_json::Value = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(decoded["mission"]["id"], u64::MAX.to_string());
+        assert_eq!(decoded["squads"][0]["squad"], (u64::MAX - 1).to_string());
+        assert_eq!(decoded["squads"][0]["target"], (u64::MAX - 2).to_string());
+        assert_eq!(decoded["squads"][0]["units"], 3);
     }
 }

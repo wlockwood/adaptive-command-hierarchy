@@ -31,7 +31,41 @@ try {
             if ($summary.schema_version -ne 1 -or $manifest.schema_version -ne 1) { throw 'Unsupported evidence schema.' }
             if ($summary.rejected -ne 0) { throw "Unexpected engine rejection in $caseOut" }
             if (($summary.tiers.PSObject.Properties | Measure-Object).Count -ne 6) { throw "Missing controller evidence in $caseOut" }
-            if ($case.BaseName -in @('hold','withdraw') -and -not $summary.outcomes[0].success) { throw "Expected mission success in $caseOut" }
+            if ($case.BaseName -eq 'withdraw' -and -not $summary.outcomes[0].success) { throw "Expected withdrawal mission success in $caseOut" }
+            $holdControlPassed = $false
+            if ($summary.outcomes[0].mission -eq 'hold') {
+                $holdBot = $manifest.configuration.bots[0]
+                $deadline = [int]$holdBot.deadline
+                $center = $holdBot.region.center
+                $radiusSquared = [double]$holdBot.region.radius * [double]$holdBot.region.radius
+                if ($deadline -gt $replay.verified_ticks -or $replay.sample_stride -ne 1 -or $replay.frames.Count -le $deadline) {
+                    throw "HOLD referee replay does not cover every tick through deadline $deadline in $caseOut"
+                }
+                $holdControlPassed = $true
+                $holdControlFailure = $null
+                for ($tick = 1; $tick -le $deadline; $tick++) {
+                    $frame = $replay.frames[$tick]
+                    if ($frame.tick -ne $tick) { throw "HOLD referee replay is missing tick $tick in $caseOut" }
+                    $friendlyInside = $false
+                    foreach ($unit in @($frame.referee.units | Where-Object { $_.active -and $_.role -eq 'combat' -and $_.side -lt 2 })) {
+                        $dx = [double]$unit.position.x - [double]$center.x
+                        $dz = [double]$unit.position.z - [double]$center.z
+                        if (($dx * $dx + $dz * $dz) -le $radiusSquared) {
+                            if ($unit.side -ne 0) {
+                                $holdControlPassed = $false
+                                if (-not $holdControlFailure) { $holdControlFailure = "enemy combat unit entered at tick $tick" }
+                            } else { $friendlyInside = $true }
+                        }
+                    }
+                    if (-not $friendlyInside) {
+                        $holdControlPassed = $false
+                        if (-not $holdControlFailure) { $holdControlFailure = "no active friendly combat unit inside at tick $tick" }
+                    }
+                }
+                if ([bool]$summary.outcomes[0].success -ne $holdControlPassed) {
+                    throw "HOLD outcome disagrees with continuous referee control ($holdControlPassed; $holdControlFailure) in $caseOut"
+                }
+            }
             if ($case.BaseName -eq 'reinforcement' -and -not $summary.outcomes[0].delivered_on_time) { throw "No acknowledged on-time reinforcement in $caseOut" }
             $attacker = @(0..1 | Where-Object { $manifest.configuration.bots[$_].mission -eq 'raid' } | Select-Object -First 1)
             if ($attacker.Count -eq 0) { throw "No attacking opponent in $caseOut" }
@@ -56,7 +90,7 @@ try {
             if ($case.BaseName -in @('defend','reinforcement','developed-base')) {
                 if ($manifest.configuration.mission_targets[0] -ne $manifest.configuration.mission_targets[1] -or $summary.outcomes[0].success -eq $summary.outcomes[1].success) { throw "Asset objectives are not complementary in $caseOut" }
             }
-            $receipts += [pscustomobject]@{scenario=$case.BaseName;seed=$seed;ticks=$summary.ticks;actions=$summary.issued_actions;attacker_side=$attackSide;attacker_advance=$advance;opposing_weapon_range_reached=$reachedRange;outcomes=$summary.outcomes}
+            $receipts += [pscustomobject]@{scenario=$case.BaseName;seed=$seed;ticks=$summary.ticks;actions=$summary.issued_actions;attacker_side=$attackSide;attacker_advance=$advance;opposing_weapon_range_reached=$reachedRange;requested_mission=$manifest.configuration.bots[0].mission;final_mission=$summary.outcomes[0].mission;hold_controlled_through_deadline=$holdControlPassed;outcomes=$summary.outcomes}
             $done++
         }
     }

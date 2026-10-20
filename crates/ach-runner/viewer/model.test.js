@@ -107,3 +107,69 @@ test("generic accepted commands are not mislabeled as production queue acceptanc
   assert.equal(M.select(s, { kind: "unit", id: big }).result.accepted, true);
   assert.equal(M.select(M.snapshot(p, 0, "side0", 0), { kind: "unit", id: big }).result, null);
 });
+
+const platoonPlan = (mission, squadId = "18446744073709551614") => ({
+  mission: { id: mission.id, revision: mission.revision }, plan: "pincer", stage: "approach",
+  started: 4, stage_started: 8, requested: "screen", pending: "regroup",
+  squads: [{ squad: squadId, role: "left_wing", anchor: { x: 12, z: 34 }, target: "18446744073709551613", target_state: "visible", mode: "aggressive", units: 2 }],
+  rationale: "Keep pressure on the disclosed target."
+});
+function addPlanEvent(record, detail, event = "platoon_plan") {
+  record.events ||= [];
+  record.events.push({ tier: "platoon", event, detail: typeof detail === "string" ? detail : JSON.stringify(detail) });
+}
+
+test("platoon plan history follows scrub time and active mission revision", () => {
+  const data = fixture();
+  const active = data.decisions[0].mission;
+  addPlanEvent(data.decisions[0], platoonPlan(active));
+  addPlanEvent(data.decisions[2], { ...platoonPlan(active), stage: "engage" });
+  data.decisions.push({ tick: 15, side: 0, mission: { ...active, revision: 2 }, reports: [], ownership: [], issued: [], events: [] });
+  addPlanEvent(data.decisions.at(-1), platoonPlan({ ...active, revision: 2 }));
+  const prepared = M.prepare(data);
+  assert.equal(M.snapshot(prepared, 0, "side0", 0).platoonPlan.stage, "approach");
+  assert.equal(M.snapshot(prepared, 12, "side0", 0).platoonPlan.stage, "engage");
+  assert.equal(M.snapshot(prepared, 14, "side0", 0).platoonPlan.mission.revision, 1);
+  assert.equal(M.snapshot(prepared, 15, "side0", 0).platoonPlan.mission.revision, 2);
+  assert.equal(M.snapshot(prepared, 12, "side0", 0).platoonPlan.stage, "engage");
+});
+
+test("platoon plan is selected only from the active side and same mission revision", () => {
+  const data = fixture();
+  const mission = data.decisions[0].mission;
+  addPlanEvent(data.decisions[1], platoonPlan(mission)); // Opponent side, matching mission key.
+  addPlanEvent(data.decisions[0], platoonPlan({ ...mission, revision: 99 })); // Own side, stale/future revision.
+  const state = M.snapshot(M.prepare(data), 12, "side0", 0);
+  assert.equal(state.platoonPlan, null);
+  const side1 = M.snapshot(M.prepare(data), 0, "side1", 1);
+  assert.equal(side1.platoonPlan.plan, "pincer");
+});
+
+test("malformed and legacy platoon-plan details are ignored", () => {
+  const data = fixture();
+  const mission = data.decisions[0].mission;
+  addPlanEvent(data.decisions[0], "not json");
+  addPlanEvent(data.decisions[0], { ...platoonPlan(mission), squads: [{ squad: 1, role: "left_wing" }] });
+  addPlanEvent(data.decisions[0], { ...platoonPlan(mission), mission: { id: 1, revision: 1 } });
+  const state = M.snapshot(M.prepare(data), 0, "side0", 0);
+  assert.equal(state.platoonPlan, null);
+});
+
+test("platoon report preserves large squad, target, and unit ID strings exactly", () => {
+  const data = fixture();
+  const mission = data.decisions[0].mission;
+  addPlanEvent(data.decisions[0], platoonPlan(mission));
+  const plan = M.snapshot(M.prepare(data), 0, "side0", 0).platoonPlan;
+  assert.equal(plan.squads[0].squad, "18446744073709551614");
+  assert.equal(plan.squads[0].target, "18446744073709551613");
+  assert.equal(plan.squads[0].units, 2);
+});
+
+test("actual native platoon-plan event excerpt parses numeric squad unit counts", () => {
+  const data = fixture();
+  addPlanEvent(data.decisions[0], `{"mission":{"id":"1","revision":1},"pending":null,"plan":"pincer","rationale":"requested: fixed plan; stage Staging","requested":"pincer","squads":[{"anchor":{"x":588.0140380859375,"z":261.5142822265625},"mode":"hold","role":"fix","squad":"1","target":"4294967306","target_state":"live","units":2},{"anchor":{"x":717.745849609375,"z":462.9929504394531},"mode":"hold","role":"flank_left","squad":"2","target":"4294967306","target_state":"live","units":2},{"anchor":{"x":722.265380859375,"z":63.018470764160156},"mode":"hold","role":"flank_right","squad":"3","target":"4294967306","target_state":"live","units":2}],"stage":"staging","stage_started":0,"started":0}`);
+  const plan = M.snapshot(M.prepare(data), 0, "side0", 0).platoonPlan;
+  assert.equal(plan.squads[0].squad, "1");
+  assert.equal(plan.squads[0].target, "4294967306");
+  assert.equal(plan.squads[0].units, 2);
+});

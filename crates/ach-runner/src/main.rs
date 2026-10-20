@@ -1,6 +1,7 @@
 mod artifacts;
 mod baselines;
 mod inspector;
+mod platoon_eval;
 use std::{collections::BTreeSet, path::PathBuf};
 const HELP: &str = "Adaptive Command Hierarchy: deterministic MiniBAR POC\nUsage: ach-runner --scenario FILE [--seed N] [--max-ticks N] [--doctrine preserve|raid|sacrifice] [--selector heuristic|tactical|charge|hold|orbit|encircle|kite] [--learner-side 0|1] [--out DIRECTORY]\n       ach-runner --inspect RUN_DIRECTORY [--out NEW_HTML_FILE]\n       ach-runner --compare-formations SCENARIO_DIRECTORY [--seed N] [--learner-side 0|1] [--out NEW_DIRECTORY]\nComparison defaults: seeds 7 and 19, learner side 0, unchanged opponent. Scenario-relative catalog/map paths are supported. Existing output paths are never overwritten.\n";
 fn main() {
@@ -12,7 +13,9 @@ fn main() {
 fn run() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args == ["--help"] || args == ["-h"] {
-        print!("{HELP}");
+        print!(
+            "{HELP}\nPlatoon policies: --platoon-policy legacy|coordinated|direct|screen|pincer|regroup\nLoad a learned platoon: --platoon-model FILE [--learner-side 0|1]\nCompare complete plans: --compare-platoons SCENARIO_DIRECTORY [--platoon-model FILE] [--seed N] [--out NEW_DIRECTORY]\nPlatoon comparison defaults to assessment seeds 53,67,79,97 and side 0. Train with the separate ach-train binary.\n"
+        );
         return Ok(());
     }
     if args.iter().any(|a| a == "--inspect")
@@ -25,6 +28,8 @@ fn run() -> Result<(), String> {
                 "--selector",
                 "--learner-side",
                 "--compare-formations",
+                "--platoon-policy",
+                "--platoon-model",
             ]
             .contains(&a.as_str())
         })
@@ -41,7 +46,10 @@ fn run() -> Result<(), String> {
     let mut max_ticks = None;
     let mut doctrine = None;
     let mut comparison = None;
+    let mut platoon_comparison = None;
     let mut selector = None;
+    let mut platoon_policy = None;
+    let mut platoon_model = None;
     let mut learner_side = 0usize;
     let mut n = 0;
     while n < args.len() {
@@ -56,6 +64,9 @@ fn run() -> Result<(), String> {
             "--compare-formations",
             "--selector",
             "--learner-side",
+            "--platoon-policy",
+            "--platoon-model",
+            "--compare-platoons",
         ]
         .contains(&key.as_str())
         {
@@ -74,6 +85,16 @@ fn run() -> Result<(), String> {
             "--scenario" => scenario = Some(PathBuf::from(value)),
             "--inspect" => inspect = Some(PathBuf::from(value)),
             "--compare-formations" => comparison = Some(PathBuf::from(value)),
+            "--compare-platoons" => platoon_comparison = Some(PathBuf::from(value)),
+            "--platoon-policy" => {
+                let policy: ach_core::PlatoonPolicy = serde_json::from_value(serde_json::json!(value))
+                    .map_err(|_| "invalid platoon policy; use legacy|coordinated|direct|screen|pincer|regroup|learned")?;
+                if policy == ach_core::PlatoonPolicy::Learned {
+                    return Err("use --platoon-model FILE for learned platoon selection".into());
+                }
+                platoon_policy = Some(policy);
+            }
+            "--platoon-model" => platoon_model = Some(PathBuf::from(value)),
             "--selector" => {
                 if !baselines::SELECTORS.contains(&value.as_str()) {
                     return Err(
@@ -108,6 +129,40 @@ fn run() -> Result<(), String> {
         }
         n += 2;
     }
+    if let Some(directory) = platoon_comparison {
+        if comparison.is_some()
+            || inspect.is_some()
+            || scenario.is_some()
+            || max_ticks.is_some()
+            || doctrine.is_some()
+            || selector.is_some()
+            || platoon_policy.is_some()
+        {
+            return Err(
+                "--compare-platoons accepts only --seed, --learner-side, --platoon-model and --out"
+                    .into(),
+            );
+        }
+        let seeds = seed.map_or_else(|| vec![53, 67, 79, 97], |seed| vec![seed]);
+        let out = output.unwrap_or_else(|| {
+            PathBuf::from("runs").join(format!(
+                "platoon-comparison-{}",
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .expect("clock")
+                    .as_nanos()
+            ))
+        });
+        platoon_eval::compare(
+            &directory,
+            platoon_model.as_deref(),
+            &seeds,
+            learner_side,
+            &out,
+        )
+        .map_err(|e| e.to_string())?;
+        return Ok(());
+    }
     if let Some(run) = inspect {
         if scenario.is_some() || seed.is_some() || max_ticks.is_some() || doctrine.is_some() {
             return Err(
@@ -121,7 +176,13 @@ fn run() -> Result<(), String> {
         return Ok(());
     }
     if let Some(directory) = comparison {
-        if scenario.is_some() || max_ticks.is_some() || doctrine.is_some() || selector.is_some() {
+        if scenario.is_some()
+            || max_ticks.is_some()
+            || doctrine.is_some()
+            || selector.is_some()
+            || platoon_policy.is_some()
+            || platoon_model.is_some()
+        {
             return Err("cannot combine --compare-formations with --scenario, --max-ticks, --doctrine or --selector".into());
         }
         let seeds = seed.map_or_else(|| vec![7, 19], |seed| vec![seed]);
@@ -138,6 +199,8 @@ fn run() -> Result<(), String> {
         return Ok(());
     }
     if selector.is_none()
+        && platoon_policy.is_none()
+        && platoon_model.is_none()
         && seen
             .iter()
             .any(|option| option.as_str() == "--learner-side")
@@ -145,6 +208,9 @@ fn run() -> Result<(), String> {
         return Err("--learner-side requires --selector or --compare-formations".into());
     }
     let path = scenario.ok_or("--scenario is required; use --help")?;
+    if platoon_policy.is_some() && platoon_model.is_some() {
+        return Err("choose either --platoon-policy or --platoon-model".into());
+    }
     let mut config = baselines::load_scenario(&path).map_err(|e| e.to_string())?;
     if let Some(n) = seed {
         config.seed = n;
@@ -157,6 +223,21 @@ fn run() -> Result<(), String> {
     }
     if let Some(selector) = selector {
         baselines::set_selector(&mut config, learner_side, &selector).map_err(|e| e.to_string())?;
+    }
+    if let Some(policy) = platoon_policy {
+        config.bots[learner_side].platoon_policy = policy;
+        config.bots[learner_side].platoon_model = None;
+    }
+    if let Some(path) = platoon_model {
+        let model = ach_core::policy::DensePolicy::from_json(
+            &std::fs::read_to_string(&path)
+                .map_err(|e| format!("platoon model {}: {e}", path.display()))?,
+        )
+        .map_err(|e| format!("invalid platoon model: {e}"))?;
+        ach_core::platoon_policy::validate_model(&model)
+            .map_err(|e| format!("incompatible platoon model: {e}"))?;
+        config.bots[learner_side].platoon_policy = ach_core::PlatoonPolicy::Learned;
+        config.bots[learner_side].platoon_model = Some(model);
     }
     config.validate().map_err(|e| e.to_string())?;
     let output = output

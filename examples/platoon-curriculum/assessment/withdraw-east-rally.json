@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "name": "withdraw-east-rally",
+  "seed": 67,
+  "max_ticks": 390,
+  "map_size": {
+    "x": 1024,
+    "z": 512
+  },
+  "starting_resources": {
+    "metal": 400,
+    "energy": 400
+  },
+  "catalog_path": "../inputs/catalog.json",
+  "spawns": [
+    {
+      "side": 0,
+      "definition": "line-infantry",
+      "position": {
+        "x": 500,
+        "z": 120
+      }
+    },
+    {
+      "side": 0,
+      "definition": "guard",
+      "position": {
+        "x": 540,
+        "z": 175
+      }
+    },
+    {
+      "side": 0,
+      "definition": "raider",
+      "position": {
+        "x": 500,
+        "z": 230
+      }
+    },
+    {
+      "side": 0,
+      "definition": "skirmisher",
+      "position": {
+        "x": 540,
+        "z": 285
+      }
+    },
+    {
+      "side": 1,
+      "definition": "artillery",
+      "position": {
+        "x": 700,
+        "z": 130
+      }
+    },
+    {
+      "side": 1,
+      "definition": "raider",
+      "position": {
+        "x": 750,
+        "z": 205
+      }
+    },
+    {
+      "side": 1,
+      "definition": "guard",
+      "position": {
+        "x": 700,
+        "z": 300
+      }
+    },
+    {
+      "side": 1,
+      "definition": "line-infantry",
+      "position": {
+        "x": 770,
+        "z": 350
+      }
+    }
+  ],
+  "bots": [
+    {
+      "mission": "withdraw",
+      "region": {
+        "center": {
+          "x": 512,
+          "z": 256
+        },
+        "radius": 700
+      },
+      "rally": {
+        "x": 100,
+        "z": 256
+      },
+      "deadline": 360,
+      "expires": 390,
+      "product": "line-infantry",
+      "cadences": {
+        "execution": 15
+      },
+      "platoon_policy": "coordinated"
+    },
+    {
+      "mission": "raid",
+      "region": {
+        "center": {
+          "x": 512,
+          "z": 256
+        },
+        "radius": 700
+      },
+      "rally": {
+        "x": 920,
+        "z": 256
+      },
+      "deadline": 360,
+      "expires": 390,
+      "product": "line-infantry",
+      "cadences": {
+        "execution": 15
+      },
+      "platoon_policy": "legacy"
+    }
+  ],
+  "sensors": [
+    {
+      "sight": 850,
+      "radar": 0,
+      "error": 8
+    },
+    {
+      "sight": 850,
+      "radar": 0,
+      "error": 8
+    }
+  ]
+}

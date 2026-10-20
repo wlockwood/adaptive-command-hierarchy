@@ -153,6 +153,19 @@ impl FormationExecutor {
             });
         let mut intents = vec![];
         let mut in_slot = 0;
+        // MiniBAR accepts half-open map coordinates, but tactical movers need
+        // room for their footprint and route-cell quantization. Stay 32 units
+        // inside the map when that remains within the assignment authority.
+        let inset = 32.0_f32.min(view.map_size.x.min(view.map_size.z) * 0.25);
+        let map_min = Point2::new(inset, inset);
+        let map_max = Point2::new(view.map_size.x - inset, view.map_size.z - inset);
+        // Last-resort fallback stays in the engine's half-open map even when
+        // a tiny/edge-hugging authority region has no 32-unit inset overlap.
+        let map_max_exclusive = Point2::new(
+            view.map_size.x.next_down().max(0.0),
+            view.map_size.z.next_down().max(0.0),
+        );
+        let mut no_route = false;
         for (&id, &slot) in &s.slots {
             let Some(u) = view.own(id).filter(|u| u.active) else {
                 continue;
@@ -196,7 +209,35 @@ impl FormationExecutor {
                 center: s.assignment.region.center,
                 radius: (s.assignment.region.radius - 32.0).max(0.0),
             };
-            let destination = guarded.constrain(goal).clamp(view.map_size);
+            let inset_candidate = Point2::new(
+                guarded.constrain(goal).x.clamp(map_min.x, map_max.x),
+                guarded.constrain(goal).z.clamp(map_min.z, map_max.z),
+            );
+            let destination = if guarded.contains(inset_candidate) {
+                inset_candidate
+            } else {
+                no_route = true;
+                if s.assignment.region.contains(u.position)
+                    && u.position.finite()
+                    && u.position.x >= 0.0
+                    && u.position.z >= 0.0
+                    && u.position.x < view.map_size.x
+                    && u.position.z < view.map_size.z
+                {
+                    // There is no legal inset waypoint. Preserve the current
+                    // authorized location and expose the navigation blocker.
+                    u.position
+                } else {
+                    let boundary = s.assignment.region.constrain(goal).clamp(map_max_exclusive);
+                    if s.assignment.region.contains(boundary) {
+                        boundary
+                    } else {
+                        // No move can satisfy both the map and mission
+                        // authority. Do not issue an out-of-region fallback.
+                        continue;
+                    }
+                }
+            };
             if u.position.distance(destination) <= 8.0 {
                 in_slot += 1;
             }
@@ -216,7 +257,9 @@ impl FormationExecutor {
             requested: s.requested,
             accepted: s.accepted,
             quality,
-            blocker: if quality < 0.5 {
+            blocker: if no_route {
+                Some(Blocker::NoRoute)
+            } else if quality < 0.5 {
                 Some(Blocker::ExecutionDrift)
             } else {
                 None

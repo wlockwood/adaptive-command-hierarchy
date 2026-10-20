@@ -1,0 +1,161 @@
+{
+  "schema_version": 1,
+  "name": "withdraw-north-flank",
+  "seed": 29,
+  "max_ticks": 480,
+  "map_size": {
+    "x": 1024,
+    "z": 512
+  },
+  "starting_resources": {
+    "metal": 400,
+    "energy": 400
+  },
+  "catalog_path": "../inputs/catalog.json",
+  "spawns": [
+    {
+      "side": 0,
+      "definition": "guard",
+      "position": {
+        "x": 410,
+        "z": 330
+      }
+    },
+    {
+      "side": 0,
+      "definition": "line-infantry",
+      "position": {
+        "x": 445,
+        "z": 365
+      }
+    },
+    {
+      "side": 0,
+      "definition": "skirmisher",
+      "position": {
+        "x": 475,
+        "z": 300
+      }
+    },
+    {
+      "side": 0,
+      "definition": "raider",
+      "position": {
+        "x": 430,
+        "z": 270
+      }
+    },
+    {
+      "side": 0,
+      "definition": "line-infantry",
+      "position": {
+        "x": 480,
+        "z": 400
+      }
+    },
+    {
+      "side": 0,
+      "definition": "artillery",
+      "position": {
+        "x": 390,
+        "z": 380
+      }
+    },
+    {
+      "side": 1,
+      "definition": "raider",
+      "position": {
+        "x": 680,
+        "z": 160
+      }
+    },
+    {
+      "side": 1,
+      "definition": "guard",
+      "position": {
+        "x": 710,
+        "z": 190
+      }
+    },
+    {
+      "side": 1,
+      "definition": "line-infantry",
+      "position": {
+        "x": 735,
+        "z": 225
+      }
+    },
+    {
+      "side": 1,
+      "definition": "artillery",
+      "position": {
+        "x": 650,
+        "z": 135
+      }
+    },
+    {
+      "side": 1,
+      "definition": "skirmisher",
+      "position": {
+        "x": 740,
+        "z": 300
+      }
+    }
+  ],
+  "bots": [
+    {
+      "mission": "withdraw",
+      "region": {
+        "center": {
+          "x": 512,
+          "z": 256
+        },
+        "radius": 700
+      },
+      "rally": [
+        120,
+        80
+      ],
+      "deadline": 450,
+      "expires": 480,
+      "product": "line-infantry",
+      "cadences": {
+        "execution": 15
+      },
+      "platoon_policy": "coordinated"
+    },
+    {
+      "mission": "raid",
+      "region": {
+        "center": {
+          "x": 512,
+          "z": 256
+        },
+        "radius": 700
+      },
+      "rally": {
+        "x": 900,
+        "z": 256
+      },
+      "deadline": 450,
+      "expires": 480,
+      "product": "line-infantry",
+      "cadences": {
+        "execution": 15
+      },
+      "platoon_policy": "legacy"
+    }
+  ],
+  "sensors": [
+    {
+      "sight": 850,
+      "radar": 0,
+      "error": 8
+    },
+    {
+      "sight": 850,
+      "radar": 0,
+      "error": 8
+    }
+  ]
+}

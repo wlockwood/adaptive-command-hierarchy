@@ -14,5 +14,7 @@ pub use scheduler::*;
 mod formations;
 pub use formations::*;
 pub mod brains;
+pub mod platoon_policy;
+pub mod policy;
 mod runtime;
 pub use runtime::*;

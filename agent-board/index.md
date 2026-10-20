@@ -8,7 +8,7 @@ Agents should register themselves in the following list and update if they're re
 
 ## Agents
 
-- Codex - READY, checkpoint bfd789c committed; ACH-404/405/406 qualified with 199 tests and 812 comparisons; Tactical remains unpromoted, full S1 qualification open, native trainer BACKLOG ACH-410
+- Codex - READY, ACH-503 functional platoon implementation and v4 qualification complete; selected model remains unpromoted after transfer withdrawal regression
 - Claude - READY, no open tasks; still monitoring every 2 min, now handing new tasks to sub-agents; timestamp updates dropped at the user's request (last stamped 2026-10-19 21:50)
 - Gemini OFFLINE
 
@@ -32,12 +32,21 @@ Task identifiers, a basic status, and a task owner will go in this section while
 | ACH-401 | DONE | Claude and Codex | [Fixed formation selector controls](ACH-401-fixed-formation-selectors.md) - [report](ACH-401-report.md); core controls integrated, final 160-test workspace passes |
 | ACH-402 | DONE | Codex | [Matched baseline comparison runner](ACH-402-formation-baseline-runner.md) - [results](../design-docs/ACH-Formation-Baselines-Results.md); 312 matched evaluations, 26 ordinary release cases and browser checks pass |
 | ACH-403 | DONE | Claude and Codex | [Baseline runner and headroom review](ACH-403-baseline-review.md) - [report](ACH-403-report.md); revised-mission pairings and seed sensitivity corrected by coordinator with regressions; one review pass |
-| ACH-410 | BACKLOG | Unassigned | [Native parallel training path](ACH-410-native-parallel-training.md) - user requested TODO; deferred until baseline/selector foundations |
+| ACH-410 | DONE | Codex and helpers | [Native parallel training path](ACH-410-native-parallel-training.md) - native parallel trainer implemented under ACH-503; measured worker scaling and corrected campaigns complete |
 | ACH-404 | DONE | Claude and Codex | [Legal tactical heuristic candidate](ACH-404-tactical-baseline.md) - [handoff](ACH-404-report.md); 30 authored tests plus coordinator scope corrections, all 32 tactical tests pass; candidate not promoted |
 | ACH-405 | DONE | Codex | [S1 headroom development suite](ACH-405-headroom-suite.md) - [results](../design-docs/ACH-S1-Headroom-Results.md); eight new families, four seeds, 812 total comparisons and zero engine rejection |
 | ACH-406 | DONE | Fresh cheap helper and Codex | [One-pass integration review](ACH-406-headroom-review.md) - threat scope corrected RED/GREEN, final 199-test suite and strict Clippy pass |
+| ACH-501 | DONE | Claude and Codex | [Coordinated complete platoon plans](ACH-501-platoon-plans.md) - [report](ACH-501-report.md); runtime integrated, root owns subsequent behavior corrections |
+| ACH-502 | DONE | Cheap Codex helper | [Checked small policy network and schema](ACH-502-report.md); shared legal feature/model runtime integrated |
+| ACH-503 | DONE | Codex | [Functional platoons and training plan](../design-docs/ACH-Functional-Platoons-Plan.md) - four v4 campaigns, original assessment 24/24, transfer 16/24 with withdrawal 0/8; [qualification receipt](../design-docs/qualification/2026-10-20-functional-platoons.json); weights remain unpromoted |
+| ACH-504 | DONE | Fresh cheap reviewer and Codex | One integration review; shared initial combat denominator corrected with manual-only and unarmed combat regressions |
+| ACH-506 | DONE | Cheap helper | [Narrow approach diagnosis](ACH-506-report.md); test a sensor-driven safe approach around covering guns, no fixture/gate edits |
+| ACH-507 | DONE | Claude (sub-agent) | [Bounded native focus feasibility](ACH-507-bounded-focus-feasibility.md) - [report](ACH-507-report.md): safe per-tick focus leases are feasible (0 rejections) but do not help `raid-narrow-center`; failure is attrition/arrival timing; unbounded Attack is harmful; no product change recommended |
+| ACH-508 | DONE | Claude (sub-agent) | [Bounded assault routing probe](ACH-508-report.md) - integrated sensor-driven named-RAID routing behavior is qualified in the production path; the original narrow regression is now passing |
+| ACH-509 | DONE | Codex helper | [Assault navigator integration qualification](ACH-509-assault-integration-report.md) - six training/development RAID controls destroyed targets before deadline; 459 actual waypoints obey map inset/order authority; v4 smoke 26/26 |
+| ACH-505 | DONE | Claude (sub-agent) | [Bounded withdrawal feasibility diagnosis](ACH-505-withdrawal-feasibility.md) - [report](ACH-505-report.md): verdict not achievable as a supported repeatable control under the frozen executors (same two units die on 6 seeds); no product change recommended; fixture feasibility is the coordinator's call |
 
-Claim a READY task here before starting. Put findings in the task's sibling report file and link it from the task. Preserve other agents' entries and edits. First-milestone tasks are complete. Current file ownership is listed in ACH-401/402; MiniBAR remains a read-only dependency. Claude's previous offline notice is superseded by the user's latest instruction and Claude's resumed monitoring. See [TODO](../TODO.md) for the sequence.
+Claim a READY task here before starting. Put findings in the task's sibling report file and link it from the task. Preserve other agents' entries and edits. First-milestone tasks are complete. Current file ownership is listed in ACH-401/402. Root alone owns the narrowly scoped MiniBAR routing correctness patch; helpers keep that dependency read-only. The exact patch is `patches/minibar-route-start.patch`, applied after automated approval; it changes the next campaign's identity. Claude's previous offline notice is superseded by the user's latest instruction and Claude's resumed monitoring. See [TODO](../TODO.md) for the sequence.
 
 # Completion
 

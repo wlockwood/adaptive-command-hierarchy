@@ -129,7 +129,24 @@ pub struct SideOutcome {
     pub protected_target_health_fraction: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub protected_target_health_deficit: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub raid_target_damage_fraction: Option<f32>,
 }
+
+#[derive(Clone, Copy, Debug)]
+struct TargetHealthProgress {
+    initial: f64,
+    latest: f64,
+    destroyed: bool,
+}
+
+impl TargetHealthProgress {
+    fn fraction(self) -> f32 {
+        let final_health = if self.destroyed { 0.0 } else { self.latest };
+        ((self.initial - final_health).max(0.0) / self.initial).clamp(0.0, 1.0) as f32
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EpisodeSummary {
     pub schema_version: u32,
@@ -146,7 +163,7 @@ pub struct EpisodeSummary {
     pub completion_disagreements: usize,
     pub tiers: std::collections::BTreeMap<Tier, usize>,
 }
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProfileTimes {
     pub formation_selection_ns: u128,
     pub formation_execution_ns: u128,
@@ -163,6 +180,174 @@ pub struct EpisodeResult {
     pub actions: Vec<minibar::QueuedAction>,
     pub jobs: Vec<Option<ach_core::brains::quartermaster::SupplyJob>>,
     pub profile: ProfileTimes,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct EpisodeMetrics {
+    pub summary: EpisodeSummary,
+    pub final_state_hash: u64,
+    pub profile: ProfileTimes,
+}
+
+/// Parsed map and unit catalog shared by repeated runs of a scenario family.
+/// The map, catalog path, map path, map size, and sensor inputs are frozen at
+/// construction. File contents are a snapshot: changes on disk after `new`
+/// do not affect this prepared episode.
+#[derive(Clone)]
+pub struct PreparedEpisode {
+    map_size: Point2,
+    catalog_path: Option<PathBuf>,
+    map_path: Option<PathBuf>,
+    sensors: [SensorConfig; 2],
+    map: Arc<minibar::CompiledMap>,
+    catalog: Arc<WorldCatalog>,
+}
+
+impl PreparedEpisode {
+    pub fn new(c: &EpisodeConfig) -> Result<Self, AdapterError> {
+        c.validate()?;
+        let map = if let Some(path) = &c.map_path {
+            let json = std::fs::read_to_string(path).map_err(err)?;
+            let (source, _) =
+                minibar::MapSource::from_json(&json, minibar::map::HelloMapOptions::default())
+                    .map_err(err)?;
+            Arc::new(minibar::CompiledMap::compile(source).map_err(err)?)
+        } else {
+            fixtures::flat_map(c.map_size.x, c.map_size.z)
+        };
+        if map.width != c.map_size.x || map.depth != c.map_size.z {
+            return Err(err("map_size must match the loaded map"));
+        }
+        let defs = if let Some(path) = &c.catalog_path {
+            minibar::catalog::load_catalog(path)
+                .map_err(err)?
+                .units
+                .into_values()
+                .collect()
+        } else {
+            let mut ranger = fixtures::synthetic_unit("fixture-ranger", 100.0);
+            let mut foe = fixtures::synthetic_unit("fixture-foe", 80.0);
+            let mut factory = fixtures::synthetic_factory();
+            for (d, sensor) in [(&mut ranger, &c.sensors[0]), (&mut foe, &c.sensors[1])] {
+                d.strategic.sight_distance = Some(sensor.sight);
+                d.strategic.radar_radius = Some(sensor.radar);
+            }
+            factory.strategic.sight_distance = Some(c.sensors[0].sight);
+            factory.strategic.radar_radius = Some(c.sensors[0].radar);
+            vec![ranger, foe, factory]
+        };
+        let catalog = Arc::new(WorldCatalog::new(defs).map_err(err)?);
+        validate_catalog_inputs(c, &catalog)?;
+        Ok(Self {
+            map_size: c.map_size,
+            catalog_path: c.catalog_path.clone(),
+            map_path: c.map_path.clone(),
+            sensors: c.sensors.clone(),
+            map,
+            catalog,
+        })
+    }
+
+    fn validate_frozen_inputs(&self, c: &EpisodeConfig) -> Result<(), AdapterError> {
+        c.validate()?;
+        if self.map_size != c.map_size
+            || self.catalog_path != c.catalog_path
+            || self.map_path != c.map_path
+            || self
+                .sensors
+                .iter()
+                .zip(&c.sensors)
+                .any(|(a, b)| a.sight != b.sight || a.radar != b.radar || a.error != b.error)
+        {
+            return Err(err(
+                "prepared episode cannot be reused with different map_size, map_path, catalog_path or sensors",
+            ));
+        }
+        validate_catalog_inputs(c, &self.catalog)
+    }
+
+    /// Counts the scenario's initial combat-role spawns for one side using the
+    /// same role definition used by episode outcome metrics.
+    pub fn initial_combat_count(&self, c: &EpisodeConfig, side: u8) -> Result<usize, AdapterError> {
+        self.validate_frozen_inputs(c)?;
+        if side > 1 {
+            return Err(err("side must be 0 or 1"));
+        }
+        Ok(c.spawns
+            .iter()
+            .filter(|spawn| spawn.side == side)
+            .filter(|spawn| {
+                self.catalog
+                    .id(&spawn.definition)
+                    .and_then(|id| self.catalog.get(id))
+                    .is_some_and(|definition| {
+                        crate::observation::role(definition) == UnitRole::Combat
+                    })
+            })
+            .count())
+    }
+
+    pub fn run(&self, c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
+        self.validate_frozen_inputs(c)?;
+        run_prepared(c, self, true).map(|run| run.full.expect("full evidence requested"))
+    }
+
+    pub fn run_metrics(&self, c: &EpisodeConfig) -> Result<EpisodeMetrics, AdapterError> {
+        self.validate_frozen_inputs(c)?;
+        let run = run_prepared(c, self, false)?;
+        Ok(EpisodeMetrics {
+            summary: run.summary,
+            final_state_hash: run.final_state_hash,
+            profile: run.profile,
+        })
+    }
+}
+
+#[cfg(test)]
+mod initial_combat_count_tests {
+    use super::*;
+
+    #[test]
+    fn counts_every_combat_role_and_excludes_factory_and_builder() {
+        let mut config = EpisodeConfig::default();
+        let mut prepared = PreparedEpisode::new(&config).unwrap();
+        config.spawns = [
+            (0, "manual-only"),
+            (0, "unarmed-mobile"),
+            (0, "fixture-factory"),
+            (0, "builder"),
+            (1, "unarmed-mobile"),
+        ]
+        .into_iter()
+        .map(|(side, definition)| SpawnConfig {
+            side,
+            definition: definition.into(),
+            position: Point2::new(200.0 + side as f32 * 400.0, 200.0),
+            name: None,
+            health_fraction: 1.0,
+        })
+        .collect();
+        let mut manual = fixtures::synthetic_unit("manual-only", 100.0);
+        manual.weapons[0].manual_fire = true;
+        let mut unarmed = fixtures::synthetic_unit("unarmed-mobile", 0.0);
+        unarmed.weapons.clear();
+        let factory = fixtures::synthetic_factory();
+        let mut builder = fixtures::synthetic_unit("builder", 0.0);
+        builder.weapons.clear();
+        builder.strategic.is_builder = true;
+
+        prepared.catalog =
+            Arc::new(WorldCatalog::new(vec![manual, unarmed, factory, builder]).unwrap());
+
+        assert_eq!(prepared.initial_combat_count(&config, 0).unwrap(), 2);
+        assert_eq!(prepared.initial_combat_count(&config, 1).unwrap(), 1);
+    }
+}
+
+struct PreparedRun {
+    summary: EpisodeSummary,
+    final_state_hash: u64,
+    profile: ProfileTimes,
+    full: Option<EpisodeResult>,
 }
 /// Replays actual engine orders from the initial scenario, without any bot.
 pub fn replay_actions(
@@ -283,38 +468,11 @@ pub fn build_world(c: &EpisodeConfig) -> Result<World, AdapterError> {
 fn build_world_with_targets(
     c: &EpisodeConfig,
 ) -> Result<(World, [Option<UnitId>; 2]), AdapterError> {
-    c.validate()?;
-    let map = if let Some(path) = &c.map_path {
-        let json = std::fs::read_to_string(path).map_err(err)?;
-        let (source, _) =
-            minibar::MapSource::from_json(&json, minibar::map::HelloMapOptions::default())
-                .map_err(err)?;
-        Arc::new(minibar::CompiledMap::compile(source).map_err(err)?)
-    } else {
-        fixtures::flat_map(c.map_size.x, c.map_size.z)
-    };
-    if map.width != c.map_size.x || map.depth != c.map_size.z {
-        return Err(err("map_size must match the loaded map"));
-    }
-    let defs = if let Some(path) = &c.catalog_path {
-        minibar::catalog::load_catalog(path)
-            .map_err(err)?
-            .units
-            .into_values()
-            .collect()
-    } else {
-        let mut ranger = fixtures::synthetic_unit("fixture-ranger", 100.0);
-        let mut foe = fixtures::synthetic_unit("fixture-foe", 80.0);
-        let mut factory = fixtures::synthetic_factory();
-        for (d, sensor) in [(&mut ranger, &c.sensors[0]), (&mut foe, &c.sensors[1])] {
-            d.strategic.sight_distance = Some(sensor.sight);
-            d.strategic.radar_radius = Some(sensor.radar);
-        }
-        factory.strategic.sight_distance = Some(c.sensors[0].sight);
-        factory.strategic.radar_radius = Some(c.sensors[0].radar);
-        vec![ranger, foe, factory]
-    };
-    let catalog = Arc::new(WorldCatalog::new(defs).map_err(err)?);
+    let prepared = PreparedEpisode::new(c)?;
+    build_world_with_prepared(c, &prepared)
+}
+
+fn validate_catalog_inputs(c: &EpisodeConfig, catalog: &WorldCatalog) -> Result<(), AdapterError> {
     for (side, name) in c.mission_targets.iter().enumerate() {
         let Some(name) = name else { continue };
         let spawn = c
@@ -358,6 +516,14 @@ fn build_world_with_targets(
             )));
         }
     }
+    Ok(())
+}
+
+fn build_world_with_prepared(
+    c: &EpisodeConfig,
+    prepared: &PreparedEpisode,
+) -> Result<(World, [Option<UnitId>; 2]), AdapterError> {
+    prepared.validate_frozen_inputs(c)?;
     let config = WorldConfig {
         starting_resources: minibar::economy::Resources::new(
             c.starting_resources.metal,
@@ -374,7 +540,9 @@ fn build_world_with_targets(
     // Captured blockers must participate in native occupancy and fire
     // obstruction. The feature-aware constructor is identical on maps that
     // contain no blockers and preserves the catalog IDs of existing units.
-    let mut w = World::new_with_static_features(map, catalog, config).map_err(err)?;
+    let mut w =
+        World::new_with_static_features(prepared.map.clone(), prepared.catalog.clone(), config)
+            .map_err(err)?;
     let mut targets = [None, None];
     for spawn in &c.spawns {
         let def = w.catalog.id(&spawn.definition).expect("validated");
@@ -413,7 +581,19 @@ fn build_world_with_targets(
     Ok((w, targets))
 }
 pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
-    let (mut w, targets) = build_world_with_targets(c)?;
+    PreparedEpisode::new(c)?.run(c)
+}
+
+pub fn run_episode_metrics(c: &EpisodeConfig) -> Result<EpisodeMetrics, AdapterError> {
+    PreparedEpisode::new(c)?.run_metrics(c)
+}
+
+fn run_prepared(
+    c: &EpisodeConfig,
+    prepared: &PreparedEpisode,
+    retain_evidence: bool,
+) -> Result<PreparedRun, AdapterError> {
+    let (mut w, targets) = build_world_with_prepared(c, prepared)?;
     let mut controllers = vec![];
     for side in 0..2 {
         let mut config = c.bots[side as usize].clone();
@@ -428,9 +608,25 @@ pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
         ));
     }
     let mut losses = crate::evaluation::LossLedger::default();
-    let mut decisions = vec![];
-    let mut state_hashes = vec![];
-    let mut actions = vec![];
+    let mut target_health_progress: [Option<TargetHealthProgress>; 2] =
+        std::array::from_fn(|side| {
+            targets[side].and_then(|target| {
+                w.entities
+                    .get(minibar::EntityId::from_raw(target.0))
+                    .map(|entity| TargetHealthProgress {
+                        initial: entity.health,
+                        latest: entity.health,
+                        destroyed: false,
+                    })
+            })
+        });
+    let mut decisions = retain_evidence.then(Vec::new);
+    let mut state_hashes = retain_evidence.then(Vec::new);
+    let mut actions = retain_evidence.then(Vec::new);
+    let mut issued_actions = 0usize;
+    let mut proposed = 0usize;
+    let mut suppressed = 0usize;
+    let mut tiers = BTreeMap::new();
     let mut times = ProfileTimes::default();
     let mut rejected = 0;
     let mut violations = [0usize; 2];
@@ -469,15 +665,44 @@ pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
                 return Err(e);
             }
             if let Some(step) = controller.strategy_mut().last.take() {
-                decisions.push(step.decision);
+                proposed += step.decision.proposed;
+                suppressed += step.decision.suppressed;
+                for event in &step.decision.events {
+                    *tiers.entry(event.tier).or_insert(0) += 1;
+                }
+                if let Some(records) = &mut decisions {
+                    records.push(step.decision);
+                }
             }
-            actions.extend(commands.clone());
+            issued_actions += commands.len();
+            if let Some(actions) = &mut actions {
+                actions.extend(commands.iter().cloned());
+            }
             w.enqueue_actions(commands);
         }
         let t = Instant::now();
         losses.before_step(&w);
         w.step();
         losses.after_step(&w);
+        for (side, progress) in target_health_progress.iter_mut().enumerate() {
+            let (Some(target), Some(progress)) = (targets[side], progress.as_mut()) else {
+                continue;
+            };
+            if !controllers[side]
+                .strategy()
+                .bot
+                .mission()
+                .is_some_and(|order| order.kind == MissionKind::Raid && w.tick <= order.deadline.0)
+            {
+                continue;
+            }
+            if let Some(entity) = w.entities.get(minibar::EntityId::from_raw(target.0)) {
+                progress.latest = entity.health.max(0.0);
+            } else if losses.contains_entity(target) {
+                progress.destroyed = true;
+                progress.latest = 0.0;
+            }
+        }
         times.world_ns += t.elapsed().as_nanos();
         rejected += w
             .action_decisions
@@ -512,7 +737,9 @@ pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
                     crate::evaluation::objective_met(&w, side as u8, o, &losses, violations[side]);
             }
         }
-        state_hashes.push((w.tick, w.state_hash()));
+        if let Some(hashes) = &mut state_hashes {
+            hashes.push((w.tick, w.state_hash()));
+        }
         if controllers
             .iter()
             .all(|controller| controller.strategy().bot.status().terminal())
@@ -524,7 +751,15 @@ pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
     // The last step can reach a deadline or deliver an acknowledgment between
     // controller cadences. Observe that state through the same legal boundary.
     for (side, controller) in controllers.iter_mut().enumerate() {
-        decisions.push(controller.strategy_mut().finish(&w, side as u8)?);
+        let decision = controller.strategy_mut().finish(&w, side as u8)?;
+        proposed += decision.proposed;
+        suppressed += decision.suppressed;
+        for event in &decision.events {
+            *tiers.entry(event.tier).or_insert(0) += 1;
+        }
+        if let Some(records) = &mut decisions {
+            records.push(decision);
+        }
     }
     let terminated = early_terminal || w.tick >= mission_horizon;
     let truncated = !terminated && w.tick >= c.max_ticks;
@@ -574,6 +809,9 @@ pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
                     .map_or(1.0, |s| s.health_fraction);
                 (initial - final_health).max(0.0)
             });
+        let raid_target_damage_fraction = (order.kind == MissionKind::Raid)
+            .then(|| target_health_progress[side].map(TargetHealthProgress::fraction))
+            .flatten();
         outcomes.push(SideOutcome {
             side: side as u8,
             mission: order.kind,
@@ -588,13 +826,10 @@ pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
             protected_target,
             protected_target_health_fraction,
             protected_target_health_deficit,
+            raid_target_damage_fraction,
         });
-        jobs.push(job);
-    }
-    let mut tiers = BTreeMap::new();
-    for d in &decisions {
-        for e in &d.events {
-            *tiers.entry(e.tier).or_insert(0) += 1;
+        if retain_evidence {
+            jobs.push(job);
         }
     }
     let summary = EpisodeSummary {
@@ -605,9 +840,9 @@ pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
         terminated,
         truncated,
         outcomes: outcomes.clone(),
-        issued_actions: actions.len(),
-        proposed: decisions.iter().map(|d| d.proposed).sum(),
-        suppressed: decisions.iter().map(|d| d.suppressed).sum(),
+        issued_actions,
+        proposed,
+        suppressed,
         rejected,
         completion_disagreements: outcomes
             .iter()
@@ -615,13 +850,28 @@ pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
             .count(),
         tiers,
     };
-    Ok(EpisodeResult {
-        summary,
-        decisions,
-        state_hashes,
-        actions,
+    let final_state_hash = if retain_evidence {
+        state_hashes
+            .as_ref()
+            .and_then(|hashes| hashes.last())
+            .map(|(_, hash)| *hash)
+            .unwrap_or_else(|| w.state_hash())
+    } else {
+        w.state_hash()
+    };
+    let full = retain_evidence.then(|| EpisodeResult {
+        summary: summary.clone(),
+        decisions: decisions.expect("retained decisions"),
+        state_hashes: state_hashes.expect("retained hashes"),
+        actions: actions.expect("retained actions"),
         jobs,
+        profile: times.clone(),
+    });
+    Ok(PreparedRun {
+        summary,
+        final_state_hash,
         profile: times,
+        full,
     })
 }
 fn production_feedback(

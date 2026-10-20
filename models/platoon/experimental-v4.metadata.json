@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "model_sha256": "cdc5e47e19131ce47c2c94fafa4f8141ca57de21c92d1fa7d392d87e022a136f",
+  "source_build": {
+    "ach": "f473eb899fdfbe9b",
+    "algorithm": "fnv1a64-path-and-content-v1",
+    "minibar": "24850bc6e5114c95",
+    "stage": "cargo-build"
+  },
+  "selected_run": "platoon-campaign-v4-hidden8-seed1",
+  "selection_criterion": "development score, training score tie break; selected before assessment/transfer reevaluation",
+  "best_generation": 53,
+  "status": "experimental v4; original synthetic functional gate passed, transfer ambush gate failed; unpromoted",
+  "qualification": "../../design-docs/qualification/2026-10-20-functional-platoons.json"
+}
