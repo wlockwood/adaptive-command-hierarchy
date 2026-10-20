@@ -113,6 +113,191 @@ impl PlatoonController {
         }
         r
     }
+    /// Largest distance the defense anchor may leave the protected asset to
+    /// reach an interception or firing position. This is the "do not chase"
+    /// bound; squad spacing is added on top of it.
+    pub const ASSET_LEASH: f32 = 256.0;
+    /// Distance between neighboring squads' anchors (the historical spacing).
+    pub const SQUAD_SPACING: f32 = 40.0;
+    /// Spacing steps before squad numbers wrap, bounding the offset from the
+    /// asset at `MAX_SPACING_STEPS * SQUAD_SPACING`.
+    pub const MAX_SPACING_STEPS: u64 = 4;
+    /// Asset leash plus bounded squad spacing and a two-column slot margin.
+    pub const EXECUTION_LEASH: f32 =
+        Self::ASSET_LEASH + Self::MAX_SPACING_STEPS as f32 * Self::SQUAD_SPACING + 64.0;
+    /// A contact threatens the asset when it is within its identified weapon
+    /// range plus this closing margin.
+    const THREAT_MARGIN: f32 = 64.0;
+    /// Current contacts older than this are not used for positioning.
+    const MAX_CONTACT_AGE: f32 = 2.0;
+    /// Intercept anchors snap to this grid so a moving contact does not
+    /// re-issue the anchor (and reset the formation) on every tick.
+    const ANCHOR_GRID: f32 = 32.0;
+    /// Fraction of the shortest member range the squad stands from the threat.
+    const STANDOFF: f32 = 0.65;
+
+    /// Apply protection bounds after formation selection too: aggressive
+    /// selectors must not chase beyond the observed asset's defense envelope.
+    pub(crate) fn bound_defense_commands(
+        &self,
+        order: &MissionOrder,
+        snapshot: &ActorSnapshot,
+        commands: Vec<CommandProposal>,
+    ) -> Vec<CommandProposal> {
+        let SuccessCondition::ProtectUntil { target, .. } = order.success else {
+            return commands;
+        };
+        if order.kind != MissionKind::Defend
+            || order.target != Some(target)
+            || snapshot.tick < order.issued
+            || snapshot.tick >= order.deadline.min(order.expires)
+        {
+            return commands;
+        }
+        let Some(asset) = snapshot.own(target).filter(|u| u.active && u.health > 0.0) else {
+            return commands;
+        };
+        commands
+            .into_iter()
+            .map(|mut proposal| {
+                if let CoreCommand::CombatIntent {
+                    unit,
+                    destination: Some(goal),
+                    ..
+                } = &mut proposal.command
+                {
+                    if asset.position.distance(*goal) <= Self::EXECUTION_LEASH
+                        && order.region.contains(*goal)
+                        && goal.clamp(snapshot.map_size) == *goal
+                    {
+                        return proposal;
+                    }
+                    let candidate = asset.position.toward(
+                        *goal,
+                        asset.position.distance(*goal).min(Self::EXECUTION_LEASH),
+                    );
+                    let at = order
+                        .region
+                        .constrain(candidate.clamp(snapshot.map_size))
+                        .clamp(snapshot.map_size);
+                    if order.region.contains(at)
+                        && at.distance(asset.position) <= Self::EXECUTION_LEASH + 0.01
+                    {
+                        *goal = at;
+                    } else {
+                        // An impossible region/asset intersection grants no chase.
+                        proposal.command = CoreCommand::CancelOrders { unit: *unit };
+                    }
+                }
+                proposal
+            })
+            .collect()
+    }
+
+    /// Assignment for a squad using only the legal actor snapshot.
+    ///
+    /// An active Defend/ProtectUntil mission anchors on the exact live own
+    /// protected asset (ProtectUntil target, which must equal `order.target`),
+    /// offset by bounded squad spacing. If an identified, current, combat
+    /// contact can reach the asset, the anchor steps from the asset toward the
+    /// nearest such contact to a firing position for the squad's shortest
+    /// live member range, never farther than `ASSET_LEASH` and never farther
+    /// than the contact itself. Unidentified, remembered, ghost, stale,
+    /// non-combat, or own-id contacts are ignored. The result is kept inside
+    /// the mission region and the map; if no such point exists the historical
+    /// anchor is used. A missing/dead/inactive asset yields the historical
+    /// assignment (and no target when the order contradicts itself), never a
+    /// different asset. Every other mission, and Defend outside its window,
+    /// returns exactly `assignment`.
+    pub fn assignment_observed(
+        &self,
+        order: &MissionOrder,
+        squad: SquadId,
+        units: Vec<UnitId>,
+        snapshot: &ActorSnapshot,
+    ) -> SquadAssignment {
+        let mut assignment = self.assignment(order, squad, units);
+        let SuccessCondition::ProtectUntil { target, .. } = order.success else {
+            return assignment;
+        };
+        if order.kind != MissionKind::Defend
+            || snapshot.tick < order.issued
+            || snapshot.tick >= order.deadline.min(order.expires)
+        {
+            return assignment;
+        }
+        if order.target != Some(target) {
+            assignment.target = None;
+            return assignment;
+        }
+        let Some(asset) = snapshot
+            .own(target)
+            .filter(|u| u.active && u.health > 0.0 && u.position.finite())
+        else {
+            return assignment;
+        };
+        let asset_at = asset.position;
+        let reach = assignment
+            .units
+            .iter()
+            .filter_map(|id| snapshot.own(*id))
+            .filter(|u| u.active && u.health > 0.0 && u.range > 0.0)
+            .map(|u| u.range)
+            .fold(f32::INFINITY, f32::min);
+        let threat = snapshot
+            .current_contacts()
+            .filter(|c| {
+                c.age_seconds <= Self::MAX_CONTACT_AGE
+                    && c.position.finite()
+                    && snapshot.own(c.id).is_none()
+            })
+            .filter_map(|c| Some((c, snapshot.profile_for_contact(c)?)))
+            .filter(|(c, p)| {
+                p.role == UnitRole::Combat
+                    && c.position.distance(asset_at) <= p.range + Self::THREAT_MARGIN
+            })
+            .map(|(c, _)| c)
+            .min_by(|a, b| {
+                a.position
+                    .distance(asset_at)
+                    .total_cmp(&b.position.distance(asset_at))
+                    .then_with(|| a.id.cmp(&b.id))
+            });
+        let mut point = asset_at;
+        if let Some(contact) = threat
+            && reach.is_finite()
+        {
+            let gap = contact.position.distance(asset_at);
+            let step = (gap - reach * Self::STANDOFF).clamp(0.0, Self::ASSET_LEASH);
+            if step > 0.0 {
+                let p = asset_at.toward(contact.position, step);
+                let snapped = Point2::new(
+                    (p.x / Self::ANCHOR_GRID).round() * Self::ANCHOR_GRID,
+                    (p.z / Self::ANCHOR_GRID).round() * Self::ANCHOR_GRID,
+                );
+                point = asset_at.toward(snapped, asset_at.distance(snapped).min(Self::ASSET_LEASH));
+            }
+        }
+        let spacing = (squad.0.saturating_sub(1) % (Self::MAX_SPACING_STEPS + 1)) as f32
+            * Self::SQUAD_SPACING;
+        let anchor = Point2::new(point.x, point.z + spacing);
+        let in_map = |p: Point2| {
+            p.finite()
+                && p.x >= 0.0
+                && p.z >= 0.0
+                && p.x <= snapshot.map_size.x
+                && p.z <= snapshot.map_size.z
+        };
+        let legal = |p: Point2| order.region.contains(p) && in_map(p);
+        // Map first, then region; re-clamp to the map once more because
+        // pulling in to the region can leave a point just outside it.
+        let clamp_map = |p: Point2| p.clamp(snapshot.map_size);
+        let anchor = clamp_map(order.region.constrain(clamp_map(anchor)));
+        if legal(anchor) {
+            assignment.anchor = anchor;
+        }
+        assignment
+    }
     pub fn assignment(
         &self,
         order: &MissionOrder,

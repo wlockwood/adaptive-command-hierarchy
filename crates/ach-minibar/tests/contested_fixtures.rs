@@ -135,7 +135,23 @@ fn protected_asset_fixtures_have_complementary_objectives_for_the_same_factory()
             .frames
             .iter()
             .find(|frame| frame.tick == config.bots[0].deadline.0)
-            .expect("fixture captures the exact objective deadline");
+            .unwrap_or_else(|| {
+                // A decisive early factory loss can end this encounter before
+                // the deadline. That is a protection failure, never an early
+                // survival success; verify the exact asset is actually gone.
+                let final_frame = replay.frames.last().unwrap();
+                assert!(final_frame.tick < config.bots[0].deadline.0);
+                assert!(run.summary.terminated && !run.summary.truncated);
+                assert!(
+                    !final_frame
+                        .referee
+                        .units
+                        .iter()
+                        .any(|u| u.id == original.id)
+                );
+                assert!(!run.summary.outcomes[0].success);
+                final_frame
+            });
         let alive = at_deadline
             .referee
             .units

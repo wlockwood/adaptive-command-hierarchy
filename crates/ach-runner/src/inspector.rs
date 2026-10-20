@@ -144,8 +144,15 @@ struct Manifest {
     actor_schema: u32,
     configuration: EpisodeConfig,
     configuration_fingerprint: Option<String>,
+    #[serde(default = "legacy_configuration_identity")]
+    configuration_identity_version: u32,
+    #[serde(default)]
+    executor_version: String,
     catalog_fingerprint: Option<String>,
     map_fingerprint: Option<String>,
+}
+fn legacy_configuration_identity() -> u32 {
+    1
 }
 
 #[derive(Deserialize)]
@@ -213,7 +220,11 @@ pub(crate) fn inspect(run: &Path, output: &Path) -> Result<(), Error> {
         return Err("unsupported manifest or actor schema_version; expected 1".into());
     }
     let mut config = manifest.configuration;
-    let encoded_config = serde_json::to_vec(&config)?;
+    let encoded_config = crate::artifacts::configuration_identity_bytes(
+        &config,
+        manifest.configuration_identity_version,
+        &manifest.executor_version,
+    )?;
     if let Some(path) = &config.catalog_path {
         config.catalog_path = Some(resolve_source(
             run,

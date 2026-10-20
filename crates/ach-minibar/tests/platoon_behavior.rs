@@ -73,9 +73,15 @@ fn fast_mixed_withdrawal_settles_at_the_rally_without_chasing() {
 }
 
 #[test]
-fn named_raid_standoffs_destroy_the_ordered_asset_before_its_deadline() {
+fn historical_named_raid_standoffs_destroy_the_ordered_asset_before_its_deadline() {
     for seed in [53, 67, 79, 97] {
         let mut config = fixture("assessment", "raid-narrow-center");
+        // Preserve the original avoidance qualification as an explicit control.
+        // Coordinated combat is qualified separately by engagement evidence;
+        // forcing a fight changes the task's casualty/time tradeoff.
+        for bot in &mut config.bots {
+            bot.combat_execution = ach_core::CombatExecution::Historical;
+        }
         config.seed = seed;
         let run = run_episode(&config).unwrap();
         let outcome = &run.summary.outcomes[0];

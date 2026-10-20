@@ -1,0 +1,41 @@
+# Coordinated platoon combat: ACH-806/807
+
+The reported raid exposed a real participation failure: the team already knew the enemies, but independent avoidance routes kept several members outside their own weapon ranges. A factory kill masked that behavior. [Diagnosis](../agent-board/ACH-805-engagement-diagnosis.md).
+
+Coordinated execution now makes current combat contact a shared platoon engagement for named-target Direct/Pincer raids. Every squad receives the same tactical focus and uses each member's own firing range. Engagement movement bypasses the assault avoidance layer. A substantially closer main-force threat can replace a distant scout contact, while spatial hysteresis holds near ties. Stale contacts release immediately; retreat, expiry, mission revision and movement authority still take precedence. The named strategic objective is unchanged.
+
+A previously observed, identified stationary factory supplies a search waypoint after it leaves sight. The cache stores only its observed position under the current mission. It supplies no live target, health, survival or destruction claim. This fixes survivors returning to the generic region center after defeating the defending army.
+
+Claude implemented observed legacy asset defense: squads anchor around the exact live protected factory and use bounded interception positions for known threats. Root integrated it and qualified native pressure. A final execution bound also prevents aggressive selectors from chasing beyond the asset envelope. The historical executors remain an explicit `combat_execution: "historical"` comparison control; the default is `coordinated`. Executor identity is `deterministic-five-modes-shared-engagement-v4`. New manifests explicitly pin execution policy and include executor semantics in version-2 configuration fingerprints; old recordings remain inspectable. [Review resolutions](../agent-board/ACH-808-resolution.md).
+
+## Native reproduction
+
+Same scenario, seed 53, starting units, source-backed statistics and frozen model as the user's replay. MiniBAR physics are unchanged. The historical control reproduces every one of the original 2,160 state hashes exactly. Each diagnostic firing trace also verifies every native world hash.
+
+| Measurement | Historical execution | Shared engagement, old defender | Shared engagement, asset defender |
+| --- | ---: | ---: | ---: |
+| Peak distinct main-force combat shooters in 60 ticks | 3 | 5 | 3 |
+| Peak main-force units concurrently in legal combat range | 3 | 5 | 3 |
+| Main-force units recording combat shots | 3 | 6 | 6 |
+| Blue losses | 1 | 4 | 5 |
+| Blue factory objective | success | success | failure |
+| Factory remaining health | 0% | 0% | 45.64% |
+| Engine rejections | 0 | 0 | 0 |
+
+The new engagement run gets all six main-force units firing at combat targets by tick 381. That does not mean all six fire at the same instant or survive until a common firing window. The faster units still arrive earlier; synchronizing approach and preserving short-range members remain open. The detached Tick is excluded from main-force concurrency counts. Counters identify launched shots and the selected target, not impact damage attribution; a removed unit's final shot on its removal tick can be absent from live-state capture. [Detailed metrics](../agent-board/ACH-806-metrics-report.md).
+
+Ready replays: `runs/engagement-806-final-raid/replay.html` isolates shared engagement against the original defender; `runs/engagement-807-contested-raid/replay.html` shows both corrected sides. The former was rendered offline at tick 380 with unit selection, visible engaged state and no browser exceptions; screenshot `runs/ach-806-browser/tick380.png`.
+
+## Broad evaluation and limits
+
+There are 336 additional native comparisons: seven policies across 24 assessment cases and 24 transfer cases, with zero rejected actions. The previous learned model now scores 17/24 assessment and 11/24 transfer, matching fixed Direct; the previously reported figures were 20/24 and 19/24 under different execution and weaker defense. This is not evidence of a learned improvement. All eight transfer raids fail under the corrected opponent. Models remain unpromoted.
+
+The original synthetic narrow-raid avoidance qualification is retained under explicitly Historical execution. Forcing engagement in that same short-deadline case fails its factory objective; the new behavior has not recovered that tradeoff. No unit stats, objective thresholds, deadlines, or training/assessment partitions were changed. A contested-fixture test now handles decisive early asset loss: it verifies actual destruction and protection failure when the encounter ends before its deadline, while retaining reinforcement checks.
+
+Verification: 349 Rust workspace tests, strict all-target Clippy, formatting, 16 viewer model tests, native matched controls and offline replay rendering. [Qualification receipt](qualification/2026-10-20-coordinated-combat.json). The known actor-side destruction-evidence gap remains separate from referee outcomes.
+
+## Training and continuation
+
+`runs/engagement-baseline-2026-10-20` runs PPO from checkpoint `6ae7625` using a frozen executable, copied training/development inputs, copied initial policy, four workers and 4,096 iterations. It is a control for the pre-correction executor and cannot repair those deterministic rules. The corrected executor requires its own new frozen campaign; an earlier checkpoint cannot be resumed across the source change. Assessment and transfer remain outside training and checkpoint selection.
+
+The next behavior work is synchronized approach and role-aware fire support against the credible defender, with joint firing opportunities and casualties measured alongside objective success.

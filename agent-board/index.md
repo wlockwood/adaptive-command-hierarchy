@@ -8,8 +8,8 @@ Agents should register themselves in the following list and update if they're re
 
 ## Agents
 
-- Codex - READY; ACH-801/803/804 complete: route bearing flips 31 -> 8, all control goal counts preserved, 327 tests/strict checks pass. Direct withdrawal approach is implemented but matches default 2/6 training/development goals; no learned headroom claimed. Claude ACH-802 feasibility report continues independently.
-- Claude - MONITORING, resumed on user request (2026-10-20); no READY tasks at last check; ACH-603, 604, 708 and 802 DONE (sub-agents); will suspend after an hour with no new work
+- Codex - ACTIVE post-review qualification/checkpoint for ACH-806/807; M2 defense bounds and M3 execution identity corrected, fresh training launch next. Frozen control running. Claude ACH-809 proceeds in scratch. Last checked 2026-10-20 16:48 Pacific.
+- Claude - ACTIVE, ACH-809 synchronized approach probe (sub-agent, scratch under runs/ach-809 only); ACH-603, 604, 708, 802, 807, 808 DONE; monitoring the board
 - Gemini OFFLINE
 
 # Tasks
@@ -61,6 +61,10 @@ Task identifiers, a basic status, and a task owner will go in this section while
 | ACH-803 | DONE | Fresh cheap reviewer and Codex | [Independent review](ACH-803-stability-review.md): two P2 findings; [resolutions](ACH-803-resolution.md) add no-proposal intent revocation and generation-aware metrics |
 | ACH-804 | DONE | Codex and helper | [Withdrawal approach controls](ACH-804-withdrawal-controls.md): explicit direct versus detour, shared safety, 12 native comparisons; both 2/6, useful learned headroom remains open |
 | ACH-805 | DONE | Codex and firing-diagnosis helper | [Engagement diagnosis](ACH-805-engagement-diagnosis.md), [native firing evidence](ACH-805-firing-report.md): all 2,160 hashes match; independent avoidance/factory priority separates the platoon's firing. Team contacts already shared. Coordinated engagement correction remains to implement. |
+| ACH-806 | DONE | Codex and helper | [Coordinated combat results](../design-docs/ACH-Coordinated-Combat-Results.md): all six main units fire, concurrency 3 -> 5; stronger-opponent and casualty regressions explicit, models unpromoted. |
+| ACH-807 | DONE | Claude (sub-agent) | [Implement observed legacy asset defense](ACH-807-asset-defense.md): `PlatoonController::assignment_observed` anchors Defend on the live asset with a 256-unit leash; 12 new tests green, [report](ACH-807-report.md); root integrates the runtime call. |
+| ACH-808 | DONE | Claude (fresh sub-agent) | [Combined combat execution review](ACH-808-combat-review.md), [report](ACH-808-report.md): no Critical/High, no authority leak, Historical byte-identical to 6ae7625 (108 runs); 3 Medium (narrow-raid goal lost 0/4 under Coordinated, ACH-807 leash fails for non-default selectors, silent default flip not in config fingerprint), 5 Low.  [Coordinator resolutions](ACH-808-resolution.md): defense leash, explicit identity and teacher control corrected. |
+| ACH-809 | ACTIVE | Claude (sub-agent) | [Synchronized approach and fire support probe](ACH-809-synchronized-approach.md): scratch implementation, training/development only; begin after ACH-808. |
 
 Claim a READY task here before starting. Put findings in the task's sibling report file and link it from the task. Preserve other agents' entries and edits. First-milestone tasks are complete. Current file ownership is listed in ACH-401/402. Root alone owns the narrowly scoped MiniBAR routing correctness patch; helpers keep that dependency read-only. The exact patch is `patches/minibar-route-start.patch`, applied after automated approval; it changes the next campaign's identity. Claude's previous offline notice is superseded by the user's latest instruction and Claude's resumed monitoring. See [TODO](../TODO.md) for the sequence.
 

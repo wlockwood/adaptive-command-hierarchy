@@ -473,6 +473,15 @@ fn inspect_resolves_old_relative_external_map_from_another_working_directory() {
     let mut manifest: serde_json::Value =
         serde_json::from_slice(&fs::read(&manifest_path).unwrap()).unwrap();
     // Older runners saved a scenario-prefixed relative source path.
+    // Recreate the pre-versioned identity as well as its relative path.
+    manifest
+        .as_object_mut()
+        .unwrap()
+        .remove("configuration_identity_version");
+    manifest["executor_version"] = "deterministic-five-modes-v2".into();
+    for bot in manifest["configuration"]["bots"].as_array_mut().unwrap() {
+        bot.as_object_mut().unwrap().remove("combat_execution");
+    }
     manifest["configuration"]["map_path"] = "scenario/../map.json".into();
     let old: ach_minibar::EpisodeConfig =
         serde_json::from_value(manifest["configuration"].clone()).unwrap();

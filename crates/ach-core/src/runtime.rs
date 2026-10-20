@@ -78,6 +78,21 @@ impl PlatoonPolicy {
         *self == Self::Legacy
     }
 }
+/// Keep the earlier independent executors as an explicit comparison control.
+/// New nonlegacy platoons coordinate engagement; legacy defenders also use
+/// observed asset anchors under the coordinated execution policy.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CombatExecution {
+    Historical,
+    #[default]
+    Coordinated,
+}
+impl CombatExecution {
+    pub fn is_coordinated(&self) -> bool {
+        *self == Self::Coordinated
+    }
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct BotConfig {
@@ -98,6 +113,8 @@ pub struct BotConfig {
     pub selector: SelectorPolicy,
     #[serde(skip_serializing_if = "PlatoonPolicy::is_legacy")]
     pub platoon_policy: PlatoonPolicy,
+    #[serde(skip_serializing_if = "CombatExecution::is_coordinated")]
+    pub combat_execution: CombatExecution,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub platoon_model: Option<crate::policy::DensePolicy>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -133,6 +150,7 @@ impl Default for BotConfig {
             cadences: Cadences::default(),
             selector: SelectorPolicy::Heuristic,
             platoon_policy: PlatoonPolicy::Legacy,
+            combat_execution: CombatExecution::Coordinated,
             platoon_model: None,
             policy_sampling: None,
             policy_teacher: Default::default(),
@@ -676,8 +694,13 @@ impl HierarchyBot {
                                 PolicyTeacher::Direct if order.kind == MissionKind::Withdraw => 3,
                                 PolicyTeacher::Direct => 0,
                                 PolicyTeacher::Coordinated => {
-                                    let expert =
-                                        self.planner.clone().update(order, s, &self.members, None);
+                                    let expert = self.planner.clone().update_with_execution(
+                                        order,
+                                        s,
+                                        &self.members,
+                                        None,
+                                        self.config.combat_execution,
+                                    );
                                     PlatoonPlanKind::ALL
                                         .iter()
                                         .position(|p| *p == expert.report.plan)
@@ -729,7 +752,13 @@ impl HierarchyBot {
                         }
                         _ => None,
                     };
-                    let output = self.planner.update(order, s, &self.members, requested);
+                    let output = self.planner.update_with_execution(
+                        order,
+                        s,
+                        &self.members,
+                        requested,
+                        self.config.combat_execution,
+                    );
                     let report = &output.report;
                     self.plan_intents = report
                         .squads
@@ -741,6 +770,7 @@ impl HierarchyBot {
                             let intent = match (report.plan, report.stage, sq.role) {
                                 (_, S::Withdraw | S::Expired, _) => ExecutionIntent::Withdraw,
                                 (P::Regroup, _, _) => ExecutionIntent::Regroup,
+                                (P::Direct | P::Pincer, S::Engaged, _) => ExecutionIntent::Engage,
                                 (P::Direct, stage, SquadRole::Support) if stage != S::Commit => {
                                     ExecutionIntent::Support
                                 }
@@ -802,7 +832,14 @@ impl HierarchyBot {
                         .then(|| self.plan_directives.get(&id))
                         .flatten();
                     let mut a = directive.map_or_else(
-                        || self.platoon.assignment(order, id, units.clone()),
+                        || {
+                            if self.config.combat_execution == CombatExecution::Coordinated {
+                                self.platoon
+                                    .assignment_observed(order, id, units.clone(), s)
+                            } else {
+                                self.platoon.assignment(order, id, units.clone())
+                            }
+                        },
                         |d| d.assignment.clone(),
                     );
                     if terminal {
@@ -844,6 +881,13 @@ impl HierarchyBot {
                             next_id: &mut self.next_proposal,
                         },
                     );
+                    let commands = if self.config.combat_execution == CombatExecution::Coordinated
+                        && self.config.platoon_policy == PlatoonPolicy::Legacy
+                    {
+                        self.platoon.bound_defense_commands(order, s, commands)
+                    } else {
+                        commands
+                    };
                     let commands = if self.config.platoon_policy != PlatoonPolicy::Legacy {
                         let commands =
                             self.waypoint_settler

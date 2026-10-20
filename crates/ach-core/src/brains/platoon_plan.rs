@@ -44,8 +44,9 @@
 //!
 //! Information handling: only `Visibility::LineOfSight/Radar/Sonar` contacts
 //! are live. Ghost and remembered contacts never become targets, objectives or
-//! threats (an ordered target that is only remembered reports
-//! `PlanTargetState::Hidden` and the plan aims at the goal region). A current
+//! threats. A previously observed, identified stationary factory can supply a
+//! search waypoint while hidden; it never supplies a live firing target or
+//! destruction evidence. Other hidden targets use the goal region. A current
 //! contact with no identity is a legal position but its strength and range are
 //! never guessed: it blocks `Pincer`, `Kite`/`Charge` decisions based on its
 //! range, and the Defend counter-attack rule.
@@ -201,6 +202,11 @@ pub struct PlatoonPlanner {
     slots: BTreeMap<SquadId, usize>,
     anchors: BTreeMap<SquadId, Point2>,
     focus: Option<UnitId>,
+    /// Shared tactical focus; the ordered strategic target remains unchanged.
+    engagement: Option<UnitId>,
+    /// Last position actually observed for this mission's stationary factory.
+    /// Used for search navigation only, never inferred live target knowledge.
+    ordered_search: Option<Point2>,
     peak_health: f32,
     weak: bool,
 }
@@ -447,6 +453,23 @@ impl PlatoonPlanner {
         members: &BTreeMap<SquadId, Vec<UnitId>>,
         requested: Option<PlatoonPlanKind>,
     ) -> PlatoonPlanOutput {
+        self.update_with_execution(
+            order,
+            snapshot,
+            members,
+            requested,
+            CombatExecution::Coordinated,
+        )
+    }
+
+    pub fn update_with_execution(
+        &mut self,
+        order: &MissionOrder,
+        snapshot: &ActorSnapshot,
+        members: &BTreeMap<SquadId, Vec<UnitId>>,
+        requested: Option<PlatoonPlanKind>,
+        execution: CombatExecution,
+    ) -> PlatoonPlanOutput {
         let now = snapshot.tick;
         if !order.region.valid()
             || !order.rally.finite()
@@ -475,7 +498,7 @@ impl PlatoonPlanner {
         }
 
         // Target knowledge. Only current contacts are live.
-        let (objective_contact, target_id, target_state) = self.resolve_target(&facts);
+        let (mut objective_contact, mut target_id, mut target_state) = self.resolve_target(&facts);
 
         // Plan selection.
         let lifecycle = Self::lifecycle(&facts);
@@ -534,6 +557,28 @@ impl PlatoonPlanner {
         }
 
         self.assign_slots(&facts.squads);
+        let previous_engagement = self.engagement;
+        let engagement = if execution == CombatExecution::Coordinated {
+            self.select_engagement(&facts, plan)
+        } else {
+            self.ordered_search = None;
+            None
+        };
+        self.engagement = engagement.map(|contact| contact.id);
+        if let Some(contact) = engagement {
+            objective_contact = Some(contact);
+            target_id = Some(contact.id);
+            target_state = PlanTargetState::Live;
+            if self.stage != Some(PlanStage::Engaged) {
+                self.set_stage(PlanStage::Engaged, now);
+            }
+            rationale.push_str("; shared combat engagement");
+        } else if previous_engagement.is_some()
+            && matches!(plan, PlatoonPlanKind::Direct | PlatoonPlanKind::Pincer)
+            && self.stage == Some(PlanStage::Engaged)
+        {
+            self.set_stage(PlanStage::Commit, now);
+        }
         let geometry = self.geometry(&facts, objective_contact);
         let mut candidates = self.candidates(&facts, &geometry, lifecycle.is_some());
         if let Some(next) = self.advance(&facts, &geometry) {
@@ -541,7 +586,10 @@ impl PlatoonPlanner {
             candidates = self.candidates(&facts, &geometry, lifecycle.is_some());
         }
         let stage = self.stage.expect("stage chosen");
-        self.adopt(candidates, (self.plan, self.stage) != before);
+        self.adopt(
+            candidates,
+            (self.plan, self.stage) != before || previous_engagement != self.engagement,
+        );
 
         let mut directives = vec![];
         let mut squads = vec![];
@@ -613,7 +661,7 @@ impl PlatoonPlanner {
                 squads,
                 rationale,
             },
-            changed: (self.plan, self.stage) != before,
+            changed: (self.plan, self.stage) != before || previous_engagement != self.engagement,
         }
     }
 
@@ -660,6 +708,78 @@ impl PlatoonPlanner {
         self.stage_started = now;
         self.slots.clear();
         self.anchors.clear();
+        self.engagement = None;
+    }
+
+    /// One member exchanging range with a known combat contact engages the
+    /// whole attacking platoon. Team contacts are already shared; each unit's
+    /// executor subsequently uses its own range to reach a firing position.
+    /// Never chase remembered contacts or replace the mission's named target.
+    fn select_engagement<'a>(&self, f: &Facts<'a>, plan: PlatoonPlanKind) -> Option<&'a Contact> {
+        let target = f.order.target?;
+        if Self::lifecycle(f).is_some()
+            || f.order.kind != MissionKind::Raid
+            || !matches!(f.order.success, SuccessCondition::Destroy { target: success_target } if success_target == target)
+            || !matches!(plan, PlatoonPlanKind::Direct | PlatoonPlanKind::Pincer)
+            || !f.order.deviations.contains(&PermittedDeviation::Reposition)
+        {
+            return None;
+        }
+        let own: Vec<_> = f
+            .squads
+            .iter()
+            .flat_map(|sq| &sq.units)
+            .filter_map(|id| f.snapshot.own(*id))
+            .filter(|u| u.role == UnitRole::Combat && u.range > 0.0)
+            .collect();
+        let eligible = |c: &&Contact| {
+            c.id != target
+                && f.order.region.contains(c.position)
+                && c.position_error <= MAX_FLANK_ERROR
+                && f.snapshot
+                    .profile_for_contact(c)
+                    .is_some_and(|p| p.role == UnitRole::Combat && p.range > 0.0 && p.damage > 0.0)
+        };
+        let in_range = |c: &Contact, margin: f32| {
+            let enemy_range = f
+                .snapshot
+                .profile_for_contact(c)
+                .expect("eligible contact")
+                .range;
+            own.iter()
+                .any(|u| u.position.distance(c.position) <= u.range.max(enemy_range) + margin)
+        };
+        let distance = |c: &Contact| {
+            own.iter()
+                .map(|u| u.position.distance(c.position))
+                .sum::<f32>()
+        };
+        let best = f
+            .contacts
+            .iter()
+            .copied()
+            .filter(eligible)
+            .filter(|c| in_range(c, 0.0))
+            .min_by(|a, b| {
+                distance(a)
+                    .total_cmp(&distance(b))
+                    .then_with(|| a.id.cmp(&b.id))
+            });
+        if let Some(current) = self
+            .engagement
+            .and_then(|id| f.contact(id))
+            .filter(eligible)
+            .filter(|c| in_range(c, REANCHOR_DISTANCE * 2.0))
+        {
+            // A detached scout must not pin every squad onto a far enemy
+            // when a much nearer threat engages the main force. Preserve
+            // the focus across near ties to avoid whole-platoon twitching.
+            let margin = REANCHOR_DISTANCE * 2.0 * own.len() as f32;
+            if best.is_none_or(|candidate| distance(candidate) + margin >= distance(current)) {
+                return Some(current);
+            }
+        }
+        best
     }
     fn set_stage(&mut self, stage: PlanStage, now: Tick) {
         self.stage = Some(stage);
@@ -689,6 +809,16 @@ impl PlatoonPlanner {
         }
         if let Some(id) = f.order.target {
             self.focus = None;
+            if let Some(contact) = f.contact(id)
+                && contact.position_error <= MAX_FLANK_ERROR
+                && f.snapshot
+                    .profile_for_contact(contact)
+                    .is_some_and(|profile| {
+                        profile.role == UnitRole::Factory && profile.speed == 0.0
+                    })
+            {
+                self.ordered_search = Some(contact.position);
+            }
             return match f.contact(id) {
                 Some(c) => (Some(c), Some(id), state_of(c)),
                 None => (None, Some(id), PlanTargetState::Hidden),
@@ -821,7 +951,10 @@ impl PlatoonPlanner {
             });
             return g;
         }
-        let raw = target.map_or_else(|| f.goal_center(), |c| c.position);
+        let raw = target.map_or_else(
+            || self.ordered_search.unwrap_or_else(|| f.goal_center()),
+            |c| c.position,
+        );
         let o = g.fit(raw);
         g.objective = o;
         g.axis = unit_dir(order.rally, o)
@@ -975,6 +1108,9 @@ impl PlatoonPlanner {
             };
         }
         match (plan, stage, role) {
+            (PlatoonPlanKind::Direct | PlatoonPlanKind::Pincer, PlanStage::Engaged, _) => {
+                FormationMode::Kite
+            }
             (PlatoonPlanKind::Direct, _, SquadRole::Spearhead) => FormationMode::Charge,
             (PlatoonPlanKind::Direct, PlanStage::Commit, _)
             | (PlatoonPlanKind::Pincer, PlanStage::Commit, _) => FormationMode::Charge,

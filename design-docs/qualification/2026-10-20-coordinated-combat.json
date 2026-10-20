@@ -1,0 +1,1028 @@
+{
+  "schema_version": 1,
+  "date": "2026-10-20",
+  "status": "execution correction qualified; models unpromoted; offensive success remains limited",
+  "metrics": {
+    "schema_version": 1,
+    "definitions": {
+      "mainforce_ids": [
+        4294967296,
+        4294967297,
+        4294967298,
+        4294967299,
+        4294967300,
+        4294967301
+      ],
+      "tick_excluded": 4294967308,
+      "combat_target_ids": [
+        4294967302,
+        4294967303,
+        4294967304,
+        4294967305,
+        4294967306
+      ],
+      "factory_target_id": 4294967307,
+      "rolling_window": "60 native ticks; unique main-force units with >=1 combat shot, endpoints less than 60 ticks apart",
+      "range_opportunity": "sampled actor frames; active own combat unit within its own range of an identified current combat contact position; remembered/ghost contacts excluded",
+      "capture_limit": "native firing-state captures omit units after removal; a removed unit's same-tick final shot may not be captured",
+      "concurrency_limit": "rolling-window shooters need not fire on the same tick and the window does not imply simultaneity"
+    },
+    "runs": {
+      "ach_806_control": {
+        "firing_trace": "runs/ach-806-control-firing.jsonl",
+        "replay": "runs/engagement-806-control/replay.json",
+        "ticks": 2160,
+        "firing_trace_rows": 2160,
+        "replay_verified_ticks": 2160,
+        "native_state_hash_count": 2160,
+        "trace_first_tick": 1,
+        "trace_last_tick": 2160,
+        "units": {
+          "4294967296": {
+            "first_combat_shot_tick": null,
+            "first_any_shot_tick": 639,
+            "combat_shots": 0,
+            "factory_shots": 95,
+            "other_target_shots": 0,
+            "total_shots": 95,
+            "name": "armflash",
+            "removed_before_end": false,
+            "present_trace_ticks": 2160,
+            "last_present_tick": 2160
+          },
+          "4294967297": {
+            "first_combat_shot_tick": null,
+            "first_any_shot_tick": null,
+            "combat_shots": 0,
+            "factory_shots": 0,
+            "other_target_shots": 0,
+            "total_shots": 0,
+            "name": "armpw",
+            "removed_before_end": true,
+            "present_trace_ticks": 284,
+            "last_present_tick": 284
+          },
+          "4294967298": {
+            "first_combat_shot_tick": 343,
+            "first_any_shot_tick": 343,
+            "combat_shots": 5,
+            "factory_shots": 0,
+            "other_target_shots": 0,
+            "total_shots": 5,
+            "name": "armrock",
+            "removed_before_end": false,
+            "present_trace_ticks": 2160,
+            "last_present_tick": 2160
+          },
+          "4294967299": {
+            "first_combat_shot_tick": 421,
+            "first_any_shot_tick": 421,
+            "combat_shots": 19,
+            "factory_shots": 0,
+            "other_target_shots": 0,
+            "total_shots": 19,
+            "name": "armwar",
+            "removed_before_end": false,
+            "present_trace_ticks": 2160,
+            "last_present_tick": 2160
+          },
+          "4294967300": {
+            "first_combat_shot_tick": null,
+            "first_any_shot_tick": 684,
+            "combat_shots": 0,
+            "factory_shots": 81,
+            "other_target_shots": 0,
+            "total_shots": 81,
+            "name": "armpw",
+            "removed_before_end": false,
+            "present_trace_ticks": 2160,
+            "last_present_tick": 2160
+          },
+          "4294967301": {
+            "first_combat_shot_tick": 242,
+            "first_any_shot_tick": 242,
+            "combat_shots": 4,
+            "factory_shots": 1,
+            "other_target_shots": 0,
+            "total_shots": 5,
+            "name": "armart",
+            "removed_before_end": false,
+            "present_trace_ticks": 2160,
+            "last_present_tick": 2160
+          }
+        },
+        "max_unique_mainforce_combat_shooters_in_60_tick_window": {
+          "unique_shooters": 3,
+          "window_start_tick": 1062,
+          "window_end_tick": 1121,
+          "shooter_ids": [
+            4294967298,
+            4294967299,
+            4294967301
+          ]
+        },
+        "opportunities": {
+          "4294967296": {
+            "sampled_frames_in_range": 0,
+            "active_sampled_frames": 1081
+          },
+          "4294967297": {
+            "sampled_frames_in_range": 3,
+            "active_sampled_frames": 143
+          },
+          "4294967298": {
+            "sampled_frames_in_range": 201,
+            "active_sampled_frames": 1081
+          },
+          "4294967299": {
+            "sampled_frames_in_range": 92,
+            "active_sampled_frames": 1081
+          },
+          "4294967300": {
+            "sampled_frames_in_range": 0,
+            "active_sampled_frames": 1081
+          },
+          "4294967301": {
+            "sampled_frames_in_range": 280,
+            "active_sampled_frames": 1081
+          }
+        },
+        "peak_concurrent_mainforce_in_legal_range": {
+          "count": 3,
+          "tick": 420,
+          "unit_ids": [
+            4294967298,
+            4294967299,
+            4294967301
+          ]
+        },
+        "casualties_and_goals": {
+          "blue": {
+            "side": 0,
+            "mission": "raid",
+            "success": true,
+            "actor_completed": false,
+            "actor_status": "failed",
+            "actor_reason": "evidence_unavailable",
+            "surviving_units": 6,
+            "losses": 1,
+            "delivered": false,
+            "delivered_on_time": false,
+            "raid_target_damage_fraction": 1.0
+          },
+          "red": {
+            "side": 1,
+            "mission": "defend",
+            "success": false,
+            "actor_completed": false,
+            "actor_status": "failed",
+            "actor_reason": "target_lost",
+            "surviving_units": 0,
+            "losses": 5,
+            "delivered": false,
+            "delivered_on_time": false,
+            "protected_target": 4294967307,
+            "protected_target_health_fraction": 0.0,
+            "protected_target_health_deficit": 1.0
+          },
+          "blue_mainforce_survivors_from_shot_trace": 5
+        }
+      },
+      "ach_806_final_raid": {
+        "firing_trace": "runs/ach-806-final-raid-firing.jsonl",
+        "replay": "runs/engagement-806-final-raid/replay.json",
+        "ticks": 2160,
+        "firing_trace_rows": 2160,
+        "replay_verified_ticks": 2160,
+        "native_state_hash_count": 2160,
+        "trace_first_tick": 1,
+        "trace_last_tick": 2160,
+        "units": {
+          "4294967296": {
+            "first_combat_shot_tick": 303,
+            "first_any_shot_tick": 303,
+            "combat_shots": 34,
+            "factory_shots": 0,
+            "other_target_shots": 0,
+            "total_shots": 34,
+            "name": "armflash",
+            "removed_before_end": true,
+            "present_trace_ticks": 404,
+            "last_present_tick": 404
+          },
+          "4294967297": {
+            "first_combat_shot_tick": 266,
+            "first_any_shot_tick": 266,
+            "combat_shots": 8,
+            "factory_shots": 0,
+            "other_target_shots": 0,
+            "total_shots": 8,
+            "name": "armpw",
+            "removed_before_end": true,
+            "present_trace_ticks": 287,
+            "last_present_tick": 287
+          },
+          "4294967298": {
+            "first_combat_shot_tick": 322,
+            "first_any_shot_tick": 322,
+            "combat_shots": 3,
+            "factory_shots": 0,
+            "other_target_shots": 0,
+            "total_shots": 3,
+            "name": "armrock",
+            "removed_before_end": false,
+            "present_trace_ticks": 2160,
+            "last_present_tick": 2160
+          },
+          "4294967299": {
+            "first_combat_shot_tick": 381,
+            "first_any_shot_tick": 381,
+            "combat_shots": 26,
+            "factory_shots": 41,
+            "other_target_shots": 0,
+            "total_shots": 67,
+            "name": "armwar",
+            "removed_before_end": false,
+            "present_trace_ticks": 2160,
+            "last_present_tick": 2160
+          },
+          "4294967300": {
+            "first_combat_shot_tick": 291,
+            "first_any_shot_tick": 291,
+            "combat_shots": 54,
+            "factory_shots": 0,
+            "other_target_shots": 0,
+            "total_shots": 54,
+            "name": "armpw",
+            "removed_before_end": true,
+            "present_trace_ticks": 450,
+            "last_present_tick": 450
+          },
+          "4294967301": {
+            "first_combat_shot_tick": 245,
+            "first_any_shot_tick": 245,
+            "combat_shots": 3,
+            "factory_shots": 3,
+            "other_target_shots": 0,
+            "total_shots": 6,
+            "name": "armart",
+            "removed_before_end": false,
+            "present_trace_ticks": 2160,
+            "last_present_tick": 2160
+          }
+        },
+        "max_unique_mainforce_combat_shooters_in_60_tick_window": {
+          "unique_shooters": 5,
+          "window_start_tick": 322,
+          "window_end_tick": 381,
+          "shooter_ids": [
+            4294967296,
+            4294967298,
+            4294967299,
+            4294967300,
+            4294967301
+          ]
+        },
+        "opportunities": {
+          "4294967296": {
+            "sampled_frames_in_range": 52,
+            "active_sampled_frames": 203
+          },
+          "4294967297": {
+            "sampled_frames_in_range": 11,
+            "active_sampled_frames": 144
+          },
+          "4294967298": {
+            "sampled_frames_in_range": 149,
+            "active_sampled_frames": 1081
+          },
+          "4294967299": {
+            "sampled_frames_in_range": 120,
+            "active_sampled_frames": 1081
+          },
+          "4294967300": {
+            "sampled_frames_in_range": 81,
+            "active_sampled_frames": 226
+          },
+          "4294967301": {
+            "sampled_frames_in_range": 226,
+            "active_sampled_frames": 1081
+          }
+        },
+        "peak_concurrent_mainforce_in_legal_range": {
+          "count": 5,
+          "tick": 380,
+          "unit_ids": [
+            4294967296,
+            4294967298,
+            4294967299,
+            4294967300,
+            4294967301
+          ]
+        },
+        "casualties_and_goals": {
+          "blue": {
+            "side": 0,
+            "mission": "raid",
+            "success": true,
+            "actor_completed": false,
+            "actor_status": "failed",
+            "actor_reason": "evidence_unavailable",
+            "surviving_units": 3,
+            "losses": 4,
+            "delivered": false,
+            "delivered_on_time": false,
+            "raid_target_damage_fraction": 1.0
+          },
+          "red": {
+            "side": 1,
+            "mission": "defend",
+            "success": false,
+            "actor_completed": false,
+            "actor_status": "failed",
+            "actor_reason": "target_lost",
+            "surviving_units": 0,
+            "losses": 5,
+            "delivered": false,
+            "delivered_on_time": false,
+            "protected_target": 4294967307,
+            "protected_target_health_fraction": 0.0,
+            "protected_target_health_deficit": 1.0
+          },
+          "blue_mainforce_survivors_from_shot_trace": 3
+        }
+      },
+      "ach_807_contested_raid": {
+        "firing_trace": "runs/ach-807-contested-firing.jsonl",
+        "replay": "runs/engagement-807-contested-raid/replay.json",
+        "ticks": 2160,
+        "firing_trace_rows": 2160,
+        "replay_verified_ticks": 2160,
+        "native_state_hash_count": 2160,
+        "trace_first_tick": 1,
+        "trace_last_tick": 2160,
+        "units": {
+          "4294967296": {
+            "first_combat_shot_tick": 598,
+            "first_any_shot_tick": 598,
+            "combat_shots": 22,
+            "factory_shots": 0,
+            "other_target_shots": 0,
+            "total_shots": 22,
+            "name": "armflash",
+            "removed_before_end": true,
+            "present_trace_ticks": 669,
+            "last_present_tick": 669
+          },
+          "4294967297": {
+            "first_combat_shot_tick": 607,
+            "first_any_shot_tick": 607,
+            "combat_shots": 34,
+            "factory_shots": 0,
+            "other_target_shots": 0,
+            "total_shots": 34,
+            "name": "armpw",
+            "removed_before_end": true,
+            "present_trace_ticks": 719,
+            "last_present_tick": 719
+          },
+          "4294967298": {
+            "first_combat_shot_tick": 898,
+            "first_any_shot_tick": 898,
+            "combat_shots": 6,
+            "factory_shots": 4,
+            "other_target_shots": 0,
+            "total_shots": 10,
+            "name": "armrock",
+            "removed_before_end": false,
+            "present_trace_ticks": 2160,
+            "last_present_tick": 2160
+          },
+          "4294967299": {
+            "first_combat_shot_tick": 952,
+            "first_any_shot_tick": 952,
+            "combat_shots": 37,
+            "factory_shots": 3,
+            "other_target_shots": 0,
+            "total_shots": 40,
+            "name": "armwar",
+            "removed_before_end": true,
+            "present_trace_ticks": 1461,
+            "last_present_tick": 1461
+          },
+          "4294967300": {
+            "first_combat_shot_tick": 649,
+            "first_any_shot_tick": 649,
+            "combat_shots": 29,
+            "factory_shots": 0,
+            "other_target_shots": 0,
+            "total_shots": 29,
+            "name": "armpw",
+            "removed_before_end": true,
+            "present_trace_ticks": 743,
+            "last_present_tick": 743
+          },
+          "4294967301": {
+            "first_combat_shot_tick": 916,
+            "first_any_shot_tick": 916,
+            "combat_shots": 4,
+            "factory_shots": 2,
+            "other_target_shots": 0,
+            "total_shots": 6,
+            "name": "armart",
+            "removed_before_end": false,
+            "present_trace_ticks": 2160,
+            "last_present_tick": 2160
+          }
+        },
+        "max_unique_mainforce_combat_shooters_in_60_tick_window": {
+          "unique_shooters": 3,
+          "window_start_tick": 598,
+          "window_end_tick": 649,
+          "shooter_ids": [
+            4294967296,
+            4294967297,
+            4294967300
+          ]
+        },
+        "opportunities": {
+          "4294967296": {
+            "sampled_frames_in_range": 39,
+            "active_sampled_frames": 335
+          },
+          "4294967297": {
+            "sampled_frames_in_range": 59,
+            "active_sampled_frames": 360
+          },
+          "4294967298": {
+            "sampled_frames_in_range": 394,
+            "active_sampled_frames": 1081
+          },
+          "4294967299": {
+            "sampled_frames_in_range": 191,
+            "active_sampled_frames": 731
+          },
+          "4294967300": {
+            "sampled_frames_in_range": 54,
+            "active_sampled_frames": 372
+          },
+          "4294967301": {
+            "sampled_frames_in_range": 414,
+            "active_sampled_frames": 1081
+          }
+        },
+        "peak_concurrent_mainforce_in_legal_range": {
+          "count": 3,
+          "tick": 636,
+          "unit_ids": [
+            4294967296,
+            4294967297,
+            4294967300
+          ]
+        },
+        "casualties_and_goals": {
+          "blue": {
+            "side": 0,
+            "mission": "raid",
+            "success": false,
+            "actor_completed": false,
+            "actor_status": "failed",
+            "actor_reason": "evidence_unavailable",
+            "surviving_units": 2,
+            "losses": 5,
+            "delivered": false,
+            "delivered_on_time": false,
+            "raid_target_damage_fraction": 0.54361296
+          },
+          "red": {
+            "side": 1,
+            "mission": "defend",
+            "success": true,
+            "actor_completed": true,
+            "actor_status": "completed",
+            "actor_reason": "objective_met",
+            "surviving_units": 2,
+            "losses": 3,
+            "delivered": false,
+            "delivered_on_time": false,
+            "protected_target": 4294967307,
+            "protected_target_health_fraction": 0.456387,
+            "protected_target_health_deficit": 0.54361296
+          },
+          "blue_mainforce_survivors_from_shot_trace": 2
+        }
+      }
+    },
+    "historical_control_state_hashes_match_original": {
+      "equal": true,
+      "ticks_equal": true,
+      "control_count": 2160,
+      "original_count": 2160,
+      "first_mismatch": null
+    }
+  },
+  "model_sha256": "19a62723047bce9b8189bc3475dd5dc580a28d00360ccee477f5644d134c482f",
+  "checks": {
+    "rust_tests": 349,
+    "strict_clippy": true,
+    "viewer_model_tests": 16,
+    "offline_browser_tick": 380
+  },
+  "comparisons": {
+    "assessment": {
+      "episodes": 168,
+      "policies": [
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 10,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "legacy",
+          "qualified_successes": 8
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 2,
+              "rate": 0.25,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 40,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "coordinated",
+          "qualified_successes": 14
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 5,
+              "rate": 0.625,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 37,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "direct",
+          "qualified_successes": 17
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 14,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "screen",
+          "qualified_successes": 12
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 2,
+              "rate": 0.25,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 38,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "pincer",
+          "qualified_successes": 14
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 14,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "regroup",
+          "qualified_successes": 12
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 5,
+              "rate": 0.625,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 37,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "learned",
+          "qualified_successes": 17
+        }
+      ],
+      "provenance": {
+        "build": {
+          "ach": {
+            "content_fingerprint": "12358b8e9cf70fa1",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 96
+          },
+          "minibar": {
+            "content_fingerprint": "69a7661a6a4faf5d",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 61
+          },
+          "source_identity_stage": "cargo-build"
+        },
+        "current_worktree": {
+          "ach": {
+            "content_fingerprint": "c8875505a68d3c58",
+            "dirty": true,
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "head": "6ae7625ee7aadeecd034064afb9b11534063cce7",
+            "source_files": 97
+          },
+          "minibar": {
+            "content_fingerprint": "69a7661a6a4faf5d",
+            "dirty": true,
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "head": "12c6356013df8399c8c18c62e982b2d2e6486f43",
+            "source_files": 61
+          }
+        },
+        "executable": {
+          "content_fingerprint": "9702ca8978551f19",
+          "fingerprint_algorithm": "fnv1a64",
+          "size_bytes": 4277760
+        },
+        "fingerprint_algorithm": "fnv1a64"
+      }
+    },
+    "transfer": {
+      "episodes": 168,
+      "policies": [
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 24,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "legacy",
+          "qualified_successes": 8
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 50,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "coordinated",
+          "qualified_successes": 11
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 47,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "direct",
+          "qualified_successes": 11
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 21,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "screen",
+          "qualified_successes": 11
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 50,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "pincer",
+          "qualified_successes": 11
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 17,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "regroup",
+          "qualified_successes": 11
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 47,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "learned",
+          "qualified_successes": 11
+        }
+      ],
+      "provenance": {
+        "build": {
+          "ach": {
+            "content_fingerprint": "12358b8e9cf70fa1",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 96
+          },
+          "minibar": {
+            "content_fingerprint": "69a7661a6a4faf5d",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 61
+          },
+          "source_identity_stage": "cargo-build"
+        },
+        "current_worktree": {
+          "ach": {
+            "content_fingerprint": "c8875505a68d3c58",
+            "dirty": true,
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "head": "6ae7625ee7aadeecd034064afb9b11534063cce7",
+            "source_files": 97
+          },
+          "minibar": {
+            "content_fingerprint": "69a7661a6a4faf5d",
+            "dirty": true,
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "head": "12c6356013df8399c8c18c62e982b2d2e6486f43",
+            "source_files": 61
+          }
+        },
+        "executable": {
+          "content_fingerprint": "9702ca8978551f19",
+          "fingerprint_algorithm": "fnv1a64",
+          "size_bytes": 4277760
+        },
+        "fingerprint_algorithm": "fnv1a64"
+      }
+    }
+  },
+  "review": {
+    "report": "agent-board/ACH-808-report.md",
+    "resolutions": "agent-board/ACH-808-resolution.md",
+    "historical_equivalence_episodes": 108
+  },
+  "final_release_replay_parity": {
+    "combat-final-control": {
+      "matches": "movement-final-raid",
+      "verified_ticks": 2160
+    },
+    "combat-final-engagement": {
+      "matches": "engagement-806-final-raid",
+      "verified_ticks": 2160
+    },
+    "combat-final-contested": {
+      "matches": "engagement-807-contested-raid",
+      "verified_ticks": 2160
+    }
+  }
+}

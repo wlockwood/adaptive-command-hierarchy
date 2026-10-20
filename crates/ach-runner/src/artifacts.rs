@@ -15,6 +15,43 @@ pub(crate) fn fingerprint(bytes: &[u8]) -> String {
     }
     format!("{h:016x}")
 }
+pub(crate) fn execution_identity(config: &EpisodeConfig) -> (&'static str, &'static str) {
+    let planned = config
+        .bots
+        .iter()
+        .any(|bot| bot.platoon_policy != ach_core::PlatoonPolicy::Legacy);
+    let coordinated = config
+        .bots
+        .iter()
+        .any(|bot| bot.combat_execution == ach_core::CombatExecution::Coordinated);
+    match (planned, coordinated) {
+        (true, true) => (
+            "complete-platoon-v3",
+            "deterministic-five-modes-shared-engagement-v4",
+        ),
+        (false, true) => (
+            "scripted-poc-v2",
+            "deterministic-five-modes-shared-engagement-v4",
+        ),
+        (true, false) => (
+            "complete-platoon-v2",
+            "deterministic-five-modes-coordinated-execution-v3",
+        ),
+        (false, false) => ("scripted-poc-v1", "deterministic-five-modes-v2"),
+    }
+}
+
+pub(crate) fn configuration_identity_bytes(
+    config: &EpisodeConfig,
+    version: u32,
+    executor: &str,
+) -> Result<Vec<u8>, Error> {
+    match version {
+        1 => Ok(serde_json::to_vec(config)?),
+        2 => Ok(serde_json::to_vec(&(executor, config))?),
+        _ => Err("unsupported configuration identity version".into()),
+    }
+}
 fn sources(root: &Path, path: &Path, files: &mut BTreeMap<String, Vec<u8>>) -> Result<(), Error> {
     if !path.exists() {
         return Ok(());
@@ -117,13 +154,23 @@ pub fn write_artifacts(output: &Path, c: &EpisodeConfig, r: &EpisodeResult) -> R
         .join("../..")
         .canonicalize()?;
     let minibar = root.parent().ok_or("missing BAR parent")?.join("minibar");
-    let config = serde_json::to_vec(c)?;
+    let (bundle, executor) = execution_identity(c);
+    let config = configuration_identity_bytes(c, 2, executor)?;
+    let mut effective_configuration = serde_json::to_value(c)?;
+    for (value, bot) in effective_configuration["bots"]
+        .as_array_mut()
+        .expect("serialized bots")
+        .iter_mut()
+        .zip(&c.bots)
+    {
+        value["combat_execution"] = serde_json::to_value(bot.combat_execution)?;
+    }
     let external_hash = |p: &Option<std::path::PathBuf>| -> Result<Option<String>, Error> {
         p.as_ref()
             .map(|p| fs::read(p).map(|b| fingerprint(&b)).map_err(Into::into))
             .transpose()
     };
-    let manifest = serde_json::json!({"schema_version":1,"bot":"Adaptive Command Hierarchy","bundle":if c.bots.iter().any(|b| b.platoon_policy != ach_core::PlatoonPolicy::Legacy) {"complete-platoon-v2"} else {"scripted-poc-v1"},"actor_schema":1,"executor_version":if c.bots.iter().any(|b| b.platoon_policy != ach_core::PlatoonPolicy::Legacy) {"deterministic-five-modes-coordinated-execution-v3"} else {"deterministic-five-modes-v2"},"mechanics":"MiniBAR approximate; BAR fidelity unverified","fixture_data":if c.catalog_path.is_none(){"illustrative synthetic units, not BAR stats"}else{"explicit external catalog"},"configuration":c,"configuration_fingerprint":fingerprint(&config),"fingerprint_algorithm":"fnv1a64","catalog_fingerprint":external_hash(&c.catalog_path)?,"map_fingerprint":external_hash(&c.map_path)?,"build":build_identity(),"executable":executable_identity()?,"current_worktree":{"identity_stage":"artifact-write","ach":identity(&root)?,"minibar":identity(&minibar)?},"profiling":r.profile,"known_limits":["Loaded weights do not establish learned superiority; compare matched baselines","No BAR/Recoil validation","No explicit focus-fire in bounded formations; uses engine auto acquisition","Fixture ground combat only; no team coordination or special abilities","Actor completion and referee outcome can disagree"],"views":{"decisions.jsonl":"side-tagged legal actor decisions","referee.json":"authoritative evaluation, never actor input","actions.jsonl":"actual side-tagged engine orders"}});
+    let manifest = serde_json::json!({"schema_version":1,"bot":"Adaptive Command Hierarchy","bundle":bundle,"actor_schema":1,"executor_version":executor,"mechanics":"MiniBAR approximate; BAR fidelity unverified","fixture_data":if c.catalog_path.is_none(){"illustrative synthetic units, not BAR stats"}else{"explicit external catalog"},"configuration":effective_configuration,"configuration_identity_version":2,"configuration_fingerprint":fingerprint(&config),"fingerprint_algorithm":"fnv1a64","catalog_fingerprint":external_hash(&c.catalog_path)?,"map_fingerprint":external_hash(&c.map_path)?,"build":build_identity(),"executable":executable_identity()?,"current_worktree":{"identity_stage":"artifact-write","ach":identity(&root)?,"minibar":identity(&minibar)?},"profiling":r.profile,"known_limits":["Loaded weights do not establish learned superiority; compare matched baselines","No BAR/Recoil validation","No explicit focus-fire in bounded formations; uses engine auto acquisition","Fixture ground combat only; no allied-platoon strategy or special abilities","Actor completion and referee outcome can disagree"],"views":{"decisions.jsonl":"side-tagged legal actor decisions","referee.json":"authoritative evaluation, never actor input","actions.jsonl":"actual side-tagged engine orders"}});
     if let Some(parent) = output.parent() {
         fs::create_dir_all(parent)?;
     }

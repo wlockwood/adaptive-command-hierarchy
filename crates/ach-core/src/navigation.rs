@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "snake_case")]
 pub enum ExecutionIntent {
     Assault,
+    /// Close to the platoon's shared combat focus using individual weapon range.
+    Engage,
     Regroup,
     Withdraw,
     Hold,

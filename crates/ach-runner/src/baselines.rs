@@ -246,11 +246,18 @@ pub(crate) fn compare(
         .join("../..")
         .canonicalize()?;
     let minibar = root.parent().ok_or("missing BAR parent")?.join("minibar");
+    let executor_versions: Vec<_> = scenarios
+        .iter()
+        .map(|(_, config, _)| crate::artifacts::execution_identity(config).1)
+        .collect::<std::collections::BTreeSet<_>>()
+        .into_iter()
+        .collect();
     let provenance = serde_json::json!({
         "build": crate::artifacts::build_identity(),
         "current_worktree": {"ach":crate::artifacts::identity(&root)?,"minibar":crate::artifacts::identity(&minibar)?},
         "executable":crate::artifacts::executable_identity()?,
-        "executor_version":"deterministic-five-modes-v1",
+        "executor_version":if executor_versions.len() == 1 {executor_versions[0]} else {"mixed-explicit-executors"},
+        "executor_versions":executor_versions,
         "configuration_fingerprint_algorithm":"fnv1a64"
     });
     let total = scenarios.len() * seeds.len() * SELECTORS.len();
