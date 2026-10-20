@@ -14,3 +14,5 @@ Start-Process .\runs\my-learned-platoon\replay.html
 Use `--platoon-policy coordinated` instead of `--platoon-model` for the scripted fallback. The network file is portable inference data. Training checkpoints additionally bind optimizer/random state, source identities and input paths; they are separate from these weights.
 
 `experimental-v3.json` and its metadata retain the historical model from before assault routing was corrected. Its [archived results](../../design-docs/ACH-Platoon-v3-Results.md) are a different execution experiment; do not attribute its scores to v4 or resume its training checkpoint against newer sources.
+
+The BAR-backed overnight run is a separate experiment. Its development-selected `bar-overnight-2026-10-20-rejected.json` is **rejected for deployment**: it completes fewer assessment and transfer goals than Direct. It is retained for reproduction only; see [overnight results](../../design-docs/ACH-BAR-Overnight-Results.md) and its metadata. Do not confuse it with the synthetic v4 model above.

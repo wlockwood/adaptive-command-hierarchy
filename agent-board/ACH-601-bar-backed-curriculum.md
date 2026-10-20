@@ -21,3 +21,7 @@ At the cutoff, treat each checkpoint as authoritative. Policy/report/history fil
 ## Unit-data handoff
 
 The unit-data implementation was completed in `8b2e3aa` before the overnight launch. All seven definitions, their MCP record snapshot and source-checked exporter manifest are available in `examples/bar-platoon-curriculum/inputs/`. The main README now uses BAR-backed paths for new training, replay and comparison commands. ACH-604 is active for the independent role-execution audit. The running frozen catalog was verified byte-for-byte against the committed source catalog; no active training files were changed.
+
+## Completed overnight evaluation
+
+The run stopped at 07:01:26 Pacific. Checkpoints retain 577,128 completed episodes and 1,414 generations, zero rejected actions. Selected hidden-8 / seed-1 / generation-5 has no extra development goals and regresses versus Direct on assessment 12/24 versus 20/24 and transfer 13/24 versus 17/24; weights are rejected. See [full results](../design-docs/ACH-BAR-Overnight-Results.md). ACH-604 found source export faithful but native splash and role-control limitations; root reproduced the damage probes. The final roughly 57 minutes had no completed-generation progress; cause is not established. Do not restart the same campaign expecting more generations to repair these issues.

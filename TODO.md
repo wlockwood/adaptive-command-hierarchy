@@ -22,5 +22,9 @@ Plan position: [functional platoon campaign](design-docs/ACH-Functional-Platoons
 Completed foundations: [first POC](design-docs/ACH-First-Milestone-Results.md), [offline inspector](design-docs/ACH-Replay-Inspector-Results.md), and [target protection/contested scenarios](design-docs/ACH-Contested-Objectives-Results.md). The first POC plan's old unchecked bullets are historical; completion evidence and declared limits govern delivered scope.
 
 - [x] **BAR-backed role data (ACH-601):** source-checked sample units, a separate native curriculum, real movement layers and reconnaissance, preserving synthetic qualification history.
-- [ ] **Overnight BAR role training:** run frozen hidden-8/16 policies with seeds 1/2 until 07:00 Pacific on 2026-10-20; select by development only, then evaluate comparative mission outcomes and role execution before promotion.
+- [x] **Overnight BAR role training:** 577,128 episodes / 1,414 generations complete; selected by development then evaluated. Learned assessment 12/24 versus Direct 20/24, transfer 13/24 versus 17/24; candidate rejected. [Results](design-docs/ACH-BAR-Overnight-Results.md).
 - [ ] **Observed destruction evidence (ACH-603):** Claude design job covers visible kills and positively associated wrecks without revealing unseen deaths.
+
+- [ ] **Qualify native direct-hit/splash semantics:** reproduced Pawn/Blitz DPS at 23.3/21.3 versus source 90; fix centre-versus-collision-surface falloff with native regressions, recheck actual unit role behavior, then create a new campaign identity. Preserve overnight evidence.
+- [ ] **Role-aware execution and features:** prevent artillery entering frontline ranges, account for mixed composition/firepower and unclipped range/speed; compare purposeful scripted controls before more learning.
+- [ ] **Unattended progress watchdog:** detect prolonged missing generations, retain heartbeat history, and distinguish wall time from possible sleep/stalls. Overnight completion stopped at 06:03:53 before the 07:01 cutoff; cause remains unverified.

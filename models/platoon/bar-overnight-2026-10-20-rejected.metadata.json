@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "status": "rejected, unpromoted; reproduce the failed experiment only",
+  "model_sha256": "f95bdf231182372185067dc68de8db48c96ace6c74fcdf346f7efc7b6e5c5300",
+  "selected_run": {
+    "run": "campaign-hidden8-seed1",
+    "best_generation": 5,
+    "development_score": 687.3473333333333,
+    "train_score": 767.5512219843184,
+    "completed_generations": 352
+  },
+  "source_build": {
+    "ach": "4c5f0a7530876b1c",
+    "algorithm": "fnv1a64-path-and-content-v1",
+    "minibar": "24850bc6e5114c95",
+    "stage": "cargo-build"
+  },
+  "qualification": "../../design-docs/qualification/2026-10-20-bar-overnight-results.json"
+}
