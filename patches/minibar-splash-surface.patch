@@ -1,0 +1,201 @@
+diff --git a/src/engine.rs b/src/engine.rs
+index 37f5ce6..efaa1c3 100644
+--- a/src/engine.rs
++++ b/src/engine.rs
+@@ -4688,24 +4688,28 @@ where
+         {
+             continue;
+         }
+-        let distance_squared = point.distance_squared(unit.position)
+-            + impact_vertical_distance(unit, impact, terrain).powi(2);
+-        let hit_radius = if impact.radius > 0.0 {
+-            impact.radius + unit.definition.movement.radius
++        let surface_distance = if impact.radius > 0.0 {
++            impact_surface_distance(unit, impact, point, terrain)
+         } else {
+-            unit.definition.movement.radius
++            let distance_squared = point.distance_squared(unit.position)
++                + impact_vertical_distance(unit, impact, terrain).powi(2);
++            let hit_radius = unit.definition.movement.radius;
++            if distance_squared > hit_radius * hit_radius {
++                continue;
++            }
++            0.0
+         };
+-        if distance_squared > hit_radius * hit_radius {
++        if impact.radius > 0.0 && surface_distance > impact.radius {
+             continue;
+         }
+-        let factor = if impact.radius <= 0.0 {
+-            1.0
+-        } else {
+-            let distance = distance_squared.sqrt();
+-            let normalized = (distance / impact.radius).clamp(0.0, 1.0);
+-            impact.edge_effectiveness.clamp(0.0, 1.0)
+-                + (1.0 - impact.edge_effectiveness.clamp(0.0, 1.0)) * (1.0 - normalized)
+-        };
++        let factor =
++            if impact.radius <= 0.0 || impact.edge_effectiveness >= 1.0 || surface_distance < 1.0 {
++                1.0
++            } else {
++                let edge = impact.edge_effectiveness.clamp(0.0, 1.0);
++                (impact.radius + 0.001 - surface_distance)
++                    / (impact.radius + 0.001 - surface_distance * edge)
++            };
+         damage_events.push(DamageEvent {
+             target_index: index,
+             source_id: impact.shooter_id,
+@@ -4729,6 +4733,32 @@ fn impact_vertical_distance(unit: &UnitState, impact: &Impact, terrain: Option<&
+     }
+ }
+ 
++fn impact_surface_distance(
++    unit: &UnitState,
++    impact: &Impact,
++    point: Vec2,
++    terrain: Option<&Terrain>,
++) -> f32 {
++    let horizontal_distance =
++        (point.distance(unit.position) - unit.definition.movement.radius.max(0.0)).max(0.0);
++    let unit_base_y =
++        unit.altitude + terrain.map_or(0.0, |terrain| terrain.height_at(unit.position));
++    let impact_y = impact.altitude + impact.terrain_height;
++    let (bottom, full_top) = unit
++        .definition
++        .movement
++        .collision_vertical_bounds(unit_base_y);
++    let top = bottom + (full_top - bottom) * unit.collision_height_scale;
++    let vertical_distance = if impact_y < bottom {
++        bottom - impact_y
++    } else if impact_y > top {
++        impact_y - top
++    } else {
++        0.0
++    };
++    horizontal_distance.hypot(vertical_distance)
++}
++
+ #[inline]
+ fn impact_damage_against(
+     impact: &Impact,
+@@ -4858,6 +4888,120 @@ mod lead_tests {
+         (units, vec![definition])
+     }
+ 
++    fn splash_impact(point: Vec2, radius: f32) -> Impact {
++        Impact {
++            altitude: 0.0,
++            terrain_height: 0.0,
++            shooter_id: 1,
++            shooter_side: 0,
++            target_id: 3,
++            point,
++            damage: 100.0,
++            weapon_definition_index: u32::MAX,
++            weapon_index: u16::MAX,
++            damage_fraction: 1.0,
++            radius,
++            edge_effectiveness: 0.5,
++            paralyzer: false,
++            paralyze_time: 0.0,
++            hits_allies: false,
++            collide_non_target: true,
++            track_target: false,
++            requires_source: false,
++        }
++    }
++
++    fn splash_damage_at(
++        units: &[UnitState],
++        definitions: &[Arc<crate::model::UnitDef>],
++        impact: &Impact,
++        point: Vec2,
++        index: usize,
++    ) -> Option<f32> {
++        let mut events = Vec::new();
++        let landed = collect_impact_hits(
++            units,
++            definitions,
++            impact,
++            point,
++            [index],
++            &mut events,
++            None,
++        );
++        assert_eq!(landed, !events.is_empty());
++        events.first().map(|event| event.damage)
++    }
++
++    #[test]
++    fn splash_hit_on_collision_surface_gets_full_damage() {
++        let (units, definitions) = flanking_fixture();
++        let impact = splash_impact(Vec2::new(205.0, 200.0), 20.0);
++        assert_eq!(
++            splash_damage_at(&units, &definitions, &impact, impact.point, 2),
++            Some(100.0)
++        );
++    }
++
++    #[test]
++    fn splash_falloff_uses_distance_from_collision_surface() {
++        let (units, definitions) = flanking_fixture();
++        let impact = splash_impact(Vec2::new(219.0, 200.0), 20.0);
++        let expected = (20.001 - 14.0) / (20.001 - 14.0 * 0.5);
++        let damage = splash_damage_at(&units, &definitions, &impact, impact.point, 2).unwrap();
++        assert!((damage - 100.0 * expected).abs() < 1e-4, "got {damage}");
++    }
++
++    #[test]
++    fn splash_outside_surface_radius_does_not_hit() {
++        let (units, definitions) = flanking_fixture();
++        let impact = splash_impact(Vec2::new(225.5, 200.0), 20.0);
++        assert_eq!(
++            splash_damage_at(&units, &definitions, &impact, impact.point, 2),
++            None
++        );
++    }
++
++    #[test]
++    fn near_zero_splash_uses_full_damage_within_one_surface_unit() {
++        let (units, definitions) = flanking_fixture();
++        let impact = splash_impact(Vec2::new(205.25, 200.0), 0.5);
++        assert_eq!(
++            splash_damage_at(&units, &definitions, &impact, impact.point, 2),
++            Some(100.0)
++        );
++    }
++
++    #[test]
++    fn splash_inside_airborne_collision_volume_gets_full_damage() {
++        let (mut units, definitions) = flanking_fixture();
++        units[2].definition = Arc::new(flight_fixture());
++        units[2].altitude = 100.0;
++        let mut impact = splash_impact(Vec2::new(200.0, 200.0), 20.0);
++        impact.altitude = 102.0;
++        assert_eq!(
++            splash_damage_at(&units, &definitions, &impact, impact.point, 2),
++            Some(100.0)
++        );
++    }
++
++    #[test]
++    fn splash_keeps_ignoring_shooter_and_friendly_units() {
++        let (units, definitions) = flanking_fixture();
++        let impact = splash_impact(Vec2::new(200.0, 200.0), 20.0);
++        assert_eq!(
++            splash_damage_at(&units, &definitions, &impact, impact.point, 0),
++            None
++        );
++        assert_eq!(
++            splash_damage_at(&units, &definitions, &impact, impact.point, 1),
++            None
++        );
++        assert_eq!(
++            splash_damage_at(&units, &definitions, &impact, impact.point, 2),
++            Some(100.0)
++        );
++    }
++
+     fn flanking_hits(
+         units: &mut [UnitState],
+         definitions: &[Arc<crate::model::UnitDef>],

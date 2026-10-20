@@ -1,5 +1,7 @@
 # Experimental platoon policy
 
+`bar-gradient-imitation-2026-10-20.json` is the Direct-teacher gradient POC on the corrected native splash kernel. It achieves 20/24 assessment and 19/24 transfer goals, matching current Direct. PPO retained this warmstart because no update improved development score. It remains **unpromoted**; withdrawal failures and role-aware execution are open. See [gradient results](../../design-docs/ACH-Gradient-Training-Results.md) and [metadata](bar-gradient-imitation-2026-10-20.metadata.json). This is a different simulator experiment from the overnight and synthetic models below.
+
 `experimental-v4.json` is the development-selected hidden-8 network from optimization seed 1, generation 53. It uses `ach-platoon-features-v1` and the Direct/Screen/Pincer/Regroup action order. One shared policy serves the platoon; squads and units retain their own execution state.
 
 It is **unpromoted**. It passes the original functional assessment at 24/24, with fewer casualties than the qualifying scripted controls. Transfer is 16/24, with all eight ambush withdrawals failing; these exposed synthetic suites do not establish generalization. See [results](../../design-docs/ACH-Functional-Platoons-Results.md) and [metadata](experimental-v4.metadata.json) for provenance and SHA-256. The metadata is descriptive; the runtime validates the network's own schema, dimensions and finite weights.

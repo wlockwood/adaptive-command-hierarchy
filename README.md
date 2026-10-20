@@ -10,7 +10,7 @@ cargo run --release -p ach-runner --locked -- --scenario examples/platoon-curric
 Start-Process .\runs\first-platoon\replay.html
 ```
 
-Setup requires Git, Rust/Cargo supporting edition 2024, and MiniBAR at `../minibar`. The supported baseline is revision `8994234ef8ec954c729a3d4fb72664337949964b` plus the included [routing fix](patches/minibar-route-start.patch), also committed locally in MiniBAR as `3d758b0`. Bootstrap checks an existing checkout without resetting it; add `-ApplyRoutingPatch` to apply the reviewed fix explicitly. If MiniBAR is absent, add `-CloneIfMissing` to create the pinned checkout and apply the fix. It corrects exact endpoint caching and movement circling the route's start. Cargo uses this repository's lockfile; the first dependency fetch requires network access unless the crates are cached.
+Setup requires Git, Rust/Cargo supporting edition 2024, and MiniBAR at `../minibar`. The qualified native revision is `12c6356013df8399c8c18c62e982b2d2e6486f43`. Bootstrap also accepts baseline `8994234ef8ec954c729a3d4fb72664337949964b` and routing revision `3d758b07029cb54fdd01a886fe3588d22291ae8a`, with both included patches verified: the [routing fix](patches/minibar-route-start.patch) and [splash surface fix](patches/minibar-splash-surface.patch). Bootstrap checks an existing checkout without resetting it; add `-ApplyRoutingPatch` and `-ApplySplashPatch` to apply whichever reviewed patches are missing. If MiniBAR is absent, add `-CloneIfMissing` to create the pinned checkout and apply both fixes. The routing fix corrects exact endpoint caching and movement circling the route's start; the splash fix uses distance from the modeled collision surface for area damage. Cargo uses this repository's lockfile; the first dependency fetch requires network access unless the crates are cached.
 
 The runner prints mission outcomes and writes an evidence directory. Choose a new output path for each run; existing paths are refused. `--seed`, `--max-ticks`, and `--doctrine preserve|raid|sacrifice` override the scenario; doctrine applies to side 0. Run `cargo run -p ach-runner -- --help` for the command syntax.
 
@@ -96,6 +96,8 @@ Start-Process .\runs\encircle-defense\replay.html
 Use the comparison's seed and learner side when reproducing a row. `heuristic`, `tactical`, `charge`, `hold`, `orbit`, `encircle`, and `kite` are available; the default remains `heuristic`. The [TODO list](TODO.md) tracks selector learning and remaining platoon qualification.
 
 ## Train platoon plans
+
+For supervised initialization followed by PPO, use the [gradient training guide](docs/GRADIENT-TRAINING.md). Both paths run native MiniBAR episodes and update the existing portable policy with backpropagation. The [first gradient results](design-docs/ACH-Gradient-Training-Results.md) match Direct on assessment and transfer; PPO has not improved the selected model. The evolution-strategy path below remains available as a control.
 
 Use the [BAR-backed role curriculum](examples/bar-platoon-curriculum/README.md) for new role training. It imports actual Pawn, Blitz, Rocketeer, Centurion and Shellshocker definitions through MiniBAR's unit DB and exporter. The commands below use this BAR-backed curriculum. The earlier synthetic experiment remains available for regression checks; its qualification does not transfer to the new catalog.
 

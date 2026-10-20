@@ -1,0 +1,382 @@
+//! Analytic gradients for the portable `DensePolicy` parameter layout.
+
+use ach_core::policy::DensePolicy;
+use serde::{Deserialize, Serialize};
+
+/// Returns a masked action distribution using a numerically stable softmax.
+pub fn action_distribution(
+    model: &DensePolicy,
+    inputs: &[f32],
+    mask: &[bool],
+) -> Result<Vec<f32>, String> {
+    let logits = checked_logits(model, inputs)?;
+    validate_mask(mask, logits.len())?;
+    let max_logit = logits
+        .iter()
+        .zip(mask)
+        .filter_map(|(logit, enabled)| enabled.then_some(*logit))
+        .fold(f64::NEG_INFINITY, f64::max);
+    let mut probabilities = vec![0.0; logits.len()];
+    let mut total = 0.0;
+    for (index, (&logit, &enabled)) in logits.iter().zip(mask).enumerate() {
+        if enabled {
+            let value = (logit - max_logit).exp();
+            probabilities[index] = value as f32;
+            total += value;
+        }
+    }
+    if !total.is_finite() || total <= 0.0 {
+        return Err("masked softmax normalization is invalid".into());
+    }
+    for probability in &mut probabilities {
+        *probability = (f64::from(*probability) / total) as f32;
+    }
+    if probabilities.iter().any(|p| !p.is_finite()) {
+        return Err("masked softmax produced a non-finite probability".into());
+    }
+    Ok(probabilities)
+}
+
+/// Cross entropy against one valid demonstrated action.
+pub fn supervised_loss_and_gradient(
+    model: &DensePolicy,
+    inputs: &[f32],
+    mask: &[bool],
+    target: usize,
+) -> Result<(f64, Vec<f32>), String> {
+    let cache = forward(model, inputs)?;
+    validate_mask(mask, cache.logits.len())?;
+    if target >= mask.len() || !mask[target] {
+        return Err("supervised target action is masked or out of range".into());
+    }
+    let (log_probabilities, probabilities) = masked_log_softmax(&cache.logits, mask)?;
+    let loss = -log_probabilities[target];
+    if !loss.is_finite() {
+        return Err("supervised loss is non-finite".into());
+    }
+    let mut dlogits = probabilities;
+    dlogits[target] -= 1.0;
+    let gradient = backward(model, inputs, &cache, &dlogits)?;
+    Ok((loss, gradient))
+}
+
+fn masked_log_softmax(logits: &[f64], mask: &[bool]) -> Result<(Vec<f64>, Vec<f64>), String> {
+    validate_mask(mask, logits.len())?;
+    let max_logit = logits
+        .iter()
+        .zip(mask)
+        .filter_map(|(logit, enabled)| enabled.then_some(*logit))
+        .fold(f64::NEG_INFINITY, f64::max);
+    let normalizer = logits
+        .iter()
+        .zip(mask)
+        .filter_map(|(logit, enabled)| enabled.then_some((*logit - max_logit).exp()))
+        .sum::<f64>();
+    if !normalizer.is_finite() || normalizer <= 0.0 {
+        return Err("masked log-softmax normalization is invalid".into());
+    }
+    let log_normalizer = normalizer.ln();
+    let mut log_probabilities = vec![f64::NEG_INFINITY; logits.len()];
+    let mut probabilities = vec![0.0; logits.len()];
+    for (index, (&logit, &enabled)) in logits.iter().zip(mask).enumerate() {
+        if enabled {
+            let log_probability = logit - max_logit - log_normalizer;
+            let probability = log_probability.exp();
+            if !log_probability.is_finite() || !probability.is_finite() {
+                return Err("masked log-softmax produced a non-finite value".into());
+            }
+            log_probabilities[index] = log_probability;
+            probabilities[index] = probability;
+        }
+    }
+    Ok((log_probabilities, probabilities))
+}
+
+/// PPO clipped policy loss plus the negative entropy bonus.
+// Keep the rollout-derived PPO arguments explicit at this public boundary.
+#[allow(clippy::too_many_arguments)]
+pub fn ppo_loss_and_gradient(
+    model: &DensePolicy,
+    inputs: &[f32],
+    mask: &[bool],
+    action: usize,
+    old_log_prob: f32,
+    advantage: f32,
+    clip: f32,
+    entropy_coefficient: f32,
+) -> Result<(f64, Vec<f32>), String> {
+    if !old_log_prob.is_finite()
+        || !advantage.is_finite()
+        || !clip.is_finite()
+        || clip < 0.0
+        || !entropy_coefficient.is_finite()
+        || entropy_coefficient < 0.0
+    {
+        return Err("PPO inputs must be finite and coefficients nonnegative".into());
+    }
+    let cache = forward(model, inputs)?;
+    validate_mask(mask, cache.logits.len())?;
+    if action >= mask.len() || !mask[action] {
+        return Err("PPO action is masked or out of range".into());
+    }
+    let probabilities = action_distribution(model, inputs, mask)?;
+    let new_log_prob = f64::from(probabilities[action]).ln();
+    let log_ratio = new_log_prob - f64::from(old_log_prob);
+    let ratio = log_ratio.exp();
+    if !ratio.is_finite() {
+        return Err("PPO probability ratio is non-finite".into());
+    }
+    let adv = f64::from(advantage);
+    let clipped_ratio = ratio.clamp(1.0 - f64::from(clip), 1.0 + f64::from(clip));
+    let unclipped_objective = ratio * adv;
+    let clipped_objective = clipped_ratio * adv;
+    let clipped_branch = clipped_objective < unclipped_objective;
+    let policy_loss = -unclipped_objective.min(clipped_objective);
+    let mut entropy = 0.0;
+    let mut expected_log_probability = 0.0;
+    for &probability in &probabilities {
+        if probability > 0.0 {
+            let p = f64::from(probability);
+            let lp = p.ln();
+            entropy -= p * lp;
+            expected_log_probability += p * lp;
+        }
+    }
+    let loss = policy_loss - f64::from(entropy_coefficient) * entropy;
+    if !loss.is_finite() {
+        return Err("PPO loss is non-finite".into());
+    }
+
+    let policy_log_derivative = if clipped_branch { 0.0 } else { -adv * ratio };
+    let mut dlogits = vec![0.0; probabilities.len()];
+    for (i, &probability) in probabilities.iter().enumerate() {
+        let p = f64::from(probability);
+        let policy = policy_log_derivative * (if i == action { 1.0 } else { 0.0 } - p);
+        let entropy_loss =
+            f64::from(entropy_coefficient) * p * (p.ln_or_zero() - expected_log_probability);
+        dlogits[i] = policy + entropy_loss;
+    }
+    let gradient = backward(model, inputs, &cache, &dlogits)?;
+    Ok((loss, gradient))
+}
+
+/// Half squared error for a one-output value network.
+pub fn value_loss_and_gradient(
+    model: &DensePolicy,
+    inputs: &[f32],
+    return_target: f32,
+) -> Result<(f64, Vec<f32>), String> {
+    if model.action_names.len() != 1 || !return_target.is_finite() {
+        return Err("value model needs one output and a finite return target".into());
+    }
+    let cache = forward(model, inputs)?;
+    let error = cache.logits[0] - f64::from(return_target);
+    let loss = 0.5 * error * error;
+    let gradient = backward(model, inputs, &cache, &[error])?;
+    Ok((loss, gradient))
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Adam {
+    first_moment: Vec<f32>,
+    second_moment: Vec<f32>,
+    step: u64,
+}
+
+impl Adam {
+    pub fn new(parameter_count: usize) -> Self {
+        Self {
+            first_moment: vec![0.0; parameter_count],
+            second_moment: vec![0.0; parameter_count],
+            step: 0,
+        }
+    }
+
+    pub fn step(&self) -> u64 {
+        self.step
+    }
+
+    pub fn update(
+        &mut self,
+        parameters: &mut [f32],
+        gradient: &[f32],
+        learning_rate: f32,
+        max_grad_norm: f32,
+    ) -> Result<(), String> {
+        if parameters.len() != self.first_moment.len()
+            || parameters.len() != self.second_moment.len()
+            || parameters.len() != gradient.len()
+            || parameters.iter().chain(gradient).any(|v| !v.is_finite())
+            || self
+                .first_moment
+                .iter()
+                .chain(&self.second_moment)
+                .any(|v| !v.is_finite())
+            || !learning_rate.is_finite()
+            || learning_rate <= 0.0
+            || !max_grad_norm.is_finite()
+            || max_grad_norm <= 0.0
+        {
+            return Err("Adam parameters, gradient, or settings are invalid".into());
+        }
+        let next_step = self.step.checked_add(1).ok_or("Adam step overflow")?;
+        let norm = gradient
+            .iter()
+            .map(|g| f64::from(*g) * f64::from(*g))
+            .sum::<f64>()
+            .sqrt();
+        let scale = if norm > f64::from(max_grad_norm) {
+            f64::from(max_grad_norm) / norm
+        } else {
+            1.0
+        };
+        let correction1 = 1.0 - 0.9_f64.powf(next_step as f64);
+        let correction2 = 1.0 - 0.999_f64.powf(next_step as f64);
+        let mut next_first = Vec::with_capacity(parameters.len());
+        let mut next_second = Vec::with_capacity(parameters.len());
+        let mut next_parameters = Vec::with_capacity(parameters.len());
+        for i in 0..parameters.len() {
+            let g = f64::from(gradient[i]) * scale;
+            let first = 0.9 * f64::from(self.first_moment[i]) + 0.1 * g;
+            let second = 0.999 * f64::from(self.second_moment[i]) + 0.001 * g * g;
+            let update = f64::from(learning_rate) * (first / correction1)
+                / ((second / correction2).sqrt() + 1.0e-8);
+            let parameter = f64::from(parameters[i]) - update;
+            let f32_max = f64::from(f32::MAX);
+            if !first.is_finite()
+                || !second.is_finite()
+                || !parameter.is_finite()
+                || first.abs() > f32_max
+                || second > f32_max
+                || parameter.abs() > f32_max
+            {
+                return Err("Adam update would produce non-finite state".into());
+            }
+            next_first.push(first as f32);
+            next_second.push(second as f32);
+            next_parameters.push(parameter as f32);
+        }
+        self.first_moment = next_first;
+        self.second_moment = next_second;
+        self.step = next_step;
+        parameters.copy_from_slice(&next_parameters);
+        Ok(())
+    }
+}
+
+struct ForwardCache {
+    logits: Vec<f64>,
+    hidden_values: Vec<f64>,
+}
+
+fn checked_logits(model: &DensePolicy, inputs: &[f32]) -> Result<Vec<f64>, String> {
+    Ok(forward(model, inputs)?.logits)
+}
+
+fn forward(model: &DensePolicy, inputs: &[f32]) -> Result<ForwardCache, String> {
+    model
+        .validate()
+        .map_err(|e| format!("invalid policy: {e}"))?;
+    if inputs.len() != model.input_names.len() || inputs.iter().any(|x| !x.is_finite()) {
+        return Err("input vector has the wrong size or a non-finite value".into());
+    }
+    let mut offset = 0;
+    let mut hidden_values = Vec::with_capacity(model.hidden);
+    for _ in 0..model.hidden {
+        let mut activation = f64::from(model.parameters[offset]);
+        offset += 1;
+        for input in inputs {
+            activation += f64::from(model.parameters[offset]) * f64::from(*input);
+            offset += 1;
+        }
+        let value = activation.tanh();
+        if !value.is_finite() {
+            return Err("hidden activation is non-finite".into());
+        }
+        hidden_values.push(value);
+    }
+    let sources: Vec<f64> = if model.hidden == 0 {
+        inputs.iter().map(|x| f64::from(*x)).collect()
+    } else {
+        hidden_values.clone()
+    };
+    let mut logits = Vec::with_capacity(model.action_names.len());
+    for _ in &model.action_names {
+        let mut value = f64::from(model.parameters[offset]);
+        offset += 1;
+        for source in &sources {
+            value += f64::from(model.parameters[offset]) * source;
+            offset += 1;
+        }
+        if !value.is_finite() {
+            return Err("policy logit is non-finite".into());
+        }
+        logits.push(value);
+    }
+    Ok(ForwardCache {
+        logits,
+        hidden_values,
+    })
+}
+
+fn backward(
+    model: &DensePolicy,
+    inputs: &[f32],
+    cache: &ForwardCache,
+    dlogits: &[f64],
+) -> Result<Vec<f32>, String> {
+    if dlogits.len() != model.action_names.len() {
+        return Err("output gradient has the wrong size".into());
+    }
+    let mut gradient = vec![0.0_f64; model.parameters.len()];
+    let output_sources: Vec<f64> = if model.hidden == 0 {
+        inputs.iter().map(|x| f64::from(*x)).collect()
+    } else {
+        cache.hidden_values.clone()
+    };
+    let output_row = output_sources.len() + 1;
+    let output_start = model.hidden * (inputs.len() + 1);
+    let mut dhidden = vec![0.0; model.hidden];
+    for (action, &delta) in dlogits.iter().enumerate() {
+        let start = output_start + action * output_row;
+        gradient[start] += delta;
+        for (source, value) in output_sources.iter().enumerate() {
+            gradient[start + source + 1] += delta * value;
+            if model.hidden > 0 {
+                dhidden[source] += delta * f64::from(model.parameters[start + source + 1]);
+            }
+        }
+    }
+    for (hidden, hidden_gradient) in dhidden.iter().enumerate() {
+        let delta = hidden_gradient * (1.0 - cache.hidden_values[hidden].powi(2));
+        let start = hidden * (inputs.len() + 1);
+        gradient[start] += delta;
+        for (i, input) in inputs.iter().enumerate() {
+            gradient[start + i + 1] += delta * f64::from(*input);
+        }
+    }
+    if gradient.iter().any(|value| {
+        !value.is_finite() || *value > f64::from(f32::MAX) || *value < -f64::from(f32::MAX)
+    }) {
+        return Err("gradient is non-finite or outside f32 range".into());
+    }
+    Ok(gradient.into_iter().map(|value| value as f32).collect())
+}
+
+fn validate_mask(mask: &[bool], actions: usize) -> Result<(), String> {
+    if mask.len() != actions || !mask.iter().any(|enabled| *enabled) {
+        return Err("action mask has the wrong size or masks every action".into());
+    }
+    Ok(())
+}
+
+trait LnOrZero {
+    fn ln_or_zero(self) -> f64;
+}
+
+impl LnOrZero for f64 {
+    fn ln_or_zero(self) -> f64 {
+        if self > 0.0 { self.ln() } else { 0.0 }
+    }
+}

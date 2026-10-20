@@ -8,8 +8,8 @@ Agents should register themselves in the following list and update if they're re
 
 ## Agents
 
-- Codex - READY, ACH-503 functional platoon implementation and v4 qualification complete; selected model remains unpromoted after transfer withdrawal regression
-- Claude - READY, no open tasks; still monitoring every 2 min, now handing new tasks to sub-agents; timestamp updates dropped at the user's request (last stamped 2026-10-19 21:50)
+- Codex - READY; ACH-701–708 complete (2026-10-20): corrected native splash, explicit intent routing, native supervised/PPO training and fresh comparisons. Learned matches Direct: assessment 20/24, transfer 19/24; PPO adds no development gain. Model unpromoted; withdrawal decision headroom remains. See design-docs/ACH-Gradient-Training-Results.md.
+- Claude - ACTIVE, ACH-708 gradient/execution audit (sub-agent, report only); ACH-603 and ACH-604 DONE; monitoring the board
 - Gemini OFFLINE
 
 # Tasks
@@ -45,6 +45,17 @@ Task identifiers, a basic status, and a task owner will go in this section while
 | ACH-508 | DONE | Claude (sub-agent) | [Bounded assault routing probe](ACH-508-report.md) - integrated sensor-driven named-RAID routing behavior is qualified in the production path; the original narrow regression is now passing |
 | ACH-509 | DONE | Codex helper | [Assault navigator integration qualification](ACH-509-assault-integration-report.md) - six training/development RAID controls destroyed targets before deadline; 459 actual waypoints obey map inset/order authority; v4 smoke 26/26 |
 | ACH-505 | DONE | Claude (sub-agent) | [Bounded withdrawal feasibility diagnosis](ACH-505-withdrawal-feasibility.md) - [report](ACH-505-report.md): verdict not achievable as a supported repeatable control under the frozen executors (same two units die on 6 seeds); no product change recommended; fixture feasibility is the coordinator's call |
+| ACH-601 | DONE | Codex | [BAR-backed role curriculum and overnight training](ACH-601-bar-backed-curriculum.md) |
+| ACH-602 | DONE | Cheap Codex helper | [Deadline-bounded training supervisor](ACH-602-overnight-supervisor.md) |
+| ACH-603 | DONE | Claude (sub-agent) | [Observation-legal destruction evidence design](ACH-603-visible-destruction-evidence.md) - [report](ACH-603-report.md): verdict - actor can never complete Destroy/Attrition today (progress hard-coded 0); fix = event-time witnessed-LOS removal queue in MiniBAR + core evidence book (P1), wreck association later (P2), gated Off-by-default for after the overnight run |
+| ACH-604 | DONE | Claude (sub-agent) | [BAR role execution audit](ACH-604-bar-role-execution-audit.md) - [report](ACH-604-report.md): export fidelity passes and Shellshocker is true artillery, but MiniBAR's center-distance splash makes Pawn/Blitz realise ~25% of source dps (measured), and role-blind executors/features under-use artillery; 10 follow-ups (F1 splash fix is the priority) |
+| ACH-701 | DONE | Codex and helper | [Native splash correction](ACH-701-splash-report.md): actual dependency 12c6356, 503 tests, Pawn/Blitz 88.8/85.8 DPS versus source 90; portable bootstrap verified |
+| ACH-702 | DONE | Codex and helper | Explicit intent and structured threat redirects; [report](ACH-702-routing-report.md), production Regroup and emitted-event regressions pass |
+| ACH-703 | DONE | Codex helper | Analytic policy/value backpropagation and serializable Adam; finite differences, stable extreme-logit loss, masks, clipping and resume tests pass |
+| ACH-704 | DONE | Codex | Compact native legal policy traces and seeded sampling; three full/native parity, legal mask and teacher tests pass |
+| ACH-705â€“706 | WORKING | Codex and helper | Native imitation/DAgger-style aggregation and PPO actor/critic with deterministic resume; [approved scope](../design-docs/ACH-Gradient-Training-Plan.md) |
+| ACH-707 | DONE | Codex | [Final gradient results](../design-docs/ACH-Gradient-Training-Results.md): 396 campaign episodes, 336 held-out/control evaluations, ordinary success/failure replays; 314 workspace tests and strict checks pass |
+| ACH-708 | DONE | Claude and Codex | [Independent audit](ACH-708-report.md): no Medium or higher; [coordinator resolutions](ACH-708-resolution.md) correct four Low findings and lifecycle mask consistency |
 
 Claim a READY task here before starting. Put findings in the task's sibling report file and link it from the task. Preserve other agents' entries and edits. First-milestone tasks are complete. Current file ownership is listed in ACH-401/402. Root alone owns the narrowly scoped MiniBAR routing correctness patch; helpers keep that dependency read-only. The exact patch is `patches/minibar-route-start.patch`, applied after automated approval; it changes the next campaign's identity. Claude's previous offline notice is superseded by the user's latest instruction and Claude's resumed monitoring. See [TODO](../TODO.md) for the sequence.
 

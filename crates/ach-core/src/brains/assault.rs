@@ -1,3 +1,4 @@
+use crate::navigation::{ExecutionIntent, NavigationRedirect, NavigationRedirectReason};
 use crate::*;
 
 /// Stateless route assistance for named RAID/Destroy orders.
@@ -18,19 +19,44 @@ impl AssaultNavigator {
         snapshot: &ActorSnapshot,
         commands: Vec<CommandProposal>,
     ) -> Vec<CommandProposal> {
+        Self::redirect_with_intent(order, snapshot, ExecutionIntent::Assault, commands)
+    }
+
+    /// Redirects only commands issued with assault intent. Regroup, withdrawal,
+    /// hold, and support movement keep their original destinations.
+    pub fn redirect_with_intent(
+        order: &MissionOrder,
+        snapshot: &ActorSnapshot,
+        intent: ExecutionIntent,
+        commands: Vec<CommandProposal>,
+    ) -> Vec<CommandProposal> {
+        Self::redirect_reported(order, snapshot, intent, commands).0
+    }
+
+    /// Redirects assault commands and returns a record for every changed
+    /// destination, including the contact and range that caused the detour.
+    pub fn redirect_reported(
+        order: &MissionOrder,
+        snapshot: &ActorSnapshot,
+        intent: ExecutionIntent,
+        commands: Vec<CommandProposal>,
+    ) -> (Vec<CommandProposal>, Vec<NavigationRedirect>) {
+        if intent != ExecutionIntent::Assault {
+            return (commands, Vec::new());
+        }
         if snapshot.validate().is_err()
             || order.validate(snapshot.tick).is_err()
             || order.kind != MissionKind::Raid
             || !order.deviations.contains(&PermittedDeviation::Reposition)
         {
-            return commands;
+            return (commands, Vec::new());
         }
         let Some(target) = order.target else {
-            return commands;
+            return (commands, Vec::new());
         };
         if !matches!(order.success, SuccessCondition::Destroy { target: success_target } if success_target == target)
         {
-            return commands;
+            return (commands, Vec::new());
         }
 
         let cap = snapshot
@@ -40,7 +66,7 @@ impl AssaultNavigator {
             .map(|unit| unit.range)
             .fold(0.0_f32, f32::max);
         if !cap.is_finite() || cap <= 0.0 {
-            return commands;
+            return (commands, Vec::new());
         }
 
         let inset = 32.0_f32.min(snapshot.map_size.x.min(snapshot.map_size.z) * 0.25);
@@ -51,10 +77,11 @@ impl AssaultNavigator {
             radius: order.region.radius - 32.0,
         };
         if guarded_region.radius < 0.0 || map_min.x > map_max.x || map_min.z > map_max.z {
-            return commands;
+            return (commands, Vec::new());
         }
 
-        commands
+        let mut redirects = Vec::new();
+        let commands = commands
             .into_iter()
             .map(|mut proposal| {
                 if proposal.mission != Some(order.key()) {
@@ -74,16 +101,38 @@ impl AssaultNavigator {
                 else {
                     return proposal;
                 };
-                let Some(redirected) = lateral_waypoint(*goal, own.position, snapshot, target, cap)
-                    .and_then(|point| legal_waypoint(point, guarded_region, map_min, map_max))
+                let original_destination = *goal;
+                let Some(candidate) = lateral_waypoint(*goal, own.position, snapshot, target, cap)
+                    .and_then(|candidate| {
+                        legal_waypoint(candidate.point, guarded_region, map_min, map_max)
+                            .map(|point| (candidate, point))
+                    })
                 else {
                     return proposal;
                 };
+                let (candidate, redirected) = candidate;
                 *goal = redirected;
+                redirects.push(NavigationRedirect {
+                    proposal_id: proposal.id,
+                    unit: own.id,
+                    intent,
+                    threat: candidate.threat,
+                    threat_range: candidate.threat_range,
+                    original_destination,
+                    actual_destination: redirected,
+                    reason: NavigationRedirectReason::AvoidEnemyWeaponRange,
+                });
                 proposal
             })
-            .collect()
+            .collect();
+        (commands, redirects)
     }
+}
+
+struct RouteCandidate {
+    point: Point2,
+    threat: UnitId,
+    threat_range: f32,
 }
 
 fn lateral_waypoint(
@@ -92,7 +141,7 @@ fn lateral_waypoint(
     snapshot: &ActorSnapshot,
     ordered_target: UnitId,
     own_cap: f32,
-) -> Option<Point2> {
+) -> Option<RouteCandidate> {
     if !goal.finite() || !from.finite() {
         return None;
     }
@@ -103,7 +152,7 @@ fn lateral_waypoint(
         return None;
     }
     let (ux, uz) = (dx / len, dz / len);
-    let mut closest: Option<(f32, Point2, f32)> = None;
+    let mut closest: Option<(f32, UnitId, Point2, f32)> = None;
     for contact in &snapshot.contacts {
         if contact.id == ordered_target || contact.visibility != Visibility::LineOfSight {
             continue;
@@ -126,24 +175,28 @@ fn lateral_waypoint(
         let projection_t = t.min(len);
         let projection = Point2::new(from.x + ux * projection_t, from.z + uz * projection_t);
         if contact.position.distance(projection) < radius
-            && closest.is_none_or(|(earlier_t, _, _)| t < earlier_t)
+            && closest.is_none_or(|(earlier_t, _, _, _)| t < earlier_t)
         {
-            closest = Some((t, contact.position, radius));
+            closest = Some((t, contact.id, contact.position, profile.range));
         }
     }
-    let (_, contact, radius) = closest?;
+    let (_, threat, contact, threat_range) = closest?;
+    let radius = threat_range + 20.0;
     let offset = radius * 1.1;
     let (nx, nz) = (-uz, ux);
     let left = Point2::new(contact.x + nx * offset, contact.z + nz * offset);
     let right = Point2::new(contact.x - nx * offset, contact.z - nz * offset);
-    Some(
-        if from.distance(left) + left.distance(goal) <= from.distance(right) + right.distance(goal)
+    Some(RouteCandidate {
+        point: if from.distance(left) + left.distance(goal)
+            <= from.distance(right) + right.distance(goal)
         {
             left
         } else {
             right
         },
-    )
+        threat,
+        threat_range,
+    })
 }
 
 fn legal_waypoint(

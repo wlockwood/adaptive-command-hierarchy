@@ -103,6 +103,39 @@ fn masks_expose_dwell_and_withdrawal_and_model_schema_is_exact() {
 }
 
 #[test]
+fn lifecycle_overrides_force_regroup_even_during_another_plans_dwell() {
+    let (mut order, mut s, _) = state();
+    let context = PlatoonPolicyContext {
+        plan: Some(0),
+        ..Default::default()
+    };
+    s.tick = order.deadline;
+    assert_eq!(
+        action_mask(&order, &s, context),
+        [false, false, false, true]
+    );
+    s.tick = Tick(0);
+    order.kind = MissionKind::Defend;
+    order.target = Some(UnitId(99));
+    assert_eq!(
+        action_mask(&order, &s, context),
+        [false, false, false, true]
+    );
+    let mut asset = s.units[0].clone();
+    asset.id = UnitId(99);
+    s.units.push(asset);
+    assert_eq!(
+        action_mask(&order, &s, context),
+        [true, false, false, false]
+    );
+    s.units[1].active = false;
+    assert_eq!(
+        action_mask(&order, &s, context),
+        [false, false, false, true]
+    );
+}
+
+#[test]
 fn learned_configuration_requires_a_compatible_model_before_runtime_starts() {
     let config: BotConfig =
         serde_json::from_value(serde_json::json!({"platoon_policy":"learned"})).unwrap();

@@ -1,3 +1,5 @@
+pub mod gradient;
+pub mod gradient_training;
 use ach_core::{MissionKind, PlatoonPolicy, platoon_policy};
 use ach_minibar::{EpisodeConfig, EpisodeMetrics, PreparedEpisode, SideOutcome};
 use minibar::learn::{
@@ -743,6 +745,14 @@ fn prepare_cases(paths: &[PathBuf], side: usize) -> Result<Vec<ScenarioCase>, St
             let source = path.canonicalize().map_err(display_err)?;
             let bytes = fs::read(&source).map_err(display_err)?;
             let mut config: EpisodeConfig = serde_json::from_slice(&bytes).map_err(display_err)?;
+            if config.bots.iter().any(|bot| {
+                bot.policy_sampling.is_some() || bot.policy_teacher_rollout || bot.policy_trace
+            }) {
+                return Err(format!(
+                    "scenario {} contains training-only bot fields; sampling, teacher rollout and trace collection are controlled by the trainer",
+                    source.display()
+                ));
+            }
             let parent = source.parent().ok_or("scenario has no parent directory")?;
             if let Some(path) = config.map_path.as_mut() {
                 resolve_path(path, parent);

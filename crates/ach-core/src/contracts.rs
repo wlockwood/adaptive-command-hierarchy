@@ -606,6 +606,8 @@ pub struct OwnershipRecord {
 pub struct BotStep {
     pub commands: Vec<CommandProposal>,
     pub decision: DecisionRecord,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_decision: Option<crate::platoon_policy::PolicyDecision>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

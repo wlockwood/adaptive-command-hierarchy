@@ -188,6 +188,14 @@ pub struct EpisodeMetrics {
     pub profile: ProfileTimes,
 }
 
+/// Native episode outcomes and compact, actor-visible policy decisions.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PolicyEpisode {
+    pub summary: EpisodeSummary,
+    pub final_state_hash: u64,
+    pub decisions: Vec<ach_core::platoon_policy::PolicyDecision>,
+}
+
 /// Parsed map and unit catalog shared by repeated runs of a scenario family.
 /// The map, catalog path, map path, map size, and sensor inputs are frozen at
 /// construction. File contents are a snapshot: changes on disk after `new`
@@ -288,16 +296,26 @@ impl PreparedEpisode {
 
     pub fn run(&self, c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
         self.validate_frozen_inputs(c)?;
-        run_prepared(c, self, true).map(|run| run.full.expect("full evidence requested"))
+        run_prepared(c, self, true, false).map(|run| run.full.expect("full evidence requested"))
     }
 
     pub fn run_metrics(&self, c: &EpisodeConfig) -> Result<EpisodeMetrics, AdapterError> {
         self.validate_frozen_inputs(c)?;
-        let run = run_prepared(c, self, false)?;
+        let run = run_prepared(c, self, false, false)?;
         Ok(EpisodeMetrics {
             summary: run.summary,
             final_state_hash: run.final_state_hash,
             profile: run.profile,
+        })
+    }
+
+    pub fn run_policy_episode(&self, c: &EpisodeConfig) -> Result<PolicyEpisode, AdapterError> {
+        self.validate_frozen_inputs(c)?;
+        let run = run_prepared(c, self, false, true)?;
+        Ok(PolicyEpisode {
+            summary: run.summary,
+            final_state_hash: run.final_state_hash,
+            decisions: run.policy_decisions,
         })
     }
 }
@@ -348,6 +366,7 @@ struct PreparedRun {
     final_state_hash: u64,
     profile: ProfileTimes,
     full: Option<EpisodeResult>,
+    policy_decisions: Vec<ach_core::platoon_policy::PolicyDecision>,
 }
 /// Replays actual engine orders from the initial scenario, without any bot.
 pub fn replay_actions(
@@ -592,6 +611,7 @@ fn run_prepared(
     c: &EpisodeConfig,
     prepared: &PreparedEpisode,
     retain_evidence: bool,
+    retain_policy: bool,
 ) -> Result<PreparedRun, AdapterError> {
     let (mut w, targets) = build_world_with_prepared(c, prepared)?;
     let mut controllers = vec![];
@@ -621,6 +641,7 @@ fn run_prepared(
             })
         });
     let mut decisions = retain_evidence.then(Vec::new);
+    let mut policy_decisions = Vec::new();
     let mut state_hashes = retain_evidence.then(Vec::new);
     let mut actions = retain_evidence.then(Vec::new);
     let mut issued_actions = 0usize;
@@ -665,6 +686,9 @@ fn run_prepared(
                 return Err(e);
             }
             if let Some(step) = controller.strategy_mut().last.take() {
+                if retain_policy && let Some(trace) = step.policy_decision {
+                    policy_decisions.push(trace);
+                }
                 proposed += step.decision.proposed;
                 suppressed += step.decision.suppressed;
                 for event in &step.decision.events {
@@ -872,6 +896,7 @@ fn run_prepared(
         final_state_hash,
         profile: times,
         full,
+        policy_decisions,
     })
 }
 fn production_feedback(

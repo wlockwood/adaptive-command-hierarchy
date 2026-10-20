@@ -1,0 +1,1064 @@
+{
+  "schema_version": 1,
+  "status": "unpromoted; matches Direct; PPO adds no development improvement",
+  "minibar_revision": "12c6356013df8399c8c18c62e982b2d2e6486f43",
+  "build_identity": {
+    "ach": "b2b05243cc4045e4",
+    "algorithm": "fnv1a64-path-and-content-v1",
+    "minibar": "69a7661a6a4faf5d",
+    "stage": "cargo-build"
+  },
+  "model": "models/platoon/bar-gradient-imitation-2026-10-20.json",
+  "model_sha256": "19a62723047bce9b8189bc3475dd5dc580a28d00360ccee477f5644d134c482f",
+  "training": {
+    "imitation": {
+      "completed_iterations": 8,
+      "best_iteration": 1,
+      "best_development_score": 686.7153333333334,
+      "completed_episodes": 198,
+      "native_ticks": 305916,
+      "imitation_examples": 15288,
+      "teacher_label_origin": "direct",
+      "input_fingerprint": "297fef82f765aba0db792c74d152a9c88d11bd840750df1e377878815c598e56",
+      "config": {
+        "algorithm": "imitation",
+        "batch_size": 64,
+        "clip": 0.20000000298023224,
+        "critic_learning_rate": 0.003000000026077032,
+        "development": [
+          "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\development\\raid-ringed-nest.json",
+          "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\development\\defend-eastern-factory.json",
+          "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\development\\withdraw-southwest-column.json"
+        ],
+        "development_seeds": [
+          31,
+          43
+        ],
+        "entropy": 0.009999999776482582,
+        "epochs": 4,
+        "gae_lambda": 0.949999988079071,
+        "gamma": 0.9900000095367432,
+        "hidden": 8,
+        "initial_policy": null,
+        "iterations": 8,
+        "learning_rate": 0.003000000026077032,
+        "schema_version": 1,
+        "seed": 1,
+        "seeds": [
+          7,
+          19
+        ],
+        "side": 0,
+        "teacher": "direct",
+        "train": [
+          "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\training\\raid-open-road.json",
+          "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\training\\raid-crossfire.json",
+          "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\training\\defend-central-factory.json",
+          "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\training\\defend-split-approaches.json",
+          "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\training\\withdraw-west-rally.json",
+          "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\training\\withdraw-north-flank.json"
+        ],
+        "workers": 8
+      },
+      "history": [
+        {
+          "algorithm": "imitation",
+          "best_development_score": 686.7153333333334,
+          "best_iteration": 1,
+          "development_episodes": 6,
+          "development_score": 686.7153333333334,
+          "development_success_rate": 0.6666666666666666,
+          "development_ticks": 10260,
+          "elapsed_seconds": 0.3349784,
+          "episodes_per_second": 53.73480797567843,
+          "eta_seconds": 2.3448488000000003,
+          "imitation_examples": 1911,
+          "imitation_loss_after": 0.01632798644135067,
+          "imitation_loss_before": 1.0430017237402105,
+          "incumbent_changed": true,
+          "iteration": 1,
+          "native_ticks": 116384,
+          "rollout_behavior": "teacher",
+          "teacher_label_origin": "direct",
+          "ticks_per_second": 80829.0922638594,
+          "total_episodes": 72,
+          "train_episodes": 12,
+          "train_rollout_score_before_update": 849.8628143590291,
+          "train_ticks": 16816
+        },
+        {
+          "algorithm": "imitation",
+          "best_development_score": 686.7153333333334,
+          "best_iteration": 1,
+          "development_episodes": 6,
+          "development_score": 686.7153333333334,
+          "development_success_rate": 0.6666666666666666,
+          "development_ticks": 10260,
+          "elapsed_seconds": 0.3671932,
+          "episodes_per_second": 49.02051563046375,
+          "eta_seconds": 2.2031592,
+          "imitation_examples": 3822,
+          "imitation_loss_after": 0.0027916076625439765,
+          "imitation_loss_before": 0.016327986441350674,
+          "incumbent_changed": false,
+          "iteration": 2,
+          "native_ticks": 143460,
+          "rollout_behavior": "greedy",
+          "teacher_label_origin": "direct",
+          "ticks_per_second": 73737.74895613536,
+          "total_episodes": 90,
+          "train_episodes": 12,
+          "train_rollout_score_before_update": 849.8628143590291,
+          "train_ticks": 16816
+        },
+        {
+          "algorithm": "imitation",
+          "best_development_score": 686.7153333333334,
+          "best_iteration": 1,
+          "development_episodes": 6,
+          "development_score": 686.7153333333334,
+          "development_success_rate": 0.6666666666666666,
+          "development_ticks": 10260,
+          "elapsed_seconds": 0.564198,
+          "episodes_per_second": 31.90369338423745,
+          "eta_seconds": 2.82099,
+          "imitation_examples": 5733,
+          "imitation_loss_after": 0.0009057608850206244,
+          "imitation_loss_before": 0.0027916076625439847,
+          "incumbent_changed": false,
+          "iteration": 3,
+          "native_ticks": 170536,
+          "rollout_behavior": "greedy",
+          "teacher_label_origin": "direct",
+          "ticks_per_second": 47990.24455953407,
+          "total_episodes": 108,
+          "train_episodes": 12,
+          "train_rollout_score_before_update": 849.8628143590291,
+          "train_ticks": 16816
+        },
+        {
+          "algorithm": "imitation",
+          "best_development_score": 686.7153333333334,
+          "best_iteration": 1,
+          "development_episodes": 6,
+          "development_score": 686.7153333333334,
+          "development_success_rate": 0.6666666666666666,
+          "development_ticks": 10260,
+          "elapsed_seconds": 0.6565971,
+          "episodes_per_second": 27.414071734401507,
+          "eta_seconds": 2.6263884,
+          "imitation_examples": 7644,
+          "imitation_loss_after": 0.0003872360054905309,
+          "imitation_loss_before": 0.0009057608850206266,
+          "incumbent_changed": false,
+          "iteration": 4,
+          "native_ticks": 197612,
+          "rollout_behavior": "greedy",
+          "teacher_label_origin": "direct",
+          "ticks_per_second": 41236.85590448084,
+          "total_episodes": 126,
+          "train_episodes": 12,
+          "train_rollout_score_before_update": 849.8628143590291,
+          "train_ticks": 16816
+        },
+        {
+          "algorithm": "imitation",
+          "best_development_score": 686.7153333333334,
+          "best_iteration": 1,
+          "development_episodes": 6,
+          "development_score": 686.7153333333334,
+          "development_success_rate": 0.6666666666666666,
+          "development_ticks": 10260,
+          "elapsed_seconds": 0.5967552,
+          "episodes_per_second": 30.163122164666515,
+          "eta_seconds": 1.7902656000000001,
+          "imitation_examples": 9555,
+          "imitation_loss_after": 0.00018931933094330265,
+          "imitation_loss_before": 0.0003872360054905316,
+          "incumbent_changed": false,
+          "iteration": 5,
+          "native_ticks": 224688,
+          "rollout_behavior": "greedy",
+          "teacher_label_origin": "direct",
+          "ticks_per_second": 45372.03865169503,
+          "total_episodes": 144,
+          "train_episodes": 12,
+          "train_rollout_score_before_update": 849.8628143590291,
+          "train_ticks": 16816
+        },
+        {
+          "algorithm": "imitation",
+          "best_development_score": 686.7153333333334,
+          "best_iteration": 1,
+          "development_episodes": 6,
+          "development_score": 686.7153333333334,
+          "development_success_rate": 0.6666666666666666,
+          "development_ticks": 10260,
+          "elapsed_seconds": 0.6450412,
+          "episodes_per_second": 27.90519427286195,
+          "eta_seconds": 1.2900824,
+          "imitation_examples": 11466,
+          "imitation_loss_after": 9.923265002107755e-05,
+          "imitation_loss_before": 0.0001893193309433025,
+          "incumbent_changed": false,
+          "iteration": 6,
+          "native_ticks": 251764,
+          "rollout_behavior": "greedy",
+          "teacher_label_origin": "direct",
+          "ticks_per_second": 41975.61334066723,
+          "total_episodes": 162,
+          "train_episodes": 12,
+          "train_rollout_score_before_update": 849.8628143590291,
+          "train_ticks": 16816
+        },
+        {
+          "algorithm": "imitation",
+          "best_development_score": 686.7153333333334,
+          "best_iteration": 1,
+          "development_episodes": 6,
+          "development_score": 686.7153333333334,
+          "development_success_rate": 0.6666666666666666,
+          "development_ticks": 10260,
+          "elapsed_seconds": 0.5604327,
+          "episodes_per_second": 32.11804022142177,
+          "eta_seconds": 0.5604327,
+          "imitation_examples": 13377,
+          "imitation_loss_after": 5.370593516802089e-05,
+          "imitation_loss_before": 9.923265002107779e-05,
+          "incumbent_changed": false,
+          "iteration": 7,
+          "native_ticks": 278840,
+          "rollout_behavior": "greedy",
+          "teacher_label_origin": "direct",
+          "ticks_per_second": 48312.669835289766,
+          "total_episodes": 180,
+          "train_episodes": 12,
+          "train_rollout_score_before_update": 849.8628143590291,
+          "train_ticks": 16816
+        },
+        {
+          "algorithm": "imitation",
+          "best_development_score": 686.7153333333334,
+          "best_iteration": 1,
+          "development_episodes": 6,
+          "development_score": 686.7153333333334,
+          "development_success_rate": 0.6666666666666666,
+          "development_ticks": 10260,
+          "elapsed_seconds": 0.6296292,
+          "episodes_per_second": 28.588254801397394,
+          "eta_seconds": 0.0,
+          "imitation_examples": 15288,
+          "imitation_loss_after": 2.9312753959899393e-05,
+          "imitation_loss_before": 5.370593516802082e-05,
+          "incumbent_changed": false,
+          "iteration": 8,
+          "native_ticks": 305916,
+          "rollout_behavior": "greedy",
+          "teacher_label_origin": "direct",
+          "ticks_per_second": 43003.088166813104,
+          "total_episodes": 198,
+          "train_episodes": 12,
+          "train_rollout_score_before_update": 849.8628143590291,
+          "train_ticks": 16816
+        }
+      ],
+      "best_model_sha256": "19a62723047bce9b8189bc3475dd5dc580a28d00360ccee477f5644d134c482f",
+      "latest_differs_from_best": true,
+      "actor_adam_step": 4316,
+      "critic_adam_step": 0
+    },
+    "ppo": {
+      "completed_iterations": 8,
+      "best_iteration": 0,
+      "best_development_score": 686.7153333333334,
+      "completed_episodes": 198,
+      "native_ticks": 313482,
+      "imitation_examples": 0,
+      "teacher_label_origin": "direct",
+      "input_fingerprint": "44fda587a9e4644db843c27679bfc47350c9ba8cc1a481459f7a83271cda0da8",
+      "config": {
+        "algorithm": "ppo",
+        "batch_size": 64,
+        "clip": 0.20000000298023224,
+        "critic_learning_rate": 0.0010000000474974513,
+        "development": [
+          "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\development\\raid-ringed-nest.json",
+          "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\development\\defend-eastern-factory.json",
+          "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\development\\withdraw-southwest-column.json"
+        ],
+        "development_seeds": [
+          31,
+          43
+        ],
+        "entropy": 0.009999999776482582,
+        "epochs": 4,
+        "gae_lambda": 0.949999988079071,
+        "gamma": 0.9900000095367432,
+        "hidden": 8,
+        "initial_policy": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\bar-gradient-imitation\\best-policy.json",
+        "iterations": 8,
+        "learning_rate": 0.0003000000142492354,
+        "schema_version": 1,
+        "seed": 1,
+        "seeds": [
+          7,
+          19
+        ],
+        "side": 0,
+        "teacher": "direct",
+        "train": [
+          "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\training\\raid-open-road.json",
+          "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\training\\raid-crossfire.json",
+          "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\training\\defend-central-factory.json",
+          "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\training\\defend-split-approaches.json",
+          "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\training\\withdraw-west-rally.json",
+          "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\training\\withdraw-north-flank.json"
+        ],
+        "workers": 8
+      },
+      "history": [
+        {
+          "algorithm": "ppo",
+          "best_development_score": 686.7153333333334,
+          "best_iteration": 0,
+          "development_episodes": 6,
+          "development_score": 686.7153333333334,
+          "development_success_rate": 0.6666666666666666,
+          "development_ticks": 10260,
+          "elapsed_seconds": 0.3853143,
+          "episodes_per_second": 46.71511023598138,
+          "eta_seconds": 2.6972001,
+          "imitation_examples": 0,
+          "imitation_loss_after": null,
+          "imitation_loss_before": null,
+          "incumbent_changed": false,
+          "iteration": 1,
+          "native_ticks": 116480,
+          "rollout_behavior": "sampled",
+          "teacher_label_origin": "direct",
+          "ticks_per_second": 72263.0849672592,
+          "total_episodes": 72,
+          "train_episodes": 12,
+          "train_rollout_score_before_update": 849.8401476923626,
+          "train_ticks": 17584
+        },
+        {
+          "algorithm": "ppo",
+          "best_development_score": 686.7153333333334,
+          "best_iteration": 0,
+          "development_episodes": 6,
+          "development_score": 686.7153333333334,
+          "development_success_rate": 0.6666666666666666,
+          "development_ticks": 10260,
+          "elapsed_seconds": 0.3682825,
+          "episodes_per_second": 48.87552354510464,
+          "eta_seconds": 2.209695,
+          "imitation_examples": 0,
+          "imitation_loss_after": null,
+          "imitation_loss_before": null,
+          "incumbent_changed": false,
+          "iteration": 2,
+          "native_ticks": 144143,
+          "rollout_behavior": "sampled",
+          "teacher_label_origin": "direct",
+          "ticks_per_second": 75113.53376823498,
+          "total_episodes": 90,
+          "train_episodes": 12,
+          "train_rollout_score_before_update": 766.3383920793534,
+          "train_ticks": 17403
+        },
+        {
+          "algorithm": "ppo",
+          "best_development_score": 686.7153333333334,
+          "best_iteration": 0,
+          "development_episodes": 6,
+          "development_score": 686.7153333333334,
+          "development_success_rate": 0.6666666666666666,
+          "development_ticks": 10260,
+          "elapsed_seconds": 0.5222971,
+          "episodes_per_second": 34.46314367818623,
+          "eta_seconds": 2.6114854999999997,
+          "imitation_examples": 0,
+          "imitation_loss_after": null,
+          "imitation_loss_before": null,
+          "incumbent_changed": false,
+          "iteration": 3,
+          "native_ticks": 171591,
+          "rollout_behavior": "sampled",
+          "teacher_label_origin": "direct",
+          "ticks_per_second": 52552.46487104754,
+          "total_episodes": 108,
+          "train_episodes": 12,
+          "train_rollout_score_before_update": 849.8374810256959,
+          "train_ticks": 17188
+        },
+        {
+          "algorithm": "ppo",
+          "best_development_score": 686.7153333333334,
+          "best_iteration": 0,
+          "development_episodes": 6,
+          "development_score": 686.7153333333334,
+          "development_success_rate": 0.6666666666666666,
+          "development_ticks": 10260,
+          "elapsed_seconds": 0.5439648,
+          "episodes_per_second": 33.090376436122334,
+          "eta_seconds": 2.1758592,
+          "imitation_examples": 0,
+          "imitation_loss_after": null,
+          "imitation_loss_before": null,
+          "incumbent_changed": false,
+          "iteration": 4,
+          "native_ticks": 201036,
+          "rollout_behavior": "sampled",
+          "teacher_label_origin": "direct",
+          "ticks_per_second": 54130.34078675679,
+          "total_episodes": 126,
+          "train_episodes": 12,
+          "train_rollout_score_before_update": 766.6903710487683,
+          "train_ticks": 19185
+        },
+        {
+          "algorithm": "ppo",
+          "best_development_score": 686.7153333333334,
+          "best_iteration": 0,
+          "development_episodes": 6,
+          "development_score": 686.7153333333334,
+          "development_success_rate": 0.6666666666666666,
+          "development_ticks": 10260,
+          "elapsed_seconds": 0.4991556,
+          "episodes_per_second": 36.060899647324405,
+          "eta_seconds": 1.4974668,
+          "imitation_examples": 0,
+          "imitation_loss_after": null,
+          "imitation_loss_before": null,
+          "incumbent_changed": false,
+          "iteration": 5,
+          "native_ticks": 228861,
+          "rollout_behavior": "sampled",
+          "teacher_label_origin": "direct",
+          "ticks_per_second": 55744.140704822305,
+          "total_episodes": 144,
+          "train_episodes": 12,
+          "train_rollout_score_before_update": 764.8975848910212,
+          "train_ticks": 17565
+        },
+        {
+          "algorithm": "ppo",
+          "best_development_score": 686.7153333333334,
+          "best_iteration": 0,
+          "development_episodes": 6,
+          "development_score": 686.7153333333334,
+          "development_success_rate": 0.6666666666666666,
+          "development_ticks": 10260,
+          "elapsed_seconds": 0.5604657,
+          "episodes_per_second": 32.11614912384469,
+          "eta_seconds": 1.1209314,
+          "imitation_examples": 0,
+          "imitation_loss_after": null,
+          "imitation_loss_before": null,
+          "incumbent_changed": false,
+          "iteration": 6,
+          "native_ticks": 256926,
+          "rollout_behavior": "sampled",
+          "teacher_label_origin": "direct",
+          "ticks_per_second": 50074.429175594516,
+          "total_episodes": 162,
+          "train_episodes": 12,
+          "train_rollout_score_before_update": 849.997338168553,
+          "train_ticks": 17805
+        },
+        {
+          "algorithm": "ppo",
+          "best_development_score": 686.7153333333334,
+          "best_iteration": 0,
+          "development_episodes": 6,
+          "development_score": 686.7153333333334,
+          "development_success_rate": 0.6666666666666666,
+          "development_ticks": 10260,
+          "elapsed_seconds": 0.466655,
+          "episodes_per_second": 38.5723928812506,
+          "eta_seconds": 0.466655,
+          "imitation_examples": 0,
+          "imitation_loss_after": null,
+          "imitation_loss_before": null,
+          "incumbent_changed": false,
+          "iteration": 7,
+          "native_ticks": 284770,
+          "rollout_behavior": "sampled",
+          "teacher_label_origin": "direct",
+          "ticks_per_second": 59667.20596586343,
+          "total_episodes": 180,
+          "train_episodes": 12,
+          "train_rollout_score_before_update": 849.8901476923625,
+          "train_ticks": 17584
+        },
+        {
+          "algorithm": "ppo",
+          "best_development_score": 686.7153333333334,
+          "best_iteration": 0,
+          "development_episodes": 6,
+          "development_score": 686.7153333333334,
+          "development_success_rate": 0.6666666666666666,
+          "development_ticks": 10260,
+          "elapsed_seconds": 0.4867328,
+          "episodes_per_second": 36.98127596907379,
+          "eta_seconds": 0.0,
+          "imitation_examples": 0,
+          "imitation_loss_after": null,
+          "imitation_loss_before": null,
+          "incumbent_changed": false,
+          "iteration": 8,
+          "native_ticks": 313482,
+          "rollout_behavior": "sampled",
+          "teacher_label_origin": "direct",
+          "ticks_per_second": 58989.244201335925,
+          "total_episodes": 198,
+          "train_episodes": 12,
+          "train_rollout_score_before_update": 766.8093823155676,
+          "train_ticks": 18452
+        }
+      ],
+      "best_model_sha256": "19a62723047bce9b8189bc3475dd5dc580a28d00360ccee477f5644d134c482f",
+      "latest_differs_from_best": true,
+      "actor_adam_step": 1432,
+      "critic_adam_step": 1432
+    }
+  },
+  "evaluation": {
+    "assessment": {
+      "seeds": [
+        53,
+        67,
+        79,
+        97
+      ],
+      "learner_side": 0,
+      "policies": [
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 2,
+              "rate": 0.25,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 7,
+              "rate": 0.875,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 46,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "legacy",
+          "qualified_successes": 9
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 34,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "coordinated",
+          "qualified_successes": 20
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 24,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "direct",
+          "qualified_successes": 20
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 26,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "screen",
+          "qualified_successes": 12
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 35,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "pincer",
+          "qualified_successes": 20
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 14,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "regroup",
+          "qualified_successes": 12
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 24,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "learned",
+          "qualified_successes": 20
+        }
+      ],
+      "report_path": "runs/bar-gradient-assessment/platoon-report.json",
+      "report_sha256": "f4bfce24407ef99957c7bfba181ba9ac9bddd3afa72df789e4dcfbc140237e8a",
+      "failed_learned_cases": [
+        {
+          "scenario": "withdraw-double-pursuit",
+          "seed": 53,
+          "requested_mission": "withdraw"
+        },
+        {
+          "scenario": "withdraw-double-pursuit",
+          "seed": 67,
+          "requested_mission": "withdraw"
+        },
+        {
+          "scenario": "withdraw-double-pursuit",
+          "seed": 79,
+          "requested_mission": "withdraw"
+        },
+        {
+          "scenario": "withdraw-double-pursuit",
+          "seed": 97,
+          "requested_mission": "withdraw"
+        }
+      ]
+    },
+    "transfer": {
+      "seeds": [
+        53,
+        67,
+        79,
+        97
+      ],
+      "learner_side": 0,
+      "policies": [
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 62,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "legacy",
+          "qualified_successes": 12
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 21,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "coordinated",
+          "qualified_successes": 19
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 25,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "direct",
+          "qualified_successes": 19
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 29,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "screen",
+          "qualified_successes": 15
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 18,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "pincer",
+          "qualified_successes": 19
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 21,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "regroup",
+          "qualified_successes": 11
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 25,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "learned",
+          "qualified_successes": 19
+        }
+      ],
+      "report_path": "runs/bar-gradient-transfer/platoon-report.json",
+      "report_sha256": "df3f8649016b5180f87c7fcbdccd0effacbaddddea1af0066a06acc2078dd6a1",
+      "failed_learned_cases": [
+        {
+          "scenario": "withdraw-northeast-rally",
+          "seed": 53,
+          "requested_mission": "withdraw"
+        },
+        {
+          "scenario": "withdraw-southbound-column",
+          "seed": 53,
+          "requested_mission": "withdraw"
+        },
+        {
+          "scenario": "withdraw-southbound-column",
+          "seed": 67,
+          "requested_mission": "withdraw"
+        },
+        {
+          "scenario": "withdraw-southbound-column",
+          "seed": 79,
+          "requested_mission": "withdraw"
+        },
+        {
+          "scenario": "withdraw-southbound-column",
+          "seed": 97,
+          "requested_mission": "withdraw"
+        }
+      ]
+    }
+  },
+  "damage_probe": {
+    "tick_baseline_dps": 38.02526092529297,
+    "results": [
+      {
+        "unit": "armpw",
+        "expected_dps": 90,
+        "measured_dps": 88.80270327840532,
+        "ratio": 0.9866967030933924,
+        "window_ticks": [
+          222,
+          782
+        ],
+        "target_destroyed_tick": 784
+      },
+      {
+        "unit": "armflash",
+        "expected_dps": 90,
+        "measured_dps": 85.79310477407356,
+        "ratio": 0.9532567197119284,
+        "window_ticks": [
+          230,
+          800
+        ],
+        "target_destroyed_tick": 802
+      }
+    ],
+    "note": "Same unmodified BAR catalog and controlled-bearing probes as ACH-604; subtract Tick-only baseline. Cylinder-surface approximation, not full Recoil collision parity."
+  },
+  "verification": {
+    "workspace_tests": 314,
+    "native_library_tests": 503,
+    "strict_workspace_clippy": true,
+    "cargo_fmt": true,
+    "browser": {
+      "checks": [
+        "offline viewer loads",
+        "tick195 Direct plan visible",
+        "raw policy logits visible",
+        "no browser errors or network requests"
+      ],
+      "errors": []
+    }
+  },
+  "ordinary_replays": [
+    "runs/bar-gradient-selected-raid/replay.html",
+    "runs/bar-gradient-failed-withdrawal/replay.html"
+  ],
+  "limits": [
+    "Existing43-input schema excludes role-aware firepower/composition",
+    "Current withdrawal action mask forces Regroup; actor cannot learn alternate withdrawal plans",
+    "MiniBAR cylinder-surface approximation does not model arbitrary Recoil collision shapes",
+    "Current campaigns are short POCs; model matches teacher, no demonstrated scripted-control advantage",
+    "Flat authored encounters and side0 only; not full BAR qualification"
+  ],
+  "review": {
+    "report": "agent-board/ACH-708-report.md",
+    "medium_or_higher_findings": 0,
+    "resolved": [
+      "L2 evaluation flags",
+      "L3 rollout score provenance",
+      "L4 stable cross entropy",
+      "L5 uncommitted history recovery",
+      "I3 lifecycle mask consistency"
+    ],
+    "deferred": [
+      "L1 expert labels are currently computed in every typed policy record; cost-only optimization remains"
+    ]
+  }
+}

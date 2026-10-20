@@ -100,6 +100,14 @@ pub struct BotConfig {
     pub platoon_policy: PlatoonPolicy,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub platoon_model: Option<crate::policy::DensePolicy>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub policy_sampling: Option<crate::platoon_policy::PolicySamplingConfig>,
+    #[serde(skip_serializing_if = "crate::platoon_policy::PolicyTeacher::is_coordinated")]
+    pub policy_teacher: crate::platoon_policy::PolicyTeacher,
+    #[serde(skip_serializing_if = "is_false")]
+    pub policy_teacher_rollout: bool,
+    #[serde(skip_serializing_if = "is_false")]
+    pub policy_trace: bool,
 }
 impl Default for BotConfig {
     fn default() -> Self {
@@ -122,8 +130,15 @@ impl Default for BotConfig {
             selector: SelectorPolicy::Heuristic,
             platoon_policy: PlatoonPolicy::Legacy,
             platoon_model: None,
+            policy_sampling: None,
+            policy_teacher: Default::default(),
+            policy_teacher_rollout: false,
+            policy_trace: false,
         }
     }
+}
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 use crate::brains::{
     operations::OperationsController,
@@ -149,6 +164,8 @@ pub struct HierarchyBot {
     waypoint_settler: crate::brains::unit::UnitWaypointSettler,
     withdrawal_navigator: crate::brains::withdrawal::WithdrawalNavigator,
     plan_directives: BTreeMap<SquadId, SquadDirective>,
+    plan_intents: BTreeMap<SquadId, ExecutionIntent>,
+    policy_random: u64,
     plan_mission: Option<MissionKey>,
     plan_context: crate::platoon_policy::PlatoonPolicyContext,
     last_plan_detail: Option<String>,
@@ -168,6 +185,13 @@ impl HierarchyBot {
         if config.platoon_policy == PlatoonPolicy::Learned && config.platoon_model.is_none() {
             return Err(CoreError::Missing);
         }
+        if (config.policy_sampling.is_some() || config.policy_teacher_rollout)
+            && config.platoon_policy != PlatoonPolicy::Learned
+            || config.policy_sampling.is_some() && config.policy_teacher_rollout
+        {
+            return Err(CoreError::InvalidInput);
+        }
+        let policy_random = config.policy_sampling.as_ref().map_or(0, |s| s.seed);
         let c = &config.cadences;
         if [
             c.strategy,
@@ -206,6 +230,8 @@ impl HierarchyBot {
             waypoint_settler: Default::default(),
             withdrawal_navigator: Default::default(),
             plan_directives: BTreeMap::new(),
+            plan_intents: BTreeMap::new(),
+            policy_random,
             plan_mission: None,
             plan_context: Default::default(),
             last_plan_detail: None,
@@ -395,6 +421,7 @@ impl HierarchyBot {
         s: &ActorSnapshot,
         feedback: &AdapterFeedback,
     ) -> Result<BotStep, CoreError> {
+        let mut policy_decision = None;
         s.validate()?;
         if self.last_tick.is_some_and(|t| s.tick <= t) {
             return Err(CoreError::InvalidInput);
@@ -630,12 +657,87 @@ impl HierarchyBot {
                             );
                             let mask =
                                 crate::platoon_policy::action_mask(order, s, self.plan_context);
-                            Some(PlatoonPlanKind::ALL[model.choose(&input, &mask)?])
+                            use crate::platoon_policy::{
+                                PolicyBehavior, PolicyDecision, PolicyTeacher,
+                            };
+                            let desired_teacher = match self.config.policy_teacher {
+                                PolicyTeacher::Direct if order.kind == MissionKind::Withdraw => 3,
+                                PolicyTeacher::Direct => 0,
+                                PolicyTeacher::Coordinated => {
+                                    let expert =
+                                        self.planner.clone().update(order, s, &self.members, None);
+                                    PlatoonPlanKind::ALL
+                                        .iter()
+                                        .position(|p| *p == expert.report.plan)
+                                        .expect("expert plan")
+                                }
+                            };
+                            let teacher_action = if mask[desired_teacher] {
+                                desired_teacher
+                            } else {
+                                mask.iter().position(|m| *m).expect("valid policy mask")
+                            };
+                            let logits = model.logits(&input)?;
+                            let (action, behavior, log_probability) =
+                                if self.config.policy_teacher_rollout {
+                                    (teacher_action, PolicyBehavior::Teacher, 0.0)
+                                } else if self.config.policy_sampling.is_some() {
+                                    let probabilities =
+                                        crate::platoon_policy::probabilities(&logits, &mask)?;
+                                    let action = crate::platoon_policy::sample_action(
+                                        &probabilities,
+                                        &mut self.policy_random,
+                                    );
+                                    (action, PolicyBehavior::Sampled, probabilities[action].ln())
+                                } else {
+                                    (model.choose(&input, &mask)?, PolicyBehavior::Greedy, 0.0)
+                                };
+                            let trace = PolicyDecision {
+                                side: s.side,
+                                tick: s.tick,
+                                mission: order.key(),
+                                inputs: input.to_vec(),
+                                logits,
+                                mask,
+                                action,
+                                log_probability,
+                                teacher_action,
+                                behavior,
+                            };
+                            if self.config.policy_trace {
+                                events.push(event(
+                                    Tier::Platoon,
+                                    "platoon_policy",
+                                    Some(order.key()),
+                                    plan_detail(&trace)?,
+                                ));
+                            }
+                            policy_decision = Some(trace);
+                            Some(PlatoonPlanKind::ALL[action])
                         }
                         _ => None,
                     };
                     let output = self.planner.update(order, s, &self.members, requested);
                     let report = &output.report;
+                    self.plan_intents = report
+                        .squads
+                        .iter()
+                        .map(|sq| {
+                            use crate::brains::platoon_plan::{
+                                PlanStage as S, PlatoonPlanKind as P, SquadRole,
+                            };
+                            let intent = match (report.plan, report.stage, sq.role) {
+                                (_, S::Withdraw | S::Expired, _) => ExecutionIntent::Withdraw,
+                                (P::Regroup, _, _) => ExecutionIntent::Regroup,
+                                (P::Direct, stage, SquadRole::Support) if stage != S::Commit => {
+                                    ExecutionIntent::Support
+                                }
+                                (P::Direct | P::Pincer, _, _) => ExecutionIntent::Assault,
+                                _ => ExecutionIntent::Hold,
+                            };
+                            (sq.squad, intent)
+                        })
+                        .collect();
                     let stage = match report.stage {
                         PlanStage::Approach => 0,
                         PlanStage::Staging => 1,
@@ -729,28 +831,30 @@ impl HierarchyBot {
                         let commands =
                             self.waypoint_settler
                                 .process(commands, &output.formation, s, a.kind);
-                        let prior = commands.clone();
-                        let commands = if terminal {
-                            commands
+                        let (commands, redirects) = if terminal {
+                            (commands, vec![])
                         } else {
-                            crate::brains::assault::AssaultNavigator::redirect(order, s, commands)
+                            crate::brains::assault::AssaultNavigator::redirect_reported(
+                                order,
+                                s,
+                                self.plan_intents
+                                    .get(&id)
+                                    .copied()
+                                    .unwrap_or(crate::ExecutionIntent::Assault),
+                                commands,
+                            )
                         };
-                        for (old, new) in prior.iter().zip(&commands) {
-                            if old.command != new.command {
-                                navigation_events.insert(
-                                    new.id,
-                                    DecisionEvent {
-                                        tier: Tier::Unit,
-                                        event: "assault_navigation".into(),
-                                        mission: Some(order.key()),
-                                        unit: Some(new.command.unit()),
-                                        detail: format!(
-                                            "short-range cover standoff; proposed {:?}; actual {:?}",
-                                            old.command, new.command
-                                        ),
-                                    },
-                                );
-                            }
+                        for redirect in redirects {
+                            navigation_events.insert(
+                                redirect.proposal_id,
+                                DecisionEvent {
+                                    tier: Tier::Unit,
+                                    event: "assault_navigation".into(),
+                                    mission: Some(order.key()),
+                                    unit: Some(redirect.unit),
+                                    detail: plan_detail(&redirect)?,
+                                },
+                            );
                         }
                         let prior = commands.clone();
                         let completed = self.book.state() == MissionStatus::Completed;
@@ -834,7 +938,11 @@ impl HierarchyBot {
             closures: self.book.closures()[closure_start..].to_vec(),
             ownership: self.roster.records(),
         };
-        Ok(BotStep { commands, decision })
+        Ok(BotStep {
+            commands,
+            decision,
+            policy_decision,
+        })
     }
 }
 fn plan_detail(report: &impl Serialize) -> Result<String, CoreError> {
@@ -842,7 +950,8 @@ fn plan_detail(report: &impl Serialize) -> Result<String, CoreError> {
         match value {
             serde_json::Value::Object(fields) => {
                 for (name, value) in fields {
-                    if ["id", "squad", "target"].contains(&name.as_str())
+                    if ["id", "squad", "target", "proposal_id", "unit", "threat"]
+                        .contains(&name.as_str())
                         && let Some(id) = value.as_u64()
                     {
                         *value = serde_json::Value::String(id.to_string());

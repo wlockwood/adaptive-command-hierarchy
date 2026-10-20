@@ -1,6 +1,101 @@
 //! Versioned observation-legal features for the shared platoon plan selector.
 use crate::{policy::DensePolicy, *};
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PolicySamplingConfig {
+    pub seed: u64,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PolicyTeacher {
+    #[default]
+    Coordinated,
+    Direct,
+}
+impl PolicyTeacher {
+    pub fn is_coordinated(&self) -> bool {
+        *self == Self::Coordinated
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PolicyBehavior {
+    Greedy,
+    Sampled,
+    Teacher,
+}
+
+/// A decision at the actor's legal observation boundary. Referee rewards are
+/// attached by the trainer only after the native episode has completed.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PolicyDecision {
+    pub side: u8,
+    pub tick: Tick,
+    pub mission: MissionKey,
+    pub inputs: Vec<f32>,
+    pub logits: Vec<f32>,
+    pub mask: [bool; 4],
+    pub action: usize,
+    pub log_probability: f32,
+    pub teacher_action: usize,
+    pub behavior: PolicyBehavior,
+}
+
+pub fn probabilities(logits: &[f32], mask: &[bool]) -> Result<Vec<f32>, CoreError> {
+    if logits.len() != mask.len()
+        || logits.is_empty()
+        || logits.iter().any(|x| !x.is_finite())
+        || !mask.iter().any(|x| *x)
+    {
+        return Err(CoreError::InvalidInput);
+    }
+    let max = logits
+        .iter()
+        .zip(mask)
+        .filter_map(|(x, m)| m.then_some(*x))
+        .fold(f32::NEG_INFINITY, f32::max);
+    let mut values = vec![0.0; logits.len()];
+    let mut total = 0.0_f64;
+    for (i, (&logit, &enabled)) in logits.iter().zip(mask).enumerate() {
+        if enabled {
+            let p = (f64::from(logit) - f64::from(max)).exp();
+            values[i] = p as f32;
+            total += p;
+        }
+    }
+    for p in &mut values {
+        *p = (f64::from(*p) / total) as f32;
+    }
+    Ok(values)
+}
+
+pub(crate) fn sample_action(probabilities: &[f32], random: &mut u64) -> usize {
+    // SplitMix64: separate actor randomness; never consumes the engine RNG.
+    *random = random.wrapping_add(0x9e3779b97f4a7c15);
+    let mut z = *random;
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+    z ^= z >> 31;
+    let draw = ((z >> 11) as f64) * (1.0 / ((1_u64 << 53) as f64));
+    let mut sum = 0.0;
+    let mut last = 0;
+    for (i, p) in probabilities.iter().enumerate() {
+        if *p > 0.0 {
+            last = i;
+            sum += f64::from(*p);
+            if draw < sum {
+                return i;
+            }
+        }
+    }
+    last
+}
 
 pub const FEATURE_SCHEMA: &str = "ach-platoon-features-v1";
 pub const ACTION_NAMES: [&str; 4] = ["direct", "screen", "pincer", "regroup"];
@@ -94,7 +189,20 @@ pub fn action_mask(
     s: &ActorSnapshot,
     context: PlatoonPolicyContext,
 ) -> [bool; 4] {
-    if order.kind == MissionKind::Withdraw {
+    let protected = match order.success {
+        SuccessCondition::ProtectUntil { target, .. } => Some(target),
+        _ if order.kind == MissionKind::Defend => order.target,
+        _ => None,
+    };
+    let asset_lost = protected.is_some_and(|id| {
+        s.own(id)
+            .is_none_or(|unit| !unit.active || unit.health <= 0.0 || !unit.position.finite())
+    });
+    // Match lifecycle overrides before the planner's ordinary minimum dwell.
+    if order.kind == MissionKind::Withdraw
+        || s.tick >= order.deadline.min(order.expires)
+        || asset_lost
+    {
         return [false, false, false, true];
     }
     if let Some(plan) = context.plan.filter(|&plan| plan < 4)

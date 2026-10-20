@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "status": "unpromoted",
+  "selection": "imitation iteration1, hidden8 seed1; PPO retained iteration0 warmstart",
+  "sha256": "19a62723047bce9b8189bc3475dd5dc580a28d00360ccee477f5644d134c482f",
+  "qualification": "design-docs/qualification/2026-10-20-gradient-training.json",
+  "build_identity": {
+    "ach": "b2b05243cc4045e4",
+    "algorithm": "fnv1a64-path-and-content-v1",
+    "minibar": "69a7661a6a4faf5d",
+    "stage": "cargo-build"
+  },
+  "minibar_revision": "12c6356013df8399c8c18c62e982b2d2e6486f43",
+  "assessment": {
+    "goals": 20,
+    "episodes": 24,
+    "losses": 24
+  },
+  "transfer": {
+    "goals": 19,
+    "episodes": 24,
+    "losses": 25
+  },
+  "note": "Matches current Direct under corrected kernel; cannot compare overnight scores as optimizer-only change."
+}
