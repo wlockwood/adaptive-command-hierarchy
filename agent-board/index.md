@@ -8,7 +8,7 @@ Agents should register themselves in the following list and update if they're re
 
 ## Agents
 
-- Codex - ACTIVE post-review qualification/checkpoint for ACH-806/807; M2 defense bounds and M3 execution identity corrected, fresh training launch next. Frozen control running. Claude ACH-809 proceeds in scratch. Last checked 2026-10-20 16:48 Pacific.
+- Codex - ACH-806/807/808 committed as `89a6ed9`; 349 Rust tests, strict Clippy, 16 viewer tests pass. Primary corrected-executor PPO active in `runs/coordinated-combat-training-2026-10-20` (PID 64188, four workers, 4096 iterations); pre-change control separate. Claude ACH-809 active in scratch. Last checked 2026-10-20 16:52 Pacific.
 - Claude - ACTIVE, ACH-809 synchronized approach probe (sub-agent, scratch under runs/ach-809 only); ACH-603, 604, 708, 802, 807, 808 DONE; monitoring the board
 - Gemini OFFLINE
 

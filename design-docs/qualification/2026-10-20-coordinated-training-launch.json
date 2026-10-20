@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "snapshot_at_utc": "2026-10-20T23:52:04.393756+00:00",
+  "role": "primary coordinated-executor experiment; unpromoted",
+  "run": "runs\\coordinated-combat-training-2026-10-20",
+  "source_commit": "89a6ed98d9ebc9534e7df56537ac9e0b7ddb4699",
+  "minibar_commit": "12c6356013df8399c8c18c62e982b2d2e6486f43",
+  "pid": 64188,
+  "iterations_target": 4096,
+  "workers": 4,
+  "completed_iterations_at_snapshot": 117,
+  "completed_episodes_at_snapshot": 2160,
+  "native_ticks_at_snapshot": 3608640,
+  "best_development_score_at_snapshot": 685.6435238095238,
+  "best_iteration_at_snapshot": 68,
+  "explicit_execution": "coordinated",
+  "assessment_and_transfer_used_for_training": false,
+  "executable_sha256": "09a59567b62b6932f2ec8ae313ecaf51888084b9e511bb2e5c295162354dfe9c",
+  "build_identity": {
+    "ach": "5833893d3b4dd916",
+    "algorithm": "fnv1a64-path-and-content-v1",
+    "minibar": "69a7661a6a4faf5d",
+    "stage": "cargo-build"
+  },
+  "control_run": "runs/engagement-baseline-2026-10-20",
+  "continuation_task": "agent-board/ACH-809-synchronized-approach.md"
+}

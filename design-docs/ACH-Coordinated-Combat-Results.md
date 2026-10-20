@@ -24,7 +24,7 @@ Same scenario, seed 53, starting units, source-backed statistics and frozen mode
 
 The new engagement run gets all six main-force units firing at combat targets by tick 381. That does not mean all six fire at the same instant or survive until a common firing window. The faster units still arrive earlier; synchronizing approach and preserving short-range members remain open. The detached Tick is excluded from main-force concurrency counts. Counters identify launched shots and the selected target, not impact damage attribution; a removed unit's final shot on its removal tick can be absent from live-state capture. [Detailed metrics](../agent-board/ACH-806-metrics-report.md).
 
-Ready replays: `runs/engagement-806-final-raid/replay.html` isolates shared engagement against the original defender; `runs/engagement-807-contested-raid/replay.html` shows both corrected sides. The former was rendered offline at tick 380 with unit selection, visible engaged state and no browser exceptions; screenshot `runs/ach-806-browser/tick380.png`.
+Ready replays: `runs/combat-final-engagement/replay.html` isolates shared engagement against the original defender; `runs/combat-final-contested/replay.html` shows both corrected sides. The final executable matches every native hash of the earlier three qualifications, including the Historical control. The former was rendered offline at tick 380 with unit selection, visible engaged state and no browser exceptions; screenshot `runs/ach-806-browser/tick380.png`.
 
 ## Broad evaluation and limits
 
@@ -36,6 +36,6 @@ Verification: 349 Rust workspace tests, strict all-target Clippy, formatting, 16
 
 ## Training and continuation
 
-`runs/engagement-baseline-2026-10-20` runs PPO from checkpoint `6ae7625` using a frozen executable, copied training/development inputs, copied initial policy, four workers and 4,096 iterations. It is a control for the pre-correction executor and cannot repair those deterministic rules. The corrected executor requires its own new frozen campaign; an earlier checkpoint cannot be resumed across the source change. Assessment and transfer remain outside training and checkpoint selection.
+`runs/engagement-baseline-2026-10-20` runs PPO from checkpoint `6ae7625` using a frozen executable, copied training/development inputs, copied initial policy, four workers and 4,096 iterations. It is a control for the pre-correction executor and cannot repair those deterministic rules. The primary corrected-executor campaign is now `runs/coordinated-combat-training-2026-10-20`, frozen from `89a6ed9`, with four workers and 4,096 PPO iterations. Both sides explicitly pin Coordinated; train/development inputs and executable are copied and hashed. It is separate from the earlier control; an earlier checkpoint cannot be resumed across this source change. [Launch receipt](qualification/2026-10-20-coordinated-training-launch.json). Assessment and transfer remain outside training and checkpoint selection.
 
 The next behavior work is synchronized approach and role-aware fire support against the credible defender, with joint firing opportunities and casualties measured alongside objective success.
