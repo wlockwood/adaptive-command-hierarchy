@@ -2,40 +2,46 @@
   "schema_version": 1,
   "name": "overtaking",
   "seed": 7,
-  "max_ticks": 300,
+  "max_ticks": 660,
   "bots": [
     {
       "mission": "raid",
       "region": {
         "center": {
-          "x": 450,
-          "z": 200
+          "x": 650,
+          "z": 220
         },
-        "radius": 450
+        "radius": 650
       },
       "rally": {
         "x": 100.0,
         "z": 200.0
       },
-      "deadline": 240,
-      "expires": 300
+      "deadline": 600,
+      "expires": 660,
+      "cadences": {
+        "execution": 15
+      }
     },
     {
-      "mission": "withdraw",
+      "mission": "raid",
       "region": {
         "center": {
-          "x": 650.0,
-          "z": 200.0
+          "x": 200,
+          "z": 220
         },
-        "radius": 230.0
+        "radius": 700
       },
       "rally": {
         "x": 800.0,
         "z": 200.0
       },
-      "deadline": 240,
-      "expires": 300,
-      "product": "fixture-foe"
+      "deadline": 600,
+      "expires": 660,
+      "product": "fixture-foe",
+      "cadences": {
+        "execution": 15
+      }
     }
   ],
   "spawns": [

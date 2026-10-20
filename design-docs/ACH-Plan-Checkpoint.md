@@ -1,0 +1,14 @@
+# ACH implementation checkpoint
+
+This checkpoint records the completed work after the initial POC commit `8e0df61`.
+
+- Initial six-controller POC and MiniBAR adapter: complete within the [declared limits](ACH-First-Milestone-Results.md).
+- Offline replay and hierarchy inspector: complete; [qualification](ACH-Replay-Inspector-Results.md).
+- Target protection and contested objectives: complete; DEFEND protects an asset against opposing RAID, rather than excluding enemies from a circle; [qualification](ACH-Contested-Objectives-Results.md).
+- Training workflow S1: initial fixed formation controls and matched comparison runner complete; [results](ACH-Formation-Baselines-Results.md). Both learner sides were evaluated over 13 development fixtures and two seeds, with zero engine rejections. The seeds produced identical reported metrics and are not independent trials.
+- Full S1 qualification remains open: strengthen the baseline and introduce separate, more varied development families before claiming useful learning headroom.
+- S2 trainable squad selector, optimization and checkpoint loading: not implemented. The native parallel trainer remains deferred under [ACH-410](../agent-board/ACH-410-native-parallel-training.md).
+
+The next implementation step is S1 headroom qualification: preserve the existing heuristic for comparison, add a legal mission-aware candidate baseline, and add distinct development scenarios for range, composition, force ratio, terrain and stochastic combat. Keep formation executors and MiniBAR physics unchanged. These scenarios are development data, not a sealed test set.
+
+Pre-commit verification: 160 Rust workspace tests, 11 JavaScript model tests, formatting and strict Clippy. Existing qualification receipts retain their actual pre-commit source identities; this checkpoint does not relabel those runs as a different Git revision. Follow [TODO](../TODO.md) for the active sequence; the old first-milestone checkboxes are historical instructions.

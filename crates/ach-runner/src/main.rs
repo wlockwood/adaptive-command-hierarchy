@@ -1,6 +1,8 @@
 mod artifacts;
+mod baselines;
+mod inspector;
 use std::{collections::BTreeSet, path::PathBuf};
-const HELP: &str = "Adaptive Command Hierarchy: deterministic MiniBAR POC\nUsage: ach-runner --scenario FILE [--seed N] [--max-ticks N] [--doctrine preserve|raid|sacrifice] [--out DIRECTORY]\nScenario-relative catalog/map paths are supported. Existing output paths are never overwritten.\n";
+const HELP: &str = "Adaptive Command Hierarchy: deterministic MiniBAR POC\nUsage: ach-runner --scenario FILE [--seed N] [--max-ticks N] [--doctrine preserve|raid|sacrifice] [--selector heuristic|charge|hold|orbit|encircle|kite] [--learner-side 0|1] [--out DIRECTORY]\n       ach-runner --inspect RUN_DIRECTORY [--out NEW_HTML_FILE]\n       ach-runner --compare-formations SCENARIO_DIRECTORY [--seed N] [--learner-side 0|1] [--out NEW_DIRECTORY]\nComparison defaults: seeds 7 and 19, learner side 0, unchanged opponent. Scenario-relative catalog/map paths are supported. Existing output paths are never overwritten.\n";
 fn main() {
     if let Err(e) = run() {
         eprintln!("ACH: {e}");
@@ -13,16 +15,50 @@ fn run() -> Result<(), String> {
         print!("{HELP}");
         return Ok(());
     }
+    if args.iter().any(|a| a == "--inspect")
+        && args.iter().any(|a| {
+            [
+                "--scenario",
+                "--seed",
+                "--max-ticks",
+                "--doctrine",
+                "--selector",
+                "--learner-side",
+                "--compare-formations",
+            ]
+            .contains(&a.as_str())
+        })
+    {
+        return Err(
+            "cannot combine --inspect with --scenario, --seed, --max-ticks or --doctrine".into(),
+        );
+    }
     let mut seen = BTreeSet::new();
     let mut scenario = None;
+    let mut inspect = None;
     let mut output = None;
     let mut seed = None;
     let mut max_ticks = None;
     let mut doctrine = None;
+    let mut comparison = None;
+    let mut selector = None;
+    let mut learner_side = 0usize;
     let mut n = 0;
     while n < args.len() {
         let key = &args[n];
-        if !["--scenario", "--out", "--seed", "--max-ticks", "--doctrine"].contains(&key.as_str()) {
+        if ![
+            "--scenario",
+            "--inspect",
+            "--out",
+            "--seed",
+            "--max-ticks",
+            "--doctrine",
+            "--compare-formations",
+            "--selector",
+            "--learner-side",
+        ]
+        .contains(&key.as_str())
+        {
             return Err(format!("unknown option {key}; use --help"));
         }
         if !seen.insert(key) {
@@ -31,8 +67,29 @@ fn run() -> Result<(), String> {
         let value = args
             .get(n + 1)
             .ok_or_else(|| format!("missing value for {key}"))?;
+        if value.starts_with("--") {
+            return Err(format!("missing value for {key}"));
+        }
         match key.as_str() {
             "--scenario" => scenario = Some(PathBuf::from(value)),
+            "--inspect" => inspect = Some(PathBuf::from(value)),
+            "--compare-formations" => comparison = Some(PathBuf::from(value)),
+            "--selector" => {
+                if !baselines::SELECTORS.contains(&value.as_str()) {
+                    return Err(
+                        "invalid selector; use heuristic|charge|hold|orbit|encircle|kite".into(),
+                    );
+                }
+                selector = Some(value.clone());
+            }
+            "--learner-side" => {
+                learner_side = value
+                    .parse::<usize>()
+                    .map_err(|_| "invalid learner side; use 0 or 1")?;
+                if learner_side > 1 {
+                    return Err("invalid learner side; use 0 or 1".into());
+                }
+            }
             "--out" => output = Some(PathBuf::from(value)),
             "--seed" => seed = Some(value.parse::<u64>().map_err(|_| "invalid seed")?),
             "--max-ticks" => {
@@ -50,10 +107,44 @@ fn run() -> Result<(), String> {
         }
         n += 2;
     }
+    if let Some(run) = inspect {
+        if scenario.is_some() || seed.is_some() || max_ticks.is_some() || doctrine.is_some() {
+            return Err(
+                "cannot combine --inspect with --scenario, --seed, --max-ticks or --doctrine"
+                    .into(),
+            );
+        }
+        let out = output.unwrap_or_else(|| run.join("replay.html"));
+        inspector::inspect(&run, &out).map_err(|e| e.to_string())?;
+        println!("Verified recording; offline inspector: {}", out.display());
+        return Ok(());
+    }
+    if let Some(directory) = comparison {
+        if scenario.is_some() || max_ticks.is_some() || doctrine.is_some() || selector.is_some() {
+            return Err("cannot combine --compare-formations with --scenario, --max-ticks, --doctrine or --selector".into());
+        }
+        let seeds = seed.map_or_else(|| vec![7, 19], |seed| vec![seed]);
+        let out = output.unwrap_or_else(|| {
+            PathBuf::from("runs").join(format!(
+                "formation-baselines-{}",
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .expect("system clock")
+                    .as_nanos()
+            ))
+        });
+        baselines::compare(&directory, &seeds, learner_side, &out).map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+    if selector.is_none()
+        && seen
+            .iter()
+            .any(|option| option.as_str() == "--learner-side")
+    {
+        return Err("--learner-side requires --selector or --compare-formations".into());
+    }
     let path = scenario.ok_or("--scenario is required; use --help")?;
-    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut config: ach_minibar::EpisodeConfig =
-        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut config = baselines::load_scenario(&path).map_err(|e| e.to_string())?;
     if let Some(n) = seed {
         config.seed = n;
     }
@@ -63,14 +154,8 @@ fn run() -> Result<(), String> {
     if let Some(d) = doctrine {
         config.bots[0].doctrine = d;
     }
-    let base = path.parent().unwrap_or(std::path::Path::new("."));
-    for p in [&mut config.catalog_path, &mut config.map_path]
-        .into_iter()
-        .flatten()
-    {
-        if p.is_relative() {
-            *p = base.join(&*p);
-        }
+    if let Some(selector) = selector {
+        baselines::set_selector(&mut config, learner_side, &selector).map_err(|e| e.to_string())?;
     }
     config.validate().map_err(|e| e.to_string())?;
     let output = output

@@ -1,0 +1,109 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const M = require("./model.js");
+
+test("mission objective wording distinguishes asset survival, destruction and area control", () => {
+  assert.equal(M.objectiveText({ kind: "defend", deadline: 20, success: { kind: "protect_until", target: "9007199254740993", tick: 20 } }), "Protect unit 9007199254740993 through tick 20");
+  assert.equal(M.objectiveText({ kind: "raid", deadline: 20, success: { kind: "destroy", target: "9007199254740993" } }), "Destroy unit 9007199254740993 by tick 20");
+  assert.equal(M.objectiveText({ success: { kind: "occupy_until", tick: 20 } }), "Maintain uncontested control through tick 20");
+});
+
+const big = "18446744073709551614";
+function unit(id, side) { return { id, side, definition: "ranger", position: { x: 10, z: 20 }, health: 50, max_health: 100, active: true, heading: 0, weapon_heading: null, role: "combat", range: 100 }; }
+function fixture() {
+  const own = unit(big, 0), enemy = unit("enemy", 1);
+  const frame = tick => ({ tick, actors: [{ side: 0, units: [own], contacts: [{ id: "enemy", position: { x: 30, z: 40 }, identity: null, health_fraction: null, visibility: tick ? "remembered" : "radar", age_seconds: tick / 30, position_error: 12 }], resources: { metal: 10, energy: 20 } }, { side: 1, units: [enemy], contacts: [], resources: { metal: 90, energy: 100 } }], referee: { units: [own, enemy] } });
+  const mission = { id: "1", revision: 1, kind: "hold", region: { center: { x: 10, z: 20 }, radius: 50 }, rally: { x: 4, z: 5 } };
+  return { schema_version: 1, name: "<script>recorded</script>", ticks_per_second: 30, map_size: { x: 100, z: 100 }, final_tick: 20, sample_stride: 10, verified_ticks: 21, frames: [frame(0), frame(10), frame(20)], summary: { outcomes: [{ side: 0, success: true }] }, decisions: [
+    { tick: 0, side: 0, mission, ownership: [{ unit: big, owner: "3", epoch: 1 }], events: [{ tier: "strategy", event: "directive", detail: "<img onerror=alert(1)>" }], issued: [{ id: "9007199254740993", owner: "3", epoch: 1, command: { kind: "combat_intent", unit: big, destination: { x: 50, z: 60 } } }], squads: [], reports: [] },
+    { tick: 0, side: 1, mission: { ...mission, kind: "raid" }, ownership: [{ unit: "enemy", owner: "11", epoch: 1 }], events: [{ tier: "operations", event: "secret", detail: "opponent only" }], issued: [] },
+    { tick: 12, side: 0, mission, ownership: [{ unit: big, owner: "11", epoch: 2 }], events: [{ tier: "quartermaster", event: "handoff", unit: big, detail: "delivery" }], squads: [{ squad: "1", requested: "line", accepted: "hold", executing: "hold", quality: 0.75 }], reports: [{ mission: { id: "1", revision: 1 }, status: "active", terminal_reason: null }], issued: [] },
+    { tick: 20, side: 0, mission: { ...mission, revision: 2 }, ownership: [{ unit: big, owner: "11", epoch: 2 }], reports: [{ mission: { id: "1", revision: 2 }, status: "failed", terminal_reason: "deadline_exceeded" }], events: [{ tier: "platoon", event: "mission_report", detail: "failed" }], issued: [] }
+  ] };
+}
+
+test("binary time lookup uses preceding sampled frame and exact decision tick", () => {
+  const p = M.prepare(fixture());
+  assert.equal(M.snapshot(p, 12, "side0", 0).frame.tick, 10);
+  assert.equal(M.snapshot(p, -10, "side0", 0).tick, 0);
+  assert.equal(M.snapshot(p, 200, "side0", 0).tick, 20);
+  assert.equal(M.snapshot(p, 12, "side0", 0).hierarchy.squads[0].units[0].id, big);
+});
+test("actor view has own units and redacted contacts, never referee summaries or opponent decisions", () => {
+  const s = M.snapshot(M.prepare(fixture()), 20, "side0", 1);
+  assert.equal(s.side, 0);
+  assert.equal(s.units.length, 1);
+  assert.equal(s.contacts[0].identity, null);
+  assert.equal(s.contacts[0].health_fraction, null);
+  assert.equal(s.contacts[0].visibility, "remembered");
+  assert.equal("definition" in s.contacts[0], false);
+  assert.equal(s.summary, null);
+  assert.ok(s.events.every(e => e.side === 0));
+  assert.equal(s.events.some(e => e.event === "secret"), false);
+});
+test("referee shows both units and explicit selected brain, summaries only at final tick", () => {
+  const p = M.prepare(fixture());
+  assert.equal(M.snapshot(p, 10, "referee", 1).units.length, 2);
+  assert.equal(M.snapshot(p, 10, "referee", 1).mission.kind, "raid");
+  assert.equal(M.snapshot(p, 10, "referee", 1).summary, null);
+  assert.equal(M.snapshot(p, 20, "referee", 1).summary.outcomes[0].success, true);
+});
+test("backward scrub restores membership, mission revision, terminal reason and event boundary", () => {
+  const p = M.prepare(fixture());
+  const end = M.snapshot(p, 20, "side0", 0);
+  assert.equal(end.report.terminal_reason, "deadline_exceeded");
+  assert.equal(end.mission.revision, 2);
+  const start = M.snapshot(p, 0, "side0", 0);
+  assert.equal(start.hierarchy.quartermaster.units[0].id, big);
+  assert.equal(start.hierarchy.squads.length, 0);
+  assert.equal(start.report, null);
+  assert.equal(start.mission.revision, 1);
+  assert.ok(start.events.every(e => e.tick === 0));
+});
+test("selection cannot leak units hidden by side switch; contact remains unknown", () => {
+  const p = M.prepare(fixture());
+  const actor = M.snapshot(p, 10, "side0", 0);
+  assert.equal(M.select(actor, { kind: "unit", id: "enemy" }), null);
+  assert.equal(M.select(actor, { kind: "contact", id: "enemy" }).item.identity, null);
+  assert.equal(M.select(actor, { kind: "contact", id: "enemy" }).command, null);
+  assert.equal(M.reconcileSelection({ kind: "unit", id: big }, "side0:0", "side1:1", actor), null);
+  assert.equal(M.select(M.snapshot(p, 0, "side1", 1), { kind: "unit", id: big }), null);
+});
+test("large identifiers remain exact and latest command never comes from the future", () => {
+  const data = fixture();
+  data.decisions[2].issued = [{ id: "9007199254740995", owner: "11", epoch: 2, command: { kind: "cancel_orders", unit: big } }];
+  const p = M.prepare(data);
+  const a = M.select(M.snapshot(p, 0, "side0", 0), { kind: "unit", id: big });
+  assert.equal(a.item.id, big);
+  assert.equal(a.command.id, "9007199254740993");
+  assert.equal(a.command.tick, 0);
+  assert.equal(M.select(M.snapshot(p, 12, "side0", 0), { kind: "unit", id: big }).command.command.kind, "cancel_orders");
+});
+test("event filtering is side/time bounded and retains recorded text as plain data", () => {
+  const s = M.snapshot(M.prepare(fixture()), 12, "side0", 0);
+  assert.equal(M.filterEvents(s.events, "quartermaster", "delivery").length, 1);
+  assert.equal(M.filterEvents(s.events, "all", "OPPONENT").length, 0);
+  assert.equal(s.events[0].detail, "<img onerror=alert(1)>");
+});
+test("sparse records preserve reports for current mission but never inherit previous revision's terminal state", () => {
+  const data = fixture();
+  data.decisions.push({ tick: 15, side: 0, mission: { ...data.decisions[0].mission, revision: 3 }, reports: [], ownership: [{ unit: big, owner: "11", epoch: 2 }], issued: [], events: [] });
+  assert.equal(M.snapshot(M.prepare(data), 16, "side0", 0).report, null);
+});
+test("presentation snapshots contain no hidden world or future decision references", () => {
+  const data = fixture();
+  data.frames[0].referee.units[1].definition = "HIDDEN-DEFINITION";
+  data.decisions[3].mission.kind = "FUTURE-MISSION";
+  const serialized = JSON.stringify(M.snapshot(M.prepare(data), 0, "side0", 0));
+  assert.equal(serialized.includes("HIDDEN-DEFINITION"), false);
+  assert.equal(serialized.includes("FUTURE-MISSION"), false);
+});
+test("generic accepted commands are not mislabeled as production queue acceptance", () => {
+  const data = fixture();
+  data.decisions[2].feedback = { commands: [{ proposal: "9007199254740993", accepted: true, reason: null }] };
+  const p = M.prepare(data), s = M.snapshot(p, 12, "side0", 0);
+  assert.equal(s.events.at(-1).event, "command_accepted");
+  assert.equal(M.select(s, { kind: "unit", id: big }).result.accepted, true);
+  assert.equal(M.select(M.snapshot(p, 0, "side0", 0), { kind: "unit", id: big }).result, null);
+});

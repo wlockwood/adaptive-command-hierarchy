@@ -2,39 +2,39 @@
   "schema_version": 1,
   "name": "crossing",
   "seed": 7,
-  "max_ticks": 300,
+  "max_ticks": 660,
   "bots": [
     {
       "mission": "raid",
       "region": {
         "center": {
-          "x": 450,
-          "z": 250
+          "x": 500,
+          "z": 380
         },
-        "radius": 450
+        "radius": 650
       },
       "rally": {
         "x": 100.0,
         "z": 200.0
       },
-      "deadline": 240,
-      "expires": 300
+      "deadline": 600,
+      "expires": 660
     },
     {
       "mission": "raid",
       "region": {
         "center": {
-          "x": 550,
-          "z": 250
+          "x": 200,
+          "z": 100
         },
-        "radius": 450
+        "radius": 700
       },
       "rally": {
         "x": 800.0,
         "z": 200.0
       },
-      "deadline": 240,
-      "expires": 300,
+      "deadline": 600,
+      "expires": 660,
       "product": "fixture-foe"
     }
   ],

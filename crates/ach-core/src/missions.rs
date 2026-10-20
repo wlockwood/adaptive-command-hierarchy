@@ -5,11 +5,18 @@ pub struct MissionBook {
     status: MissionStatus,
     objection: Option<(MissionKey, Option<Blocker>)>,
     legal_targets: std::collections::BTreeMap<UnitId, Point2>,
+    friendly_assets: std::collections::BTreeMap<UnitId, Point2>,
     closures: Vec<MissionClosure>,
 }
 impl MissionBook {
     pub fn set_legal_targets(&mut self, s: &ActorSnapshot) {
         self.legal_targets = s.current_contacts().map(|c| (c.id, c.position)).collect();
+        self.friendly_assets = s
+            .units
+            .iter()
+            .filter(|u| u.active && u.role != UnitRole::Combat && u.speed == 0.0)
+            .map(|u| (u.id, u.position))
+            .collect();
     }
     pub fn closures(&self) -> &[MissionClosure] {
         &self.closures
@@ -33,9 +40,12 @@ impl MissionBook {
                 return Err(CoreError::AuthorityViolation);
             }
             if order.target.is_some_and(|id| {
-                self.legal_targets
-                    .get(&id)
-                    .is_none_or(|p| !order.region.contains(*p))
+                let targets = if matches!(order.success, SuccessCondition::ProtectUntil { .. }) {
+                    &self.friendly_assets
+                } else {
+                    &self.legal_targets
+                };
+                targets.get(&id).is_none_or(|p| !order.region.contains(*p))
             }) {
                 return Err(CoreError::InvalidTarget);
             }
@@ -60,10 +70,20 @@ impl MissionBook {
             }
             order.validate(now)?;
             if let Some(previous) = &self.order {
+                let abandoned = previous.kind == MissionKind::Defend
+                    && (order.kind != MissionKind::Defend || order.target != previous.target);
                 self.closures.push(MissionClosure {
                     mission: previous.key(),
-                    status: MissionStatus::Canceled,
-                    reason: TerminalReason::Superseded,
+                    status: if abandoned {
+                        MissionStatus::Failed
+                    } else {
+                        MissionStatus::Canceled
+                    },
+                    reason: if abandoned {
+                        TerminalReason::ProtectionAbandoned
+                    } else {
+                        TerminalReason::Superseded
+                    },
                 });
             }
             self.order = Some(order);

@@ -8,12 +8,13 @@ struct Loss {
     tick: Tick,
     side: u8,
     position: Point2,
+    combat: bool,
 }
 
 /// Referee-only identity history. Reinforcements do not offset destroyed units.
 #[derive(Default)]
 pub(crate) struct LossLedger {
-    before: BTreeMap<u64, (u8, Point2)>,
+    before: BTreeMap<u64, (u8, Point2, bool)>,
     destroyed: BTreeMap<u64, Loss>,
 }
 impl LossLedger {
@@ -21,16 +22,17 @@ impl LossLedger {
         self.before = w
             .entities
             .iter()
-            .filter(|(_, u)| {
-                u.is_active()
-                    && w.catalog
-                        .get(u.definition)
-                        .is_some_and(|d| crate::observation::role(d) == UnitRole::Combat)
-            })
+            .filter(|(_, u)| u.is_active())
             .map(|(id, u)| {
                 (
                     id.to_raw(),
-                    (u.owner, Point2::new(u.position.x, u.position.z)),
+                    (
+                        u.owner,
+                        Point2::new(u.position.x, u.position.z),
+                        w.catalog
+                            .get(u.definition)
+                            .is_some_and(|d| crate::observation::role(d) == UnitRole::Combat),
+                    ),
                 )
             })
             .collect();
@@ -38,12 +40,13 @@ impl LossLedger {
     pub(crate) fn after_step(&mut self, w: &World) {
         for event in &w.events {
             if let minibar::WorldEvent::EntityDestroyed { entity } = event
-                && let Some(&(side, position)) = self.before.get(&entity.to_raw())
+                && let Some(&(side, position, combat)) = self.before.get(&entity.to_raw())
             {
                 self.destroyed.entry(entity.to_raw()).or_insert(Loss {
                     tick: Tick(w.tick),
                     side,
                     position,
+                    combat,
                 });
             }
         }
@@ -51,7 +54,7 @@ impl LossLedger {
     pub(crate) fn count(&self, side: u8) -> usize {
         self.destroyed
             .values()
-            .filter(|loss| loss.side == side)
+            .filter(|loss| loss.side == side && loss.combat)
             .count()
     }
     pub(crate) fn in_region(
@@ -65,6 +68,7 @@ impl LossLedger {
             .values()
             .filter(|loss| {
                 loss.side == side
+                    && loss.combat
                     && loss.tick >= issued
                     && loss.tick <= deadline
                     && region.contains(loss.position)
@@ -86,6 +90,13 @@ pub(crate) fn objective_met(
     violations: usize,
 ) -> bool {
     match order.success {
+        SuccessCondition::ProtectUntil { target, tick } => {
+            w.tick == tick.0
+                && tick <= order.deadline
+                && w.entities
+                    .get(minibar::EntityId::from_raw(target.0))
+                    .is_some_and(|u| u.owner == side && u.is_active())
+        }
         SuccessCondition::OccupyUntil { region, tick } => {
             w.tick >= tick.0
                 && tick <= order.deadline
@@ -159,28 +170,53 @@ pub fn controls_region(w: &World, side: u8, region: Region) -> bool {
     }
     friendly
 }
-pub fn reached_rally(w: &World, side: u8, rally: Point2) -> bool {
-    let own: Vec<_> = w
-        .entities
-        .iter()
-        .filter(|(_, u)| {
-            u.owner == side
-                && u.is_active()
-                && w.catalog
-                    .get(u.definition)
-                    .is_some_and(|d| crate::observation::role(d) == UnitRole::Combat)
-        })
-        .collect();
-    !own.is_empty()
-        && own
-            .iter()
-            .all(|(_, u)| rally.distance(Point2::new(u.position.x, u.position.z)) <= 24.0)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use minibar::{Vec2, placement::BuildFacing};
+
+    #[test]
+    fn asset_identity_survives_referee_history_without_counting_as_combat_loss() {
+        let mut world = crate::fixtures::test_world();
+        let def = world.catalog.id("fixture-factory").unwrap();
+        let original = world
+            .spawn_active(0, def, Vec2::new(200.0, 200.0), BuildFacing::East)
+            .unwrap();
+        let mut losses = LossLedger::default();
+        losses.before_step(&world);
+        assert!(world.destroy_entity(original));
+        losses.after_step(&world);
+        let replacement = world
+            .spawn_active(0, def, Vec2::new(240.0, 200.0), BuildFacing::East)
+            .unwrap();
+        assert_ne!(original, replacement);
+        assert_eq!(losses.count(0), 0);
+        assert!(losses.contains(UnitId(original.to_raw()), Tick(0), Tick(1)));
+        let region = Region {
+            center: Point2::new(220.0, 200.0),
+            radius: 200.0,
+        };
+        let mut order = MissionOrder::new(
+            MissionId(1),
+            1,
+            MissionKind::Defend,
+            Tick(0),
+            Tick(2),
+            region,
+        );
+        order.deadline = Tick(1);
+        order.target = Some(UnitId(original.to_raw()));
+        order.success = SuccessCondition::ProtectUntil {
+            target: UnitId(original.to_raw()),
+            tick: Tick(1),
+        };
+        world.tick = 1;
+        assert!(!objective_met(&world, 0, &order, &losses, 0));
+        order.success = SuccessCondition::Destroy {
+            target: UnitId(original.to_raw()),
+        };
+        assert!(objective_met(&world, 1, &order, &losses, 0));
+    }
 
     #[test]
     fn replacing_a_destroyed_unit_does_not_erase_the_casualty() {

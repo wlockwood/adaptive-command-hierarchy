@@ -12,6 +12,7 @@ fn config(name: &str) -> EpisodeConfig {
     c.bots[0].request_reinforcement = true;
     c.bots[0].delivery_deadline = Some(Tick(180));
     c.spawns.push(SpawnConfig {
+        name: None,
         side: 0,
         definition: "fixture-factory".into(),
         position: Point2::new(100.0, 350.0),
@@ -303,6 +304,7 @@ fn a_destroyed_factory_fails_the_job_at_once_and_keeps_only_the_actual_spend() {
     }
     for z in [350.0, 330.0] {
         c.spawns.push(SpawnConfig {
+            name: None,
             side: 1,
             definition: "fixture-foe".into(),
             position: Point2::new(140.0, z),
@@ -390,6 +392,7 @@ fn a_factory_killed_mid_build_with_live_resources_is_charged_its_actual_spend() 
     }
     for z in [350.0, 330.0] {
         c.spawns.push(SpawnConfig {
+            name: None,
             side: 1,
             definition: "fixture-foe".into(),
             position: Point2::new(190.0, z),

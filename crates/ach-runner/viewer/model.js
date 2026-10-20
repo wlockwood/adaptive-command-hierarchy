@@ -1,0 +1,134 @@
+/* Pure, time-indexed presentation model. No controllers run in the inspector. */
+(function (root) {
+  "use strict";
+  const stateIndexes = new WeakMap();
+  const id = value => String(value);
+  function before(items, tick) {
+    let low = 0, high = items.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (items[middle].tick <= tick) low = middle + 1;
+      else high = middle;
+    }
+    return low;
+  }
+  function latest(items, tick) { return items[before(items, tick) - 1] || null; }
+  function append(map, key, value) {
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(value);
+  }
+  const missionKey = mission => mission ? `${mission.id}:${mission.revision}` : "";
+  function objectiveText(mission) {
+    const goal = mission?.success;
+    if (!goal) return "Not recorded";
+    if (goal.kind === "protect_until") return `Protect unit ${goal.target} through tick ${goal.tick}`;
+    if (goal.kind === "destroy") return `Destroy unit ${goal.target} by tick ${mission.deadline}`;
+    if (goal.kind === "occupy_until") return `Maintain uncontested control through tick ${goal.tick}`;
+    if (goal.kind === "reach") return `Reach the destination by tick ${mission.deadline}`;
+    if (goal.kind === "attrition") return `Inflict ${goal.min_enemy_losses} enemy combat loss(es) in the objective region by tick ${mission.deadline}`;
+    return goal.kind.replaceAll("_", " ");
+  }
+  function prepare(data) {
+    if (data.schema_version !== 1 || !Array.isArray(data.frames) || !data.frames.length) throw new Error("Unsupported or empty inspector recording.");
+    const sides = [0, 1].map(() => ({ records: [], missions: [], ownership: [], squads: new Map(), reports: new Map(), commands: new Map(), results: new Map(), events: [] }));
+    const decisions = [...(data.decisions || [])].sort((a, b) => a.tick - b.tick);
+    for (const record of decisions) {
+      const side = sides[record.side];
+      if (!side) continue;
+      const tick = record.tick;
+      side.records.push(record);
+      if (record.mission) side.missions.push({ tick, value: record.mission });
+      if (Array.isArray(record.ownership)) side.ownership.push({ tick, value: record.ownership });
+      for (const report of record.reports || []) append(side.reports, missionKey(report.mission), { tick, value: report });
+      for (const squad of record.squads || []) append(side.squads, id(squad.squad), { tick, value: squad });
+      for (const proposal of record.issued || []) {
+        const unit = proposal.command?.unit ?? proposal.command?.factory;
+        if (unit != null) append(side.commands, id(unit), { ...proposal, tick });
+      }
+      for (const result of record.feedback?.commands || []) append(side.results, id(result.proposal), { ...result, tick });
+      for (const event of record.events || []) side.events.push({ ...event, tick, side: record.side, category: "decision" });
+      for (const ack of record.order_acks || []) side.events.push({ tick, side: record.side, tier: "operations", event: "order_ack", category: "acknowledgement", detail: JSON.stringify(ack) });
+      for (const closure of record.closures || []) side.events.push({ tick, side: record.side, tier: "operations", event: "mission_closed", category: "report", detail: JSON.stringify(closure) });
+      for (const production of record.feedback?.production || []) {
+        // Progress is available in decisions; the event feed keeps discrete changes readable.
+        if (production.kind !== "progress") side.events.push({ tick, side: record.side, tier: "quartermaster", event: `production_${production.kind}`, category: "production", detail: JSON.stringify(production) });
+      }
+      for (const result of record.feedback?.commands || []) side.events.push({ tick, side: record.side, tier: "unit", event: result.accepted ? "command_accepted" : "command_rejected", category: "command", detail: JSON.stringify(result) });
+    }
+    return { data, frames: [...data.frames].sort((a, b) => a.tick - b.tick), sides };
+  }
+  function contactView(contact) {
+    return { id: id(contact.id), position: contact.position, identity: contact.identity ?? null, health_fraction: contact.health_fraction ?? null, visibility: contact.visibility, age_seconds: contact.age_seconds, position_error: contact.position_error };
+  }
+  function hierarchy(units, ownership, squads) {
+    const groups = new Map();
+    for (const squad of squads) {
+      // ACH runtime controller IDs: Strategy 1, Operations 2, QM 3, Platoon 10,
+      // squad controller = 10 + squad ID. BigInt preserves u64 identifiers.
+      const owner = (BigInt(squad.squad) + 10n).toString();
+      groups.set(owner, { id: id(squad.squad), owner, report: squad, units: [] });
+    }
+    const quartermaster = { owner: "3", units: [] }, unassigned = [];
+    const owners = new Map(ownership.map(value => [id(value.unit), value]));
+    for (const unit of units) {
+      const record = owners.get(id(unit.id));
+      const member = { ...unit, ownership: record || null };
+      if (!record) { unassigned.push(member); continue; }
+      const owner = id(record.owner);
+      if (owner === "3") { quartermaster.units.push(member); continue; }
+      if (!groups.has(owner)) {
+        const number = BigInt(owner);
+        groups.set(owner, { id: number > 10n ? (number - 10n).toString() : null, owner, report: null, units: [] });
+      }
+      groups.get(owner).units.push(member);
+    }
+    return { quartermaster, squads: [...groups.values()], unassigned };
+  }
+  function snapshot(prepared, requestedTick, mode, brainSide) {
+    const data = prepared.data;
+    const tick = Math.max(0, Math.min(data.final_tick, Number(requestedTick) || 0));
+    const referee = mode === "referee";
+    const side = referee ? (Number(brainSide) === 1 ? 1 : 0) : (mode === "side1" ? 1 : 0);
+    const index = prepared.sides[side];
+    const frame = latest(prepared.frames, tick) || prepared.frames[0];
+    const actor = frame.actors.find(value => value.side === side);
+    const ownUnits = actor?.units || [];
+    const mission = latest(index.missions, tick)?.value || null;
+    const report = latest(index.reports.get(missionKey(mission)) || [], tick)?.value || null;
+    const ownership = latest(index.ownership, tick)?.value || [];
+    // Some old fixtures omit assignment; membership is still grounded in ownership.
+    const currentSquads = [...index.squads.values()].map(history => latest(history, tick)?.value).filter(value => value && (!value.assignment || missionKey(value.assignment) === missionKey(mission)));
+    const state = { tick, frame: { tick: frame.tick }, side, referee, mode, ownUnits,
+      units: referee ? frame.referee.units : ownUnits,
+      contacts: referee ? [] : (actor?.contacts || []).map(contactView),
+      resources: actor?.resources || null, mission, report, ownership,
+      record: latest(index.records, tick), hierarchy: hierarchy(ownUnits, ownership, currentSquads),
+      events: index.events.slice(0, before(index.events, tick)),
+      summary: referee && tick === data.final_tick ? data.summary : null
+    };
+    stateIndexes.set(state, index);
+    return state;
+  }
+  function select(state, selection) {
+    if (!selection) return null;
+    if (!["unit", "contact"].includes(selection.kind)) return null;
+    const item = (selection.kind === "unit" ? state.units : state.contacts).find(value => id(value.id) === id(selection.id));
+    if (!item) return null;
+    const owned = selection.kind === "unit" && item.side === state.side;
+    const index = stateIndexes.get(state);
+    const command = owned ? latest(index.commands.get(id(item.id)) || [], state.tick) : null;
+    const result = command ? latest(index.results.get(id(command.id)) || [], state.tick) : null;
+    const ownership = owned ? state.ownership.find(value => id(value.unit) === id(item.id)) || null : null;
+    return { kind: selection.kind, item, command, result, ownership };
+  }
+  function reconcileSelection(selection, previousContext, context, state) {
+    return previousContext === context && select(state, selection) ? selection : null;
+  }
+  function filterEvents(events, tier = "all", text = "") {
+    const query = text.toLowerCase().trim();
+    return events.filter(event => (tier === "all" || event.tier === tier) && (!query || `${event.event} ${event.detail} ${event.unit ?? ""}`.toLowerCase().includes(query)));
+  }
+  const api = { prepare, snapshot, select, reconcileSelection, filterEvents, before, objectiveText };
+  root.ACHModel = api;
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+})(globalThis);

@@ -5,6 +5,8 @@ use std::path::PathBuf;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpawnConfig {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     pub side: u8,
     pub definition: String,
     pub position: Point2,
@@ -43,8 +45,13 @@ pub struct EpisodeConfig {
     pub catalog_path: Option<PathBuf>,
     pub map_path: Option<PathBuf>,
     pub spawns: Vec<SpawnConfig>,
+    #[serde(skip_serializing_if = "no_mission_targets")]
+    pub mission_targets: [Option<String>; 2],
     pub bots: [BotConfig; 2],
     pub sensors: [SensorConfig; 2],
+}
+fn no_mission_targets(targets: &[Option<String>; 2]) -> bool {
+    targets.iter().all(Option::is_none)
 }
 impl Default for EpisodeConfig {
     fn default() -> Self {
@@ -68,26 +75,31 @@ impl Default for EpisodeConfig {
             block_factory_exit: false,
             catalog_path: None,
             map_path: None,
+            mission_targets: [None, None],
             spawns: vec![
                 SpawnConfig {
+                    name: None,
                     side: 0,
                     definition: "fixture-ranger".into(),
                     position: Point2::new(200.0, 200.0),
                     health_fraction: 1.0,
                 },
                 SpawnConfig {
+                    name: None,
                     side: 0,
                     definition: "fixture-ranger".into(),
                     position: Point2::new(200.0, 240.0),
                     health_fraction: 1.0,
                 },
                 SpawnConfig {
+                    name: None,
                     side: 1,
                     definition: "fixture-foe".into(),
                     position: Point2::new(650.0, 200.0),
                     health_fraction: 1.0,
                 },
                 SpawnConfig {
+                    name: None,
                     side: 1,
                     definition: "fixture-foe".into(),
                     position: Point2::new(650.0, 240.0),
@@ -111,6 +123,12 @@ pub struct SideOutcome {
     pub losses: usize,
     pub delivered: bool,
     pub delivered_on_time: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub protected_target: Option<UnitId>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub protected_target_health_fraction: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub protected_target_health_deficit: Option<f32>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct EpisodeSummary {
@@ -199,7 +217,14 @@ impl EpisodeConfig {
             return Err(err("invalid scenario size, name or tick limit"));
         }
         for b in &self.bots {
-            HierarchyBot::new(b.clone())?;
+            // Scenario files use stable spawn names; core IDs are resolved only
+            // after world construction. Legacy action-only replays may have an
+            // unnamed DEFEND order, so validation must not start a controller.
+            let mut check = b.clone();
+            if check.mission == MissionKind::Defend && check.target.is_none() {
+                check.target = Some(UnitId(0));
+            }
+            HierarchyBot::new(check)?;
             if b.region.center.clamp(self.map_size) != b.region.center {
                 return Err(err("mission center outside map"));
             }
@@ -229,7 +254,13 @@ impl EpisodeConfig {
                 return Err(err("invalid sensor range/error"));
             }
         }
+        let mut names = std::collections::BTreeSet::new();
         for spawn in &self.spawns {
+            if let Some(name) = &spawn.name
+                && (name.trim().is_empty() || !names.insert(name))
+            {
+                return Err(err("spawn names must be nonempty and unique"));
+            }
             if spawn.side > 1
                 || spawn.position.clamp(self.map_size) != spawn.position
                 || !spawn.position.finite()
@@ -247,6 +278,11 @@ impl EpisodeConfig {
     }
 }
 pub fn build_world(c: &EpisodeConfig) -> Result<World, AdapterError> {
+    Ok(build_world_with_targets(c)?.0)
+}
+fn build_world_with_targets(
+    c: &EpisodeConfig,
+) -> Result<(World, [Option<UnitId>; 2]), AdapterError> {
     c.validate()?;
     let map = if let Some(path) = &c.map_path {
         let json = std::fs::read_to_string(path).map_err(err)?;
@@ -279,6 +315,41 @@ pub fn build_world(c: &EpisodeConfig) -> Result<World, AdapterError> {
         vec![ranger, foe, factory]
     };
     let catalog = Arc::new(WorldCatalog::new(defs).map_err(err)?);
+    for (side, name) in c.mission_targets.iter().enumerate() {
+        let Some(name) = name else { continue };
+        let spawn = c
+            .spawns
+            .iter()
+            .find(|s| s.name.as_ref() == Some(name))
+            .ok_or_else(|| err(format!("missing mission target {name}")))?;
+        let def = catalog
+            .get(
+                catalog
+                    .id(&spawn.definition)
+                    .ok_or_else(|| err("unknown target definition"))?,
+            )
+            .expect("catalog definition");
+        match c.bots[side].mission {
+            MissionKind::Defend => {
+                if spawn.side as usize != side
+                    || def.strategic.is_mobile
+                    || def.movement.max_speed > 0.0
+                    || crate::observation::role(def) == UnitRole::Combat
+                    || !c.bots[side].region.contains(spawn.position)
+                {
+                    return Err(err(
+                        "DEFEND target must be an own stationary noncombat asset within authority",
+                    ));
+                }
+            }
+            MissionKind::Raid if spawn.side as usize != side => {}
+            _ => {
+                return Err(err(
+                    "named mission target requires DEFEND own asset or RAID enemy target",
+                ));
+            }
+        }
+    }
     for spawn in &c.spawns {
         if catalog.id(&spawn.definition).is_none() {
             return Err(err(format!(
@@ -301,6 +372,7 @@ pub fn build_world(c: &EpisodeConfig) -> Result<World, AdapterError> {
         ..Default::default()
     };
     let mut w = World::new(map, catalog, config).map_err(err)?;
+    let mut targets = [None, None];
     for spawn in &c.spawns {
         let def = w.catalog.id(&spawn.definition).expect("validated");
         let id = w
@@ -317,6 +389,11 @@ pub fn build_world(c: &EpisodeConfig) -> Result<World, AdapterError> {
             .map_err(err)?;
         let u = w.entities.get_mut(id).expect("spawned");
         u.health *= spawn.health_fraction as f64;
+        for (side, name) in c.mission_targets.iter().enumerate() {
+            if name.is_some() && name == &spawn.name {
+                targets[side] = Some(UnitId(id.to_raw()));
+            }
+        }
     }
     if c.block_factory_exit {
         let factories: Vec<_> = w
@@ -330,16 +407,21 @@ pub fn build_world(c: &EpisodeConfig) -> Result<World, AdapterError> {
         }
     }
     w.enable_combat(c.seed, "BOT", 16.0).map_err(err)?;
-    Ok(w)
+    Ok((w, targets))
 }
 pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
-    let mut w = build_world(c)?;
+    let (mut w, targets) = build_world_with_targets(c)?;
     let mut controllers = vec![];
     for side in 0..2 {
+        let mut config = c.bots[side as usize].clone();
+        config.target = targets[side as usize];
+        if config.mission == MissionKind::Defend && config.target.is_none() {
+            return Err(err("DEFEND requires an explicit named protected target"));
+        }
         controllers.push(StrategyController::new(
             side,
             StrategyCadence::EVERY_TICK,
-            MiniBarStrategy::new(HierarchyBot::new(c.bots[side as usize].clone())?),
+            MiniBarStrategy::new(HierarchyBot::new(config)?),
         ));
     }
     let mut losses = crate::evaluation::LossLedger::default();
@@ -350,13 +432,31 @@ pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
     let mut rejected = 0;
     let mut violations = [0usize; 2];
     let mut revisions = [0u32; 2];
-    let limit = c.max_ticks.min(c.bots[0].deadline.0);
+    let mut objective_success = [false; 2];
+    let mission_horizon = c
+        .bots
+        .iter()
+        .map(|b| b.deadline.0)
+        .max()
+        .expect("two sides");
+    let limit = c.max_ticks.min(mission_horizon);
     let mut early_terminal = false;
     while w.tick < limit {
         for (side, controller) in controllers.iter_mut().enumerate() {
             let t = Instant::now();
             let o = w.observation(side as u8).map_err(err)?;
             let snapshot = observation::from_observation(&w, &o)?;
+            if w.tick == 0
+                && c.bots[side].mission == MissionKind::Raid
+                && let Some(target) = targets[side]
+                && !snapshot
+                    .current_contacts()
+                    .any(|contact| contact.id == target)
+            {
+                return Err(err(
+                    "named RAID target must be disclosed at initial observation; adjust briefing/scenario or use untargeted search raid",
+                ));
+            }
             times.observation_ns += t.elapsed().as_nanos();
             controller.strategy_mut().supply_snapshot(snapshot);
             let t = Instant::now();
@@ -397,6 +497,7 @@ pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
             if let Some(o) = host.bot.mission() {
                 if revisions[side] != o.revision {
                     violations[side] = 0;
+                    objective_success[side] = false;
                     revisions[side] = o.revision;
                 }
                 if let SuccessCondition::OccupyUntil { region, .. } = o.success
@@ -404,18 +505,15 @@ pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
                 {
                     violations[side] += 1;
                 }
+                objective_success[side] |=
+                    crate::evaluation::objective_met(&w, side as u8, o, &losses, violations[side]);
             }
         }
         state_hashes.push((w.tick, w.state_hash()));
-        if w.entities.iter().all(|(_, u)| u.owner != 0)
-            || w.entities.iter().all(|(_, u)| u.owner != 1)
+        if controllers
+            .iter()
+            .all(|controller| controller.strategy().bot.status().terminal())
         {
-            early_terminal = true;
-            break;
-        }
-        if controllers[0].strategy().bot.mission().is_some_and(|o| {
-            o.kind == MissionKind::Withdraw && crate::evaluation::reached_rally(&w, 0, o.rally)
-        }) {
             early_terminal = true;
             break;
         }
@@ -425,7 +523,7 @@ pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
     for (side, controller) in controllers.iter_mut().enumerate() {
         decisions.push(controller.strategy_mut().finish(&w, side as u8)?);
     }
-    let terminated = early_terminal || w.tick >= c.bots[0].deadline.0;
+    let terminated = early_terminal || w.tick >= mission_horizon;
     let truncated = !terminated && w.tick >= c.max_ticks;
     let mut outcomes = vec![];
     let mut jobs = vec![];
@@ -438,8 +536,8 @@ pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
         times.formation_executions += profile.3;
         let order = bot.mission().ok_or_else(|| err("no mission was issued"))?;
         let own = crate::evaluation::combat_count(&w, side as u8);
-        let success =
-            crate::evaluation::objective_met(&w, side as u8, order, &losses, violations[side]);
+        let success = objective_success[side]
+            || crate::evaluation::objective_met(&w, side as u8, order, &losses, violations[side]);
         let actor_status = bot.status();
         let actor_reason = bot.status_reason();
         let actor_completed = actor_status == MissionStatus::Completed;
@@ -447,6 +545,32 @@ pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
         let delivered = job
             .as_ref()
             .is_some_and(|j| j.stage == ach_core::brains::quartermaster::JobStage::Delivered);
+        let protected_target = if c.bots[side].mission == MissionKind::Defend {
+            targets[side]
+        } else {
+            None
+        };
+        let protected_target_health_fraction = protected_target.map(|target| {
+            w.entities
+                .get(minibar::EntityId::from_raw(target.0))
+                .filter(|u| u.owner == side as u8 && u.is_active())
+                .and_then(|u| {
+                    w.catalog
+                        .get(u.definition)
+                        .map(|d| (u.health / d.health as f64) as f32)
+                })
+                .unwrap_or(0.0)
+                .clamp(0.0, 1.0)
+        });
+        let protected_target_health_deficit =
+            protected_target_health_fraction.map(|final_health| {
+                let initial = c
+                    .spawns
+                    .iter()
+                    .find(|s| s.name == c.mission_targets[side])
+                    .map_or(1.0, |s| s.health_fraction);
+                (initial - final_health).max(0.0)
+            });
         outcomes.push(SideOutcome {
             side: side as u8,
             mission: order.kind,
@@ -458,6 +582,9 @@ pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
             losses: losses.count(side as u8),
             delivered,
             delivered_on_time: delivered && job.as_ref().is_some_and(|j| !j.late),
+            protected_target,
+            protected_target_health_fraction,
+            protected_target_health_deficit,
         });
         jobs.push(job);
     }
@@ -587,6 +714,7 @@ mod feedback_tests {
         let mut config = EpisodeConfig::default();
         config.bots[0].request_reinforcement = true;
         config.spawns.push(SpawnConfig {
+            name: None,
             side: 0,
             definition: "fixture-factory".into(),
             position: Point2::new(100.0, 350.0),

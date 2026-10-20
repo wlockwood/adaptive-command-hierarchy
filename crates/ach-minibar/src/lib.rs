@@ -3,6 +3,7 @@ pub mod commands;
 mod evaluation;
 pub mod fixtures;
 pub mod observation;
+pub mod replay;
 pub mod runner;
 pub use observation::*;
 pub use runner::*;

@@ -23,24 +23,28 @@ impl PlatoonController {
         r.feasibility = Feasibility::Feasible;
         let hp: f32 = own.iter().map(|u| u.health).sum();
         let max: f32 = own.iter().map(|u| u.max_health).sum();
-        if own.is_empty() {
+        let protection = matches!(order.success, SuccessCondition::ProtectUntil { .. });
+        if own.is_empty() && !protection {
             r.status = MissionStatus::Failed;
             r.feasibility = Feasibility::Infeasible;
             r.blocker = Some(Blocker::InsufficientForce);
             r.terminal_reason = Some(TerminalReason::LostForce);
-        } else if own.iter().all(|u| u.range <= 0.0) && s.current_contacts().next().is_some() {
+        } else if !own.is_empty()
+            && own.iter().all(|u| u.range <= 0.0)
+            && s.current_contacts().next().is_some()
+        {
             r.status = MissionStatus::Blocked;
             r.feasibility = Feasibility::Infeasible;
             r.blocker = Some(Blocker::NoCapability);
         } else if matches!(order.kind, MissionKind::Hold | MissionKind::Defend)
-            && hp / max < 0.40
+            && (max == 0.0 || hp / max < 0.40)
             && s.current_contacts().count() >= own.len()
         {
             r.status = MissionStatus::AtRisk;
             r.kind = ReportKind::Recommendation;
             r.feasibility = Feasibility::AtRisk;
             r.blocker = Some(Blocker::InsufficientForce);
-            r.recommended = Some(MissionKind::Withdraw);
+            r.recommended = (order.kind != MissionKind::Defend).then_some(MissionKind::Withdraw);
         } else if s.current_contacts().any(|c| c.identity.is_none()) {
             r.feasibility = Feasibility::Unknown;
         }
@@ -52,6 +56,18 @@ impl PlatoonController {
                 .find_map(|r| r.blocker);
         }
         r.progress = match &order.success {
+            SuccessCondition::ProtectUntil { target, tick } => {
+                if s.own(*target).is_none_or(|u| !u.active || u.health <= 0.0) {
+                    r.status = MissionStatus::Failed;
+                    r.feasibility = Feasibility::Infeasible;
+                    r.terminal_reason = Some(TerminalReason::TargetLost);
+                    0.0
+                } else {
+                    (s.tick.0.saturating_sub(order.issued.0) as f32
+                        / tick.0.saturating_sub(order.issued.0).max(1) as f32)
+                        .min(1.0)
+                }
+            }
             SuccessCondition::Reach { region } => {
                 own.iter().filter(|u| region.contains(u.position)).count() as f32
                     / own.len().max(1) as f32
@@ -79,7 +95,7 @@ impl PlatoonController {
                 0.0
             }
         };
-        if r.progress >= 1.0 && !r.status.terminal() && s.tick <= order.deadline {
+        if r.progress >= 1.0 && !r.status.terminal() && (s.tick <= order.deadline || protection) {
             r.status = MissionStatus::Completed;
             r.terminal_reason = Some(TerminalReason::ObjectiveMet);
         } else if !r.status.terminal() && s.tick >= order.deadline {

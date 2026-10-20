@@ -2,40 +2,40 @@
   "schema_version": 1,
   "name": "developed-base",
   "seed": 7,
-  "max_ticks": 300,
+  "max_ticks": 660,
   "bots": [
-    {
-      "mission": "hold",
-      "region": {
-        "center": {
-          "x": 250.0,
-          "z": 200.0
-        },
-        "radius": 230.0
-      },
-      "rally": {
-        "x": 100.0,
-        "z": 200.0
-      },
-      "deadline": 240,
-      "expires": 300,
-      "request_reinforcement": true
-    },
     {
       "mission": "defend",
       "region": {
         "center": {
-          "x": 650.0,
-          "z": 200.0
+          "x": 250,
+          "z": 250
         },
-        "radius": 230.0
+        "radius": 230
+      },
+      "rally": {
+        "x": 150,
+        "z": 180
+      },
+      "deadline": 600,
+      "expires": 660,
+      "request_reinforcement": true
+    },
+    {
+      "mission": "raid",
+      "region": {
+        "center": {
+          "x": 150,
+          "z": 250
+        },
+        "radius": 800
       },
       "rally": {
         "x": 800.0,
         "z": 200.0
       },
-      "deadline": 240,
-      "expires": 300,
+      "deadline": 600,
+      "expires": 660,
       "product": "fixture-foe"
     }
   ],
@@ -116,7 +116,7 @@
       "side": 1,
       "definition": "fixture-foe",
       "position": {
-        "x": 650,
+        "x": 550,
         "z": 120
       }
     },
@@ -124,7 +124,7 @@
       "side": 1,
       "definition": "fixture-foe",
       "position": {
-        "x": 680,
+        "x": 580,
         "z": 120
       }
     },
@@ -132,7 +132,7 @@
       "side": 1,
       "definition": "fixture-foe",
       "position": {
-        "x": 710,
+        "x": 610,
         "z": 120
       }
     },
@@ -140,7 +140,7 @@
       "side": 1,
       "definition": "fixture-foe",
       "position": {
-        "x": 650,
+        "x": 550,
         "z": 165
       }
     },
@@ -148,7 +148,7 @@
       "side": 1,
       "definition": "fixture-foe",
       "position": {
-        "x": 680,
+        "x": 580,
         "z": 165
       }
     },
@@ -156,7 +156,7 @@
       "side": 1,
       "definition": "fixture-foe",
       "position": {
-        "x": 710,
+        "x": 610,
         "z": 165
       }
     },
@@ -164,7 +164,7 @@
       "side": 1,
       "definition": "fixture-foe",
       "position": {
-        "x": 650,
+        "x": 550,
         "z": 210
       }
     },
@@ -172,7 +172,7 @@
       "side": 1,
       "definition": "fixture-foe",
       "position": {
-        "x": 680,
+        "x": 580,
         "z": 210
       }
     },
@@ -180,7 +180,7 @@
       "side": 1,
       "definition": "fixture-foe",
       "position": {
-        "x": 710,
+        "x": 610,
         "z": 210
       }
     },
@@ -188,9 +188,10 @@
       "side": 0,
       "definition": "fixture-factory",
       "position": {
-        "x": 100,
-        "z": 350
-      }
+        "x": 150,
+        "z": 300
+      },
+      "name": "defended-factory"
     },
     {
       "side": 1,
@@ -200,5 +201,9 @@
         "z": 350
       }
     }
+  ],
+  "mission_targets": [
+    "defended-factory",
+    "defended-factory"
   ]
 }

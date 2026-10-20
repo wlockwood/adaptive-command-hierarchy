@@ -127,8 +127,16 @@ fn hold_stays_inside_authority_during_real_engine_movement() {
 
 #[test]
 fn late_reinforcement_is_not_counted_as_on_time_delivery() {
-    let mut c: EpisodeConfig =
-        serde_json::from_str(include_str!("../../../examples/reinforcement.json")).unwrap();
+    // Fixed production-timing fixture, independent of contested example tuning.
+    let mut c = EpisodeConfig::default();
+    c.bots[0].request_reinforcement = true;
+    c.spawns.push(SpawnConfig {
+        name: None,
+        side: 0,
+        definition: "fixture-factory".into(),
+        position: ach_core::Point2::new(100.0, 350.0),
+        health_fraction: 1.0,
+    });
     c.bots[0].delivery_deadline = Some(ach_core::Tick(124));
     let run = run_episode(&c).unwrap();
     assert!(run.jobs[0].as_ref().unwrap().late);
@@ -149,6 +157,7 @@ fn final_feedback_accounts_for_construction_through_the_exact_horizon() {
     };
     config.bots[0].request_reinforcement = true;
     config.spawns.push(SpawnConfig {
+        name: None,
         side: 0,
         definition: "fixture-factory".into(),
         position: Point2::new(100.0, 350.0),

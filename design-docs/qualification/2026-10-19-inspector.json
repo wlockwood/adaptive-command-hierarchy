@@ -1,0 +1,935 @@
+{
+  "schema_version": 1,
+  "profile": "Smoke",
+  "runs": 26,
+  "binary_sha256": "326928DF4D10881664E3D2E5335F5AE51327ABF7C19BEB0A7FBBB528D7F8379C",
+  "results": [
+    {
+      "scenario": "crossing",
+      "seed": 7,
+      "ticks": 240,
+      "actions": 134,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "raid",
+          "success": true,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "evidence_unavailable",
+          "surviving_units": 1,
+          "losses": 1,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "raid",
+          "success": true,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "evidence_unavailable",
+          "surviving_units": 1,
+          "losses": 1,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "crossing",
+      "seed": 19,
+      "ticks": 240,
+      "actions": 134,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "raid",
+          "success": true,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "evidence_unavailable",
+          "surviving_units": 1,
+          "losses": 1,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "raid",
+          "success": true,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "evidence_unavailable",
+          "surviving_units": 1,
+          "losses": 1,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "defend",
+      "seed": 7,
+      "ticks": 240,
+      "actions": 4,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "defend",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "defend",
+      "seed": 19,
+      "ticks": 240,
+      "actions": 4,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "defend",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "delay",
+      "seed": 7,
+      "ticks": 240,
+      "actions": 6,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "delay",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "delay",
+      "seed": 19,
+      "ticks": 240,
+      "actions": 6,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "delay",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "developed-base",
+      "seed": 7,
+      "ticks": 240,
+      "actions": 125,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "hold",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 10,
+          "losses": 0,
+          "delivered": true,
+          "delivered_on_time": true
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 9,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "developed-base",
+      "seed": 19,
+      "ticks": 240,
+      "actions": 125,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "hold",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 10,
+          "losses": 0,
+          "delivered": true,
+          "delivered_on_time": true
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 9,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "hold",
+      "seed": 7,
+      "ticks": 240,
+      "actions": 4,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "hold",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "hold",
+      "seed": 19,
+      "ticks": 240,
+      "actions": 4,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "hold",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "missing-capability",
+      "seed": 7,
+      "ticks": 240,
+      "actions": 4,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "hold",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "missing-capability",
+      "seed": 19,
+      "ticks": 240,
+      "actions": 4,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "hold",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "neither-aware",
+      "seed": 7,
+      "ticks": 240,
+      "actions": 4,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "hold",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "neither-aware",
+      "seed": 19,
+      "ticks": 240,
+      "actions": 4,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "hold",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "one-aware",
+      "seed": 7,
+      "ticks": 240,
+      "actions": 4,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "hold",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "one-aware",
+      "seed": 19,
+      "ticks": 240,
+      "actions": 4,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "hold",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "overtaking",
+      "seed": 7,
+      "ticks": 240,
+      "actions": 130,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "raid",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "evidence_unavailable",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "withdraw",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "overtaking",
+      "seed": 19,
+      "ticks": 240,
+      "actions": 130,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "raid",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "evidence_unavailable",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "withdraw",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "radar-contact",
+      "seed": 7,
+      "ticks": 240,
+      "actions": 4,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "raid",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "evidence_unavailable",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "radar-contact",
+      "seed": 19,
+      "ticks": 240,
+      "actions": 4,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "raid",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "evidence_unavailable",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "raid",
+      "seed": 7,
+      "ticks": 329,
+      "actions": 22,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "raid",
+          "success": true,
+          "actor_completed": false,
+          "actor_status": "active",
+          "actor_reason": null,
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "lost_force",
+          "surviving_units": 0,
+          "losses": 2,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "raid",
+      "seed": 19,
+      "ticks": 329,
+      "actions": 22,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "raid",
+          "success": true,
+          "actor_completed": false,
+          "actor_status": "active",
+          "actor_reason": null,
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "lost_force",
+          "surviving_units": 0,
+          "losses": 2,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "reinforcement",
+      "seed": 7,
+      "ticks": 240,
+      "actions": 7,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "hold",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 3,
+          "losses": 0,
+          "delivered": true,
+          "delivered_on_time": true
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "reinforcement",
+      "seed": 19,
+      "ticks": 240,
+      "actions": 7,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "hold",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 3,
+          "losses": 0,
+          "delivered": true,
+          "delivered_on_time": true
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "withdraw",
+      "seed": 7,
+      "ticks": 62,
+      "actions": 4,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "withdraw",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "active",
+          "actor_reason": null,
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    },
+    {
+      "scenario": "withdraw",
+      "seed": 19,
+      "ticks": 62,
+      "actions": 4,
+      "outcomes": [
+        {
+          "side": 0,
+          "mission": "withdraw",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "active",
+          "actor_reason": null,
+          "surviving_units": 2,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        }
+      ]
+    }
+  ],
+  "build": {
+    "ach": {
+      "content_fingerprint": "c5ab27ac7444c0d0",
+      "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+      "source_files": 51
+    },
+    "minibar": {
+      "content_fingerprint": "26807b9f522ecbdc",
+      "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+      "source_files": 61
+    },
+    "source_identity_stage": "cargo-build"
+  },
+  "current_worktree": {
+    "ach": {
+      "content_fingerprint": "c5ab27ac7444c0d0",
+      "dirty": true,
+      "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+      "head": "8e0df610aad403c521774f05e09f30c67be16441",
+      "source_files": 51
+    },
+    "identity_stage": "artifact-write",
+    "minibar": {
+      "content_fingerprint": "26807b9f522ecbdc",
+      "dirty": true,
+      "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+      "head": "8994234ef8ec954c729a3d4fb72664337949964b",
+      "source_files": 61
+    }
+  },
+  "executable": {
+    "content_fingerprint": "d0271c16a89bc5d6",
+    "fingerprint_algorithm": "fnv1a64",
+    "size_bytes": 3500544
+  },
+  "checks": {
+    "workspace_tests_passed": 116,
+    "explicit_rust_javascript_integration_passed": 1,
+    "javascript_model_tests_passed": 10,
+    "fmt": "pass",
+    "strict_clippy": "pass",
+    "all_release_cases_have_seven_artifacts": true,
+    "all_release_cases_have_six_controller_tiers": true,
+    "all_release_cases_have_zero_engine_rejections": true,
+    "all_release_cases_have_complete_hash_verified_replay": true,
+    "build_worktree_fingerprints_match": true,
+    "hold_withdraw_success": true,
+    "reinforcement_on_time": true,
+    "original_five_demo_artifacts_sha256_unchanged": true,
+    "git_diff_check": "pass",
+    "local_markdown_links_checked": 34
+  },
+  "browser": {
+    "browser": "149.0.7827.55",
+    "checks": [
+      "offline load, canvas selection, step, speed and play/pause controls",
+      "real hierarchy click, handoff ownership and backward scrub",
+      "filtered event timeline navigates to the recorded handoff tick",
+      "view changes clear selection; terminal referee outcome and actual actor failure reason",
+      "unknown radar identity/health retained; perspective switch cannot retain hidden selection",
+      "native combat damage and casualties are represented in replay",
+      "narrow viewport layout and readable hierarchy controls"
+    ],
+    "screenshots": [
+      "combat-desktop.png",
+      "mobile-hierarchy.png",
+      "mobile-map.png",
+      "radar-unknown-desktop.png",
+      "referee-outcome-desktop.png",
+      "reinforcement-handoff-desktop.png"
+    ],
+    "errors": []
+  },
+  "demo_originals": [
+    {
+      "sha256": "5674F72890EFF08A0ED714773AD6790E271939F0A63C14BCED534D4606CFF130",
+      "file": "manifest.json"
+    },
+    {
+      "sha256": "64EDCA51B2705EC27F24D60D3233002F19EE53D8EC57E0194A9A2F2862CCA409",
+      "file": "summary.json"
+    },
+    {
+      "sha256": "C51053755BF9E2D06114FE3354121910C74A4414DF413BD104FC66206C73F732",
+      "file": "decisions.jsonl"
+    },
+    {
+      "sha256": "62D08CE84BE9CC499C95A5CE0A06CD9374D3B951674F72F568194BEACAACDACD",
+      "file": "actions.jsonl"
+    },
+    {
+      "sha256": "FE472D7D371CBD1BE1E1AD0791ECC35020CDFD8A88101E783B7313F1888948A7",
+      "file": "referee.json"
+    }
+  ]
+}

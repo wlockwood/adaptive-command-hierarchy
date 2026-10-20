@@ -2,6 +2,9 @@ use crate::*;
 pub struct SquadController {
     pub executor: FormationExecutor,
     pub selection_interval: u64,
+    /// Decision rule for the formation mode; the runtime copies the bot's
+    /// configured policy here before every update.
+    pub selector: SelectorPolicy,
     next_selection: Tick,
     pub selection_ns: u128,
     pub execution_ns: u128,
@@ -13,6 +16,7 @@ impl Default for SquadController {
         Self {
             executor: FormationExecutor::default(),
             selection_interval: 15,
+            selector: SelectorPolicy::Heuristic,
             next_selection: Tick(0),
             selection_ns: 0,
             execution_ns: 0,
@@ -44,13 +48,18 @@ impl SquadController {
         };
         SquadOutput { formation, report }
     }
-    pub fn update(&mut self, a: &SquadAssignment, s: &ActorSnapshot) -> SquadOutput {
-        let selection_time = std::time::Instant::now();
+    /// The mission-aware default rule. It is also the scripted behavior the
+    /// fixed controls fall back to when their mode has nothing to act on.
+    fn scripted_mode(a: &SquadAssignment, s: &ActorSnapshot) -> FormationMode {
         let units: Vec<_> = a.units.iter().filter_map(|id| s.own(*id)).collect();
-        let mode = if a.kind == MissionKind::Withdraw
-            || s.tick >= a.expires
-            || s.current_contacts().next().is_none()
-        {
+        if a.kind == MissionKind::Withdraw || s.tick >= a.expires {
+            FormationMode::Hold
+        } else if a.kind == MissionKind::Raid {
+            // The mission anchor is a search/approach destination even before
+            // the sensors disclose a target. Range advantage must not turn
+            // an attack objective into indefinite perimeter loitering.
+            FormationMode::Charge
+        } else if a.kind == MissionKind::Defend || s.current_contacts().next().is_none() {
             FormationMode::Hold
         } else if a.kind == MissionKind::Delay {
             FormationMode::Kite
@@ -61,14 +70,35 @@ impl SquadController {
         {
             if units.iter().all(|u| u.range > enemy.range * 1.15) {
                 FormationMode::Kite
-            } else if a.kind == MissionKind::Raid {
-                FormationMode::Charge
             } else {
                 FormationMode::Hold
             }
         } else {
             FormationMode::Hold
-        };
+        }
+    }
+    /// The mode this squad asks for. Scripted lifecycle (withdrawal and
+    /// expired authority) always wins. A fixed control otherwise pins its mode
+    /// wherever it can act: Charge and Hold need no contact, while Orbit,
+    /// Encircle and Kite need a current one and otherwise leave the scripted
+    /// approach or no-target behavior in place, so the report never claims a
+    /// mode the squad is not attempting. Only current contacts count;
+    /// remembered and ghost contacts are not enemies the squad can act on.
+    fn requested_mode(&self, a: &SquadAssignment, s: &ActorSnapshot) -> FormationMode {
+        let scripted = Self::scripted_mode(a, s);
+        if a.kind == MissionKind::Withdraw || s.tick >= a.expires {
+            return scripted;
+        }
+        match self.selector.fixed_mode() {
+            None => scripted,
+            Some(mode @ (FormationMode::Charge | FormationMode::Hold)) => mode,
+            Some(mode) if s.current_contacts().next().is_some() => mode,
+            Some(_) => scripted,
+        }
+    }
+    pub fn update(&mut self, a: &SquadAssignment, s: &ActorSnapshot) -> SquadOutput {
+        let selection_time = std::time::Instant::now();
+        let mode = self.requested_mode(a, s);
         let new_assignment = self.executor.state.as_ref().is_none_or(|state| {
             state.assignment.key != a.key
                 || state.assignment.kind != a.kind

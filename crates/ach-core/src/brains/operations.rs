@@ -13,7 +13,15 @@ impl OperationsController {
             let mut o = MissionOrder::new(MissionId(1), 1, c.mission, s.tick, c.expires, c.region);
             o.intent = c.doctrine;
             o.deadline = c.deadline;
-            if c.mission == MissionKind::Raid {
+            o.target = c.target;
+            if c.mission == MissionKind::Defend {
+                o.success = SuccessCondition::ProtectUntil {
+                    target: c.target?,
+                    tick: c.deadline,
+                };
+            } else if c.mission == MissionKind::Raid && c.target.is_some() {
+                o.success = SuccessCondition::Destroy { target: c.target? };
+            } else if c.mission == MissionKind::Raid {
                 o.success = SuccessCondition::Attrition {
                     region: c.region,
                     min_enemy_losses: 1,
@@ -39,9 +47,9 @@ impl OperationsController {
             return Some(o);
         }
         let old = active?;
-        if !matches!(old.kind, MissionKind::Hold | MissionKind::Defend)
-            || report?.status != MissionStatus::AtRisk
-        {
+        // Troop preservation does not authorize abandoning a protected asset.
+        // Keep the defense mission active and report risk to the parent.
+        if old.kind != MissionKind::Hold || report?.status != MissionStatus::AtRisk {
             return None;
         }
         let mut o = old.clone();

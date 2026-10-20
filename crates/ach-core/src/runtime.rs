@@ -22,11 +22,46 @@ impl Default for Cadences {
         }
     }
 }
+/// Which formation decision rule a squad applies. `Heuristic` is the
+/// mission-aware default; the five fixed controls pin one named mode wherever
+/// that mode is applicable, so they can be compared under identical
+/// execution. No policy here is learned.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SelectorPolicy {
+    #[default]
+    Heuristic,
+    Charge,
+    Hold,
+    Orbit,
+    Encircle,
+    Kite,
+}
+impl SelectorPolicy {
+    /// Used to omit the default from serialized configs, so a legacy config
+    /// round-trips unchanged and existing fingerprints stay valid.
+    pub fn is_heuristic(&self) -> bool {
+        *self == Self::Heuristic
+    }
+    /// The formation a fixed control pins, or `None` for the heuristic.
+    pub fn fixed_mode(self) -> Option<FormationMode> {
+        match self {
+            Self::Heuristic => None,
+            Self::Charge => Some(FormationMode::Charge),
+            Self::Hold => Some(FormationMode::Hold),
+            Self::Orbit => Some(FormationMode::Orbit),
+            Self::Encircle => Some(FormationMode::Encircle),
+            Self::Kite => Some(FormationMode::Kite),
+        }
+    }
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct BotConfig {
     pub doctrine: Doctrine,
     pub mission: MissionKind,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target: Option<UnitId>,
     pub region: Region,
     pub rally: Point2,
     pub deadline: Tick,
@@ -36,12 +71,15 @@ pub struct BotConfig {
     pub request_reinforcement: bool,
     pub product: String,
     pub cadences: Cadences,
+    #[serde(skip_serializing_if = "SelectorPolicy::is_heuristic")]
+    pub selector: SelectorPolicy,
 }
 impl Default for BotConfig {
     fn default() -> Self {
         Self {
             doctrine: Doctrine::Preserve,
             mission: MissionKind::Hold,
+            target: None,
             region: Region {
                 center: Point2::new(250.0, 200.0),
                 radius: 230.0,
@@ -54,6 +92,7 @@ impl Default for BotConfig {
             request_reinforcement: false,
             product: "fixture-ranger".into(),
             cadences: Cadences::default(),
+            selector: SelectorPolicy::Heuristic,
         }
     }
 }
@@ -106,6 +145,7 @@ impl HierarchyBot {
             || !config.region.contains(config.rally)
             || !config.budget.valid()
             || (config.mission == MissionKind::Delay && config.doctrine != Doctrine::Sacrifice)
+            || (config.mission == MissionKind::Defend && config.target.is_none())
         {
             return Err(CoreError::InvalidInput);
         }
@@ -351,7 +391,9 @@ impl HierarchyBot {
         }
         // Evaluate deadlines before expiry, including ticks off the ordinary
         // platoon cadence. A missed goal is a failed mission with a reason.
-        if self.book.active().is_some_and(|o| s.tick >= o.deadline) {
+        if self.book.active().is_some_and(|o| {
+            s.tick >= o.deadline || matches!(o.success, SuccessCondition::ProtectUntil { .. })
+        }) {
             self.evaluate_report(s, &mut reports, &mut events);
         }
         if self.book.expire(s.tick) {
@@ -506,6 +548,7 @@ impl HierarchyBot {
                     }
                     let controller = self.squads.entry(id).or_default();
                     controller.selection_interval = self.config.cadences.squad;
+                    controller.selector = self.config.selector;
                     let output = if terminal {
                         controller.fallback(&a, s)
                     } else {

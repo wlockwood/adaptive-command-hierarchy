@@ -7,7 +7,7 @@ use std::{
     process::Command,
 };
 type Error = Box<dyn std::error::Error>;
-fn fingerprint(bytes: &[u8]) -> String {
+pub(crate) fn fingerprint(bytes: &[u8]) -> String {
     let mut h = 0xcbf29ce484222325u64;
     for &b in bytes {
         h ^= b as u64;
@@ -31,10 +31,13 @@ fn sources(root: &Path, path: &Path, files: &mut BTreeMap<String, Vec<u8>>) -> R
             }
             sources(root, &p, files)?;
         }
-    } else if path.extension().is_some_and(|e| e == "rs")
-        || path
-            .file_name()
-            .is_some_and(|n| n == "Cargo.toml" || n == "Cargo.lock")
+    } else if path.extension().is_some_and(|e| {
+        ["rs", "html", "js", "css"]
+            .iter()
+            .any(|extension| e == *extension)
+    }) || path
+        .file_name()
+        .is_some_and(|n| n == "Cargo.toml" || n == "Cargo.lock")
     {
         files.insert(
             path.strip_prefix(root)?
@@ -59,7 +62,7 @@ fn git(root: &Path, args: &[&str]) -> Option<String> {
         .success()
         .then(|| String::from_utf8_lossy(&result.stdout).trim().to_string())
 }
-fn identity(root: &Path) -> Result<serde_json::Value, Error> {
+pub(crate) fn identity(root: &Path) -> Result<serde_json::Value, Error> {
     let mut files = BTreeMap::new();
     for child in ["src", "crates", "Cargo.toml", "Cargo.lock"] {
         sources(root, &root.join(child), &mut files)?;
@@ -76,7 +79,7 @@ fn identity(root: &Path) -> Result<serde_json::Value, Error> {
         serde_json::json!({"head":git(root,&["rev-parse","HEAD"]),"dirty":status.as_ref().map(|s|!s.is_empty()),"source_files":files.len(),"content_fingerprint":fingerprint(&bytes),"fingerprint_algorithm":"fnv1a64-path-and-content-v1"}),
     )
 }
-fn build_identity() -> serde_json::Value {
+pub(crate) fn build_identity() -> serde_json::Value {
     let source = |fingerprint: &str, count: &str| {
         serde_json::json!({
             "content_fingerprint": fingerprint,
@@ -90,7 +93,7 @@ fn build_identity() -> serde_json::Value {
         "minibar": source(env!("ACH_BUILD_MINIBAR_FINGERPRINT"), env!("ACH_BUILD_MINIBAR_FILES"))
     })
 }
-fn executable_identity() -> Result<serde_json::Value, Error> {
+pub(crate) fn executable_identity() -> Result<serde_json::Value, Error> {
     let bytes = fs::read(std::env::current_exe()?)?;
     Ok(serde_json::json!({
         "content_fingerprint": fingerprint(&bytes),
@@ -106,6 +109,10 @@ fn json(path: &Path, value: &impl serde::Serialize) -> Result<(), Error> {
     Ok(())
 }
 pub fn write_artifacts(output: &Path, c: &EpisodeConfig, r: &EpisodeResult) -> Result<(), Error> {
+    // Reconstruct and verify before creating any output artifact.
+    let capture = ach_minibar::replay::capture_replay(c, &r.actions, &r.state_hashes)?;
+    let replay = crate::inspector::payload(c, capture, &r.decisions, &r.summary)?;
+    let html = crate::inspector::html(&replay)?;
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()?;
@@ -139,6 +146,8 @@ pub fn write_artifacts(output: &Path, c: &EpisodeConfig, r: &EpisodeResult) -> R
         &serde_json::json!({"view":"referee_truth","state_hashes":r.state_hashes,"outcomes":r.summary.outcomes,"jobs":r.jobs}),
     )?;
     json(&output.join("summary.json"), &r.summary)?;
+    json(&output.join("replay.json"), &replay)?;
+    fs::write(output.join("replay.html"), html)?;
     Ok(())
 }
 
@@ -167,6 +176,21 @@ mod tests {
         .unwrap();
         let after = identity(&root).unwrap();
         assert_ne!(before["content_fingerprint"], after["content_fingerprint"]);
+        fs::create_dir_all(root.join("crates/runner/viewer")).unwrap();
+        let mut previous = after;
+        for asset in ["index.html", "model.js", "style.css"] {
+            let path = root.join("crates/runner/viewer").join(asset);
+            fs::write(&path, "first version").unwrap();
+            let added = identity(&root).unwrap();
+            assert_ne!(
+                previous["content_fingerprint"],
+                added["content_fingerprint"]
+            );
+            fs::write(&path, "changed version").unwrap();
+            let edited = identity(&root).unwrap();
+            assert_ne!(added["content_fingerprint"], edited["content_fingerprint"]);
+            previous = edited;
+        }
         assert_eq!(compiled, build_identity());
         assert_eq!(compiled["source_identity_stage"], "cargo-build");
         assert_eq!(
@@ -175,6 +199,12 @@ mod tests {
         );
         // Only this test-created temporary directory is removed.
         fs::remove_file(root.join("src/main.rs")).unwrap();
+        for asset in ["index.html", "model.js", "style.css"] {
+            fs::remove_file(root.join("crates/runner/viewer").join(asset)).unwrap();
+        }
+        fs::remove_dir(root.join("crates/runner/viewer")).unwrap();
+        fs::remove_dir(root.join("crates/runner")).unwrap();
+        fs::remove_dir(root.join("crates")).unwrap();
         fs::remove_dir(root.join("src")).unwrap();
         fs::remove_dir(root).unwrap();
     }

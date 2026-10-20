@@ -10,7 +10,7 @@
 
 **Spec:** [ACH-First-Milestone.md](ACH-First-Milestone.md), approved by the user on 2026-10-19. Read it before this plan, including the revision/expiry, formation invalidation and safety fallback rules.
 
-**Status:** approved by the user on 2026-10-19; implementation in progress. Codex implements inline, with Claude handling an explicitly assigned production task and independent reviewers checking the result. See the agent board and results document for actual evidence.
+**Status:** first milestone complete and committed as `8e0df61`; the original detailed unchecked bullets below are historical instructions, not an active queue. See [results and declared limits](ACH-First-Milestone-Results.md) for delivered scope and verification. Subsequent inspector, contested objectives and initial S1 formation comparisons are complete. The [current checkpoint](ACH-Plan-Checkpoint.md) records the active plan position: S1 headroom qualification next, with the native parallel training path deferred in [TODO](../TODO.md).
 
 ## Global Constraints
 

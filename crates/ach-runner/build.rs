@@ -17,10 +17,13 @@ fn sources(root: &Path, path: &Path, files: &mut BTreeMap<String, Vec<u8>>) {
                 sources(root, &path, files);
             }
         }
-    } else if path.extension().is_some_and(|e| e == "rs")
-        || path
-            .file_name()
-            .is_some_and(|n| n == "Cargo.toml" || n == "Cargo.lock")
+    } else if path.extension().is_some_and(|e| {
+        ["rs", "html", "js", "css"]
+            .iter()
+            .any(|extension| e == *extension)
+    }) || path
+        .file_name()
+        .is_some_and(|n| n == "Cargo.toml" || n == "Cargo.lock")
     {
         files.insert(
             path.strip_prefix(root)

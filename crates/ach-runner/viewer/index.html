@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>ACH · Replay inspector</title>
+  <style>/*__ACH_STYLE__*/</style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand-mark" aria-hidden="true">A<span>↳</span></div>
+    <div class="brand"><strong>ACH</strong><span>Adaptive command hierarchy</span></div>
+    <div class="header-rule"></div>
+    <span class="workspace-label">REPLAY INSPECTOR</span>
+    <span class="offline-badge"><span></span> OFFLINE RECORDING</span>
+  </header>
+  <main>
+    <section class="episode-header" aria-labelledby="episode-name">
+      <div><p class="eyebrow">EPISODE / NATIVE ENGINE RECONSTRUCTION</p><h1 id="episode-name">Loading recording…</h1><p id="episode-meta" class="muted"></p></div>
+      <div class="verification"><span class="verified-icon" aria-hidden="true">✓</span><div><strong>Hash verified</strong><span id="verified-meta"></span></div></div>
+    </section>
+    <section class="perspective-bar" aria-label="Evidence perspective">
+      <div class="perspective-controls"><label for="view-mode">Perspective</label><select id="view-mode"><option value="side0">Side 0 · legal actor view</option><option value="side1">Side 1 · legal actor view</option><option value="referee">Referee · authoritative world</option></select><span id="brain-control" hidden><label for="brain-side">Inspect brain</label><select id="brain-side"><option value="0">Side 0</option><option value="1">Side 1</option></select></span></div>
+      <p id="evidence-note">Owned units and legally disclosed contacts only.</p>
+    </section>
+    <div class="workspace">
+      <section class="map-panel panel" aria-labelledby="map-heading">
+        <div class="panel-heading"><div><span class="section-number">01</span><h2 id="map-heading">Tactical map</h2></div><span id="map-time" class="mono"></span></div>
+        <div class="map-options" aria-label="Map layers">
+          <label><input id="show-missions" type="checkbox" checked> Missions &amp; rally</label><label><input id="show-health" type="checkbox" checked> Health</label><label><input id="show-headings" type="checkbox" checked> Directions</label><label><input id="show-errors" type="checkbox" checked> Contact uncertainty</label><label><input id="show-range" type="checkbox"> Selected range</label>
+        </div>
+        <div class="canvas-wrap"><canvas id="map" tabindex="0" aria-label="Replay tactical map. Select units with the hierarchy buttons for keyboard access."></canvas><div class="map-overlay"><span id="map-perspective">SIDE 0 · ACTOR KNOWLEDGE</span><span>+X → &nbsp; +Z ↓</span></div><p id="map-empty" hidden>No disclosed units or contacts at this tick.</p></div>
+        <div class="map-legend"><span><i class="dot blue"></i> Side 0</span><span><i class="dot orange"></i> Side 1</span><span>Outlined: contact</span><span><i class="diamond"></i> Radar / sonar</span><span><i class="ghost"></i> Ghost / memory</span><span class="direction-key">↗ Body <b>↗</b> Weapon</span></div>
+        <div class="playback">
+          <div class="transport"><button id="step-back" type="button" aria-label="Previous sampled frame" title="Previous sampled frame (←)">|‹</button><button id="play" type="button" class="primary" aria-label="Play replay">▶ Play</button><button id="step-forward" type="button" aria-label="Next sampled frame" title="Next sampled frame (→)">›|</button><label class="speed-label" for="speed">Speed</label><select id="speed"><option value="0.25">0.25×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select><span id="clock" class="mono"></span></div>
+          <label for="scrubber" class="sr-only">Replay tick</label><input id="scrubber" type="range" min="0" max="1" value="0" step="1"><div class="scrub-labels"><span>START <span class="mono">0</span></span><span id="sample-note"></span><span id="end-label"></span></div>
+          <div class="tick-jump"><label for="tick-input">Go to tick</label><input id="tick-input" type="number" min="0" value="0"><button id="jump" type="button">Go</button><span id="sample-state"></span></div>
+        </div>
+      </section>
+      <aside class="inspector panel" aria-labelledby="hierarchy-heading">
+        <div class="panel-heading"><div><span class="section-number">02</span><h2 id="hierarchy-heading">Decision hierarchy</h2></div><span id="brain-label" class="side-pill">SIDE 0</span></div>
+        <div class="inspector-scroll"><div id="actor-metrics" class="actor-metrics"></div><div id="hierarchy"></div><section class="detail-section" aria-labelledby="mission-heading"><h3 id="mission-heading">Mission &amp; execution</h3><div id="mission-detail"></div></section><section class="detail-section selection-section" aria-labelledby="selection-heading"><div class="selection-title"><h3 id="selection-heading">Selection</h3><button id="clear-selection" type="button" class="text-button" hidden>Clear</button></div><div id="selection-detail"><p class="empty-copy">Select a map marker or hierarchy unit to inspect its ownership and latest command.</p></div></section></div>
+      </aside>
+      <section class="events-panel panel" aria-labelledby="events-heading">
+        <div class="panel-heading"><div><span class="section-number">03</span><h2 id="events-heading">Decision timeline</h2><span id="event-count" class="count-badge">0</span></div><span class="muted">Recorded evidence through the current tick</span></div>
+        <div class="event-filters"><label for="event-tier" class="sr-only">Filter by tier</label><select id="event-tier"><option value="all">All tiers</option><option value="strategy">Strategy</option><option value="operations">Operations</option><option value="quartermaster">Quartermaster</option><option value="platoon">Platoon</option><option value="squad">Squad</option><option value="unit">Unit</option></select><label for="event-search" class="sr-only">Search events</label><input id="event-search" type="search" placeholder="Filter event, reason, or unit ID…"><label class="show-routine"><input id="show-routine" type="checkbox"> Routine execution</label></div>
+        <div id="event-list" class="event-list"></div><button id="more-events" type="button" class="more-events" hidden>Show 100 more events</button><p class="event-footnote">Click an event to inspect its exact tick. Between recorded decisions, the last recorded state continues.</p>
+      </section>
+      <section id="outcome-panel" class="outcome-panel panel" hidden aria-labelledby="outcome-heading"><h2 id="outcome-heading">Referee outcomes · episode end</h2><div id="outcome-detail"></div></section>
+    </div>
+    <footer><strong>ACH</strong> Evidence inspector <span>Developer export contains referee data. Perspective filters are presentation controls, not an access boundary. No controller is rerun; no shots or target locks are inferred.</span></footer>
+    <div id="error" class="error" role="alert" hidden></div><span id="announcement" class="sr-only" aria-live="polite"></span>
+  </main>
+  <script id="ach-data" type="application/json">__ACH_DATA__</script>
+  <script>/*__ACH_MODEL__*/</script>
+  <script>/*__ACH_APP__*/</script>
+</body>
+</html>

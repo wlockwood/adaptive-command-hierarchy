@@ -219,6 +219,10 @@ pub enum HardConstraint {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SuccessCondition {
+    ProtectUntil {
+        target: UnitId,
+        tick: Tick,
+    },
     OccupyUntil {
         region: Region,
         tick: Tick,
@@ -328,6 +332,11 @@ impl MissionOrder {
         {
             return Err(CoreError::AuthorityViolation);
         }
+        if self.kind == MissionKind::Defend
+            && !matches!(self.success, SuccessCondition::ProtectUntil { .. })
+        {
+            return Err(CoreError::InvalidTarget);
+        }
         for constraint in &self.constraints {
             match constraint {
                 HardConstraint::StayWithin { region } if !region.valid() => {
@@ -339,6 +348,16 @@ impl MissionOrder {
             }
         }
         let goal_region = match self.success {
+            SuccessCondition::ProtectUntil { target, tick } => {
+                if self.kind != MissionKind::Defend
+                    || self.target != Some(target)
+                    || tick < self.issued
+                    || tick != self.deadline
+                {
+                    return Err(CoreError::InvalidTarget);
+                }
+                None
+            }
             SuccessCondition::OccupyUntil { region, tick } => {
                 if tick < self.issued || tick > self.deadline {
                     return Err(CoreError::InvalidInput);
@@ -398,6 +417,8 @@ pub enum TerminalReason {
     DeadlineExceeded,
     EvidenceUnavailable,
     LostForce,
+    TargetLost,
+    ProtectionAbandoned,
     Superseded,
     Expired,
 }
