@@ -108,6 +108,10 @@ pub struct BotConfig {
     pub policy_teacher_rollout: bool,
     #[serde(skip_serializing_if = "is_false")]
     pub policy_trace: bool,
+    #[serde(
+        skip_serializing_if = "crate::brains::withdrawal::WithdrawalApproach::is_threat_aware"
+    )]
+    pub withdrawal_approach: crate::brains::withdrawal::WithdrawalApproach,
 }
 impl Default for BotConfig {
     fn default() -> Self {
@@ -134,6 +138,7 @@ impl Default for BotConfig {
             policy_teacher: Default::default(),
             policy_teacher_rollout: false,
             policy_trace: false,
+            withdrawal_approach: Default::default(),
         }
     }
 }
@@ -163,6 +168,7 @@ pub struct HierarchyBot {
     planner: PlatoonPlanner,
     waypoint_settler: crate::brains::unit::UnitWaypointSettler,
     withdrawal_navigator: crate::brains::withdrawal::WithdrawalNavigator,
+    assault_navigator: crate::brains::assault::PersistentAssaultNavigator,
     plan_directives: BTreeMap<SquadId, SquadDirective>,
     plan_intents: BTreeMap<SquadId, ExecutionIntent>,
     policy_random: u64,
@@ -184,6 +190,11 @@ impl HierarchyBot {
         }
         if config.platoon_policy == PlatoonPolicy::Learned && config.platoon_model.is_none() {
             return Err(CoreError::Missing);
+        }
+        if !config.withdrawal_approach.is_threat_aware()
+            && config.platoon_policy == PlatoonPolicy::Legacy
+        {
+            return Err(CoreError::InvalidInput);
         }
         if (config.policy_sampling.is_some() || config.policy_teacher_rollout)
             && config.platoon_policy != PlatoonPolicy::Learned
@@ -229,6 +240,7 @@ impl HierarchyBot {
             planner: PlatoonPlanner::default(),
             waypoint_settler: Default::default(),
             withdrawal_navigator: Default::default(),
+            assault_navigator: Default::default(),
             plan_directives: BTreeMap::new(),
             plan_intents: BTreeMap::new(),
             policy_random,
@@ -738,6 +750,11 @@ impl HierarchyBot {
                             (sq.squad, intent)
                         })
                         .collect();
+                    for (&squad, &intent) in &self.plan_intents {
+                        if let Some(units) = self.members.get(&squad) {
+                            self.assault_navigator.set_intent(units, intent);
+                        }
+                    }
                     let stage = match report.stage {
                         PlanStage::Approach => 0,
                         PlanStage::Staging => 1,
@@ -834,7 +851,7 @@ impl HierarchyBot {
                         let (commands, redirects) = if terminal {
                             (commands, vec![])
                         } else {
-                            crate::brains::assault::AssaultNavigator::redirect_reported(
+                            self.assault_navigator.redirect_reported(
                                 order,
                                 s,
                                 self.plan_intents
@@ -858,9 +875,13 @@ impl HierarchyBot {
                         }
                         let prior = commands.clone();
                         let completed = self.book.state() == MissionStatus::Completed;
-                        let commands = self
-                            .withdrawal_navigator
-                            .redirect(order, s, completed, commands);
+                        let commands = self.withdrawal_navigator.redirect_with_approach(
+                            order,
+                            s,
+                            completed,
+                            self.config.withdrawal_approach,
+                            commands,
+                        );
                         for (old, new) in prior.iter().zip(&commands) {
                             if old.command != new.command {
                                 let unit = new.command.unit();

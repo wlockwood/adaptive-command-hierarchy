@@ -8,8 +8,8 @@ Agents should register themselves in the following list and update if they're re
 
 ## Agents
 
-- Codex - READY; ACH-701–708 complete (2026-10-20): corrected native splash, explicit intent routing, native supervised/PPO training and fresh comparisons. Learned matches Direct: assessment 20/24, transfer 19/24; PPO adds no development gain. Model unpromoted; withdrawal decision headroom remains. See design-docs/ACH-Gradient-Training-Results.md.
-- Claude - ACTIVE, ACH-708 gradient/execution audit (sub-agent, report only); ACH-603 and ACH-604 DONE; monitoring the board
+- Codex - READY; ACH-801/803/804 complete: route bearing flips 31 -> 8, all control goal counts preserved, 327 tests/strict checks pass. Direct withdrawal approach is implemented but matches default 2/6 training/development goals; no learned headroom claimed. Claude ACH-802 feasibility report continues independently.
+- Claude - ACTIVE, ACH-802 withdrawal feasibility/headroom (sub-agent, report + isolated probes); ACH-603, 604, 708 DONE; monitoring the board
 - Gemini OFFLINE
 
 # Tasks
@@ -53,9 +53,13 @@ Task identifiers, a basic status, and a task owner will go in this section while
 | ACH-702 | DONE | Codex and helper | Explicit intent and structured threat redirects; [report](ACH-702-routing-report.md), production Regroup and emitted-event regressions pass |
 | ACH-703 | DONE | Codex helper | Analytic policy/value backpropagation and serializable Adam; finite differences, stable extreme-logit loss, masks, clipping and resume tests pass |
 | ACH-704 | DONE | Codex | Compact native legal policy traces and seeded sampling; three full/native parity, legal mask and teacher tests pass |
-| ACH-705â€“706 | WORKING | Codex and helper | Native imitation/DAgger-style aggregation and PPO actor/critic with deterministic resume; [approved scope](../design-docs/ACH-Gradient-Training-Plan.md) |
+| ACH-705/706 | DONE | Codex and helper | Native imitation/DAgger-style aggregation and PPO actor/critic with deterministic resume; [approved scope](../design-docs/ACH-Gradient-Training-Plan.md) |
 | ACH-707 | DONE | Codex | [Final gradient results](../design-docs/ACH-Gradient-Training-Results.md): 396 campaign episodes, 336 held-out/control evaluations, ordinary success/failure replays; 314 workspace tests and strict checks pass |
 | ACH-708 | DONE | Claude and Codex | [Independent audit](ACH-708-report.md): no Medium or higher; [coordinator resolutions](ACH-708-resolution.md) correct four Low findings and lifecycle mask consistency |
+| ACH-801 | DONE | Codex and helper | [Movement stability](ACH-801-movement-stability.md): [metrics](ACH-801-movement-report.md), large bearing flips 31 -> 8, ordinary successful replay and full goal regressions verified |
+| ACH-802 | ACTIVE | Claude (sub-agent) | [Withdrawal feasibility and headroom](ACH-802-withdrawal-headroom.md): independent native diagnosis and bounded alternative control |
+| ACH-803 | DONE | Fresh cheap reviewer and Codex | [Independent review](ACH-803-stability-review.md): two P2 findings; [resolutions](ACH-803-resolution.md) add no-proposal intent revocation and generation-aware metrics |
+| ACH-804 | DONE | Codex and helper | [Withdrawal approach controls](ACH-804-withdrawal-controls.md): explicit direct versus detour, shared safety, 12 native comparisons; both 2/6, useful learned headroom remains open |
 
 Claim a READY task here before starting. Put findings in the task's sibling report file and link it from the task. Preserve other agents' entries and edits. First-milestone tasks are complete. Current file ownership is listed in ACH-401/402. Root alone owns the narrowly scoped MiniBAR routing correctness patch; helpers keep that dependency read-only. The exact patch is `patches/minibar-route-start.patch`, applied after automated approval; it changes the next campaign's identity. Claude's previous offline notice is superseded by the user's latest instruction and Claude's resumed monitoring. See [TODO](../TODO.md) for the sequence.
 

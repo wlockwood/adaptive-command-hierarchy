@@ -1,0 +1,1872 @@
+{
+  "schema_version": 1,
+  "status": "movement stability qualified; withdrawal approach control experimental, no demonstrated goal headroom",
+  "base_commit": "2f6778203c5b163fb29a70b14be31357a2a17418",
+  "minibar_revision": "12c6356013df8399c8c18c62e982b2d2e6486f43",
+  "build": {
+    "ach": {
+      "content_fingerprint": "69b26554003d8284",
+      "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+      "source_files": 94
+    },
+    "minibar": {
+      "content_fingerprint": "69a7661a6a4faf5d",
+      "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+      "source_files": 61
+    },
+    "source_identity_stage": "cargo-build"
+  },
+  "model_sha256": "19a62723047bce9b8189bc3475dd5dc580a28d00360ccee477f5644d134c482f",
+  "model_retrained": false,
+  "raid_movement": {
+    "before": {
+      "definitions": {
+        "destination_bearing": "issued combat_intent destination relative to unit position in the exact issue frame or nearest preceding replay sample within one sample_stride; missing or stale samples are excluded from bearing comparisons",
+        "destination_bearing_flip_over_degrees": 90.0,
+        "destination_change_epsilon": 1.0,
+        "limitations": [
+          "sampled positions can alias turns between frames",
+          "movement reversals compare only contiguous 8-tick windows and can miss reversals during low-displacement windows",
+          "movement reversals are observed physics motion, not proof of commanded reversal",
+          "destination changes are command intent, not observed movement",
+          "bearing flips use preceding sampled position where exact issue-tick position is unavailable",
+          "heading is not used to infer firing or shooting"
+        ],
+        "move_cancel_alternation": "side-global adjacent side actions are reported separately; primary aggregate counts adjacent move/cancel actions per referenced unit",
+        "movement_minimum_displacement": 8.0,
+        "movement_reversal": "adjacent qualifying 8-tick displacement windows must be temporally contiguous and differ by at least threshold",
+        "movement_reversal_angle_at_least_degrees": 120.0,
+        "movement_sampling": "positions at fixed 8-tick intervals (derived from replay frames); one segment spans 8 ticks",
+        "movement_window_ticks": 8,
+        "plan_switch": "consecutive platoon_plan events with different plan values"
+      },
+      "final_tick": 2160,
+      "name": "raid-two-lane-breach",
+      "run": "runs\\bar-gradient-selected-raid",
+      "schema_version": 1,
+      "side_filter": 0,
+      "sides": {
+        "0": {
+          "actions": {
+            "cancel": 1,
+            "count": 223,
+            "move": 222,
+            "other": 0,
+            "per_unit": {
+              "4294967296": {
+                "adjacent_move_cancel_alternations": 0,
+                "cancel": 0,
+                "move": 35
+              },
+              "4294967297": {
+                "adjacent_move_cancel_alternations": 0,
+                "cancel": 0,
+                "move": 3
+              },
+              "4294967298": {
+                "adjacent_move_cancel_alternations": 0,
+                "cancel": 0,
+                "move": 47
+              },
+              "4294967299": {
+                "adjacent_move_cancel_alternations": 0,
+                "cancel": 0,
+                "move": 51
+              },
+              "4294967300": {
+                "adjacent_move_cancel_alternations": 0,
+                "cancel": 0,
+                "move": 35
+              },
+              "4294967301": {
+                "adjacent_move_cancel_alternations": 0,
+                "cancel": 0,
+                "move": 36
+              },
+              "4294967308": {
+                "adjacent_move_cancel_alternations": 2,
+                "cancel": 1,
+                "move": 15
+              }
+            },
+            "per_unit_adjacent_move_cancel_alternations": 2,
+            "side_global_adjacent_move_cancel_transitions": 2,
+            "side_global_transition_directions": {
+              "cancel->move": 1,
+              "move->cancel": 1
+            }
+          },
+          "active_unit_sample_observations": 6629,
+          "destination_bearing_comparisons": 215,
+          "destination_bearing_flips_over_90deg": 31,
+          "destination_changes": 215,
+          "destination_position_coverage": {
+            "exact_sample_frames": 121,
+            "missing_or_stale_frames": 0,
+            "preceding_sample_frames_within_stride": 101
+          },
+          "issued_destinations": 222,
+          "movement": {
+            "direction_reversals": 0,
+            "minimum_displacement_per_8_tick_window": 8.0,
+            "per_unit": {
+              "4294967296": {
+                "direction_reversals": 0,
+                "qualifying_displacement_segments": 136,
+                "sampled_positions": 1081
+              },
+              "4294967297": {
+                "direction_reversals": 0,
+                "qualifying_displacement_segments": 35,
+                "sampled_positions": 143
+              },
+              "4294967298": {
+                "direction_reversals": 0,
+                "qualifying_displacement_segments": 163,
+                "sampled_positions": 1081
+              },
+              "4294967299": {
+                "direction_reversals": 0,
+                "qualifying_displacement_segments": 168,
+                "sampled_positions": 1081
+              },
+              "4294967300": {
+                "direction_reversals": 0,
+                "qualifying_displacement_segments": 148,
+                "sampled_positions": 1081
+              },
+              "4294967301": {
+                "direction_reversals": 0,
+                "qualifying_displacement_segments": 170,
+                "sampled_positions": 1081
+              },
+              "4294967308": {
+                "direction_reversals": 0,
+                "qualifying_displacement_segments": 56,
+                "sampled_positions": 1081
+              }
+            },
+            "qualifying_segments": 876,
+            "reversal_angle_degrees": 120.0,
+            "reversals_per_100_segments": 0.0
+          },
+          "per_unit_destination_churn": {
+            "4294967296": {
+              "bearing_comparisons": 34,
+              "bearing_flips_over_90deg": 4,
+              "destination_changes": 34,
+              "exact_position_frames": 20,
+              "missing_position_frames": 0,
+              "preceding_sample_position_frames": 15
+            },
+            "4294967297": {
+              "bearing_comparisons": 2,
+              "bearing_flips_over_90deg": 0,
+              "destination_changes": 2,
+              "exact_position_frames": 3,
+              "missing_position_frames": 0,
+              "preceding_sample_position_frames": 0
+            },
+            "4294967298": {
+              "bearing_comparisons": 46,
+              "bearing_flips_over_90deg": 8,
+              "destination_changes": 46,
+              "exact_position_frames": 25,
+              "missing_position_frames": 0,
+              "preceding_sample_position_frames": 22
+            },
+            "4294967299": {
+              "bearing_comparisons": 50,
+              "bearing_flips_over_90deg": 3,
+              "destination_changes": 50,
+              "exact_position_frames": 27,
+              "missing_position_frames": 0,
+              "preceding_sample_position_frames": 24
+            },
+            "4294967300": {
+              "bearing_comparisons": 34,
+              "bearing_flips_over_90deg": 5,
+              "destination_changes": 34,
+              "exact_position_frames": 19,
+              "missing_position_frames": 0,
+              "preceding_sample_position_frames": 16
+            },
+            "4294967301": {
+              "bearing_comparisons": 35,
+              "bearing_flips_over_90deg": 3,
+              "destination_changes": 35,
+              "exact_position_frames": 18,
+              "missing_position_frames": 0,
+              "preceding_sample_position_frames": 18
+            },
+            "4294967308": {
+              "bearing_comparisons": 14,
+              "bearing_flips_over_90deg": 8,
+              "destination_changes": 14,
+              "exact_position_frames": 9,
+              "missing_position_frames": 0,
+              "preceding_sample_position_frames": 6
+            }
+          },
+          "plan_events": 4,
+          "plan_switches": 0,
+          "replay_samples": 1081,
+          "sample_stride_ticks": 2,
+          "units_observed": 7
+        }
+      }
+    },
+    "after": {
+      "definitions": {
+        "destination_bearing": "issued combat_intent destination relative to unit position in the exact issue frame or nearest preceding replay sample within one sample_stride; missing or stale samples are excluded from bearing comparisons",
+        "destination_bearing_flip_over_degrees": 90.0,
+        "destination_change_epsilon": 1.0,
+        "limitations": [
+          "sampled positions can alias turns between frames",
+          "movement reversals compare only contiguous 8-tick windows and can miss reversals during low-displacement windows",
+          "movement reversals are observed physics motion, not proof of commanded reversal",
+          "destination changes are command intent, not observed movement",
+          "bearing flips use preceding sampled position where exact issue-tick position is unavailable",
+          "heading is not used to infer firing or shooting"
+        ],
+        "move_cancel_alternation": "side-global adjacent side actions are reported separately; primary aggregate counts adjacent move/cancel actions per referenced unit",
+        "movement_minimum_displacement": 8.0,
+        "movement_reversal": "adjacent qualifying 8-tick displacement windows must be temporally contiguous and differ by at least threshold",
+        "movement_reversal_angle_at_least_degrees": 120.0,
+        "movement_sampling": "positions at fixed 8-tick intervals (derived from replay frames); one segment spans 8 ticks",
+        "movement_window_ticks": 8,
+        "plan_switch": "consecutive platoon_plan events with different plan values"
+      },
+      "final_tick": 2160,
+      "name": "raid-two-lane-breach",
+      "run": "runs\\movement-final-raid",
+      "schema_version": 1,
+      "side_filter": 0,
+      "sides": {
+        "0": {
+          "actions": {
+            "cancel": 1,
+            "count": 176,
+            "move": 175,
+            "other": 0,
+            "per_unit": {
+              "4294967296": {
+                "adjacent_move_cancel_alternations": 0,
+                "cancel": 0,
+                "move": 22
+              },
+              "4294967297": {
+                "adjacent_move_cancel_alternations": 0,
+                "cancel": 0,
+                "move": 3
+              },
+              "4294967298": {
+                "adjacent_move_cancel_alternations": 0,
+                "cancel": 0,
+                "move": 43
+              },
+              "4294967299": {
+                "adjacent_move_cancel_alternations": 0,
+                "cancel": 0,
+                "move": 47
+              },
+              "4294967300": {
+                "adjacent_move_cancel_alternations": 0,
+                "cancel": 0,
+                "move": 18
+              },
+              "4294967301": {
+                "adjacent_move_cancel_alternations": 0,
+                "cancel": 0,
+                "move": 32
+              },
+              "4294967308": {
+                "adjacent_move_cancel_alternations": 2,
+                "cancel": 1,
+                "move": 10
+              }
+            },
+            "per_unit_adjacent_move_cancel_alternations": 2,
+            "side_global_adjacent_move_cancel_transitions": 2,
+            "side_global_transition_directions": {
+              "cancel->move": 1,
+              "move->cancel": 1
+            }
+          },
+          "active_unit_sample_observations": 6629,
+          "destination_bearing_comparisons": 168,
+          "destination_bearing_flips_over_90deg": 8,
+          "destination_changes": 168,
+          "destination_position_coverage": {
+            "exact_sample_frames": 95,
+            "missing_or_stale_frames": 0,
+            "preceding_sample_frames_within_stride": 80
+          },
+          "issued_destinations": 175,
+          "movement": {
+            "direction_reversals": 0,
+            "minimum_displacement_per_8_tick_window": 8.0,
+            "per_unit": {
+              "4294967296": {
+                "direction_reversals": 0,
+                "qualifying_displacement_segments": 122,
+                "sampled_positions": 1081
+              },
+              "4294967297": {
+                "direction_reversals": 0,
+                "qualifying_displacement_segments": 35,
+                "sampled_positions": 143
+              },
+              "4294967298": {
+                "direction_reversals": 0,
+                "qualifying_displacement_segments": 160,
+                "sampled_positions": 1081
+              },
+              "4294967299": {
+                "direction_reversals": 0,
+                "qualifying_displacement_segments": 160,
+                "sampled_positions": 1081
+              },
+              "4294967300": {
+                "direction_reversals": 0,
+                "qualifying_displacement_segments": 131,
+                "sampled_positions": 1081
+              },
+              "4294967301": {
+                "direction_reversals": 0,
+                "qualifying_displacement_segments": 183,
+                "sampled_positions": 1081
+              },
+              "4294967308": {
+                "direction_reversals": 0,
+                "qualifying_displacement_segments": 52,
+                "sampled_positions": 1081
+              }
+            },
+            "qualifying_segments": 843,
+            "reversal_angle_degrees": 120.0,
+            "reversals_per_100_segments": 0.0
+          },
+          "per_unit_destination_churn": {
+            "4294967296": {
+              "bearing_comparisons": 21,
+              "bearing_flips_over_90deg": 2,
+              "destination_changes": 21,
+              "exact_position_frames": 13,
+              "missing_position_frames": 0,
+              "preceding_sample_position_frames": 9
+            },
+            "4294967297": {
+              "bearing_comparisons": 2,
+              "bearing_flips_over_90deg": 0,
+              "destination_changes": 2,
+              "exact_position_frames": 3,
+              "missing_position_frames": 0,
+              "preceding_sample_position_frames": 0
+            },
+            "4294967298": {
+              "bearing_comparisons": 42,
+              "bearing_flips_over_90deg": 1,
+              "destination_changes": 42,
+              "exact_position_frames": 22,
+              "missing_position_frames": 0,
+              "preceding_sample_position_frames": 21
+            },
+            "4294967299": {
+              "bearing_comparisons": 46,
+              "bearing_flips_over_90deg": 1,
+              "destination_changes": 46,
+              "exact_position_frames": 25,
+              "missing_position_frames": 0,
+              "preceding_sample_position_frames": 22
+            },
+            "4294967300": {
+              "bearing_comparisons": 17,
+              "bearing_flips_over_90deg": 1,
+              "destination_changes": 17,
+              "exact_position_frames": 10,
+              "missing_position_frames": 0,
+              "preceding_sample_position_frames": 8
+            },
+            "4294967301": {
+              "bearing_comparisons": 31,
+              "bearing_flips_over_90deg": 1,
+              "destination_changes": 31,
+              "exact_position_frames": 16,
+              "missing_position_frames": 0,
+              "preceding_sample_position_frames": 16
+            },
+            "4294967308": {
+              "bearing_comparisons": 9,
+              "bearing_flips_over_90deg": 2,
+              "destination_changes": 9,
+              "exact_position_frames": 6,
+              "missing_position_frames": 0,
+              "preceding_sample_position_frames": 4
+            }
+          },
+          "plan_events": 4,
+          "plan_switches": 0,
+          "replay_samples": 1081,
+          "sample_stride_ticks": 2,
+          "units_observed": 7
+        }
+      }
+    }
+  },
+  "comparisons": {
+    "assessment": {
+      "seeds": [
+        53,
+        67,
+        79,
+        97
+      ],
+      "report": "runs/movement-final-assessment/platoon-report.json",
+      "report_sha256": "2497e328343bae3ee509c632570e262058c3b031db77390389d01e0d3d6fed28",
+      "before_policies": [
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 2,
+              "rate": 0.25,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 7,
+              "rate": 0.875,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 46,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "legacy",
+          "qualified_successes": 9
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 34,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "coordinated",
+          "qualified_successes": 20
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 24,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "direct",
+          "qualified_successes": 20
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 26,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "screen",
+          "qualified_successes": 12
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 35,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "pincer",
+          "qualified_successes": 20
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 14,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "regroup",
+          "qualified_successes": 12
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 24,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "learned",
+          "qualified_successes": 20
+        }
+      ],
+      "after_policies": [
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 2,
+              "rate": 0.25,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 7,
+              "rate": 0.875,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 46,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "legacy",
+          "qualified_successes": 9
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 38,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "coordinated",
+          "qualified_successes": 20
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 23,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "direct",
+          "qualified_successes": 20
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 26,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "screen",
+          "qualified_successes": 12
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 38,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "pincer",
+          "qualified_successes": 20
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 14,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "regroup",
+          "qualified_successes": 12
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 23,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "learned",
+          "qualified_successes": 20
+        }
+      ],
+      "native_episodes": 168,
+      "engine_rejections": 0
+    },
+    "transfer": {
+      "seeds": [
+        53,
+        67,
+        79,
+        97
+      ],
+      "report": "runs/movement-final-transfer/platoon-report.json",
+      "report_sha256": "c645b8415be28ff51bf8d6ecad999d9ba65d99e7823487a5f48140a03a4c6630",
+      "before_policies": [
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 62,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "legacy",
+          "qualified_successes": 12
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 21,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "coordinated",
+          "qualified_successes": 19
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 25,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "direct",
+          "qualified_successes": 19
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 29,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "screen",
+          "qualified_successes": 15
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 18,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "pincer",
+          "qualified_successes": 19
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 21,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "regroup",
+          "qualified_successes": 11
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 25,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "learned",
+          "qualified_successes": 19
+        }
+      ],
+      "after_policies": [
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 62,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "legacy",
+          "qualified_successes": 12
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 23,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "coordinated",
+          "qualified_successes": 19
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 17,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "direct",
+          "qualified_successes": 19
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 4,
+              "rate": 0.5,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 29,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "screen",
+          "qualified_successes": 15
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 23,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "pincer",
+          "qualified_successes": 19
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 0,
+              "rate": 0.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 21,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "regroup",
+          "qualified_successes": 11
+        },
+        {
+          "by_mission": {
+            "defend": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "raid": {
+              "episodes": 8,
+              "qualified_successes": 8,
+              "rate": 1.0,
+              "scenario_families": 2
+            },
+            "withdraw": {
+              "episodes": 8,
+              "qualified_successes": 3,
+              "rate": 0.375,
+              "scenario_families": 2
+            }
+          },
+          "combat_losses": 17,
+          "engine_rejections": 0,
+          "episodes": 24,
+          "functional_mission_gate": false,
+          "policy": "learned",
+          "qualified_successes": 19
+        }
+      ],
+      "native_episodes": 168,
+      "engine_rejections": 0
+    }
+  },
+  "withdrawal_controls": {
+    "schema_version": 1,
+    "status": "scripted route headroom probe; arrival/survival gates unchanged",
+    "runner_sha256": "b5adda4b2353ec1e74e5244b69ee21ae7ff75a8d38fb83b61303fc6c6e0f2d1c",
+    "rows": [
+      {
+        "partition": "training",
+        "scenario": "withdraw-north-flank.json",
+        "scenario_sha256": "c6a685f2d21f76f62002cf939246763eeb406f2d8fb770e27c4e74955e44f71b",
+        "seed": 7,
+        "approach": "threat_aware",
+        "qualified_success": false,
+        "initial_combat": 6,
+        "outcome": {
+          "side": 0,
+          "mission": "withdraw",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 6,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        "issued_actions": 121,
+        "rejected": 0,
+        "build": {
+          "ach": {
+            "content_fingerprint": "69b26554003d8284",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 94
+          },
+          "minibar": {
+            "content_fingerprint": "69a7661a6a4faf5d",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 61
+          },
+          "source_identity_stage": "cargo-build"
+        },
+        "run": "runs\\withdrawal-approach-final-controls\\withdraw-north-flank-7-threat_aware",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\target\\release\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\training\\withdraw-north-flank.json",
+          "--seed",
+          "7",
+          "--platoon-policy",
+          "coordinated",
+          "--withdrawal-approach",
+          "threat_aware",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\withdrawal-approach-final-controls\\withdraw-north-flank-7-threat_aware"
+        ]
+      },
+      {
+        "partition": "training",
+        "scenario": "withdraw-north-flank.json",
+        "scenario_sha256": "c6a685f2d21f76f62002cf939246763eeb406f2d8fb770e27c4e74955e44f71b",
+        "seed": 7,
+        "approach": "direct",
+        "qualified_success": false,
+        "initial_combat": 6,
+        "outcome": {
+          "side": 0,
+          "mission": "withdraw",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 6,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        "issued_actions": 121,
+        "rejected": 0,
+        "build": {
+          "ach": {
+            "content_fingerprint": "69b26554003d8284",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 94
+          },
+          "minibar": {
+            "content_fingerprint": "69a7661a6a4faf5d",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 61
+          },
+          "source_identity_stage": "cargo-build"
+        },
+        "run": "runs\\withdrawal-approach-final-controls\\withdraw-north-flank-7-direct",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\target\\release\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\training\\withdraw-north-flank.json",
+          "--seed",
+          "7",
+          "--platoon-policy",
+          "coordinated",
+          "--withdrawal-approach",
+          "direct",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\withdrawal-approach-final-controls\\withdraw-north-flank-7-direct"
+        ]
+      },
+      {
+        "partition": "training",
+        "scenario": "withdraw-north-flank.json",
+        "scenario_sha256": "c6a685f2d21f76f62002cf939246763eeb406f2d8fb770e27c4e74955e44f71b",
+        "seed": 19,
+        "approach": "threat_aware",
+        "qualified_success": false,
+        "initial_combat": 6,
+        "outcome": {
+          "side": 0,
+          "mission": "withdraw",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 6,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        "issued_actions": 211,
+        "rejected": 0,
+        "build": {
+          "ach": {
+            "content_fingerprint": "69b26554003d8284",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 94
+          },
+          "minibar": {
+            "content_fingerprint": "69a7661a6a4faf5d",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 61
+          },
+          "source_identity_stage": "cargo-build"
+        },
+        "run": "runs\\withdrawal-approach-final-controls\\withdraw-north-flank-19-threat_aware",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\target\\release\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\training\\withdraw-north-flank.json",
+          "--seed",
+          "19",
+          "--platoon-policy",
+          "coordinated",
+          "--withdrawal-approach",
+          "threat_aware",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\withdrawal-approach-final-controls\\withdraw-north-flank-19-threat_aware"
+        ]
+      },
+      {
+        "partition": "training",
+        "scenario": "withdraw-north-flank.json",
+        "scenario_sha256": "c6a685f2d21f76f62002cf939246763eeb406f2d8fb770e27c4e74955e44f71b",
+        "seed": 19,
+        "approach": "direct",
+        "qualified_success": false,
+        "initial_combat": 6,
+        "outcome": {
+          "side": 0,
+          "mission": "withdraw",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 6,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        "issued_actions": 211,
+        "rejected": 0,
+        "build": {
+          "ach": {
+            "content_fingerprint": "69b26554003d8284",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 94
+          },
+          "minibar": {
+            "content_fingerprint": "69a7661a6a4faf5d",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 61
+          },
+          "source_identity_stage": "cargo-build"
+        },
+        "run": "runs\\withdrawal-approach-final-controls\\withdraw-north-flank-19-direct",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\target\\release\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\training\\withdraw-north-flank.json",
+          "--seed",
+          "19",
+          "--platoon-policy",
+          "coordinated",
+          "--withdrawal-approach",
+          "direct",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\withdrawal-approach-final-controls\\withdraw-north-flank-19-direct"
+        ]
+      },
+      {
+        "partition": "training",
+        "scenario": "withdraw-west-rally.json",
+        "scenario_sha256": "85708aad2ffb3578dc8c3a7a19fd12c7f44c9e2cdeb36b0521f63a845ba88093",
+        "seed": 7,
+        "approach": "threat_aware",
+        "qualified_success": true,
+        "initial_combat": 4,
+        "outcome": {
+          "side": 0,
+          "mission": "withdraw",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 4,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        "issued_actions": 222,
+        "rejected": 0,
+        "build": {
+          "ach": {
+            "content_fingerprint": "69b26554003d8284",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 94
+          },
+          "minibar": {
+            "content_fingerprint": "69a7661a6a4faf5d",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 61
+          },
+          "source_identity_stage": "cargo-build"
+        },
+        "run": "runs\\withdrawal-approach-final-controls\\withdraw-west-rally-7-threat_aware",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\target\\release\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\training\\withdraw-west-rally.json",
+          "--seed",
+          "7",
+          "--platoon-policy",
+          "coordinated",
+          "--withdrawal-approach",
+          "threat_aware",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\withdrawal-approach-final-controls\\withdraw-west-rally-7-threat_aware"
+        ]
+      },
+      {
+        "partition": "training",
+        "scenario": "withdraw-west-rally.json",
+        "scenario_sha256": "85708aad2ffb3578dc8c3a7a19fd12c7f44c9e2cdeb36b0521f63a845ba88093",
+        "seed": 7,
+        "approach": "direct",
+        "qualified_success": true,
+        "initial_combat": 4,
+        "outcome": {
+          "side": 0,
+          "mission": "withdraw",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 4,
+          "losses": 0,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        "issued_actions": 235,
+        "rejected": 0,
+        "build": {
+          "ach": {
+            "content_fingerprint": "69b26554003d8284",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 94
+          },
+          "minibar": {
+            "content_fingerprint": "69a7661a6a4faf5d",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 61
+          },
+          "source_identity_stage": "cargo-build"
+        },
+        "run": "runs\\withdrawal-approach-final-controls\\withdraw-west-rally-7-direct",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\target\\release\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\training\\withdraw-west-rally.json",
+          "--seed",
+          "7",
+          "--platoon-policy",
+          "coordinated",
+          "--withdrawal-approach",
+          "direct",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\withdrawal-approach-final-controls\\withdraw-west-rally-7-direct"
+        ]
+      },
+      {
+        "partition": "training",
+        "scenario": "withdraw-west-rally.json",
+        "scenario_sha256": "85708aad2ffb3578dc8c3a7a19fd12c7f44c9e2cdeb36b0521f63a845ba88093",
+        "seed": 19,
+        "approach": "threat_aware",
+        "qualified_success": true,
+        "initial_combat": 4,
+        "outcome": {
+          "side": 0,
+          "mission": "withdraw",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 3,
+          "losses": 1,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        "issued_actions": 185,
+        "rejected": 0,
+        "build": {
+          "ach": {
+            "content_fingerprint": "69b26554003d8284",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 94
+          },
+          "minibar": {
+            "content_fingerprint": "69a7661a6a4faf5d",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 61
+          },
+          "source_identity_stage": "cargo-build"
+        },
+        "run": "runs\\withdrawal-approach-final-controls\\withdraw-west-rally-19-threat_aware",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\target\\release\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\training\\withdraw-west-rally.json",
+          "--seed",
+          "19",
+          "--platoon-policy",
+          "coordinated",
+          "--withdrawal-approach",
+          "threat_aware",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\withdrawal-approach-final-controls\\withdraw-west-rally-19-threat_aware"
+        ]
+      },
+      {
+        "partition": "training",
+        "scenario": "withdraw-west-rally.json",
+        "scenario_sha256": "85708aad2ffb3578dc8c3a7a19fd12c7f44c9e2cdeb36b0521f63a845ba88093",
+        "seed": 19,
+        "approach": "direct",
+        "qualified_success": true,
+        "initial_combat": 4,
+        "outcome": {
+          "side": 0,
+          "mission": "withdraw",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 3,
+          "losses": 1,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        "issued_actions": 185,
+        "rejected": 0,
+        "build": {
+          "ach": {
+            "content_fingerprint": "69b26554003d8284",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 94
+          },
+          "minibar": {
+            "content_fingerprint": "69a7661a6a4faf5d",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 61
+          },
+          "source_identity_stage": "cargo-build"
+        },
+        "run": "runs\\withdrawal-approach-final-controls\\withdraw-west-rally-19-direct",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\target\\release\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\training\\withdraw-west-rally.json",
+          "--seed",
+          "19",
+          "--platoon-policy",
+          "coordinated",
+          "--withdrawal-approach",
+          "direct",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\withdrawal-approach-final-controls\\withdraw-west-rally-19-direct"
+        ]
+      },
+      {
+        "partition": "development",
+        "scenario": "withdraw-southwest-column.json",
+        "scenario_sha256": "7d7785e8e1b3760e7e68f9ffc2d08fdc889486b695438a540f1a50a58cc77441",
+        "seed": 31,
+        "approach": "threat_aware",
+        "qualified_success": false,
+        "initial_combat": 6,
+        "outcome": {
+          "side": 0,
+          "mission": "withdraw",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 5,
+          "losses": 1,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        "issued_actions": 251,
+        "rejected": 0,
+        "build": {
+          "ach": {
+            "content_fingerprint": "69b26554003d8284",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 94
+          },
+          "minibar": {
+            "content_fingerprint": "69a7661a6a4faf5d",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 61
+          },
+          "source_identity_stage": "cargo-build"
+        },
+        "run": "runs\\withdrawal-approach-final-controls\\withdraw-southwest-column-31-threat_aware",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\target\\release\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\development\\withdraw-southwest-column.json",
+          "--seed",
+          "31",
+          "--platoon-policy",
+          "coordinated",
+          "--withdrawal-approach",
+          "threat_aware",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\withdrawal-approach-final-controls\\withdraw-southwest-column-31-threat_aware"
+        ]
+      },
+      {
+        "partition": "development",
+        "scenario": "withdraw-southwest-column.json",
+        "scenario_sha256": "7d7785e8e1b3760e7e68f9ffc2d08fdc889486b695438a540f1a50a58cc77441",
+        "seed": 31,
+        "approach": "direct",
+        "qualified_success": false,
+        "initial_combat": 6,
+        "outcome": {
+          "side": 0,
+          "mission": "withdraw",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 5,
+          "losses": 1,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        "issued_actions": 251,
+        "rejected": 0,
+        "build": {
+          "ach": {
+            "content_fingerprint": "69b26554003d8284",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 94
+          },
+          "minibar": {
+            "content_fingerprint": "69a7661a6a4faf5d",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 61
+          },
+          "source_identity_stage": "cargo-build"
+        },
+        "run": "runs\\withdrawal-approach-final-controls\\withdraw-southwest-column-31-direct",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\target\\release\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\development\\withdraw-southwest-column.json",
+          "--seed",
+          "31",
+          "--platoon-policy",
+          "coordinated",
+          "--withdrawal-approach",
+          "direct",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\withdrawal-approach-final-controls\\withdraw-southwest-column-31-direct"
+        ]
+      },
+      {
+        "partition": "development",
+        "scenario": "withdraw-southwest-column.json",
+        "scenario_sha256": "7d7785e8e1b3760e7e68f9ffc2d08fdc889486b695438a540f1a50a58cc77441",
+        "seed": 43,
+        "approach": "threat_aware",
+        "qualified_success": false,
+        "initial_combat": 6,
+        "outcome": {
+          "side": 0,
+          "mission": "withdraw",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 5,
+          "losses": 1,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        "issued_actions": 259,
+        "rejected": 0,
+        "build": {
+          "ach": {
+            "content_fingerprint": "69b26554003d8284",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 94
+          },
+          "minibar": {
+            "content_fingerprint": "69a7661a6a4faf5d",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 61
+          },
+          "source_identity_stage": "cargo-build"
+        },
+        "run": "runs\\withdrawal-approach-final-controls\\withdraw-southwest-column-43-threat_aware",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\target\\release\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\development\\withdraw-southwest-column.json",
+          "--seed",
+          "43",
+          "--platoon-policy",
+          "coordinated",
+          "--withdrawal-approach",
+          "threat_aware",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\withdrawal-approach-final-controls\\withdraw-southwest-column-43-threat_aware"
+        ]
+      },
+      {
+        "partition": "development",
+        "scenario": "withdraw-southwest-column.json",
+        "scenario_sha256": "7d7785e8e1b3760e7e68f9ffc2d08fdc889486b695438a540f1a50a58cc77441",
+        "seed": 43,
+        "approach": "direct",
+        "qualified_success": false,
+        "initial_combat": 6,
+        "outcome": {
+          "side": 0,
+          "mission": "withdraw",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "deadline_exceeded",
+          "surviving_units": 5,
+          "losses": 1,
+          "delivered": false,
+          "delivered_on_time": false
+        },
+        "issued_actions": 259,
+        "rejected": 0,
+        "build": {
+          "ach": {
+            "content_fingerprint": "69b26554003d8284",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 94
+          },
+          "minibar": {
+            "content_fingerprint": "69a7661a6a4faf5d",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 61
+          },
+          "source_identity_stage": "cargo-build"
+        },
+        "run": "runs\\withdrawal-approach-final-controls\\withdraw-southwest-column-43-direct",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\target\\release\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum\\development\\withdraw-southwest-column.json",
+          "--seed",
+          "43",
+          "--platoon-policy",
+          "coordinated",
+          "--withdrawal-approach",
+          "direct",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\withdrawal-approach-final-controls\\withdraw-southwest-column-43-direct"
+        ]
+      }
+    ]
+  },
+  "tests": {
+    "workspace_rust_tests": 327,
+    "failures": 0,
+    "strict_workspace_clippy": true,
+    "cargo_fmt": true,
+    "analyzer_end_to_end_self_checks": true
+  },
+  "browser": {
+    "checks": [
+      "offline replay loads",
+      "midfight tick1095",
+      "Direct plan and structured redirect visible",
+      "no errors or network requests"
+    ],
+    "errors": []
+  },
+  "review": {
+    "report": "agent-board/ACH-803-stability-review.md",
+    "resolved": [
+      "intent invalidation without proposals",
+      "action generation identity"
+    ]
+  },
+  "limits": [
+    "No neural route actions unmasked: current Withdraw policy still forces Regroup",
+    "No arrival radius or survival gate changed; approach controls demonstrate no retained-goal gain",
+    "Numeric packing searches are diagnostics, not proofs of geometric infeasibility",
+    "Motion metrics use sampled positions; no claim about firing time from heading or commands",
+    "New stability behavior has casualty tradeoffs for Coordinated/Pincer controls despite unchanged retained-goal counts"
+  ]
+}

@@ -6,12 +6,28 @@
 //! it may send threatened combat units a bounded distance away from known
 //! pursuers and then cancel their movement once safe.
 use crate::*;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 const ROUTE_MARGIN: f32 = 36.0;
 const WAYPOINT_ARRIVAL: f32 = 24.0;
 const ESCAPE_DISTANCE: f32 = 160.0;
 const ESCAPE_SAMPLES: usize = 16;
+
+/// Pre-arrival route choice used by the withdrawal navigator.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WithdrawalApproach {
+    #[default]
+    ThreatAware,
+    Direct,
+}
+
+impl WithdrawalApproach {
+    pub fn is_threat_aware(&self) -> bool {
+        *self == Self::ThreatAware
+    }
+}
 
 #[derive(Clone, Copy)]
 struct Threat {
@@ -42,6 +58,25 @@ impl WithdrawalNavigator {
         order: &MissionOrder,
         snapshot: &ActorSnapshot,
         completed: bool,
+        commands: Vec<CommandProposal>,
+    ) -> Vec<CommandProposal> {
+        self.redirect_with_approach(
+            order,
+            snapshot,
+            completed,
+            WithdrawalApproach::ThreatAware,
+            commands,
+        )
+    }
+
+    /// Redirects authorized withdrawal movement with a selectable pre-arrival
+    /// route choice. Direct mode retains the same post-Reach escape behavior.
+    pub fn redirect_with_approach(
+        &mut self,
+        order: &MissionOrder,
+        snapshot: &ActorSnapshot,
+        completed: bool,
+        approach: WithdrawalApproach,
         commands: Vec<CommandProposal>,
     ) -> Vec<CommandProposal> {
         let key = order.key();
@@ -109,6 +144,13 @@ impl WithdrawalNavigator {
                         self.waypoints.insert(unit_id, (order.rally, escape));
                         proposal.command = movement(unit_id, escape);
                     }
+                    return proposal;
+                }
+
+                if approach == WithdrawalApproach::Direct {
+                    // This unit's route choice changed. Drop only its stale
+                    // threat-aware waypoint; keep other squad units intact.
+                    self.waypoints.remove(&unit_id);
                     return proposal;
                 }
 

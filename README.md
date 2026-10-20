@@ -97,6 +97,8 @@ Use the comparison's seed and learner side when reproducing a row. `heuristic`, 
 
 ## Train platoon plans
 
+The [movement stability results](design-docs/ACH-Movement-Withdrawal-Results.md) record fewer raid route flips with unchanged goal counts. Experimental [withdrawal approach controls](docs/WITHDRAWAL-CONTROLS.md) let you compare direct and threat-aware routes; they have not improved the current withdrawal goal failures.
+
 For supervised initialization followed by PPO, use the [gradient training guide](docs/GRADIENT-TRAINING.md). Both paths run native MiniBAR episodes and update the existing portable policy with backpropagation. The [first gradient results](design-docs/ACH-Gradient-Training-Results.md) match Direct on assessment and transfer; PPO has not improved the selected model. The evolution-strategy path below remains available as a control.
 
 Use the [BAR-backed role curriculum](examples/bar-platoon-curriculum/README.md) for new role training. It imports actual Pawn, Blitz, Rocketeer, Centurion and Shellshocker definitions through MiniBAR's unit DB and exporter. The commands below use this BAR-backed curriculum. The earlier synthetic experiment remains available for regression checks; its qualification does not transfer to the new catalog.
