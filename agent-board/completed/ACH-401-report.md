@@ -6,9 +6,9 @@ Claude, 2026-10-19. Ready for review. Uncommitted, MiniBAR untouched, and no oth
 
 | File | Change |
 | --- | --- |
-| [runtime.rs](../crates/ach-core/src/runtime.rs) | New `SelectorPolicy`; `BotConfig.selector`; the runtime copies it into each squad controller before `update` |
-| [squad.rs](../crates/ach-core/src/brains/squad.rs) | New `SquadController.selector`; the old decision chain moved verbatim into `scripted_mode`; new `requested_mode` applies the control |
-| [selectors.rs](../crates/ach-core/tests/selectors.rs) | New: 16 tests |
+| [runtime.rs](../../crates/ach-core/src/runtime.rs) | New `SelectorPolicy`; `BotConfig.selector`; the runtime copies it into each squad controller before `update` |
+| [squad.rs](../../crates/ach-core/src/brains/squad.rs) | New `SquadController.selector`; the old decision chain moved verbatim into `scripted_mode`; new `requested_mode` applies the control |
+| [selectors.rs](../../crates/ach-core/tests/selectors.rs) | New: 16 tests |
 
 ## API
 

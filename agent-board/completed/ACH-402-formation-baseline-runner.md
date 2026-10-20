@@ -1,6 +1,6 @@
 # ACH-402: Matched formation baseline runner
 
-Status: DONE, Codex. User directed proceeding to the next implementation step; training workflow S1 follows the completed first POC, inspector and contested-objective corrections. [Results and limits](../design-docs/ACH-Formation-Baselines-Results.md) link the final receipt. This delivers initial comparison infrastructure/development evidence, not a strong-baseline or learned-superiority claim.
+Status: DONE, Codex. User directed proceeding to the next implementation step; training workflow S1 follows the completed first POC, inspector and contested-objective corrections. [Results and limits](../../design-docs/ACH-Formation-Baselines-Results.md) link the final receipt. This delivers initial comparison infrastructure/development evidence, not a strong-baseline or learned-superiority claim.
 
 Implement `ach-runner --compare-formations SCENARIO_DIRECTORY [--seed N] [--learner-side 0|1] [--out NEW_DIRECTORY]`. Default seeds 7 and 19, learner side 0. Compare heuristic/charge/hold/orbit/encircle/kite with exactly the same initial scenario and unchanged opponent configuration. Normal single episodes gain `--selector NAME` to inspect a chosen baseline with ordinary full replay artifacts.
 

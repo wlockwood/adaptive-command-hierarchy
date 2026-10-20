@@ -1,6 +1,6 @@
 # ACH-405: S1 headroom development suite
 
-Status: DONE, Codex. Base checkpoint: `bfd789c`. Core policy handed off by Claude in ACH-404; coordinator review correction integrated. [Results and remaining S1 limits](../design-docs/ACH-S1-Headroom-Results.md).
+Status: DONE, Codex. Base checkpoint: `bfd789c`. Core policy handed off by Claude in ACH-404; coordinator review correction integrated. [Results and remaining S1 limits](../../design-docs/ACH-S1-Headroom-Results.md).
 
 Build a separate, reproducible development suite under `examples/selection-development/`, using explicit synthetic catalog/map files under a subdirectory so the existing top-level comparison loader finds only scenarios. Cover range disadvantage/advantage, mixed ranges, force ratio, obstructed terrain and seed-sensitive weapons, with opposing missions. Preserve the original 13 scenarios and MiniBAR/formation execution semantics. These are development families, not held-out qualification.
 

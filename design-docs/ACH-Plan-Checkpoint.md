@@ -1,5 +1,7 @@
 # ACH implementation checkpoint
 
+2026-10-20 continuation checkpoint: gradient training, assault movement stability, and explicit withdrawal approach controls are implemented through `a619860`. ACH-805 reproduces the user's engagement concern with all 2,160 native state hashes matching: team contacts are shared, but independent factory routing separates the platoon's fire. Coordinated engagement is the next implementation step; afterward qualify protected-asset response against a genuinely contesting defender. Models remain unpromoted. See [engagement diagnosis](../agent-board/ACH-805-engagement-diagnosis.md) and [Claude's withdrawal feasibility report](../agent-board/ACH-802-report.md). Completed early board tasks have moved into `agent-board/completed` with their links updated.
+
 Current continuation: the user's direction to train until platoons function is tracked in the [functional platoon plan](ACH-Functional-Platoons-Plan.md) and [TODO](../TODO.md). The v4 learned model passed the original 24-case functional assessment, while the separate transfer suite exposed a complete withdrawal failure (0/8). The model remains unpromoted; the [v4 qualification receipt](qualification/2026-10-20-functional-platoons.json) records the result, and the older checkpoint below remains a historical record of what was unimplemented at that commit.
 
 This checkpoint records the completed work after the initial POC commit `8e0df61`.

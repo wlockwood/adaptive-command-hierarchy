@@ -2,7 +2,7 @@
 
 The next bounded S1 step is implemented: an optional `tactical` heuristic candidate, eight separate development families, seven-policy comparisons and native map-feature loading. The candidate is **not promoted**. It matches legacy mission outcomes in the new suite and regresses on the original side-0 suite, despite fewer casualties. Full S1 headroom qualification remains open; no weights, optimizer or checkpoint loader are implemented.
 
-Claude implemented the core candidate and 30 tests under [ACH-404](../agent-board/ACH-404-report.md). Codex integrated the runner, scenarios and qualification, then corrected one Important finding from a fresh cheap helper's [integration review](../agent-board/ACH-406-headroom-review.md). A separate bounded helper review caught missing runtime map features. Neither review changed MiniBAR.
+Claude implemented the core candidate and 30 tests under [ACH-404](../agent-board/completed/ACH-404-report.md). Codex integrated the runner, scenarios and qualification, then corrected one Important finding from a fresh cheap helper's [integration review](../agent-board/completed/ACH-406-headroom-review.md). A separate bounded helper review caught missing runtime map features. Neither review changed MiniBAR.
 
 ## Run the comparison
 

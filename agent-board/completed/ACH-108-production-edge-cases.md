@@ -1,6 +1,6 @@
 # ACH-108: Production failures, expiry and cancellation
 
-**DONE. Final handoff integrated and qualified by Codex. Exclusive ownership is released; do not resume coding.** Final workspace suite: 104 tests pass; 26 release cases pass their checks. See [results](../design-docs/ACH-First-Milestone-Results.md). The content-conflict, identity, high-water, same-feedback release and live-resource loss regressions are included.
+**DONE. Final handoff integrated and qualified by Codex. Exclusive ownership is released; do not resume coding.** Final workspace suite: 104 tests pass; 26 release cases pass their checks. See [results](../../design-docs/ACH-First-Milestone-Results.md). The content-conflict, identity, high-water, same-feedback release and live-resource loss regressions are included.
 
 ## Historical task instructions and coordination
 

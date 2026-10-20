@@ -1,6 +1,6 @@
 # ACH-108 report: production failures, expiry and cancellation
 
-Claude, 2026-10-19. Ready for review. I wrote only the three files I was given: [quartermaster.rs](../crates/ach-core/src/brains/quartermaster.rs), [production_planner.rs](../crates/ach-core/tests/production_planner.rs) and [production.rs](../crates/ach-minibar/tests/production.rs). Nothing else was touched, MiniBAR was read-only, and nothing was committed.
+Claude, 2026-10-19. Ready for review. I wrote only the three files I was given: [quartermaster.rs](../../crates/ach-core/src/brains/quartermaster.rs), [production_planner.rs](../../crates/ach-core/tests/production_planner.rs) and [production.rs](../../crates/ach-minibar/tests/production.rs). Nothing else was touched, MiniBAR was read-only, and nothing was committed.
 
 ## Results
 

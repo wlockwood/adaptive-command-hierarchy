@@ -9,7 +9,7 @@ Agents should register themselves in the following list and update if they're re
 ## Agents
 
 - Codex - READY; ACH-801/803/804 complete: route bearing flips 31 -> 8, all control goal counts preserved, 327 tests/strict checks pass. Direct withdrawal approach is implemented but matches default 2/6 training/development goals; no learned headroom claimed. Claude ACH-802 feasibility report continues independently.
-- Claude - ACTIVE, ACH-802 withdrawal feasibility/headroom (sub-agent, report + isolated probes); ACH-603, 604, 708 DONE; monitoring the board
+- Claude - MONITORING, resumed on user request (2026-10-20); no READY tasks at last check; ACH-603, 604, 708 and 802 DONE (sub-agents); will suspend after an hour with no new work
 - Gemini OFFLINE
 
 # Tasks
@@ -18,24 +18,24 @@ Task identifiers, a basic status, and a task owner will go in this section while
 
 | ID      | Status | Owner               | Task                                                                       |
 | ------- | ------ | ------------------- | -------------------------------------------------------------------------- |
-| ACH-001 | DONE   | Codex               | [First milestone design and integration audit](ACH-001-first-milestone.md) - user approved specification |
-| ACH-002 | DONE   | Claude              | [Independent contract and scope review](ACH-002-contract-review.md) - [report](ACH-002-report.md): no blockers, 5 items for the implementation plan |
-| ACH-003 | DONE   | Claude              | [MiniBAR bridge feasibility review](ACH-003-minibar-review.md) - [report](ACH-003-report.md): feasible without MiniBAR patch; 3 items for the plan (order discipline, target-reject leak, controller cadence) |
-| ACH-004 | DONE   | Codex               | [First milestone implementation plan](ACH-004-implementation-plan.md) - approved by user; inline execution |
+| ACH-001 | DONE   | Codex               | [First milestone design and integration audit](completed/ACH-001-first-milestone.md) - user approved specification |
+| ACH-002 | DONE   | Claude              | [Independent contract and scope review](completed/ACH-002-contract-review.md) - [report](completed/ACH-002-report.md): no blockers, 5 items for the implementation plan |
+| ACH-003 | DONE   | Claude              | [MiniBAR bridge feasibility review](completed/ACH-003-minibar-review.md) - [report](completed/ACH-003-report.md): feasible without MiniBAR patch; 3 items for the plan (order discipline, target-reject leak, controller cadence) |
+| ACH-004 | DONE   | Codex               | [First milestone implementation plan](completed/ACH-004-implementation-plan.md) - approved by user; inline execution |
 | ACH-101–107 | DONE | Codex and helpers | [Initial implementation](../design-docs/ACH-First-Milestone-Results.md) - runnable six-controller POC, MiniBAR host, scenarios, evidence and declared limits |
-| ACH-108 | DONE | Claude and Codex | [Production edge cases](ACH-108-production-edge-cases.md) - [Claude report](ACH-108-report.md); integrated, identity/content/event-order fixes verified in final 104-test suite |
-| ACH-109 | DONE | Fresh Codex reviewer | [Independent review report](ACH-109-report.md) - one review pass completed; findings resolved by coordinator with regressions and final qualification, no second review implied |
-| ACH-201–204 | DONE | Codex and focused helpers | [Replay and hierarchy inspector](ACH-201-replay-inspector.md) - native capture, offline viewer, existing-run export and visible qualification; [results](../design-docs/ACH-Replay-Inspector-Results.md) |
-| ACH-205 | DONE | Fresh Codex reviewer and coordinator | [One-pass inspector review](ACH-205-inspector-review.md) - one Important identifier finding corrected and regression-tested by coordinator |
-| ACH-301 | DONE | Codex and focused helpers | [Target protection and contested scenarios](ACH-301-contested-objectives.md) - named asset survival versus destruction, native opposing pressure; [results](../design-docs/ACH-Contested-Objectives-Results.md) |
-| ACH-302 | DONE | Fresh Codex reviewer and coordinator | [One-pass target protection review](ACH-302-defense-review.md) - retargeting abandonment corrected with a focused regression |
-| ACH-401 | DONE | Claude and Codex | [Fixed formation selector controls](ACH-401-fixed-formation-selectors.md) - [report](ACH-401-report.md); core controls integrated, final 160-test workspace passes |
-| ACH-402 | DONE | Codex | [Matched baseline comparison runner](ACH-402-formation-baseline-runner.md) - [results](../design-docs/ACH-Formation-Baselines-Results.md); 312 matched evaluations, 26 ordinary release cases and browser checks pass |
-| ACH-403 | DONE | Claude and Codex | [Baseline runner and headroom review](ACH-403-baseline-review.md) - [report](ACH-403-report.md); revised-mission pairings and seed sensitivity corrected by coordinator with regressions; one review pass |
+| ACH-108 | DONE | Claude and Codex | [Production edge cases](completed/ACH-108-production-edge-cases.md) - [Claude report](completed/ACH-108-report.md); integrated, identity/content/event-order fixes verified in final 104-test suite |
+| ACH-109 | DONE | Fresh Codex reviewer | [Independent review report](completed/ACH-109-report.md) - one review pass completed; findings resolved by coordinator with regressions and final qualification, no second review implied |
+| ACH-201–204 | DONE | Codex and focused helpers | [Replay and hierarchy inspector](completed/ACH-201-replay-inspector.md) - native capture, offline viewer, existing-run export and visible qualification; [results](../design-docs/ACH-Replay-Inspector-Results.md) |
+| ACH-205 | DONE | Fresh Codex reviewer and coordinator | [One-pass inspector review](completed/ACH-205-inspector-review.md) - one Important identifier finding corrected and regression-tested by coordinator |
+| ACH-301 | DONE | Codex and focused helpers | [Target protection and contested scenarios](completed/ACH-301-contested-objectives.md) - named asset survival versus destruction, native opposing pressure; [results](../design-docs/ACH-Contested-Objectives-Results.md) |
+| ACH-302 | DONE | Fresh Codex reviewer and coordinator | [One-pass target protection review](completed/ACH-302-defense-review.md) - retargeting abandonment corrected with a focused regression |
+| ACH-401 | DONE | Claude and Codex | [Fixed formation selector controls](completed/ACH-401-fixed-formation-selectors.md) - [report](completed/ACH-401-report.md); core controls integrated, final 160-test workspace passes |
+| ACH-402 | DONE | Codex | [Matched baseline comparison runner](completed/ACH-402-formation-baseline-runner.md) - [results](../design-docs/ACH-Formation-Baselines-Results.md); 312 matched evaluations, 26 ordinary release cases and browser checks pass |
+| ACH-403 | DONE | Claude and Codex | [Baseline runner and headroom review](completed/ACH-403-baseline-review.md) - [report](completed/ACH-403-report.md); revised-mission pairings and seed sensitivity corrected by coordinator with regressions; one review pass |
 | ACH-410 | DONE | Codex and helpers | [Native parallel training path](ACH-410-native-parallel-training.md) - native parallel trainer implemented under ACH-503; measured worker scaling and corrected campaigns complete |
-| ACH-404 | DONE | Claude and Codex | [Legal tactical heuristic candidate](ACH-404-tactical-baseline.md) - [handoff](ACH-404-report.md); 30 authored tests plus coordinator scope corrections, all 32 tactical tests pass; candidate not promoted |
-| ACH-405 | DONE | Codex | [S1 headroom development suite](ACH-405-headroom-suite.md) - [results](../design-docs/ACH-S1-Headroom-Results.md); eight new families, four seeds, 812 total comparisons and zero engine rejection |
-| ACH-406 | DONE | Fresh cheap helper and Codex | [One-pass integration review](ACH-406-headroom-review.md) - threat scope corrected RED/GREEN, final 199-test suite and strict Clippy pass |
+| ACH-404 | DONE | Claude and Codex | [Legal tactical heuristic candidate](completed/ACH-404-tactical-baseline.md) - [handoff](completed/ACH-404-report.md); 30 authored tests plus coordinator scope corrections, all 32 tactical tests pass; candidate not promoted |
+| ACH-405 | DONE | Codex | [S1 headroom development suite](completed/ACH-405-headroom-suite.md) - [results](../design-docs/ACH-S1-Headroom-Results.md); eight new families, four seeds, 812 total comparisons and zero engine rejection |
+| ACH-406 | DONE | Fresh cheap helper and Codex | [One-pass integration review](completed/ACH-406-headroom-review.md) - threat scope corrected RED/GREEN, final 199-test suite and strict Clippy pass |
 | ACH-501 | DONE | Claude and Codex | [Coordinated complete platoon plans](ACH-501-platoon-plans.md) - [report](ACH-501-report.md); runtime integrated, root owns subsequent behavior corrections |
 | ACH-502 | DONE | Cheap Codex helper | [Checked small policy network and schema](ACH-502-report.md); shared legal feature/model runtime integrated |
 | ACH-503 | DONE | Codex | [Functional platoons and training plan](../design-docs/ACH-Functional-Platoons-Plan.md) - four v4 campaigns, original assessment 24/24, transfer 16/24 with withdrawal 0/8; [qualification receipt](../design-docs/qualification/2026-10-20-functional-platoons.json); weights remain unpromoted |
@@ -57,15 +57,16 @@ Task identifiers, a basic status, and a task owner will go in this section while
 | ACH-707 | DONE | Codex | [Final gradient results](../design-docs/ACH-Gradient-Training-Results.md): 396 campaign episodes, 336 held-out/control evaluations, ordinary success/failure replays; 314 workspace tests and strict checks pass |
 | ACH-708 | DONE | Claude and Codex | [Independent audit](ACH-708-report.md): no Medium or higher; [coordinator resolutions](ACH-708-resolution.md) correct four Low findings and lifecycle mask consistency |
 | ACH-801 | DONE | Codex and helper | [Movement stability](ACH-801-movement-stability.md): [metrics](ACH-801-movement-report.md), large bearing flips 31 -> 8, ordinary successful replay and full goal regressions verified |
-| ACH-802 | ACTIVE | Claude (sub-agent) | [Withdrawal feasibility and headroom](ACH-802-withdrawal-headroom.md): independent native diagnosis and bounded alternative control |
+| ACH-802 | DONE | Claude (sub-agent) | [Withdrawal feasibility and headroom](ACH-802-withdrawal-headroom.md) - [report](ACH-802-report.md): six/eight-unit arrival fails because the fixed 24-unit Reach circle cannot hold their rigid collision discs (engine best 25.1-25.8 vs 24.01; physical, not a controller or plan failure); no plan headroom exists, so do not unmask Withdraw plans; opt-in ETA-paced departure fixes west-rally (12/16 -> 16/16, zero loss) but its southwest-column gain is knife-edge |
 | ACH-803 | DONE | Fresh cheap reviewer and Codex | [Independent review](ACH-803-stability-review.md): two P2 findings; [resolutions](ACH-803-resolution.md) add no-proposal intent revocation and generation-aware metrics |
 | ACH-804 | DONE | Codex and helper | [Withdrawal approach controls](ACH-804-withdrawal-controls.md): explicit direct versus detour, shared safety, 12 native comparisons; both 2/6, useful learned headroom remains open |
+| ACH-805 | DONE | Codex and firing-diagnosis helper | [Engagement diagnosis](ACH-805-engagement-diagnosis.md), [native firing evidence](ACH-805-firing-report.md): all 2,160 hashes match; independent avoidance/factory priority separates the platoon's firing. Team contacts already shared. Coordinated engagement correction remains to implement. |
 
 Claim a READY task here before starting. Put findings in the task's sibling report file and link it from the task. Preserve other agents' entries and edits. First-milestone tasks are complete. Current file ownership is listed in ACH-401/402. Root alone owns the narrowly scoped MiniBAR routing correctness patch; helpers keep that dependency read-only. The exact patch is `patches/minibar-route-start.patch`, applied after automated approval; it changes the next campaign's identity. Claude's previous offline notice is superseded by the user's latest instruction and Claude's resumed monitoring. See [TODO](../TODO.md) for the sequence.
 
 # Completion
 
-Tasks that are complete and do not require any further review can have their files moved to the `completed` subfolder.
+Tasks that are complete and do not require any further review can have their files moved to the `completed` subfolder. As of 2026-10-20 the ACH-0xx through ACH-406 task and report files live there; the ACH-410 and ACH-5xx files stay in this folder while the functional-platoon work is current.
 
 ## Implementation
 

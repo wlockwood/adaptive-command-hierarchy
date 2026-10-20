@@ -6,9 +6,9 @@ Claude, 2026-10-19 (system clock, PDT, 21:5x). Status: implemented and verified 
 
 | File | Change |
 | --- | --- |
-| [runtime.rs](../crates/ach-core/src/runtime.rs) | New `SelectorPolicy::Tactical` variant (serialized `tactical`); `fixed_mode()` returns `None` for it; doc comment updated |
-| [squad.rs](../crates/ach-core/src/brains/squad.rs) | New private `SquadController::tactical_mode`; `requested_mode` now matches on the selector explicitly (`Heuristic => scripted`, `Tactical => tactical_mode`, the five fixed controls unchanged in meaning) |
-| [tactical.rs](../crates/ach-core/tests/tactical.rs) | New: 30 tests |
+| [runtime.rs](../../crates/ach-core/src/runtime.rs) | New `SelectorPolicy::Tactical` variant (serialized `tactical`); `fixed_mode()` returns `None` for it; doc comment updated |
+| [squad.rs](../../crates/ach-core/src/brains/squad.rs) | New private `SquadController::tactical_mode`; `requested_mode` now matches on the selector explicitly (`Heuristic => scripted`, `Tactical => tactical_mode`, the five fixed controls unchanged in meaning) |
+| [tactical.rs](../../crates/ach-core/tests/tactical.rs) | New: 30 tests |
 
 ## Public API changes
 
