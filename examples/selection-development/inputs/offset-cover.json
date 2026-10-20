@@ -1,0 +1,62 @@
+{
+  "source_version": 1,
+  "map_name": "ACH synthetic offset cover",
+  "content_hash": "ach-dev-offset-cover-v1",
+  "width": 768,
+  "depth": 512,
+  "water_level": 0,
+  "heights": {
+    "origin_x": 0,
+    "values": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "step_z": 512,
+    "origin_z": 0,
+    "step_x": 768,
+    "rows": 2,
+    "cols": 2
+  },
+  "passability": [
+    {
+      "passable": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "cell_size_z": 256,
+      "cell_size_x": 384,
+      "movement_class": "BOT",
+      "rows": 2,
+      "cols": 2
+    }
+  ],
+  "continuous_metal": null,
+  "metal_nodes": [],
+  "geothermal_nodes": [],
+  "static_blockers": [
+    {
+      "reclaim_time": 0,
+      "z": 232,
+      "max_z": 256,
+      "reclaimable": false,
+      "x": 392,
+      "metal": 0,
+      "y": 0,
+      "min_x": 376,
+      "blocks_fire": true,
+      "max_x": 408,
+      "energy": 0,
+      "fire_height": 60,
+      "feature_id": 1,
+      "blocks_movement": true,
+      "crushable": false,
+      "geothermal": false,
+      "definition": "synthetic-cover",
+      "min_z": 208
+    }
+  ]
+}

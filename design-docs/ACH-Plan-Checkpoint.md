@@ -2,6 +2,8 @@
 
 This checkpoint records the completed work after the initial POC commit `8e0df61`.
 
+Checkpoint commit: `bfd789c`. Subsequent [S1 headroom development results](ACH-S1-Headroom-Results.md) add a candidate and separate families; full S1 qualification remains open and the candidate is not promoted. The items below describe the checkpoint itself.
+
 - Initial six-controller POC and MiniBAR adapter: complete within the [declared limits](ACH-First-Milestone-Results.md).
 - Offline replay and hierarchy inspector: complete; [qualification](ACH-Replay-Inspector-Results.md).
 - Target protection and contested objectives: complete; DEFEND protects an asset against opposing RAID, rather than excluding enemies from a circle; [qualification](ACH-Contested-Objectives-Results.md).

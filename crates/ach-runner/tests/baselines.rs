@@ -43,7 +43,7 @@ fn runner(args: &[&str]) -> Output {
 }
 
 #[test]
-fn matched_suite_emits_six_selectors_on_both_seeds_without_per_episode_exports() {
+fn matched_suite_emits_seven_selectors_on_both_seeds_without_per_episode_exports() {
     let (root, scenarios) = fixture();
     let out = root.join("comparison");
     let result = runner(&[
@@ -60,19 +60,27 @@ fn matched_suite_emits_six_selectors_on_both_seeds_without_per_episode_exports()
     let report: serde_json::Value =
         serde_json::from_slice(&fs::read(out.join("baseline-report.json")).unwrap()).unwrap();
     let rows = report["results"].as_array().unwrap();
-    assert_eq!(rows.len(), 12);
+    assert_eq!(rows.len(), 14);
     assert_eq!(report["cases"].as_array().unwrap().len(), 2);
     assert_eq!(report["learner_side"], 0);
     assert_eq!(report["seed_sensitivity"]["scenario_files"], 1);
-    assert_eq!(report["seed_sensitivity"]["groups_with_multiple_seeds"], 6);
+    assert_eq!(report["seed_sensitivity"]["groups_with_multiple_seeds"], 7);
     assert_eq!(
         report["seed_sensitivity"]["groups_with_identical_reported_metrics"],
-        6
+        7
     );
     for seed in [7, 19] {
         let matched: Vec<_> = rows.iter().filter(|row| row["seed"] == seed).collect();
-        assert_eq!(matched.len(), 6);
-        for selector in ["heuristic", "charge", "hold", "orbit", "encircle", "kite"] {
+        assert_eq!(matched.len(), 7);
+        for selector in [
+            "heuristic",
+            "tactical",
+            "charge",
+            "hold",
+            "orbit",
+            "encircle",
+            "kite",
+        ] {
             let row = matched
                 .iter()
                 .find(|row| row["selector"] == selector)
@@ -86,7 +94,9 @@ fn matched_suite_emits_six_selectors_on_both_seeds_without_per_episode_exports()
                 matched[0]["base_configuration_fingerprint"]
             );
             assert_eq!(row["summary"]["rejected"], 0);
-            if selector != "heuristic" {
+            if selector == "heuristic" || selector == "tactical" {
+                assert!(row["formations"]["named_mode_request_share"].is_null());
+            } else {
                 assert!(
                     row["formations"]["requested"][selector]
                         .as_u64()
@@ -98,7 +108,24 @@ fn matched_suite_emits_six_selectors_on_both_seeds_without_per_episode_exports()
         }
     }
     assert!(report["provenance"]["build"]["ach"]["content_fingerprint"].is_string());
-    assert_eq!(report["selectors"].as_array().unwrap().len(), 6);
+    assert_eq!(report["selectors"].as_array().unwrap().len(), 7);
+    assert!(
+        report["paired_comparisons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|pair| pair["selector"] == "tactical")
+    );
+    for case in report["hindsight_diagnostic"]["cases"].as_array().unwrap() {
+        for field in [
+            "requested_mission_successful_fixed_modes",
+            "final_mission_successful_fixed_modes",
+        ] {
+            assert!(case[field].as_array().unwrap().iter().all(|mode| {
+                ["charge", "hold", "orbit", "encircle", "kite"].contains(&mode.as_str().unwrap())
+            }));
+        }
+    }
     assert_eq!(
         fs::read_dir(&out).unwrap().count(),
         1,
@@ -160,7 +187,7 @@ fn paired_report_includes_regressions_after_authorized_mission_revision() {
     assert_eq!(encircle["mission_changed_cases"], serde_json::json!([0, 1]));
     assert_eq!(
         report["seed_sensitivity"]["groups_with_identical_reported_metrics"],
-        6
+        7
     );
     assert_eq!(report["seed_sensitivity"]["seed_variation_observed"], false);
     assert!(
@@ -168,7 +195,7 @@ fn paired_report_includes_regressions_after_authorized_mission_revision() {
             .as_array()
             .unwrap()
             .iter()
-            .filter(|row| row["selector"] != "heuristic")
+            .filter(|row| !["heuristic", "tactical"].contains(&row["selector"].as_str().unwrap()))
             .all(|row| row["named_mode_request_share"]
                 .as_f64()
                 .is_some_and(|share| (0.0..=1.0).contains(&share)))
@@ -205,6 +232,48 @@ fn comparison_accepts_uppercase_json_and_names_directory_errors() {
 }
 
 #[test]
+fn comparison_runs_external_development_families_with_observed_seed_variation() {
+    let root = scratch();
+    let scenarios =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/selection-development");
+    let out = root.join("development");
+    let result = runner(&[
+        "--compare-formations",
+        scenarios.to_str().unwrap(),
+        "--out",
+        out.to_str().unwrap(),
+    ]);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let report: serde_json::Value =
+        serde_json::from_slice(&fs::read(out.join("baseline-report.json")).unwrap()).unwrap();
+    assert_eq!(report["results"].as_array().unwrap().len(), 8 * 2 * 7);
+    assert_eq!(report["seed_sensitivity"]["scenario_files"], 8);
+    assert_eq!(report["seed_sensitivity"]["seed_variation_observed"], true);
+    assert_eq!(report["reference_selector"], "heuristic");
+    assert_eq!(
+        report["candidate_selectors"],
+        serde_json::json!(["tactical"])
+    );
+    assert_eq!(report["fixed_mode_selectors"].as_array().unwrap().len(), 5);
+    assert!(
+        report["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|row| row["summary"]["rejected"] == 0)
+    );
+    assert!(report["cases"].as_array().unwrap().iter().all(|case| {
+        case["configuration"]["catalog_path"]
+            .as_str()
+            .is_some_and(|path| PathBuf::from(path).is_absolute())
+    }));
+}
+
+#[test]
 fn selected_side_and_seed_change_only_the_learner_policy() {
     let (root, scenarios) = fixture();
     let out = root.join("comparison");
@@ -226,7 +295,7 @@ fn selected_side_and_seed_change_only_the_learner_policy() {
     let report: serde_json::Value =
         serde_json::from_slice(&fs::read(out.join("baseline-report.json")).unwrap()).unwrap();
     assert_eq!(report["learner_side"], 1);
-    assert_eq!(report["results"].as_array().unwrap().len(), 6);
+    assert_eq!(report["results"].as_array().unwrap().len(), 7);
     assert!(
         report["results"]
             .as_array()
@@ -236,7 +305,7 @@ fn selected_side_and_seed_change_only_the_learner_policy() {
     );
     for row in report["results"].as_array().unwrap() {
         let selector = row["selector"].as_str().unwrap();
-        if selector != "heuristic" {
+        if !["heuristic", "tactical"].contains(&selector) {
             assert!(
                 row["formations"]["requested"][selector]
                     .as_u64()

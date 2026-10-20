@@ -1,0 +1,264 @@
+{
+  "type": "hello",
+  "protocol": 1,
+  "catalog_version": 1,
+  "game_version": "ACH synthetic development catalog; illustrative, not BAR unit statistics",
+  "unit_catalog": {
+    "dev-short": {
+      "health": 200,
+      "metal_cost": 40,
+      "energy_cost": 20,
+      "build_time": 30,
+      "is_mobile": true,
+      "movement_class": "BOT",
+      "sight_distance": 800,
+      "radar_radius": 0,
+      "flanking": {
+        "mode": 0
+      },
+      "simulation": {
+        "max_speed": 50,
+        "reverse_speed": 0,
+        "acceleration": 200,
+        "braking": 200,
+        "turn_rate": 360,
+        "turn_in_place": true,
+        "turn_in_place_angle_limit": 90,
+        "radius": 5,
+        "weapons": [
+          {
+            "name": "synthetic-development-gun",
+            "damage": 30,
+            "range": 85,
+            "reload": 0.5,
+            "hitscan": true,
+            "turret": true,
+            "accuracy": 0,
+            "moving_accuracy": 0,
+            "spray_angle": 0,
+            "target_move_error": 0,
+            "area_of_effect": 0
+          }
+        ]
+      }
+    },
+    "dev-medium": {
+      "health": 200,
+      "metal_cost": 40,
+      "energy_cost": 20,
+      "build_time": 30,
+      "is_mobile": true,
+      "movement_class": "BOT",
+      "sight_distance": 800,
+      "radar_radius": 0,
+      "flanking": {
+        "mode": 0
+      },
+      "simulation": {
+        "max_speed": 50,
+        "reverse_speed": 0,
+        "acceleration": 200,
+        "braking": 200,
+        "turn_rate": 360,
+        "turn_in_place": true,
+        "turn_in_place_angle_limit": 90,
+        "radius": 5,
+        "weapons": [
+          {
+            "name": "synthetic-development-gun",
+            "damage": 30,
+            "range": 140,
+            "reload": 0.5,
+            "hitscan": true,
+            "turret": true,
+            "accuracy": 0,
+            "moving_accuracy": 0,
+            "spray_angle": 0,
+            "target_move_error": 0,
+            "area_of_effect": 0
+          }
+        ]
+      }
+    },
+    "dev-long": {
+      "health": 200,
+      "metal_cost": 40,
+      "energy_cost": 20,
+      "build_time": 30,
+      "is_mobile": true,
+      "movement_class": "BOT",
+      "sight_distance": 800,
+      "radar_radius": 0,
+      "flanking": {
+        "mode": 0
+      },
+      "simulation": {
+        "max_speed": 50,
+        "reverse_speed": 0,
+        "acceleration": 200,
+        "braking": 200,
+        "turn_rate": 360,
+        "turn_in_place": true,
+        "turn_in_place_angle_limit": 90,
+        "radius": 5,
+        "weapons": [
+          {
+            "name": "synthetic-development-gun",
+            "damage": 30,
+            "range": 220,
+            "reload": 0.5,
+            "hitscan": true,
+            "turret": true,
+            "accuracy": 0,
+            "moving_accuracy": 0,
+            "spray_angle": 0,
+            "target_move_error": 0,
+            "area_of_effect": 0
+          }
+        ]
+      }
+    },
+    "dev-spread": {
+      "health": 120,
+      "metal_cost": 40,
+      "energy_cost": 20,
+      "build_time": 30,
+      "is_mobile": true,
+      "movement_class": "BOT",
+      "sight_distance": 800,
+      "radar_radius": 0,
+      "flanking": {
+        "mode": 0
+      },
+      "simulation": {
+        "max_speed": 50,
+        "reverse_speed": 0,
+        "acceleration": 200,
+        "braking": 200,
+        "turn_rate": 360,
+        "turn_in_place": true,
+        "turn_in_place_angle_limit": 90,
+        "radius": 5,
+        "weapons": [
+          {
+            "name": "synthetic-development-gun",
+            "damage": 30,
+            "range": 180,
+            "reload": 0.5,
+            "hitscan": true,
+            "turret": true,
+            "accuracy": 0.12,
+            "moving_accuracy": 0.12,
+            "spray_angle": 0,
+            "target_move_error": 0,
+            "area_of_effect": 0
+          }
+        ]
+      }
+    },
+    "dev-short-sight": {
+      "health": 200,
+      "metal_cost": 40,
+      "energy_cost": 20,
+      "build_time": 30,
+      "is_mobile": true,
+      "movement_class": "BOT",
+      "sight_distance": 180,
+      "radar_radius": 0,
+      "flanking": {
+        "mode": 0
+      },
+      "simulation": {
+        "max_speed": 50,
+        "reverse_speed": 0,
+        "acceleration": 200,
+        "braking": 200,
+        "turn_rate": 360,
+        "turn_in_place": true,
+        "turn_in_place_angle_limit": 90,
+        "radius": 5,
+        "weapons": [
+          {
+            "name": "synthetic-development-gun",
+            "damage": 30,
+            "range": 140,
+            "reload": 0.5,
+            "hitscan": true,
+            "turret": true,
+            "accuracy": 0,
+            "moving_accuracy": 0,
+            "spray_angle": 0,
+            "target_move_error": 0,
+            "area_of_effect": 0
+          }
+        ]
+      }
+    },
+    "dev-short-sight-long": {
+      "health": 200,
+      "metal_cost": 40,
+      "energy_cost": 20,
+      "build_time": 30,
+      "is_mobile": true,
+      "movement_class": "BOT",
+      "sight_distance": 180,
+      "radar_radius": 0,
+      "flanking": {
+        "mode": 0
+      },
+      "simulation": {
+        "max_speed": 50,
+        "reverse_speed": 0,
+        "acceleration": 200,
+        "braking": 200,
+        "turn_rate": 360,
+        "turn_in_place": true,
+        "turn_in_place_angle_limit": 90,
+        "radius": 5,
+        "weapons": [
+          {
+            "name": "synthetic-development-gun",
+            "damage": 30,
+            "range": 220,
+            "reload": 0.5,
+            "hitscan": true,
+            "turret": true,
+            "accuracy": 0,
+            "moving_accuracy": 0,
+            "spray_angle": 0,
+            "target_move_error": 0,
+            "area_of_effect": 0
+          }
+        ]
+      }
+    },
+    "dev-asset": {
+      "health": 600,
+      "metal_cost": 200,
+      "energy_cost": 100,
+      "is_building": true,
+      "is_factory": true,
+      "is_builder": true,
+      "build_options": [
+        "dev-medium"
+      ],
+      "build_speed": 30,
+      "build_distance": 200,
+      "footprint": [
+        2,
+        2
+      ],
+      "sight_distance": 800,
+      "radar_radius": 0,
+      "flanking": {
+        "mode": 0
+      },
+      "simulation": {
+        "radius": 16,
+        "max_speed": 0,
+        "height": 32,
+        "weapons": []
+      }
+    }
+  }
+}

@@ -2,7 +2,7 @@ mod artifacts;
 mod baselines;
 mod inspector;
 use std::{collections::BTreeSet, path::PathBuf};
-const HELP: &str = "Adaptive Command Hierarchy: deterministic MiniBAR POC\nUsage: ach-runner --scenario FILE [--seed N] [--max-ticks N] [--doctrine preserve|raid|sacrifice] [--selector heuristic|charge|hold|orbit|encircle|kite] [--learner-side 0|1] [--out DIRECTORY]\n       ach-runner --inspect RUN_DIRECTORY [--out NEW_HTML_FILE]\n       ach-runner --compare-formations SCENARIO_DIRECTORY [--seed N] [--learner-side 0|1] [--out NEW_DIRECTORY]\nComparison defaults: seeds 7 and 19, learner side 0, unchanged opponent. Scenario-relative catalog/map paths are supported. Existing output paths are never overwritten.\n";
+const HELP: &str = "Adaptive Command Hierarchy: deterministic MiniBAR POC\nUsage: ach-runner --scenario FILE [--seed N] [--max-ticks N] [--doctrine preserve|raid|sacrifice] [--selector heuristic|tactical|charge|hold|orbit|encircle|kite] [--learner-side 0|1] [--out DIRECTORY]\n       ach-runner --inspect RUN_DIRECTORY [--out NEW_HTML_FILE]\n       ach-runner --compare-formations SCENARIO_DIRECTORY [--seed N] [--learner-side 0|1] [--out NEW_DIRECTORY]\nComparison defaults: seeds 7 and 19, learner side 0, unchanged opponent. Scenario-relative catalog/map paths are supported. Existing output paths are never overwritten.\n";
 fn main() {
     if let Err(e) = run() {
         eprintln!("ACH: {e}");
@@ -77,7 +77,8 @@ fn run() -> Result<(), String> {
             "--selector" => {
                 if !baselines::SELECTORS.contains(&value.as_str()) {
                     return Err(
-                        "invalid selector; use heuristic|charge|hold|orbit|encircle|kite".into(),
+                        "invalid selector; use heuristic|tactical|charge|hold|orbit|encircle|kite"
+                            .into(),
                     );
                 }
                 selector = Some(value.clone());

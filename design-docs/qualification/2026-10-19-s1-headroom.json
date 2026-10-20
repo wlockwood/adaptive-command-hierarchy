@@ -1,0 +1,1170 @@
+{
+  "kind": "ach-s1-headroom-development",
+  "schema_version": 1,
+  "qualified_utc": "2026-10-20T05:04:12.1470244Z",
+  "checkpoint": "bfd789c",
+  "identity_stage": "qualified working tree after review correction, before commit",
+  "executable_sha256": "70B3F1BAB7EC8457DB40D0111D0611380B4D2B85558EBFFE29518B7B772968F6",
+  "provenance": {
+    "build": {
+      "ach": {
+        "content_fingerprint": "5542411bb7bbb780",
+        "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+        "source_files": 59
+      },
+      "minibar": {
+        "content_fingerprint": "26807b9f522ecbdc",
+        "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+        "source_files": 61
+      },
+      "source_identity_stage": "cargo-build"
+    },
+    "configuration_fingerprint_algorithm": "fnv1a64",
+    "current_worktree": {
+      "ach": {
+        "content_fingerprint": "5542411bb7bbb780",
+        "dirty": true,
+        "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+        "head": "bfd789c9573a762dd9eb7bd9ee453b4c6e35886f",
+        "source_files": 59
+      },
+      "minibar": {
+        "content_fingerprint": "26807b9f522ecbdc",
+        "dirty": true,
+        "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+        "head": "8994234ef8ec954c729a3d4fb72664337949964b",
+        "source_files": 61
+      }
+    },
+    "executable": {
+      "content_fingerprint": "de79191b514ede76",
+      "fingerprint_algorithm": "fnv1a64",
+      "size_bytes": 3776512
+    },
+    "executor_version": "deterministic-five-modes-v1"
+  },
+  "comparison_episodes": 812.0,
+  "comparison_engine_rejections": 0,
+  "legacy_summary_rows_unchanged": 312,
+  "comparisons": [
+    {
+      "name": "legacy-side0",
+      "command": "target/baseline-verification/release/ach-runner.exe --compare-formations examples --learner-side 0 --out runs/s1-headroom-final-20261019/legacy-side0",
+      "learner_side": 0,
+      "seeds": [
+        7,
+        19
+      ],
+      "episodes": 182,
+      "seed_sensitivity": {
+        "distinct_reported_metric_variants": 91,
+        "groups_with_identical_reported_metrics": 91,
+        "groups_with_multiple_seeds": 91,
+        "interpretation": "Compares recorded outcome/count/formation metrics, not complete trajectories. Additional seeds alone do not establish independent replicates or generalization.",
+        "scenario_files": 13,
+        "scenario_selector_groups": 91,
+        "seed_count": 2,
+        "seed_variation_observed": false
+      },
+      "selectors": [
+        {
+          "engine_actions": 1916,
+          "engine_rejections": 0,
+          "episodes": 26,
+          "final_mission_successes": 16,
+          "learner_combat_losses": 36,
+          "mission_changes": 2,
+          "named_mode_request_share": null,
+          "requested_mission_successes": 14,
+          "selector": "heuristic"
+        },
+        {
+          "engine_actions": 1714,
+          "engine_rejections": 0,
+          "episodes": 26,
+          "final_mission_successes": 14,
+          "learner_combat_losses": 30,
+          "mission_changes": 2,
+          "named_mode_request_share": null,
+          "requested_mission_successes": 12,
+          "selector": "tactical"
+        },
+        {
+          "engine_actions": 3354,
+          "engine_rejections": 0,
+          "episodes": 26,
+          "final_mission_successes": 14,
+          "learner_combat_losses": 36,
+          "mission_changes": 2,
+          "named_mode_request_share": 0.8966049382716049,
+          "requested_mission_successes": 14,
+          "selector": "charge"
+        },
+        {
+          "engine_actions": 1008,
+          "engine_rejections": 0,
+          "episodes": 26,
+          "final_mission_successes": 10,
+          "learner_combat_losses": 36,
+          "mission_changes": 2,
+          "named_mode_request_share": 1.0,
+          "requested_mission_successes": 10,
+          "selector": "hold"
+        },
+        {
+          "engine_actions": 4104,
+          "engine_rejections": 0,
+          "episodes": 26,
+          "final_mission_successes": 10,
+          "learner_combat_losses": 40,
+          "mission_changes": 2,
+          "named_mode_request_share": 0.5095679012345679,
+          "requested_mission_successes": 10,
+          "selector": "orbit"
+        },
+        {
+          "engine_actions": 3054,
+          "engine_rejections": 0,
+          "episodes": 26,
+          "final_mission_successes": 16,
+          "learner_combat_losses": 40,
+          "mission_changes": 2,
+          "named_mode_request_share": 0.48919753086419754,
+          "requested_mission_successes": 16,
+          "selector": "encircle"
+        },
+        {
+          "engine_actions": 3380,
+          "engine_rejections": 0,
+          "episodes": 26,
+          "final_mission_successes": 16,
+          "learner_combat_losses": 26,
+          "mission_changes": 2,
+          "named_mode_request_share": 0.4901234567901235,
+          "requested_mission_successes": 14,
+          "selector": "kite"
+        }
+      ],
+      "tactical_pairing": {
+        "engine_actions_delta": -202,
+        "final_mission_gain_cases": [
+          22,
+          23
+        ],
+        "final_mission_regression_cases": [
+          8,
+          9,
+          10,
+          11
+        ],
+        "learner_losses_delta": -6,
+        "mission_changed_cases": [
+          4,
+          5
+        ],
+        "requested_mission_gain_cases": [
+          22,
+          23
+        ],
+        "requested_mission_regression_cases": [
+          8,
+          9,
+          10,
+          11
+        ],
+        "selector": "tactical"
+      },
+      "tactical_final_gain_scenarios": [
+        "reinforcement",
+        "reinforcement"
+      ],
+      "tactical_final_regression_scenarios": [
+        "hold",
+        "hold",
+        "missing-capability",
+        "missing-capability"
+      ],
+      "timing": {
+        "episodes_per_second": 136.47311479638512,
+        "evaluation_seconds": 1.333596,
+        "native_ticks": 109200
+      },
+      "report_sha256": "24515F2B5118CDB05305833B217B337850446DEE82CA288E3696F572BC6C6B62",
+      "external_sources": [
+        "[{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null}]"
+      ]
+    },
+    {
+      "name": "legacy-side1",
+      "command": "target/baseline-verification/release/ach-runner.exe --compare-formations examples --learner-side 1 --out runs/s1-headroom-final-20261019/legacy-side1",
+      "learner_side": 1,
+      "seeds": [
+        7,
+        19
+      ],
+      "episodes": 182,
+      "seed_sensitivity": {
+        "distinct_reported_metric_variants": 91,
+        "groups_with_identical_reported_metrics": 91,
+        "groups_with_multiple_seeds": 91,
+        "interpretation": "Compares recorded outcome/count/formation metrics, not complete trajectories. Additional seeds alone do not establish independent replicates or generalization.",
+        "scenario_files": 13,
+        "scenario_selector_groups": 91,
+        "seed_count": 2,
+        "seed_variation_observed": false
+      },
+      "selectors": [
+        {
+          "engine_actions": 1916,
+          "engine_rejections": 0,
+          "episodes": 26,
+          "final_mission_successes": 16,
+          "learner_combat_losses": 48,
+          "mission_changes": 0,
+          "named_mode_request_share": null,
+          "requested_mission_successes": 16,
+          "selector": "heuristic"
+        },
+        {
+          "engine_actions": 1922,
+          "engine_rejections": 0,
+          "episodes": 26,
+          "final_mission_successes": 16,
+          "learner_combat_losses": 48,
+          "mission_changes": 0,
+          "named_mode_request_share": null,
+          "requested_mission_successes": 16,
+          "selector": "tactical"
+        },
+        {
+          "engine_actions": 1916,
+          "engine_rejections": 0,
+          "episodes": 26,
+          "final_mission_successes": 16,
+          "learner_combat_losses": 48,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.825287356321839,
+          "requested_mission_successes": 16,
+          "selector": "charge"
+        },
+        {
+          "engine_actions": 1420,
+          "engine_rejections": 0,
+          "episodes": 26,
+          "final_mission_successes": 14,
+          "learner_combat_losses": 46,
+          "mission_changes": 0,
+          "named_mode_request_share": 1.0,
+          "requested_mission_successes": 14,
+          "selector": "hold"
+        },
+        {
+          "engine_actions": 4168,
+          "engine_rejections": 0,
+          "episodes": 26,
+          "final_mission_successes": 16,
+          "learner_combat_losses": 54,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.5365060597103163,
+          "requested_mission_successes": 16,
+          "selector": "orbit"
+        },
+        {
+          "engine_actions": 2070,
+          "engine_rejections": 0,
+          "episodes": 26,
+          "final_mission_successes": 16,
+          "learner_combat_losses": 46,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.745908955667956,
+          "requested_mission_successes": 16,
+          "selector": "encircle"
+        },
+        {
+          "engine_actions": 1928,
+          "engine_rejections": 0,
+          "episodes": 26,
+          "final_mission_successes": 14,
+          "learner_combat_losses": 48,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.5758620689655173,
+          "requested_mission_successes": 14,
+          "selector": "kite"
+        }
+      ],
+      "tactical_pairing": {
+        "engine_actions_delta": 6,
+        "final_mission_gain_cases": [],
+        "final_mission_regression_cases": [],
+        "learner_losses_delta": 0,
+        "mission_changed_cases": [],
+        "requested_mission_gain_cases": [],
+        "requested_mission_regression_cases": [],
+        "selector": "tactical"
+      },
+      "tactical_final_gain_scenarios": [],
+      "tactical_final_regression_scenarios": [],
+      "timing": {
+        "episodes_per_second": 137.14108313575346,
+        "evaluation_seconds": 1.3271005,
+        "native_ticks": 107896
+      },
+      "report_sha256": "C4679CBE76C4D586B975F799676E48684FF7E922AEB839A038F1BFCF5C19D9B1",
+      "external_sources": [
+        "[{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":null,\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null}]"
+      ]
+    },
+    {
+      "name": "development-side0",
+      "command": "target/baseline-verification/release/ach-runner.exe --compare-formations examples/selection-development --learner-side 0 --out runs/s1-headroom-final-20261019/development-side0",
+      "learner_side": 0,
+      "seeds": [
+        7,
+        19
+      ],
+      "episodes": 112,
+      "seed_sensitivity": {
+        "distinct_reported_metric_variants": 63,
+        "groups_with_identical_reported_metrics": 49,
+        "groups_with_multiple_seeds": 56,
+        "interpretation": "Compares recorded outcome/count/formation metrics, not complete trajectories. Additional seeds alone do not establish independent replicates or generalization.",
+        "scenario_files": 8,
+        "scenario_selector_groups": 56,
+        "seed_count": 2,
+        "seed_variation_observed": true
+      },
+      "selectors": [
+        {
+          "engine_actions": 164,
+          "engine_rejections": 0,
+          "episodes": 16,
+          "final_mission_successes": 8,
+          "learner_combat_losses": 18,
+          "mission_changes": 0,
+          "named_mode_request_share": null,
+          "requested_mission_successes": 8,
+          "selector": "heuristic"
+        },
+        {
+          "engine_actions": 198,
+          "engine_rejections": 0,
+          "episodes": 16,
+          "final_mission_successes": 8,
+          "learner_combat_losses": 16,
+          "mission_changes": 0,
+          "named_mode_request_share": null,
+          "requested_mission_successes": 8,
+          "selector": "tactical"
+        },
+        {
+          "engine_actions": 354,
+          "engine_rejections": 0,
+          "episodes": 16,
+          "final_mission_successes": 6,
+          "learner_combat_losses": 20,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.69625,
+          "requested_mission_successes": 6,
+          "selector": "charge"
+        },
+        {
+          "engine_actions": 114,
+          "engine_rejections": 0,
+          "episodes": 16,
+          "final_mission_successes": 9,
+          "learner_combat_losses": 15,
+          "mission_changes": 0,
+          "named_mode_request_share": 1.0,
+          "requested_mission_successes": 9,
+          "selector": "hold"
+        },
+        {
+          "engine_actions": 363,
+          "engine_rejections": 0,
+          "episodes": 16,
+          "final_mission_successes": 6,
+          "learner_combat_losses": 22,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.31,
+          "requested_mission_successes": 6,
+          "selector": "orbit"
+        },
+        {
+          "engine_actions": 352,
+          "engine_rejections": 0,
+          "episodes": 16,
+          "final_mission_successes": 7,
+          "learner_combat_losses": 21,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.42625,
+          "requested_mission_successes": 7,
+          "selector": "encircle"
+        },
+        {
+          "engine_actions": 357,
+          "engine_rejections": 0,
+          "episodes": 16,
+          "final_mission_successes": 9,
+          "learner_combat_losses": 16,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.36998706338939197,
+          "requested_mission_successes": 9,
+          "selector": "kite"
+        }
+      ],
+      "tactical_pairing": {
+        "engine_actions_delta": 34,
+        "final_mission_gain_cases": [],
+        "final_mission_regression_cases": [],
+        "learner_losses_delta": -2,
+        "mission_changed_cases": [],
+        "requested_mission_gain_cases": [],
+        "requested_mission_regression_cases": [],
+        "selector": "tactical"
+      },
+      "tactical_final_gain_scenarios": [],
+      "tactical_final_regression_scenarios": [],
+      "timing": {
+        "episodes_per_second": 145.19492937822346,
+        "evaluation_seconds": 0.7713768,
+        "native_ticks": 66793
+      },
+      "report_sha256": "3B6FDB5DBBF986A0423AD77529AD1B2B7D92550324EDFA4B00E05CD319249455",
+      "external_sources": [
+        "[{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":\"e0ce25d5091ecd39\"},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":\"e0ce25d5091ecd39\"},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null}]"
+      ]
+    },
+    {
+      "name": "development-side1",
+      "command": "target/baseline-verification/release/ach-runner.exe --compare-formations examples/selection-development --learner-side 1 --out runs/s1-headroom-final-20261019/development-side1",
+      "learner_side": 1,
+      "seeds": [
+        7,
+        19
+      ],
+      "episodes": 112,
+      "seed_sensitivity": {
+        "distinct_reported_metric_variants": 63,
+        "groups_with_identical_reported_metrics": 49,
+        "groups_with_multiple_seeds": 56,
+        "interpretation": "Compares recorded outcome/count/formation metrics, not complete trajectories. Additional seeds alone do not establish independent replicates or generalization.",
+        "scenario_files": 8,
+        "scenario_selector_groups": 56,
+        "seed_count": 2,
+        "seed_variation_observed": true
+      },
+      "selectors": [
+        {
+          "engine_actions": 164,
+          "engine_rejections": 0,
+          "episodes": 16,
+          "final_mission_successes": 10,
+          "learner_combat_losses": 18,
+          "mission_changes": 0,
+          "named_mode_request_share": null,
+          "requested_mission_successes": 10,
+          "selector": "heuristic"
+        },
+        {
+          "engine_actions": 188,
+          "engine_rejections": 0,
+          "episodes": 16,
+          "final_mission_successes": 10,
+          "learner_combat_losses": 18,
+          "mission_changes": 0,
+          "named_mode_request_share": null,
+          "requested_mission_successes": 10,
+          "selector": "tactical"
+        },
+        {
+          "engine_actions": 164,
+          "engine_rejections": 0,
+          "episodes": 16,
+          "final_mission_successes": 10,
+          "learner_combat_losses": 18,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.7175,
+          "requested_mission_successes": 10,
+          "selector": "charge"
+        },
+        {
+          "engine_actions": 107,
+          "engine_rejections": 0,
+          "episodes": 16,
+          "final_mission_successes": 9,
+          "learner_combat_losses": 15,
+          "mission_changes": 0,
+          "named_mode_request_share": 1.0,
+          "requested_mission_successes": 9,
+          "selector": "hold"
+        },
+        {
+          "engine_actions": 610,
+          "engine_rejections": 0,
+          "episodes": 16,
+          "final_mission_successes": 8,
+          "learner_combat_losses": 20,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.4425,
+          "requested_mission_successes": 8,
+          "selector": "orbit"
+        },
+        {
+          "engine_actions": 152,
+          "engine_rejections": 0,
+          "episodes": 16,
+          "final_mission_successes": 8,
+          "learner_combat_losses": 21,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.4139715394566624,
+          "requested_mission_successes": 8,
+          "selector": "encircle"
+        },
+        {
+          "engine_actions": 153,
+          "engine_rejections": 0,
+          "episodes": 16,
+          "final_mission_successes": 6,
+          "learner_combat_losses": 21,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.4476067270375162,
+          "requested_mission_successes": 6,
+          "selector": "kite"
+        }
+      ],
+      "tactical_pairing": {
+        "engine_actions_delta": 24,
+        "final_mission_gain_cases": [],
+        "final_mission_regression_cases": [],
+        "learner_losses_delta": 0,
+        "mission_changed_cases": [],
+        "requested_mission_gain_cases": [],
+        "requested_mission_regression_cases": [],
+        "selector": "tactical"
+      },
+      "tactical_final_gain_scenarios": [],
+      "tactical_final_regression_scenarios": [],
+      "timing": {
+        "episodes_per_second": 137.48777187439657,
+        "evaluation_seconds": 0.8146179,
+        "native_ticks": 66386
+      },
+      "report_sha256": "E939F73737DEFDF41797E029E6F2629CE2EE429B2A5A7FFA953DBC5D39AF9582",
+      "external_sources": [
+        "[{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":\"e0ce25d5091ecd39\"},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":\"e0ce25d5091ecd39\"},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null}]"
+      ]
+    },
+    {
+      "name": "development-side0-seed31",
+      "command": "target/baseline-verification/release/ach-runner.exe --compare-formations examples/selection-development --learner-side 0 --out runs/s1-headroom-final-20261019/development-side0-seed31 --seed 31",
+      "learner_side": 0,
+      "seeds": [
+        31
+      ],
+      "episodes": 56,
+      "seed_sensitivity": {
+        "distinct_reported_metric_variants": 56,
+        "groups_with_identical_reported_metrics": 0,
+        "groups_with_multiple_seeds": 0,
+        "interpretation": "Compares recorded outcome/count/formation metrics, not complete trajectories. Additional seeds alone do not establish independent replicates or generalization.",
+        "scenario_files": 8,
+        "scenario_selector_groups": 56,
+        "seed_count": 1,
+        "seed_variation_observed": null
+      },
+      "selectors": [
+        {
+          "engine_actions": 87,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 5,
+          "learner_combat_losses": 8,
+          "mission_changes": 0,
+          "named_mode_request_share": null,
+          "requested_mission_successes": 5,
+          "selector": "heuristic"
+        },
+        {
+          "engine_actions": 104,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 5,
+          "learner_combat_losses": 7,
+          "mission_changes": 0,
+          "named_mode_request_share": null,
+          "requested_mission_successes": 5,
+          "selector": "tactical"
+        },
+        {
+          "engine_actions": 182,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 4,
+          "learner_combat_losses": 9,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.77,
+          "requested_mission_successes": 4,
+          "selector": "charge"
+        },
+        {
+          "engine_actions": 58,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 5,
+          "learner_combat_losses": 7,
+          "mission_changes": 0,
+          "named_mode_request_share": 1.0,
+          "requested_mission_successes": 5,
+          "selector": "hold"
+        },
+        {
+          "engine_actions": 183,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 4,
+          "learner_combat_losses": 10,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.3125,
+          "requested_mission_successes": 4,
+          "selector": "orbit"
+        },
+        {
+          "engine_actions": 179,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 4,
+          "learner_combat_losses": 10,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.43,
+          "requested_mission_successes": 4,
+          "selector": "encircle"
+        },
+        {
+          "engine_actions": 185,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 5,
+          "learner_combat_losses": 7,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.365,
+          "requested_mission_successes": 5,
+          "selector": "kite"
+        }
+      ],
+      "tactical_pairing": {
+        "engine_actions_delta": 17,
+        "final_mission_gain_cases": [],
+        "final_mission_regression_cases": [],
+        "learner_losses_delta": -1,
+        "mission_changed_cases": [],
+        "requested_mission_gain_cases": [],
+        "requested_mission_regression_cases": [],
+        "selector": "tactical"
+      },
+      "tactical_final_gain_scenarios": [],
+      "tactical_final_regression_scenarios": [],
+      "timing": {
+        "episodes_per_second": 144.20271605815694,
+        "evaluation_seconds": 0.3883422,
+        "native_ticks": 33600
+      },
+      "report_sha256": "AEBB8B275A08409EF86B9682FAD57989E395F42EC48715EF461BBE81E8B3CF96",
+      "external_sources": [
+        "[{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":\"e0ce25d5091ecd39\"},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null}]"
+      ]
+    },
+    {
+      "name": "development-side1-seed31",
+      "command": "target/baseline-verification/release/ach-runner.exe --compare-formations examples/selection-development --learner-side 1 --out runs/s1-headroom-final-20261019/development-side1-seed31 --seed 31",
+      "learner_side": 1,
+      "seeds": [
+        31
+      ],
+      "episodes": 56,
+      "seed_sensitivity": {
+        "distinct_reported_metric_variants": 56,
+        "groups_with_identical_reported_metrics": 0,
+        "groups_with_multiple_seeds": 0,
+        "interpretation": "Compares recorded outcome/count/formation metrics, not complete trajectories. Additional seeds alone do not establish independent replicates or generalization.",
+        "scenario_files": 8,
+        "scenario_selector_groups": 56,
+        "seed_count": 1,
+        "seed_variation_observed": null
+      },
+      "selectors": [
+        {
+          "engine_actions": 87,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 4,
+          "learner_combat_losses": 10,
+          "mission_changes": 0,
+          "named_mode_request_share": null,
+          "requested_mission_successes": 4,
+          "selector": "heuristic"
+        },
+        {
+          "engine_actions": 99,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 4,
+          "learner_combat_losses": 10,
+          "mission_changes": 0,
+          "named_mode_request_share": null,
+          "requested_mission_successes": 4,
+          "selector": "tactical"
+        },
+        {
+          "engine_actions": 87,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 4,
+          "learner_combat_losses": 10,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.65,
+          "requested_mission_successes": 4,
+          "selector": "charge"
+        },
+        {
+          "engine_actions": 55,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 4,
+          "learner_combat_losses": 8,
+          "mission_changes": 0,
+          "named_mode_request_share": 1.0,
+          "requested_mission_successes": 4,
+          "selector": "hold"
+        },
+        {
+          "engine_actions": 312,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 4,
+          "learner_combat_losses": 11,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.4826666666666667,
+          "requested_mission_successes": 4,
+          "selector": "orbit"
+        },
+        {
+          "engine_actions": 80,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 3,
+          "learner_combat_losses": 11,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.405,
+          "requested_mission_successes": 3,
+          "selector": "encircle"
+        },
+        {
+          "engine_actions": 92,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 2,
+          "learner_combat_losses": 11,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.455,
+          "requested_mission_successes": 2,
+          "selector": "kite"
+        }
+      ],
+      "tactical_pairing": {
+        "engine_actions_delta": 12,
+        "final_mission_gain_cases": [],
+        "final_mission_regression_cases": [],
+        "learner_losses_delta": 0,
+        "mission_changed_cases": [],
+        "requested_mission_gain_cases": [],
+        "requested_mission_regression_cases": [],
+        "selector": "tactical"
+      },
+      "tactical_final_gain_scenarios": [],
+      "tactical_final_regression_scenarios": [],
+      "timing": {
+        "episodes_per_second": 137.25496924263197,
+        "evaluation_seconds": 0.4079998,
+        "native_ticks": 33211
+      },
+      "report_sha256": "0DA56C1AD6B0B3C6427EA89E4A0DEDD157FAD80FFED85BF212311F45A501A828",
+      "external_sources": [
+        "[{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":\"e0ce25d5091ecd39\"},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null}]"
+      ]
+    },
+    {
+      "name": "development-side0-seed43",
+      "command": "target/baseline-verification/release/ach-runner.exe --compare-formations examples/selection-development --learner-side 0 --out runs/s1-headroom-final-20261019/development-side0-seed43 --seed 43",
+      "learner_side": 0,
+      "seeds": [
+        43
+      ],
+      "episodes": 56,
+      "seed_sensitivity": {
+        "distinct_reported_metric_variants": 56,
+        "groups_with_identical_reported_metrics": 0,
+        "groups_with_multiple_seeds": 0,
+        "interpretation": "Compares recorded outcome/count/formation metrics, not complete trajectories. Additional seeds alone do not establish independent replicates or generalization.",
+        "scenario_files": 8,
+        "scenario_selector_groups": 56,
+        "seed_count": 1,
+        "seed_variation_observed": null
+      },
+      "selectors": [
+        {
+          "engine_actions": 72,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 4,
+          "learner_combat_losses": 9,
+          "mission_changes": 0,
+          "named_mode_request_share": null,
+          "requested_mission_successes": 4,
+          "selector": "heuristic"
+        },
+        {
+          "engine_actions": 89,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 4,
+          "learner_combat_losses": 8,
+          "mission_changes": 0,
+          "named_mode_request_share": null,
+          "requested_mission_successes": 4,
+          "selector": "tactical"
+        },
+        {
+          "engine_actions": 167,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 3,
+          "learner_combat_losses": 10,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.6825,
+          "requested_mission_successes": 3,
+          "selector": "charge"
+        },
+        {
+          "engine_actions": 55,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 4,
+          "learner_combat_losses": 8,
+          "mission_changes": 0,
+          "named_mode_request_share": 1.0,
+          "requested_mission_successes": 4,
+          "selector": "hold"
+        },
+        {
+          "engine_actions": 170,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 3,
+          "learner_combat_losses": 11,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.2925,
+          "requested_mission_successes": 3,
+          "selector": "orbit"
+        },
+        {
+          "engine_actions": 167,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 3,
+          "learner_combat_losses": 11,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.415,
+          "requested_mission_successes": 3,
+          "selector": "encircle"
+        },
+        {
+          "engine_actions": 167,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 4,
+          "learner_combat_losses": 8,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.3425,
+          "requested_mission_successes": 4,
+          "selector": "kite"
+        }
+      ],
+      "tactical_pairing": {
+        "engine_actions_delta": 17,
+        "final_mission_gain_cases": [],
+        "final_mission_regression_cases": [],
+        "learner_losses_delta": -1,
+        "mission_changed_cases": [],
+        "requested_mission_gain_cases": [],
+        "requested_mission_regression_cases": [],
+        "selector": "tactical"
+      },
+      "tactical_final_gain_scenarios": [],
+      "tactical_final_regression_scenarios": [],
+      "timing": {
+        "episodes_per_second": 143.49147032891065,
+        "evaluation_seconds": 0.3902671,
+        "native_ticks": 33600
+      },
+      "report_sha256": "C27FE80F066B05DE3E15CE4BC6896595A953E9DC3CB193972DF80FAA66E3315A",
+      "external_sources": [
+        "[{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":\"e0ce25d5091ecd39\"},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null}]"
+      ]
+    },
+    {
+      "name": "development-side1-seed43",
+      "command": "target/baseline-verification/release/ach-runner.exe --compare-formations examples/selection-development --learner-side 1 --out runs/s1-headroom-final-20261019/development-side1-seed43 --seed 43",
+      "learner_side": 1,
+      "seeds": [
+        43
+      ],
+      "episodes": 56,
+      "seed_sensitivity": {
+        "distinct_reported_metric_variants": 56,
+        "groups_with_identical_reported_metrics": 0,
+        "groups_with_multiple_seeds": 0,
+        "interpretation": "Compares recorded outcome/count/formation metrics, not complete trajectories. Additional seeds alone do not establish independent replicates or generalization.",
+        "scenario_files": 8,
+        "scenario_selector_groups": 56,
+        "seed_count": 1,
+        "seed_variation_observed": null
+      },
+      "selectors": [
+        {
+          "engine_actions": 72,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 5,
+          "learner_combat_losses": 9,
+          "mission_changes": 0,
+          "named_mode_request_share": null,
+          "requested_mission_successes": 5,
+          "selector": "heuristic"
+        },
+        {
+          "engine_actions": 84,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 5,
+          "learner_combat_losses": 9,
+          "mission_changes": 0,
+          "named_mode_request_share": null,
+          "requested_mission_successes": 5,
+          "selector": "tactical"
+        },
+        {
+          "engine_actions": 72,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 5,
+          "learner_combat_losses": 9,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.7175,
+          "requested_mission_successes": 5,
+          "selector": "charge"
+        },
+        {
+          "engine_actions": 50,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 5,
+          "learner_combat_losses": 7,
+          "mission_changes": 0,
+          "named_mode_request_share": 1.0,
+          "requested_mission_successes": 5,
+          "selector": "hold"
+        },
+        {
+          "engine_actions": 295,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 4,
+          "learner_combat_losses": 10,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.43,
+          "requested_mission_successes": 4,
+          "selector": "orbit"
+        },
+        {
+          "engine_actions": 69,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 4,
+          "learner_combat_losses": 10,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.385,
+          "requested_mission_successes": 4,
+          "selector": "encircle"
+        },
+        {
+          "engine_actions": 65,
+          "engine_rejections": 0,
+          "episodes": 8,
+          "final_mission_successes": 3,
+          "learner_combat_losses": 10,
+          "mission_changes": 0,
+          "named_mode_request_share": 0.4175,
+          "requested_mission_successes": 3,
+          "selector": "kite"
+        }
+      ],
+      "tactical_pairing": {
+        "engine_actions_delta": 12,
+        "final_mission_gain_cases": [],
+        "final_mission_regression_cases": [],
+        "learner_losses_delta": 0,
+        "mission_changed_cases": [],
+        "requested_mission_gain_cases": [],
+        "requested_mission_regression_cases": [],
+        "selector": "tactical"
+      },
+      "tactical_final_gain_scenarios": [],
+      "tactical_final_regression_scenarios": [],
+      "timing": {
+        "episodes_per_second": 135.8482730045708,
+        "evaluation_seconds": 0.4122246,
+        "native_ticks": 33600
+      },
+      "report_sha256": "E270B0DD7FD8178FE66CB7CF89D775375DB307F2BCB4C64D05AE6608460BF359",
+      "external_sources": [
+        "[{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":\"e0ce25d5091ecd39\"},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null},{\"catalog_fingerprint\":\"6ee8984c731b4018\",\"fingerprint_algorithm\":\"fnv1a64\",\"map_fingerprint\":null}]"
+      ]
+    }
+  ],
+  "ordinary_exports": [
+    {
+      "path": "runs/s1-headroom-final-20261019/contact-transition-tactical",
+      "scenario": "contact-transition",
+      "replay_sha256": "5E3D61B89EC85122AD64E786B097F3147147C7BB80C1B099F3CBC4DB93434E48",
+      "summary": {
+        "schema_version": 1,
+        "name": "selection-contact-transition",
+        "seed": 7,
+        "ticks": 600,
+        "terminated": true,
+        "truncated": false,
+        "outcomes": [
+          {
+            "side": 0,
+            "mission": "raid",
+            "success": true,
+            "actor_completed": false,
+            "actor_status": "failed",
+            "actor_reason": "evidence_unavailable",
+            "surviving_units": 2,
+            "losses": 0,
+            "delivered": false,
+            "delivered_on_time": false
+          },
+          {
+            "side": 1,
+            "mission": "raid",
+            "success": false,
+            "actor_completed": false,
+            "actor_status": "failed",
+            "actor_reason": "lost_force",
+            "surviving_units": 0,
+            "losses": 2,
+            "delivered": false,
+            "delivered_on_time": false
+          }
+        ],
+        "issued_actions": 23,
+        "proposed": 105,
+        "suppressed": 82,
+        "rejected": 0,
+        "completion_disagreements": 1,
+        "tiers": {
+          "strategy": 8,
+          "operations": 2,
+          "quartermaster": 2,
+          "platoon": 135,
+          "squad": 80,
+          "unit": 80
+        }
+      }
+    },
+    {
+      "path": "runs/s1-headroom-final-20261019/offset-cover-tactical",
+      "scenario": "offset-cover",
+      "replay_sha256": "FE7461B9E31846E1D33A4C7558C2F1D3C58A6F56E688F6292F243A73B28BF7FA",
+      "summary": {
+        "schema_version": 1,
+        "name": "selection-offset-cover",
+        "seed": 7,
+        "ticks": 600,
+        "terminated": true,
+        "truncated": false,
+        "outcomes": [
+          {
+            "side": 0,
+            "mission": "defend",
+            "success": false,
+            "actor_completed": false,
+            "actor_status": "failed",
+            "actor_reason": "target_lost",
+            "surviving_units": 0,
+            "losses": 2,
+            "delivered": false,
+            "delivered_on_time": false,
+            "protected_target": 4294967297,
+            "protected_target_health_fraction": 0.0,
+            "protected_target_health_deficit": 1.0
+          },
+          {
+            "side": 1,
+            "mission": "raid",
+            "success": true,
+            "actor_completed": false,
+            "actor_status": "failed",
+            "actor_reason": "evidence_unavailable",
+            "surviving_units": 1,
+            "losses": 1,
+            "delivered": false,
+            "delivered_on_time": false
+          }
+        ],
+        "issued_actions": 4,
+        "proposed": 85,
+        "suppressed": 81,
+        "rejected": 0,
+        "completion_disagreements": 1,
+        "tiers": {
+          "strategy": 8,
+          "operations": 2,
+          "quartermaster": 2,
+          "platoon": 789,
+          "squad": 80,
+          "unit": 80
+        }
+      }
+    }
+  ],
+  "verification": {
+    "javascript_model_tests": 11,
+    "fresh_integration_review": "one pass, Important threat scope fixed with three observed RED failures and 32 GREEN tactical tests",
+    "strict_clippy": "pass",
+    "native_fixture_review": "runtime feature loading fixed with native interception and exact replay regression",
+    "rustfmt": "pass",
+    "rust_workspace_tests": 199,
+    "browser": {
+      "browser": "149.0.7827.55",
+      "checks": [
+        "unaware approach transitions to visible contact and recorded Kite in browser hierarchy",
+        "contact-transition terminal referee outcomes visible",
+        "cover scenario native combat damage visible; neutral map features are not exported by current inspector",
+        "offset-cover terminal referee outcomes visible"
+      ],
+      "errors": []
+    }
+  },
+  "limits": [
+    "Development families, not held-out trials or BAR mechanics qualification",
+    "Tactical is unpromoted; no learned policy or trainer",
+    "HOLD only scopes contacts inside the region; outside firing is not modeled by the rule",
+    "External catalogs/maps require whole-map authority",
+    "Map-feature proxies have one HP: temporary destructible cover",
+    "Native parallel optimization deferred under ACH-410",
+    "Inspector omits neutral map-feature geometry although native replay hashes include its effects"
+  ]
+}

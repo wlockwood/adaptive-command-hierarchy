@@ -67,7 +67,7 @@ HOLD/DELAY retain continuous area-control goals; WITHDRAW requires rally arrival
 
 Scenarios bind `mission_targets: ["asset-name", "asset-name"]` to a spawn's `name`; adapter-local entity IDs stay out of scenario authoring. DEFEND requires an own stationary noncombat asset. A named RAID target must already be legally disclosed at the initial observation; use an untargeted search raid for an undisclosed target. New runs reject legacy DEFEND configurations without targets; action-only inspection still reconstructs old recordings using their explicit original goals.
 
-Every shipped fixture includes a RAID opponent that advances at least 40 world units toward its objective and reaches opposing weapon range in both qualification seeds. Sensor fixtures retain their stated awareness restrictions, so physical range alone does not prove detection or damage. Withdrawal and overtaking use a 15-tick execution cadence for moving-target approaches: more frequent route replacement can stall the approximate native mover. The final legal observation is recorded at the episode horizon, which covers both sides' deadlines; follow-up actions beyond it remain deferred. Reinforcement arrival and on-time delivery have separate summary fields.
+Each of the original 13 top-level fixtures includes a RAID opponent that advances at least 40 world units toward its objective and reaches opposing weapon range in both qualification seeds. Sensor fixtures retain their stated awareness restrictions, so physical range alone does not prove detection or damage. Withdrawal and overtaking use a 15-tick execution cadence for moving-target approaches: more frequent route replacement can stall the approximate native mover. The final legal observation is recorded at the episode horizon, which covers both sides' deadlines; follow-up actions beyond it remain deferred. Reinforcement arrival and on-time delivery have separate summary fields.
 
 Restricted movement circles are qualified for the included flat map and synthetic movers. A 32-unit destination guard accommodates their turning and waypoint behavior. External maps or catalogs require authority covering the whole map until constrained routing and other movement profiles are qualified. Scenario sensor values configure the synthetic ranger and foe definitions respectively; imported catalogs use their own sensor data.
 
@@ -75,13 +75,15 @@ Restricted movement circles are qualified for the included flat map and syntheti
 
 ## Compare formation baselines
 
-Compare the five fixed formation selectors with the current heuristic on matched scenarios:
+Compare five fixed formation selectors, the legacy heuristic and the `tactical` candidate on matched scenarios:
 
 ```powershell
 cargo run --release -p ach-runner --locked -- --compare-formations examples --out runs/formation-baselines
 ```
 
-This runs 13 scenarios × two seeds × six selectors = 156 native episodes, sequentially inside one process, and writes one compact `baseline-report.json`. It does not train weights or export a replay for every episode. Seeds default to 7 and 19; `--seed N` selects one seed. `--learner-side 1` evaluates the other side. Each comparison changes only the learner's formation selector; initial conditions, opponent configuration, parents and executor rules remain matched. Parents can react differently to different execution outcomes.
+This runs 13 scenarios × two seeds × seven selectors = 182 native episodes, sequentially inside one process, and writes one compact `baseline-report.json`. It does not train weights or export a replay for every episode. Seeds default to 7 and 19; `--seed N` selects one seed. `--learner-side 1` evaluates the other side. Each comparison changes only the learner's formation selector; initial conditions, opponent configuration, parents and executor rules remain matched. Parents can react differently to different execution outcomes.
+
+For varied ranges, force ratios, temporary cover, stochastic combat and contact transitions, use `--compare-formations examples/selection-development` (112 episodes). The [development suite guide](examples/selection-development/README.md) explains the differences and limits. [Measured results](design-docs/ACH-S1-Headroom-Results.md) leave `tactical` unpromoted: it uses legal range/composition facts and mission geometry, but the legacy heuristic remains the default.
 
 The report separates requested-mission success from final replacement-mission success, with separate paired gain/regression lists for both. It includes per-case outcomes/losses, requested/accepted/reported execution counts and the share of requests matching the configured fixed mode. Counts are squad reports, not elapsed time or proof of physical formation quality. Switches count changes within the same assignment. Fixed modes retain scripted withdrawal/expiry/terminal behavior, contact prerequisites and dwell. The seed-sensitivity block identifies identical reported behavior across seeds; repeated deterministic seeds do not add independent evidence. Hindsight successful fixed modes are diagnostic rather than a deployable selector or an optimal-switching upper bound. These are synthetic development cases, not sealed tests or competitive win rates.
 
@@ -92,7 +94,7 @@ cargo run --release -p ach-runner --locked -- --scenario examples/defend.json --
 Start-Process .\runs\encircle-defense\replay.html
 ```
 
-Use the comparison's seed and learner side when reproducing a row. `heuristic`, `charge`, `hold`, `orbit`, `encircle`, and `kite` are available; the default remains `heuristic`. The [TODO list](TODO.md) tracks selector learning and the deferred native parallel training path.
+Use the comparison's seed and learner side when reproducing a row. `heuristic`, `tactical`, `charge`, `hold`, `orbit`, `encircle`, and `kite` are available; the default remains `heuristic`. The [TODO list](TODO.md) tracks selector learning and the deferred native parallel training path.
 
 ## Code and checks
 

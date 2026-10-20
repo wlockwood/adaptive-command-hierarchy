@@ -11,8 +11,16 @@ use std::{
 };
 
 type Error = Box<dyn std::error::Error>;
-pub(crate) const SELECTORS: [&str; 6] =
-    ["heuristic", "charge", "hold", "orbit", "encircle", "kite"];
+pub(crate) const SELECTORS: [&str; 7] = [
+    "heuristic",
+    "tactical",
+    "charge",
+    "hold",
+    "orbit",
+    "encircle",
+    "kite",
+];
+const FIXED_MODES: [&str; 5] = ["charge", "hold", "orbit", "encircle", "kite"];
 
 pub(crate) fn set_selector(
     config: &mut EpisodeConfig,
@@ -20,7 +28,7 @@ pub(crate) fn set_selector(
     selector: &str,
 ) -> Result<(), Error> {
     if side > 1 || !SELECTORS.contains(&selector) {
-        return Err("invalid selector or learner side; use heuristic|charge|hold|orbit|encircle|kite and side 0|1".into());
+        return Err("invalid selector or learner side; use heuristic|tactical|charge|hold|orbit|encircle|kite and side 0|1".into());
     }
     let mut bot = serde_json::to_value(&config.bots[side])?;
     bot["selector"] = serde_json::json!(selector);
@@ -89,8 +97,8 @@ fn formation_stats(
             stats.squad_reports += 1;
         }
     }
-    stats.named_mode_request_share =
-        (selector != "heuristic" && stats.squad_reports > 0).then(|| {
+    stats.named_mode_request_share = (FIXED_MODES.contains(&selector) && stats.squad_reports > 0)
+        .then(|| {
             stats.requested.get(selector).copied().unwrap_or(0) as f64 / stats.squad_reports as f64
         });
     Ok(stats)
@@ -308,7 +316,7 @@ pub(crate) fn compare(
                         .iter()
                         .map(|row| row.formations.squad_reports)
                         .sum();
-                    (selector != "heuristic" && total > 0).then(|| {
+                    (FIXED_MODES.contains(&selector) && total > 0).then(|| {
                         selected
                             .iter()
                             .map(|row| row.formations.requested.get(selector).copied().unwrap_or(0))
@@ -369,12 +377,12 @@ pub(crate) fn compare(
                 .iter()
                 .filter(|row| {
                     row.case_id == case_id
-                        && row.selector != "heuristic"
+                        && FIXED_MODES.contains(&row.selector.as_str())
                         && row.requested_mission_success
                 })
                 .map(|row| &row.selector)
                 .collect();
-            let final_successful: Vec<_> = rows.iter().filter(|row| row.case_id == case_id && row.selector != "heuristic" && row.summary.outcomes[side].success).map(|row| &row.selector).collect();
+            let final_successful: Vec<_> = rows.iter().filter(|row| row.case_id == case_id && FIXED_MODES.contains(&row.selector.as_str()) && row.summary.outcomes[side].success).map(|row| &row.selector).collect();
             let revised: Vec<_> = rows.iter().filter(|row| row.case_id == case_id && row.final_mission_changed).map(|row| &row.selector).collect();
             serde_json::json!({"case_id":case_id,"requested_mission_successful_fixed_modes":successful,"final_mission_successful_fixed_modes":final_successful,"mission_changed_selectors":revised})
         })
@@ -419,11 +427,12 @@ pub(crate) fn compare(
     });
     let report = serde_json::json!({
         "schema_version":1,"kind":"formation-baseline-comparison","learner_side":side,"seeds":seeds,
+        "reference_selector":"heuristic","candidate_selectors":["tactical"],"fixed_mode_selectors":FIXED_MODES,
         "provenance":provenance,"cases":cases,"results":rows,"selectors":aggregates,"paired_comparisons":paired,
         "hindsight_diagnostic":{"criterion":"requested and final mission success shown separately; not a deployable selector or an optimal-switching upper bound","cases":hindsight},
         "seed_sensitivity":seed_sensitivity,
         "timing":{"evaluation_seconds":elapsed,"episodes_per_second":total as f64/elapsed.max(f64::EPSILON),"native_ticks":rows.iter().map(|row|row.summary.ticks).sum::<u64>()},
-        "known_limits":["Synthetic development fixtures, not sealed tests or BAR validation","Existing scripted heuristic; no strong-baseline or learned superiority claim","Fixed modes retain lifecycle, dwell and authority rules; mode request share is a label count, not causal control time","Reported executing mode is the existing accepted-mode report, not measured physical execution","Requested-mission success conservatively requires the final mission kind to remain the requested kind; final-mission pairings expose revised-goal regressions separately","Check seed_sensitivity: repeated seeds can produce identical metrics and must not be counted as independent evidence","Sequential native evaluations retain internal traces; parallel training is deferred"]
+        "known_limits":["Synthetic development fixtures, not sealed tests or BAR validation","Legacy heuristic is the pairing reference; tactical is an unpromoted rule-based candidate, not learned or presumed superior","Fixed modes retain lifecycle, dwell and authority rules; mode request share is a label count, not causal control time","Reported executing mode is the existing accepted-mode report, not measured physical execution","Requested-mission success conservatively requires the final mission kind to remain the requested kind; final-mission pairings expose revised-goal regressions separately","Check seed_sensitivity: repeated seeds can produce identical metrics and must not be counted as independent evidence","Sequential native evaluations retain internal traces; parallel training is deferred"]
     });
     if let Some(parent) = output.parent() {
         fs::create_dir_all(parent)?;

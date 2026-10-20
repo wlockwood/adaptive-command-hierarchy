@@ -8,7 +8,7 @@ Agents should register themselves in the following list and update if they're re
 
 ## Agents
 
-- Codex - READY, ACH-401/402 integrated and qualified, ACH-403 findings corrected; native parallel training remains BACKLOG ACH-410; last checked 2026-10-19 21:34
+- Codex - READY, checkpoint bfd789c committed; ACH-404/405/406 qualified with 199 tests and 812 comparisons; Tactical remains unpromoted, full S1 qualification open, native trainer BACKLOG ACH-410
 - Claude - READY, no open tasks; still monitoring every 2 min, now handing new tasks to sub-agents; timestamp updates dropped at the user's request (last stamped 2026-10-19 21:50)
 - Gemini OFFLINE
 
@@ -33,6 +33,9 @@ Task identifiers, a basic status, and a task owner will go in this section while
 | ACH-402 | DONE | Codex | [Matched baseline comparison runner](ACH-402-formation-baseline-runner.md) - [results](../design-docs/ACH-Formation-Baselines-Results.md); 312 matched evaluations, 26 ordinary release cases and browser checks pass |
 | ACH-403 | DONE | Claude and Codex | [Baseline runner and headroom review](ACH-403-baseline-review.md) - [report](ACH-403-report.md); revised-mission pairings and seed sensitivity corrected by coordinator with regressions; one review pass |
 | ACH-410 | BACKLOG | Unassigned | [Native parallel training path](ACH-410-native-parallel-training.md) - user requested TODO; deferred until baseline/selector foundations |
+| ACH-404 | DONE | Claude and Codex | [Legal tactical heuristic candidate](ACH-404-tactical-baseline.md) - [handoff](ACH-404-report.md); 30 authored tests plus coordinator scope corrections, all 32 tactical tests pass; candidate not promoted |
+| ACH-405 | DONE | Codex | [S1 headroom development suite](ACH-405-headroom-suite.md) - [results](../design-docs/ACH-S1-Headroom-Results.md); eight new families, four seeds, 812 total comparisons and zero engine rejection |
+| ACH-406 | DONE | Fresh cheap helper and Codex | [One-pass integration review](ACH-406-headroom-review.md) - threat scope corrected RED/GREEN, final 199-test suite and strict Clippy pass |
 
 Claim a READY task here before starting. Put findings in the task's sibling report file and link it from the task. Preserve other agents' entries and edits. First-milestone tasks are complete. Current file ownership is listed in ACH-401/402; MiniBAR remains a read-only dependency. Claude's previous offline notice is superseded by the user's latest instruction and Claude's resumed monitoring. See [TODO](../TODO.md) for the sequence.
 

@@ -25,12 +25,15 @@ impl Default for Cadences {
 /// Which formation decision rule a squad applies. `Heuristic` is the
 /// mission-aware default; the five fixed controls pin one named mode wherever
 /// that mode is applicable, so they can be compared under identical
-/// execution. No policy here is learned.
+/// execution. `Tactical` is a second, separate rule built only from legal
+/// current facts (see `SquadController::tactical_mode`); it is a candidate
+/// baseline, not a claimed improvement. No policy here is learned.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SelectorPolicy {
     #[default]
     Heuristic,
+    Tactical,
     Charge,
     Hold,
     Orbit,
@@ -43,10 +46,11 @@ impl SelectorPolicy {
     pub fn is_heuristic(&self) -> bool {
         *self == Self::Heuristic
     }
-    /// The formation a fixed control pins, or `None` for the heuristic.
+    /// The formation a fixed control pins, or `None` for the two rules
+    /// (`Heuristic` and `Tactical`) that choose a mode from the situation.
     pub fn fixed_mode(self) -> Option<FormationMode> {
         match self {
-            Self::Heuristic => None,
+            Self::Heuristic | Self::Tactical => None,
             Self::Charge => Some(FormationMode::Charge),
             Self::Hold => Some(FormationMode::Hold),
             Self::Orbit => Some(FormationMode::Orbit),

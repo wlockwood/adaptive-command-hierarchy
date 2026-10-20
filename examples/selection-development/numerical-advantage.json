@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "name": "selection-numerical-advantage",
+  "seed": 7,
+  "max_ticks": 660,
+  "map_size": {
+    "x": 768,
+    "z": 512
+  },
+  "catalog_path": "inputs/catalog.json",
+  "bots": [
+    {
+      "mission": "defend",
+      "doctrine": "raid",
+      "region": {
+        "radius": 1000,
+        "center": {
+          "x": 160,
+          "z": 288
+        }
+      },
+      "rally": {
+        "x": 160,
+        "z": 288
+      },
+      "deadline": 600,
+      "expires": 660,
+      "product": "dev-medium",
+      "cadences": {
+        "execution": 15
+      }
+    },
+    {
+      "mission": "raid",
+      "doctrine": "raid",
+      "region": {
+        "radius": 1000,
+        "center": {
+          "x": 280,
+          "z": 288
+        }
+      },
+      "rally": {
+        "x": 280,
+        "z": 288
+      },
+      "deadline": 600,
+      "expires": 660,
+      "product": "dev-medium",
+      "cadences": {
+        "execution": 15
+      }
+    }
+  ],
+  "spawns": [
+    {
+      "side": 0,
+      "definition": "dev-asset",
+      "position": {
+        "x": 160,
+        "z": 288
+      },
+      "name": "protected-asset"
+    },
+    {
+      "side": 0,
+      "definition": "dev-medium",
+      "position": {
+        "x": 280,
+        "z": 256
+      }
+    },
+    {
+      "side": 0,
+      "definition": "dev-medium",
+      "position": {
+        "x": 280,
+        "z": 288
+      }
+    },
+    {
+      "side": 0,
+      "definition": "dev-medium",
+      "position": {
+        "x": 280,
+        "z": 320
+      }
+    },
+    {
+      "side": 1,
+      "definition": "dev-medium",
+      "position": {
+        "x": 560,
+        "z": 256
+      }
+    }
+  ],
+  "mission_targets": [
+    "protected-asset",
+    "protected-asset"
+  ]
+}

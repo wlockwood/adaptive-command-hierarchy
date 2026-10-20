@@ -77,6 +77,124 @@ impl SquadController {
             FormationMode::Hold
         }
     }
+    /// The tactical candidate rule (`SelectorPolicy::Tactical`). It is a small,
+    /// explainable table, not a tuned or learned policy, and it is a baseline
+    /// to be evaluated, not a claim of improvement over `scripted_mode`.
+    ///
+    /// Lifecycle (WITHDRAW, expiry) is decided by the caller before this runs.
+    /// Everything here uses only facts the squad may legally hold now:
+    /// the live members (`active`, health above zero, own `range`), the
+    /// mission kind and region, the protected asset (own unit `a.target`) and
+    /// the CURRENT contacts. Remembered and ghost contacts are never read:
+    /// they neither trigger an engagement nor count as a threat.
+    ///
+    /// Threat picture, taken over mission-relevant current contacts, not the
+    /// first one. HOLD uses contacts inside its region. DEFEND uses contacts
+    /// within the squad's reach OR their known firing reach of its live own
+    /// asset; a missing asset falls back to region scope. Unknown enemy range
+    /// is never inferred. RAID and DELAY use all current contacts.
+    ///
+    /// - any current contact without a catalog profile (radar blip, or a name
+    ///   the catalog does not hold) makes the picture `Unknown`; its range is
+    ///   never guessed;
+    /// - otherwise the threat range `T` is the largest identified range.
+    ///
+    /// Range class (margin `RANGE_MARGIN` = 1.15), judged member by member,
+    /// never by an average over a mixed squad:
+    /// - `Advantage` when the SHORTEST live member range exceeds `1.15 * T`;
+    /// - `Disadvantage` when `T` exceeds `1.15 *` the LONGEST live member range;
+    /// - otherwise (any mix, or within the margin) `Even`.
+    ///
+    /// `Unknown` is never an advantage.
+    ///
+    /// Mission table (output is always one of the five existing modes):
+    /// - RAID: no current contact -> Charge (approach the objective). With
+    ///   contacts: Kite only on a known `Advantage` (stand off at own range
+    ///   while still closing on the contact), otherwise Charge (an unknown,
+    ///   even, mixed or outranged raider must still reach the objective, and
+    ///   closing quickly is better than loitering inside a longer reach).
+    /// - HOLD: engages only when a current contact is inside the mission
+    ///   region; contacts outside it are not pursued. Engaged: `Advantage` ->
+    ///   Kite, `Disadvantage` -> Charge (the contact is already inside the
+    ///   region, and the executor keeps the squad inside it), `Even`/`Unknown`
+    ///   -> Hold.
+    /// - DEFEND: the same engagement table, but triggered only when a current
+    ///   contact is within the squad's longest live member range OR its own
+    ///   identified weapon range of the protected asset, so a contact
+    ///   elsewhere in the region is not chased). If the asset is not visible
+    ///   as a live own unit, the HOLD region trigger is used instead.
+    /// - DELAY: Kite whenever any current contact exists (delaying is the
+    ///   authorized behavior and does not depend on winning the range fight),
+    ///   otherwise Hold.
+    /// - WITHDRAW: Hold (normally pre-empted by the lifecycle check).
+    ///
+    /// With no live member to act the rule answers Hold: nothing can execute
+    /// and an empty squad must not read as vacuously outranging everyone.
+    fn tactical_mode(a: &SquadAssignment, s: &ActorSnapshot) -> FormationMode {
+        /// Same 15% margin the scripted rule uses for "clearly outranges".
+        const RANGE_MARGIN: f32 = 1.15;
+        let ranges: Vec<f32> = a
+            .units
+            .iter()
+            .filter_map(|id| s.own(*id))
+            .filter(|u| u.active && u.health > 0.0)
+            .map(|u| u.range)
+            .collect();
+        if ranges.is_empty() {
+            return FormationMode::Hold;
+        }
+        let shortest = ranges.iter().copied().fold(f32::INFINITY, f32::min);
+        let longest = ranges.iter().copied().fold(0.0, f32::max);
+        let asset = a
+            .target
+            .and_then(|id| s.own(id))
+            .filter(|u| u.active && u.health > 0.0);
+        let contacts: Vec<&Contact> = s
+            .current_contacts()
+            .filter(|contact| match a.kind {
+                MissionKind::Hold => a.region.contains(contact.position),
+                MissionKind::Defend => match asset {
+                    Some(asset) => {
+                        let reach = s
+                            .profile_for_contact(contact)
+                            .map_or(longest, |profile| longest.max(profile.range));
+                        contact.position.distance(asset.position) <= reach
+                    }
+                    None => a.region.contains(contact.position),
+                },
+                _ => true,
+            })
+            .collect();
+        // None when any current contact is unidentified; otherwise the largest
+        // identified range (0 for an empty list, which no branch uses).
+        let threat = contacts.iter().try_fold(0.0_f32, |worst, c| {
+            s.profile_for_contact(c).map(|p| worst.max(p.range))
+        });
+        // The engagement table shared by HOLD and DEFEND once triggered.
+        let engage = || match threat {
+            None => FormationMode::Hold,
+            Some(t) if shortest > t * RANGE_MARGIN => FormationMode::Kite,
+            Some(t) if t > longest * RANGE_MARGIN => FormationMode::Charge,
+            Some(_) => FormationMode::Hold,
+        };
+        match a.kind {
+            MissionKind::Withdraw => FormationMode::Hold,
+            MissionKind::Delay if contacts.is_empty() => FormationMode::Hold,
+            MissionKind::Delay => FormationMode::Kite,
+            MissionKind::Raid => match threat {
+                _ if contacts.is_empty() => FormationMode::Charge,
+                Some(t) if shortest > t * RANGE_MARGIN => FormationMode::Kite,
+                _ => FormationMode::Charge,
+            },
+            MissionKind::Hold | MissionKind::Defend => {
+                if !contacts.is_empty() {
+                    engage()
+                } else {
+                    FormationMode::Hold
+                }
+            }
+        }
+    }
     /// The mode this squad asks for. Scripted lifecycle (withdrawal and
     /// expired authority) always wins. A fixed control otherwise pins its mode
     /// wherever it can act: Charge and Hold need no contact, while Orbit,
@@ -89,11 +207,18 @@ impl SquadController {
         if a.kind == MissionKind::Withdraw || s.tick >= a.expires {
             return scripted;
         }
-        match self.selector.fixed_mode() {
-            None => scripted,
-            Some(mode @ (FormationMode::Charge | FormationMode::Hold)) => mode,
-            Some(mode) if s.current_contacts().next().is_some() => mode,
-            Some(_) => scripted,
+        match self.selector {
+            SelectorPolicy::Heuristic => scripted,
+            SelectorPolicy::Tactical => Self::tactical_mode(a, s),
+            SelectorPolicy::Charge
+            | SelectorPolicy::Hold
+            | SelectorPolicy::Orbit
+            | SelectorPolicy::Encircle
+            | SelectorPolicy::Kite => match self.selector.fixed_mode() {
+                Some(mode @ (FormationMode::Charge | FormationMode::Hold)) => mode,
+                Some(mode) if s.current_contacts().next().is_some() => mode,
+                _ => scripted,
+            },
         }
     }
     pub fn update(&mut self, a: &SquadAssignment, s: &ActorSnapshot) -> SquadOutput {

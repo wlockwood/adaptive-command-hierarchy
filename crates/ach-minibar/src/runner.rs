@@ -371,7 +371,10 @@ fn build_world_with_targets(
         },
         ..Default::default()
     };
-    let mut w = World::new(map, catalog, config).map_err(err)?;
+    // Captured blockers must participate in native occupancy and fire
+    // obstruction. The feature-aware constructor is identical on maps that
+    // contain no blockers and preserves the catalog IDs of existing units.
+    let mut w = World::new_with_static_features(map, catalog, config).map_err(err)?;
     let mut targets = [None, None];
     for spawn in &c.spawns {
         let def = w.catalog.id(&spawn.definition).expect("validated");

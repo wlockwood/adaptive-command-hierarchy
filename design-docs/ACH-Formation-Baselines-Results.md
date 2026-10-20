@@ -2,6 +2,8 @@
 
 The next training-workflow step now has a runnable comparison: each applicable fixed formation versus the existing heuristic, with the same scenario, seed, opponent configuration and executor rules. Claude implemented the core selector controls (ACH-401); Codex implemented the CLI, comparison report and qualification (ACH-402). No weights are trained.
 
+These results record the six-policy checkpoint `bfd789c`. Subsequent S1 development adds a seventh `tactical` candidate and a separate varied suite; see the [headroom plan](ACH-S1-Headroom-Plan.md). Commands below now include that candidate when run with the current binary; the historical measurements and receipts below remain the original six-policy qualification.
+
 The user-requested native parallel training path is tracked as **BACKLOG, ACH-410**, in [TODO](../TODO.md). This comparison uses the ordinary native episode runner sequentially inside one process and exports one compact report. It still retains internal episode traces; worker pools, optimization and checkpoints are future work.
 
 ## Run it
