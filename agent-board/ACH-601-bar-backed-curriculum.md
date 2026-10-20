@@ -17,3 +17,7 @@ Frozen executable, script and input bundle: `runs/bar-overnight-2026-10-20-bundl
 Verification: 285 workspace tests, strict workspace Clippy and formatting passed; all 21 native families ran without rejected orders; a raid replay confirmed physical approach, damage and casualties. A two-generation native training smoke completed 870 episodes with zero rejections at approximately 85–94 episodes/second. A separate 15-second supervisor lifecycle smoke stopped only its child and preserved checkpoint generation 3. Independent review found no blocker.
 
 At the cutoff, treat each checkpoint as authoritative. Policy/report/history files are written separately and can differ by one generation if the cutoff interrupts saving. Select a checkpoint by development score, export its `best_model`, then run comparative assessments with the frozen runner before claiming performance or promoting weights. Prior synthetic 24/24 results do not qualify the BAR-backed model.
+
+## Unit-data handoff
+
+The unit-data implementation was completed in `8b2e3aa` before the overnight launch. All seven definitions, their MCP record snapshot and source-checked exporter manifest are available in `examples/bar-platoon-curriculum/inputs/`. The main README now uses BAR-backed paths for new training, replay and comparison commands. ACH-604 is active for the independent role-execution audit. The running frozen catalog was verified byte-for-byte against the committed source catalog; no active training files were changed.

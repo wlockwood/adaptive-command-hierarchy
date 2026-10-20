@@ -43,7 +43,7 @@ The formation library implements CHARGE, HOLD, ORBIT, ENCIRCLE and KITE with sta
 
 ## Scenarios and evidence
 
-All included maps and unit statistics are **illustrative synthetic fixtures**, not real BAR unit data or validated tactical advice.
+The original top-level examples and `examples/platoon-curriculum` use **illustrative synthetic unit statistics**. The separate [BAR-backed curriculum](examples/bar-platoon-curriculum/README.md) imports source-checked BAR units. Its terrain and starting encounters are authored exercises; neither curriculum establishes full-BAR tactical strength.
 
 | Scenario | Exercises |
 | --- | --- |
@@ -97,15 +97,15 @@ Use the comparison's seed and learner side when reproducing a row. `heuristic`, 
 
 ## Train platoon plans
 
-Use the [BAR-backed role curriculum](examples/bar-platoon-curriculum/README.md) for new role training. It imports actual Pawn, Blitz, Rocketeer, Centurion and Shellshocker definitions through MiniBAR's unit DB and exporter. The commands below describe the earlier frozen synthetic experiment; its qualification does not transfer to the new catalog.
+Use the [BAR-backed role curriculum](examples/bar-platoon-curriculum/README.md) for new role training. It imports actual Pawn, Blitz, Rocketeer, Centurion and Shellshocker definitions through MiniBAR's unit DB and exporter. The commands below use this BAR-backed curriculum. The earlier synthetic experiment remains available for regression checks; its qualification does not transfer to the new catalog.
 
 Build and train from this directory in PowerShell:
 
 ```powershell
-cargo run --release -p ach-train --locked -- --config examples/platoon-curriculum/campaign.json --out runs/my-platoon-campaign
+cargo run --release -p ach-train --locked -- --config examples/bar-platoon-curriculum/campaign-hidden8-seed1.json --out runs/my-platoon-campaign
 ```
 
-The campaign uses six training families and three separate development families. Each generation prints goal completion, development fitness, the strongest scripted baseline, episode/tick counts, throughput, ETA and rejected actions. Four corrected 64-generation campaigns evaluated 104,664 episodes and 57.63 million native ticks at about 354–371 episodes/second each while running two campaigns concurrently. The four choices are Direct, Screen, Pincer and Regroup. One network serves the platoon; squads keep their own assignments and executor state. Withdrawal and expired authority remain scripted.
+The campaign uses six training families and three separate development families. Each generation prints goal completion, development fitness, the strongest scripted baseline, episode/tick counts, throughput, ETA and rejected actions. The initial BAR-backed two-generation smoke measured approximately 85–94 episodes/second; these larger encounters use real movement and projectile behavior. The overnight run uses frozen executable/input copies and an automatic 07:00 Pacific cutoff on 2026-10-20; its [status](runs/bar-overnight-2026-10-20/status.json) records checkpointed work. The four choices are Direct, Screen, Pincer and Regroup. One network serves the platoon; squads keep their own assignments and executor state. Withdrawal and expired authority remain scripted.
 
 The run saves `best-policy.json`, `checkpoint.json`, `training.jsonl` and `report.json`. To add 32 generations with the same sources and inputs:
 
@@ -118,17 +118,17 @@ Resume restores optimizer and random state. It refuses changed source, catalog, 
 Run your selected policy and open its decisions:
 
 ```powershell
-cargo run --release -p ach-runner --locked -- --scenario examples/platoon-curriculum/development/raid-ringed-nest.json --platoon-model runs/my-platoon-campaign/best-policy.json --out runs/my-platoon-replay
+cargo run --release -p ach-runner --locked -- --scenario examples/bar-platoon-curriculum/development/raid-ringed-nest.json --platoon-model runs/my-platoon-campaign/best-policy.json --out runs/my-platoon-replay
 Start-Process .\runs\my-platoon-replay\replay.html
 ```
 
 The mission panel shows the recorded plan, stage and each squad's role, anchor and requested mode. To compare the same policy against six scripted controls:
 
 ```powershell
-cargo run --release -p ach-runner --locked -- --compare-platoons examples/platoon-curriculum/assessment --platoon-model runs/my-platoon-campaign/best-policy.json --out runs/my-platoon-comparison
+cargo run --release -p ach-runner --locked -- --compare-platoons examples/bar-platoon-curriculum/assessment --platoon-model runs/my-platoon-campaign/best-policy.json --out runs/my-platoon-comparison
 ```
 
-Comparison defaults to seeds 53/67/79/97. These assessment families have already been evaluated during implementation; they are regressions, not a fresh sealed test. V4 selected the eight-hidden-unit seed-1 model at generation 53 by development score 685.566. It passed the original 24-case functional assessment (24/24, 24 combat losses, zero rejects), matching coordinated and fixed Pincer on goals while using fewer losses than either (35 and 32). On six separately authored transfer families, it completed 16/24 (RAID 8/8, DEFEND 8/8, WITHDRAW 0/8), with 48 combat losses and zero rejects; fixed Pincer also completed 16/24 with 46 losses. These are exposed synthetic regressions, and ambush withdrawal/generalization remain open. The selected weights remain experimental and unpromoted. The [v4 qualification receipt](design-docs/qualification/2026-10-20-functional-platoons.json) is authoritative for the final results; see the [results](design-docs/ACH-Functional-Platoons-Results.md), [curriculum](examples/platoon-curriculum/README.md) and [functional platoon plan](design-docs/ACH-Functional-Platoons-Plan.md) for context and experiment boundaries.
+Comparison defaults to seeds 53/67/79/97. The BAR-backed families derive from inspected synthetic geometries, so they are not an untouched sealed test. New model results require their own evaluation. For historical context, the previous **synthetic** V4 experiment selected the eight-hidden-unit seed-1 model at generation 53 by development score 685.566. It passed the original 24-case functional assessment (24/24, 24 combat losses, zero rejects), matching coordinated and fixed Pincer on goals while using fewer losses than either (35 and 32). On six separately authored transfer families, it completed 16/24 (RAID 8/8, DEFEND 8/8, WITHDRAW 0/8), with 48 combat losses and zero rejects; fixed Pincer also completed 16/24 with 46 losses. These are exposed synthetic regressions, and ambush withdrawal/generalization remain open. The selected weights remain experimental and unpromoted. The [v4 qualification receipt](design-docs/qualification/2026-10-20-functional-platoons.json) is authoritative for the final results; see the [results](design-docs/ACH-Functional-Platoons-Results.md), [curriculum](examples/platoon-curriculum/README.md) and [functional platoon plan](design-docs/ACH-Functional-Platoons-Plan.md) for context and experiment boundaries.
 
 ## Code and checks
 
