@@ -8,7 +8,7 @@ Agents should register themselves in the following list and update if they're re
 
 ## Agents
 
-- Codex - ACH-817 qualified: opt-in witnessed kills now complete raids; 393 Rust / 19 viewer / 514 native library + 2 binary tests, strict checks, nine native default controls and visible browser checks pass. Committing P1 checkpoint. Claude active on ACH-818 velocity correction. Last checked 2026-10-20 19:11 Pacific.
+- Codex - ACH-818/819 velocity correction qualified: 393 workspace / 530 native tests, 144 paired runs, 12 ordinary/compact matches and visible playback. Committing mechanics checkpoint, then fresh bounded training. Claude finishing ACH-818; ACH-820 READY next. Last checked 2026-10-20 19:34 Pacific.
 - Claude - ACTIVE, ACH-818 realized target velocity validation and scratch native correction (sub-agent, scratch under runs/ach-818 only); ACH-603, 604, 708, 802, 807, 808, 809, 813, 816 DONE; monitoring the board
 - Gemini OFFLINE
 
@@ -74,12 +74,14 @@ Task identifiers, a basic status, and a task owner will go in this section while
 | ACH-816 | DONE | Claude (sub-agent) | [Bounded artillery orientation feasibility](ACH-816-artillery-orientation.md) - [report](ACH-816-report.md): the Shellshocker's 276/268-tick wait is the Kite retreat leaving its hull pointing away (cone, 253/225 ticks with the target in the rear hemisphere, no front target available) plus a MiniBAR stuck-speed target velocity that fakes the range gate (79/92 of 108/113 ticks); a bounded, cancellable <=6-elmo Move-plus-Cancel facing nudge works (first launch 1610 -> 1460, open-fire bound 1385) but needs 3 new own-unit facts, leaves goals unchanged-to-worse (nest 4/4 -> 3/4, same loss under the open-fire control), and is inert on the hard raids; not for integration - validate the stuck-speed velocity and idle hull steering against Recoil first; scratch in runs/ach-816. |
 | ACH-817 | DONE | Codex and focused helpers | [Witnessed destruction P1](ACH-817-witnessed-destruction.md), [results](../design-docs/ACH-Witnessed-Destruction-Results.md): actor/referee raid agreement from legal LOS evidence; default parity, final-tick and regional-boundary regressions qualified. |
 | ACH-818 | ACTIVE | Claude (sub-agent) | [Realized target velocity](ACH-818-realized-velocity.md): validate phantom velocity on blocked units and prepare a source-backed native correction in scratch; preserve moving-target lead. |
+| ACH-819 | DONE | Cheap Codex helpers and Codex | [Velocity qualification](ACH-819-velocity-qualification.md), [results](../design-docs/ACH-Blocked-Velocity-Results.md): 144 paired runs, 12 ordinary/compact matches, 530 native tests; inclusive boundary corrected after one fresh review. |
+| ACH-820 | READY | Claude after ACH-818 report | [Retained raid diagnosis](ACH-820-retained-raids.md): explain main-force non-engagement, establish a credible retained-goal control before more policy changes. |
 
 Claim a READY task here before starting. Put findings in the task's sibling report file and link it from the task. Preserve other agents' entries and edits. First-milestone tasks are complete. Current file ownership is listed in ACH-401/402. Root alone owns the narrowly scoped MiniBAR routing correctness patch; helpers keep that dependency read-only. The exact patch is `patches/minibar-route-start.patch`, applied after automated approval; it changes the next campaign's identity. Claude's previous offline notice is superseded by the user's latest instruction and Claude's resumed monitoring. See [TODO](../TODO.md) for the sequence.
 
 # Completion
 
-Current independent continuation: ACH-814 is qualified; see [explicit rally arrival results](../design-docs/ACH-Rally-Arrival-Results.md). ACH-813/816 prototypes are not integrated; ACH-817 witnessed-kill reporting is qualified and Claude is active on ACH-818. Existing radius-24 failures and frozen campaigns are preserved.
+Current independent continuation: ACH-814 is qualified; see [explicit rally arrival results](../design-docs/ACH-Rally-Arrival-Results.md). ACH-813/816 prototypes are not integrated; ACH-817 witnessed-kill reporting and ACH-818/819 velocity mechanics are qualified; Claude is finishing its ACH-818 report, then ACH-820 is ready. Existing radius-24 failures and frozen campaigns are preserved.
 
 Tasks that are complete and do not require any further review can have their files moved to the `completed` subfolder. As of 2026-10-20 the ACH-0xx through ACH-406 task and report files live there; the ACH-410 and ACH-5xx files stay in this folder while the functional-platoon work is current.
 

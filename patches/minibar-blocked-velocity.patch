@@ -1,0 +1,787 @@
+diff --git a/src/engine.rs b/src/engine.rs
+--- a/src/engine.rs
++++ b/src/engine.rs
+@@ -346,7 +346,7 @@
+         Some(TargetEstimate {
+             position: units[index].position,
+             height: unit_collision_mid_y(&units[index], terrain),
+-            velocity: units[index].velocity(),
++            velocity: units[index].observed_velocity(),
+             exact: true,
+         })
+     }
+@@ -756,7 +756,7 @@
+                             terrain.height_at(position) + PROJECTILE_CLEARANCE + 0.01
+                         },
+                         velocity: if exact {
+-                            unit.velocity()
++                            unit.observed_velocity()
+                         } else {
+                             Vec2::default()
+                         },
+@@ -1189,6 +1189,7 @@
+                 self.terrain_all_passable,
+                 &[],
+             );
++            record_realized_motion(units);
+             // Collision resolution moves centres, so weapon/AOE queries need
+             // a fresh index. Epoch stamping makes this O(units), not O(cells).
+             spatial.rebuild(units);
+@@ -1709,6 +1710,10 @@
+             self.units[index].side = side;
+         }
+         if let Some(position) = update.position {
++            if self.units[index].position != position {
++                // External relocation: the last pass says nothing about this place.
++                self.units[index].motion_blocked = false;
++            }
+             self.units[index].position = position;
+         }
+         if let Some(heading) = update.heading {
+@@ -1979,6 +1984,7 @@
+             self.terrain_all_passable,
+             &self.movement_masks,
+         );
++        record_realized_motion(&mut self.units);
+         self.spatial.rebuild(&self.units);
+         self.aim_attempts.clear();
+         update_weapons::<false>(
+@@ -2083,6 +2089,11 @@
+             hash_value(&mut hash, u64::from(unit.flanking_direction.z.to_bits()));
+             hash_value(&mut hash, u64::from(unit.flanking_mobility.to_bits()));
+             hash_value(&mut hash, unit.alive as u64);
++            if unit.motion_blocked {
++                // Only the suppressing verdict is folded in, so histories without one
++                // keep their pre-existing digests.
++                hash_value(&mut hash, 0x4d4f_5645_424c_4b44);
++            }
+             for weapon in &unit.weapons {
+                 hash_value(&mut hash, u64::from(weapon.aim_heading.to_bits()));
+                 hash_value(&mut hash, u64::from(weapon.aim_pitch.to_bits()));
+@@ -2250,6 +2261,8 @@
+         heading,
+         forward: Vec2::from_heading(heading),
+         speed: 0.0,
++        motion_origin: position,
++        motion_blocked: false,
+         altitude: definition
+             .flight
+             .as_ref()
+@@ -2307,6 +2320,8 @@
+         unit.heading = spawn.heading;
+         unit.forward = Vec2::from_heading(spawn.heading);
+         unit.speed = 0.0;
++        unit.motion_origin = spawn.position;
++        unit.motion_blocked = false;
+         unit.altitude = unit
+             .definition
+             .flight
+@@ -2624,6 +2639,7 @@
+     movement_masks: &[Option<Arc<[bool]>>],
+ ) {
+     for (unit, command) in units.iter_mut().zip(commands) {
++        unit.motion_origin = unit.position;
+         if !unit.alive {
+             continue;
+         }
+@@ -2750,6 +2766,26 @@
+     }
+ }
+ 
++/// Largest per-axis displacement still treated as "did not move"; Recoil's
++/// `float3::cmp_eps()` as used by `CGroundMoveType::OwnerMoved`.
++const REALIZED_MOTION_EPSILON: f32 = 1e-4;
++
++/// Recoil nullifies `CUnit::speed` for a ground unit whose position did not change
++/// after movement and collision resolution (`GroundMoveType.cpp:OwnerMoved`), while the
++/// movement type's own `currentSpeed` (navigation drive) is untouched. The drive `speed`
++/// here plays the latter role, so only the verdict is recorded; prediction reads it
++/// through `UnitState::observed_velocity`. Call after `separate_collisions`.
++fn record_realized_motion(units: &mut [UnitState]) {
++    for unit in units.iter_mut() {
++        let moved = unit.position - unit.motion_origin;
++        unit.motion_blocked = unit.alive
++            && unit.definition.flight.is_none()
++            && unit.speed != 0.0
++            && moved.x.abs() <= REALIZED_MOTION_EPSILON
++            && moved.z.abs() <= REALIZED_MOTION_EPSILON;
++    }
++}
++
+ fn accepted_position(
+     terrain: &Terrain,
+     old: Vec2,
+@@ -2949,7 +2985,7 @@
+                     Some(TargetEstimate {
+                         position: units[target_index].position,
+                         height: unit_collision_mid_y(&units[target_index], terrain),
+-                        velocity: units[target_index].velocity(),
++                        velocity: units[target_index].observed_velocity(),
+                         exact: true,
+                     })
+                 },
+@@ -3273,7 +3309,7 @@
+             } else {
+                 units
+                     .get(effective_target_index)
+-                    .map_or(0.0, |unit| unit.speed.abs())
++                    .map_or(0.0, UnitState::observed_speed)
+             };
+ 
+             if !weapon.stockpile
+@@ -8547,6 +8583,579 @@
+         );
+         assert_eq!(result.winner, None);
+     }
++
++    // ---- ACH-818: the velocity published to target prediction is the drive
++    // velocity only while the unit realizes motion (Recoil OwnerMoved). ----
++
++    fn rv_mover() -> Arc<crate::model::UnitDef> {
++        Arc::new(tactical_unit(
++            "rv-mover",
++            crate::model::MovementDef {
++                max_speed: 60.0,
++                acceleration: 600.0,
++                braking: 600.0,
++                turn_rate: 720.0,
++                turn_in_place: false,
++                radius: 5.0,
++                height: 10.0,
++                ..Default::default()
++            },
++            Vec::new(),
++        ))
++    }
++
++    #[test]
++    fn stationary_motion_threshold_includes_the_recoil_boundary() {
++        let mut stepper = rv_stepper(Vec2::default(), None, None);
++        stepper.units[0].speed = 60.0;
++        for displacement in [
++            Vec2::new(1e-4, 0.0),
++            Vec2::new(-1e-4, 0.0),
++            Vec2::new(0.0, 1e-4),
++            Vec2::new(0.0, -1e-4),
++        ] {
++            stepper.units[0].position = displacement;
++            stepper.units[0].motion_origin = Vec2::default();
++            record_realized_motion(&mut stepper.units);
++            assert!(stepper.units[0].motion_blocked, "{displacement:?}");
++        }
++        stepper.units[0].position = Vec2::new(1.001e-4, 0.0);
++        record_realized_motion(&mut stepper.units);
++        assert!(!stepper.units[0].motion_blocked);
++    }
++
++    fn rv_blocker() -> Arc<crate::model::UnitDef> {
++        Arc::new(tactical_unit(
++            "rv-blocker",
++            crate::model::MovementDef {
++                radius: 10.0,
++                height: 10.0,
++                ..Default::default()
++            },
++            Vec::new(),
++        ))
++    }
++
++    fn rv_stepper(
++        mover_at: Vec2,
++        blocker_at: Option<Vec2>,
++        destination: Option<Vec2>,
++    ) -> CombatStepper {
++        let mut stepper = CombatStepper::new(
++            Terrain::flat(4096.0, 512.0, 16.0),
++            vec![rv_mover(), rv_blocker()],
++            5,
++        );
++        stepper
++            .insert(CombatSpawn {
++                key: 1,
++                side: 0,
++                definition: CombatDefinitionId(0),
++                position: mover_at,
++                heading: 0.0,
++                hp: None,
++            })
++            .unwrap();
++        if let Some(position) = blocker_at {
++            stepper
++                .insert(CombatSpawn {
++                    key: 2,
++                    side: NEUTRAL_COMBAT_SIDE,
++                    definition: CombatDefinitionId(1),
++                    position,
++                    heading: 0.0,
++                    hp: None,
++                })
++                .unwrap();
++        }
++        stepper
++            .set_command(
++                1,
++                CombatCommand {
++                    target: None,
++                    destination,
++                    throttle: 1.0,
++                },
++            )
++            .unwrap();
++        stepper
++    }
++
++    #[test]
++    fn blocked_occupancy_publishes_zero_velocity_but_keeps_drive_speed() {
++        // Small and large coordinates: f32 spacing at x ~ 2300 is 2.4e-4.
++        for x0 in [100.0_f32, 2300.0] {
++            let mut stepper = rv_stepper(
++                Vec2::new(x0, 100.0),
++                Some(Vec2::new(x0 + 25.0, 100.0)),
++                Some(Vec2::new(x0 + 40.0, 100.0)),
++            );
++            let mut previous = stepper.combatant(1).unwrap().position;
++            let mut blocked_ticks = 0;
++            for tick in 0..90 {
++                stepper.step();
++                let unit = stepper.combatant(1).unwrap();
++                let moved = unit.position.distance(previous);
++                previous = unit.position;
++                if tick >= 30 {
++                    // Drive state is untouched: the unit still pushes at full speed.
++                    assert!(
++                        unit.speed > 50.0,
++                        "x0 {x0} tick {tick}: drive speed {}",
++                        unit.speed
++                    );
++                    assert!(unit.velocity().x > 50.0);
++                    assert!(moved < 1e-3, "x0 {x0} tick {tick}: moved {moved}");
++                    assert_eq!(
++                        unit.observed_velocity(),
++                        Vec2::default(),
++                        "x0 {x0} tick {tick}: published velocity of a unit pressed against an occupant"
++                    );
++                    assert_eq!(unit.observed_speed(), 0.0);
++                    blocked_ticks += 1;
++                }
++            }
++            assert_eq!(blocked_ticks, 60);
++        }
++    }
++
++    #[test]
++    fn freely_moving_unit_publishes_its_full_drive_velocity() {
++        let mut stepper = rv_stepper(
++            Vec2::new(100.0, 100.0),
++            None,
++            Some(Vec2::new(3000.0, 100.0)),
++        );
++        for tick in 0..60 {
++            stepper.step();
++            let unit = stepper.combatant(1).unwrap();
++            assert!(!unit.motion_blocked, "tick {tick}");
++            assert_eq!(unit.observed_velocity(), unit.velocity(), "tick {tick}");
++        }
++        let unit = stepper.combatant(1).unwrap();
++        assert!((unit.observed_velocity().x - 60.0).abs() < 1e-3);
++    }
++
++    #[test]
++    fn slow_free_movement_is_not_mistaken_for_a_blocked_unit() {
++        // 3 elmos/s is 0.1 elmo per tick: tiny, but a thousand times the no-motion bound.
++        let mut slow = (*rv_mover()).clone();
++        slow.movement.max_speed = 3.0;
++        let mut stepper = CombatStepper::new(
++            Terrain::flat(4096.0, 512.0, 16.0),
++            vec![Arc::new(slow), rv_blocker()],
++            5,
++        );
++        stepper
++            .insert(CombatSpawn {
++                key: 1,
++                side: 0,
++                definition: CombatDefinitionId(0),
++                position: Vec2::new(2300.0, 100.0),
++                heading: 0.0,
++                hp: None,
++            })
++            .unwrap();
++        stepper
++            .set_command(
++                1,
++                CombatCommand {
++                    target: None,
++                    destination: Some(Vec2::new(3000.0, 100.0)),
++                    throttle: 1.0,
++                },
++            )
++            .unwrap();
++        for tick in 0..30 {
++            stepper.step();
++            let unit = stepper.combatant(1).unwrap();
++            assert!(!unit.motion_blocked, "tick {tick}");
++            assert_eq!(unit.observed_velocity(), unit.velocity(), "tick {tick}");
++            assert_eq!(unit.observed_speed(), unit.speed.abs());
++        }
++        assert!((stepper.combatant(1).unwrap().observed_velocity().x - 3.0).abs() < 1e-3);
++    }
++
++    #[test]
++    fn accelerating_and_braking_units_publish_the_real_ramp() {
++        let mut stepper = rv_stepper(
++            Vec2::new(100.0, 100.0),
++            None,
++            Some(Vec2::new(3000.0, 100.0)),
++        );
++        let mut last = 0.0;
++        for _ in 0..4 {
++            stepper.step();
++            let unit = stepper.combatant(1).unwrap();
++            assert_eq!(unit.observed_velocity(), unit.velocity());
++            assert!(unit.observed_velocity().x >= last);
++            last = unit.observed_velocity().x;
++        }
++        // Drop the destination: the unit coasts down under braking and keeps lead data.
++        stepper.set_command(1, CombatCommand::default()).unwrap();
++        let mut samples = 0;
++        for _ in 0..6 {
++            stepper.step();
++            let unit = stepper.combatant(1).unwrap();
++            if unit.speed > 1e-3 {
++                assert_eq!(unit.observed_velocity(), unit.velocity());
++                assert!(unit.observed_velocity().x > 0.0);
++                samples += 1;
++            }
++        }
++        assert!(samples > 0);
++    }
++
++    #[test]
++    fn sliding_along_an_occupant_keeps_the_requested_velocity() {
++        // Recoil publishes the requested speed vector while a unit slides: only a
++        // zero realized displacement nullifies it.
++        let mut stepper = rv_stepper(
++            Vec2::new(100.0, 104.0),
++            Some(Vec2::new(200.0, 100.0)),
++            Some(Vec2::new(400.0, 100.0)),
++        );
++        let mut previous = stepper.combatant(1).unwrap().position;
++        let mut sliding = 0;
++        for _ in 0..200 {
++            stepper.step();
++            let unit = stepper.combatant(1).unwrap();
++            let moved = unit.position.distance(previous);
++            previous = unit.position;
++            let in_contact = unit.position.distance(Vec2::new(200.0, 100.0)) < 15.5;
++            // The verdict is exactly Recoil's: no displacement beyond float noise.
++            if moved > 3e-4 {
++                assert!(!unit.motion_blocked, "moved {moved} but flagged");
++            }
++            if moved < 1e-4 && unit.speed != 0.0 {
++                assert!(unit.motion_blocked, "moved {moved} but not flagged");
++            }
++            if in_contact && moved > 0.05 {
++                assert!(!unit.motion_blocked);
++                assert_eq!(unit.observed_velocity(), unit.velocity());
++                assert!(unit.speed > 10.0);
++                sliding += 1;
++            }
++            if in_contact && moved < 1e-3 {
++                assert_eq!(unit.observed_velocity(), Vec2::default());
++            }
++        }
++        assert!(
++            sliding >= 3,
++            "the unit never slid along the occupant: {sliding}"
++        );
++    }
++
++    #[test]
++    fn ordinary_stationary_unit_publishes_zero_without_flagging() {
++        let mut stepper = rv_stepper(Vec2::new(100.0, 100.0), None, None);
++        for _ in 0..30 {
++            stepper.step();
++            let unit = stepper.combatant(1).unwrap();
++            assert_eq!(unit.speed, 0.0);
++            assert_eq!(unit.observed_velocity(), Vec2::default());
++            assert!(
++                !unit.motion_blocked,
++                "an idle unit has no drive speed to suppress"
++            );
++        }
++    }
++
++    #[test]
++    fn unit_at_its_destination_keeps_drive_state_but_publishes_no_motion() {
++        let mut stepper = rv_stepper(Vec2::new(100.0, 100.0), None, Some(Vec2::new(100.2, 100.0)));
++        stepper
++            .update(
++                1,
++                CombatantUpdate {
++                    speed: Some(40.0),
++                    ..Default::default()
++                },
++            )
++            .unwrap();
++        stepper.step();
++        let unit = stepper.combatant(1).unwrap();
++        assert_eq!(
++            unit.speed, 40.0,
++            "the correction must not alter drive state"
++        );
++        assert_eq!(unit.position, Vec2::new(100.0, 100.0));
++        assert_eq!(unit.observed_velocity(), Vec2::default());
++    }
++
++    #[test]
++    fn first_step_teleport_and_reset_do_not_leave_a_stale_suppression() {
++        // Before any movement pass the drive velocity is published unchanged.
++        let mut stepper = rv_stepper(Vec2::new(100.0, 100.0), None, None);
++        stepper
++            .update(
++                1,
++                CombatantUpdate {
++                    speed: Some(30.0),
++                    ..Default::default()
++                },
++            )
++            .unwrap();
++        let unit = stepper.combatant(1).unwrap();
++        assert!(!unit.motion_blocked);
++        assert_eq!(unit.observed_velocity(), unit.velocity());
++
++        // Re-sending the same position (the world does this every tick) keeps the verdict;
++        // moving the unit externally discards it.
++        let mut blocked = rv_stepper(
++            Vec2::new(100.0, 100.0),
++            Some(Vec2::new(125.0, 100.0)),
++            Some(Vec2::new(140.0, 100.0)),
++        );
++        for _ in 0..40 {
++            blocked.step();
++        }
++        assert!(blocked.combatant(1).unwrap().motion_blocked);
++        let here = blocked.combatant(1).unwrap().position;
++        blocked
++            .update(
++                1,
++                CombatantUpdate {
++                    position: Some(here),
++                    ..Default::default()
++                },
++            )
++            .unwrap();
++        assert!(blocked.combatant(1).unwrap().motion_blocked);
++        blocked
++            .update(
++                1,
++                CombatantUpdate {
++                    position: Some(Vec2::new(900.0, 300.0)),
++                    ..Default::default()
++                },
++            )
++            .unwrap();
++        let unit = blocked.combatant(1).unwrap();
++        assert!(!unit.motion_blocked);
++        assert_eq!(unit.observed_velocity(), unit.velocity());
++
++        // Workspace reset restores the spawn state.
++        let definition = rv_mover();
++        let mut units = vec![new_unit_state(
++            1,
++            0,
++            definition.clone(),
++            0,
++            Vec2::new(5.0, 5.0),
++            0.0,
++            100.0,
++        )];
++        units[0].motion_blocked = true;
++        units[0].speed = 20.0;
++        reset_units(
++            &mut units,
++            &[Spawn {
++                side: 0,
++                definition: (*definition).clone(),
++                position: Vec2::new(5.0, 5.0),
++                heading: 0.0,
++            }],
++        );
++        assert!(!units[0].motion_blocked);
++        assert_eq!(units[0].observed_velocity(), Vec2::default());
++    }
++
++    #[test]
++    fn motion_verdict_is_deterministic_and_part_of_the_state_hash() {
++        fn blocked_run() -> CombatStepper {
++            rv_stepper(
++                Vec2::new(2300.0, 100.0),
++                Some(Vec2::new(2325.0, 100.0)),
++                Some(Vec2::new(2340.0, 100.0)),
++            )
++        }
++        let mut left = blocked_run();
++        let mut right = blocked_run();
++        for _ in 0..90 {
++            assert_eq!(left.step(), right.step());
++            assert_eq!(
++                left.deterministic_state_hash(),
++                right.deterministic_state_hash()
++            );
++        }
++        assert!(left.combatant(1).unwrap().motion_blocked);
++        let with_flag = left.deterministic_state_hash();
++        left.units[0].motion_blocked = false;
++        assert_ne!(
++            with_flag,
++            left.deterministic_state_hash(),
++            "the suppression verdict changes later behaviour, so it must be hashed"
++        );
++        left.units[0].motion_blocked = true;
++        assert_eq!(with_flag, left.deterministic_state_hash());
++    }
++
++    fn rv_artillery() -> Arc<crate::model::UnitDef> {
++        let mut shooter = (*stepper_weapon(40.0)).clone();
++        shooter.name = "rv-artillery".into();
++        shooter.weapons[0].hitscan = false;
++        shooter.weapons[0].projectile_speed = 100.0;
++        shooter.weapons[0].projectile_gravity = 80.0;
++        shooter.weapons[0].range = 112.0;
++        shooter.weapons[0].reload = 1.0;
++        shooter.weapons[0].area_of_effect = 30.0;
++        shooter.movement.height = 10.0;
++        Arc::new(shooter)
++    }
++
++    fn rv_firing(blocker: bool) -> f32 {
++        // Shooter at 50, target resting 100 elmos away (range 112). The target's drive
++        // pushes east into a blocker; with the full drive speed as lead the aim point
++        // (> 150) leaves the weapon range although the target never moves.
++        let mut stepper = CombatStepper::new(
++            Terrain::flat(4096.0, 512.0, 16.0),
++            vec![rv_artillery(), rv_mover(), rv_blocker()],
++            9,
++        );
++        let spawn = |key, side, definition, x| CombatSpawn {
++            key,
++            side,
++            definition: CombatDefinitionId(definition),
++            position: Vec2::new(x, 100.0),
++            heading: 0.0,
++            hp: None,
++        };
++        stepper.insert(spawn(100, 0, 0, 50.0)).unwrap();
++        stepper.insert(spawn(200, 1, 1, 150.0)).unwrap();
++        if blocker {
++            stepper
++                .insert(spawn(300, NEUTRAL_COMBAT_SIDE, 2, 165.0))
++                .unwrap();
++        }
++        stepper
++            .set_command(
++                100,
++                CombatCommand {
++                    target: Some(200),
++                    ..Default::default()
++                },
++            )
++            .unwrap();
++        stepper
++            .set_command(
++                200,
++                CombatCommand {
++                    destination: Some(Vec2::new(if blocker { 175.0 } else { 150.0 }, 100.0)),
++                    throttle: 1.0,
++                    ..Default::default()
++                },
++            )
++            .unwrap();
++        for _ in 0..150 {
++            stepper.step();
++        }
++        stepper.combatant(200).unwrap().hp
++    }
++
++    #[test]
++    fn artillery_fires_at_a_target_pressed_against_an_occupant() {
++        // Control: a target with no drive is hit.
++        assert!(rv_firing(false) < 100.0);
++        // The same target pushing into a blocker must be hit too (its velocity is 0).
++        assert!(
++            rv_firing(true) < 100.0,
++            "lead from a stuck drive speed pushed the aim point out of range"
++        );
++    }
++
++    #[test]
++    fn standalone_contact_velocity_is_the_published_velocity() {
++        let (mut truth, terrain) = standalone_truth_pair(false);
++        truth[1].speed = 40.0;
++        let mut sensors = StandaloneSensors::new(2);
++        sensors.refresh(&truth, &terrain, 1, 0, &mut None);
++        let moving = sensors.targeting.contacts[0].as_ref().unwrap()[1].unwrap();
++        assert!(moving.exact);
++        assert!((moving.velocity.x + 40.0).abs() < 1e-3);
++        truth[1].motion_blocked = true;
++        sensors.refresh(&truth, &terrain, 1, 1, &mut None);
++        let pinned = sensors.targeting.contacts[0].as_ref().unwrap()[1].unwrap();
++        assert_eq!(pinned.velocity, Vec2::default());
++    }
++
++    #[test]
++    fn aircraft_held_at_the_map_edge_keep_publishing_their_velocity() {
++        // The correction mirrors Recoil's ground movement type only.
++        let terrain = Terrain::flat(1000.0, 1000.0, 32.0);
++        let mut units = vec![new_unit_state(
++            1,
++            0,
++            Arc::new(flight_fixture()),
++            0,
++            Vec2::new(0.0, 500.0),
++            PI,
++            100.0,
++        )];
++        units[0].speed = 60.0;
++        let commands = [Command {
++            destination: Some(Vec2::new(-100.0, 500.0)),
++            throttle: 1.0,
++            ..Default::default()
++        }];
++        update_movement(&mut units, &commands, &terrain, true, &[]);
++        record_realized_motion(&mut units);
++        assert_eq!(
++            units[0].position.x, 0.0,
++            "the boundary clamp pins the aircraft"
++        );
++        assert!(!units[0].motion_blocked);
++        assert_eq!(units[0].observed_velocity(), units[0].velocity());
++    }
++
++    #[test]
++    fn simulator_artillery_fires_at_a_target_pressed_against_an_occupant() {
++        // The headless simulator (no sensors: oracle targeting) has its own movement
++        // pass and its own aim path; both must publish the realized motion.
++        struct Pusher;
++        impl Policy for Pusher {
++            fn command(&self, world: &WorldView<'_>, unit: &UnitState) -> Command {
++                if unit.definition.name == "rv-mover" {
++                    Command {
++                        destination: Some(Vec2::new(175.0, 100.0)),
++                        throttle: 1.0,
++                        target: None,
++                    }
++                } else {
++                    crate::policy::BuiltinPolicy::Hold.command(world, unit)
++                }
++            }
++        }
++        let damage = |blocker: bool| {
++            let spawn = |side, definition: &Arc<crate::model::UnitDef>, x| Spawn {
++                side,
++                definition: (**definition).clone(),
++                position: Vec2::new(x, 100.0),
++                heading: 0.0,
++            };
++            let mut units = vec![
++                spawn(0, &rv_artillery(), 50.0),
++                spawn(1, &rv_mover(), 150.0),
++            ];
++            if blocker {
++                units.push(spawn(1, &rv_blocker(), 165.0));
++            }
++            let simulator = Simulator::new(Scenario {
++                terrain: Terrain::flat(4096.0, 512.0, 16.0),
++                units,
++                max_time: 5.0,
++                trace_resources: Vec::new(),
++            });
++            let hold = crate::policy::BuiltinPolicy::Hold;
++            simulator.run([&hold, &Pusher], 9).sides[0].damage_dealt
++        };
++        // Control: the same mover with nothing in its way is a moving target and is hit
++        // far less reliably, so only the pressed case is asserted to fire.
++        assert!(
++            damage(true) > 0.0,
++            "lead from a stuck drive speed pushed the aim point out of range"
++        );
++    }
+ }
+ 
+ #[cfg(test)]
+diff --git a/src/model.rs b/src/model.rs
+--- a/src/model.rs
++++ b/src/model.rs
+@@ -971,6 +971,17 @@
+     pub heading: f32,
+     pub(crate) forward: Vec2,
+     pub speed: f32,
++    /// Position at the start of the current movement pass; scratch for
++    /// `record_realized_motion`, rewritten for every unit on every pass.
++    pub(crate) motion_origin: Vec2,
++    /// True when the last movement and collision pass left a ground unit with a
++    /// non-zero drive `speed` but no realized displacement (pressed against an
++    /// occupant, or at its destination). Recoil's `CGroundMoveType::OwnerMoved`
++    /// zeroes the published `CUnit::speed` vector in that case. The drive speed
++    /// itself is untouched, so acceleration, braking and navigation are unchanged;
++    /// only the velocity reported to target prediction is. Part of the
++    /// deterministic state hash.
++    pub(crate) motion_blocked: bool,
+     /// Height above local terrain; zero for ground units.
+     pub altitude: f32,
+     pub hp: f32,
+@@ -987,9 +998,30 @@
+ }
+ 
+ impl UnitState {
++    /// Navigation drive velocity: the heading times the drive speed. Movement
++    /// integrates this; it is not necessarily what the unit realized.
+     pub fn velocity(&self) -> Vec2 {
+         self.forward * self.speed
+     }
++    /// Speed published to target prediction (weapon lead, shared contacts, aim error).
++    /// Mirrors Recoil, where `CUnit::speed` is the requested speed vector but is
++    /// nullified when the unit's position did not change after movement and
++    /// collision resolution (`CGroundMoveType::OwnerMoved`).
++    pub fn observed_speed(&self) -> f32 {
++        if self.motion_blocked {
++            0.0
++        } else {
++            self.speed.abs()
++        }
++    }
++    /// Velocity published to target prediction (see `observed_speed`).
++    pub fn observed_velocity(&self) -> Vec2 {
++        if self.motion_blocked {
++            Vec2::default()
++        } else {
++            self.velocity()
++        }
++    }
+     pub fn reload_remaining(&self, time: f32) -> f32 {
+         self.weapons
+             .first()
+diff --git a/src/spatial.rs b/src/spatial.rs
+--- a/src/spatial.rs
++++ b/src/spatial.rs
+@@ -189,6 +189,8 @@
+             heading: 0.0,
+             forward: Vec2::new(1.0, 0.0),
+             speed: 0.0,
++            motion_origin: position,
++            motion_blocked: false,
+             hp: 100.0,
+             collision_height_scale: 1.0,
+             paralyze_damage: 0.0,
+diff --git a/src/world.rs b/src/world.rs
+--- a/src/world.rs
++++ b/src/world.rs
+@@ -3983,7 +3983,7 @@
+                             combat
+                                 .stepper
+                                 .combatant(e.id.to_raw())
+-                                .map(|u| u.velocity())
++                                .map(|u| u.observed_velocity())
+                         } else {
+                             None
+                         },

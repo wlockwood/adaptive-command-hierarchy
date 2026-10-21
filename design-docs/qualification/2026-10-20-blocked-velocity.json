@@ -1,0 +1,1109 @@
+{
+  "schema_version": 1,
+  "milestone": "ACH-818/819 blocked-target velocity correction",
+  "native_base": "12c6356013df8399c8c18c62e982b2d2e6486f43",
+  "patches": {
+    "minibar-blocked-velocity.patch": "d7afdee94c4b8acbe7b17af55a8ca700b4e3b981c788f3025ff33c2c7e9dd2e6",
+    "minibar-route-start.patch": "26f2426d185dcb53d22048ffda59f4b7b92cf2bbbccdd189470592715aacc1ca",
+    "minibar-splash-surface.patch": "a9e72f1a1909bc027e0ac25ec9a55f8056b830efb7b54b5b317587f4f8c01ca5",
+    "minibar-witnessed-destruction.patch": "eeeb52bcb8e58833fd45c8462d6a60ef9ac79c836dbc3dbb3f5849d28c2dda4d"
+  },
+  "native_sources": {
+    "src/engine.rs": "c2fa8845dc2bc4eeeed2bf65e928cc844492ecaf5d3bccd79ff4541457e7ecf8",
+    "src/model.rs": "3ca1bcef919bef10cb3aa1557bd34fab87fc96dc96b7165ab85211007a3db37f",
+    "src/spatial.rs": "0aa729ea414b013c0e8657096263520ec766fef3182a91032ae1eb13bc5618cc",
+    "src/world.rs": "c10034905206e0923599ac910c6899ca3800f09a35fa640930b282c8e6a3bbb3"
+  },
+  "default_model_changed": false,
+  "selected_model_sha256": "c1f4d116a0cea56739afc9d24627b4fb72ef38cc1c82ae68b3be3c8001bff859",
+  "baseline_binary_sha256": "85b6f0d1881b145c00def1698fb9cae22c1f1af6f78b0c5362f7103ed296acc1",
+  "candidate_binary_sha256": "5a2eba97e590bf11feb05dfbf74b90cd6d9394fd73e027af6388a8c1f838d229",
+  "comparison": {
+    "episodes_per_native_version": 72,
+    "encounters": 18,
+    "groups": [
+      {
+        "policy": "scripted_coordinated",
+        "evidence": "off",
+        "baseline": {
+          "episodes": 18,
+          "raw_goals": 10,
+          "qualified_goals": 10,
+          "losses": 27,
+          "survivors": 75,
+          "actor_referee_disagreements": 5,
+          "rejected": 0,
+          "ticks": 30060
+        },
+        "candidate": {
+          "episodes": 18,
+          "raw_goals": 10,
+          "qualified_goals": 10,
+          "losses": 27,
+          "survivors": 75,
+          "actor_referee_disagreements": 5,
+          "rejected": 0,
+          "ticks": 30060
+        }
+      },
+      {
+        "policy": "scripted_coordinated",
+        "evidence": "witnessed",
+        "baseline": {
+          "episodes": 18,
+          "raw_goals": 10,
+          "qualified_goals": 10,
+          "losses": 25,
+          "survivors": 77,
+          "actor_referee_disagreements": 0,
+          "rejected": 0,
+          "ticks": 27903
+        },
+        "candidate": {
+          "episodes": 18,
+          "raw_goals": 10,
+          "qualified_goals": 10,
+          "losses": 25,
+          "survivors": 77,
+          "actor_referee_disagreements": 0,
+          "rejected": 0,
+          "ticks": 27903
+        }
+      },
+      {
+        "policy": "learned_best640",
+        "evidence": "off",
+        "baseline": {
+          "episodes": 18,
+          "raw_goals": 10,
+          "qualified_goals": 10,
+          "losses": 15,
+          "survivors": 87,
+          "actor_referee_disagreements": 5,
+          "rejected": 0,
+          "ticks": 30060
+        },
+        "candidate": {
+          "episodes": 18,
+          "raw_goals": 10,
+          "qualified_goals": 10,
+          "losses": 15,
+          "survivors": 87,
+          "actor_referee_disagreements": 5,
+          "rejected": 0,
+          "ticks": 30060
+        }
+      },
+      {
+        "policy": "learned_best640",
+        "evidence": "witnessed",
+        "baseline": {
+          "episodes": 18,
+          "raw_goals": 10,
+          "qualified_goals": 10,
+          "losses": 15,
+          "survivors": 87,
+          "actor_referee_disagreements": 0,
+          "rejected": 0,
+          "ticks": 29523
+        },
+        "candidate": {
+          "episodes": 18,
+          "raw_goals": 10,
+          "qualified_goals": 10,
+          "losses": 15,
+          "survivors": 87,
+          "actor_referee_disagreements": 0,
+          "rejected": 0,
+          "ticks": 29451
+        }
+      }
+    ],
+    "assessment_or_transfer_used": false
+  },
+  "ordinary": {
+    "runner_sha256": "8402c5e3cfc354b4dfc31b52f3594c89a6357302ce143ec441416583e8fcac7e",
+    "runs": [
+      {
+        "fixture": "raid-ringed-nest",
+        "seed": 31,
+        "evidence": "off",
+        "run": "runs/ach-819/ordinary/raid-ringed-nest-31-off",
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 31,
+          "ticks": 1980,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 6,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 1,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 142,
+          "proposed": 1243,
+          "suppressed": 1101,
+          "rejected": 0,
+          "completion_disagreements": 1,
+          "tiers": {
+            "strategy": 28,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2558,
+            "squad": 264,
+            "unit": 266
+          }
+        },
+        "final_state_hash": "67ba2f4c5908c94e",
+        "compact_full_parity": true,
+        "actor_completion_tick": null,
+        "witnessed": []
+      },
+      {
+        "fixture": "raid-ringed-nest",
+        "seed": 31,
+        "evidence": "witnessed",
+        "run": "runs/ach-819/ordinary/raid-ringed-nest-31-witnessed",
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 31,
+          "ticks": 1903,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 1,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 121,
+          "proposed": 1208,
+          "suppressed": 1087,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 26,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2544,
+            "squad": 254,
+            "unit": 256
+          }
+        },
+        "final_state_hash": "331e09d99072d156",
+        "compact_full_parity": true,
+        "actor_completion_tick": 1902,
+        "witnessed": [
+          {
+            "delivered_tick": 1497,
+            "event": {
+              "victim": 4294967304,
+              "tick": 1497,
+              "position": {
+                "x": 2307.7795,
+                "z": 846.1428
+              },
+              "pre_step_position": {
+                "x": 2308.2114,
+                "z": 845.9446
+              },
+              "role": "combat"
+            }
+          },
+          {
+            "delivered_tick": 1529,
+            "event": {
+              "victim": 4294967305,
+              "tick": 1529,
+              "position": {
+                "x": 2334.3088,
+                "z": 832.6245
+              },
+              "pre_step_position": {
+                "x": 2334.3088,
+                "z": 832.6245
+              },
+              "role": "combat"
+            }
+          },
+          {
+            "delivered_tick": 1614,
+            "event": {
+              "victim": 4294967302,
+              "tick": 1614,
+              "position": {
+                "x": 2343.4822,
+                "z": 786.60046
+              },
+              "pre_step_position": {
+                "x": 2343.4805,
+                "z": 786.5954
+              },
+              "role": "combat"
+            }
+          },
+          {
+            "delivered_tick": 1902,
+            "event": {
+              "victim": 4294967306,
+              "tick": 1902,
+              "position": {
+                "x": 2400.0,
+                "z": 768.0
+              },
+              "pre_step_position": {
+                "x": 2400.0,
+                "z": 768.0
+              },
+              "role": "factory"
+            }
+          }
+        ]
+      },
+      {
+        "fixture": "raid-ringed-nest",
+        "seed": 43,
+        "evidence": "off",
+        "run": "runs/ach-819/ordinary/raid-ringed-nest-43-off",
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 43,
+          "ticks": 1980,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 6,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 1,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 145,
+          "proposed": 1244,
+          "suppressed": 1099,
+          "rejected": 0,
+          "completion_disagreements": 1,
+          "tiers": {
+            "strategy": 28,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2543,
+            "squad": 264,
+            "unit": 266
+          }
+        },
+        "final_state_hash": "b85c4086af7e04ee",
+        "compact_full_parity": true,
+        "actor_completion_tick": null,
+        "witnessed": []
+      },
+      {
+        "fixture": "raid-ringed-nest",
+        "seed": 43,
+        "evidence": "witnessed",
+        "run": "runs/ach-819/ordinary/raid-ringed-nest-43-witnessed",
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 43,
+          "ticks": 1891,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 1,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 125,
+          "proposed": 1209,
+          "suppressed": 1084,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 26,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2526,
+            "squad": 254,
+            "unit": 256
+          }
+        },
+        "final_state_hash": "92a4f7c9cde52f38",
+        "compact_full_parity": true,
+        "actor_completion_tick": 1890,
+        "witnessed": [
+          {
+            "delivered_tick": 1497,
+            "event": {
+              "victim": 4294967304,
+              "tick": 1497,
+              "position": {
+                "x": 2307.7795,
+                "z": 846.1428
+              },
+              "pre_step_position": {
+                "x": 2308.2114,
+                "z": 845.9446
+              },
+              "role": "combat"
+            }
+          },
+          {
+            "delivered_tick": 1533,
+            "event": {
+              "victim": 4294967305,
+              "tick": 1533,
+              "position": {
+                "x": 2334.3088,
+                "z": 832.6245
+              },
+              "pre_step_position": {
+                "x": 2334.3088,
+                "z": 832.6245
+              },
+              "role": "combat"
+            }
+          },
+          {
+            "delivered_tick": 1598,
+            "event": {
+              "victim": 4294967302,
+              "tick": 1598,
+              "position": {
+                "x": 2343.4502,
+                "z": 786.503
+              },
+              "pre_step_position": {
+                "x": 2343.4478,
+                "z": 786.4956
+              },
+              "role": "combat"
+            }
+          },
+          {
+            "delivered_tick": 1887,
+            "event": {
+              "victim": 4294967306,
+              "tick": 1887,
+              "position": {
+                "x": 2400.0,
+                "z": 768.0
+              },
+              "pre_step_position": {
+                "x": 2400.0,
+                "z": 768.0
+              },
+              "role": "factory"
+            }
+          }
+        ]
+      },
+      {
+        "fixture": "defend-eastern-factory",
+        "seed": 31,
+        "evidence": "off",
+        "run": "runs/ach-819/ordinary/defend-eastern-factory-31-off",
+        "summary": {
+          "schema_version": 1,
+          "name": "defend-eastern-factory",
+          "seed": 31,
+          "ticks": 1800,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "defend",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 1.0,
+              "protected_target_health_deficit": 0.0
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 4,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 0.0
+            }
+          ],
+          "issued_actions": 39,
+          "proposed": 1206,
+          "suppressed": 1167,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 24,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2407,
+            "squad": 240,
+            "unit": 240
+          }
+        },
+        "final_state_hash": "6fb31c3f38777ebf",
+        "compact_full_parity": true,
+        "actor_completion_tick": 1800,
+        "witnessed": []
+      },
+      {
+        "fixture": "defend-eastern-factory",
+        "seed": 31,
+        "evidence": "witnessed",
+        "run": "runs/ach-819/ordinary/defend-eastern-factory-31-witnessed",
+        "summary": {
+          "schema_version": 1,
+          "name": "defend-eastern-factory",
+          "seed": 31,
+          "ticks": 1800,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "defend",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 1.0,
+              "protected_target_health_deficit": 0.0
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 4,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 0.0
+            }
+          ],
+          "issued_actions": 39,
+          "proposed": 1206,
+          "suppressed": 1167,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 24,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2407,
+            "squad": 240,
+            "unit": 240
+          }
+        },
+        "final_state_hash": "6fb31c3f38777ebf",
+        "compact_full_parity": true,
+        "actor_completion_tick": 1800,
+        "witnessed": [
+          {
+            "delivered_tick": 90,
+            "event": {
+              "victim": 4294967307,
+              "tick": 90,
+              "position": {
+                "x": 632.3162,
+                "z": 666.44476
+              },
+              "pre_step_position": {
+                "x": 629.12683,
+                "z": 663.4136
+              },
+              "role": "combat"
+            }
+          }
+        ]
+      },
+      {
+        "fixture": "defend-eastern-factory",
+        "seed": 43,
+        "evidence": "off",
+        "run": "runs/ach-819/ordinary/defend-eastern-factory-43-off",
+        "summary": {
+          "schema_version": 1,
+          "name": "defend-eastern-factory",
+          "seed": 43,
+          "ticks": 1800,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "defend",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 1.0,
+              "protected_target_health_deficit": 0.0
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 4,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 0.0
+            }
+          ],
+          "issued_actions": 39,
+          "proposed": 1206,
+          "suppressed": 1167,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 24,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2407,
+            "squad": 240,
+            "unit": 240
+          }
+        },
+        "final_state_hash": "e41e4a8d0f932903",
+        "compact_full_parity": true,
+        "actor_completion_tick": 1800,
+        "witnessed": []
+      },
+      {
+        "fixture": "defend-eastern-factory",
+        "seed": 43,
+        "evidence": "witnessed",
+        "run": "runs/ach-819/ordinary/defend-eastern-factory-43-witnessed",
+        "summary": {
+          "schema_version": 1,
+          "name": "defend-eastern-factory",
+          "seed": 43,
+          "ticks": 1800,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "defend",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 1.0,
+              "protected_target_health_deficit": 0.0
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 4,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 0.0
+            }
+          ],
+          "issued_actions": 39,
+          "proposed": 1206,
+          "suppressed": 1167,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 24,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2407,
+            "squad": 240,
+            "unit": 240
+          }
+        },
+        "final_state_hash": "e41e4a8d0f932903",
+        "compact_full_parity": true,
+        "actor_completion_tick": 1800,
+        "witnessed": [
+          {
+            "delivered_tick": 90,
+            "event": {
+              "victim": 4294967307,
+              "tick": 90,
+              "position": {
+                "x": 632.3162,
+                "z": 666.44476
+              },
+              "pre_step_position": {
+                "x": 629.12683,
+                "z": 663.4136
+              },
+              "role": "combat"
+            }
+          }
+        ]
+      },
+      {
+        "fixture": "withdraw-southwest-column",
+        "seed": 31,
+        "evidence": "off",
+        "run": "runs/ach-819/ordinary/withdraw-southwest-column-31-off",
+        "summary": {
+          "schema_version": 1,
+          "name": "withdraw-southwest-column",
+          "seed": 31,
+          "ticks": 1350,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "withdraw",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "deadline_exceeded",
+              "surviving_units": 5,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 3,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false
+            }
+          ],
+          "issued_actions": 251,
+          "proposed": 814,
+          "suppressed": 563,
+          "rejected": 0,
+          "completion_disagreements": 1,
+          "tiers": {
+            "strategy": 18,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 457,
+            "squad": 180,
+            "unit": 180
+          }
+        },
+        "final_state_hash": "c83d70352162e471",
+        "compact_full_parity": true,
+        "actor_completion_tick": null,
+        "witnessed": []
+      },
+      {
+        "fixture": "withdraw-southwest-column",
+        "seed": 31,
+        "evidence": "witnessed",
+        "run": "runs/ach-819/ordinary/withdraw-southwest-column-31-witnessed",
+        "summary": {
+          "schema_version": 1,
+          "name": "withdraw-southwest-column",
+          "seed": 31,
+          "ticks": 1350,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "withdraw",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "deadline_exceeded",
+              "surviving_units": 5,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 4,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false
+            }
+          ],
+          "issued_actions": 223,
+          "proposed": 871,
+          "suppressed": 648,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 18,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 295,
+            "squad": 180,
+            "unit": 180
+          }
+        },
+        "final_state_hash": "7d2dcf82c7343f0d",
+        "compact_full_parity": true,
+        "actor_completion_tick": null,
+        "witnessed": [
+          {
+            "delivered_tick": 117,
+            "event": {
+              "victim": 4294967307,
+              "tick": 117,
+              "position": {
+                "x": 1737.6927,
+                "z": 554.9166
+              },
+              "pre_step_position": {
+                "x": 1739.9454,
+                "z": 551.137
+              },
+              "role": "combat"
+            }
+          },
+          {
+            "delivered_tick": 418,
+            "event": {
+              "victim": 4294967304,
+              "tick": 418,
+              "position": {
+                "x": 1165.2346,
+                "z": 668.9863
+              },
+              "pre_step_position": {
+                "x": 1164.6569,
+                "z": 670.03204
+              },
+              "role": "combat"
+            }
+          }
+        ]
+      },
+      {
+        "fixture": "withdraw-southwest-column",
+        "seed": 43,
+        "evidence": "off",
+        "run": "runs/ach-819/ordinary/withdraw-southwest-column-43-off",
+        "summary": {
+          "schema_version": 1,
+          "name": "withdraw-southwest-column",
+          "seed": 43,
+          "ticks": 1350,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "withdraw",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "deadline_exceeded",
+              "surviving_units": 5,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 4,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false
+            }
+          ],
+          "issued_actions": 259,
+          "proposed": 871,
+          "suppressed": 612,
+          "rejected": 0,
+          "completion_disagreements": 1,
+          "tiers": {
+            "strategy": 18,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 457,
+            "squad": 180,
+            "unit": 180
+          }
+        },
+        "final_state_hash": "62c522c52ea9b3b9",
+        "compact_full_parity": true,
+        "actor_completion_tick": null,
+        "witnessed": []
+      },
+      {
+        "fixture": "withdraw-southwest-column",
+        "seed": 43,
+        "evidence": "witnessed",
+        "run": "runs/ach-819/ordinary/withdraw-southwest-column-43-witnessed",
+        "summary": {
+          "schema_version": 1,
+          "name": "withdraw-southwest-column",
+          "seed": 43,
+          "ticks": 1350,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "withdraw",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "deadline_exceeded",
+              "surviving_units": 5,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 4,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false
+            }
+          ],
+          "issued_actions": 223,
+          "proposed": 871,
+          "suppressed": 648,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 18,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 295,
+            "squad": 180,
+            "unit": 180
+          }
+        },
+        "final_state_hash": "6b0f8f8126cab543",
+        "compact_full_parity": true,
+        "actor_completion_tick": null,
+        "witnessed": [
+          {
+            "delivered_tick": 117,
+            "event": {
+              "victim": 4294967307,
+              "tick": 117,
+              "position": {
+                "x": 1737.6927,
+                "z": 554.9166
+              },
+              "pre_step_position": {
+                "x": 1739.9454,
+                "z": 551.137
+              },
+              "role": "combat"
+            }
+          },
+          {
+            "delivered_tick": 399,
+            "event": {
+              "victim": 4294967304,
+              "tick": 399,
+              "position": {
+                "x": 1168.5511,
+                "z": 724.1653
+              },
+              "pre_step_position": {
+                "x": 1169.4735,
+                "z": 723.406
+              },
+              "role": "combat"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "browser": {
+    "tick": 1903,
+    "errors": [],
+    "outcome": "Side 0 \u00b7 raid \u00b7 referee objective met \u00b7 actor completed (objective met) \u00b7 survivors 6 \u00b7 losses 1\n\nSide 1 \u00b7 defend \u00b7 referee objective not met \u00b7 actor failed (target lost) \u00b7 survivors 1 \u00b7 losses 3",
+    "checks": [
+      "offline hash-verified ordinary replay",
+      "no target destruction event before receipt1902",
+      "actor Completed1902",
+      "other side does not see our witnessed feedback",
+      "referee summary hidden in actor view",
+      "referee and actor agree on raid success"
+    ]
+  },
+  "verification": {
+    "workspace_passed": 393,
+    "native_passed": 530,
+    "native_library_passed": 528,
+    "native_binary_passed": 2,
+    "workspace_ignored": 1,
+    "fmt": true,
+    "clippy_strict": true,
+    "release_workspace": true,
+    "boundary_red_green": true,
+    "all_four_patch_reconstruction": true,
+    "source_byte_equal": true
+  },
+  "review": "agent-board/ACH-819-review.md",
+  "resolution": "agent-board/ACH-819-resolution.md",
+  "limitations": [
+    "No new mission or casualty gain on the paired matrix.",
+    "Global prediction correction applies to opponents too; diagnostic raid blue HP loss increases.",
+    "No claim of sliding-vector, vertical motion or complete BAR/Recoil movement parity.",
+    "Evidence remains opt-in; no model promotion or old-campaign resume."
+  ]
+}
