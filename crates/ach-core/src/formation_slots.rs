@@ -189,6 +189,27 @@ pub(crate) fn allocate_slots(
                 }
             }
         }
+        // A narrow overlap can fall between every radial spoke, even when a
+        // protected asset and a firing circle have a legal shared interior.
+        // Try at most three interior witnesses after the existing search;
+        // every candidate still passes all unchanged hard constraints.
+        if selected.is_none() {
+            let circles: Vec<_> = std::iter::once((region.center, region.radius))
+                .chain(r.movement_limit)
+                .chain(r.firing_limit)
+                .collect();
+            'overlaps: for (i, a) in circles.iter().enumerate() {
+                for b in &circles[i + 1..] {
+                    if let Some(p) = overlap_interior(*a, *b)
+                        && legal(r, p)
+                        && separated(r, p, &result.positions, &placed_radii, minimum_separation)
+                    {
+                        selected = Some(p);
+                        break 'overlaps;
+                    }
+                }
+            }
+        }
         if let Some(p) = selected {
             result.positions.insert(r.unit, p);
             placed_radii.insert(r.unit, r.radius);
@@ -201,6 +222,23 @@ pub(crate) fn allocate_slots(
             .copied(),
     );
     result
+}
+
+fn overlap_interior(a: (Point2, f32), b: (Point2, f32)) -> Option<Point2> {
+    let d = distance(a.0, b.0);
+    if d == 0.0 {
+        return Some(a.0);
+    }
+    let low = (-f64::from(a.1)).max(d - f64::from(b.1));
+    let high = f64::from(a.1).min(d + f64::from(b.1));
+    if low > high {
+        return None;
+    }
+    let fraction = (low + high) * 0.5 / d;
+    Some(Point2::new(
+        (f64::from(a.0.x) + (f64::from(b.0.x) - f64::from(a.0.x)) * fraction) as f32,
+        (f64::from(a.0.z) + (f64::from(b.0.z) - f64::from(a.0.z)) * fraction) as f32,
+    ))
 }
 
 fn distance(a: Point2, b: Point2) -> f64 {
@@ -304,6 +342,36 @@ mod tests {
                 assert!(p.distance(*q) + 0.001 >= minimum.max(r.radius + other.radius + 8.0));
             }
         }
+    }
+    #[test]
+    fn narrow_firing_and_asset_leash_overlap_has_a_legal_station() {
+        let mut support = request(3, -376.91034, 733.9362, 16.0);
+        support.boundary_margin = 32.0;
+        support.firing_limit = Some((Point2::new(100.0, 400.0), 695.8));
+        support.minimum_firing_distance = 532.5;
+        support.movement_limit = Some((Point2::new(1000.0, 400.0), 256.0));
+        support.path_start = Some(Point2::new(200.0, 400.0));
+        let mut asset = request(90, 1000.0, 400.0, 16.0);
+        asset.fixed = true;
+        let requests = [support.clone(), asset];
+        let authority = Region {
+            center: Point2::new(600.0, 400.0),
+            radius: 700.0,
+        };
+        let size = Point2::new(1400.0, 800.0);
+        let allocation = allocate_slots(&requests, authority, size, 96.0);
+        let station = allocation
+            .positions
+            .get(&UnitId(3))
+            .expect("nonempty narrow lens is reachable");
+        assert!(distance(*station, Point2::new(100.0, 400.0)) <= f64::from(695.8_f32));
+        assert!(distance(*station, Point2::new(1000.0, 400.0)) <= 256.0);
+        check_slots(&requests, &allocation, authority, size, 96.0);
+        // The fallback must not invent a station when the circles are disjoint.
+        support.firing_limit = Some((Point2::new(100.0, 400.0), 600.0));
+        let impossible = allocate_slots(&[support], authority, size, 96.0);
+        assert!(impossible.positions.is_empty());
+        assert_eq!(impossible.unplaced, [UnitId(3)]);
     }
     #[test]
     fn six_identical_goals_get_separated_slots() {

@@ -72,7 +72,7 @@ fn effective_execution_is_explicit_versioned_and_inspectable_for_all_policy_pair
                     } else {
                         "complete-platoon-v4"
                     },
-                    "deterministic-five-modes-synchronized-travel-spacing-v9",
+                    "deterministic-five-modes-synchronized-geometric-flanks-v11",
                 ),
                 (_, CombatExecution::Coordinated) => (
                     if policy == PlatoonPolicy::Legacy {
@@ -80,7 +80,7 @@ fn effective_execution_is_explicit_versioned_and_inspectable_for_all_policy_pair
                     } else {
                         "complete-platoon-v3"
                     },
-                    "deterministic-five-modes-travel-spacing-v8",
+                    "deterministic-five-modes-geometric-flanks-v10",
                 ),
                 (PlatoonPolicy::Legacy, _) => ("scripted-poc-v1", "deterministic-five-modes-v2"),
                 _ => (

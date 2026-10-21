@@ -1,0 +1,2330 @@
+{
+  "schema_version": 1,
+  "purpose": "Geometry-aware flank assignment and legal interior station fallback; unpromoted unchangedC1 policy",
+  "ordinary_matrix": {
+    "purpose": "v10 geometry-based flank+strict narrow-lens allocator qualification; unchanged selectedC1 model; ordinarycases only",
+    "executable_sha256": "70a9d17e5d4d761d0621bdda46f400b75b5052a8629c2b0164bb71dc71d5c439",
+    "model_sha256": "c1f4d116a0cea56739afc9d24627b4fb72ef38cc1c82ae68b3be3c8001bff859",
+    "rows": [
+      {
+        "name": "raid-open-road",
+        "seed": 7,
+        "policy": "learned",
+        "execution": "coordinated",
+        "run": "runs\\ach-838\\raid-open-road-7-learned-coordinated",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\training\\raid-open-road.json",
+          "--seed",
+          "7",
+          "--combat-execution",
+          "coordinated",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\raid-open-road-7-learned-coordinated",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-open-road",
+          "seed": 7,
+          "ticks": 1800,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 2,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 0.17928475
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 4,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967303,
+              "protected_target_health_fraction": 0.82071525,
+              "protected_target_health_deficit": 0.17928475
+            }
+          ],
+          "issued_actions": 361,
+          "proposed": 868,
+          "suppressed": 507,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 24,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2421,
+            "squad": 240,
+            "unit": 489
+          }
+        }
+      },
+      {
+        "name": "raid-open-road",
+        "seed": 7,
+        "policy": "learned",
+        "execution": "synchronized",
+        "run": "runs\\ach-838\\raid-open-road-7-learned-synchronized",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\training\\raid-open-road.json",
+          "--seed",
+          "7",
+          "--combat-execution",
+          "synchronized",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\raid-open-road-7-learned-synchronized",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-open-road",
+          "seed": 7,
+          "ticks": 1800,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 2,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 0.10845029
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 3,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967303,
+              "protected_target_health_fraction": 0.8915497,
+              "protected_target_health_deficit": 0.10845029
+            }
+          ],
+          "issued_actions": 367,
+          "proposed": 829,
+          "suppressed": 462,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 24,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2420,
+            "squad": 240,
+            "unit": 497
+          }
+        }
+      },
+      {
+        "name": "raid-open-road",
+        "seed": 19,
+        "policy": "learned",
+        "execution": "coordinated",
+        "run": "runs\\ach-838\\raid-open-road-19-learned-coordinated",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\training\\raid-open-road.json",
+          "--seed",
+          "19",
+          "--combat-execution",
+          "coordinated",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\raid-open-road-19-learned-coordinated",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-open-road",
+          "seed": 19,
+          "ticks": 1800,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 1,
+              "losses": 4,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 0.17928475
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 4,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967303,
+              "protected_target_health_fraction": 0.82071525,
+              "protected_target_health_deficit": 0.17928475
+            }
+          ],
+          "issued_actions": 355,
+          "proposed": 853,
+          "suppressed": 498,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 24,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2422,
+            "squad": 240,
+            "unit": 488
+          }
+        }
+      },
+      {
+        "name": "raid-open-road",
+        "seed": 19,
+        "policy": "learned",
+        "execution": "synchronized",
+        "run": "runs\\ach-838\\raid-open-road-19-learned-synchronized",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\training\\raid-open-road.json",
+          "--seed",
+          "19",
+          "--combat-execution",
+          "synchronized",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\raid-open-road-19-learned-synchronized",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-open-road",
+          "seed": 19,
+          "ticks": 1800,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 2,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 0.10845029
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 3,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967303,
+              "protected_target_health_fraction": 0.8915497,
+              "protected_target_health_deficit": 0.10845029
+            }
+          ],
+          "issued_actions": 388,
+          "proposed": 835,
+          "suppressed": 447,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 24,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2421,
+            "squad": 240,
+            "unit": 536
+          }
+        }
+      },
+      {
+        "name": "raid-crossfire",
+        "seed": 7,
+        "policy": "learned",
+        "execution": "coordinated",
+        "run": "runs\\ach-838\\raid-crossfire-7-learned-coordinated",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\training\\raid-crossfire.json",
+          "--seed",
+          "7",
+          "--combat-execution",
+          "coordinated",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\raid-crossfire-7-learned-coordinated",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-crossfire",
+          "seed": 7,
+          "ticks": 1980,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 2,
+              "losses": 5,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 0.013295646
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 3,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.98670435,
+              "protected_target_health_deficit": 0.0132956505
+            }
+          ],
+          "issued_actions": 328,
+          "proposed": 1170,
+          "suppressed": 842,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 28,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2668,
+            "squad": 264,
+            "unit": 529
+          }
+        }
+      },
+      {
+        "name": "raid-crossfire",
+        "seed": 7,
+        "policy": "learned",
+        "execution": "synchronized",
+        "run": "runs\\ach-838\\raid-crossfire-7-learned-synchronized",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\training\\raid-crossfire.json",
+          "--seed",
+          "7",
+          "--combat-execution",
+          "synchronized",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\raid-crossfire-7-learned-synchronized",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-crossfire",
+          "seed": 7,
+          "ticks": 1980,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 2,
+              "losses": 5,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 0.03280198
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 3,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.967198,
+              "protected_target_health_deficit": 0.032801986
+            }
+          ],
+          "issued_actions": 239,
+          "proposed": 1232,
+          "suppressed": 993,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 28,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2670,
+            "squad": 264,
+            "unit": 532
+          }
+        }
+      },
+      {
+        "name": "raid-crossfire",
+        "seed": 19,
+        "policy": "learned",
+        "execution": "coordinated",
+        "run": "runs\\ach-838\\raid-crossfire-19-learned-coordinated",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\training\\raid-crossfire.json",
+          "--seed",
+          "19",
+          "--combat-execution",
+          "coordinated",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\raid-crossfire-19-learned-coordinated",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-crossfire",
+          "seed": 19,
+          "ticks": 1980,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 2,
+              "losses": 5,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 0.05677886
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 3,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.94322115,
+              "protected_target_health_deficit": 0.05677885
+            }
+          ],
+          "issued_actions": 297,
+          "proposed": 1194,
+          "suppressed": 897,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 28,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2669,
+            "squad": 264,
+            "unit": 529
+          }
+        }
+      },
+      {
+        "name": "raid-crossfire",
+        "seed": 19,
+        "policy": "learned",
+        "execution": "synchronized",
+        "run": "runs\\ach-838\\raid-crossfire-19-learned-synchronized",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\training\\raid-crossfire.json",
+          "--seed",
+          "19",
+          "--combat-execution",
+          "synchronized",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\raid-crossfire-19-learned-synchronized",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-crossfire",
+          "seed": 19,
+          "ticks": 1980,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 2,
+              "losses": 5,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 0.03283422
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 3,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.96716577,
+              "protected_target_health_deficit": 0.03283423
+            }
+          ],
+          "issued_actions": 244,
+          "proposed": 1239,
+          "suppressed": 995,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 28,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2666,
+            "squad": 264,
+            "unit": 532
+          }
+        }
+      },
+      {
+        "name": "raid-ringed-nest",
+        "seed": 31,
+        "policy": "learned",
+        "execution": "coordinated",
+        "run": "runs\\ach-838\\raid-ringed-nest-31-learned-coordinated",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\development\\raid-ringed-nest.json",
+          "--seed",
+          "31",
+          "--combat-execution",
+          "coordinated",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\raid-ringed-nest-31-learned-coordinated",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 31,
+          "ticks": 1501,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 4,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 2,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 314,
+          "proposed": 954,
+          "suppressed": 640,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 22,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2018,
+            "squad": 202,
+            "unit": 406
+          }
+        }
+      },
+      {
+        "name": "raid-ringed-nest",
+        "seed": 31,
+        "policy": "learned",
+        "execution": "synchronized",
+        "run": "runs\\ach-838\\raid-ringed-nest-31-learned-synchronized",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\development\\raid-ringed-nest.json",
+          "--seed",
+          "31",
+          "--combat-execution",
+          "synchronized",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\raid-ringed-nest-31-learned-synchronized",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 31,
+          "ticks": 1531,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 4,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 1,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 295,
+          "proposed": 967,
+          "suppressed": 672,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 22,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2060,
+            "squad": 206,
+            "unit": 418
+          }
+        }
+      },
+      {
+        "name": "raid-ringed-nest",
+        "seed": 43,
+        "policy": "learned",
+        "execution": "coordinated",
+        "run": "runs\\ach-838\\raid-ringed-nest-43-learned-coordinated",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\development\\raid-ringed-nest.json",
+          "--seed",
+          "43",
+          "--combat-execution",
+          "coordinated",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\raid-ringed-nest-43-learned-coordinated",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 43,
+          "ticks": 1513,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 4,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 2,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 320,
+          "proposed": 960,
+          "suppressed": 640,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 22,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2030,
+            "squad": 202,
+            "unit": 406
+          }
+        }
+      },
+      {
+        "name": "raid-ringed-nest",
+        "seed": 43,
+        "policy": "learned",
+        "execution": "synchronized",
+        "run": "runs\\ach-838\\raid-ringed-nest-43-learned-synchronized",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\development\\raid-ringed-nest.json",
+          "--seed",
+          "43",
+          "--combat-execution",
+          "synchronized",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\raid-ringed-nest-43-learned-synchronized",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 43,
+          "ticks": 1525,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 5,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 1,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 290,
+          "proposed": 971,
+          "suppressed": 681,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 22,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2051,
+            "squad": 204,
+            "unit": 414
+          }
+        }
+      },
+      {
+        "name": "defend-eastern-factory",
+        "seed": 31,
+        "policy": "learned",
+        "execution": "coordinated",
+        "run": "runs\\ach-838\\defend-eastern-factory-31-learned-coordinated",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\development\\defend-eastern-factory.json",
+          "--seed",
+          "31",
+          "--combat-execution",
+          "coordinated",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\defend-eastern-factory-31-learned-coordinated",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "defend-eastern-factory",
+          "seed": 31,
+          "ticks": 1800,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "defend",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 1.0,
+              "protected_target_health_deficit": 0.0
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 4,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 0.0
+            }
+          ],
+          "issued_actions": 103,
+          "proposed": 1205,
+          "suppressed": 1102,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 24,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2405,
+            "squad": 240,
+            "unit": 480
+          }
+        }
+      },
+      {
+        "name": "defend-eastern-factory",
+        "seed": 43,
+        "policy": "learned",
+        "execution": "coordinated",
+        "run": "runs\\ach-838\\defend-eastern-factory-43-learned-coordinated",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\development\\defend-eastern-factory.json",
+          "--seed",
+          "43",
+          "--combat-execution",
+          "coordinated",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\defend-eastern-factory-43-learned-coordinated",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "defend-eastern-factory",
+          "seed": 43,
+          "ticks": 1800,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "defend",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 1.0,
+              "protected_target_health_deficit": 0.0
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 4,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 0.0
+            }
+          ],
+          "issued_actions": 103,
+          "proposed": 1205,
+          "suppressed": 1102,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 24,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2405,
+            "squad": 240,
+            "unit": 480
+          }
+        }
+      },
+      {
+        "name": "withdraw-west-rally-formation128",
+        "seed": 7,
+        "policy": "learned",
+        "execution": "coordinated",
+        "run": "runs\\ach-838\\withdraw-west-rally-formation128-7-learned-coordinated",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-arrival\\training\\withdraw-west-rally.json",
+          "--seed",
+          "7",
+          "--combat-execution",
+          "coordinated",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\withdraw-west-rally-formation128-7-learned-coordinated",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "withdraw-west-rally-formation128",
+          "seed": 7,
+          "ticks": 1170,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "withdraw",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 4,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 2,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false
+            }
+          ],
+          "issued_actions": 152,
+          "proposed": 538,
+          "suppressed": 386,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 16,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 318,
+            "squad": 156,
+            "unit": 312
+          }
+        }
+      },
+      {
+        "name": "withdraw-west-rally-formation128",
+        "seed": 19,
+        "policy": "learned",
+        "execution": "coordinated",
+        "run": "runs\\ach-838\\withdraw-west-rally-formation128-19-learned-coordinated",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-arrival\\training\\withdraw-west-rally.json",
+          "--seed",
+          "19",
+          "--combat-execution",
+          "coordinated",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\withdraw-west-rally-formation128-19-learned-coordinated",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "withdraw-west-rally-formation128",
+          "seed": 19,
+          "ticks": 1170,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "withdraw",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 4,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 2,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false
+            }
+          ],
+          "issued_actions": 149,
+          "proposed": 538,
+          "suppressed": 389,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 16,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 317,
+            "squad": 156,
+            "unit": 312
+          }
+        }
+      },
+      {
+        "name": "withdraw-north-flank-formation128",
+        "seed": 7,
+        "policy": "learned",
+        "execution": "coordinated",
+        "run": "runs\\ach-838\\withdraw-north-flank-formation128-7-learned-coordinated",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-arrival\\training\\withdraw-north-flank.json",
+          "--seed",
+          "7",
+          "--combat-execution",
+          "coordinated",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\withdraw-north-flank-formation128-7-learned-coordinated",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "withdraw-north-flank-formation128",
+          "seed": 7,
+          "ticks": 1350,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "withdraw",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 3,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false
+            }
+          ],
+          "issued_actions": 267,
+          "proposed": 921,
+          "suppressed": 654,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 18,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 349,
+            "squad": 180,
+            "unit": 360
+          }
+        }
+      },
+      {
+        "name": "withdraw-north-flank-formation128",
+        "seed": 19,
+        "policy": "learned",
+        "execution": "coordinated",
+        "run": "runs\\ach-838\\withdraw-north-flank-formation128-19-learned-coordinated",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-arrival\\training\\withdraw-north-flank.json",
+          "--seed",
+          "19",
+          "--combat-execution",
+          "coordinated",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\withdraw-north-flank-formation128-19-learned-coordinated",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "withdraw-north-flank-formation128",
+          "seed": 19,
+          "ticks": 1350,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "withdraw",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 3,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false
+            }
+          ],
+          "issued_actions": 288,
+          "proposed": 928,
+          "suppressed": 640,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 18,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 347,
+            "squad": 180,
+            "unit": 364
+          }
+        }
+      },
+      {
+        "name": "withdraw-southwest-column-formation128",
+        "seed": 31,
+        "policy": "learned",
+        "execution": "coordinated",
+        "run": "runs\\ach-838\\withdraw-southwest-column-formation128-31-learned-coordinated",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-arrival\\development\\withdraw-southwest-column.json",
+          "--seed",
+          "31",
+          "--combat-execution",
+          "coordinated",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\withdraw-southwest-column-formation128-31-learned-coordinated",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "withdraw-southwest-column-formation128",
+          "seed": 31,
+          "ticks": 1350,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "withdraw",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 3,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false
+            }
+          ],
+          "issued_actions": 180,
+          "proposed": 867,
+          "suppressed": 687,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 18,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 369,
+            "squad": 180,
+            "unit": 360
+          }
+        }
+      },
+      {
+        "name": "withdraw-southwest-column-formation128",
+        "seed": 43,
+        "policy": "learned",
+        "execution": "coordinated",
+        "run": "runs\\ach-838\\withdraw-southwest-column-formation128-43-learned-coordinated",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-arrival\\development\\withdraw-southwest-column.json",
+          "--seed",
+          "43",
+          "--combat-execution",
+          "coordinated",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\withdraw-southwest-column-formation128-43-learned-coordinated",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "withdraw-southwest-column-formation128",
+          "seed": 43,
+          "ticks": 1350,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "withdraw",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 3,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false
+            }
+          ],
+          "issued_actions": 176,
+          "proposed": 866,
+          "suppressed": 690,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 18,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 369,
+            "squad": 180,
+            "unit": 360
+          }
+        }
+      },
+      {
+        "name": "raid-open-road-favorable-two-defenders",
+        "seed": 7,
+        "policy": "learned",
+        "execution": "coordinated",
+        "run": "runs\\ach-838\\raid-open-road-favorable-two-defenders-7-learned-coordinated",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\training\\raid-open-road-favorable-two-defenders.json",
+          "--seed",
+          "7",
+          "--combat-execution",
+          "coordinated",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\raid-open-road-favorable-two-defenders-7-learned-coordinated",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-open-road-favorable-two-defenders",
+          "seed": 7,
+          "ticks": 1351,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 4,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 1,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967302,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 146,
+          "proposed": 544,
+          "suppressed": 398,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 20,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 1811,
+            "squad": 182,
+            "unit": 367
+          }
+        }
+      },
+      {
+        "name": "raid-open-road-favorable-two-defenders",
+        "seed": 19,
+        "policy": "learned",
+        "execution": "coordinated",
+        "run": "runs\\ach-838\\raid-open-road-favorable-two-defenders-19-learned-coordinated",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\training\\raid-open-road-favorable-two-defenders.json",
+          "--seed",
+          "19",
+          "--combat-execution",
+          "coordinated",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\raid-open-road-favorable-two-defenders-19-learned-coordinated",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-open-road-favorable-two-defenders",
+          "seed": 19,
+          "ticks": 991,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 4,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 0,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967302,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 168,
+          "proposed": 381,
+          "suppressed": 213,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 14,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 1335,
+            "squad": 134,
+            "unit": 263
+          }
+        }
+      },
+      {
+        "name": "raid-crossfire-moderate-three-defenders",
+        "seed": 7,
+        "policy": "learned",
+        "execution": "coordinated",
+        "run": "runs\\ach-838\\raid-crossfire-moderate-three-defenders-7-learned-coordinated",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\training\\raid-crossfire-moderate-three-defenders.json",
+          "--seed",
+          "7",
+          "--combat-execution",
+          "coordinated",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\raid-crossfire-moderate-three-defenders-7-learned-coordinated",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-crossfire-moderate-three-defenders",
+          "seed": 7,
+          "ticks": 1531,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 1,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967305,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 244,
+          "proposed": 910,
+          "suppressed": 666,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 22,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2047,
+            "squad": 206,
+            "unit": 412
+          }
+        }
+      },
+      {
+        "name": "raid-crossfire-moderate-three-defenders",
+        "seed": 19,
+        "policy": "learned",
+        "execution": "coordinated",
+        "run": "runs\\ach-838\\raid-crossfire-moderate-three-defenders-19-learned-coordinated",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\training\\raid-crossfire-moderate-three-defenders.json",
+          "--seed",
+          "19",
+          "--combat-execution",
+          "coordinated",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\raid-crossfire-moderate-three-defenders-19-learned-coordinated",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\coordinated-ppo-2026-10-20.json"
+        ],
+        "returncode": 0,
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-crossfire-moderate-three-defenders",
+          "seed": 19,
+          "ticks": 1537,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 1,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967305,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 215,
+          "proposed": 906,
+          "suppressed": 691,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 22,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2059,
+            "squad": 206,
+            "unit": 414
+          }
+        }
+      }
+    ]
+  },
+  "matched1441_audit": {
+    "definitions": {
+      "aoe": "maximum alive unit centers covered by one radius-R disk, exact over sampled positions; ignores collision radius, vertical geometry, damage and obstruction",
+      "aoe_radius": 37.5,
+      "goal_change_epsilon": 4,
+      "include_noncombat": false,
+      "limitations": [
+        "sampled path/turn sums are lower bounds and can alias turns between frames",
+        "station reports are preferred when available; older replays only expose issued command goals",
+        "near-goal distance and hull-turn metrics are separate from firing participation",
+        "AoE center geometry is an exposure indicator, not predicted damage"
+      ],
+      "near_goal": "first sampled distance <= near_goal_radius from explicit combat_positioning station where exported, otherwise issued CombatIntent destination; accumulate until goal moves > goal_change_epsilon or is cleared; CancelOrders retains reference",
+      "near_goal_radius": 24,
+      "population": "health > 0 and alive != false; combat role where exported, catalog combat weapons otherwise; unknown role/catalog falls back to positive or missing range",
+      "seconds": "sampled intervals use the preceding frame state; no interpolation or proof of continuous exposure",
+      "spacing_threshold": 80,
+      "turn_threshold_degrees_per_sample": 0.25,
+      "yaw": "absolute wrapped actual weapon-heading minus hull-heading compared with explicit script yaw halfwidth; firing cones never imply physical limits",
+      "yaw_overrides_degrees": {}
+    },
+    "first_tick": 0,
+    "frames": 1442,
+    "full_recorded_last_tick": 1501,
+    "last_tick": 1441,
+    "name": "raid-ringed-nest",
+    "provenance": {
+      "analyzer_sha256": "52eb661cb5ee1a9d19f2ce283cb952968b6d382f7228576069378397c934aaea",
+      "examples\\bar-formation-curriculum\\inputs\\catalog.json": {
+        "sha256": "7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc"
+      },
+      "runs\\ach-838\\raid-ringed-nest-31-learned-coordinated\\decisions.jsonl": {
+        "sha256": "110062f9d8454edfcb8be51717c79e8dabc4f5800a0548830428b80b5a4815b9"
+      },
+      "runs\\ach-838\\raid-ringed-nest-31-learned-coordinated\\replay.json": {
+        "sha256": "0bf5a3663dc94bbbf94f80a829a0c8e164f9fae46c7ad11b9a65b45879a2eac8"
+      }
+    },
+    "requested_until_tick": 1441,
+    "schema_version": 1,
+    "sides": {
+      "0": {
+        "alive_population_by_frame": {
+          "4": 96,
+          "5": 88,
+          "6": 1119,
+          "7": 139
+        },
+        "alive_unit_sampled_seconds": 283.5666666666617,
+        "aoe": {
+          "disk_occupancy_by_frame": {
+            "1": 1142,
+            "2": 300
+          },
+          "frames_with_multi_unit_disk": 300,
+          "maximum_centers_in_one_disk": 2,
+          "sampled_seconds": 48.03333333333317,
+          "sampled_seconds_with_multi_unit_disk": 9.999999999999975
+        },
+        "firing_participation": {
+          "available": true,
+          "limitations": "positive differences between retained snapshots only; pre-first-snapshot events and launches after last snapshot before death/removal cannot be recovered; counter resets are reported",
+          "observed_launch_events": 171,
+          "per_unit": {
+            "4294967296": {
+              "counter_resets": 0,
+              "definition": "armpw",
+              "first_counters": [
+                0
+              ],
+              "first_observed_tick": 0,
+              "last_counters": [
+                27
+              ],
+              "last_observed_tick": 1257,
+              "observed_launch_events": 27,
+              "samples": 1258
+            },
+            "4294967297": {
+              "counter_resets": 0,
+              "definition": "armflash",
+              "first_counters": [
+                0
+              ],
+              "first_observed_tick": 0,
+              "last_counters": [
+                58
+              ],
+              "last_observed_tick": 1441,
+              "observed_launch_events": 58,
+              "samples": 1442
+            },
+            "4294967298": {
+              "counter_resets": 0,
+              "definition": "armrock",
+              "first_counters": [
+                0
+              ],
+              "first_observed_tick": 0,
+              "last_counters": [
+                4
+              ],
+              "last_observed_tick": 1441,
+              "observed_launch_events": 4,
+              "samples": 1442
+            },
+            "4294967299": {
+              "counter_resets": 0,
+              "definition": "armwar",
+              "first_counters": [
+                0
+              ],
+              "first_observed_tick": 0,
+              "last_counters": [
+                21
+              ],
+              "last_observed_tick": 1441,
+              "observed_launch_events": 21,
+              "samples": 1442
+            },
+            "4294967300": {
+              "counter_resets": 0,
+              "definition": "armpw",
+              "first_counters": [
+                0
+              ],
+              "first_observed_tick": 0,
+              "last_counters": [
+                55
+              ],
+              "last_observed_tick": 1345,
+              "observed_launch_events": 55,
+              "samples": 1346
+            },
+            "4294967301": {
+              "counter_resets": 0,
+              "definition": "armart",
+              "first_counters": [
+                0
+              ],
+              "first_observed_tick": 0,
+              "last_counters": [
+                4
+              ],
+              "last_observed_tick": 1441,
+              "observed_launch_events": 4,
+              "samples": 1442
+            },
+            "4294967307": {
+              "counter_resets": 0,
+              "definition": "armflea",
+              "first_counters": [
+                0
+              ],
+              "first_observed_tick": 0,
+              "last_counters": [
+                2
+              ],
+              "last_observed_tick": 138,
+              "observed_launch_events": 2,
+              "samples": 139
+            }
+          },
+          "semantics": "one event increments shot_sequence once; a burst can launch several events and one event can emit multiple projectiles/damage pulses",
+          "source": "ReplayUnit.shots_fired per-mount cumulative native launch-event counters",
+          "units_with_counter_samples": 7,
+          "units_with_observed_launches": 7
+        },
+        "minimum_pair_distance_by_frame": {
+          "count": 1442,
+          "max": 187.94946129212502,
+          "mean": 100.84214061010499,
+          "median": 99.0604139515846,
+          "min": 42.99022832986298,
+          "p10": 58.060142860760564,
+          "p90": 149.7675854946108
+        },
+        "nearest_neighbor_center_distance": {
+          "count": 8511,
+          "max": 2086.269542757825,
+          "mean": 158.81974999438273,
+          "median": 117.80667609041545,
+          "min": 42.99022832986298,
+          "p10": 81.69014328495759,
+          "p90": 204.91091546250468
+        },
+        "pairs_below_spacing_by_frame": {
+          "count": 1442,
+          "max": 2,
+          "mean": 0.2871012482662968,
+          "median": 0.0,
+          "min": 0,
+          "p10": 0.0,
+          "p90": 1.0
+        },
+        "physical_yaw": {
+          "missing_heading_samples_by_unit": {},
+          "per_mount": {
+            "4294967301:0": {
+              "definition": "armart",
+              "limit_degrees": 90.0,
+              "maximum_abs_relative_yaw_degrees": 89.93352427328644,
+              "maximum_excess_degrees": 0.0,
+              "samples": 1442,
+              "violating_sampled_seconds": 0.0,
+              "violating_samples": 0
+            }
+          },
+          "violating_sampled_seconds": 0.0,
+          "violating_samples": 0
+        },
+        "post_near_goal": {
+          "aggregate": {
+            "near_goal_episodes": 23,
+            "post_near_goal_hull_turn_degrees": 553.2403418555807,
+            "post_near_goal_path_distance": 273.4561141409206,
+            "post_near_goal_sampled_seconds": 73.8000000000001,
+            "post_near_goal_turn_in_place_seconds": 2.866666666666669,
+            "post_near_goal_turning_seconds": 4.500000000000002
+          },
+          "per_unit": {
+            "4294967296": {
+              "definition": "armpw",
+              "near_goal_episodes": 2,
+              "post_near_goal_hull_turn_degrees": 9.939523506634337,
+              "post_near_goal_max_goal_distance": 23.23724106656859,
+              "post_near_goal_path_distance": 34.31978823674696,
+              "post_near_goal_sampled_seconds": 11.533333333333303,
+              "post_near_goal_turn_in_place_seconds": 0.0,
+              "post_near_goal_turning_seconds": 0.06666666666666667
+            },
+            "4294967297": {
+              "definition": "armflash",
+              "near_goal_episodes": 5,
+              "post_near_goal_hull_turn_degrees": 83.8936836128925,
+              "post_near_goal_max_goal_distance": 23.15946918022042,
+              "post_near_goal_path_distance": 71.84303854988501,
+              "post_near_goal_sampled_seconds": 20.966666666666868,
+              "post_near_goal_turn_in_place_seconds": 0.39999999999999997,
+              "post_near_goal_turning_seconds": 0.9333333333333332
+            },
+            "4294967298": {
+              "definition": "armrock",
+              "near_goal_episodes": 1,
+              "post_near_goal_hull_turn_degrees": 1.3660378340025502e-05,
+              "post_near_goal_max_goal_distance": 23.10075606285703,
+              "post_near_goal_path_distance": 1.6379428931151956,
+              "post_near_goal_sampled_seconds": 0.03333333333333333,
+              "post_near_goal_turn_in_place_seconds": 0.0,
+              "post_near_goal_turning_seconds": 0.0
+            },
+            "4294967299": {
+              "definition": "armwar",
+              "near_goal_episodes": 6,
+              "post_near_goal_hull_turn_degrees": 326.067539721283,
+              "post_near_goal_max_goal_distance": 23.50258249319703,
+              "post_near_goal_path_distance": 51.63941575763603,
+              "post_near_goal_sampled_seconds": 9.73333333333331,
+              "post_near_goal_turn_in_place_seconds": 1.8000000000000023,
+              "post_near_goal_turning_seconds": 2.2666666666666684
+            },
+            "4294967300": {
+              "definition": "armpw",
+              "near_goal_episodes": 5,
+              "post_near_goal_hull_turn_degrees": 83.57551974097501,
+              "post_near_goal_max_goal_distance": 23.726037383902238,
+              "post_near_goal_path_distance": 78.94832501141774,
+              "post_near_goal_sampled_seconds": 14.699999999999958,
+              "post_near_goal_turn_in_place_seconds": 0.0,
+              "post_near_goal_turning_seconds": 0.4666666666666666
+            },
+            "4294967301": {
+              "definition": "armart",
+              "near_goal_episodes": 4,
+              "post_near_goal_hull_turn_degrees": 49.76406161341754,
+              "post_near_goal_max_goal_distance": 23.99473434601756,
+              "post_near_goal_path_distance": 35.067603692119626,
+              "post_near_goal_sampled_seconds": 16.83333333333333,
+              "post_near_goal_turn_in_place_seconds": 0.6666666666666666,
+              "post_near_goal_turning_seconds": 0.7666666666666666
+            },
+            "4294967307": {
+              "definition": "armflea",
+              "near_goal_episodes": 0,
+              "post_near_goal_hull_turn_degrees": 0.0,
+              "post_near_goal_max_goal_distance": 0.0,
+              "post_near_goal_path_distance": 0.0,
+              "post_near_goal_sampled_seconds": 0.0,
+              "post_near_goal_turn_in_place_seconds": 0.0,
+              "post_near_goal_turning_seconds": 0.0
+            }
+          }
+        },
+        "unit_sampled_seconds_with_neighbor_below_spacing": 25.899999999999928,
+        "units_observed": 7,
+        "unknown_role_population_ids": [],
+        "worst_spacing_samples": [
+          {
+            "close_pairs": 1,
+            "minimum_pair_distance": 42.99022832986298,
+            "tick": 468
+          },
+          {
+            "close_pairs": 1,
+            "minimum_pair_distance": 42.99692294813288,
+            "tick": 469
+          },
+          {
+            "close_pairs": 1,
+            "minimum_pair_distance": 42.99851412604812,
+            "tick": 467
+          },
+          {
+            "close_pairs": 1,
+            "minimum_pair_distance": 43.02024153540693,
+            "tick": 470
+          },
+          {
+            "close_pairs": 1,
+            "minimum_pair_distance": 43.020268193848956,
+            "tick": 466
+          },
+          {
+            "close_pairs": 1,
+            "minimum_pair_distance": 43.05410735204601,
+            "tick": 465
+          },
+          {
+            "close_pairs": 1,
+            "minimum_pair_distance": 43.06174539136193,
+            "tick": 471
+          },
+          {
+            "close_pairs": 1,
+            "minimum_pair_distance": 43.07684955764352,
+            "tick": 464
+          },
+          {
+            "close_pairs": 1,
+            "minimum_pair_distance": 43.10964835247219,
+            "tick": 463
+          },
+          {
+            "close_pairs": 1,
+            "minimum_pair_distance": 43.12295899351336,
+            "tick": 472
+          }
+        ]
+      },
+      "1": {
+        "alive_population_by_frame": {
+          "2": 198,
+          "3": 31,
+          "4": 1213
+        },
+        "alive_unit_sampled_seconds": 177.9666666666668,
+        "aoe": {
+          "disk_occupancy_by_frame": {
+            "1": 1373,
+            "2": 69
+          },
+          "frames_with_multi_unit_disk": 69,
+          "maximum_centers_in_one_disk": 2,
+          "sampled_seconds": 48.03333333333317,
+          "sampled_seconds_with_multi_unit_disk": 2.3000000000000016
+        },
+        "firing_participation": {
+          "available": true,
+          "limitations": "positive differences between retained snapshots only; pre-first-snapshot events and launches after last snapshot before death/removal cannot be recovered; counter resets are reported",
+          "observed_launch_events": 60,
+          "per_unit": {
+            "4294967302": {
+              "counter_resets": 0,
+              "definition": "armart",
+              "first_counters": [
+                0
+              ],
+              "first_observed_tick": 0,
+              "last_counters": [
+                3
+              ],
+              "last_observed_tick": 1441,
+              "observed_launch_events": 3,
+              "samples": 1442
+            },
+            "4294967303": {
+              "counter_resets": 0,
+              "definition": "armwar",
+              "first_counters": [
+                0
+              ],
+              "first_observed_tick": 0,
+              "last_counters": [
+                10
+              ],
+              "last_observed_tick": 1441,
+              "observed_launch_events": 10,
+              "samples": 1442
+            },
+            "4294967304": {
+              "counter_resets": 0,
+              "definition": "armflash",
+              "first_counters": [
+                0
+              ],
+              "first_observed_tick": 0,
+              "last_counters": [
+                22
+              ],
+              "last_observed_tick": 1212,
+              "observed_launch_events": 22,
+              "samples": 1213
+            },
+            "4294967305": {
+              "counter_resets": 0,
+              "definition": "armpw",
+              "first_counters": [
+                0
+              ],
+              "first_observed_tick": 0,
+              "last_counters": [
+                25
+              ],
+              "last_observed_tick": 1243,
+              "observed_launch_events": 25,
+              "samples": 1244
+            }
+          },
+          "semantics": "one event increments shot_sequence once; a burst can launch several events and one event can emit multiple projectiles/damage pulses",
+          "source": "ReplayUnit.shots_fired per-mount cumulative native launch-event counters",
+          "units_with_counter_samples": 4,
+          "units_with_observed_launches": 4
+        },
+        "minimum_pair_distance_by_frame": {
+          "count": 1442,
+          "max": 299.08182493815673,
+          "mean": 147.11500930431168,
+          "median": 121.18095722413166,
+          "min": 57.50196415540321,
+          "p10": 109.01372830455166,
+          "p90": 256.7865535070393
+        },
+        "nearest_neighbor_center_distance": {
+          "count": 5341,
+          "max": 359.0851272161599,
+          "mean": 170.74545684741915,
+          "median": 140.80606640439677,
+          "min": 57.50196415540321,
+          "p10": 113.18241379742398,
+          "p90": 292.02033814676423
+        },
+        "pairs_below_spacing_by_frame": {
+          "count": 1442,
+          "max": 1,
+          "mean": 0.05547850208044383,
+          "median": 0.0,
+          "min": 0,
+          "p10": 0.0,
+          "p90": 0.0
+        },
+        "physical_yaw": {
+          "missing_heading_samples_by_unit": {},
+          "per_mount": {
+            "4294967302:0": {
+              "definition": "armart",
+              "limit_degrees": 90.0,
+              "maximum_abs_relative_yaw_degrees": 76.68484241567262,
+              "maximum_excess_degrees": 0.0,
+              "samples": 1442,
+              "violating_sampled_seconds": 0.0,
+              "violating_samples": 0
+            }
+          },
+          "violating_sampled_seconds": 0.0,
+          "violating_samples": 0
+        },
+        "post_near_goal": {
+          "aggregate": {
+            "near_goal_episodes": 12,
+            "post_near_goal_hull_turn_degrees": 241.90636711747248,
+            "post_near_goal_path_distance": 163.804597284214,
+            "post_near_goal_sampled_seconds": 92.33333333333456,
+            "post_near_goal_turn_in_place_seconds": 0.7999999999999999,
+            "post_near_goal_turning_seconds": 1.6333333333333344
+          },
+          "per_unit": {
+            "4294967302": {
+              "definition": "armart",
+              "near_goal_episodes": 1,
+              "post_near_goal_hull_turn_degrees": 0.018591774920774698,
+              "post_near_goal_max_goal_distance": 23.610943993946258,
+              "post_near_goal_path_distance": 17.250514683697496,
+              "post_near_goal_sampled_seconds": 15.699999999999955,
+              "post_near_goal_turn_in_place_seconds": 0.0,
+              "post_near_goal_turning_seconds": 0.0
+            },
+            "4294967303": {
+              "definition": "armwar",
+              "near_goal_episodes": 4,
+              "post_near_goal_hull_turn_degrees": 199.9667926323031,
+              "post_near_goal_max_goal_distance": 23.86788554076102,
+              "post_near_goal_path_distance": 58.336584100749505,
+              "post_near_goal_sampled_seconds": 21.466666666666892,
+              "post_near_goal_turn_in_place_seconds": 0.7999999999999999,
+              "post_near_goal_turning_seconds": 1.400000000000001
+            },
+            "4294967304": {
+              "definition": "armflash",
+              "near_goal_episodes": 4,
+              "post_near_goal_hull_turn_degrees": 2.9934260264064685,
+              "post_near_goal_max_goal_distance": 23.609153271868056,
+              "post_near_goal_path_distance": 26.307669161357367,
+              "post_near_goal_sampled_seconds": 27.233333333333846,
+              "post_near_goal_turn_in_place_seconds": 0.0,
+              "post_near_goal_turning_seconds": 0.03333333333333333
+            },
+            "4294967305": {
+              "definition": "armpw",
+              "near_goal_episodes": 3,
+              "post_near_goal_hull_turn_degrees": 38.92755668384213,
+              "post_near_goal_max_goal_distance": 23.699082445517003,
+              "post_near_goal_path_distance": 61.909829338409644,
+              "post_near_goal_sampled_seconds": 27.93333333333388,
+              "post_near_goal_turn_in_place_seconds": 0.0,
+              "post_near_goal_turning_seconds": 0.19999999999999998
+            }
+          }
+        },
+        "unit_sampled_seconds_with_neighbor_below_spacing": 5.333333333333334,
+        "units_observed": 4,
+        "unknown_role_population_ids": [],
+        "worst_spacing_samples": [
+          {
+            "close_pairs": 1,
+            "minimum_pair_distance": 57.50196415540321,
+            "tick": 1196
+          },
+          {
+            "close_pairs": 1,
+            "minimum_pair_distance": 57.50776503936297,
+            "tick": 1197
+          },
+          {
+            "close_pairs": 1,
+            "minimum_pair_distance": 57.53528547314562,
+            "tick": 1195
+          },
+          {
+            "close_pairs": 1,
+            "minimum_pair_distance": 57.5526762953407,
+            "tick": 1198
+          },
+          {
+            "close_pairs": 1,
+            "minimum_pair_distance": 57.60771474367727,
+            "tick": 1194
+          },
+          {
+            "close_pairs": 1,
+            "minimum_pair_distance": 57.63660649734988,
+            "tick": 1199
+          },
+          {
+            "close_pairs": 1,
+            "minimum_pair_distance": 57.718997003217055,
+            "tick": 1193
+          },
+          {
+            "close_pairs": 1,
+            "minimum_pair_distance": 57.759385550270764,
+            "tick": 1200
+          },
+          {
+            "close_pairs": 1,
+            "minimum_pair_distance": 57.79380691970564,
+            "tick": 1201
+          },
+          {
+            "close_pairs": 1,
+            "minimum_pair_distance": 57.8521873010552,
+            "tick": 1202
+          }
+        ]
+      }
+    },
+    "ticks_per_second": 30.0
+  },
+  "checks": {
+    "workspace_tests": 443,
+    "strict_workspace_clippy": "pass",
+    "format": "pass",
+    "release": "pass",
+    "native_dependency": "unchangedall7patches; prior547tests",
+    "fresh_lens_diff_review": "agent-board/ACH-838-geometry-aware-flanks.md"
+  },
+  "regression_control_correction": {
+    "test": "observed_legacy_defender_contests_the_asset_and_stays_near_it",
+    "change": "Hold blue Historical while qualifying current defender; keep red success/zero reject/exact256leash assertions",
+    "debug_matrix": "runs/ach-838/defense-regression/matrix.json",
+    "exposed_fixture_only": "Existing public test fixture, not training/selection/held-out win qualification"
+  },
+  "frozen_build": {
+    "source_head": "47c2d2baba07b1a6be7693d75729eb7bff096f56",
+    "note": "v10 geometry cohort and strict lensfallback, before ACH839prototype; no838report/resultoutputinbuild",
+    "files_sha256": {
+      "ach-runner.exe": "70a9d17e5d4d761d0621bdda46f400b75b5052a8629c2b0164bb71dc71d5c439",
+      "ach-source.zip": "629ff7e745ad919a48029b72bd6e0c92fd4ab7d9bc9d87b92bf66e87f06bbcce",
+      "ach-train.exe": "997fc6411da613522ba9cc46c6797a72990e73da565e03ea1ce7c649d077f641"
+    },
+    "core_files_sha256": {
+      "crates\\ach-core\\src\\combat_positioning.rs": "bad4aab6e5957a5afdb99021f89612635d34b708c2ac1fea4f6bddb8d438fd9d",
+      "crates\\ach-core\\src\\formation_slots.rs": "8e9a74842266bd87ebeba2714f2b25c71bb0e5661d36bd74bb4c3af97e69063a",
+      "crates\\ach-core\\src\\travel_separation.rs": "b3694cb06bcc70c31ef0724bde0824b1aaa9fec85e78f21884239231a6012c20"
+    }
+  }
+}

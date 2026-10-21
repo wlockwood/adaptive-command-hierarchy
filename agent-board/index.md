@@ -83,7 +83,8 @@ Task identifiers, a basic status, and a task owner will go in this section while
 | ACH-835 | DONE | Codex and cheap helper | [Positive training Raid cases](ACH-835-training-headroom.md):30 scratch controls; two new contested cases integrated; original failures preserved. |
 | ACH-836 | DONE | Codex and cheap helper | [PPO diagnostics](ACH-836-ppo-observability.md), [fresh review](ACH-836-review.md), [matched results](../design-docs/ACH-Training-Headroom-Results.md):437 workspace tests, exact update parity; new frozen8192-iteration campaign. |
 | ACH-837 | DONE audit | Codex helper | [Transient spacing audit](ACH-837-transient-spacing-audit.md): real crossing routes and geometry-blind flank assignment; root qualifies repair next. |
-| ACH-838 | ACTIVE prototype | Codex and cheap helper | Geometry-based persistent flank sides and ordinals; retain mission/range/force guards, qualify native playback before accepting. |
+| ACH-838 | DONE | Codex and cheap helper | [Geometry-based flanks](ACH-838-geometry-aware-flanks.md), [results](../design-docs/ACH-Geometric-Flanks-Results.md):443tests,24ordinary cases, matched AoE12.93->10.00s; strict narrow-lens allocator repaired. |
+| ACH-839 | ACTIVE prototype | Codex and cheap helper | Brief legal detour-side retention to reduce slow-unit avoidance twitch; qualify against frozen v10 before acceptance. |
 
 Claim a READY task here before starting. Put findings in the task's sibling report file and link it from the task. Preserve other agents' entries and edits. First-milestone tasks are complete. Current file ownership is listed in ACH-401/402. Root alone owns the narrowly scoped MiniBAR routing correctness patch; helpers keep that dependency read-only. The exact patch is `patches/minibar-route-start.patch`, applied after automated approval; it changes the next campaign's identity. Claude is currently offline because credits were exhausted; Codex owns continuation. See [TODO](../TODO.md) for the sequence.
 

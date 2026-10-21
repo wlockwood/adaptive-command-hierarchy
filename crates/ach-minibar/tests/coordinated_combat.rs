@@ -84,7 +84,10 @@ fn shared_engagement_gives_every_main_member_combat_opportunities_and_increases_
 
 #[test]
 fn observed_legacy_defender_contests_the_asset_and_stays_near_it() {
-    let c = fixture(CombatExecution::Coordinated, CombatExecution::Coordinated);
+    // Hold the attacker fixed when qualifying the defender. Requiring the
+    // defender to win while upgrading both sides rejects legitimate attacker
+    // improvements; the separate engagement regression exercises that side.
+    let c = fixture(CombatExecution::Historical, CombatExecution::Coordinated);
     let run = run_episode(&c).unwrap();
     assert_eq!(run.summary.rejected, 0);
     assert!(

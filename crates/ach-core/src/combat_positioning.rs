@@ -179,6 +179,28 @@ impl CombatPositioner {
             spacing = 96.0;
         }
         let axis = focus.map_or((1.0, 0.0), |f| direction(f.position, order.rally));
+        if let Some(f) = focus {
+            // Seed the whole eligible cohort together. Unit-by-unit balancing
+            // can swap an already balanced pair of natural flanks solely due
+            // to proposal/UnitId order.
+            let cohort = movers
+                .iter()
+                .filter_map(|(u, _, _)| {
+                    let front_limited = snapshot
+                        .profiles
+                        .get(&u.definition)
+                        .is_some_and(|p| p.combat.front_limited);
+                    let distance = u.position.distance(f.position);
+                    let useful_support =
+                        front_limited && distance >= u.range * 0.55 && distance <= u.range * 0.94;
+                    (engagement_units.contains(&u.id)
+                        && !held_units.contains(&u.id)
+                        && (superior || (!useful_support && u.range > 0.0)))
+                        .then_some((u.id, u.position))
+                })
+                .collect();
+            self.prepare_flanks(cohort, f.position, axis);
+        }
         let mut requests = Vec::new();
         let mut requested = BTreeMap::new();
         for (u, raw, p) in &movers {
@@ -481,6 +503,56 @@ impl CombatPositioner {
         let left = self.flanks.values().filter(|(side, _)| *side < 0.0).count();
         let right = self.flanks.len() - left;
         let side = if left <= right { -1.0 } else { 1.0 };
+        self.reserve_flank(id, side)
+    }
+
+    fn prepare_flanks(&mut self, cohort: Vec<(UnitId, Point2)>, focus: Point2, axis: (f32, f32)) {
+        let mut new: Vec<_> = cohort
+            .into_iter()
+            .filter(|(id, _)| !self.flanks.contains_key(id))
+            .map(|(id, p)| {
+                let lateral = -(p.x - focus.x) * axis.1 + (p.z - focus.z) * axis.0;
+                // Sub-unit offsets do not establish a meaningful side. This
+                // also gives centered members a deterministic balanced tie.
+                (id, if lateral.abs() <= 1.0 { 0.0 } else { lateral })
+            })
+            .collect();
+        new.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
+        let left = self.flanks.values().filter(|(side, _)| *side < 0.0).count();
+        let right = self.flanks.len() - left;
+        let cost = |cut: usize| {
+            new.iter()
+                .enumerate()
+                .map(|(index, (_, lateral))| {
+                    if (index < cut && *lateral > 0.0) || (index >= cut && *lateral < 0.0) {
+                        f64::from(lateral.abs())
+                    } else {
+                        0.0
+                    }
+                })
+                .sum::<f64>()
+        };
+        let cut = (0..=new.len())
+            .min_by(|a, b| {
+                (left + a)
+                    .abs_diff(right + new.len() - a)
+                    .cmp(&(left + b).abs_diff(right + new.len() - b))
+                    .then_with(|| cost(*a).total_cmp(&cost(*b)))
+                    .then_with(|| b.cmp(a))
+            })
+            .expect("cohort always has an empty cut");
+        // Inner angular slots go to members nearest the axis; survivors keep
+        // their cached side and ordinal even when casualties leave holes.
+        for (side, members) in [(-1.0, &new[..cut]), (1.0, &new[cut..])] {
+            let mut members: Vec<_> = members.iter().collect();
+            members.sort_by(|a, b| a.1.abs().total_cmp(&b.1.abs()).then_with(|| a.0.cmp(&b.0)));
+            for &(id, _) in members {
+                self.reserve_flank(id, side);
+            }
+        }
+    }
+
+    fn reserve_flank(&mut self, id: UnitId, side: f32) -> (f32, usize) {
         let ordinal = (0..)
             .find(|ordinal| {
                 !self
@@ -764,6 +836,181 @@ mod tests {
             age_seconds: 0.0,
             position_error: 0.0,
         });
+    }
+    #[test]
+    fn flank_assignment_keeps_opposite_side_members_from_crossing_the_axis() {
+        let (mut order, mut snapshot, proposals) = setup(2);
+        enemy(&mut snapshot);
+        order.target = Some(UnitId(99));
+        order.success = SuccessCondition::Destroy { target: UnitId(99) };
+        // Unit IDs deliberately oppose the old alternating assignment: the
+        // first unit is north of the westward focus-to-rally axis.
+        snapshot.units[0].position = Point2::new(850.0, 900.0);
+        snapshot.units[1].position = Point2::new(850.0, 1100.0);
+        let engaged = snapshot.units.iter().map(|u| u.id).collect();
+        let mut positioner = CombatPositioner::default();
+        let (_, report) = positioner.process(
+            &order,
+            &snapshot,
+            proposals,
+            false,
+            &engaged,
+            &BTreeSet::new(),
+        );
+        let report = report.unwrap();
+        assert_eq!(report.phase, "surround");
+        assert!(report.blocked_units.is_empty());
+        let stations: BTreeMap<_, _> = report.stations.into_iter().collect();
+        assert!(
+            stations[&UnitId(1)].z < 1000.0,
+            "north member must stay north"
+        );
+        assert!(
+            stations[&UnitId(2)].z > 1000.0,
+            "south member must stay south"
+        );
+    }
+
+    #[test]
+    fn balanced_flank_cohort_preserves_natural_sides_despite_id_order() {
+        let focus = Point2::new(2447.247, 892.0129);
+        let axis = (-0.9983364, -0.0576583);
+        // Signed offsets from the audited five-member encounter. The Rock's
+        // +0.162 is centered; the other four have unambiguous natural sides.
+        let cohort: Vec<_> = [83.974, -74.068, 0.162, -58.764, 100.528]
+            .into_iter()
+            .enumerate()
+            .map(|(i, lateral)| {
+                (
+                    UnitId(96 + i as u64),
+                    Point2::new(
+                        focus.x + axis.0 * 200.0 - axis.1 * lateral,
+                        focus.z + axis.1 * 200.0 + axis.0 * lateral,
+                    ),
+                )
+            })
+            .collect();
+        let mut first = CombatPositioner::default();
+        first.prepare_flanks(cohort.clone(), focus, axis);
+        for (id, expected) in [(96, 1.0), (97, -1.0), (98, -1.0), (99, -1.0), (100, 1.0)] {
+            assert_eq!(first.flanks[&UnitId(id)].0, expected, "unit {id}");
+        }
+        assert_eq!(
+            first.flanks[&UnitId(98)].1,
+            0,
+            "centered member takes inner slot"
+        );
+        let mut second = CombatPositioner::default();
+        second.prepare_flanks(cohort.into_iter().rev().collect(), focus, axis);
+        assert_eq!(
+            first.flanks, second.flanks,
+            "input order must not choose sides"
+        );
+    }
+
+    #[test]
+    fn flank_survivors_keep_side_and_ordinal_after_casualty_and_displacement() {
+        let (mut order, mut snapshot, mut proposals) = setup(4);
+        enemy(&mut snapshot);
+        order.target = Some(UnitId(99));
+        order.success = SuccessCondition::Destroy { target: UnitId(99) };
+        for (unit, z) in snapshot
+            .units
+            .iter_mut()
+            .zip([900.0, 1100.0, 940.0, 1060.0])
+        {
+            unit.position = Point2::new(850.0, z);
+        }
+        let engaged = snapshot.units.iter().map(|u| u.id).collect();
+        let mut positioner = CombatPositioner::default();
+        positioner.process(
+            &order,
+            &snapshot,
+            proposals.clone(),
+            false,
+            &engaged,
+            &BTreeSet::new(),
+        );
+        let previous = positioner.flanks.clone();
+        snapshot.units.remove(0);
+        proposals.remove(0);
+        // Even a unit displaced to the other side must retain its assignment
+        // while this focus and mission remain active.
+        for unit in &mut snapshot.units {
+            unit.position.z = 2000.0 - unit.position.z;
+        }
+        snapshot.tick = Tick(15);
+        positioner.process(
+            &order,
+            &snapshot,
+            proposals,
+            false,
+            &engaged,
+            &BTreeSet::new(),
+        );
+        assert!(!positioner.flanks.contains_key(&UnitId(1)));
+        for unit in &snapshot.units {
+            assert_eq!(positioner.flanks[&unit.id], previous[&unit.id]);
+        }
+    }
+
+    #[test]
+    fn one_sided_and_centered_flank_cohorts_are_balanced_deterministically() {
+        let focus = Point2::new(1000.0, 1000.0);
+        let axis = (-1.0, 0.0);
+        for z in [900.0, 1000.0] {
+            let cohort: Vec<_> = (1..=5)
+                .map(|i| (UnitId(i), Point2::new(850.0, z)))
+                .collect();
+            let mut a = CombatPositioner::default();
+            let mut b = CombatPositioner::default();
+            a.prepare_flanks(cohort.clone(), focus, axis);
+            b.prepare_flanks(cohort.into_iter().rev().collect(), focus, axis);
+            assert_eq!(a.flanks, b.flanks);
+            let negative = a.flanks.values().filter(|(side, _)| *side < 0.0).count();
+            assert!(negative == 2 || negative == 3);
+            if z == 900.0 {
+                assert_eq!(
+                    negative, 2,
+                    "balancing requires only two opposite-side assignments"
+                );
+            } else {
+                assert_eq!(
+                    negative, 3,
+                    "equal-center tie consistently favors negative side"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn held_and_useful_front_limited_members_do_not_consume_flank_slots() {
+        let (mut order, mut snapshot, proposals) = setup(3);
+        enemy(&mut snapshot);
+        order.target = Some(UnitId(99));
+        order.success = SuccessCondition::Destroy { target: UnitId(99) };
+        snapshot.units[0].position = Point2::new(850.0, 1100.0);
+        snapshot.units[1].position = Point2::new(470.0, 1000.0);
+        snapshot.units[1].definition = "support".into();
+        snapshot.units[1].range = 710.0;
+        snapshot.units[2].position = Point2::new(850.0, 900.0);
+        let mut support = snapshot.profiles["line"].clone();
+        support.name = "support".into();
+        support.range = 710.0;
+        support.combat.front_limited = true;
+        snapshot.profiles.insert("support".into(), support);
+        let engaged = snapshot.units.iter().map(|u| u.id).collect();
+        let mut positioner = CombatPositioner::default();
+        positioner.process(
+            &order,
+            &snapshot,
+            proposals,
+            false,
+            &engaged,
+            &[UnitId(1)].into(),
+        );
+        assert_eq!(positioner.flanks.len(), 1);
+        assert!(positioner.flanks.contains_key(&UnitId(3)));
     }
     #[test]
     fn casualty_does_not_reshuffle_displaced_waiting_stations() {
