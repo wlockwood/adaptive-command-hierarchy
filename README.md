@@ -16,6 +16,8 @@ The qualified native revision is `12c6356013df8399c8c18c62e982b2d2e6486f43`; boo
 
 The demo explicitly selects an unpromoted development candidate: six ordinary development cases pass, with one and two losses on its two raid seeds. The production model default is unchanged; independent assessment and transfer qualification remain open. [Current results](design-docs/ACH-Motion-Learning-Results.md).
 
+Independent aiming is available as an experimental per-side config option. Its first shared-focus policy fails ringed-nest casualty gates and remains off by default; see [usage, validation and retained failures](design-docs/ACH-Shared-Fire-Target-Results.md).
+
 The current demo uses BAR-backed units, separated destinations, bounded travel avoidance and legal destruction confirmation on both sides. Artillery retains useful firing positions; Shellshocker's barrel obeys the source script's +/-90-degree limit. These mechanics are approximations; transient close passes and hard raid failures remain. Turn-aware travel and approach-ordered stations are [explicit experiments](examples/bar-motion-experiments/README.md), disabled by default. The original radius24 withdrawal goal cannot contain a widely spaced platoon; [separate radius128 arrival probes](examples/bar-formation-arrival/README.md) preserve that distinction.
 
 The runner prints mission outcomes and writes an evidence directory. Choose a new output path for each run; existing paths are refused. `--seed`, `--max-ticks`, and `--doctrine preserve|raid|sacrifice` override the scenario; doctrine applies to side 0. Run `cargo run -p ach-runner -- --help` for the command syntax.

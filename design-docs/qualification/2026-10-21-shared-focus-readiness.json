@@ -1,0 +1,17 @@
+{
+  "manifest_sha256": "9bda9e46c2af5c768cc4eee260a444c449141bf09594ca07fd6237b2bf12abe6",
+  "pilot_sha256": "8b19b19d2c9581676cc9ff5097aa809fd980e287ad572ed6291c8a407ab45815",
+  "results_sha256": "6aee99d6b35afe3b9f78b6897be01d99fc872659f90d97478dff558ab027dfcd",
+  "source_actual_archive_members": 223,
+  "source_inputs_runner_reference_closure": true,
+  "Off_all_parity_gates_asserted": true,
+  "Off_f32_approximation_required": false,
+  "observed_exit_zero_jobs": 20,
+  "On_goal_and_actor_passes": 10,
+  "On_safe_cases": 8,
+  "On_initializer_training_ready": false,
+  "On_failed_cases": [
+    "raid-ringed-nest-31",
+    "raid-ringed-nest-43"
+  ]
+}

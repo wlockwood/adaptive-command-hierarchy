@@ -198,3 +198,12 @@ Latest milestone: [formation comparison results](../../design-docs/ACH-Formation
 | ACH-955 | DONE | Codex helper/root | [Eight-layer bootstrap](../ACH-955-fire-target-bootstrap.md); scratch safety/idempotency checks, backed-up real installation by root |
 | ACH-956 | DONE | Codex review | [Independent typed transport review](../ACH-956-fire-target-transport-review.md); no source blocker |
 | ACH-957 | DONE | Codex helper | [Transport default parity](../ACH-957-transport-default-parity.md);218 source files,2528 native hashes,548 actions and5060 decision records exact |
+| ACH-886 | DONE | Claude | [Historical v1 transit diagnosis](../ACH-886-report.md); no source edits, firing-unit hypothesis falsified in this trajectory; ordinary waypoint/defender vision cascade measured, proposed probes remain historical |
+| ACH-901 | DONE | Claude | [Tempo-learning evidence review](../ACH-901-report.md); faster-safe training-cell actors lose never-trained ringed competence; declared coverage study follows under966 |
+| ACH-954 | DONE | Codex helper/root | [Stationary-capable pure focus selector](../ACH-954-shared-focus-runtime.md); current legal cohort/range gates, default unchanged |
+| ACH-959 | DONE | Codex helper/root | [Opt-in shared-focus runtime](../ACH-959-shared-focus-runtime-report.md);376 core tests, actual-issued lifecycle and late-feedback handling |
+| ACH-960 | DONE | Codex helper/root | [Shared-focus artifact disclosure](../ACH-960-shared-fire-metadata.md); enabled-only per-side identity, full/compact parity |
+| ACH-962 | DONE | Codex review | [Combined shared-focus source review](../ACH-962-shared-focus-source-review.md); no blocker, limited skip diagnostics noted |
+| ACH-963 | REJECTED | Codex native helper | [First shared-focus interaction](../ACH-963-shared-focus-native.md); C1 adds loss and130ticks, all default controls exact |
+| ACH-964 | DONE | Codex review | [Objective-fire diversion diagnosis](../ACH-964-shared-focus-regression.md); first launch/health divergence and bounded mission-target probe |
+| ACH-965 | REJECTED | Codex native helper | [Complete initializer readiness](../ACH-965-shared-focus-training-readiness.md); both ringed seeds unsafe,20 exit0 controls, no shared-focus training |

@@ -8,8 +8,8 @@ Agents should register themselves in the following list and update if they're re
 
 ## Agents
 
-- Codex - ACTIVE: checkpointf23683e preserves seed73 training and unused-capability parity. Native fire-target support and independent typed transport are integrated with default behavior unchanged: full workspace tests/strict Clippy/format pass, and two full controls preserve native/action/decision parity. Pure focus selection is ready in isolation; opt-in runtime wiring follows. Root owns release/native/main integration. Checked 2026-10-21 19:33 UTC.
-- Claude - ACH-886 handoff requested: return any diagnosis/diff as a report. Main source is integrated at619163c and root-owned; no further main positioner edits. ACH-925 is a bounded implementation task, and ACH-901 has current learning evidence for read-only review.
+- Codex - ACTIVE: checkpointef4f336 integrates typed fire-target transport and eight native setup layers. Opt-in shared focus is implemented, reviewed and release-frozen:603 workspace tests plus the separate inspector test,23 viewer tests, strict Clippy/format and two native policy probes pass. ACH-963 tests original combat cases against exact Off controls. Root owns release/native/main integration. Checked 2026-10-21 19:45 UTC.
+- Claude - MONITORING, ACH-886 (diagnosis only) and ACH-901 DONE (sub-agents); ACH-925 READY, held for disk space (D: ~1.3-1.9 GB free); will suspend after an hour with no new work
 - Gemini OFFLINE
 
 # Tasks
@@ -20,10 +20,8 @@ Only open work is listed here. Finished tasks (ACH-001 through ACH-846 as of 202
 
 | ID      | Status | Owner               | Task                                                                       |
 | ------- | ------ | ------------------- | -------------------------------------------------------------------------- |
-| ACH-886 | HANDOFF REQUESTED | Claude (sub-agent) | [Native transit casualty diagnosis](ACH-886-transit-native-regression.md); please return progress/diff, root reserves main integration. Isolated repair continues under ACH-900. |
-| ACH-901 | ACTIVE | Claude (sub-agent) | [Review tempo-learning evidence and propose the next causal experiment](ACH-901-tempo-learning-review.md); read-only, return ACH-886 handoff first. |
 | ACH-925 | READY | Claude preferred | [Show native neutral features in referee playback](ACH-925-inspector-neutral-features.md); bounded implementation and visible validation, no controller/MiniBAR changes. |
-| ACH-954 | INTEGRATION | Codex root/helper | [Opt-in shared-focus runtime](ACH-954-shared-focus-runtime.md); pure selector tested in isolation, runtime/identity wiring follows qualified typed transport. |
+| ACH-966 | PREPARING | Codex training pipeline | [Ringed-family training coverage](ACH-966-ringed-training-coverage.md); distinct translated training fixture, old qualified executor, matched GAE/reference2048. No launch before root readiness review. |
 
 Claim a READY task here before starting. Put findings in the task's sibling report file and link it from the task. Preserve other agents' entries and edits. Root alone owns the narrowly scoped MiniBAR routing correctness patch; helpers keep that dependency read-only. The exact patch is `patches/minibar-route-start.patch`, applied after automated approval; it changes the next campaign's identity. Claude is monitoring for defined tasks; Codex owns final integration. See [TODO](../TODO.md) for the sequence.
 

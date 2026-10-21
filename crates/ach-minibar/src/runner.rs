@@ -432,6 +432,41 @@ use minibar::{
     ObservationPolicy, StrategyCadence, StrategyController, Vec2, World, WorldCatalog, WorldConfig,
 };
 use std::{collections::BTreeMap, sync::Arc, time::Instant};
+
+/// This adapter translates Set/Clear into the native independent preference,
+/// rather than approximating it with an Attack order that could pursue.
+pub const SUPPORTS_NONPURSUING_FIRE_TARGET: bool = true;
+
+fn validate_fire_target_backend(
+    config: &EpisodeConfig,
+    supports_nonpursuing_fire_target: bool,
+) -> Result<(), AdapterError> {
+    if config
+        .bots
+        .iter()
+        .all(|bot| bot.shared_fire_target.is_off())
+    {
+        return Ok(());
+    }
+    if !supports_nonpursuing_fire_target {
+        return Err(err(
+            "backend does not support independent nonpursuing fire targets",
+        ));
+    }
+    // Executor identity is resolved across both sides. A synchronized opponent
+    // would select complete-platoon-v4, outside the first shared-focus scope.
+    if config
+        .bots
+        .iter()
+        .any(|bot| bot.combat_execution == CombatExecution::Synchronized)
+    {
+        return Err(err(
+            "shared fire targets require the coordinated episode executor on both sides",
+        ));
+    }
+    Ok(())
+}
+
 impl EpisodeConfig {
     pub fn validate(&self) -> Result<(), AdapterError> {
         if self.schema_version != 1 {
@@ -453,6 +488,7 @@ impl EpisodeConfig {
         {
             return Err(err("invalid scenario size, name or tick limit"));
         }
+        validate_fire_target_backend(self, SUPPORTS_NONPURSUING_FIRE_TARGET)?;
         for b in &self.bots {
             // Scenario files use stable spawn names; core IDs are resolved only
             // after world construction. Legacy action-only replays may have an
@@ -1079,5 +1115,49 @@ mod feedback_tests {
         );
         let feedback = production_feedback(&world, 0, Some(job), &mut tracked);
         assert!(feedback.iter().any(|e|matches!(e,ProductionEvent::Progress{spent,..} if (spent.metal-actual.metal).abs()<1e-6 && (spent.energy-actual.energy).abs()<1e-6)),"{feedback:?}; actual {actual:?}");
+    }
+}
+
+#[cfg(test)]
+mod fire_target_preflight_tests {
+    use super::*;
+
+    #[test]
+    fn an_enabled_side_rejects_a_synchronized_opponent_before_loading_inputs() {
+        for side in 0..2 {
+            let mut config = EpisodeConfig::default();
+            config.bots[side].platoon_policy = PlatoonPolicy::Direct;
+            config.bots[side].shared_fire_target = SharedFireTarget::CurrentCombatFocus;
+            assert!(config.validate().is_ok());
+            config.bots[1 - side].combat_execution = CombatExecution::Synchronized;
+            assert!(
+                config
+                    .validate()
+                    .unwrap_err()
+                    .to_string()
+                    .contains("coordinated episode")
+            );
+            config.map_path = Some("missing-input-must-not-be-loaded.json".into());
+            let error = match PreparedEpisode::new(&config) {
+                Err(error) => error,
+                Ok(_) => panic!("unsupported mixed executor was accepted"),
+            };
+            assert!(error.to_string().contains("coordinated episode"));
+        }
+    }
+
+    #[test]
+    fn absent_backend_capability_rejects_the_opt_in_but_keeps_off_compatible() {
+        let mut config = EpisodeConfig::default();
+        validate_fire_target_backend(&config, false).unwrap();
+        config.bots[0].platoon_policy = PlatoonPolicy::Direct;
+        config.bots[0].shared_fire_target = SharedFireTarget::CurrentCombatFocus;
+        assert!(
+            validate_fire_target_backend(&config, false)
+                .unwrap_err()
+                .to_string()
+                .contains("does not support")
+        );
+        validate_fire_target_backend(&config, SUPPORTS_NONPURSUING_FIRE_TARGET).unwrap();
     }
 }

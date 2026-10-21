@@ -122,6 +122,33 @@ pub(crate) fn motion_overrides(config: &EpisodeConfig) -> Vec<serde_json::Value>
         .collect()
 }
 
+/// Disclose the opt-in shared current-focus preference only for sides that
+/// enable it. The serialized BotConfig setting is already part of identity.
+pub(crate) const SHARED_FIRE_TARGET_CONTRACT: &str = "shared-combat-focus-v1";
+
+pub(crate) fn fire_target_overrides(config: &EpisodeConfig) -> Vec<serde_json::Value> {
+    config
+        .bots
+        .iter()
+        .enumerate()
+        .filter(|(_, bot)| !bot.shared_fire_target.is_off())
+        .map(|(side, bot)| {
+            serde_json::json!({
+                "side": side,
+                "shared_fire_target": bot.shared_fire_target,
+                "contract": SHARED_FIRE_TARGET_CONTRACT,
+                "scope": "opt-in planned coordinated combat engagement for this side; active own Combat engagement members only; Screen, Regroup, Withdraw and other non-engagement intents are outside scope",
+                "focus_eligibility": "current LOS/radar/sonar contact in the mission region with position error at most 64; the current CombatPositioner focus rules and mission permissions still apply",
+                "shooter_eligibility": "each shooter must be active, alive, owned by this side, in the engagement cohort, not ApproachPacer-held, and individually in conservative range: distance plus contact position error must not exceed a finite positive observed range",
+                "profile_limits": "front-limited profiles are skipped in v1 because the runtime has no per-mount cone proof; CombatPositioner travel-held shooters remain eligible when other checks pass",
+                "effect": "soft native fire preference only; it adds no movement, pursuit, or target chase",
+                "launch_limit": "a preference does not guarantee a shot; native weapon, category, range, turret arc, reload, obstruction and other firing gates still apply, and no alternate-target fallback is guaranteed for later launch checks",
+                "identity": "the enabled typed config value changes configuration_fingerprint; bundle and executor identifiers are unchanged"
+            })
+        })
+        .collect()
+}
+
 pub(crate) fn configuration_identity_bytes(
     config: &EpisodeConfig,
     version: u32,
@@ -377,6 +404,9 @@ pub fn write_artifacts(output: &Path, c: &EpisodeConfig, r: &EpisodeResult) -> R
         value["travel_formation"] = serde_json::to_value(bot.travel_formation)?;
         value["raid_plan_mask"] = serde_json::to_value(bot.raid_plan_mask)?;
         value["surround_transit"] = serde_json::to_value(bot.surround_transit)?;
+        if !bot.shared_fire_target.is_off() {
+            value["shared_fire_target"] = serde_json::to_value(bot.shared_fire_target)?;
+        }
     }
     // Disclose a restricted learned action set so it is never read as an
     // old-weights, full-action-set run. Omitted entirely for the default.
@@ -411,7 +441,12 @@ pub fn write_artifacts(output: &Path, c: &EpisodeConfig, r: &EpisodeResult) -> R
             .map(|p| fs::read(p).map(|b| fingerprint(&b)).map_err(Into::into))
             .transpose()
     };
+    let fire_target_overrides = fire_target_overrides(c);
     let mut manifest = serde_json::json!({"schema_version":1,"bot":"Adaptive Command Hierarchy","bundle":bundle,"actor_schema":1,"executor_version":executor,"mechanics":"MiniBAR approximate; BAR fidelity unverified","fixture_data":if c.catalog_path.is_none(){"illustrative synthetic units, not BAR stats"}else{"explicit external catalog"},"configuration":effective_configuration,"configuration_identity_version":2,"configuration_fingerprint":fingerprint(&config),"fingerprint_algorithm":"fnv1a64","catalog_fingerprint":external_hash(&c.catalog_path)?,"map_fingerprint":external_hash(&c.map_path)?,"build":build_identity(),"executable":executable_identity()?,"current_worktree":{"identity_stage":"artifact-write","ach":identity(&root)?,"minibar":identity(&minibar)?},"profiling":r.profile,"known_limits":["Loaded weights do not establish learned superiority; compare matched baselines","No BAR/Recoil validation","No explicit focus-fire in bounded formations; uses engine auto acquisition","Fixture ground combat only; no allied-platoon strategy or special abilities","Actor completion and referee outcome can disagree"],"views":{"decisions.jsonl":"side-tagged legal actor decisions","referee.json":"authoritative evaluation, never actor input","actions.jsonl":"actual side-tagged engine orders"}});
+    if !fire_target_overrides.is_empty() {
+        manifest["known_limits"][2] = "The opt-in shared-combat-focus-v1 requests a soft current-focus preference; native mount, arc, reload, obstruction, and other launch gates still apply, so focus fire is not guaranteed".into();
+        manifest["fire_target_overrides"] = fire_target_overrides.into();
+    }
     if !action_set_overrides.is_empty() {
         manifest["action_set_overrides"] = action_set_overrides.into();
     }
@@ -502,5 +537,81 @@ mod tests {
         fs::remove_dir(root.join("crates")).unwrap();
         fs::remove_dir(root.join("src")).unwrap();
         fs::remove_dir(root).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod shared_fire_target_identity_tests {
+    use super::*;
+    use ach_core::{PlatoonPolicy, SharedFireTarget};
+
+    #[test]
+    fn omitted_and_explicit_off_have_no_resolved_field_override_or_identity_change() {
+        let omitted = EpisodeConfig::default();
+        let mut explicit_off = EpisodeConfig::default();
+        explicit_off.bots[0].shared_fire_target = SharedFireTarget::Off;
+
+        let (bundle, executor) = execution_identity(&omitted);
+        assert_eq!((bundle, executor), execution_identity(&explicit_off));
+        assert_eq!(
+            configuration_identity_bytes(&omitted, 2, executor).unwrap(),
+            configuration_identity_bytes(&explicit_off, 2, executor).unwrap()
+        );
+        for config in [&omitted, &explicit_off] {
+            let resolved = serde_json::to_value(config).unwrap();
+            assert!(resolved["bots"][0].get("shared_fire_target").is_none());
+            assert!(fire_target_overrides(config).is_empty());
+        }
+    }
+
+    #[test]
+    fn enabled_option_is_bound_and_disclosed_only_for_its_side() {
+        for side in 0..EpisodeConfig::default().bots.len() {
+            let mut off = EpisodeConfig::default();
+            off.bots[side].platoon_policy = PlatoonPolicy::Direct;
+            let mut enabled = off.clone();
+            enabled.bots[side].shared_fire_target = SharedFireTarget::CurrentCombatFocus;
+            let (_, executor) = execution_identity(&off);
+            let baseline_identity = configuration_identity_bytes(&off, 2, executor).unwrap();
+
+            let (bundle, enabled_executor) = execution_identity(&enabled);
+            assert_eq!(bundle, execution_identity(&off).0);
+            assert_eq!(enabled_executor, executor);
+            assert_ne!(
+                configuration_identity_bytes(&enabled, 2, enabled_executor).unwrap(),
+                baseline_identity
+            );
+
+            let resolved = serde_json::to_value(&enabled).unwrap();
+            assert_eq!(
+                resolved["bots"][side]["shared_fire_target"],
+                "current_combat_focus"
+            );
+            let other_side = 1 - side;
+            assert!(
+                resolved["bots"][other_side]
+                    .get("shared_fire_target")
+                    .is_none()
+            );
+            let overrides = fire_target_overrides(&enabled);
+            assert_eq!(overrides.len(), 1);
+            assert_eq!(overrides[0]["side"], side);
+            assert_eq!(overrides[0]["contract"], SHARED_FIRE_TARGET_CONTRACT);
+            let disclosure = overrides[0].to_string();
+            for required in [
+                "current LOS/radar/sonar contact",
+                "mission region",
+                "64",
+                "contact position error",
+                "front-limited",
+                "ApproachPacer-held",
+                "travel-held",
+                "soft native fire preference",
+                "no movement, pursuit, or target chase",
+                "no alternate-target fallback is guaranteed",
+            ] {
+                assert!(disclosure.contains(required), "missing {required}");
+            }
+        }
     }
 }

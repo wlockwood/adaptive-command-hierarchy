@@ -354,6 +354,9 @@ fn write_metrics(
         value["travel_formation"] = serde_json::to_value(bot.travel_formation)?;
         value["raid_plan_mask"] = serde_json::to_value(bot.raid_plan_mask)?;
         value["surround_transit"] = serde_json::to_value(bot.surround_transit)?;
+        if !bot.shared_fire_target.is_off() {
+            value["shared_fire_target"] = serde_json::to_value(bot.shared_fire_target)?;
+        }
         // Fingerprint the resolved typed model, not the source file's formatting.
         model_fingerprints.push(
             bot.platoon_model
@@ -388,6 +391,10 @@ fn write_metrics(
     let motion_overrides = artifacts::motion_overrides(config);
     if !motion_overrides.is_empty() {
         metrics["motion_overrides"] = motion_overrides.into();
+    }
+    let fire_target_overrides = artifacts::fire_target_overrides(config);
+    if !fire_target_overrides.is_empty() {
+        metrics["fire_target_overrides"] = fire_target_overrides.into();
     }
     // Resolve and serialize before creating the output directory so ordinary
     // load/identity failures cannot leave a misleading partial metrics run.

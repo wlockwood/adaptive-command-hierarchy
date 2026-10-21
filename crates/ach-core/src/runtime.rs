@@ -186,6 +186,19 @@ impl DestructionEvidence {
         *self == Self::Off
     }
 }
+/// Optional current-contact aim preference; never authorizes movement or pursuit.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SharedFireTarget {
+    #[default]
+    Off,
+    CurrentCombatFocus,
+}
+impl SharedFireTarget {
+    pub fn is_off(&self) -> bool {
+        *self == Self::Off
+    }
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct BotConfig {
@@ -238,6 +251,8 @@ pub struct BotConfig {
     pub raid_plan_mask: RaidPlanMask,
     #[serde(skip_serializing_if = "SurroundTransit::is_off")]
     pub surround_transit: SurroundTransit,
+    #[serde(skip_serializing_if = "SharedFireTarget::is_off")]
+    pub shared_fire_target: SharedFireTarget,
 }
 impl Default for BotConfig {
     fn default() -> Self {
@@ -273,6 +288,7 @@ impl Default for BotConfig {
             withdrawal_approach: Default::default(),
             raid_plan_mask: RaidPlanMask::All,
             surround_transit: SurroundTransit::Off,
+            shared_fire_target: SharedFireTarget::Off,
         }
     }
 }
@@ -292,6 +308,9 @@ use crate::brains::{
     unit::{ExecutionContext, UnitExecutor},
 };
 use std::collections::{BTreeMap, BTreeSet};
+#[path = "runtime_shared_fire_lifecycle.rs"]
+mod shared_fire_lifecycle;
+use shared_fire_lifecycle::SharedFireLifecycle;
 pub struct HierarchyBot {
     pub config: BotConfig,
     pub roster: Roster,
@@ -308,6 +327,8 @@ pub struct HierarchyBot {
     withdrawal_navigator: crate::brains::withdrawal::WithdrawalNavigator,
     assault_navigator: crate::brains::assault::PersistentAssaultNavigator,
     approach_pacer: crate::brains::sync_approach::ApproachPacer,
+    shared_fire: SharedFireLifecycle,
+    shared_focus: Option<(MissionKey, UnitId)>,
     plan_directives: BTreeMap<SquadId, SquadDirective>,
     plan_intents: BTreeMap<SquadId, ExecutionIntent>,
     policy_random: u64,
@@ -324,6 +345,12 @@ pub struct HierarchyBot {
 }
 impl HierarchyBot {
     pub fn new(config: BotConfig) -> Result<Self, CoreError> {
+        if !config.shared_fire_target.is_off()
+            && (config.platoon_policy == PlatoonPolicy::Legacy
+                || config.combat_execution != CombatExecution::Coordinated)
+        {
+            return Err(CoreError::InvalidInput);
+        }
         if config.combat_execution == CombatExecution::Historical
             && (!config.travel_prediction.is_nominal()
                 || !config.station_ordering.is_stable()
@@ -396,6 +423,8 @@ impl HierarchyBot {
             withdrawal_navigator: Default::default(),
             assault_navigator: Default::default(),
             approach_pacer: Default::default(),
+            shared_fire: Default::default(),
+            shared_focus: None,
             plan_directives: BTreeMap::new(),
             plan_intents: BTreeMap::new(),
             policy_random,
@@ -419,6 +448,133 @@ impl HierarchyBot {
     }
     pub fn status_reason(&self) -> Option<TerminalReason> {
         self.book.reason()
+    }
+    fn shared_fire_proposals(
+        &mut self,
+        s: &ActorSnapshot,
+        initial: bool,
+        positioning_focus: Option<Option<UnitId>>,
+    ) -> Vec<CommandProposal> {
+        let enabled = !self.config.shared_fire_target.is_off();
+        let owned: BTreeSet<_> = self
+            .members
+            .iter()
+            .flat_map(|(squad, units)| {
+                units.iter().copied().filter(|unit| {
+                    self.roster
+                        .token(*unit)
+                        .is_some_and(|t| t.owner == ControllerId(10 + squad.0))
+                })
+            })
+            .collect();
+        self.shared_fire.prune(s, &owned);
+        let engagement: BTreeSet<_> = self
+            .members
+            .iter()
+            .filter(|(squad, _)| {
+                matches!(
+                    self.plan_intents.get(squad),
+                    Some(
+                        ExecutionIntent::Assault
+                            | ExecutionIntent::Engage
+                            | ExecutionIntent::Support
+                    )
+                )
+            })
+            .flat_map(|(_, units)| units.iter().copied())
+            .filter(|unit| owned.contains(unit))
+            .collect();
+        let active = self.book.active().cloned();
+        let order = active.as_ref().filter(|order| {
+            enabled
+                && self.config.platoon_policy != PlatoonPolicy::Legacy
+                && self.config.combat_execution == CombatExecution::Coordinated
+                && !self.book.state().terminal()
+                && matches!(
+                    order.kind,
+                    MissionKind::Raid
+                        | MissionKind::Defend
+                        | MissionKind::Hold
+                        | MissionKind::Delay
+                )
+                && s.tick < order.deadline.min(order.expires)
+                && order.deviations.contains(&PermittedDeviation::Reposition)
+                && order
+                    .deviations
+                    .contains(&PermittedDeviation::ChangeFormation)
+        });
+        let due = initial || s.tick.0.is_multiple_of(self.config.cadences.execution);
+        if let Some(order) = order {
+            let prior = self
+                .shared_focus
+                .filter(|(mission, _)| *mission == order.key())
+                .map(|(_, focus)| focus);
+            if due {
+                self.shared_focus = positioning_focus
+                    .unwrap_or_else(|| {
+                        crate::shared_fire_target::select_focus(order, s, &engagement, prior)
+                    })
+                    .map(|focus| (order.key(), focus));
+            } else if self
+                .shared_focus
+                .is_some_and(|(mission, _)| mission != order.key())
+            {
+                self.shared_focus = None;
+            }
+            if self.shared_focus.is_some_and(|(_, focus)| {
+                !s.current_contacts().any(|c| {
+                    c.id == focus
+                        && c.position_error <= 64.
+                        && order.region.contains(c.position)
+                        && c.health_fraction.is_none_or(|hp| hp > 0.)
+                })
+            }) {
+                self.shared_focus = None;
+            }
+        } else {
+            self.shared_focus = None;
+        }
+        let held = self.approach_pacer.held_units().into_iter().collect();
+        let shooters = self.shared_focus.map_or_else(BTreeSet::new, |(_, focus)| {
+            crate::shared_fire_target::eligible_shooters(s, &engagement, &held, focus)
+        });
+        let mission = active
+            .as_ref()
+            .filter(|_| !self.book.state().terminal())
+            .map(MissionOrder::key);
+        let valid_until = active
+            .as_ref()
+            .filter(|_| !self.book.state().terminal())
+            .map_or(Tick(s.tick.0.saturating_add(30)), |order| order.expires);
+        let mut requests = BTreeMap::new();
+        if due && let Some((_, focus)) = self.shared_focus {
+            for unit in &shooters {
+                requests.insert(*unit, Some(focus));
+            }
+        }
+        for unit in self.shared_fire.managed() {
+            if !shooters.contains(&unit)
+                && let Some(token) = self.roster.token(unit)
+                && !self.shared_fire.clear_pending(unit, token, mission, s.tick)
+            {
+                requests.insert(unit, None);
+            }
+        }
+        requests
+            .into_iter()
+            .filter_map(|(unit, target)| {
+                let token = self.roster.token(unit)?;
+                self.next_proposal += 1;
+                Some(CommandProposal {
+                    id: ProposalId(self.next_proposal),
+                    owner: token.owner,
+                    epoch: token.epoch,
+                    mission,
+                    valid_until,
+                    command: CoreCommand::SetFireTarget { unit, target },
+                })
+            })
+            .collect()
     }
     fn evaluate_report(
         &mut self,
@@ -463,6 +619,7 @@ impl HierarchyBot {
         let closure_start = self.book.closures().len();
         for result in &feedback.commands {
             let _ = self.scheduler.acknowledge(result.clone());
+            self.shared_fire.acknowledge(result);
         }
         if self.config.destruction_evidence == DestructionEvidence::Witnessed {
             self.platoon.consume_destructions(&feedback.destructions, s);
@@ -606,8 +763,10 @@ impl HierarchyBot {
         let mut squad_reports = vec![];
         let mut proposed = 0;
         let mut navigation_events = BTreeMap::new();
+        let mut positioning_focus = None;
         for result in &feedback.commands {
             let _ = self.scheduler.acknowledge(result.clone());
+            self.shared_fire.acknowledge(result);
         }
         if self.config.destruction_evidence == DestructionEvidence::Witnessed {
             self.platoon.consume_destructions(&feedback.destructions, s);
@@ -1183,6 +1342,7 @@ impl HierarchyBot {
                         &engagement_units,
                         &held_units,
                     );
+                    positioning_focus = report.as_ref().map(|report| report.focus);
                     if let Some(report) = report {
                         // Report execution quality against the stations actually issued,
                         // rather than the superseded per-squad raw destinations.
@@ -1249,8 +1409,50 @@ impl HierarchyBot {
                 ));
             }
         }
+        let fire_proposals = self.shared_fire_proposals(s, initial, positioning_focus);
+        if !self.config.shared_fire_target.is_off()
+            && (initial || s.tick.0.is_multiple_of(self.config.cadences.execution))
+        {
+            let focus = self.shared_focus.map(|(_, focus)| focus);
+            let held = self.approach_pacer.held_units();
+            let units: Vec<_> = s.units.iter().filter(|u|u.role==UnitRole::Combat).map(|unit| {
+                let request = fire_proposals.iter().find(|p|p.command.unit()==unit.id);
+                let reason = if request.is_some() { "requested" }
+                    else if !unit.active || unit.health<=0. { "inactive" }
+                    else if !self.members.values().any(|members|members.contains(&unit.id)) { "not_member" }
+                    else if !self.members.iter().any(|(squad,members)|members.contains(&unit.id) && matches!(self.plan_intents.get(squad),Some(ExecutionIntent::Assault|ExecutionIntent::Engage|ExecutionIntent::Support))) { "not_engagement" }
+                    else if held.contains(&unit.id) { "approach_held" }
+                    else if focus.is_none() { "no_legal_focus" }
+                    else if !s.profiles.contains_key(&unit.definition) { "unknown_profile" }
+                    else if s.profiles[&unit.definition].combat.front_limited { "front_limited" }
+                    else { "outside_individual_eligibility" };
+                serde_json::json!({"unit":unit.id.0.to_string(),"reason":reason,"range":unit.range})
+            }).collect();
+            events.push(event(
+                Tier::Unit,
+                "shared_fire_selection",
+                active.as_ref().map(MissionOrder::key),
+                plan_detail(
+                    &serde_json::json!({"focus":focus.map(|id|id.0.to_string()),"units":units}),
+                )?,
+            ));
+        }
+        proposed += fire_proposals.len();
+        for proposal in &fire_proposals {
+            self.scheduler.submit(proposal.clone());
+        }
         let before = self.scheduler.suppressed;
         let commands = self.scheduler.drain(s.tick, &self.roster);
+        self.shared_fire.issued(&commands);
+        for proposal in fire_proposals {
+            let unit = proposal.command.unit();
+            let target = match proposal.command {
+                CoreCommand::SetFireTarget { target, .. } => target,
+                _ => None,
+            };
+            let contact = target.and_then(|id| s.current_contacts().find(|c| c.id == id));
+            events.push(DecisionEvent { tier:Tier::Unit,event:"shared_fire_target".into(),mission:proposal.mission,unit:Some(unit),detail:plan_detail(&serde_json::json!({"focus":target.map(|id|id.0.to_string()),"request":if target.is_some(){"set"}else{"clear"},"delivery":if commands.iter().any(|p|p.id==proposal.id){"issued"}else{"suppressed"},"range":s.own(unit).map(|u|u.range),"distance":contact.and_then(|c|s.own(unit).map(|u|u.position.distance(c.position))),"contact_error":contact.map(|c|c.position_error)}))? });
+        }
         for command in &commands {
             if let Some(event) = navigation_events.remove(&command.id) {
                 events.push(event);
@@ -1335,3 +1537,7 @@ mod plan_event_tests {
 #[cfg(test)]
 #[path = "runtime_fire_target_tests.rs"]
 mod fire_target_tests;
+
+#[cfg(test)]
+#[path = "runtime_shared_fire_target_tests.rs"]
+mod shared_fire_target_tests;

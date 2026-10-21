@@ -23,6 +23,7 @@ mod formation_slots;
 pub mod platoon_policy;
 pub mod policy;
 mod runtime;
+mod shared_fire_target;
 pub use runtime::*;
 
 mod ground_forecast;
