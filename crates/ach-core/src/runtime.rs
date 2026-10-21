@@ -87,10 +87,16 @@ pub enum CombatExecution {
     Historical,
     #[default]
     Coordinated,
+    /// Experimental range/speed-aware approach pacing on aggressive raids.
+    /// Includes the same shared engagement and asset defense as Coordinated.
+    Synchronized,
 }
 impl CombatExecution {
     pub fn is_coordinated(&self) -> bool {
         *self == Self::Coordinated
+    }
+    pub fn coordinates_engagement(self) -> bool {
+        self != Self::Historical
     }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -187,6 +193,7 @@ pub struct HierarchyBot {
     waypoint_settler: crate::brains::unit::UnitWaypointSettler,
     withdrawal_navigator: crate::brains::withdrawal::WithdrawalNavigator,
     assault_navigator: crate::brains::assault::PersistentAssaultNavigator,
+    approach_pacer: crate::brains::sync_approach::ApproachPacer,
     plan_directives: BTreeMap<SquadId, SquadDirective>,
     plan_intents: BTreeMap<SquadId, ExecutionIntent>,
     policy_random: u64,
@@ -259,6 +266,7 @@ impl HierarchyBot {
             waypoint_settler: Default::default(),
             withdrawal_navigator: Default::default(),
             assault_navigator: Default::default(),
+            approach_pacer: Default::default(),
             plan_directives: BTreeMap::new(),
             plan_intents: BTreeMap::new(),
             policy_random,
@@ -826,6 +834,8 @@ impl HierarchyBot {
             self.scheduler
                 .set_mission(if terminal { None } else { Some(order.key()) });
             if initial || s.tick.0.is_multiple_of(self.config.cadences.execution) {
+                let mut staged = Vec::new();
+                let mut approach_goals = BTreeMap::new();
                 for (&id, units) in &self.members {
                     let directive = (self.config.platoon_policy != PlatoonPolicy::Legacy
                         && !terminal)
@@ -833,7 +843,7 @@ impl HierarchyBot {
                         .flatten();
                     let mut a = directive.map_or_else(
                         || {
-                            if self.config.combat_execution == CombatExecution::Coordinated {
+                            if self.config.combat_execution.coordinates_engagement() {
                                 self.platoon
                                     .assignment_observed(order, id, units.clone(), s)
                             } else {
@@ -881,7 +891,7 @@ impl HierarchyBot {
                             next_id: &mut self.next_proposal,
                         },
                     );
-                    let commands = if self.config.combat_execution == CombatExecution::Coordinated
+                    let commands = if self.config.combat_execution.coordinates_engagement()
                         && self.config.platoon_policy == PlatoonPolicy::Legacy
                     {
                         self.platoon.bound_defense_commands(order, s, commands)
@@ -956,9 +966,42 @@ impl HierarchyBot {
                         commands
                     };
                     proposed += commands.len();
-                    for command in commands {
-                        self.scheduler.submit(command);
+                    if !terminal
+                        && matches!(
+                            self.plan_intents.get(&id),
+                            Some(
+                                ExecutionIntent::Assault
+                                    | ExecutionIntent::Engage
+                                    | ExecutionIntent::Support
+                            )
+                        )
+                    {
+                        for intent in &output.formation.intents {
+                            approach_goals.insert(intent.unit, intent.destination);
+                        }
                     }
+                    staged.extend(commands);
+                }
+                let pacing_enabled = self.config.combat_execution == CombatExecution::Synchronized
+                    && self.config.platoon_policy != PlatoonPolicy::Legacy
+                    && !terminal
+                    && order.kind == MissionKind::Raid
+                    && order.target.is_some_and(|target| matches!(order.success, SuccessCondition::Destroy { target: requested } if requested == target))
+                    && order.deviations.contains(&PermittedDeviation::Reposition)
+                    && matches!(self.plan_context.plan, Some(0 | 2));
+                let (staged, pacing_note) =
+                    self.approach_pacer
+                        .pace(order, s, &approach_goals, staged, pacing_enabled);
+                if let Some(detail) = pacing_note {
+                    events.push(event(
+                        Tier::Platoon,
+                        "approach_pacing",
+                        Some(order.key()),
+                        detail,
+                    ));
+                }
+                for command in staged {
+                    self.scheduler.submit(command);
                 }
                 self.platoon.consume_reports(&squad_reports);
                 self.plan_context.mean_squad_quality =
@@ -1042,6 +1085,10 @@ fn event(tier: Tier, name: &str, mission: Option<MissionKey>, detail: String) ->
         detail,
     }
 }
+
+#[cfg(test)]
+#[path = "runtime_pacing_tests.rs"]
+mod pacing_tests;
 
 #[cfg(test)]
 mod plan_event_tests {

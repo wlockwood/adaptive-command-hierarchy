@@ -19,7 +19,11 @@ fn effective_execution_is_explicit_versioned_and_inspectable_for_all_policy_pair
     fs::create_dir_all(&root).unwrap();
     for policy in [PlatoonPolicy::Legacy, PlatoonPolicy::Direct] {
         let mut hashes = vec![];
-        for execution in [CombatExecution::Historical, CombatExecution::Coordinated] {
+        for execution in [
+            CombatExecution::Historical,
+            CombatExecution::Coordinated,
+            CombatExecution::Synchronized,
+        ] {
             let label = format!("{policy:?}-{execution:?}");
             let input = root.join(format!("{label}.json"));
             let run = root.join(&label);
@@ -52,6 +56,7 @@ fn effective_execution_is_explicit_versioned_and_inspectable_for_all_policy_pair
             let expected = match execution {
                 CombatExecution::Historical => "historical",
                 CombatExecution::Coordinated => "coordinated",
+                CombatExecution::Synchronized => "synchronized",
             };
             assert!(
                 m["configuration"]["bots"]
@@ -61,6 +66,14 @@ fn effective_execution_is_explicit_versioned_and_inspectable_for_all_policy_pair
                     .all(|b| b["combat_execution"] == expected)
             );
             let (bundle, executor) = match (policy, execution) {
+                (_, CombatExecution::Synchronized) => (
+                    if policy == PlatoonPolicy::Legacy {
+                        "scripted-poc-v3"
+                    } else {
+                        "complete-platoon-v4"
+                    },
+                    "deterministic-five-modes-synchronized-approach-v5",
+                ),
                 (_, CombatExecution::Coordinated) => (
                     if policy == PlatoonPolicy::Legacy {
                         "scripted-poc-v2"
@@ -120,6 +133,14 @@ fn effective_execution_is_explicit_versioned_and_inspectable_for_all_policy_pair
         assert_ne!(
             hashes[0], hashes[1],
             "execution semantics must affect identity"
+        );
+        assert_ne!(
+            hashes[2], hashes[1],
+            "pacing semantics must affect identity"
+        );
+        assert_ne!(
+            hashes[2], hashes[0],
+            "pacing must differ from Historical identity"
         );
     }
 }

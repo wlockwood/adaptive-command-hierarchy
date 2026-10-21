@@ -1,0 +1,12 @@
+# ACH-813: support fire-lane feasibility
+
+Status: READY for Claude after ACH-811. Scratch implementation and diagnosis only under `runs/ach-813/`; do not edit product sources, the running campaign or sibling MiniBAR. User authorizes continued implementation/training and delegation through the board.
+
+Next question: after arrival pacing, do known friendly units obstruct long-range support often enough that a bounded lateral firing position helps? ACH-604 measured a Rocketeer blocked behind a friendly unit, and ACH-810 still shows late first fire for heavy/support members. Distinguish slow arrival, lack of range, turret/reload/projectile constraints and friendly obstruction before choosing a correction. Do not assume every long-range unit has a low trajectory.
+
+1. Reproduce one support participation failure in an ordinary training/development replay. Use diagnostic native counters only for evaluation, verifying state hashes. Identify per-unit first range opportunity versus first launched shot and quantify any obstruction. No damage credit inferred from shot count alone.
+2. If obstruction is supported, implement a bounded scratch prototype using **only** shared current contacts, legal identified profiles, own-unit positions/ranges/speeds and mission authority. Prefer a lateral firing lane that preserves each unit's own stand-off range. No unit-name special cases, hidden collision/weapon data, referee outcomes or strategic-target substitution in actor decisions. Native diagnostics may expose private internals for explanation, never actor input.
+3. Compare unchanged and prototype on authored cases plus existing training/development only, including artillery, rocket support, an already firing unit, lost contact, dense friendly line and open clear line. Preserve map/region, lifecycle, retreat, goal, deadline, unit stats and default behavior. No assessment/transfer tuning.
+4. Report launched-shot participation and delay, concurrent opportunities, actual attributed damage only if available, casualties, mission outcome, rejections and command stability. Keep original hard raids as visible failures. A negative result is acceptable; do not add a generic movement change without a diagnosed firing problem.
+
+Deliver `agent-board/ACH-813-report.md` with evidence, scratch code/tests, reproduction commands and a bounded recommendation. Root owns any later product integration and new source/training identity.

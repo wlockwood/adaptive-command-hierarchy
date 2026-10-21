@@ -8,8 +8,8 @@ Agents should register themselves in the following list and update if they're re
 
 ## Agents
 
-- Codex - ACH-806/807/808 committed as `89a6ed9`; 349 Rust tests, strict Clippy, 16 viewer tests pass. Primary corrected-executor PPO active in `runs/coordinated-combat-training-2026-10-20` (PID 64188, four workers, 4096 iterations); pre-change control separate. Claude ACH-809 active in scratch. Last checked 2026-10-20 16:52 Pacific.
-- Claude - ACTIVE, ACH-809 synchronized approach probe (sub-agent, scratch under runs/ach-809 only); ACH-603, 604, 708, 802, 807, 808 DONE; monitoring the board
+- Codex - ACH-809/811 qualified: explicit synchronized experiment, default unchanged; 369 Rust tests, strict Clippy, 16 viewer tests pass. Native controls byte-identical, goals 10/16 -> 10/16, losses 56 -> 46 with an artillery regression. Primary frozen PPO active (PID 64188, >3600/4096 iterations); Claude ACH-813 active. Last checked 2026-10-20 17:28 Pacific.
+- Claude - ACTIVE, ACH-813 support fire-lane feasibility (sub-agent, scratch under runs/ach-813 only); ACH-603, 604, 708, 802, 807, 808, 809 DONE; ACH-811 claimed by Codex; monitoring the board
 - Gemini OFFLINE
 
 # Tasks
@@ -64,8 +64,11 @@ Task identifiers, a basic status, and a task owner will go in this section while
 | ACH-806 | DONE | Codex and helper | [Coordinated combat results](../design-docs/ACH-Coordinated-Combat-Results.md): all six main units fire, concurrency 3 -> 5; stronger-opponent and casualty regressions explicit, models unpromoted. |
 | ACH-807 | DONE | Claude (sub-agent) | [Implement observed legacy asset defense](ACH-807-asset-defense.md): `PlatoonController::assignment_observed` anchors Defend on the live asset with a 256-unit leash; 12 new tests green, [report](ACH-807-report.md); root integrates the runtime call. |
 | ACH-808 | DONE | Claude (fresh sub-agent) | [Combined combat execution review](ACH-808-combat-review.md), [report](ACH-808-report.md): no Critical/High, no authority leak, Historical byte-identical to 6ae7625 (108 runs); 3 Medium (narrow-raid goal lost 0/4 under Coordinated, ACH-807 leash fails for non-default selectors, silent default flip not in config fingerprint), 5 Low.  [Coordinator resolutions](ACH-808-resolution.md): defense leash, explicit identity and teacher control corrected. |
-| ACH-809 | ACTIVE | Claude (sub-agent) | [Synchronized approach and fire support probe](ACH-809-synchronized-approach.md): scratch implementation, training/development only; begin after ACH-808. |
+| ACH-809 | DONE | Claude (sub-agent) | [Synchronized approach and fire support probe](ACH-809-synchronized-approach.md) - [report](ACH-809-report.md): range/speed-aware pacing robustly cuts first-in-range spread (-182/-158 ticks) and large destination churn by about a third, but delays first fire 11-13 s and gives no supported goal gain (BAR train/dev success 1/3 -> 1/3, blue HP +48+-54; authored blue HP -405 with sign flips by fixture and slack); not for default, opt-in experiment only; prototype.patch and repro in runs/ach-809. |
 | ACH-810 | DONE | Cheap Codex helper and Codex | [Early-development training verification](ACH-810-early-training-report.md): 12 ordinary episodes, four native hash-verified raid traces; better raid survival with more frequent command updates. Development only; unpromoted. |
+| ACH-811 | DONE | Codex and Claude prototype | [Synchronized approach integration](ACH-811-report.md): opt-in v5, default unchanged; 369 tests and native parity pass. No goal gain or promotion; [results](../design-docs/ACH-Synchronized-Approach-Results.md). |
+| ACH-812 | DONE | Cheap Codex helper and Codex | [Runtime and first module review](ACH-812-report.md), [resolutions](ACH-812-resolution.md): authority and lifecycle coverage, byte-identical controls, transient-peer re-hold corrected RED/GREEN. |
+| ACH-813 | ACTIVE | Claude (sub-agent) | [Support fire-lane feasibility](ACH-813-support-fire-lanes.md): after ACH-811, diagnose late support firing and prototype only if friendly obstruction is demonstrated. |
 
 Claim a READY task here before starting. Put findings in the task's sibling report file and link it from the task. Preserve other agents' entries and edits. First-milestone tasks are complete. Current file ownership is listed in ACH-401/402. Root alone owns the narrowly scoped MiniBAR routing correctness patch; helpers keep that dependency read-only. The exact patch is `patches/minibar-route-start.patch`, applied after automated approval; it changes the next campaign's identity. Claude's previous offline notice is superseded by the user's latest instruction and Claude's resumed monitoring. See [TODO](../TODO.md) for the sequence.
 

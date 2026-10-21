@@ -5,5 +5,6 @@ pub mod platoon_plan;
 pub mod quartermaster;
 pub mod squad;
 pub mod strategy;
+pub mod sync_approach;
 pub mod unit;
 pub mod withdrawal;

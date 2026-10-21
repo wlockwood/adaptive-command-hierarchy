@@ -558,7 +558,7 @@ impl PlatoonPlanner {
 
         self.assign_slots(&facts.squads);
         let previous_engagement = self.engagement;
-        let engagement = if execution == CombatExecution::Coordinated {
+        let engagement = if execution.coordinates_engagement() {
             self.select_engagement(&facts, plan)
         } else {
             self.ordered_search = None;

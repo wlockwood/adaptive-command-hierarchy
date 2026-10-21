@@ -23,7 +23,21 @@ pub(crate) fn execution_identity(config: &EpisodeConfig) -> (&'static str, &'sta
     let coordinated = config
         .bots
         .iter()
-        .any(|bot| bot.combat_execution == ach_core::CombatExecution::Coordinated);
+        .any(|bot| bot.combat_execution.coordinates_engagement());
+    if config
+        .bots
+        .iter()
+        .any(|bot| bot.combat_execution == ach_core::CombatExecution::Synchronized)
+    {
+        return (
+            if planned {
+                "complete-platoon-v4"
+            } else {
+                "scripted-poc-v3"
+            },
+            "deterministic-five-modes-synchronized-approach-v5",
+        );
+    }
     match (planned, coordinated) {
         (true, true) => (
             "complete-platoon-v3",

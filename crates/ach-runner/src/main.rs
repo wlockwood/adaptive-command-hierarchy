@@ -14,7 +14,7 @@ fn run() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args == ["--help"] || args == ["-h"] {
         print!(
-            "{HELP}\nPlatoon policies: --platoon-policy legacy|coordinated|direct|screen|pincer|regroup\nLoad a learned platoon: --platoon-model FILE [--learner-side 0|1]\nWithdrawal approach control: --withdrawal-approach threat_aware|direct [--learner-side 0|1] (requires a nonlegacy platoon)\nCompare complete plans: --compare-platoons SCENARIO_DIRECTORY [--platoon-model FILE] [--seed N] [--out NEW_DIRECTORY]\nPlatoon comparison defaults to assessment seeds 53,67,79,97 and side 0. Train with the separate ach-train binary.\n"
+            "{HELP}\nPlatoon policies: --platoon-policy legacy|coordinated|direct|screen|pincer|regroup\nLoad a learned platoon: --platoon-model FILE [--learner-side 0|1]\nCombat execution: --combat-execution historical|coordinated|synchronized [--learner-side 0|1] (synchronized is an experimental nonlegacy raid approach)\nWithdrawal approach control: --withdrawal-approach threat_aware|direct [--learner-side 0|1] (requires a nonlegacy platoon)\nCompare complete plans: --compare-platoons SCENARIO_DIRECTORY [--platoon-model FILE] [--seed N] [--out NEW_DIRECTORY]\nPlatoon comparison defaults to assessment seeds 53,67,79,97 and side 0. Train with the separate ach-train binary.\n"
         );
         return Ok(());
     }
@@ -31,6 +31,7 @@ fn run() -> Result<(), String> {
                 "--platoon-policy",
                 "--platoon-model",
                 "--withdrawal-approach",
+                "--combat-execution",
             ]
             .contains(&a.as_str())
         })
@@ -52,6 +53,7 @@ fn run() -> Result<(), String> {
     let mut platoon_policy = None;
     let mut platoon_model = None;
     let mut withdrawal_approach = None;
+    let mut combat_execution = None;
     let mut learner_side = 0usize;
     let mut n = 0;
     while n < args.len() {
@@ -70,6 +72,7 @@ fn run() -> Result<(), String> {
             "--platoon-model",
             "--compare-platoons",
             "--withdrawal-approach",
+            "--combat-execution",
         ]
         .contains(&key.as_str())
         {
@@ -98,6 +101,14 @@ fn run() -> Result<(), String> {
                 platoon_policy = Some(policy);
             }
             "--platoon-model" => platoon_model = Some(PathBuf::from(value)),
+            "--combat-execution" => {
+                combat_execution = Some(
+                    serde_json::from_value::<ach_core::CombatExecution>(serde_json::json!(value))
+                        .map_err(
+                        |_| "invalid combat execution; use historical|coordinated|synchronized",
+                    )?,
+                );
+            }
             "--withdrawal-approach" => {
                 withdrawal_approach = Some(
                     serde_json::from_value::<ach_core::brains::withdrawal::WithdrawalApproach>(
@@ -149,6 +160,7 @@ fn run() -> Result<(), String> {
             || selector.is_some()
             || platoon_policy.is_some()
             || withdrawal_approach.is_some()
+            || combat_execution.is_some()
         {
             return Err(
                 "--compare-platoons accepts only --seed, --learner-side, --platoon-model and --out"
@@ -195,6 +207,7 @@ fn run() -> Result<(), String> {
             || platoon_policy.is_some()
             || platoon_model.is_some()
             || withdrawal_approach.is_some()
+            || combat_execution.is_some()
         {
             return Err("cannot combine --compare-formations with --scenario, --max-ticks, --doctrine or --selector".into());
         }
@@ -215,12 +228,13 @@ fn run() -> Result<(), String> {
         && platoon_policy.is_none()
         && platoon_model.is_none()
         && withdrawal_approach.is_none()
+        && combat_execution.is_none()
         && seen
             .iter()
             .any(|option| option.as_str() == "--learner-side")
     {
         return Err(
-            "--learner-side requires a policy, selector, withdrawal approach or comparison".into(),
+            "--learner-side requires a policy, selector, execution override, withdrawal approach or comparison".into(),
         );
     }
     let path = scenario.ok_or("--scenario is required; use --help")?;
@@ -260,6 +274,9 @@ fn run() -> Result<(), String> {
             return Err("--withdrawal-approach requires a nonlegacy platoon policy".into());
         }
         config.bots[learner_side].withdrawal_approach = approach;
+    }
+    if let Some(execution) = combat_execution {
+        config.bots[learner_side].combat_execution = execution;
     }
     config.validate().map_err(|e| e.to_string())?;
     let output = output

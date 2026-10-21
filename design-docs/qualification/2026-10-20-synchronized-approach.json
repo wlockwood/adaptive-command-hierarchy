@@ -1,0 +1,894 @@
+{
+  "schema_version": 1,
+  "status": "qualified opt-in mechanism experiment; no goal gain or model promotion",
+  "source_base_commit": "69a1b72",
+  "source_stage": "working tree before integration commit; hashes below identify qualified sources",
+  "minibar_commit": "12c6356013df8399c8c18c62e982b2d2e6486f43",
+  "default_execution": "coordinated",
+  "experimental_execution": "synchronized",
+  "experimental_executor": "deterministic-five-modes-synchronized-approach-v5",
+  "primary_training_execution_unchanged": "coordinated",
+  "final_executable_sha256": "b649ede087e9869b203c0cb62e64c8dd77aadf5d9b61e6265a48c668ad0fef40",
+  "control_executable_sha256": "c80be7744d5ae2963755bdcc25d727ef7a34d63eb253e456d162df8bd109744a",
+  "sources_sha256": {
+    "crates/ach-core/src/runtime.rs": "e0687619b35a294813d83581faacb59be52de13641448997dfaf0ca93e14033b",
+    "crates/ach-core/src/runtime_pacing_tests.rs": "884a7248bc29151e9f0d932d7cada089e52e116f4be6135f98392b8b70c60e6d",
+    "crates/ach-core/src/brains/mod.rs": "a2eb81f421697c156f5dc94c854bb6169dda19bb8a31257051fc1da96699631d",
+    "crates/ach-core/src/brains/platoon_plan.rs": "7673fd47f5a7ad5b52377e64b26b551c8c253926f19e8a78b1c0f69c827d907a",
+    "crates/ach-core/src/brains/sync_approach.rs": "8181432a698afd1f02eac8893f434734643ba6b990aabac2a051377b7d5f0869",
+    "crates/ach-core/tests/sync_approach.rs": "1117196821dc6d00c177c60e8171812f2dea7ffcfd6e07a8136a759f21dc70e5",
+    "crates/ach-minibar/tests/synchronized_execution.rs": "defc07d88a2847d598ed7c429621cd17f0531e3713cb7864a3c85cab4a74688b",
+    "crates/ach-runner/src/artifacts.rs": "02caa4a9af0f98698150b203a248f3bde69627b583d184fccc035d3c4f6400e8",
+    "crates/ach-runner/src/main.rs": "9016f5efa5945323512b9fb28ee95ec5ef18a3aa4bd1277a95a322ca03c46563",
+    "crates/ach-runner/tests/combat_execution_cli.rs": "571dce0400bc8cacffe9c162eeebd5630ded93316fd1d084619fa941f67589ac",
+    "crates/ach-runner/tests/execution_identity.rs": "421c5b044ccad07174a2f39fd2bec291e4d5cb4637e8e07ce0a25d91abe60859",
+    "examples/approach-probes/focus-art.json": "a27a9848639f7194a7f42a5d5254848e1acd1de766f464a834c2056a1a82b2a1",
+    "examples/approach-probes/focus-light.json": "4b03970fafba0ce2ac0c5d6a2ae271a4c303b4b5144647a832551df488d790a0",
+    "examples/approach-probes/focus-medium.json": "b220e271c4f9f5ef5cb914db91d4b8d740795986b104d72bfb75e24d1268d5c5",
+    "examples/approach-probes/focus-reverse-start.json": "1b7cfe627f868e969ab261b823cf91869edc8676d6433fc64313bb70eb65db0c",
+    "examples/approach-probes/focus-rush-heavy.json": "dc19bc1ab027dae25866dc582dba1fc71e378ee8be0f9e520126e268dbd3c03b"
+  },
+  "partition": "authored development plus existing training/development only; no held-out selection",
+  "comparisons": {
+    "coordinated": {
+      "partition": "training/development and authored development only",
+      "executable_sha256": "b649ede087e9869b203c0cb62e64c8dd77aadf5d9b61e6265a48c668ad0fef40",
+      "rows": [
+        {
+          "scenario": "focus-light",
+          "source_input": "examples/approach-probes/focus-light.json",
+          "seed": 7,
+          "mode": "current",
+          "execution": "coordinated",
+          "success": true,
+          "losses": 3,
+          "target_damage_fraction": 1.0,
+          "rejected": 0,
+          "actions": 122,
+          "run": "runs/ach-811/final/focus-light-7-current"
+        },
+        {
+          "scenario": "focus-light",
+          "source_input": "examples/approach-probes/focus-light.json",
+          "seed": 19,
+          "mode": "current",
+          "execution": "coordinated",
+          "success": true,
+          "losses": 3,
+          "target_damage_fraction": 1.0,
+          "rejected": 0,
+          "actions": 139,
+          "run": "runs/ach-811/final/focus-light-19-current"
+        },
+        {
+          "scenario": "focus-medium",
+          "source_input": "examples/approach-probes/focus-medium.json",
+          "seed": 7,
+          "mode": "current",
+          "execution": "coordinated",
+          "success": false,
+          "losses": 4,
+          "target_damage_fraction": 0.3147476,
+          "rejected": 0,
+          "actions": 215,
+          "run": "runs/ach-811/final/focus-medium-7-current"
+        },
+        {
+          "scenario": "focus-medium",
+          "source_input": "examples/approach-probes/focus-medium.json",
+          "seed": 19,
+          "mode": "current",
+          "execution": "coordinated",
+          "success": false,
+          "losses": 4,
+          "target_damage_fraction": 0.5728909,
+          "rejected": 0,
+          "actions": 205,
+          "run": "runs/ach-811/final/focus-medium-19-current"
+        },
+        {
+          "scenario": "focus-art",
+          "source_input": "examples/approach-probes/focus-art.json",
+          "seed": 7,
+          "mode": "current",
+          "execution": "coordinated",
+          "success": true,
+          "losses": 3,
+          "target_damage_fraction": 1.0,
+          "rejected": 0,
+          "actions": 156,
+          "run": "runs/ach-811/final/focus-art-7-current"
+        },
+        {
+          "scenario": "focus-art",
+          "source_input": "examples/approach-probes/focus-art.json",
+          "seed": 19,
+          "mode": "current",
+          "execution": "coordinated",
+          "success": true,
+          "losses": 3,
+          "target_damage_fraction": 1.0,
+          "rejected": 0,
+          "actions": 147,
+          "run": "runs/ach-811/final/focus-art-19-current"
+        },
+        {
+          "scenario": "focus-rush-heavy",
+          "source_input": "examples/approach-probes/focus-rush-heavy.json",
+          "seed": 7,
+          "mode": "current",
+          "execution": "coordinated",
+          "success": true,
+          "losses": 3,
+          "target_damage_fraction": 1.0,
+          "rejected": 0,
+          "actions": 158,
+          "run": "runs/ach-811/final/focus-rush-heavy-7-current"
+        },
+        {
+          "scenario": "focus-rush-heavy",
+          "source_input": "examples/approach-probes/focus-rush-heavy.json",
+          "seed": 19,
+          "mode": "current",
+          "execution": "coordinated",
+          "success": true,
+          "losses": 3,
+          "target_damage_fraction": 1.0,
+          "rejected": 0,
+          "actions": 170,
+          "run": "runs/ach-811/final/focus-rush-heavy-19-current"
+        },
+        {
+          "scenario": "focus-reverse-start",
+          "source_input": "examples/approach-probes/focus-reverse-start.json",
+          "seed": 7,
+          "mode": "current",
+          "execution": "coordinated",
+          "success": true,
+          "losses": 3,
+          "target_damage_fraction": 1.0,
+          "rejected": 0,
+          "actions": 133,
+          "run": "runs/ach-811/final/focus-reverse-start-7-current"
+        },
+        {
+          "scenario": "focus-reverse-start",
+          "source_input": "examples/approach-probes/focus-reverse-start.json",
+          "seed": 19,
+          "mode": "current",
+          "execution": "coordinated",
+          "success": true,
+          "losses": 3,
+          "target_damage_fraction": 1.0,
+          "rejected": 0,
+          "actions": 136,
+          "run": "runs/ach-811/final/focus-reverse-start-19-current"
+        },
+        {
+          "scenario": "raid-open-road",
+          "source_input": "examples/bar-platoon-curriculum/training/raid-open-road.json",
+          "seed": 7,
+          "mode": "current",
+          "execution": "coordinated",
+          "success": false,
+          "losses": 4,
+          "target_damage_fraction": 0.24771586,
+          "rejected": 0,
+          "actions": 178,
+          "run": "runs/ach-811/final/raid-open-road-7-current"
+        },
+        {
+          "scenario": "raid-open-road",
+          "source_input": "examples/bar-platoon-curriculum/training/raid-open-road.json",
+          "seed": 19,
+          "mode": "current",
+          "execution": "coordinated",
+          "success": false,
+          "losses": 4,
+          "target_damage_fraction": 0.26451838,
+          "rejected": 0,
+          "actions": 177,
+          "run": "runs/ach-811/final/raid-open-road-19-current"
+        },
+        {
+          "scenario": "raid-crossfire",
+          "source_input": "examples/bar-platoon-curriculum/training/raid-crossfire.json",
+          "seed": 7,
+          "mode": "current",
+          "execution": "coordinated",
+          "success": false,
+          "losses": 5,
+          "target_damage_fraction": 0.06366,
+          "rejected": 0,
+          "actions": 327,
+          "run": "runs/ach-811/final/raid-crossfire-7-current"
+        },
+        {
+          "scenario": "raid-crossfire",
+          "source_input": "examples/bar-platoon-curriculum/training/raid-crossfire.json",
+          "seed": 19,
+          "mode": "current",
+          "execution": "coordinated",
+          "success": false,
+          "losses": 5,
+          "target_damage_fraction": 0.30737594,
+          "rejected": 0,
+          "actions": 297,
+          "run": "runs/ach-811/final/raid-crossfire-19-current"
+        },
+        {
+          "scenario": "raid-ringed-nest",
+          "source_input": "examples/bar-platoon-curriculum/development/raid-ringed-nest.json",
+          "seed": 31,
+          "mode": "current",
+          "execution": "coordinated",
+          "success": true,
+          "losses": 3,
+          "target_damage_fraction": 1.0,
+          "rejected": 0,
+          "actions": 251,
+          "run": "runs/ach-811/final/raid-ringed-nest-31-current"
+        },
+        {
+          "scenario": "raid-ringed-nest",
+          "source_input": "examples/bar-platoon-curriculum/development/raid-ringed-nest.json",
+          "seed": 43,
+          "mode": "current",
+          "execution": "coordinated",
+          "success": true,
+          "losses": 3,
+          "target_damage_fraction": 1.0,
+          "rejected": 0,
+          "actions": 251,
+          "run": "runs/ach-811/final/raid-ringed-nest-43-current"
+        }
+      ]
+    },
+    "synchronized": {
+      "partition": "training/development and authored development only",
+      "executable_sha256": "b649ede087e9869b203c0cb62e64c8dd77aadf5d9b61e6265a48c668ad0fef40",
+      "rows": [
+        {
+          "scenario": "focus-light",
+          "source_input": "examples/approach-probes/focus-light.json",
+          "seed": 7,
+          "mode": "synchronized",
+          "execution": "synchronized",
+          "success": true,
+          "losses": 1,
+          "target_damage_fraction": 1.0,
+          "rejected": 0,
+          "actions": 139,
+          "run": "runs/ach-811/final/focus-light-7-synchronized"
+        },
+        {
+          "scenario": "focus-light",
+          "source_input": "examples/approach-probes/focus-light.json",
+          "seed": 19,
+          "mode": "synchronized",
+          "execution": "synchronized",
+          "success": true,
+          "losses": 1,
+          "target_damage_fraction": 1.0,
+          "rejected": 0,
+          "actions": 148,
+          "run": "runs/ach-811/final/focus-light-19-synchronized"
+        },
+        {
+          "scenario": "focus-medium",
+          "source_input": "examples/approach-probes/focus-medium.json",
+          "seed": 7,
+          "mode": "synchronized",
+          "execution": "synchronized",
+          "success": true,
+          "losses": 2,
+          "target_damage_fraction": 1.0,
+          "rejected": 0,
+          "actions": 120,
+          "run": "runs/ach-811/final/focus-medium-7-synchronized"
+        },
+        {
+          "scenario": "focus-medium",
+          "source_input": "examples/approach-probes/focus-medium.json",
+          "seed": 19,
+          "mode": "synchronized",
+          "execution": "synchronized",
+          "success": false,
+          "losses": 2,
+          "target_damage_fraction": 0.9678634,
+          "rejected": 0,
+          "actions": 123,
+          "run": "runs/ach-811/final/focus-medium-19-synchronized"
+        },
+        {
+          "scenario": "focus-art",
+          "source_input": "examples/approach-probes/focus-art.json",
+          "seed": 7,
+          "mode": "synchronized",
+          "execution": "synchronized",
+          "success": false,
+          "losses": 3,
+          "target_damage_fraction": 0.7113051,
+          "rejected": 0,
+          "actions": 122,
+          "run": "runs/ach-811/final/focus-art-7-synchronized"
+        },
+        {
+          "scenario": "focus-art",
+          "source_input": "examples/approach-probes/focus-art.json",
+          "seed": 19,
+          "mode": "synchronized",
+          "execution": "synchronized",
+          "success": true,
+          "losses": 3,
+          "target_damage_fraction": 1.0,
+          "rejected": 0,
+          "actions": 120,
+          "run": "runs/ach-811/final/focus-art-19-synchronized"
+        },
+        {
+          "scenario": "focus-rush-heavy",
+          "source_input": "examples/approach-probes/focus-rush-heavy.json",
+          "seed": 7,
+          "mode": "synchronized",
+          "execution": "synchronized",
+          "success": true,
+          "losses": 3,
+          "target_damage_fraction": 1.0,
+          "rejected": 0,
+          "actions": 168,
+          "run": "runs/ach-811/final/focus-rush-heavy-7-synchronized"
+        },
+        {
+          "scenario": "focus-rush-heavy",
+          "source_input": "examples/approach-probes/focus-rush-heavy.json",
+          "seed": 19,
+          "mode": "synchronized",
+          "execution": "synchronized",
+          "success": true,
+          "losses": 3,
+          "target_damage_fraction": 1.0,
+          "rejected": 0,
+          "actions": 168,
+          "run": "runs/ach-811/final/focus-rush-heavy-19-synchronized"
+        },
+        {
+          "scenario": "focus-reverse-start",
+          "source_input": "examples/approach-probes/focus-reverse-start.json",
+          "seed": 7,
+          "mode": "synchronized",
+          "execution": "synchronized",
+          "success": true,
+          "losses": 3,
+          "target_damage_fraction": 1.0,
+          "rejected": 0,
+          "actions": 128,
+          "run": "runs/ach-811/final/focus-reverse-start-7-synchronized"
+        },
+        {
+          "scenario": "focus-reverse-start",
+          "source_input": "examples/approach-probes/focus-reverse-start.json",
+          "seed": 19,
+          "mode": "synchronized",
+          "execution": "synchronized",
+          "success": true,
+          "losses": 3,
+          "target_damage_fraction": 1.0,
+          "rejected": 0,
+          "actions": 131,
+          "run": "runs/ach-811/final/focus-reverse-start-19-synchronized"
+        },
+        {
+          "scenario": "raid-open-road",
+          "source_input": "examples/bar-platoon-curriculum/training/raid-open-road.json",
+          "seed": 7,
+          "mode": "synchronized",
+          "execution": "synchronized",
+          "success": false,
+          "losses": 4,
+          "target_damage_fraction": 0.2745149,
+          "rejected": 0,
+          "actions": 149,
+          "run": "runs/ach-811/final/raid-open-road-7-synchronized"
+        },
+        {
+          "scenario": "raid-open-road",
+          "source_input": "examples/bar-platoon-curriculum/training/raid-open-road.json",
+          "seed": 19,
+          "mode": "synchronized",
+          "execution": "synchronized",
+          "success": false,
+          "losses": 4,
+          "target_damage_fraction": 0.31706977,
+          "rejected": 0,
+          "actions": 149,
+          "run": "runs/ach-811/final/raid-open-road-19-synchronized"
+        },
+        {
+          "scenario": "raid-crossfire",
+          "source_input": "examples/bar-platoon-curriculum/training/raid-crossfire.json",
+          "seed": 7,
+          "mode": "synchronized",
+          "execution": "synchronized",
+          "success": false,
+          "losses": 5,
+          "target_damage_fraction": 0.07530256,
+          "rejected": 0,
+          "actions": 193,
+          "run": "runs/ach-811/final/raid-crossfire-7-synchronized"
+        },
+        {
+          "scenario": "raid-crossfire",
+          "source_input": "examples/bar-platoon-curriculum/training/raid-crossfire.json",
+          "seed": 19,
+          "mode": "synchronized",
+          "execution": "synchronized",
+          "success": false,
+          "losses": 5,
+          "target_damage_fraction": 0.13068873,
+          "rejected": 0,
+          "actions": 210,
+          "run": "runs/ach-811/final/raid-crossfire-19-synchronized"
+        },
+        {
+          "scenario": "raid-ringed-nest",
+          "source_input": "examples/bar-platoon-curriculum/development/raid-ringed-nest.json",
+          "seed": 31,
+          "mode": "synchronized",
+          "execution": "synchronized",
+          "success": true,
+          "losses": 2,
+          "target_damage_fraction": 1.0,
+          "rejected": 0,
+          "actions": 141,
+          "run": "runs/ach-811/final/raid-ringed-nest-31-synchronized"
+        },
+        {
+          "scenario": "raid-ringed-nest",
+          "source_input": "examples/bar-platoon-curriculum/development/raid-ringed-nest.json",
+          "seed": 43,
+          "mode": "synchronized",
+          "execution": "synchronized",
+          "success": true,
+          "losses": 2,
+          "target_damage_fraction": 1.0,
+          "rejected": 0,
+          "actions": 141,
+          "run": "runs/ach-811/final/raid-ringed-nest-43-synchronized"
+        }
+      ]
+    }
+  },
+  "native_participation": {
+    "measurement": "native geometric range is not the full engine firing gate; launch counters are not attributed damage; removed-unit final shots can be absent",
+    "rows": [
+      {
+        "run": "runs/ach-811/focus-medium-7-control",
+        "verified_native_ticks": 1800,
+        "main_force_size": 4,
+        "native_range_spread_ticks": 483,
+        "first_combat_shot_tick": 523,
+        "last_main_member_first_combat_shot_tick": 1003,
+        "peak_geometric_combat_range": 2,
+        "peak_distinct_combat_shooters_60ticks": 2,
+        "main_combat_shooters": 4,
+        "captured_combat_launches": 108,
+        "units": [
+          {
+            "id": "4294967296",
+            "definition": "armflash",
+            "first_geometric_range_tick": 521,
+            "first_combat_shot_tick": 523,
+            "captured_combat_launches": 43
+          },
+          {
+            "id": "4294967297",
+            "definition": "armflash",
+            "first_geometric_range_tick": 519,
+            "first_combat_shot_tick": 524,
+            "captured_combat_launches": 28
+          },
+          {
+            "id": "4294967298",
+            "definition": "armwar",
+            "first_geometric_range_tick": 1002,
+            "first_combat_shot_tick": 1003,
+            "captured_combat_launches": 29
+          },
+          {
+            "id": "4294967299",
+            "definition": "armrock",
+            "first_geometric_range_tick": 858,
+            "first_combat_shot_tick": 916,
+            "captured_combat_launches": 8
+          }
+        ]
+      },
+      {
+        "run": "runs/ach-811/focus-medium-7-synchronized",
+        "verified_native_ticks": 1800,
+        "main_force_size": 4,
+        "native_range_spread_ticks": 249,
+        "first_combat_shot_tick": 1067,
+        "last_main_member_first_combat_shot_tick": 1258,
+        "peak_geometric_combat_range": 4,
+        "peak_distinct_combat_shooters_60ticks": 3,
+        "main_combat_shooters": 4,
+        "captured_combat_launches": 94,
+        "units": [
+          {
+            "id": "4294967296",
+            "definition": "armflash",
+            "first_geometric_range_tick": 1243,
+            "first_combat_shot_tick": 1258,
+            "captured_combat_launches": 23
+          },
+          {
+            "id": "4294967297",
+            "definition": "armflash",
+            "first_geometric_range_tick": 1219,
+            "first_combat_shot_tick": 1222,
+            "captured_combat_launches": 38
+          },
+          {
+            "id": "4294967298",
+            "definition": "armwar",
+            "first_geometric_range_tick": 1067,
+            "first_combat_shot_tick": 1068,
+            "captured_combat_launches": 29
+          },
+          {
+            "id": "4294967299",
+            "definition": "armrock",
+            "first_geometric_range_tick": 994,
+            "first_combat_shot_tick": 1067,
+            "captured_combat_launches": 4
+          }
+        ]
+      },
+      {
+        "run": "runs/ach-811/raid-ringed-nest-31-control",
+        "verified_native_ticks": 1980,
+        "main_force_size": 6,
+        "native_range_spread_ticks": 466,
+        "first_combat_shot_tick": 453,
+        "last_main_member_first_combat_shot_tick": 1181,
+        "peak_geometric_combat_range": 5,
+        "peak_distinct_combat_shooters_60ticks": 5,
+        "main_combat_shooters": 6,
+        "captured_combat_launches": 375,
+        "units": [
+          {
+            "id": "4294967296",
+            "definition": "armpw",
+            "first_geometric_range_tick": 538,
+            "first_combat_shot_tick": 548,
+            "captured_combat_launches": 147
+          },
+          {
+            "id": "4294967297",
+            "definition": "armflash",
+            "first_geometric_range_tick": 450,
+            "first_combat_shot_tick": 453,
+            "captured_combat_launches": 158
+          },
+          {
+            "id": "4294967298",
+            "definition": "armrock",
+            "first_geometric_range_tick": 753,
+            "first_combat_shot_tick": 1181,
+            "captured_combat_launches": 1
+          },
+          {
+            "id": "4294967299",
+            "definition": "armwar",
+            "first_geometric_range_tick": 916,
+            "first_combat_shot_tick": 1130,
+            "captured_combat_launches": 23
+          },
+          {
+            "id": "4294967300",
+            "definition": "armpw",
+            "first_geometric_range_tick": 545,
+            "first_combat_shot_tick": 546,
+            "captured_combat_launches": 44
+          },
+          {
+            "id": "4294967301",
+            "definition": "armart",
+            "first_geometric_range_tick": 534,
+            "first_combat_shot_tick": 581,
+            "captured_combat_launches": 2
+          }
+        ]
+      },
+      {
+        "run": "runs/ach-811/raid-ringed-nest-31-synchronized",
+        "verified_native_ticks": 1980,
+        "main_force_size": 6,
+        "native_range_spread_ticks": 399,
+        "first_combat_shot_tick": 729,
+        "last_main_member_first_combat_shot_tick": 1198,
+        "peak_geometric_combat_range": 6,
+        "peak_distinct_combat_shooters_60ticks": 6,
+        "main_combat_shooters": 6,
+        "captured_combat_launches": 346,
+        "units": [
+          {
+            "id": "4294967296",
+            "definition": "armpw",
+            "first_geometric_range_tick": 729,
+            "first_combat_shot_tick": 738,
+            "captured_combat_launches": 138
+          },
+          {
+            "id": "4294967297",
+            "definition": "armflash",
+            "first_geometric_range_tick": 1121,
+            "first_combat_shot_tick": 1198,
+            "captured_combat_launches": 79
+          },
+          {
+            "id": "4294967298",
+            "definition": "armrock",
+            "first_geometric_range_tick": 753,
+            "first_combat_shot_tick": 765,
+            "captured_combat_launches": 4
+          },
+          {
+            "id": "4294967299",
+            "definition": "armwar",
+            "first_geometric_range_tick": 811,
+            "first_combat_shot_tick": 825,
+            "captured_combat_launches": 42
+          },
+          {
+            "id": "4294967300",
+            "definition": "armpw",
+            "first_geometric_range_tick": 722,
+            "first_combat_shot_tick": 729,
+            "captured_combat_launches": 81
+          },
+          {
+            "id": "4294967301",
+            "definition": "armart",
+            "first_geometric_range_tick": 756,
+            "first_combat_shot_tick": 805,
+            "captured_combat_launches": 2
+          }
+        ]
+      }
+    ]
+  },
+  "final_parity": [
+    {
+      "scenario": "focus-light",
+      "seed": 7,
+      "execution": "coordinated",
+      "byte_identical_to": "runs/ach-811/focus-light-7-control"
+    },
+    {
+      "scenario": "focus-light",
+      "seed": 19,
+      "execution": "coordinated",
+      "byte_identical_to": "runs/ach-811/focus-light-19-control"
+    },
+    {
+      "scenario": "focus-medium",
+      "seed": 7,
+      "execution": "coordinated",
+      "byte_identical_to": "runs/ach-811/focus-medium-7-control"
+    },
+    {
+      "scenario": "focus-medium",
+      "seed": 19,
+      "execution": "coordinated",
+      "byte_identical_to": "runs/ach-811/focus-medium-19-control"
+    },
+    {
+      "scenario": "focus-art",
+      "seed": 7,
+      "execution": "coordinated",
+      "byte_identical_to": "runs/ach-811/focus-art-7-control"
+    },
+    {
+      "scenario": "focus-art",
+      "seed": 19,
+      "execution": "coordinated",
+      "byte_identical_to": "runs/ach-811/focus-art-19-control"
+    },
+    {
+      "scenario": "focus-rush-heavy",
+      "seed": 7,
+      "execution": "coordinated",
+      "byte_identical_to": "runs/ach-811/focus-rush-heavy-7-control"
+    },
+    {
+      "scenario": "focus-rush-heavy",
+      "seed": 19,
+      "execution": "coordinated",
+      "byte_identical_to": "runs/ach-811/focus-rush-heavy-19-control"
+    },
+    {
+      "scenario": "focus-reverse-start",
+      "seed": 7,
+      "execution": "coordinated",
+      "byte_identical_to": "runs/ach-811/focus-reverse-start-7-control"
+    },
+    {
+      "scenario": "focus-reverse-start",
+      "seed": 19,
+      "execution": "coordinated",
+      "byte_identical_to": "runs/ach-811/focus-reverse-start-19-control"
+    },
+    {
+      "scenario": "raid-open-road",
+      "seed": 7,
+      "execution": "coordinated",
+      "byte_identical_to": "runs/ach-811/raid-open-road-7-control"
+    },
+    {
+      "scenario": "raid-open-road",
+      "seed": 19,
+      "execution": "coordinated",
+      "byte_identical_to": "runs/ach-811/raid-open-road-19-control"
+    },
+    {
+      "scenario": "raid-crossfire",
+      "seed": 7,
+      "execution": "coordinated",
+      "byte_identical_to": "runs/ach-811/raid-crossfire-7-control"
+    },
+    {
+      "scenario": "raid-crossfire",
+      "seed": 19,
+      "execution": "coordinated",
+      "byte_identical_to": "runs/ach-811/raid-crossfire-19-control"
+    },
+    {
+      "scenario": "raid-ringed-nest",
+      "seed": 31,
+      "execution": "coordinated",
+      "byte_identical_to": "runs/ach-811/raid-ringed-nest-31-control"
+    },
+    {
+      "scenario": "raid-ringed-nest",
+      "seed": 43,
+      "execution": "coordinated",
+      "byte_identical_to": "runs/ach-811/raid-ringed-nest-43-control"
+    },
+    {
+      "scenario": "focus-light",
+      "seed": 7,
+      "execution": "synchronized",
+      "byte_identical_to": "runs/ach-811/focus-light-7-synchronized"
+    },
+    {
+      "scenario": "focus-light",
+      "seed": 19,
+      "execution": "synchronized",
+      "byte_identical_to": "runs/ach-811/focus-light-19-synchronized"
+    },
+    {
+      "scenario": "focus-medium",
+      "seed": 7,
+      "execution": "synchronized",
+      "byte_identical_to": "runs/ach-811/focus-medium-7-synchronized"
+    },
+    {
+      "scenario": "focus-medium",
+      "seed": 19,
+      "execution": "synchronized",
+      "byte_identical_to": "runs/ach-811/focus-medium-19-synchronized"
+    },
+    {
+      "scenario": "focus-art",
+      "seed": 7,
+      "execution": "synchronized",
+      "byte_identical_to": "runs/ach-811/focus-art-7-synchronized"
+    },
+    {
+      "scenario": "focus-art",
+      "seed": 19,
+      "execution": "synchronized",
+      "byte_identical_to": "runs/ach-811/focus-art-19-synchronized"
+    },
+    {
+      "scenario": "focus-rush-heavy",
+      "seed": 7,
+      "execution": "synchronized",
+      "byte_identical_to": "runs/ach-811/focus-rush-heavy-7-synchronized"
+    },
+    {
+      "scenario": "focus-rush-heavy",
+      "seed": 19,
+      "execution": "synchronized",
+      "byte_identical_to": "runs/ach-811/focus-rush-heavy-19-synchronized"
+    },
+    {
+      "scenario": "focus-reverse-start",
+      "seed": 7,
+      "execution": "synchronized",
+      "byte_identical_to": "runs/ach-811/focus-reverse-start-7-synchronized"
+    },
+    {
+      "scenario": "focus-reverse-start",
+      "seed": 19,
+      "execution": "synchronized",
+      "byte_identical_to": "runs/ach-811/focus-reverse-start-19-synchronized"
+    },
+    {
+      "scenario": "raid-open-road",
+      "seed": 7,
+      "execution": "synchronized",
+      "byte_identical_to": "runs/ach-811/raid-open-road-7-synchronized"
+    },
+    {
+      "scenario": "raid-open-road",
+      "seed": 19,
+      "execution": "synchronized",
+      "byte_identical_to": "runs/ach-811/raid-open-road-19-synchronized"
+    },
+    {
+      "scenario": "raid-crossfire",
+      "seed": 7,
+      "execution": "synchronized",
+      "byte_identical_to": "runs/ach-811/raid-crossfire-7-synchronized"
+    },
+    {
+      "scenario": "raid-crossfire",
+      "seed": 19,
+      "execution": "synchronized",
+      "byte_identical_to": "runs/ach-811/raid-crossfire-19-synchronized"
+    },
+    {
+      "scenario": "raid-ringed-nest",
+      "seed": 31,
+      "execution": "synchronized",
+      "byte_identical_to": "runs/ach-811/raid-ringed-nest-31-synchronized"
+    },
+    {
+      "scenario": "raid-ringed-nest",
+      "seed": 43,
+      "execution": "synchronized",
+      "byte_identical_to": "runs/ach-811/raid-ringed-nest-43-synchronized"
+    },
+    {
+      "original": "runs/combat-final-control",
+      "final": "runs/ach-811/final-parity-control",
+      "identical_native_ticks": 2160,
+      "identical_actions_decisions_referee_summary": true
+    },
+    {
+      "original": "runs/combat-final-engagement",
+      "final": "runs/ach-811/final-parity-engagement",
+      "identical_native_ticks": 2160,
+      "identical_actions_decisions_referee_summary": true
+    },
+    {
+      "original": "runs/combat-final-contested",
+      "final": "runs/ach-811/final-parity-contested",
+      "identical_native_ticks": 2160,
+      "identical_actions_decisions_referee_summary": true
+    }
+  ],
+  "checks": {
+    "rust_workspace_tests": 369,
+    "strict_clippy": "passed --workspace --all-targets --locked -- -D warnings",
+    "formatting": "passed",
+    "viewer_model_tests": 16,
+    "release_build": "passed",
+    "new_browser_rendering": false
+  },
+  "limits": [
+    "Goal rate unchanged 10/16; one authored medium seed gains a win while an artillery seed loses a win.",
+    "Fewer total casualties on these examples is not broad robustness or BAR validation.",
+    "First fire is delayed; hard original training raids still fail.",
+    "Geometric range is not the full firing gate; launched shots are not impact damage.",
+    "No learned-policy interaction qualification, default change or model promotion."
+  ],
+  "review": "agent-board/ACH-812-report.md",
+  "resolutions": "agent-board/ACH-812-resolution.md",
+  "claude_probe": "agent-board/ACH-809-report.md",
+  "next": "agent-board/ACH-813-support-fire-lanes.md"
+}
