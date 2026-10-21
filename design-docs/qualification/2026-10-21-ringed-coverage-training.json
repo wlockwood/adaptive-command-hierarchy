@@ -1,0 +1,761 @@
+{
+  "schema_version": 1,
+  "status": "complete; no safe changed raw actor, no faster-safe raw actor, selected actors unsafe; no promotion",
+  "scope": "ACH-966 seed67 translated ringed-family coverage/rehearsal under old qualified v3 separated executor, shared fire target absent/Off; not held-out generalization",
+  "frozen_identities": {
+    "source_archive_sha256": "4793c546a326b3245964094a82769f24846207c3bab79a9091105306afa70b12",
+    "trainer_sha256": "32299108d801d8dcfb817d977ba387e25385c7c3ff57bac99fa09eca7203cb57",
+    "runner_sha256": "62b8fd167baa2b2a040913928eeba98d8cb31875656cac5c8178cd30082dc7fa",
+    "initializer_sha256": "a4069e0c50c418245fef5e3202a4ce3bae2c83afeca4e097112c38ba1fb67b68"
+  },
+  "native_build_fingerprint": "6425aad742f1fb46",
+  "actual_exits": {
+    "initial_reference": {
+      "path": "runs/ach-966/jobs/initial_reference/final-process.json",
+      "sha256": "7674f9f9936e0f99515b233ff6c36da29a1007243ab695936bf46bce1c6b4efa",
+      "pid": 73908,
+      "actual_exit_code": 0,
+      "finished_utc": "2026-10-21T20:27:11.119712+00:00",
+      "exit_observation": "owned Popen.wait() return value",
+      "executable_sha256": "32299108d801d8dcfb817d977ba387e25385c7c3ff57bac99fa09eca7203cb57"
+    },
+    "gae": {
+      "path": "runs/ach-966/jobs/gae/final-process.json",
+      "sha256": "b1d04647c4346cdedcae615fa29f387c4ccbf0741cc37d7611f4b05f3c383ec2",
+      "pid": 74688,
+      "actual_exit_code": 0,
+      "finished_utc": "2026-10-21T20:25:33.295536+00:00",
+      "exit_observation": "owned Popen.wait() return value",
+      "executable_sha256": "32299108d801d8dcfb817d977ba387e25385c7c3ff57bac99fa09eca7203cb57"
+    },
+    "outer_orchestrator": {
+      "path": "runs/ach-966/orchestrator-process/final-process.json",
+      "sha256": "f8725deb310c34fe062c1e65ec37605b858516fc367c66e26f75c9660fcc1512",
+      "pid": 85064,
+      "actual_exit_code": 0,
+      "finished_utc": "2026-10-21T20:28:10.619496+00:00",
+      "exit_observation": "owned Popen.wait() return value",
+      "executable_sha256": "3cce33d75d6fdae4e004d0bdf149320b3147482a9caf370079dcb9c191a1b260"
+    }
+  },
+  "hashes": {
+    "runs/ach-972/analyze.py": "0220fec7ea633a21fbba93a32f59d59de8015280b61995efa856c3ce6425727f",
+    "runs/ach-972/final-analysis.json": "93dad5e7c208a5c79e67db784b7e6ddbc64e614c94fa9646fba04838f2c51aae",
+    "runs/ach-966/manifest.json": "3b60dc428477dc53437d69645f034460132de84d6f8967c1819abce37f43ed49",
+    "runs/ach-966/readiness.json": "961ca6baeaf5d30d8f43ed73c2197fb9020b1be8552e4164c356162cd0b9cc46",
+    "runs/ach-966/qualification/manifest.json": "fb4c1a0865ff2100f74b0a275d9dab461bbf891d99f88286f90b5f3ae81ab4ec",
+    "runs/ach-966/qualification/result.json": "d23bd849c9ffbf011397f3b29f6fb192e0de36e3319eeeff8f542b4a1a29dc22",
+    "runs/ach-966/qualification/completion-receipt.json": "c6da2a49c88e4bfeb8084466d6d8d2ccc08bc17e1d0b785adf3501bada69f273",
+    "runs/ach-966/qualification/hard-report-only.json": "cd4f8681aca6733793edfca7199ff50c0f54e3b5b7616e843ed1f170ee539ff9",
+    "runs/ach-972/reference-manifest.json": "2e37232ad36f7f31f24ca535f4465032d3a035e4fa73bdc841022acf4c9cd6d7",
+    "runs/ach-972/reference-completion.json": "bafd770171be756556e97e211023005f4b000084b3f2bc4fe085b7171df9d821",
+    "runs/ach-972/reference-results.json": "a5a1c32f476f6ea4a43d5408cc9583e3fbe2a03eb3c2783f21295a0bd58f93dc"
+  },
+  "counts": {
+    "training_episodes": 49254,
+    "history_rows_per_arm": 2048,
+    "raw_actors_per_arm": 65,
+    "selected_actors": 2,
+    "ordinary_logical_actors": 132,
+    "ordinary_logical_cells": 1320,
+    "hard_report_only_logical_cells": 8,
+    "total_logical_cells": 1328,
+    "unique_metrics_paths": 1318,
+    "unique_new_metrics_paths_with_exit0": 1308
+  },
+  "training": {
+    "initial_reference": {
+      "iterations": 2048,
+      "completed_episodes": 24630,
+      "native_ticks": 37711608,
+      "selected_iteration": 1742,
+      "raw_archives": 65
+    },
+    "gae": {
+      "iterations": 2048,
+      "completed_episodes": 24624,
+      "native_ticks": 35859797,
+      "selected_iteration": 2,
+      "raw_archives": 65
+    }
+  },
+  "reference_check": {
+    "additional_compact_episodes": 2,
+    "actual_exit_zero_count": 2,
+    "translated_greedy_losses_by_seed": {
+      "7": 3,
+      "19": 3
+    },
+    "original_ringed_prediction_reference_losses": 2,
+    "native_episode_ticks_by_seed": {
+      "7": 1249,
+      "19": 1231
+    },
+    "reward_score_absolute_errors": [
+      0.0,
+      0.0
+    ]
+  },
+  "predictions": {
+    "P1": {
+      "verdict": "favorable numeric bounds pass both; InitialReference loss trend directionally improves near actual translated3 but is nonmonotonic and does not establish original2 target; GAE worsens; no full confirmation",
+      "loss_trend_numeric_threshold_predeclared": false,
+      "arms": {
+        "initial_reference": {
+          "favorable_failure_bound": 0.03,
+          "favorable_bound_pass": true,
+          "sampled_windows": [
+            {
+              "iterations_inclusive": [
+                1,
+                128
+              ],
+              "episodes_per_family": 256,
+              "family_loss_sums": {
+                "favorable": 370,
+                "moderate": 402,
+                "translated_ringed": 857
+              },
+              "qualified_failure_counts": {
+                "favorable": 7,
+                "moderate": 11,
+                "translated_ringed": 43
+              }
+            },
+            {
+              "iterations_inclusive": [
+                129,
+                256
+              ],
+              "episodes_per_family": 256,
+              "family_loss_sums": {
+                "favorable": 339,
+                "moderate": 365,
+                "translated_ringed": 820
+              },
+              "qualified_failure_counts": {
+                "favorable": 11,
+                "moderate": 31,
+                "translated_ringed": 40
+              }
+            },
+            {
+              "iterations_inclusive": [
+                257,
+                384
+              ],
+              "episodes_per_family": 256,
+              "family_loss_sums": {
+                "favorable": 329,
+                "moderate": 401,
+                "translated_ringed": 839
+              },
+              "qualified_failure_counts": {
+                "favorable": 6,
+                "moderate": 7,
+                "translated_ringed": 23
+              }
+            },
+            {
+              "iterations_inclusive": [
+                385,
+                512
+              ],
+              "episodes_per_family": 256,
+              "family_loss_sums": {
+                "favorable": 353,
+                "moderate": 362,
+                "translated_ringed": 742
+              },
+              "qualified_failure_counts": {
+                "favorable": 5,
+                "moderate": 12,
+                "translated_ringed": 31
+              }
+            },
+            {
+              "iterations_inclusive": [
+                1,
+                512
+              ],
+              "episodes_per_family": 1024,
+              "family_loss_sums": {
+                "favorable": 1391,
+                "moderate": 1530,
+                "translated_ringed": 3258
+              },
+              "qualified_failure_counts": {
+                "favorable": 29,
+                "moderate": 61,
+                "translated_ringed": 137
+              }
+            }
+          ]
+        },
+        "gae": {
+          "favorable_failure_bound": 0.01,
+          "favorable_bound_pass": true,
+          "sampled_windows": [
+            {
+              "iterations_inclusive": [
+                1,
+                128
+              ],
+              "episodes_per_family": 256,
+              "family_loss_sums": {
+                "favorable": 383,
+                "moderate": 525,
+                "translated_ringed": 1019
+              },
+              "qualified_failure_counts": {
+                "favorable": 1,
+                "moderate": 1,
+                "translated_ringed": 30
+              }
+            },
+            {
+              "iterations_inclusive": [
+                129,
+                256
+              ],
+              "episodes_per_family": 256,
+              "family_loss_sums": {
+                "favorable": 392,
+                "moderate": 647,
+                "translated_ringed": 1076
+              },
+              "qualified_failure_counts": {
+                "favorable": 3,
+                "moderate": 0,
+                "translated_ringed": 25
+              }
+            },
+            {
+              "iterations_inclusive": [
+                257,
+                384
+              ],
+              "episodes_per_family": 256,
+              "family_loss_sums": {
+                "favorable": 420,
+                "moderate": 746,
+                "translated_ringed": 1084
+              },
+              "qualified_failure_counts": {
+                "favorable": 0,
+                "moderate": 0,
+                "translated_ringed": 34
+              }
+            },
+            {
+              "iterations_inclusive": [
+                385,
+                512
+              ],
+              "episodes_per_family": 256,
+              "family_loss_sums": {
+                "favorable": 383,
+                "moderate": 732,
+                "translated_ringed": 1083
+              },
+              "qualified_failure_counts": {
+                "favorable": 2,
+                "moderate": 0,
+                "translated_ringed": 31
+              }
+            },
+            {
+              "iterations_inclusive": [
+                1,
+                512
+              ],
+              "episodes_per_family": 1024,
+              "family_loss_sums": {
+                "favorable": 1578,
+                "moderate": 2650,
+                "translated_ringed": 4262
+              },
+              "qualified_failure_counts": {
+                "favorable": 6,
+                "moderate": 1,
+                "translated_ringed": 120
+              }
+            }
+          ]
+        }
+      }
+    },
+    "P2": {
+      "any_arm_pass": false,
+      "arms": {
+        "initial_reference": {
+          "full_raw_actors_screened": 65,
+          "included_actors": 49,
+          "ringed_cells": 98,
+          "loss_sum": 311,
+          "mean_greedy_ringed_losses": 3.173469387755102,
+          "threshold": 2.5,
+          "pass": false,
+          "iteration_range_inclusive": [
+            512,
+            2048
+          ],
+          "stride": 32
+        },
+        "gae": {
+          "full_raw_actors_screened": 65,
+          "included_actors": 49,
+          "ringed_cells": 98,
+          "loss_sum": 415,
+          "mean_greedy_ringed_losses": 4.23469387755102,
+          "threshold": 2.5,
+          "pass": false,
+          "iteration_range_inclusive": [
+            512,
+            2048
+          ],
+          "stride": 32
+        }
+      }
+    },
+    "P3": {
+      "any_raw_arm_pass": false,
+      "arms": {
+        "initial_reference": {
+          "postinitialization_raw_actors": 64,
+          "all10_safe_count": 0,
+          "faster_safe_count": 0,
+          "pass": false,
+          "safe_changed_raw_actors": [],
+          "safe_raw_iteration0_raid_sum": 7077
+        },
+        "gae": {
+          "postinitialization_raw_actors": 64,
+          "all10_safe_count": 0,
+          "faster_safe_count": 0,
+          "pass": false,
+          "safe_changed_raw_actors": [],
+          "safe_raw_iteration0_raid_sum": 7077
+        }
+      }
+    }
+  },
+  "safe_changed_raw_actors": [],
+  "selected_qualification_separate": {
+    "initial_reference": {
+      "actor": "initial_reference-selected",
+      "iteration": 1742,
+      "safe": false,
+      "faster_safe": false,
+      "six_raid_first_success_sum": 6190,
+      "whole_episode_ticks": 12510,
+      "model_sha256": "e29b9edf58a7ab383f4c995558142ceefa99a183f2cf51555426f969a4ff1d64",
+      "identity_sha256": "ab12cce158236ab0d41bca88c2e6fe4ecaed130beefab2ec5b6f452b47749b28",
+      "failed_cells": [
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "losses": 2,
+          "safe": false,
+          "failures": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ],
+          "objective_tick": 974,
+          "episode_ticks": 979
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "losses": 2,
+          "safe": false,
+          "failures": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ],
+          "objective_tick": 968,
+          "episode_ticks": 973
+        }
+      ],
+      "all_requested_goals_and_actors_complete": true
+    },
+    "gae": {
+      "actor": "gae-selected",
+      "iteration": 2,
+      "safe": false,
+      "faster_safe": false,
+      "six_raid_first_success_sum": 6964,
+      "whole_episode_ticks": 13284,
+      "model_sha256": "92995ca084d99fe9c54a691ad1dc6687b9eee7a8e7bcac7f1615b4bc830ef621",
+      "identity_sha256": "228fddd53b17845caf3c9fcb81ba086fd406bc011f8578f4c4dd568dabd6b5be",
+      "failed_cells": [
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "losses": 2,
+          "safe": false,
+          "failures": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ],
+          "objective_tick": 1257,
+          "episode_ticks": 1261
+        }
+      ],
+      "all_requested_goals_and_actors_complete": true
+    }
+  },
+  "postinitialization_raw_casewise": {
+    "initial_reference": [
+      {
+        "case": "defend-eastern-factory-31",
+        "raw_actors": 64,
+        "initializer_loss_cap": 0,
+        "C1_off_loss_cap": 0,
+        "safe_count": 64,
+        "goal_failure_count": 0,
+        "actor_incomplete_count": 0,
+        "loss_regression_count": 0,
+        "min_losses": 0,
+        "max_losses": 0
+      },
+      {
+        "case": "defend-eastern-factory-43",
+        "raw_actors": 64,
+        "initializer_loss_cap": 0,
+        "C1_off_loss_cap": 0,
+        "safe_count": 64,
+        "goal_failure_count": 0,
+        "actor_incomplete_count": 0,
+        "loss_regression_count": 0,
+        "min_losses": 0,
+        "max_losses": 0
+      },
+      {
+        "case": "raid-ringed-nest-31",
+        "raw_actors": 64,
+        "initializer_loss_cap": 2,
+        "C1_off_loss_cap": 3,
+        "safe_count": 12,
+        "goal_failure_count": 5,
+        "actor_incomplete_count": 6,
+        "loss_regression_count": 48,
+        "min_losses": 1,
+        "max_losses": 5
+      },
+      {
+        "case": "raid-ringed-nest-43",
+        "raw_actors": 64,
+        "initializer_loss_cap": 2,
+        "C1_off_loss_cap": 3,
+        "safe_count": 14,
+        "goal_failure_count": 8,
+        "actor_incomplete_count": 9,
+        "loss_regression_count": 46,
+        "min_losses": 1,
+        "max_losses": 5
+      },
+      {
+        "case": "withdraw-southwest-column-formation128-31",
+        "raw_actors": 64,
+        "initializer_loss_cap": 0,
+        "C1_off_loss_cap": 0,
+        "safe_count": 64,
+        "goal_failure_count": 0,
+        "actor_incomplete_count": 0,
+        "loss_regression_count": 0,
+        "min_losses": 0,
+        "max_losses": 0
+      },
+      {
+        "case": "withdraw-southwest-column-formation128-43",
+        "raw_actors": 64,
+        "initializer_loss_cap": 0,
+        "C1_off_loss_cap": 0,
+        "safe_count": 64,
+        "goal_failure_count": 0,
+        "actor_incomplete_count": 0,
+        "loss_regression_count": 0,
+        "min_losses": 0,
+        "max_losses": 0
+      },
+      {
+        "case": "raid-open-road-favorable-two-defenders-7",
+        "raw_actors": 64,
+        "initializer_loss_cap": 1,
+        "C1_off_loss_cap": 1,
+        "safe_count": 40,
+        "goal_failure_count": 6,
+        "actor_incomplete_count": 6,
+        "loss_regression_count": 19,
+        "min_losses": 1,
+        "max_losses": 4
+      },
+      {
+        "case": "raid-open-road-favorable-two-defenders-19",
+        "raw_actors": 64,
+        "initializer_loss_cap": 1,
+        "C1_off_loss_cap": 1,
+        "safe_count": 41,
+        "goal_failure_count": 6,
+        "actor_incomplete_count": 6,
+        "loss_regression_count": 17,
+        "min_losses": 1,
+        "max_losses": 3
+      },
+      {
+        "case": "raid-crossfire-moderate-three-defenders-7",
+        "raw_actors": 64,
+        "initializer_loss_cap": 1,
+        "C1_off_loss_cap": 1,
+        "safe_count": 23,
+        "goal_failure_count": 3,
+        "actor_incomplete_count": 3,
+        "loss_regression_count": 38,
+        "min_losses": 1,
+        "max_losses": 4
+      },
+      {
+        "case": "raid-crossfire-moderate-three-defenders-19",
+        "raw_actors": 64,
+        "initializer_loss_cap": 1,
+        "C1_off_loss_cap": 1,
+        "safe_count": 25,
+        "goal_failure_count": 3,
+        "actor_incomplete_count": 3,
+        "loss_regression_count": 36,
+        "min_losses": 1,
+        "max_losses": 4
+      }
+    ],
+    "gae": [
+      {
+        "case": "defend-eastern-factory-31",
+        "raw_actors": 64,
+        "initializer_loss_cap": 0,
+        "C1_off_loss_cap": 0,
+        "safe_count": 64,
+        "goal_failure_count": 0,
+        "actor_incomplete_count": 0,
+        "loss_regression_count": 0,
+        "min_losses": 0,
+        "max_losses": 0
+      },
+      {
+        "case": "defend-eastern-factory-43",
+        "raw_actors": 64,
+        "initializer_loss_cap": 0,
+        "C1_off_loss_cap": 0,
+        "safe_count": 64,
+        "goal_failure_count": 0,
+        "actor_incomplete_count": 0,
+        "loss_regression_count": 0,
+        "min_losses": 0,
+        "max_losses": 0
+      },
+      {
+        "case": "raid-ringed-nest-31",
+        "raw_actors": 64,
+        "initializer_loss_cap": 2,
+        "C1_off_loss_cap": 3,
+        "safe_count": 0,
+        "goal_failure_count": 10,
+        "actor_incomplete_count": 10,
+        "loss_regression_count": 64,
+        "min_losses": 4,
+        "max_losses": 5
+      },
+      {
+        "case": "raid-ringed-nest-43",
+        "raw_actors": 64,
+        "initializer_loss_cap": 2,
+        "C1_off_loss_cap": 3,
+        "safe_count": 0,
+        "goal_failure_count": 10,
+        "actor_incomplete_count": 10,
+        "loss_regression_count": 64,
+        "min_losses": 4,
+        "max_losses": 5
+      },
+      {
+        "case": "withdraw-southwest-column-formation128-31",
+        "raw_actors": 64,
+        "initializer_loss_cap": 0,
+        "C1_off_loss_cap": 0,
+        "safe_count": 64,
+        "goal_failure_count": 0,
+        "actor_incomplete_count": 0,
+        "loss_regression_count": 0,
+        "min_losses": 0,
+        "max_losses": 0
+      },
+      {
+        "case": "withdraw-southwest-column-formation128-43",
+        "raw_actors": 64,
+        "initializer_loss_cap": 0,
+        "C1_off_loss_cap": 0,
+        "safe_count": 64,
+        "goal_failure_count": 0,
+        "actor_incomplete_count": 0,
+        "loss_regression_count": 0,
+        "min_losses": 0,
+        "max_losses": 0
+      },
+      {
+        "case": "raid-open-road-favorable-two-defenders-7",
+        "raw_actors": 64,
+        "initializer_loss_cap": 1,
+        "C1_off_loss_cap": 1,
+        "safe_count": 46,
+        "goal_failure_count": 0,
+        "actor_incomplete_count": 0,
+        "loss_regression_count": 18,
+        "min_losses": 1,
+        "max_losses": 4
+      },
+      {
+        "case": "raid-open-road-favorable-two-defenders-19",
+        "raw_actors": 64,
+        "initializer_loss_cap": 1,
+        "C1_off_loss_cap": 1,
+        "safe_count": 45,
+        "goal_failure_count": 0,
+        "actor_incomplete_count": 0,
+        "loss_regression_count": 19,
+        "min_losses": 1,
+        "max_losses": 3
+      },
+      {
+        "case": "raid-crossfire-moderate-three-defenders-7",
+        "raw_actors": 64,
+        "initializer_loss_cap": 1,
+        "C1_off_loss_cap": 1,
+        "safe_count": 1,
+        "goal_failure_count": 0,
+        "actor_incomplete_count": 0,
+        "loss_regression_count": 63,
+        "min_losses": 1,
+        "max_losses": 4
+      },
+      {
+        "case": "raid-crossfire-moderate-three-defenders-19",
+        "raw_actors": 64,
+        "initializer_loss_cap": 1,
+        "C1_off_loss_cap": 1,
+        "safe_count": 22,
+        "goal_failure_count": 0,
+        "actor_incomplete_count": 0,
+        "loss_regression_count": 42,
+        "min_losses": 1,
+        "max_losses": 4
+      }
+    ]
+  },
+  "ordinary_failures": {
+    "logical_cells": 1320,
+    "requested_goal_failure_cells": 51,
+    "actor_incomplete_cells": 53,
+    "rejected_actions": 0,
+    "completion_disagreements": 2,
+    "disagreement_cells": [
+      {
+        "actor": "initial_reference-raw-000352",
+        "case": "raid-ringed-nest-31",
+        "count": 1,
+        "safety_failures": [
+          "actor_not_completed",
+          "completion_disagreement",
+          "initializer_loss_regression",
+          "production_loss_regression"
+        ]
+      },
+      {
+        "actor": "initial_reference-raw-000352",
+        "case": "raid-ringed-nest-43",
+        "count": 1,
+        "safety_failures": [
+          "actor_not_completed",
+          "completion_disagreement",
+          "initializer_loss_regression",
+          "production_loss_regression"
+        ]
+      }
+    ]
+  },
+  "selected_hard_report_only": {
+    "initial_reference": [
+      {
+        "case": "raid-crossfire-7",
+        "requested_goal_success": false,
+        "actor_completed": false,
+        "losses": 6,
+        "first_success_tick": null,
+        "report_only": true
+      },
+      {
+        "case": "raid-crossfire-19",
+        "requested_goal_success": false,
+        "actor_completed": false,
+        "losses": 6,
+        "first_success_tick": null,
+        "report_only": true
+      },
+      {
+        "case": "raid-open-road-7",
+        "requested_goal_success": false,
+        "actor_completed": false,
+        "losses": 3,
+        "first_success_tick": null,
+        "report_only": true
+      },
+      {
+        "case": "raid-open-road-19",
+        "requested_goal_success": false,
+        "actor_completed": false,
+        "losses": 3,
+        "first_success_tick": null,
+        "report_only": true
+      }
+    ],
+    "gae": [
+      {
+        "case": "raid-crossfire-7",
+        "requested_goal_success": false,
+        "actor_completed": false,
+        "losses": 6,
+        "first_success_tick": null,
+        "report_only": true
+      },
+      {
+        "case": "raid-crossfire-19",
+        "requested_goal_success": false,
+        "actor_completed": false,
+        "losses": 6,
+        "first_success_tick": null,
+        "report_only": true
+      },
+      {
+        "case": "raid-open-road-7",
+        "requested_goal_success": false,
+        "actor_completed": false,
+        "losses": 4,
+        "first_success_tick": null,
+        "report_only": true
+      },
+      {
+        "case": "raid-open-road-19",
+        "requested_goal_success": false,
+        "actor_completed": false,
+        "losses": 4,
+        "first_success_tick": null,
+        "report_only": true
+      }
+    ]
+  },
+  "interpretation": "One translated familiar-family training case and its increased exposure did not produce a safe changed actor at this seed/budget. Selected ringed improvement coexists with favorable/moderate casualty regressions; this is compatible with interference or optimization/execution tradeoffs, not proof of a unique cause. No P3 replication trigger; further work requires root review.",
+  "limits": [
+    "single optimization seed67 and finite2048 budget",
+    "translation is same-family rehearsal and changes boundary distances",
+    "P1 goal-failure bounds do not establish casualty safety",
+    "compact metrics do not establish firing participation or shot targets",
+    "no replication, transfer, assessment or promotion performed"
+  ],
+  "promotion": "none"
+}

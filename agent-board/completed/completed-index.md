@@ -207,3 +207,15 @@ Latest milestone: [formation comparison results](../../design-docs/ACH-Formation
 | ACH-963 | REJECTED | Codex native helper | [First shared-focus interaction](../ACH-963-shared-focus-native.md); C1 adds loss and130ticks, all default controls exact |
 | ACH-964 | DONE | Codex review | [Objective-fire diversion diagnosis](../ACH-964-shared-focus-regression.md); first launch/health divergence and bounded mission-target probe |
 | ACH-965 | REJECTED | Codex native helper | [Complete initializer readiness](../ACH-965-shared-focus-training-readiness.md); both ringed seeds unsafe,20 exit0 controls, no shared-focus training |
+| ACH-925 | DONE | Claude/root | [Neutral native replay features](../ACH-925-report.md); referee-only cover/wreck geometry and native lifetime; root integration and merged checks pass |
+| ACH-966 | REJECTED | Codex pipeline | [Ringed-family coverage](../ACH-966-ringed-training-coverage.md);49,254 episodes/all1328 logical cells complete, no faster-safe actor; no promotion |
+| ACH-967 | DONE | Codex helper/root | [Optional mission-target priority](../ACH-967-mission-target-priority.md); source/release/review complete, explicit option only |
+| ACH-968 | DONE | Codex native helper | [Three matched captures](../ACH-968-mission-target-native.md); exact Off/Current controls and ringed mission-priority improvement |
+| ACH-969 | DONE | Codex review | [Mission-target source review](../ACH-969-mission-target-source-review.md); no blocker |
+| ACH-970 | DONE | Codex review | [Withdrawal next-step diagnosis](../ACH-970-withdrawal-next-step.md); feasibility and plan headroom remain separate, no new controller claim |
+| ACH-971 | DONE | Codex native helper | [Complete priority matrix](../ACH-971-mission-target-matrix.md); formation232 safe10/10 with modest timing gain; C1 favorable casualty failure retained |
+| ACH-972 | DONE | Codex reporting helper | [Completed coverage outcomes](../ACH-972-training-outcome-report.md); exact receipts/P1/P2/P3 and all raw/selected failures retained |
+| ACH-973 | DONE | Codex native helper | [Favorable casualty diagnosis](../ACH-973-favorable-casualty-diagnosis.md); same-horizon death, firing changes precede route divergence |
+| ACH-974 | DONE | Cheap Codex review/root | [Neutral-feature source review](../ACH-974-neutral-features-review.md); malformed-health crash reproduced and fixed |
+| ACH-975 | DONE | Codex integration | [Merged replay qualification](../ACH-975-merged-replay-validation.md);619+1 Rust/30 Node/6 browser checks,224 source closure and exact native cover parity |
+| ACH-977 | DONE | Codex math review | [Sparse-exploration math](../ACH-977-math-review.md); output-only gradient pullback and per-minibatch refresh required; implementation/native checks remain separate |
