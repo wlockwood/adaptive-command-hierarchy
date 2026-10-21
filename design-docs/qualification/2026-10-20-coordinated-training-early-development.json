@@ -1,0 +1,790 @@
+{
+  "schema_version": 1,
+  "role": "unpromoted early development replay qualification",
+  "selection": {
+    "snapshot_at_utc": "2026-10-20T23:54:41.398135+00:00",
+    "completed_iterations": 368,
+    "best_iteration": 68,
+    "best_development_score": 685.6435238095238,
+    "model_sha256": "81acd52e6602a6b12f20a09a37e0c56edbf148e4708a6caf31389a6bf2163e02",
+    "source_commit": "89a6ed9",
+    "partition": "development only; ordinary greedy replay validation"
+  },
+  "ordinary_episode_count": 12,
+  "assessment_or_transfer_used": false,
+  "ordinary_results": [
+    {
+      "scenario": "raid-ringed-nest",
+      "seed": 31,
+      "initial": {
+        "success": true,
+        "survivors": 3,
+        "losses": 4,
+        "rejected": 0,
+        "actor_reason": "evidence_unavailable"
+      },
+      "candidate": {
+        "success": true,
+        "survivors": 6,
+        "losses": 1,
+        "rejected": 0,
+        "actor_reason": "evidence_unavailable"
+      }
+    },
+    {
+      "scenario": "raid-ringed-nest",
+      "seed": 43,
+      "initial": {
+        "success": true,
+        "survivors": 3,
+        "losses": 4,
+        "rejected": 0,
+        "actor_reason": "evidence_unavailable"
+      },
+      "candidate": {
+        "success": true,
+        "survivors": 5,
+        "losses": 2,
+        "rejected": 0,
+        "actor_reason": "evidence_unavailable"
+      }
+    },
+    {
+      "scenario": "defend-eastern-factory",
+      "seed": 31,
+      "initial": {
+        "success": true,
+        "survivors": 6,
+        "losses": 0,
+        "rejected": 0,
+        "actor_reason": "objective_met"
+      },
+      "candidate": {
+        "success": true,
+        "survivors": 6,
+        "losses": 0,
+        "rejected": 0,
+        "actor_reason": "objective_met"
+      }
+    },
+    {
+      "scenario": "defend-eastern-factory",
+      "seed": 43,
+      "initial": {
+        "success": true,
+        "survivors": 6,
+        "losses": 0,
+        "rejected": 0,
+        "actor_reason": "objective_met"
+      },
+      "candidate": {
+        "success": true,
+        "survivors": 6,
+        "losses": 0,
+        "rejected": 0,
+        "actor_reason": "objective_met"
+      }
+    },
+    {
+      "scenario": "withdraw-southwest-column",
+      "seed": 31,
+      "initial": {
+        "success": false,
+        "survivors": 5,
+        "losses": 1,
+        "rejected": 0,
+        "actor_reason": "deadline_exceeded"
+      },
+      "candidate": {
+        "success": false,
+        "survivors": 5,
+        "losses": 1,
+        "rejected": 0,
+        "actor_reason": "deadline_exceeded"
+      }
+    },
+    {
+      "scenario": "withdraw-southwest-column",
+      "seed": 43,
+      "initial": {
+        "success": false,
+        "survivors": 5,
+        "losses": 1,
+        "rejected": 0,
+        "actor_reason": "deadline_exceeded"
+      },
+      "candidate": {
+        "success": false,
+        "survivors": 5,
+        "losses": 1,
+        "rejected": 0,
+        "actor_reason": "deadline_exceeded"
+      }
+    }
+  ],
+  "stability_definitions": {
+    "main_force": "side-0 combat IDs 4294967296..7301; detached flea excluded",
+    "combat_phase": "inclusive native ticks from first main-force shot at a current enemy combat unit through last such shot",
+    "bearing_flip": "adjacent issued combat_intent destinations for the same unit change bearing by more than 90 degrees, using exact tick actor position",
+    "phase_pairing": "both commands in an adjacent pair must fall in the named phase; pairs crossing phase boundaries are excluded",
+    "eligible_unit_exposure": "number of active native unit-ticks during a phase; additionally report bearing-comparison pairs as the denominator for per-100-command rates",
+    "post_combat": "pairs with both commands strictly after the last main-force combat shot",
+    "limitation": "direction of issued destination is command intent; it is not observed body motion or proof of command churn causing outcome"
+  },
+  "paired_stability": {
+    "31": {
+      "initial": {
+        "movement_report_all": {
+          "comparisons": 173,
+          "flips": 26,
+          "flips_per_100": 15.029
+        },
+        "phases": {
+          "all": {
+            "comparisons": 170,
+            "bearing_flips_over_90deg": 25,
+            "active_unit_ticks": 0,
+            "flips_per_100_comparisons": 14.706,
+            "flips_per_1000_active_unit_ticks": null
+          },
+          "pre_combat": {
+            "comparisons": 74,
+            "bearing_flips_over_90deg": 0,
+            "active_unit_ticks": 0,
+            "flips_per_100_comparisons": 0.0,
+            "flips_per_1000_active_unit_ticks": null
+          },
+          "combat": {
+            "comparisons": 84,
+            "bearing_flips_over_90deg": 21,
+            "active_unit_ticks": 5598,
+            "flips_per_100_comparisons": 25.0,
+            "flips_per_1000_active_unit_ticks": 3.751
+          },
+          "post_combat": {
+            "comparisons": 3,
+            "bearing_flips_over_90deg": 3,
+            "active_unit_ticks": 1308,
+            "flips_per_100_comparisons": 100.0,
+            "flips_per_1000_active_unit_ticks": 2.294
+          },
+          "boundary_crossing": {
+            "comparisons": 9,
+            "bearing_flips_over_90deg": 1,
+            "active_unit_ticks": 0,
+            "flips_per_100_comparisons": 11.111,
+            "flips_per_1000_active_unit_ticks": null
+          }
+        },
+        "per_unit": {
+          "4294967296": {
+            "all": {
+              "comparisons": 29,
+              "bearing_flips_over_90deg": 7,
+              "flips_per_100_comparisons": 24.138
+            },
+            "combat": {
+              "comparisons": 17,
+              "bearing_flips_over_90deg": 7,
+              "flips_per_100_comparisons": 41.176
+            },
+            "post_combat": {
+              "comparisons": 0,
+              "bearing_flips_over_90deg": 0,
+              "flips_per_100_comparisons": null
+            }
+          },
+          "4294967297": {
+            "all": {
+              "comparisons": 30,
+              "bearing_flips_over_90deg": 7,
+              "flips_per_100_comparisons": 23.333
+            },
+            "combat": {
+              "comparisons": 19,
+              "bearing_flips_over_90deg": 6,
+              "flips_per_100_comparisons": 31.579
+            },
+            "post_combat": {
+              "comparisons": 0,
+              "bearing_flips_over_90deg": 0,
+              "flips_per_100_comparisons": null
+            }
+          },
+          "4294967298": {
+            "all": {
+              "comparisons": 31,
+              "bearing_flips_over_90deg": 2,
+              "flips_per_100_comparisons": 6.452
+            },
+            "combat": {
+              "comparisons": 12,
+              "bearing_flips_over_90deg": 1,
+              "flips_per_100_comparisons": 8.333
+            },
+            "post_combat": {
+              "comparisons": 1,
+              "bearing_flips_over_90deg": 1,
+              "flips_per_100_comparisons": 100.0
+            }
+          },
+          "4294967299": {
+            "all": {
+              "comparisons": 35,
+              "bearing_flips_over_90deg": 4,
+              "flips_per_100_comparisons": 11.429
+            },
+            "combat": {
+              "comparisons": 16,
+              "bearing_flips_over_90deg": 3,
+              "flips_per_100_comparisons": 18.75
+            },
+            "post_combat": {
+              "comparisons": 1,
+              "bearing_flips_over_90deg": 1,
+              "flips_per_100_comparisons": 100.0
+            }
+          },
+          "4294967300": {
+            "all": {
+              "comparisons": 16,
+              "bearing_flips_over_90deg": 1,
+              "flips_per_100_comparisons": 6.25
+            },
+            "combat": {
+              "comparisons": 4,
+              "bearing_flips_over_90deg": 1,
+              "flips_per_100_comparisons": 25.0
+            },
+            "post_combat": {
+              "comparisons": 0,
+              "bearing_flips_over_90deg": 0,
+              "flips_per_100_comparisons": null
+            }
+          },
+          "4294967301": {
+            "all": {
+              "comparisons": 29,
+              "bearing_flips_over_90deg": 4,
+              "flips_per_100_comparisons": 13.793
+            },
+            "combat": {
+              "comparisons": 16,
+              "bearing_flips_over_90deg": 3,
+              "flips_per_100_comparisons": 18.75
+            },
+            "post_combat": {
+              "comparisons": 1,
+              "bearing_flips_over_90deg": 1,
+              "flips_per_100_comparisons": 100.0
+            }
+          }
+        },
+        "issued_actions": 180,
+        "destination_changes": 173,
+        "plan_switches": 0,
+        "physical_motion_reversals": 0
+      },
+      "candidate": {
+        "movement_report_all": {
+          "comparisons": 298,
+          "flips": 48,
+          "flips_per_100": 16.107
+        },
+        "phases": {
+          "all": {
+            "comparisons": 292,
+            "bearing_flips_over_90deg": 46,
+            "active_unit_ticks": 0,
+            "flips_per_100_comparisons": 15.753,
+            "flips_per_1000_active_unit_ticks": null
+          },
+          "pre_combat": {
+            "comparisons": 100,
+            "bearing_flips_over_90deg": 0,
+            "active_unit_ticks": 0,
+            "flips_per_100_comparisons": 0.0,
+            "flips_per_1000_active_unit_ticks": null
+          },
+          "combat": {
+            "comparisons": 180,
+            "bearing_flips_over_90deg": 41,
+            "active_unit_ticks": 5310,
+            "flips_per_100_comparisons": 22.778,
+            "flips_per_1000_active_unit_ticks": 7.721
+          },
+          "post_combat": {
+            "comparisons": 0,
+            "bearing_flips_over_90deg": 0,
+            "active_unit_ticks": 3864,
+            "flips_per_100_comparisons": null,
+            "flips_per_1000_active_unit_ticks": 0.0
+          },
+          "boundary_crossing": {
+            "comparisons": 12,
+            "bearing_flips_over_90deg": 5,
+            "active_unit_ticks": 0,
+            "flips_per_100_comparisons": 41.667,
+            "flips_per_1000_active_unit_ticks": null
+          }
+        },
+        "per_unit": {
+          "4294967296": {
+            "all": {
+              "comparisons": 50,
+              "bearing_flips_over_90deg": 12,
+              "flips_per_100_comparisons": 24.0
+            },
+            "combat": {
+              "comparisons": 32,
+              "bearing_flips_over_90deg": 12,
+              "flips_per_100_comparisons": 37.5
+            },
+            "post_combat": {
+              "comparisons": 0,
+              "bearing_flips_over_90deg": 0,
+              "flips_per_100_comparisons": null
+            }
+          },
+          "4294967297": {
+            "all": {
+              "comparisons": 57,
+              "bearing_flips_over_90deg": 14,
+              "flips_per_100_comparisons": 24.561
+            },
+            "combat": {
+              "comparisons": 40,
+              "bearing_flips_over_90deg": 13,
+              "flips_per_100_comparisons": 32.5
+            },
+            "post_combat": {
+              "comparisons": 0,
+              "bearing_flips_over_90deg": 0,
+              "flips_per_100_comparisons": null
+            }
+          },
+          "4294967298": {
+            "all": {
+              "comparisons": 46,
+              "bearing_flips_over_90deg": 2,
+              "flips_per_100_comparisons": 4.348
+            },
+            "combat": {
+              "comparisons": 26,
+              "bearing_flips_over_90deg": 1,
+              "flips_per_100_comparisons": 3.846
+            },
+            "post_combat": {
+              "comparisons": 0,
+              "bearing_flips_over_90deg": 0,
+              "flips_per_100_comparisons": null
+            }
+          },
+          "4294967299": {
+            "all": {
+              "comparisons": 48,
+              "bearing_flips_over_90deg": 2,
+              "flips_per_100_comparisons": 4.167
+            },
+            "combat": {
+              "comparisons": 28,
+              "bearing_flips_over_90deg": 1,
+              "flips_per_100_comparisons": 3.571
+            },
+            "post_combat": {
+              "comparisons": 0,
+              "bearing_flips_over_90deg": 0,
+              "flips_per_100_comparisons": null
+            }
+          },
+          "4294967300": {
+            "all": {
+              "comparisons": 46,
+              "bearing_flips_over_90deg": 10,
+              "flips_per_100_comparisons": 21.739
+            },
+            "combat": {
+              "comparisons": 27,
+              "bearing_flips_over_90deg": 9,
+              "flips_per_100_comparisons": 33.333
+            },
+            "post_combat": {
+              "comparisons": 0,
+              "bearing_flips_over_90deg": 0,
+              "flips_per_100_comparisons": null
+            }
+          },
+          "4294967301": {
+            "all": {
+              "comparisons": 45,
+              "bearing_flips_over_90deg": 6,
+              "flips_per_100_comparisons": 13.333
+            },
+            "combat": {
+              "comparisons": 27,
+              "bearing_flips_over_90deg": 5,
+              "flips_per_100_comparisons": 18.519
+            },
+            "post_combat": {
+              "comparisons": 0,
+              "bearing_flips_over_90deg": 0,
+              "flips_per_100_comparisons": null
+            }
+          }
+        },
+        "issued_actions": 305,
+        "destination_changes": 298,
+        "plan_switches": 8,
+        "physical_motion_reversals": 0
+      },
+      "loss_change": -3,
+      "candidate_survivor_change": 3
+    },
+    "43": {
+      "initial": {
+        "movement_report_all": {
+          "comparisons": 211,
+          "flips": 24,
+          "flips_per_100": 11.374
+        },
+        "phases": {
+          "all": {
+            "comparisons": 206,
+            "bearing_flips_over_90deg": 23,
+            "active_unit_ticks": 0,
+            "flips_per_100_comparisons": 11.165,
+            "flips_per_1000_active_unit_ticks": null
+          },
+          "pre_combat": {
+            "comparisons": 82,
+            "bearing_flips_over_90deg": 0,
+            "active_unit_ticks": 0,
+            "flips_per_100_comparisons": 0.0,
+            "flips_per_1000_active_unit_ticks": null
+          },
+          "combat": {
+            "comparisons": 115,
+            "bearing_flips_over_90deg": 19,
+            "active_unit_ticks": 5015,
+            "flips_per_100_comparisons": 16.522,
+            "flips_per_1000_active_unit_ticks": 3.789
+          },
+          "post_combat": {
+            "comparisons": 0,
+            "bearing_flips_over_90deg": 0,
+            "active_unit_ticks": 1662,
+            "flips_per_100_comparisons": null,
+            "flips_per_1000_active_unit_ticks": 0.0
+          },
+          "boundary_crossing": {
+            "comparisons": 9,
+            "bearing_flips_over_90deg": 4,
+            "active_unit_ticks": 0,
+            "flips_per_100_comparisons": 44.444,
+            "flips_per_1000_active_unit_ticks": null
+          }
+        },
+        "per_unit": {
+          "4294967296": {
+            "all": {
+              "comparisons": 30,
+              "bearing_flips_over_90deg": 3,
+              "flips_per_100_comparisons": 10.0
+            },
+            "combat": {
+              "comparisons": 17,
+              "bearing_flips_over_90deg": 3,
+              "flips_per_100_comparisons": 17.647
+            },
+            "post_combat": {
+              "comparisons": 0,
+              "bearing_flips_over_90deg": 0,
+              "flips_per_100_comparisons": null
+            }
+          },
+          "4294967297": {
+            "all": {
+              "comparisons": 42,
+              "bearing_flips_over_90deg": 8,
+              "flips_per_100_comparisons": 19.048
+            },
+            "combat": {
+              "comparisons": 29,
+              "bearing_flips_over_90deg": 7,
+              "flips_per_100_comparisons": 24.138
+            },
+            "post_combat": {
+              "comparisons": 0,
+              "bearing_flips_over_90deg": 0,
+              "flips_per_100_comparisons": null
+            }
+          },
+          "4294967298": {
+            "all": {
+              "comparisons": 38,
+              "bearing_flips_over_90deg": 2,
+              "flips_per_100_comparisons": 5.263
+            },
+            "combat": {
+              "comparisons": 19,
+              "bearing_flips_over_90deg": 1,
+              "flips_per_100_comparisons": 5.263
+            },
+            "post_combat": {
+              "comparisons": 0,
+              "bearing_flips_over_90deg": 0,
+              "flips_per_100_comparisons": null
+            }
+          },
+          "4294967299": {
+            "all": {
+              "comparisons": 39,
+              "bearing_flips_over_90deg": 2,
+              "flips_per_100_comparisons": 5.128
+            },
+            "combat": {
+              "comparisons": 20,
+              "bearing_flips_over_90deg": 1,
+              "flips_per_100_comparisons": 5.0
+            },
+            "post_combat": {
+              "comparisons": 0,
+              "bearing_flips_over_90deg": 0,
+              "flips_per_100_comparisons": null
+            }
+          },
+          "4294967300": {
+            "all": {
+              "comparisons": 18,
+              "bearing_flips_over_90deg": 2,
+              "flips_per_100_comparisons": 11.111
+            },
+            "combat": {
+              "comparisons": 5,
+              "bearing_flips_over_90deg": 2,
+              "flips_per_100_comparisons": 40.0
+            },
+            "post_combat": {
+              "comparisons": 0,
+              "bearing_flips_over_90deg": 0,
+              "flips_per_100_comparisons": null
+            }
+          },
+          "4294967301": {
+            "all": {
+              "comparisons": 39,
+              "bearing_flips_over_90deg": 6,
+              "flips_per_100_comparisons": 15.385
+            },
+            "combat": {
+              "comparisons": 25,
+              "bearing_flips_over_90deg": 5,
+              "flips_per_100_comparisons": 20.0
+            },
+            "post_combat": {
+              "comparisons": 0,
+              "bearing_flips_over_90deg": 0,
+              "flips_per_100_comparisons": null
+            }
+          }
+        },
+        "issued_actions": 218,
+        "destination_changes": 211,
+        "plan_switches": 0,
+        "physical_motion_reversals": 0
+      },
+      "candidate": {
+        "movement_report_all": {
+          "comparisons": 276,
+          "flips": 41,
+          "flips_per_100": 14.855
+        },
+        "phases": {
+          "all": {
+            "comparisons": 270,
+            "bearing_flips_over_90deg": 39,
+            "active_unit_ticks": 0,
+            "flips_per_100_comparisons": 14.444,
+            "flips_per_1000_active_unit_ticks": null
+          },
+          "pre_combat": {
+            "comparisons": 100,
+            "bearing_flips_over_90deg": 0,
+            "active_unit_ticks": 0,
+            "flips_per_100_comparisons": 0.0,
+            "flips_per_1000_active_unit_ticks": null
+          },
+          "combat": {
+            "comparisons": 159,
+            "bearing_flips_over_90deg": 34,
+            "active_unit_ticks": 4856,
+            "flips_per_100_comparisons": 21.384,
+            "flips_per_1000_active_unit_ticks": 7.002
+          },
+          "post_combat": {
+            "comparisons": 0,
+            "bearing_flips_over_90deg": 0,
+            "active_unit_ticks": 3580,
+            "flips_per_100_comparisons": null,
+            "flips_per_1000_active_unit_ticks": 0.0
+          },
+          "boundary_crossing": {
+            "comparisons": 11,
+            "bearing_flips_over_90deg": 5,
+            "active_unit_ticks": 0,
+            "flips_per_100_comparisons": 45.455,
+            "flips_per_1000_active_unit_ticks": null
+          }
+        },
+        "per_unit": {
+          "4294967296": {
+            "all": {
+              "comparisons": 49,
+              "bearing_flips_over_90deg": 10,
+              "flips_per_100_comparisons": 20.408
+            },
+            "combat": {
+              "comparisons": 31,
+              "bearing_flips_over_90deg": 9,
+              "flips_per_100_comparisons": 29.032
+            },
+            "post_combat": {
+              "comparisons": 0,
+              "bearing_flips_over_90deg": 0,
+              "flips_per_100_comparisons": null
+            }
+          },
+          "4294967297": {
+            "all": {
+              "comparisons": 49,
+              "bearing_flips_over_90deg": 12,
+              "flips_per_100_comparisons": 24.49
+            },
+            "combat": {
+              "comparisons": 32,
+              "bearing_flips_over_90deg": 11,
+              "flips_per_100_comparisons": 34.375
+            },
+            "post_combat": {
+              "comparisons": 0,
+              "bearing_flips_over_90deg": 0,
+              "flips_per_100_comparisons": null
+            }
+          },
+          "4294967298": {
+            "all": {
+              "comparisons": 42,
+              "bearing_flips_over_90deg": 2,
+              "flips_per_100_comparisons": 4.762
+            },
+            "combat": {
+              "comparisons": 22,
+              "bearing_flips_over_90deg": 1,
+              "flips_per_100_comparisons": 4.545
+            },
+            "post_combat": {
+              "comparisons": 0,
+              "bearing_flips_over_90deg": 0,
+              "flips_per_100_comparisons": null
+            }
+          },
+          "4294967299": {
+            "all": {
+              "comparisons": 45,
+              "bearing_flips_over_90deg": 2,
+              "flips_per_100_comparisons": 4.444
+            },
+            "combat": {
+              "comparisons": 25,
+              "bearing_flips_over_90deg": 1,
+              "flips_per_100_comparisons": 4.0
+            },
+            "post_combat": {
+              "comparisons": 0,
+              "bearing_flips_over_90deg": 0,
+              "flips_per_100_comparisons": null
+            }
+          },
+          "4294967300": {
+            "all": {
+              "comparisons": 43,
+              "bearing_flips_over_90deg": 7,
+              "flips_per_100_comparisons": 16.279
+            },
+            "combat": {
+              "comparisons": 25,
+              "bearing_flips_over_90deg": 7,
+              "flips_per_100_comparisons": 28.0
+            },
+            "post_combat": {
+              "comparisons": 0,
+              "bearing_flips_over_90deg": 0,
+              "flips_per_100_comparisons": null
+            }
+          },
+          "4294967301": {
+            "all": {
+              "comparisons": 42,
+              "bearing_flips_over_90deg": 6,
+              "flips_per_100_comparisons": 14.286
+            },
+            "combat": {
+              "comparisons": 24,
+              "bearing_flips_over_90deg": 5,
+              "flips_per_100_comparisons": 20.833
+            },
+            "post_combat": {
+              "comparisons": 0,
+              "bearing_flips_over_90deg": 0,
+              "flips_per_100_comparisons": null
+            }
+          }
+        },
+        "issued_actions": 283,
+        "destination_changes": 276,
+        "plan_switches": 8,
+        "physical_motion_reversals": 0
+      },
+      "loss_change": -2,
+      "candidate_survivor_change": 2
+    }
+  },
+  "pooled_stability": {
+    "initial": {
+      "mainforce_all_pairs": 376,
+      "mainforce_all_flips": 48,
+      "mainforce_all_flips_per_100_pairs": 12.766,
+      "combat_pairs": 199,
+      "combat_flips": 40,
+      "combat_flips_per_100_pairs": 20.101,
+      "combat_active_mainforce_unit_ticks": 10613,
+      "combat_active_mainforce_unit_ticks_per_1000": 3.769,
+      "combat_active_mainforce_unit_ticks_per_tick": 5.122
+    },
+    "candidate": {
+      "mainforce_all_pairs": 562,
+      "mainforce_all_flips": 85,
+      "mainforce_all_flips_per_100_pairs": 15.125,
+      "combat_pairs": 339,
+      "combat_flips": 75,
+      "combat_flips_per_100_pairs": 22.124,
+      "combat_active_mainforce_unit_ticks": 10166,
+      "combat_active_mainforce_unit_ticks_per_1000": 7.378,
+      "combat_active_mainforce_unit_ticks_per_tick": 5.994
+    }
+  },
+  "inputs_sha256": {
+    "runs/coordinated-training-early-eval/selection.json": "d8617c9dded782b42e3c096137ea3e2ffa9f22bb482b8c254e0b5cc95675eabf",
+    "runs/coordinated-training-early-eval/report.json": "4724e4601b766f3822162c4fe9ada63d44fc029f447fbc000fa8bfe16c4463d7",
+    "runs/coordinated-training-early-eval/stability-analysis.json": "2fbde386fa4e8c17a228b5fb6678a33d112fc909c5bbb64ba5f55073e5e48e73",
+    "runs/coordinated-training-early-eval/candidate.json": "81acd52e6602a6b12f20a09a37e0c56edbf148e4708a6caf31389a6bf2163e02"
+  },
+  "limits": [
+    "Only two development seeds; not held-out evaluation or promotion evidence.",
+    "Shot counters identify launches, not attributed impact damage.",
+    "Higher 60-tick shooter peak does not establish simultaneous opening engagement.",
+    "Direction changes describe issued command intent, not actual motion reversals.",
+    "No ablation attributes survival or command frequency to plan switching."
+  ],
+  "report": "agent-board/ACH-810-early-training-report.md"
+}
