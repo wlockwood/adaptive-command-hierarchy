@@ -5,7 +5,7 @@
 
 ## Implementation sequence
 
-Current next step: freeze a fresh bounded training experiment under the qualified [blocked-target velocity correction](design-docs/ACH-Blocked-Velocity-Results.md) and opt-in witnessed evidence, while Claude diagnoses [retained raid failures](agent-board/ACH-820-retained-raids.md). ACH-817 actor reporting and ACH-818/819 native mechanics are qualified; the paired matrix retains mission/casualty counts, with two witnessed raids finishing 36 ticks sooner. No model promotion or old-campaign resume. Generic fire-lane/facing-nudge prototypes remain out; Coordinated stays default.
+Current next step: diagnose [retained raid failures](agent-board/ACH-820-retained-raids.md) and establish a credible control before further policy changes. The [bounded post-correction PPO run](agent-board/ACH-821-report.md) completed 256 iterations / 4,662 episodes without improving the initial best640 model; selected weights remain unchanged. ACH-817 actor reporting and ACH-818/819 native mechanics are qualified, with two witnessed raids finishing 36 ticks sooner. No model promotion or old-campaign resume. Generic fire-lane/facing-nudge prototypes remain out; Coordinated stays default.
 
 Plan position: [functional platoon campaign](design-docs/ACH-Functional-Platoons-Plan.md), following the user's direction to continue through useful platoons. The v4 learned policy passed the original 24-case functional assessment, but its separately authored transfer suite exposed an 8/8 withdrawal failure. Keep the model unpromoted; transfer robustness and ambush withdrawal remain open.
 

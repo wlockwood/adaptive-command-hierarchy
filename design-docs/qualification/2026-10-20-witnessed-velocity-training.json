@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "task": "ACH-821",
+  "status": "complete",
+  "source_commit": "018d3b4c4388c27c954e0913dcb14d85cd9afe32",
+  "launch": {
+    "source_commit": "018d3b4c4388c27c954e0913dcb14d85cd9afe32",
+    "native_base": "12c6356013df8399c8c18c62e982b2d2e6486f43",
+    "purpose": "Bounded PPO warm start after qualified witnessed evidence and blocked-target prediction correction; unpromoted.",
+    "initial_policy": "selected best640 development checkpoint; fresh optimizer and random stream, not old-campaign resume",
+    "iterations": 256,
+    "seed": 29,
+    "workers": 4,
+    "hidden": 8,
+    "combat_execution": "coordinated for both bots",
+    "destruction_evidence": "witnessed for both bots",
+    "train_seeds": [
+      7,
+      19
+    ],
+    "development_seeds": [
+      31,
+      43
+    ],
+    "assessment_or_transfer_used": false,
+    "unchanged_requested_goals": true,
+    "unchanged_arrival_radius": true,
+    "paired_controls": "runs/ach-819/candidate-final.json",
+    "patches": {
+      "minibar-blocked-velocity.patch": "d7afdee94c4b8acbe7b17af55a8ca700b4e3b981c788f3025ff33c2c7e9dd2e6",
+      "minibar-route-start.patch": "26f2426d185dcb53d22048ffda59f4b7b92cf2bbbccdd189470592715aacc1ca",
+      "minibar-splash-surface.patch": "a9e72f1a1909bc027e0ac25ec9a55f8056b830efb7b54b5b317587f4f8c01ca5",
+      "minibar-witnessed-destruction.patch": "eeeb52bcb8e58833fd45c8462d6a60ef9ac79c836dbc3dbb3f5849d28c2dda4d"
+    },
+    "files_sha256": {
+      "frozen/ach-runner.exe": "8402c5e3cfc354b4dfc31b52f3594c89a6357302ce143ec441416583e8fcac7e",
+      "frozen/ach-train.exe": "4cba5596903bca2e4165f200846f8e2b008d1821e74eb96d4fdaf41cdd4ec34c",
+      "frozen/initial-policy.json": "c1f4d116a0cea56739afc9d24627b4fb72ef38cc1c82ae68b3be3c8001bff859",
+      "frozen/ppo.json": "031c05ccbfc140909a4265ef6d0ba8329f6862118bf6691e88869114a2367d82",
+      "frozen/development/defend-eastern-factory.json": "8b7ac928f4950654c1d7678c702dcd51ce91f48afadddda5c2d070b26bb24ab0",
+      "frozen/development/raid-ringed-nest.json": "3b976017821ee56ef1a17d26e964bf760d08dad98ccc0685fbfd6d23871cc5cf",
+      "frozen/development/withdraw-southwest-column.json": "859448a325ecd2ac121553d68496dc43d18d12eb92274264f857e4a03e93ef64",
+      "frozen/inputs/catalog.json": "f6625b89b2366459ca68113a3d4a8be27c9ea5716d60aa04cb21ffd013ace0b6",
+      "frozen/inputs/manifest.json": "5c1754de7593bfb48190bcbd4a0f67141e09c2810e0500af351452c1b6dc5ce8",
+      "frozen/inputs/map.json": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+      "frozen/inputs/unit-db-records.json": "a5aabdec80796df5b114aa77da7bac0eb93912a936ec87abbd2c6ba1c13090ae",
+      "frozen/training/defend-central-factory.json": "3c103eb13510bce10f4d38a2da514a7902b7116d1c8728227a6e8c78dfb0dd05",
+      "frozen/training/defend-split-approaches.json": "e2bff5cc6973abe676f784ad472bdb8e179e4e1d01651ca09408276e4a13867e",
+      "frozen/training/raid-crossfire.json": "9d6f28d8a89cd3ad2706716825c8e2907a86c36fcba334f2cca8e5533d4e9746",
+      "frozen/training/raid-open-road.json": "540bddd4a541115b903e3a6509502569acd9ba6ea6d27ad99294296be9b67722",
+      "frozen/training/withdraw-north-flank.json": "5895ad139a5b1c381b3f3ed8e8be5140d1a4f9740a7dffb862baa8977d14cb61",
+      "frozen/training/withdraw-west-rally.json": "4902942fbe2749e064278f834e37bb4aa6607046e9fc9a856aa8b65658ed47b4"
+    },
+    "created_at_utc": "2026-10-21T02:34:37.451008+00:00"
+  },
+  "build_identity": {
+    "ach": "05bf82eed12ef7be",
+    "algorithm": "fnv1a64-path-and-content-v1",
+    "minibar": "7b16e882a3ca73ae",
+    "stage": "cargo-build"
+  },
+  "input_fingerprint": "9bd0f9e1e4e775fcfc070472bb743dc538f18bf4059922683176b5b87796a12b",
+  "completed_iterations": 256,
+  "completed_episodes": 4662,
+  "native_ticks": 7639120,
+  "best_iteration": 0,
+  "initial_and_best_development_score": 686.2485714285716,
+  "final_development_score": 345.8419047619048,
+  "final_development_success_rate": 0.3333333333333333,
+  "best_model_sha256": "c1f4d116a0cea56739afc9d24627b4fb72ef38cc1c82ae68b3be3c8001bff859",
+  "initial_model_sha256": "c1f4d116a0cea56739afc9d24627b4fb72ef38cc1c82ae68b3be3c8001bff859",
+  "selected_weights_unchanged": true,
+  "promotion_status": "unpromoted",
+  "model_default_changed": false,
+  "assessment_or_transfer_used": false,
+  "frozen_inputs_unchanged": true,
+  "stderr_empty": true,
+  "health": "Completed all declared iterations; optimizer updates did not beat the initial checkpoint.",
+  "selected_model_evaluation": "Reused existing identical-model current-source ACH-819 controls; no duplicate evaluation.",
+  "artifacts_sha256": {
+    "report.json": "bc1d88aebdc04a5ce866440509b8cbbaeca7e7c2ebc690a713183f7e1ca58e12",
+    "checkpoint.json": "739cbab64df4c46349db78c17e918aed2d2390137ed6148f0034ff8e99a992fc",
+    "training.jsonl": "851967abbe5396e6e47cf7824f24e285f9d24a2eeb6e8c7f3003ec7d55eeaec8",
+    "best-policy.json": "c1f4d116a0cea56739afc9d24627b4fb72ef38cc1c82ae68b3be3c8001bff859"
+  },
+  "report": "agent-board/ACH-821-report.md",
+  "next_task": "ACH-820 retained-goal raid feasibility and execution diagnosis"
+}
