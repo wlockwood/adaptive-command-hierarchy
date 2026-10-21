@@ -1,0 +1,1997 @@
+{
+  "task": "ACH-1000 annulus native matrix",
+  "utc": "2026-10-21T23:03:11.327832+00:00",
+  "status": "FAIL; blocks default integration",
+  "passed": false,
+  "blocks_default_integration": true,
+  "actual_new_compact_cells": 20,
+  "old_logical_reference_cells_reused_not_new": 20,
+  "actual_owned_cell_exit_codes": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "actual_owned_outer_exit_code": 2,
+  "all20_native_transport_config_resource_build_identity_checks_passed": true,
+  "all20_goal_actor_reject_disagreement_clock_gates_passed": true,
+  "failing_cell_count": 8,
+  "models": [
+    {
+      "actor": "initializer-control",
+      "model_sha256": "a4069e0c50c418245fef5e3202a4ce3bae2c83afeca4e097112c38ba1fb67b68",
+      "old_six_Raid_tick_sum": 7077,
+      "new_six_Raid_tick_sum": 6432,
+      "Raid_tick_difference": -645,
+      "aggregate_timing_nonregression": true,
+      "old_ten_case_losses": 8,
+      "new_ten_case_losses": 11,
+      "failing_cases": [
+        "raid-open-road-favorable-two-defenders-7",
+        "raid-open-road-favorable-two-defenders-19",
+        "raid-crossfire-moderate-three-defenders-7"
+      ],
+      "passed": false
+    },
+    {
+      "actor": "safe-incumbent",
+      "model_sha256": "9ac634f50863079c268c8f2794f207036b6a61e23f1163e320b8d556b6341b17",
+      "old_six_Raid_tick_sum": 6819,
+      "new_six_Raid_tick_sum": 6902,
+      "Raid_tick_difference": 83,
+      "aggregate_timing_nonregression": false,
+      "old_ten_case_losses": 6,
+      "new_ten_case_losses": 18,
+      "failing_cases": [
+        "raid-ringed-nest-31",
+        "raid-ringed-nest-43",
+        "raid-open-road-favorable-two-defenders-7",
+        "raid-open-road-favorable-two-defenders-19",
+        "raid-crossfire-moderate-three-defenders-7"
+      ],
+      "passed": false
+    }
+  ],
+  "outcomes": [
+    {
+      "actor": "initializer-control",
+      "case": "defend-eastern-factory-31",
+      "mission": "defend",
+      "seed": 31,
+      "actual_exit_code": 0,
+      "invocation": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\initializer-control\\defend-eastern-factory-31-invocation.json",
+      "invocation_sha256": "7e1c6649daccad42c99caf57a98b28a541bd79a275fae7aa8719d93dc9d130ea",
+      "old_same_policy_loss": 0,
+      "initializer_loss_cap": 0,
+      "C1_loss_cap": 0,
+      "strict_loss_cap": 0,
+      "old_first_success_tick": 1800,
+      "passed": true,
+      "metrics": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\initializer-control\\defend-eastern-factory-31\\metrics.json",
+      "metrics_sha256": "cfc1a1e2367758bc7d3260092c76f94b18e0e6cd925a6457f9e8db4369588e6d",
+      "new_loss": 0,
+      "loss_difference": 0,
+      "first_success_tick": 1800,
+      "tick_difference": 0,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 81,
+        "name": "defend-eastern-factory",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 0,
+            "mission": "defend",
+            "protected_target": 4294967306,
+            "protected_target_health_deficit": 0.0,
+            "protected_target_health_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 6
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 1,
+            "mission": "raid",
+            "raid_target_damage_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 4
+          }
+        ],
+        "proposed": 1205,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 31,
+        "suppressed": 1124,
+        "terminated": true,
+        "ticks": 1800,
+        "tiers": {
+          "operations": 2,
+          "platoon": 2407,
+          "quartermaster": 2,
+          "squad": 240,
+          "strategy": 24,
+          "unit": 480
+        },
+        "truncated": false
+      },
+      "build": {
+        "ach": {
+          "content_fingerprint": "7224c0a1cbbfd0df",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 147
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "model_transport_verified": true,
+      "configuration_and_resources_match": true,
+      "gates": {
+        "requested_goal": true,
+        "actor_completed": true,
+        "zero_rejects": true,
+        "zero_disagreements": true,
+        "strict_same_policy_initializer_C1_loss_cap": true,
+        "eligible_clock_window": true,
+        "duration_completed": true
+      }
+    },
+    {
+      "actor": "initializer-control",
+      "case": "defend-eastern-factory-43",
+      "mission": "defend",
+      "seed": 43,
+      "actual_exit_code": 0,
+      "invocation": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\initializer-control\\defend-eastern-factory-43-invocation.json",
+      "invocation_sha256": "c1da859449abf729b0e367a311ca6f112f8a8d05eb8858c576e6f73beb348cb8",
+      "old_same_policy_loss": 0,
+      "initializer_loss_cap": 0,
+      "C1_loss_cap": 0,
+      "strict_loss_cap": 0,
+      "old_first_success_tick": 1800,
+      "passed": true,
+      "metrics": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\initializer-control\\defend-eastern-factory-43\\metrics.json",
+      "metrics_sha256": "17540e9e7fd8ee66b83818e7a570dee735743d2857791fc745a6b004dc33268a",
+      "new_loss": 0,
+      "loss_difference": 0,
+      "first_success_tick": 1800,
+      "tick_difference": 0,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 81,
+        "name": "defend-eastern-factory",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 0,
+            "mission": "defend",
+            "protected_target": 4294967306,
+            "protected_target_health_deficit": 0.0,
+            "protected_target_health_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 6
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 1,
+            "mission": "raid",
+            "raid_target_damage_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 4
+          }
+        ],
+        "proposed": 1205,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 43,
+        "suppressed": 1124,
+        "terminated": true,
+        "ticks": 1800,
+        "tiers": {
+          "operations": 2,
+          "platoon": 2407,
+          "quartermaster": 2,
+          "squad": 240,
+          "strategy": 24,
+          "unit": 480
+        },
+        "truncated": false
+      },
+      "build": {
+        "ach": {
+          "content_fingerprint": "7224c0a1cbbfd0df",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 147
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "model_transport_verified": true,
+      "configuration_and_resources_match": true,
+      "gates": {
+        "requested_goal": true,
+        "actor_completed": true,
+        "zero_rejects": true,
+        "zero_disagreements": true,
+        "strict_same_policy_initializer_C1_loss_cap": true,
+        "eligible_clock_window": true,
+        "duration_completed": true
+      }
+    },
+    {
+      "actor": "initializer-control",
+      "case": "raid-ringed-nest-31",
+      "mission": "raid",
+      "seed": 31,
+      "actual_exit_code": 0,
+      "invocation": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\initializer-control\\raid-ringed-nest-31-invocation.json",
+      "invocation_sha256": "3794fd75b19fb678c3d6d12b882f343d9db90bae629ed10dde24ca4f12ca64b8",
+      "old_same_policy_loss": 2,
+      "initializer_loss_cap": 2,
+      "C1_loss_cap": 3,
+      "strict_loss_cap": 2,
+      "old_first_success_tick": 1229,
+      "passed": true,
+      "metrics": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\initializer-control\\raid-ringed-nest-31\\metrics.json",
+      "metrics_sha256": "e1f1283f24e8bf00a1e9077ec14aea992e633caad1a11ff882d27b8e702c4829",
+      "new_loss": 2,
+      "loss_difference": 0,
+      "first_success_tick": 1102,
+      "tick_difference": -127,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 253,
+        "name": "raid-ringed-nest",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 2,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 5
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 1,
+            "mission": "defend",
+            "protected_target": 4294967306,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 3
+          }
+        ],
+        "proposed": 740,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 31,
+        "suppressed": 487,
+        "terminated": true,
+        "ticks": 1105,
+        "tiers": {
+          "operations": 2,
+          "platoon": 1488,
+          "quartermaster": 2,
+          "squad": 148,
+          "strategy": 16,
+          "unit": 298
+        },
+        "truncated": false
+      },
+      "build": {
+        "ach": {
+          "content_fingerprint": "7224c0a1cbbfd0df",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 147
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "model_transport_verified": true,
+      "configuration_and_resources_match": true,
+      "gates": {
+        "requested_goal": true,
+        "actor_completed": true,
+        "zero_rejects": true,
+        "zero_disagreements": true,
+        "strict_same_policy_initializer_C1_loss_cap": true,
+        "eligible_clock_window": true
+      }
+    },
+    {
+      "actor": "initializer-control",
+      "case": "raid-ringed-nest-43",
+      "mission": "raid",
+      "seed": 43,
+      "actual_exit_code": 0,
+      "invocation": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\initializer-control\\raid-ringed-nest-43-invocation.json",
+      "invocation_sha256": "0e2c3b4e3c8b2d37e3d2b3337264f8955471b3c1014f5bdf65749fc24046c89b",
+      "old_same_policy_loss": 2,
+      "initializer_loss_cap": 2,
+      "C1_loss_cap": 3,
+      "strict_loss_cap": 2,
+      "old_first_success_tick": 1221,
+      "passed": true,
+      "metrics": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\initializer-control\\raid-ringed-nest-43\\metrics.json",
+      "metrics_sha256": "5df935ca03cd5fdff24a98acfa1b080895c3686da0cb128ca7e3720bca04d256",
+      "new_loss": 2,
+      "loss_difference": 0,
+      "first_success_tick": 1102,
+      "tick_difference": -119,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 253,
+        "name": "raid-ringed-nest",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 2,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 5
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 1,
+            "mission": "defend",
+            "protected_target": 4294967306,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 3
+          }
+        ],
+        "proposed": 740,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 43,
+        "suppressed": 487,
+        "terminated": true,
+        "ticks": 1105,
+        "tiers": {
+          "operations": 2,
+          "platoon": 1487,
+          "quartermaster": 2,
+          "squad": 148,
+          "strategy": 16,
+          "unit": 298
+        },
+        "truncated": false
+      },
+      "build": {
+        "ach": {
+          "content_fingerprint": "7224c0a1cbbfd0df",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 147
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "model_transport_verified": true,
+      "configuration_and_resources_match": true,
+      "gates": {
+        "requested_goal": true,
+        "actor_completed": true,
+        "zero_rejects": true,
+        "zero_disagreements": true,
+        "strict_same_policy_initializer_C1_loss_cap": true,
+        "eligible_clock_window": true
+      }
+    },
+    {
+      "actor": "initializer-control",
+      "case": "withdraw-southwest-column-formation128-31",
+      "mission": "withdraw",
+      "seed": 31,
+      "actual_exit_code": 0,
+      "invocation": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\initializer-control\\withdraw-southwest-column-formation128-31-invocation.json",
+      "invocation_sha256": "4f69c8e951c30a6a486a2fbc09b227f3040b55958df79b950e655027e27c23a6",
+      "old_same_policy_loss": 0,
+      "initializer_loss_cap": 0,
+      "C1_loss_cap": 0,
+      "strict_loss_cap": 0,
+      "old_first_success_tick": 827,
+      "passed": true,
+      "metrics": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\initializer-control\\withdraw-southwest-column-formation128-31\\metrics.json",
+      "metrics_sha256": "e8432bd70d847db5dd587074518c84e1a16341de50acf924f94efec951d446af",
+      "new_loss": 0,
+      "loss_difference": 0,
+      "first_success_tick": 827,
+      "tick_difference": 0,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 180,
+        "name": "withdraw-southwest-column-formation128",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 0,
+            "mission": "withdraw",
+            "side": 0,
+            "success": true,
+            "surviving_units": 6
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 3,
+            "mission": "raid",
+            "side": 1,
+            "success": false,
+            "surviving_units": 3
+          }
+        ],
+        "proposed": 867,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 31,
+        "suppressed": 687,
+        "terminated": true,
+        "ticks": 1350,
+        "tiers": {
+          "operations": 2,
+          "platoon": 369,
+          "quartermaster": 2,
+          "squad": 180,
+          "strategy": 18,
+          "unit": 360
+        },
+        "truncated": false
+      },
+      "build": {
+        "ach": {
+          "content_fingerprint": "7224c0a1cbbfd0df",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 147
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "model_transport_verified": true,
+      "configuration_and_resources_match": true,
+      "gates": {
+        "requested_goal": true,
+        "actor_completed": true,
+        "zero_rejects": true,
+        "zero_disagreements": true,
+        "strict_same_policy_initializer_C1_loss_cap": true,
+        "eligible_clock_window": true
+      }
+    },
+    {
+      "actor": "initializer-control",
+      "case": "withdraw-southwest-column-formation128-43",
+      "mission": "withdraw",
+      "seed": 43,
+      "actual_exit_code": 0,
+      "invocation": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\initializer-control\\withdraw-southwest-column-formation128-43-invocation.json",
+      "invocation_sha256": "b39dbcf8761847902ce40316354b420b227355b60342b5953e3b96a955d7ec86",
+      "old_same_policy_loss": 0,
+      "initializer_loss_cap": 0,
+      "C1_loss_cap": 0,
+      "strict_loss_cap": 0,
+      "old_first_success_tick": 827,
+      "passed": true,
+      "metrics": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\initializer-control\\withdraw-southwest-column-formation128-43\\metrics.json",
+      "metrics_sha256": "70e9e92ea0219e889f3f8b32fec4bb347f90624378e12c95cf8dd6a267266a5e",
+      "new_loss": 0,
+      "loss_difference": 0,
+      "first_success_tick": 827,
+      "tick_difference": 0,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 176,
+        "name": "withdraw-southwest-column-formation128",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 0,
+            "mission": "withdraw",
+            "side": 0,
+            "success": true,
+            "surviving_units": 6
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 3,
+            "mission": "raid",
+            "side": 1,
+            "success": false,
+            "surviving_units": 3
+          }
+        ],
+        "proposed": 866,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 43,
+        "suppressed": 690,
+        "terminated": true,
+        "ticks": 1350,
+        "tiers": {
+          "operations": 2,
+          "platoon": 369,
+          "quartermaster": 2,
+          "squad": 180,
+          "strategy": 18,
+          "unit": 360
+        },
+        "truncated": false
+      },
+      "build": {
+        "ach": {
+          "content_fingerprint": "7224c0a1cbbfd0df",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 147
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "model_transport_verified": true,
+      "configuration_and_resources_match": true,
+      "gates": {
+        "requested_goal": true,
+        "actor_completed": true,
+        "zero_rejects": true,
+        "zero_disagreements": true,
+        "strict_same_policy_initializer_C1_loss_cap": true,
+        "eligible_clock_window": true
+      }
+    },
+    {
+      "actor": "initializer-control",
+      "case": "raid-open-road-favorable-two-defenders-7",
+      "mission": "raid",
+      "seed": 7,
+      "actual_exit_code": 0,
+      "invocation": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\initializer-control\\raid-open-road-favorable-two-defenders-7-invocation.json",
+      "invocation_sha256": "3274266b834f998da8fa74ae4772158944ec724c4a49690be6b1a35a46c98d9d",
+      "old_same_policy_loss": 1,
+      "initializer_loss_cap": 1,
+      "C1_loss_cap": 1,
+      "strict_loss_cap": 1,
+      "old_first_success_tick": 1014,
+      "passed": false,
+      "metrics": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\initializer-control\\raid-open-road-favorable-two-defenders-7\\metrics.json",
+      "metrics_sha256": "dcc6a98e304447049acca0c42733379ae80e678015f7a16ec111eb6391fb6d87",
+      "new_loss": 2,
+      "loss_difference": 1,
+      "first_success_tick": 878,
+      "tick_difference": -136,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 164,
+        "name": "raid-open-road-favorable-two-defenders",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 2,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 3
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 1,
+            "mission": "defend",
+            "protected_target": 4294967302,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 1
+          }
+        ],
+        "proposed": 349,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 7,
+        "suppressed": 185,
+        "terminated": true,
+        "ticks": 883,
+        "tiers": {
+          "operations": 2,
+          "platoon": 1188,
+          "quartermaster": 2,
+          "squad": 118,
+          "strategy": 12,
+          "unit": 239
+        },
+        "truncated": false
+      },
+      "build": {
+        "ach": {
+          "content_fingerprint": "7224c0a1cbbfd0df",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 147
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "model_transport_verified": true,
+      "configuration_and_resources_match": true,
+      "gates": {
+        "requested_goal": true,
+        "actor_completed": true,
+        "zero_rejects": true,
+        "zero_disagreements": true,
+        "strict_same_policy_initializer_C1_loss_cap": false,
+        "eligible_clock_window": true
+      }
+    },
+    {
+      "actor": "initializer-control",
+      "case": "raid-open-road-favorable-two-defenders-19",
+      "mission": "raid",
+      "seed": 19,
+      "actual_exit_code": 0,
+      "invocation": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\initializer-control\\raid-open-road-favorable-two-defenders-19-invocation.json",
+      "invocation_sha256": "8f61973c0cddabb79ba67e40273f6359521fd55a74910754959e27df402a0868",
+      "old_same_policy_loss": 1,
+      "initializer_loss_cap": 1,
+      "C1_loss_cap": 1,
+      "strict_loss_cap": 1,
+      "old_first_success_tick": 1014,
+      "passed": false,
+      "metrics": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\initializer-control\\raid-open-road-favorable-two-defenders-19\\metrics.json",
+      "metrics_sha256": "7282f10a67e2c1366507dbd2b3d41cf5824500e6577cddd7a8373b96119c64cc",
+      "new_loss": 2,
+      "loss_difference": 1,
+      "first_success_tick": 875,
+      "tick_difference": -139,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 171,
+        "name": "raid-open-road-favorable-two-defenders",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 2,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 3
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 1,
+            "mission": "defend",
+            "protected_target": 4294967302,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 1
+          }
+        ],
+        "proposed": 350,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 19,
+        "suppressed": 179,
+        "terminated": true,
+        "ticks": 877,
+        "tiers": {
+          "operations": 2,
+          "platoon": 1186,
+          "quartermaster": 2,
+          "squad": 118,
+          "strategy": 12,
+          "unit": 239
+        },
+        "truncated": false
+      },
+      "build": {
+        "ach": {
+          "content_fingerprint": "7224c0a1cbbfd0df",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 147
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "model_transport_verified": true,
+      "configuration_and_resources_match": true,
+      "gates": {
+        "requested_goal": true,
+        "actor_completed": true,
+        "zero_rejects": true,
+        "zero_disagreements": true,
+        "strict_same_policy_initializer_C1_loss_cap": false,
+        "eligible_clock_window": true
+      }
+    },
+    {
+      "actor": "initializer-control",
+      "case": "raid-crossfire-moderate-three-defenders-7",
+      "mission": "raid",
+      "seed": 7,
+      "actual_exit_code": 0,
+      "invocation": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\initializer-control\\raid-crossfire-moderate-three-defenders-7-invocation.json",
+      "invocation_sha256": "d1970abe38ef28751b3303d378f44f3f4d49ba658b2dd7967803c48d1a10e9a2",
+      "old_same_policy_loss": 1,
+      "initializer_loss_cap": 1,
+      "C1_loss_cap": 1,
+      "strict_loss_cap": 1,
+      "old_first_success_tick": 1276,
+      "passed": false,
+      "metrics": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\initializer-control\\raid-crossfire-moderate-three-defenders-7\\metrics.json",
+      "metrics_sha256": "a63aaf92e951b3d523219ce679b7dc0be10117b66e96b18dc1f35a06c134cf31",
+      "new_loss": 2,
+      "loss_difference": 1,
+      "first_success_tick": 1190,
+      "tick_difference": -86,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 323,
+        "name": "raid-crossfire-moderate-three-defenders",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 2,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 5
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 3,
+            "mission": "defend",
+            "protected_target": 4294967305,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 0
+          }
+        ],
+        "proposed": 677,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 7,
+        "suppressed": 354,
+        "terminated": true,
+        "ticks": 1195,
+        "tiers": {
+          "operations": 2,
+          "platoon": 1616,
+          "quartermaster": 2,
+          "squad": 160,
+          "strategy": 16,
+          "unit": 327
+        },
+        "truncated": false
+      },
+      "build": {
+        "ach": {
+          "content_fingerprint": "7224c0a1cbbfd0df",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 147
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "model_transport_verified": true,
+      "configuration_and_resources_match": true,
+      "gates": {
+        "requested_goal": true,
+        "actor_completed": true,
+        "zero_rejects": true,
+        "zero_disagreements": true,
+        "strict_same_policy_initializer_C1_loss_cap": false,
+        "eligible_clock_window": true
+      }
+    },
+    {
+      "actor": "initializer-control",
+      "case": "raid-crossfire-moderate-three-defenders-19",
+      "mission": "raid",
+      "seed": 19,
+      "actual_exit_code": 0,
+      "invocation": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\initializer-control\\raid-crossfire-moderate-three-defenders-19-invocation.json",
+      "invocation_sha256": "e85270ca7a804e8d15ba93f42b1005ef0423952b85a04ba76ca348bde350f5ef",
+      "old_same_policy_loss": 1,
+      "initializer_loss_cap": 1,
+      "C1_loss_cap": 1,
+      "strict_loss_cap": 1,
+      "old_first_success_tick": 1323,
+      "passed": true,
+      "metrics": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\initializer-control\\raid-crossfire-moderate-three-defenders-19\\metrics.json",
+      "metrics_sha256": "116a901cb04d32de562732020279765a661c28bde42e83ca6c3067359a920994",
+      "new_loss": 1,
+      "loss_difference": 0,
+      "first_success_tick": 1285,
+      "tick_difference": -38,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 236,
+        "name": "raid-crossfire-moderate-three-defenders",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 1,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 6
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 2,
+            "mission": "defend",
+            "protected_target": 4294967305,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 1
+          }
+        ],
+        "proposed": 769,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 19,
+        "suppressed": 533,
+        "terminated": true,
+        "ticks": 1291,
+        "tiers": {
+          "operations": 2,
+          "platoon": 1734,
+          "quartermaster": 2,
+          "squad": 174,
+          "strategy": 18,
+          "unit": 348
+        },
+        "truncated": false
+      },
+      "build": {
+        "ach": {
+          "content_fingerprint": "7224c0a1cbbfd0df",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 147
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "model_transport_verified": true,
+      "configuration_and_resources_match": true,
+      "gates": {
+        "requested_goal": true,
+        "actor_completed": true,
+        "zero_rejects": true,
+        "zero_disagreements": true,
+        "strict_same_policy_initializer_C1_loss_cap": true,
+        "eligible_clock_window": true
+      }
+    },
+    {
+      "actor": "safe-incumbent",
+      "case": "defend-eastern-factory-31",
+      "mission": "defend",
+      "seed": 31,
+      "actual_exit_code": 0,
+      "invocation": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\safe-incumbent\\defend-eastern-factory-31-invocation.json",
+      "invocation_sha256": "35e960566a2fd6d7f53f5f643ba3a14f31070fd94a08c79dfe260d1fb9968cff",
+      "old_same_policy_loss": 0,
+      "initializer_loss_cap": 0,
+      "C1_loss_cap": 0,
+      "strict_loss_cap": 0,
+      "old_first_success_tick": 1800,
+      "passed": true,
+      "metrics": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\safe-incumbent\\defend-eastern-factory-31\\metrics.json",
+      "metrics_sha256": "e64f25bc37f57fb97db13c5adb1841cfadb10d0a9295e74f08551ab6d2328d37",
+      "new_loss": 0,
+      "loss_difference": 0,
+      "first_success_tick": 1800,
+      "tick_difference": 0,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 81,
+        "name": "defend-eastern-factory",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 0,
+            "mission": "defend",
+            "protected_target": 4294967306,
+            "protected_target_health_deficit": 0.0,
+            "protected_target_health_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 6
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 1,
+            "mission": "raid",
+            "raid_target_damage_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 4
+          }
+        ],
+        "proposed": 1205,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 31,
+        "suppressed": 1124,
+        "terminated": true,
+        "ticks": 1800,
+        "tiers": {
+          "operations": 2,
+          "platoon": 2407,
+          "quartermaster": 2,
+          "squad": 240,
+          "strategy": 24,
+          "unit": 480
+        },
+        "truncated": false
+      },
+      "build": {
+        "ach": {
+          "content_fingerprint": "7224c0a1cbbfd0df",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 147
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "model_transport_verified": true,
+      "configuration_and_resources_match": true,
+      "gates": {
+        "requested_goal": true,
+        "actor_completed": true,
+        "zero_rejects": true,
+        "zero_disagreements": true,
+        "strict_same_policy_initializer_C1_loss_cap": true,
+        "eligible_clock_window": true,
+        "duration_completed": true
+      }
+    },
+    {
+      "actor": "safe-incumbent",
+      "case": "defend-eastern-factory-43",
+      "mission": "defend",
+      "seed": 43,
+      "actual_exit_code": 0,
+      "invocation": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\safe-incumbent\\defend-eastern-factory-43-invocation.json",
+      "invocation_sha256": "7d7f301dca6303c03eebee0b157ea77add37b4199a111ce1717797844f571b6f",
+      "old_same_policy_loss": 0,
+      "initializer_loss_cap": 0,
+      "C1_loss_cap": 0,
+      "strict_loss_cap": 0,
+      "old_first_success_tick": 1800,
+      "passed": true,
+      "metrics": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\safe-incumbent\\defend-eastern-factory-43\\metrics.json",
+      "metrics_sha256": "c3e977f473668eb4f08ee7acb6b2473c92071b9b6db16bc4e7d93c1bccc5b27f",
+      "new_loss": 0,
+      "loss_difference": 0,
+      "first_success_tick": 1800,
+      "tick_difference": 0,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 81,
+        "name": "defend-eastern-factory",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 0,
+            "mission": "defend",
+            "protected_target": 4294967306,
+            "protected_target_health_deficit": 0.0,
+            "protected_target_health_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 6
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 1,
+            "mission": "raid",
+            "raid_target_damage_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 4
+          }
+        ],
+        "proposed": 1205,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 43,
+        "suppressed": 1124,
+        "terminated": true,
+        "ticks": 1800,
+        "tiers": {
+          "operations": 2,
+          "platoon": 2407,
+          "quartermaster": 2,
+          "squad": 240,
+          "strategy": 24,
+          "unit": 480
+        },
+        "truncated": false
+      },
+      "build": {
+        "ach": {
+          "content_fingerprint": "7224c0a1cbbfd0df",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 147
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "model_transport_verified": true,
+      "configuration_and_resources_match": true,
+      "gates": {
+        "requested_goal": true,
+        "actor_completed": true,
+        "zero_rejects": true,
+        "zero_disagreements": true,
+        "strict_same_policy_initializer_C1_loss_cap": true,
+        "eligible_clock_window": true,
+        "duration_completed": true
+      }
+    },
+    {
+      "actor": "safe-incumbent",
+      "case": "raid-ringed-nest-31",
+      "mission": "raid",
+      "seed": 31,
+      "actual_exit_code": 0,
+      "invocation": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\safe-incumbent\\raid-ringed-nest-31-invocation.json",
+      "invocation_sha256": "f32c529a6af0abd2f7705cf8d8ecdfccf8fd3abdbd73fbf3af60ea3ad2ce24cf",
+      "old_same_policy_loss": 1,
+      "initializer_loss_cap": 2,
+      "C1_loss_cap": 3,
+      "strict_loss_cap": 1,
+      "old_first_success_tick": 1096,
+      "passed": false,
+      "metrics": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\safe-incumbent\\raid-ringed-nest-31\\metrics.json",
+      "metrics_sha256": "60267d1514f07a36e5c65eb5387f45e6e9f47e53bd7f461649b16073dd0cc939",
+      "new_loss": 5,
+      "loss_difference": 4,
+      "first_success_tick": 1173,
+      "tick_difference": 77,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 320,
+        "name": "raid-ringed-nest",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 5,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 2
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 2,
+            "mission": "defend",
+            "protected_target": 4294967306,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 2
+          }
+        ],
+        "proposed": 703,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 31,
+        "suppressed": 383,
+        "terminated": true,
+        "ticks": 1177,
+        "tiers": {
+          "operations": 2,
+          "platoon": 1595,
+          "quartermaster": 2,
+          "squad": 158,
+          "strategy": 16,
+          "unit": 318
+        },
+        "truncated": false
+      },
+      "build": {
+        "ach": {
+          "content_fingerprint": "7224c0a1cbbfd0df",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 147
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "model_transport_verified": true,
+      "configuration_and_resources_match": true,
+      "gates": {
+        "requested_goal": true,
+        "actor_completed": true,
+        "zero_rejects": true,
+        "zero_disagreements": true,
+        "strict_same_policy_initializer_C1_loss_cap": false,
+        "eligible_clock_window": true
+      }
+    },
+    {
+      "actor": "safe-incumbent",
+      "case": "raid-ringed-nest-43",
+      "mission": "raid",
+      "seed": 43,
+      "actual_exit_code": 0,
+      "invocation": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\safe-incumbent\\raid-ringed-nest-43-invocation.json",
+      "invocation_sha256": "368f482c22170572602290e0e7a8d0ad01bbc20c3cca02e2d8a3562cb1c886a4",
+      "old_same_policy_loss": 1,
+      "initializer_loss_cap": 2,
+      "C1_loss_cap": 3,
+      "strict_loss_cap": 1,
+      "old_first_success_tick": 1096,
+      "passed": false,
+      "metrics": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\safe-incumbent\\raid-ringed-nest-43\\metrics.json",
+      "metrics_sha256": "e3edb36c82f938ecbf01ddef3fa2a5c297fc74aa99e74a4b8d5e54507dd997cf",
+      "new_loss": 5,
+      "loss_difference": 4,
+      "first_success_tick": 1182,
+      "tick_difference": 86,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 331,
+        "name": "raid-ringed-nest",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 5,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 2
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 1,
+            "mission": "defend",
+            "protected_target": 4294967306,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 3
+          }
+        ],
+        "proposed": 700,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 43,
+        "suppressed": 369,
+        "terminated": true,
+        "ticks": 1183,
+        "tiers": {
+          "operations": 2,
+          "platoon": 1604,
+          "quartermaster": 2,
+          "squad": 158,
+          "strategy": 16,
+          "unit": 318
+        },
+        "truncated": false
+      },
+      "build": {
+        "ach": {
+          "content_fingerprint": "7224c0a1cbbfd0df",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 147
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "model_transport_verified": true,
+      "configuration_and_resources_match": true,
+      "gates": {
+        "requested_goal": true,
+        "actor_completed": true,
+        "zero_rejects": true,
+        "zero_disagreements": true,
+        "strict_same_policy_initializer_C1_loss_cap": false,
+        "eligible_clock_window": true
+      }
+    },
+    {
+      "actor": "safe-incumbent",
+      "case": "withdraw-southwest-column-formation128-31",
+      "mission": "withdraw",
+      "seed": 31,
+      "actual_exit_code": 0,
+      "invocation": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\safe-incumbent\\withdraw-southwest-column-formation128-31-invocation.json",
+      "invocation_sha256": "2db28e536d87e3e7c757fb66c3399be79c9115bd1d022ec72b01005aea605dc3",
+      "old_same_policy_loss": 0,
+      "initializer_loss_cap": 0,
+      "C1_loss_cap": 0,
+      "strict_loss_cap": 0,
+      "old_first_success_tick": 827,
+      "passed": true,
+      "metrics": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\safe-incumbent\\withdraw-southwest-column-formation128-31\\metrics.json",
+      "metrics_sha256": "c06416e2abf7bbf379b2688c86526b9635f832ea28b88fe863beeb393320dfdb",
+      "new_loss": 0,
+      "loss_difference": 0,
+      "first_success_tick": 827,
+      "tick_difference": 0,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 180,
+        "name": "withdraw-southwest-column-formation128",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 0,
+            "mission": "withdraw",
+            "side": 0,
+            "success": true,
+            "surviving_units": 6
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 3,
+            "mission": "raid",
+            "side": 1,
+            "success": false,
+            "surviving_units": 3
+          }
+        ],
+        "proposed": 867,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 31,
+        "suppressed": 687,
+        "terminated": true,
+        "ticks": 1350,
+        "tiers": {
+          "operations": 2,
+          "platoon": 369,
+          "quartermaster": 2,
+          "squad": 180,
+          "strategy": 18,
+          "unit": 360
+        },
+        "truncated": false
+      },
+      "build": {
+        "ach": {
+          "content_fingerprint": "7224c0a1cbbfd0df",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 147
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "model_transport_verified": true,
+      "configuration_and_resources_match": true,
+      "gates": {
+        "requested_goal": true,
+        "actor_completed": true,
+        "zero_rejects": true,
+        "zero_disagreements": true,
+        "strict_same_policy_initializer_C1_loss_cap": true,
+        "eligible_clock_window": true
+      }
+    },
+    {
+      "actor": "safe-incumbent",
+      "case": "withdraw-southwest-column-formation128-43",
+      "mission": "withdraw",
+      "seed": 43,
+      "actual_exit_code": 0,
+      "invocation": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\safe-incumbent\\withdraw-southwest-column-formation128-43-invocation.json",
+      "invocation_sha256": "ff5b26f7523bd5d8dca5c3877ebff1169d0072ca4a25f72fd341998cc9da6bd3",
+      "old_same_policy_loss": 0,
+      "initializer_loss_cap": 0,
+      "C1_loss_cap": 0,
+      "strict_loss_cap": 0,
+      "old_first_success_tick": 827,
+      "passed": true,
+      "metrics": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\safe-incumbent\\withdraw-southwest-column-formation128-43\\metrics.json",
+      "metrics_sha256": "bdb176905cd7773e181bf881996adcdf39ab88d06bf9944d1ca2b23037e3d402",
+      "new_loss": 0,
+      "loss_difference": 0,
+      "first_success_tick": 827,
+      "tick_difference": 0,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 176,
+        "name": "withdraw-southwest-column-formation128",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 0,
+            "mission": "withdraw",
+            "side": 0,
+            "success": true,
+            "surviving_units": 6
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 3,
+            "mission": "raid",
+            "side": 1,
+            "success": false,
+            "surviving_units": 3
+          }
+        ],
+        "proposed": 866,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 43,
+        "suppressed": 690,
+        "terminated": true,
+        "ticks": 1350,
+        "tiers": {
+          "operations": 2,
+          "platoon": 369,
+          "quartermaster": 2,
+          "squad": 180,
+          "strategy": 18,
+          "unit": 360
+        },
+        "truncated": false
+      },
+      "build": {
+        "ach": {
+          "content_fingerprint": "7224c0a1cbbfd0df",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 147
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "model_transport_verified": true,
+      "configuration_and_resources_match": true,
+      "gates": {
+        "requested_goal": true,
+        "actor_completed": true,
+        "zero_rejects": true,
+        "zero_disagreements": true,
+        "strict_same_policy_initializer_C1_loss_cap": true,
+        "eligible_clock_window": true
+      }
+    },
+    {
+      "actor": "safe-incumbent",
+      "case": "raid-open-road-favorable-two-defenders-7",
+      "mission": "raid",
+      "seed": 7,
+      "actual_exit_code": 0,
+      "invocation": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\safe-incumbent\\raid-open-road-favorable-two-defenders-7-invocation.json",
+      "invocation_sha256": "0b7582f0d1b187ff1d0dabe965f208b441d4091dea8017e29b7de12ba6067809",
+      "old_same_policy_loss": 1,
+      "initializer_loss_cap": 1,
+      "C1_loss_cap": 1,
+      "strict_loss_cap": 1,
+      "old_first_success_tick": 1014,
+      "passed": false,
+      "metrics": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\safe-incumbent\\raid-open-road-favorable-two-defenders-7\\metrics.json",
+      "metrics_sha256": "3347e3aa76fa8b9b31782d5ca233232d74b1532d14fd86907d3180ec5980aeee",
+      "new_loss": 2,
+      "loss_difference": 1,
+      "first_success_tick": 930,
+      "tick_difference": -84,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 169,
+        "name": "raid-open-road-favorable-two-defenders",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 2,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 3
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 1,
+            "mission": "defend",
+            "protected_target": 4294967302,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 1
+          }
+        ],
+        "proposed": 369,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 7,
+        "suppressed": 200,
+        "terminated": true,
+        "ticks": 931,
+        "tiers": {
+          "operations": 2,
+          "platoon": 1256,
+          "quartermaster": 2,
+          "squad": 126,
+          "strategy": 14,
+          "unit": 257
+        },
+        "truncated": false
+      },
+      "build": {
+        "ach": {
+          "content_fingerprint": "7224c0a1cbbfd0df",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 147
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "model_transport_verified": true,
+      "configuration_and_resources_match": true,
+      "gates": {
+        "requested_goal": true,
+        "actor_completed": true,
+        "zero_rejects": true,
+        "zero_disagreements": true,
+        "strict_same_policy_initializer_C1_loss_cap": false,
+        "eligible_clock_window": true
+      }
+    },
+    {
+      "actor": "safe-incumbent",
+      "case": "raid-open-road-favorable-two-defenders-19",
+      "mission": "raid",
+      "seed": 19,
+      "actual_exit_code": 0,
+      "invocation": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\safe-incumbent\\raid-open-road-favorable-two-defenders-19-invocation.json",
+      "invocation_sha256": "281f8910dfa53f3e0f95f887c468e40f2e836bc67726b62d043f9716c3c5d2d0",
+      "old_same_policy_loss": 1,
+      "initializer_loss_cap": 1,
+      "C1_loss_cap": 1,
+      "strict_loss_cap": 1,
+      "old_first_success_tick": 1014,
+      "passed": false,
+      "metrics": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\safe-incumbent\\raid-open-road-favorable-two-defenders-19\\metrics.json",
+      "metrics_sha256": "2e3bfab30c16d187bc4136e6238ec7c6087f1aeb8a190302753a31bb7df93b22",
+      "new_loss": 3,
+      "loss_difference": 2,
+      "first_success_tick": 1142,
+      "tick_difference": 128,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 212,
+        "name": "raid-open-road-favorable-two-defenders",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 3,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 2
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 1,
+            "mission": "defend",
+            "protected_target": 4294967302,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 1
+          }
+        ],
+        "proposed": 422,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 19,
+        "suppressed": 210,
+        "terminated": true,
+        "ticks": 1147,
+        "tiers": {
+          "operations": 2,
+          "platoon": 1547,
+          "quartermaster": 2,
+          "squad": 154,
+          "strategy": 16,
+          "unit": 311
+        },
+        "truncated": false
+      },
+      "build": {
+        "ach": {
+          "content_fingerprint": "7224c0a1cbbfd0df",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 147
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "model_transport_verified": true,
+      "configuration_and_resources_match": true,
+      "gates": {
+        "requested_goal": true,
+        "actor_completed": true,
+        "zero_rejects": true,
+        "zero_disagreements": true,
+        "strict_same_policy_initializer_C1_loss_cap": false,
+        "eligible_clock_window": true
+      }
+    },
+    {
+      "actor": "safe-incumbent",
+      "case": "raid-crossfire-moderate-three-defenders-7",
+      "mission": "raid",
+      "seed": 7,
+      "actual_exit_code": 0,
+      "invocation": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\safe-incumbent\\raid-crossfire-moderate-three-defenders-7-invocation.json",
+      "invocation_sha256": "44b7fa68c7db8a82161aaadc1dc5185aeff07288f400968e36f86ca0007a31c9",
+      "old_same_policy_loss": 1,
+      "initializer_loss_cap": 1,
+      "C1_loss_cap": 1,
+      "strict_loss_cap": 1,
+      "old_first_success_tick": 1276,
+      "passed": false,
+      "metrics": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\safe-incumbent\\raid-crossfire-moderate-three-defenders-7\\metrics.json",
+      "metrics_sha256": "8519999d95fce558440b40b8cf1570a1dbecc45d0cde8e2d75e552952ff872ce",
+      "new_loss": 2,
+      "loss_difference": 1,
+      "first_success_tick": 1190,
+      "tick_difference": -86,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 323,
+        "name": "raid-crossfire-moderate-three-defenders",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 2,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 5
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 3,
+            "mission": "defend",
+            "protected_target": 4294967305,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 0
+          }
+        ],
+        "proposed": 677,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 7,
+        "suppressed": 354,
+        "terminated": true,
+        "ticks": 1195,
+        "tiers": {
+          "operations": 2,
+          "platoon": 1616,
+          "quartermaster": 2,
+          "squad": 160,
+          "strategy": 16,
+          "unit": 327
+        },
+        "truncated": false
+      },
+      "build": {
+        "ach": {
+          "content_fingerprint": "7224c0a1cbbfd0df",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 147
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "model_transport_verified": true,
+      "configuration_and_resources_match": true,
+      "gates": {
+        "requested_goal": true,
+        "actor_completed": true,
+        "zero_rejects": true,
+        "zero_disagreements": true,
+        "strict_same_policy_initializer_C1_loss_cap": false,
+        "eligible_clock_window": true
+      }
+    },
+    {
+      "actor": "safe-incumbent",
+      "case": "raid-crossfire-moderate-three-defenders-19",
+      "mission": "raid",
+      "seed": 19,
+      "actual_exit_code": 0,
+      "invocation": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\safe-incumbent\\raid-crossfire-moderate-three-defenders-19-invocation.json",
+      "invocation_sha256": "417e35015c10762f43a7b809d7c877c3d61e604487f2817462df8452b308baee",
+      "old_same_policy_loss": 1,
+      "initializer_loss_cap": 1,
+      "C1_loss_cap": 1,
+      "strict_loss_cap": 1,
+      "old_first_success_tick": 1323,
+      "passed": true,
+      "metrics": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1000\\native-matrix\\metrics\\safe-incumbent\\raid-crossfire-moderate-three-defenders-19\\metrics.json",
+      "metrics_sha256": "42f9685db5d0d1a549d974b4561cf7a2e1361845c6bc05ab31b6605564259ca5",
+      "new_loss": 1,
+      "loss_difference": 0,
+      "first_success_tick": 1285,
+      "tick_difference": -38,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 236,
+        "name": "raid-crossfire-moderate-three-defenders",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 1,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 6
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 2,
+            "mission": "defend",
+            "protected_target": 4294967305,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 1
+          }
+        ],
+        "proposed": 769,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 19,
+        "suppressed": 533,
+        "terminated": true,
+        "ticks": 1291,
+        "tiers": {
+          "operations": 2,
+          "platoon": 1734,
+          "quartermaster": 2,
+          "squad": 174,
+          "strategy": 18,
+          "unit": 348
+        },
+        "truncated": false
+      },
+      "build": {
+        "ach": {
+          "content_fingerprint": "7224c0a1cbbfd0df",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 147
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "model_transport_verified": true,
+      "configuration_and_resources_match": true,
+      "gates": {
+        "requested_goal": true,
+        "actor_completed": true,
+        "zero_rejects": true,
+        "zero_disagreements": true,
+        "strict_same_policy_initializer_C1_loss_cap": true,
+        "eligible_clock_window": true
+      }
+    }
+  ],
+  "candidate_runtime": {
+    "runner_sha256": "09a6af42ef6602b29a66eae3b47be43254ea62788da1850f76f7fdd14b719ed5",
+    "expected_ach_build_identity": "7224c0a1cbbfd0df",
+    "unchanged_native_identity": "c66ab00f98ca2d39",
+    "archive_sha256": "807b5f1b85377d5261df8a7de45625145baaca146ce523bb997702551be205df",
+    "archive_members": 229,
+    "compiled_ACH_inputs": 147,
+    "compiled_native_inputs": 61,
+    "unchanged_native_archive_members": 74,
+    "only_changed_sources": [
+      "crates/ach-core/src/combat_positioning.rs",
+      "crates/ach-core/src/formation_slots.rs"
+    ],
+    "caller_boundary_guard_proof": {
+      "four_map_bounds_radius_to_boundary_margin": true,
+      "all_other_valid_closure_predicates_unchanged": true,
+      "margin_ge_radius_by_existing_request_construction": true
+    }
+  },
+  "final_source_closure": {
+    "path": "runs/ach-1000/native-matrix/final-receipt.json",
+    "sha256": "761c80af2f3ac0a2080187e6eb5ac5a62895b0e7a1986c37e14fbec015390530",
+    "all229_source_archive_inputs_runtime_and_native74_match": true
+  },
+  "evidence_sha256": {
+    "runs\\ach-1000\\native-matrix\\input-manifest.json": "83c1d14aa5a788fee1f8087ffb79c7327a9088eb01590fdd677e21e10967de2b",
+    "runs\\ach-1000\\native-matrix\\readiness.json": "837d51376cae80d7718ab6728d645bd2d8c5ada6077ccfc8c8885d64dc25a643",
+    "runs\\ach-1000\\native-matrix\\root-launch-authorization.json": "c382ab880bf547d7033e92d1d58e653abb1f8f90e215906b3a1af06c762c9557",
+    "runs\\ach-1000\\native-matrix\\results.json": "2200394ff51c64d75714b8a90d2d7516dbde06dde54d8f8f507db558d4b962af",
+    "runs\\ach-1000\\native-matrix\\completion-receipt.json": "b94629df8f9c67a706b6775294e5753e5413ba0234f55c08411b6253fcf79b2a",
+    "runs\\ach-1000\\native-matrix\\orchestrator-process\\final-process.json": "4cab0d34b303a66ddaada555af10a514944e69a6db013f04d0ee657a838c6695",
+    "runs\\ach-1000\\native-matrix\\supplemental-CSS-proof.json": "700ed2719ef9b3ebd0706fc8078b57b1daa379d1f25874478f1e973cd687af91",
+    "runs\\ach-1000\\native-matrix\\boundary-guard-proof.json": "fda484ae772dc63ed4739c37e89b3b1a57003f505bef3afc6d0aaafd6c058ab9"
+  },
+  "interpretation": "Stronger bounded station search and caller boundary repair passed pure/source checks but regress known-case casualties and safe-policy aggregate timing. No default qualification, promotion, full replay, rerun or training is authorized by these results.",
+  "no_additional_native_work": true
+}

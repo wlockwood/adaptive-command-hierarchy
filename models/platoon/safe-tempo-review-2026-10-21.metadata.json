@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "status": "experimental review candidate; not a production default",
+  "model_sha256": "9ac634f50863079c268c8f2794f207036b6a61e23f1163e320b8d556b6341b17",
+  "training_mode": "safe_tempo_v1",
+  "optimizer_seed": 67,
+  "selected_generation": 14,
+  "training_generations": 27,
+  "training_native_episodes": 5520,
+  "training_source": "runs/ach-993/training/safe_tempo",
+  "qualified_ach_build_identity": "feb8c71729ceffb4",
+  "qualified_native_build_identity": "c66ab00f98ca2d39",
+  "runtime": "Nominal prediction; Assigned travel; All Raid plans; Separated surround transit; shared-fire Off; BAR-backed catalog",
+  "qualification": "design-docs/qualification/2026-10-21-safe-tempo-pilot.json",
+  "replication": "design-docs/qualification/2026-10-21-safe-tempo-replication-retry1.json",
+  "qualified_original_cases": 10,
+  "original_six_raid_first_success_ticks": {
+    "initializer": 7077,
+    "candidate": 6819
+  },
+  "original_ten_case_losses": {
+    "initializer": 8,
+    "candidate": 6
+  },
+  "replication_note": "Independent optimizer seed73 selects different weights but reproduces these ten case clocks and losses. It is not a new environment or held-out sample.",
+  "limits": [
+    "Both configured partitions are repeatedly inspected optimization/regression data, not held-out validation.",
+    "Replay997 exposes a zero-shot short-range unit whose firing-annulus stations are missed; participation and close-pass spacing remain open.",
+    "Annulus prototype1000 increases casualties with this model and was rejected; results require qualified995 executor.",
+    "No assessment/transfer/full BAR qualification or production promotion."
+  ],
+  "source_archive_note": "Original995 source archive omits unchanged viewer/style.css; supplemental source proof is documented in ACH1000. Do not reconstruct the exact build from that archive alone."
+}

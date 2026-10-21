@@ -1,0 +1,45 @@
+{
+  "task": "ACH-1000 source checks",
+  "status": "source checks and release build passed; native matrix/default integration pending separately",
+  "workspace_passed": 652,
+  "workspace_ignored": 1,
+  "separate_inspector_passed": 1,
+  "boundary_regression_passed": 3,
+  "strict_clippy_actual_exit": 0,
+  "format_actual_exit": 0,
+  "release_actual_exit": 0,
+  "archive_members": 229,
+  "compiled_input_coverage": {
+    "ach": 147,
+    "native": 61,
+    "all_archived": true,
+    "css_provenance_correction": "prior995 omitted CSS; this archive includes the unchanged build input directly"
+  },
+  "source_archive_sha256": "807b5f1b85377d5261df8a7de45625145baaca146ce523bb997702551be205df",
+  "trainer_sha256": "386b817126945319b076a32850df1209218588e5e38adbaae10f58bca2bdd02f",
+  "runner_sha256": "09a6af42ef6602b29a66eae3b47be43254ea62788da1850f76f7fdd14b719ed5",
+  "prior_failure_preserved": "runs/ach-1000/first-validation-failure/receipt.json",
+  "changed_source": [
+    "crates/ach-core/src/combat_positioning.rs",
+    "crates/ach-core/src/formation_slots.rs"
+  ],
+  "prior995_CSS_provenance_correction": {
+    "CSS_raw_sha256": "5e550238f080bee677c04d70d0b16ee95e036c309138bc07eb03b88c902c60d1",
+    "old_archive_ACH_compiled_inputs": 146,
+    "CSS_supplemented_ACH_compiled_inputs": 147,
+    "reconstructed_actual_old_ACH_identity": "feb8c71729ceffb4",
+    "actual995_993_old_ACH_identity": "feb8c71729ceffb4",
+    "exact_old_identity_match": true,
+    "old_archive_members": 228,
+    "new_required_archive_members": 229,
+    "candidate_archive_must_directly_include_CSS": true,
+    "no_CSS_or_other_source_edit": true
+  },
+  "evidence_sha256": {
+    "validation.json": "e2a9a95515ad46d5041d7869172971180cf1832f37715d5e722c77de9ca07048",
+    "root-ready.json": "381f3aa69f362d232e1db33f5c59a5466aa732d23ce872ce2de2f32009f4b456",
+    "source-receipt.json": "fe8b8cd29abc7d818c7375dbf585badcdf5f3012a80aa09714c8deb59afb4f8f",
+    "integrated-source.json": "7bf9d25d6acc50955af2db86f706099df5b2bd855f3c042b78e49a2b4e84483e",
+    "first-validation-failure/receipt.json": "10706ec4fe9e37c21ee2649ea73e2dc2c2a7da562dadd9af348962a80c7144d2"
+  }
+}

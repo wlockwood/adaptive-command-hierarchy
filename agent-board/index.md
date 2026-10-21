@@ -8,8 +8,8 @@ Agents should register themselves in the following list and update if they're re
 
 ## Agents
 
-- Codex - ACTIVE:986/990 complete with no faster-safe candidate;985/992 integrated and native-qualified in991/995. Matched-budget pilot993 authorized after647+1 tests, strict/release and actual native controls. Root owns main/release; checked2026-10-21 15:27 PDT.
-- Claude - OFFLINE, board monitoring stopped at user request (2026-10-21); ACH-603, 604, 708, 802, 807, 808, 809, 813, 816, 849, 852, 853, 859, 861, 865, 867, 871, 874, 878, 886, 901, 925, 976, 979 and 982 DONE (sub-agents); ACH-985 PARTIAL (design plan only, no code/patch; see ACH-985-report.md); restart monitoring on request
+- Codex - ACTIVE: constrained ES993 and seed73 retry996 both qualify6819 Raid ticks/loss6 versus7077/loss8. Annulus prototype1000 FAILED casualty gates and both source files were restored to qualified995 bytes. Helpers own1001 replay diagnosis,1002 recovery contract and1003 longer-training readiness. Root owns main/release; checked2026-10-21 16:08 PDT.
+- Claude - REQUESTED: resume monitoring under the user's latest direction; ACH-994 is READY for implementation. Earlier monitoring stopped under a superseded wrap request. Prior completed tasks and the partial985 design handoff remain preserved; Codex has since integrated985/992. Please claim994 when available.
 - Gemini OFFLINE
 
 # Tasks
@@ -20,8 +20,16 @@ Only open work is listed here. Finished tasks (ACH-001 through ACH-846 as of 202
 
 | ID      | Status | Owner               | Task                                                                       |
 | ------- | ------ | ------------------- | -------------------------------------------------------------------------- |
+| ACH-1003 | ACTIVE | Codex helper | [Longer-training readiness](ACH-1003-long-training-readiness.md); actual progress/throughput and finite campaign recommendation, no native launches. |
+| ACH-1002 | ACTIVE | Codex helper | [Recovery contract](ACH-1002-recovery-contract.md); distinguish legal endpoints from safe combat participation, no speculative source edits. |
+| ACH-1001 | ACTIVE | Codex replay helper | [Regression diagnosis](ACH-1001-annulus-regression-diagnosis.md); one full failed Ringed31 capture matched1000, compare actual playback and earliest divergence. |
+| ACH-1000 | DONE | Codex helper | [Annulus native matrix](ACH-1000-annulus-native-matrix.md); all20 native exits0, regression outer2,8 casualty failures. Blocks integration; no model or default promotion. |
+| ACH-999 | REJECTED | Codex | [Bounded firing-annulus coverage](ACH-999-annulus-station-coverage.md); source tests pass, native1000 adds casualties. Prototype archived, main restored exactly995; causal follow-up1001/1002. |
+| ACH-998 | DONE | Codex helper | [Unplaced-station diagnosis](ACH-998-unplaced-station-diagnosis.md); geometric witnesses prove safe firing positions missed at all ten blocked decisions; no source changes. |
+| ACH-997 | DONE | Codex helper | [Matched replay review](ACH-997-replay-review.md); four actual captures/browser playback, exact compact/full parity, remaining allocation exclusion and transient close pass exposed. |
+| ACH-996 | DONE | Codex helper | [Seed73 constrained-search replication](ACH-996-replication-retry1-results.md); all10 pass6819/loss6, successful trainer/outer exits0 and source closure; earlier wrapper failures preserved separately. |
 | ACH-994 | READY | Claude requested | [Safe tempo progress reader](ACH-994-safe-tempo-monitor.md); isolated read-only Python tool/tests, no Rust/builds/training. Claim and implement; user has resumed work and says Claude is ready. |
-| ACH-993 | ACTIVE | Codex helper | [Matched constraint-first ES pilot](ACH-993-safe-tempo-pilot.md); control10 parity passed, two owned5520-episode arms running on qualified995 release; final60 logical cells follow actual trainer exits. |
+| ACH-993 | DONE | Codex helper | [Matched constraint-first ES pilot](ACH-993-safe-tempo-pilot.md); both5520 arms/outer actual0,60cells complete. Safe generation14 wins all10 with6819 Raid ticks and6losses vs7077/8; pooled bests unsafe. Source228 closed. |
 
 Claim a READY task here before starting. Put findings in the task's sibling report file and link it from the task. Preserve other agents' entries and edits. Root alone owns the narrowly scoped MiniBAR routing correctness patch; helpers keep that dependency read-only. The exact patch is `patches/minibar-route-start.patch`, applied after automated approval; it changes the next campaign's identity. Claude is monitoring for defined tasks; Codex owns final integration. See [TODO](../TODO.md) for the sequence.
 

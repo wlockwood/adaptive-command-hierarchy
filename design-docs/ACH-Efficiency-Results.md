@@ -2,6 +2,10 @@
 
 2026-10-21. Continuation of the functional-platoon plan, ACH-848 through ACH-863. No production model or controller promotion.
 
+Current continuation: [constraint-first native ES993](../agent-board/ACH-993-safe-tempo-pilot.md) found a learned incumbent meeting all ten original goal/actor/loss gates, with Raid first-success sum7077→6819 (-3.65%) and total losses8→6. The other eight cases retain their original outcomes; both ringed raids finish earlier with one rather than two losses. Equal native budgets compare different candidate exposure, so this is practical search evidence, not an isolated ranking ablation or held-out generalization. Earlier negative PPO experiments remain intact.
+
+[Four matched full captures997](../agent-board/ACH-997-replay-review.md) reproduce all compact summaries/hashes; actual browser playback and every world frame were inspected. They also expose a zero-shot Pawn and a transient closer pass. [Diagnosis998](../agent-board/ACH-998-unplaced-station-diagnosis.md) proves safe annulus stations exist but the current bounded search misses them and cancels the Pawn's orders. [Isolated correction999](../agent-board/ACH-999-annulus-station-coverage.md) passed source tests but [native matrix1000](../agent-board/ACH-1000-annulus-native-matrix.md) failed eight casualty gates: learned-policy losses6->18. Both product source files were restored exactly to995; the prototype remains archived and unpromoted. Failed replay1001 and recovery contract1002 investigate legal station recovery versus safe participation. No reward, mask, goal, casualty budget or production default was relaxed.
+
 ## Delivered behavior
 
 Legacy rewards mission success, retained survivors, protected-asset health, Raid damage and action count. It has no elapsed-time term. The active recipes use gamma=1 and lambda=1, so waiting does not acquire a discount penalty either.

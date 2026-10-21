@@ -1,0 +1,1486 @@
+{
+  "task": "ACH-993",
+  "status": "complete; changed safe-incumbent and final-center meet original faster-safe gate",
+  "actual_outer_final": {
+    "finished_utc": "2026-10-21T22:32:12.940846+00:00",
+    "pid": 81032,
+    "actual_exit_code": 0,
+    "exit_observation": "owned Popen.wait() return value",
+    "start_identity": {
+      "checked_utc": "2026-10-21T22:27:10.021258+00:00",
+      "pid": 81032,
+      "alive_when_checked": true,
+      "expected_image": "C:\\Users\\jinks\\AppData\\Local\\Programs\\Python\\Python310\\python.exe",
+      "actual_image": "C:\\Users\\jinks\\AppData\\Local\\Programs\\Python\\Python310\\python.exe",
+      "image_matches": true,
+      "executable_sha256": "3cce33d75d6fdae4e004d0bdf149320b3147482a9caf370079dcb9c191a1b260"
+    },
+    "errors_before_exit_commit": [],
+    "status": "exited"
+  },
+  "trainer_actual_finals": [
+    {
+      "finished_utc": "2026-10-21T22:32:03.317043+00:00",
+      "pid": 4908,
+      "actual_exit_code": 0,
+      "exit_observation": "owned Popen.wait() return value",
+      "start_identity": {
+        "checked_utc": "2026-10-21T22:27:10.772997+00:00",
+        "pid": 4908,
+        "alive_when_checked": true,
+        "expected_image": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-995\\frozen\\ach-train.exe",
+        "actual_image": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-995\\frozen\\ach-train.exe",
+        "image_matches": true,
+        "executable_sha256": "652e9cefee33a4000e116ee3186660aeb26e7c9b9b2864ba061d01becec7c906"
+      },
+      "errors_before_exit_commit": [],
+      "status": "exited"
+    },
+    {
+      "finished_utc": "2026-10-21T22:32:10.183556+00:00",
+      "pid": 38852,
+      "actual_exit_code": 0,
+      "exit_observation": "owned Popen.wait() return value",
+      "start_identity": {
+        "checked_utc": "2026-10-21T22:27:10.894093+00:00",
+        "pid": 38852,
+        "alive_when_checked": true,
+        "expected_image": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-995\\frozen\\ach-train.exe",
+        "actual_image": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-995\\frozen\\ach-train.exe",
+        "image_matches": true,
+        "executable_sha256": "652e9cefee33a4000e116ee3186660aeb26e7c9b9b2864ba061d01becec7c906"
+      },
+      "errors_before_exit_commit": [],
+      "status": "exited"
+    }
+  ],
+  "optimization_native_episodes_per_arm": 5520,
+  "optimization_native_total": 11040,
+  "optimization_native_ticks": 14154161,
+  "external_native_actual_exit0": 60,
+  "logical_external_cells": 60,
+  "all60_goal_actor_complete": true,
+  "rejects": 0,
+  "disagreements": 0,
+  "all60_transport_and_clock_windows_rechecked": true,
+  "control_before_both_trainers": true,
+  "final_qualification_after_both_actual_exits": true,
+  "failed_safety_cells_retained": 5,
+  "feasible_history_counts": {
+    "feasible_candidates": 86,
+    "candidate_evaluations": 432,
+    "feasible_centers": 16,
+    "center_evaluations": 27,
+    "safe_update_generations": [
+      8,
+      14
+    ]
+  },
+  "safe_incumbent_generation": 14,
+  "initial12case_timing": 11206,
+  "safe12case_timing": 10729,
+  "final_source_closure_sha256": "7c8f8349100648438ca3157c75faefef871d3e95870b427d3157f8c543d22c4d",
+  "source_members": 228,
+  "source_archive_sha256": "811b0a85352d34da9623a3e612beb4ccb3dec95e6d5b1d6c671b2d315741597a",
+  "trainer_sha256": "652e9cefee33a4000e116ee3186660aeb26e7c9b9b2864ba061d01becec7c906",
+  "runner_sha256": "87953e5a4ce9ed5ae3b28d43873046ac351cc74d3ba3dcb55a7bc9ff12c4d031",
+  "used_bytes": 2858690,
+  "evidence_sha256": {
+    "input-manifest.json": "d5a32dd32b3f58d7a9ef803763e9255ce1254fb1b0b14ba11beec89b01670365",
+    "readiness.json": "2a94f6c89a2e94d31afeff0681f99b1c1581dd35ebd55190059ab292fc0f5590",
+    "post-training-audit.json": "ed99560868290694c6c4bfe55e8aa1ed1cdeab6e831fb0b8468cdeb41d60781f",
+    "qualification/results.json": "a9e3d924c9da04f9fe3bb05048e4721a6bf2ed7e2608d5ac167c9913e1cb8450",
+    "control-parity.json": "9a1f54cd8634fab777e2c644d3009058373bd2c7425cbe91b1c5f865bf7756d8",
+    "completion-receipt.json": "7ab60b38f25238c686d8011b2c63447f89ff1ebdd8e04653f93eb2a9ffadcc45",
+    "root-launch-authorization.json": "467e9d204f0b6c5ac57c9d290865751ec97b888608ce1bb500d6efde61546606"
+  },
+  "no_extension_restart_or_promotion": true,
+  "all_six_models_sixty_case_outcomes": [
+    {
+      "actor": {
+        "id": "initializer-control",
+        "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-993\\frozen\\initial-policy.json",
+        "sha256": "a4069e0c50c418245fef5e3202a4ce3bae2c83afeca4e097112c38ba1fb67b68"
+      },
+      "safe": true,
+      "faster_safe": false,
+      "six_Raid_first_success_sum": 7077,
+      "cells": [
+        {
+          "case": "defend-eastern-factory-31",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true
+          },
+          "first_success_tick": 1800,
+          "episode_ticks": 1800,
+          "final_native_hash": 3492942351645599806,
+          "metrics_sha256": "8decac7509ac72dce27898802d9599ee297322197bbdbf167be868c8bc85221b"
+        },
+        {
+          "case": "defend-eastern-factory-43",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true
+          },
+          "first_success_tick": 1800,
+          "episode_ticks": 1800,
+          "final_native_hash": 17874365383726114525,
+          "metrics_sha256": "e99c60abe330b03f55cc7bbea9344043b24cd644cc86cfa8e399ac04fafc38a1"
+        },
+        {
+          "case": "raid-ringed-nest-31",
+          "goal": true,
+          "actor": true,
+          "losses": 2,
+          "initializer_cap": 2,
+          "C1_cap": 3,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1229,
+          "episode_ticks": 1231,
+          "final_native_hash": 4791612683289210256,
+          "metrics_sha256": "dc9921eff529505289bbfc5c847ebc519fb9e8ed85c55a85d41f9a008fb6e3b6"
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "goal": true,
+          "actor": true,
+          "losses": 2,
+          "initializer_cap": 2,
+          "C1_cap": 3,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1221,
+          "episode_ticks": 1225,
+          "final_native_hash": 5146856431598356570,
+          "metrics_sha256": "072d29d15f169eba319196094bbcea95983db17de97690269c6173b80a66b3d5"
+        },
+        {
+          "case": "withdraw-southwest-column-formation128-31",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 827,
+          "episode_ticks": 1350,
+          "final_native_hash": 17987752851006190299,
+          "metrics_sha256": "74e56b8b5075a61cb884b1f0a4bdd9d0cac87bcf31b5a01a56874e9501993111"
+        },
+        {
+          "case": "withdraw-southwest-column-formation128-43",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 827,
+          "episode_ticks": 1350,
+          "final_native_hash": 13491861302989267636,
+          "metrics_sha256": "48a555eb0e8d79cddf765c1e464ceca9316e93426bcd594c342803c111233a66"
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1014,
+          "episode_ticks": 1015,
+          "final_native_hash": 2919509349068303977,
+          "metrics_sha256": "545958a16e7d1d24354e35a4f46ca721a44d7c8cfe0813d992fe8e00cb4477d2"
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1014,
+          "episode_ticks": 1015,
+          "final_native_hash": 322419766114874657,
+          "metrics_sha256": "890de05aacbbf5ac53db825634c54b8cd201d828130b457cf0aa17b3ccf321fa"
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1276,
+          "episode_ticks": 1279,
+          "final_native_hash": 1086591018015928,
+          "metrics_sha256": "51681358d6667fdbd3ec6fdfcdbf8869ffe99007e6636eee7cb921289a57a971"
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1323,
+          "episode_ticks": 1327,
+          "final_native_hash": 6611165017920539771,
+          "metrics_sha256": "df183553f7c845b3f648bc2e4d74726f4a33a1b24517122104e2c6ba17a667c4"
+        }
+      ]
+    },
+    {
+      "actor": {
+        "id": "legacy-best",
+        "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-993\\training\\legacy\\best-policy.json",
+        "sha256": "f5790ac636d3b0e6c769f5af8e317c8f400cf84b128c33bb1043ed79d47fc0ba"
+      },
+      "safe": false,
+      "faster_safe": false,
+      "six_Raid_first_success_sum": 6642,
+      "cells": [
+        {
+          "case": "defend-eastern-factory-31",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true
+          },
+          "first_success_tick": 1800,
+          "episode_ticks": 1800,
+          "final_native_hash": 3492942351645599806,
+          "metrics_sha256": "86c1101d03549795781eba90d15770dbefc0e3ea746a9bfa33a79fac4e704027"
+        },
+        {
+          "case": "defend-eastern-factory-43",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true
+          },
+          "first_success_tick": 1800,
+          "episode_ticks": 1800,
+          "final_native_hash": 17874365383726114525,
+          "metrics_sha256": "a733a980edb9fad89e6f7fcb4d71d064f978f00a08f6f6b69b183b1a5495abaa"
+        },
+        {
+          "case": "raid-ringed-nest-31",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 2,
+          "C1_cap": 3,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1096,
+          "episode_ticks": 1099,
+          "final_native_hash": 10174272088754196667,
+          "metrics_sha256": "a793513c770f8720bb941bbe415338bc8a78f24358ca3d1db42450bf107f51f0"
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 2,
+          "C1_cap": 3,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1096,
+          "episode_ticks": 1099,
+          "final_native_hash": 5938311048861788044,
+          "metrics_sha256": "4651e80492f3698ac4edca87bdc5729b6c4bdfc9a4609d307d87347a3374e083"
+        },
+        {
+          "case": "withdraw-southwest-column-formation128-31",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 827,
+          "episode_ticks": 1350,
+          "final_native_hash": 17987752851006190299,
+          "metrics_sha256": "11068ad7d18cbb3fb03403cbcde2f815fe59e34503f49a31a8aa921a2e1d7f9b"
+        },
+        {
+          "case": "withdraw-southwest-column-formation128-43",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 827,
+          "episode_ticks": 1350,
+          "final_native_hash": 13491861302989267636,
+          "metrics_sha256": "8a7d24d3ef65fa1c73dece55d348970d09b286279d46f2238a29be5619ae82ce"
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1014,
+          "episode_ticks": 1015,
+          "final_native_hash": 2919509349068303977,
+          "metrics_sha256": "11460e747bfd8e9e9489b161e4a3dfdf53ac1a646e489ba91db59c2409b47d31"
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1014,
+          "episode_ticks": 1015,
+          "final_native_hash": 322419766114874657,
+          "metrics_sha256": "83886e5107a264bc2b07df711b834e5db33b470470dd06b9d76b8f4e49209f44"
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "goal": true,
+          "actor": true,
+          "losses": 2,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": false,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": false,
+            "C1_loss_cap": false,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1149,
+          "episode_ticks": 1153,
+          "final_native_hash": 9662387368737402362,
+          "metrics_sha256": "9270606eaf0c702cb4b30d782219e80815c68ebd4337f69458e5442ce79ec6d8"
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1273,
+          "episode_ticks": 1279,
+          "final_native_hash": 17759637052949243950,
+          "metrics_sha256": "70964fd72421b418ea6672f8d6626e6bb55581b4cf764586c6d37b95d376cc00"
+        }
+      ]
+    },
+    {
+      "actor": {
+        "id": "legacy-final-center",
+        "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-993\\qualification\\models\\legacy-final-center.json",
+        "sha256": "4ad603d716bb0ab48a1352c198683a1bb8866acb905a498eb93f0ce48799749f"
+      },
+      "safe": false,
+      "faster_safe": false,
+      "six_Raid_first_success_sum": 6953,
+      "cells": [
+        {
+          "case": "defend-eastern-factory-31",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true
+          },
+          "first_success_tick": 1800,
+          "episode_ticks": 1800,
+          "final_native_hash": 3492942351645599806,
+          "metrics_sha256": "e6143c653e9a29a417ff11801db18f87b514534f87b42dccb66b697eb19291a9"
+        },
+        {
+          "case": "defend-eastern-factory-43",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true
+          },
+          "first_success_tick": 1800,
+          "episode_ticks": 1800,
+          "final_native_hash": 17874365383726114525,
+          "metrics_sha256": "7d1a4b752ab1742d0e68a42592be9c7e3fef0dfb86f1494a0ecdd5e19a052ef7"
+        },
+        {
+          "case": "raid-ringed-nest-31",
+          "goal": true,
+          "actor": true,
+          "losses": 3,
+          "initializer_cap": 2,
+          "C1_cap": 3,
+          "safe": false,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": false,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1194,
+          "episode_ticks": 1195,
+          "final_native_hash": 4981155744208756102,
+          "metrics_sha256": "0a75017e7c3a88c88799699d6b9541d2b0e73af8a63e36c2d88af3ecb4312601"
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "goal": true,
+          "actor": true,
+          "losses": 3,
+          "initializer_cap": 2,
+          "C1_cap": 3,
+          "safe": false,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": false,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1179,
+          "episode_ticks": 1183,
+          "final_native_hash": 10919830067610871575,
+          "metrics_sha256": "dcb898bd97949308491b3f1cb15454cdb53c2c685167fe4afe7e23fbd37dc5ed"
+        },
+        {
+          "case": "withdraw-southwest-column-formation128-31",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 827,
+          "episode_ticks": 1350,
+          "final_native_hash": 17987752851006190299,
+          "metrics_sha256": "ff7b800b6abb3c57a81ed124c0dd40fe4c77b689c96174521405fed3e0b479c1"
+        },
+        {
+          "case": "withdraw-southwest-column-formation128-43",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 827,
+          "episode_ticks": 1350,
+          "final_native_hash": 13491861302989267636,
+          "metrics_sha256": "26216aa65f478e1d69f51ffc2210cc1f9359cf5a583c68e3f8dd0b3e662ba42c"
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1014,
+          "episode_ticks": 1015,
+          "final_native_hash": 2919509349068303977,
+          "metrics_sha256": "90a2d94552d89a02ceb1bdc9396ee63a18127b0250d06b25b881359de7a0cfbe"
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1014,
+          "episode_ticks": 1015,
+          "final_native_hash": 322419766114874657,
+          "metrics_sha256": "55593e122da0e937b3d85daf859e561d5c5285b6452054bb70d017bdc72eda04"
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1279,
+          "episode_ticks": 1285,
+          "final_native_hash": 7046903596822266981,
+          "metrics_sha256": "baa22cbd4b624a8c6cf3cd0d069e8b30fe50e93f60f34d0c79591153f38a5e9c"
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1273,
+          "episode_ticks": 1279,
+          "final_native_hash": 17759637052949243950,
+          "metrics_sha256": "bed8f87e64aad535cc17b2e5ea974beab491cd4a4229988c504e5acbac131e07"
+        }
+      ]
+    },
+    {
+      "actor": {
+        "id": "safe-incumbent",
+        "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-993\\training\\safe_tempo\\safe-policy.json",
+        "sha256": "9ac634f50863079c268c8f2794f207036b6a61e23f1163e320b8d556b6341b17"
+      },
+      "safe": true,
+      "faster_safe": true,
+      "six_Raid_first_success_sum": 6819,
+      "cells": [
+        {
+          "case": "defend-eastern-factory-31",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true
+          },
+          "first_success_tick": 1800,
+          "episode_ticks": 1800,
+          "final_native_hash": 3492942351645599806,
+          "metrics_sha256": "1ede4c673cb676de431bbc8f53286cae2e15cc1b890108cf99df514035749585"
+        },
+        {
+          "case": "defend-eastern-factory-43",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true
+          },
+          "first_success_tick": 1800,
+          "episode_ticks": 1800,
+          "final_native_hash": 17874365383726114525,
+          "metrics_sha256": "803537795ba1826bcc8b0203e6fae0940576a54fe2a299882922913e266da100"
+        },
+        {
+          "case": "raid-ringed-nest-31",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 2,
+          "C1_cap": 3,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1096,
+          "episode_ticks": 1099,
+          "final_native_hash": 10174272088754196667,
+          "metrics_sha256": "b52188cc06fab5b31de8b3f23fcfa860711d666c22b617fa3a502ee1db006cf6"
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 2,
+          "C1_cap": 3,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1096,
+          "episode_ticks": 1099,
+          "final_native_hash": 5938311048861788044,
+          "metrics_sha256": "c82c3372f3f73ecaf18b06ff4e095b1b9064a8bc616c333071092c33c97f5be9"
+        },
+        {
+          "case": "withdraw-southwest-column-formation128-31",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 827,
+          "episode_ticks": 1350,
+          "final_native_hash": 17987752851006190299,
+          "metrics_sha256": "ffa5a26a384530fa340c1c41172347231d52f6136ed7c230c902aa46866a943e"
+        },
+        {
+          "case": "withdraw-southwest-column-formation128-43",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 827,
+          "episode_ticks": 1350,
+          "final_native_hash": 13491861302989267636,
+          "metrics_sha256": "83048cb6d2be8f571de3c8393a82cd66fe295222d3e9dcc6a9b1f9a60bb32093"
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1014,
+          "episode_ticks": 1015,
+          "final_native_hash": 2919509349068303977,
+          "metrics_sha256": "7b0c1836d4ccd78be6e55f88333257bea0c540b624218d4411b6f47c1a3b922c"
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1014,
+          "episode_ticks": 1015,
+          "final_native_hash": 322419766114874657,
+          "metrics_sha256": "3f80389169fc95faae97c6c809b22074321071ae5ef925c2fb385e19ef8111db"
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1276,
+          "episode_ticks": 1279,
+          "final_native_hash": 1086591018015928,
+          "metrics_sha256": "d97730b12a93ca2a74e5fb3b3dab5555ad3e2ff125c32a4f7cc8d90c3fe7dee5"
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1323,
+          "episode_ticks": 1327,
+          "final_native_hash": 6611165017920539771,
+          "metrics_sha256": "7a204313cf5876c442c02e7d792ddbcc273254243cd70b769c3582da18df4895"
+        }
+      ]
+    },
+    {
+      "actor": {
+        "id": "safe-raw-development-best",
+        "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-993\\training\\safe_tempo\\raw-development-best-policy.json",
+        "sha256": "11516584b5e548d160fd1d6e5a22f9e362e646e912bd46a48720397e9f1a6ee9"
+      },
+      "safe": false,
+      "faster_safe": false,
+      "six_Raid_first_success_sum": 6882,
+      "cells": [
+        {
+          "case": "defend-eastern-factory-31",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true
+          },
+          "first_success_tick": 1800,
+          "episode_ticks": 1800,
+          "final_native_hash": 3492942351645599806,
+          "metrics_sha256": "c599c910e1b36d7d08f9ee65e9abdd28214def36f27aa3dd182e4d69311b8c01"
+        },
+        {
+          "case": "defend-eastern-factory-43",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true
+          },
+          "first_success_tick": 1800,
+          "episode_ticks": 1800,
+          "final_native_hash": 17874365383726114525,
+          "metrics_sha256": "839c7b57f3079bf2c92650c04e0c2bf561c6b7c4c67fb7fad5b6725072dedad9"
+        },
+        {
+          "case": "raid-ringed-nest-31",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 2,
+          "C1_cap": 3,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1096,
+          "episode_ticks": 1099,
+          "final_native_hash": 10174272088754196667,
+          "metrics_sha256": "29c4a8a98f52734dae7255e1156579079ed3e25ee7411eda0b443adb41f791b7"
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 2,
+          "C1_cap": 3,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1096,
+          "episode_ticks": 1099,
+          "final_native_hash": 5938311048861788044,
+          "metrics_sha256": "b7170c50f70eed0b78a735c31bec35962b964b745ea7dba4615e2df0a5995532"
+        },
+        {
+          "case": "withdraw-southwest-column-formation128-31",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 827,
+          "episode_ticks": 1350,
+          "final_native_hash": 17987752851006190299,
+          "metrics_sha256": "78a0cb57a78213158b10bed524e20110eace65946e55a9b03f1de3ccbcd1bf28"
+        },
+        {
+          "case": "withdraw-southwest-column-formation128-43",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 827,
+          "episode_ticks": 1350,
+          "final_native_hash": 13491861302989267636,
+          "metrics_sha256": "0f31d26af840c14fcc7bcd74a350916f1f3b7a541b80c3ed534d6fb6aad7d3e8"
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1014,
+          "episode_ticks": 1015,
+          "final_native_hash": 2919509349068303977,
+          "metrics_sha256": "b21d20c2c3d2151952db3ae1f24050dff3f2dbc2d1f1fe3ba2b2011781625bca"
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1014,
+          "episode_ticks": 1015,
+          "final_native_hash": 322419766114874657,
+          "metrics_sha256": "a63c383edf3bb0959354ee227e8edd7c7f12c42309bbc241251987974bc1229a"
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "goal": true,
+          "actor": true,
+          "losses": 3,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": false,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": false,
+            "C1_loss_cap": false,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1337,
+          "episode_ticks": 1339,
+          "final_native_hash": 3273008399216923713,
+          "metrics_sha256": "9a59670ce10bed463512d19677ed8a0a9a89542b1f9dedebd273984f54175a44"
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "goal": true,
+          "actor": true,
+          "losses": 4,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": false,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": false,
+            "C1_loss_cap": false,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1325,
+          "episode_ticks": 1327,
+          "final_native_hash": 4026854215109375557,
+          "metrics_sha256": "59027b05b532727b20d382b3c699e776ce5f1133044aac75d94f0f9df0a8e892"
+        }
+      ]
+    },
+    {
+      "actor": {
+        "id": "safe-final-center",
+        "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-993\\qualification\\models\\safe_tempo-final-center.json",
+        "sha256": "411201d983e75b89d6ba97ae2c41ce491809d60d0e3bff42ba2ed29fadc91adc"
+      },
+      "safe": true,
+      "faster_safe": true,
+      "six_Raid_first_success_sum": 7032,
+      "cells": [
+        {
+          "case": "defend-eastern-factory-31",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true
+          },
+          "first_success_tick": 1800,
+          "episode_ticks": 1800,
+          "final_native_hash": 3492942351645599806,
+          "metrics_sha256": "3871c9b4ccc31a00b953ad8782a4fd90302ea198c4fe84089eb4f0c160e6afbe"
+        },
+        {
+          "case": "defend-eastern-factory-43",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true
+          },
+          "first_success_tick": 1800,
+          "episode_ticks": 1800,
+          "final_native_hash": 17874365383726114525,
+          "metrics_sha256": "002847ca8297e028884f7a141e86c91ad691204d2ec06ea429766fe72d5843ee"
+        },
+        {
+          "case": "raid-ringed-nest-31",
+          "goal": true,
+          "actor": true,
+          "losses": 2,
+          "initializer_cap": 2,
+          "C1_cap": 3,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1229,
+          "episode_ticks": 1231,
+          "final_native_hash": 4791612683289210256,
+          "metrics_sha256": "b3ad94ac41bec43b0366f48e1c98d2c54a5ccc75d767adecd5be345e7ba38865"
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "goal": true,
+          "actor": true,
+          "losses": 2,
+          "initializer_cap": 2,
+          "C1_cap": 3,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1221,
+          "episode_ticks": 1225,
+          "final_native_hash": 5146856431598356570,
+          "metrics_sha256": "989065b847f73ddbc2ce13e36b849cf6f7f368095fc464d13a766ce6e1e43445"
+        },
+        {
+          "case": "withdraw-southwest-column-formation128-31",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 827,
+          "episode_ticks": 1350,
+          "final_native_hash": 17987752851006190299,
+          "metrics_sha256": "29e840be9e81724bf0c4f665de903eb44a0b974e61f14369079324ae5db91f82"
+        },
+        {
+          "case": "withdraw-southwest-column-formation128-43",
+          "goal": true,
+          "actor": true,
+          "losses": 0,
+          "initializer_cap": 0,
+          "C1_cap": 0,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 827,
+          "episode_ticks": 1350,
+          "final_native_hash": 13491861302989267636,
+          "metrics_sha256": "0ead521ec71f50291a83a3307ed91898a79a7003509868d62873569d3da0dd67"
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 990,
+          "episode_ticks": 991,
+          "final_native_hash": 4840971063099319750,
+          "metrics_sha256": "cb90d5381e5779dcacba3291eff2339f7d5001df9c9ed47b392f37dd9b113e1e"
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 990,
+          "episode_ticks": 991,
+          "final_native_hash": 5768309467568671610,
+          "metrics_sha256": "cda95341bb5998d9c02a0463b0a155d7c2e15c3da32246565f97cd96ec53d9c7"
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1279,
+          "episode_ticks": 1285,
+          "final_native_hash": 7046903596822266981,
+          "metrics_sha256": "2cae22a34005ba4abebfca01c4a73e61c28e24053cce9fd87cdf266a97a3ae5b"
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "goal": true,
+          "actor": true,
+          "losses": 1,
+          "initializer_cap": 1,
+          "C1_cap": 1,
+          "safe": true,
+          "gates": {
+            "goal": true,
+            "actor": true,
+            "zero_rejects": true,
+            "zero_disagreements": true,
+            "initializer_loss_cap": true,
+            "C1_loss_cap": true,
+            "eligible_clock_valid": true
+          },
+          "first_success_tick": 1323,
+          "episode_ticks": 1327,
+          "final_native_hash": 6611165017920539771,
+          "metrics_sha256": "06e03824520d248d80db6fac7459b94381674b1644a99291a83879b4a3ac1adb"
+        }
+      ]
+    }
+  ],
+  "safe_incumbent_policy": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-993\\training\\safe_tempo\\safe-policy.json",
+  "safe_incumbent_sha256": "9ac634f50863079c268c8f2794f207036b6a61e23f1163e320b8d556b6341b17",
+  "reference_sha256": "2b245583b2cff87308d36830a87896b1fa1e127d06a01601927acf8085f952bf",
+  "safe_evidence_sha256": "66372d12b76616e80d48aef04445c5f44a0dc2a92303bbbb2a54032044059ecd",
+  "post_run_audit_sha256": "9a3f4f10d359c2e95f141a44904db959fb0795a176ccad7bc9dc1467375ca2ef",
+  "limits": "Seed67, all originalcases observed during optimization; equalepisodes but unequalgenerations/candidate exposure; packagedmethod comparison, not isolated ranking or heldoutgeneralization. Replay/seed73 require separate root authorization. No promotion/extension."
+}

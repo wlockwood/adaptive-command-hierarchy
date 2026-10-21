@@ -1,0 +1,30 @@
+{
+  "task": "ACH-996",
+  "status": "failed before artifact creation; no replication conclusion",
+  "optimizer_seed": 73,
+  "workers": 2,
+  "planned_optimization_episodes": 5520,
+  "planned_external_qualification_cells": 20,
+  "actual_trainer_exit_code": 2,
+  "actual_owned_outer_exit_code": 1,
+  "actual_native_optimization_episodes": null,
+  "native_count_limitation": "Reference evaluation precedes output creation; no durable reference/count artifacts. No zero-native-work claim.",
+  "external_qualification_cells_executed": 0,
+  "outcomes": [],
+  "changed_safe_candidate": null,
+  "six_Raid_first_success_sum": null,
+  "original_gate7077_improved": null,
+  "failure": "Generated orchestrator omitted output parent mkdir; trainer create_dir failed with Windows path-not-found.",
+  "actual_exit_receipts": {
+    "runs\\ach-996\\processes\\safe_tempo\\final-process.json": "09f3e391b7f7cc4775719b04b49c8181e7dc29d58a3d88ef0e447151eb12f686",
+    "runs\\ach-996\\orchestrator-process\\final-process.json": "4942eedeac6f342bfe46ddefca884a1e472ab073e2069484aed5ac011b66220e"
+  },
+  "final_source_closure": {
+    "path": "runs/ach-996/failure-source-closure.json",
+    "sha256": "1cb2132e2e3b1e9ef4cf646c5c2e94fa2435adda4d033fa6b45e9e29b0164d75",
+    "qualified228members_unchanged": true
+  },
+  "no_automatic_restart_or_extra_evaluation": true,
+  "source_native_runtime_unchanged": true,
+  "no_promotion": true
+}
