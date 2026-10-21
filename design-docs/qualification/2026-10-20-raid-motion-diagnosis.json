@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "task": "ACH-823",
+  "kind": "diagnosis_only_no_product_behavior_changes",
+  "old_replay": "runs/ach-817/final/witnessed-raid-ringed-nest-31-candidate",
+  "current_replay": "runs/ach-819/ordinary/raid-ringed-nest-31-witnessed",
+  "inspected_tick": 1542,
+  "all_six_blue_positions_and_body_headings_equal_at_1542": true,
+  "constant_order_interval": {
+    "unit": "4294967298",
+    "definition": "armrock",
+    "issued_tick": 1395,
+    "next_order_old": 1665,
+    "next_order_current": 1620,
+    "goal": [
+      1936.9347,
+      756.51154
+    ],
+    "old_rotation_degrees": 1879.417,
+    "old_minimum_goal_distance": 0.664535
+  },
+  "native_arrival_distance": 0.5,
+  "settler_existing_arrival_radius": 18.0,
+  "kite_included_in_settler": false,
+  "isolated_results": [
+    {
+      "case": "single_unchanged_move",
+      "final_distance": 0.6951801180839539,
+      "final_drive_speed": 0.0,
+      "final_position": [
+        1937.323486328125,
+        757.0878295898438
+      ],
+      "goal": [
+        1936.9346923828125,
+        756.5115356445312
+      ],
+      "initial_distance": 5.140372276306152,
+      "initial_position": [
+        1942.07275390625,
+        756.6656494140625
+      ],
+      "initial_speed": 0.0,
+      "minimum_distance": 0.6645287275314331,
+      "ticks": 270,
+      "total_turn_degrees": 1886.40380859375,
+      "travelled": 45.912445068359375
+    },
+    {
+      "case": "cancel_in_existing_18_unit_arrival_area",
+      "final_distance": 5.140372276306152,
+      "final_drive_speed": 0.0,
+      "final_position": [
+        1942.07275390625,
+        756.6656494140625
+      ],
+      "goal": [
+        1936.9346923828125,
+        756.5115356445312
+      ],
+      "initial_distance": 5.140372276306152,
+      "initial_position": [
+        1942.07275390625,
+        756.6656494140625
+      ],
+      "initial_speed": 0.0,
+      "minimum_distance": 5.140372276306152,
+      "ticks": 270,
+      "total_turn_degrees": 0.0,
+      "travelled": 0.0
+    }
+  ],
+  "isolated_harness_sha256": "23f26516a5759bcf5cabbfdbbf45e7e65aba827f385d6de764fb162dc7f25ca1",
+  "catalog_sha256": "f6625b89b2366459ca68113a3d4a8be27c9ea5716d60aa04cb21ffd013ace0b6",
+  "motion_audit_sha256": "c15d647c91db96a1d8a7f44370ca11f8ef87b1339b9ed431314677a3d9a477d8",
+  "source_sha256": {
+    "crates/ach-core/src/brains/unit.rs": "a514dd26ea0b18473473b9822b5767e96fd7b3b7f70ca95df3f6d0bd73d5dc10",
+    "crates/ach-core/src/formations.rs": "996ce78b470f0f8eabbf60a6d8a2f0477013da8f35ddde3c989ff8d899b84d18",
+    "crates/ach-core/src/brains/platoon_plan.rs": "7673fd47f5a7ad5b52377e64b26b551c8c253926f19e8a78b1c0f69c827d907a"
+  },
+  "native_sha256": {
+    "src/engine.rs": "c2fa8845dc2bc4eeeed2bf65e928cc844492ecaf5d3bccd79ff4541457e7ecf8",
+    "src/world.rs": "c10034905206e0923599ac910c6899ca3800f09a35fa640930b282c8e6a3bbb3",
+    "src/routing.rs": "f0bca23354d2135fbace18d3362369a5ee73ba54187311b4c7bcaa779530c194"
+  },
+  "limitations": [
+    "Isolated initial drive speed0 is a declared test condition, not a reconstruction of hidden replay state.",
+    "Cancel comparison diagnoses stopping; no proposed combat change has been qualified.",
+    "Hull and weapon headings do not establish shot counts."
+  ]
+}

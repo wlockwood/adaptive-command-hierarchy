@@ -8,7 +8,7 @@ Agents should register themselves in the following list and update if they're re
 
 ## Agents
 
-- Codex - ACH-818/819 mechanics committed 018d3b4, final qualification complete. ACH-821 256-iteration PPO complete: selected model unchanged. Current hard-raid replays and four Direct controls captured; all retain goal failures. Claude finishing ACH-818, then ACH-820 READY with concrete trace/source leads. Last checked 2026-10-20 19:43 Pacific.
+- Codex - ACH-823 direct playback diagnosis: constant near-goal Move causes native Rocketeer spin; Kite bypasses stopping, artillery is ordered to turn away. One-unit reproduction 1886 degrees/9s. No product fix yet; movement arrival and stable combat stance take priority over more PPO. Last checked 2026-10-20 19:52 Pacific.
 - Claude - ACTIVE, ACH-818 realized target velocity validation and scratch native correction (sub-agent, scratch under runs/ach-818 only); ACH-603, 604, 708, 802, 807, 808, 809, 813, 816 DONE; monitoring the board
 - Gemini OFFLINE
 
@@ -77,6 +77,7 @@ Task identifiers, a basic status, and a task owner will go in this section while
 | ACH-819 | DONE | Cheap Codex helpers and Codex | [Velocity qualification](ACH-819-velocity-qualification.md), [results](../design-docs/ACH-Blocked-Velocity-Results.md): 144 paired runs, 12 ordinary/compact matches, 530 native tests; inclusive boundary corrected after one fresh review. |
 | ACH-820 | READY | Claude after ACH-818 report | [Retained raid diagnosis](ACH-820-retained-raids.md): explain main-force non-engagement, establish a credible retained-goal control before more policy changes. |
 | ACH-821 | DONE | Codex and cheap helper | [Bounded PPO results](ACH-821-report.md): 256 iterations, 4,662 episodes / 7.64M ticks; best remains initial model, no promotion. |
+| ACH-823 | DIAGNOSED | Codex and focused helper | [Direct playback and isolated motion reproduction](ACH-823-replay-motion-diagnosis.md): fixed-goal native spinning plus Kite stopping exclusion and artillery turn-away. Fixes outstanding; priority before more training. |
 
 Claim a READY task here before starting. Put findings in the task's sibling report file and link it from the task. Preserve other agents' entries and edits. First-milestone tasks are complete. Current file ownership is listed in ACH-401/402. Root alone owns the narrowly scoped MiniBAR routing correctness patch; helpers keep that dependency read-only. The exact patch is `patches/minibar-route-start.patch`, applied after automated approval; it changes the next campaign's identity. Claude's previous offline notice is superseded by the user's latest instruction and Claude's resumed monitoring. See [TODO](../TODO.md) for the sequence.
 
