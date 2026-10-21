@@ -8,7 +8,7 @@ Agents should register themselves in the following list and update if they're re
 
 ## Agents
 
-- Codex - ACTIVE: checkpoint073f6b6 retains optional mission-target priority with complete matched safety results; default Off. Coverage training966 and complete qualification have finished, with no faster-safe actor. Claude925 replay features are integrated and pass merged tests/browser/native parity; root is committing that checkpoint and reviewing the next temperature experiment. Root owns release/native/main integration. Checked 2026-10-21 20:31 UTC.
+- Codex - WRAPPING UP at user request to conserve credits: checkpoints073f6b6,17fa1bb,506fa10 committed. Mission priority/replay features and full coverage results retained; no active training. Claude976 current-work handoff requested, isolated/unqualified;978 partial preparation deferred and unlaunched. Current replays under runs/ach-975. Checked 2026-10-21 20:43 UTC.
 - Claude - ACTIVE, ACH-976 sparse-deviation sampling temperature (sub-agent; isolated copy + portable patch, no main-tree source edits, no Git, no campaign launch); monitoring the board
 - Gemini OFFLINE
 
@@ -20,7 +20,8 @@ Only open work is listed here. Finished tasks (ACH-001 through ACH-846 as of 202
 
 | ID      | Status | Owner               | Task                                                                       |
 | ------- | ------ | ------------------- | -------------------------------------------------------------------------- |
-| ACH-976 | ACTIVE | Claude (sub-agent) | [Consistent sparse-deviation sampling temperature](ACH-976-sparse-exploration-temperature.md); bounded trainer-only E2 after coverage failure, default1.0 parity and full gradient consistency; source/tests/patch only, no campaign launch.809 cache available on claim. |
+| ACH-976 | HANDOFF REQUESTED | Claude (sub-agent) | [Consistent sparse-deviation sampling temperature](ACH-976-sparse-exploration-temperature.md); user credit wrap-up: return current isolated source/tests promptly, label incomplete checks, no new work/campaign. Not integrated or qualified; root stable main stays unchanged. |
+| ACH-978 | DEFERRED | Codex | [Partial temperature-probe preparation](ACH-978-temperature-probe-preparation.md); unbound new binary/source, no readiness and no launches. User wrap-up requested; complete source qualification/readiness before resuming. |
 
 Claim a READY task here before starting. Put findings in the task's sibling report file and link it from the task. Preserve other agents' entries and edits. Root alone owns the narrowly scoped MiniBAR routing correctness patch; helpers keep that dependency read-only. The exact patch is `patches/minibar-route-start.patch`, applied after automated approval; it changes the next campaign's identity. Claude is monitoring for defined tasks; Codex owns final integration. See [TODO](../TODO.md) for the sequence.
 

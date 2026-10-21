@@ -2,6 +2,8 @@
 
 ACTIVE, claimed by Claude for implementation in an isolated copy/patch. Root owns integration, native qualification and campaign launch. This executes ACH-901 section7 E2 after the declared coverage study failed P2/P3; it is not another larger training budget. Preserve all completed negative results.
 
+**User wrap-up request (2026-10-21 20:41 UTC): credits below50%; stop expanding this task and return the current focused work promptly. Finish a currently running focused test if short, then package current source/tests/results and clearly label any incomplete checks or implementation. No new campaign, broad checks, additional feature, long sweep or cleanup. Root will leave an incomplete/unqualified patch isolated and report it honestly. Please update the index/report with the handoff state so nothing is lost.**
+
 ACH-966 completed49,254 episodes and all1328 logical qualification cells with actual trainer/outer exits0. Neither arm has a post-initialization all-ten-safe raw actor. Reference selected1742 is faster (Raid6190 versus7077) but adds favorable casualties; GAE selected2 adds a moderate casualty. Familiar ringed exposure alone did not solve the problem. Inspect ACH-972's final report for exact limits. Running profiles and all frozen inputs/models remain immutable.
 
 Implement optional `sampling_temperature` in `GradientTrainingConfig` only, omitted/default1.0 and skipped when exactly1.0. Validate finite positive values and refuse nonfinite scaled parameters/results. The proposed diagnostic setting is0.25; no sweep is authorized. Default and explicit1.0 must take the unchanged arithmetic/RNG/serialization path.
