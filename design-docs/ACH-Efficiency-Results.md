@@ -58,3 +58,27 @@ Key local evidence: `runs/ach-855/parent-intent/matrix.json` (28 final nominal c
 ## Final verification
 
 508 Rust tests,23 viewer model tests and10 preparer tests pass. Workspace strict Clippy, formatting and release runner/trainer build pass. Latest native matrices preserve original goals/opponents and record zero rejected commands or completion disagreements; Line performance failures remain explicit. Native physics unchanged this continuation (prior547-test qualification).
+
+## Subsequent cycle ablation and candidate qualification
+
+Claude's ACH-861 controls show that the favorable failure is a learned60tick Screen/Pincer cycle, abandoning Pincer beforeCommit. Fixed Direct/Pincer win889..985ticks. Root and Claude implemented an opt-in `raid_plan_mask: no_screen` probe and repaired setup integration so Coordinated templates and fixed baselines remainusable. One actual mask governs all learned execution/training paths; omittedAll retains old bytes/behavior.
+
+The [native ablation](../agent-board/ACH-865-native-results.md) solves those favorable goals but loses a development goal and adds losses. It remains off. Four complete default state/action/fingerprint controls andfour nonRaid state/action controls pass against older executables; opponentconfigurations match24 comparisons.
+
+The current turn-aware time campaign's latest actor at1530 was also independently tested:10/10 goals but18 losses versus initializer9 and1.69% more total ticks. It is not a replacement. The previously untested formation-v8 selection232, reused withcurrent source, wins20/20 across nominal/turn-aware modes; faster development raids also cost more lives. These are executor-reuse experiments, not proof the original training runtime improved. Reports [869](../agent-board/ACH-869-latest-actor.md), [870](../agent-board/ACH-870-formation-selection-current.md).
+
+Latest source verification:517 Rust tests,12 preparer tests, workspace strictClippy/fmt/releasepass; viewerunchanged23tests pass. Future autonomous qualified-incumbent selection is a [bounded proposal](../agent-board/ACH-866-selection-guard-proposal.md), not implemented; ordinary postselection gates currently block unsafe recommendations.
+
+## Faster current-executor review candidate
+
+ACH-872 compares formation232 nominal to the actual current C1 production file with identical executable/build/case/resource content. Both win10/10; total ticks13314 versus14724 (9.58% fewer), losses9 versus10. Moderate seed7 adds one casualty and favorable19 is six ticks slower. Against the prior user's fa41 on four positive training raids, both win4/4 and formation is faster in every pair with equal/lower losses (4588 versus5854ticks,5 versus6 losses). This supports a useful review candidate, not a universally safer replacement. The new model copy/metadata is `models/platoon/formation-headroom-candidate-2026-10-21.json`. It was trained under Legacy formationv8 and explicitly requalified withcurrent nominal Assigned; do not attribute the gain to the new time reward. [Exact comparison](../agent-board/ACH-872-production-contrast.md).
+
+Continuous [ACH-873 playback](../agent-board/ACH-873-formation-playback.md) verifies shorter actual pauses/earlier advance on favorable7:997versus1351ticks with equal one scout loss andallfourmainshooters surviving. Transient spacing worsens (26.5versus78.3 minimum pair separation;2.8secondsversus0 in a two-main R37.5disk duringmatched0..997). This remains an explicit reason not to promote formation232 as a formation-safety fix. Claude has ACH-871 cycle-learning design and ACH-874 close-pass diagnosis.
+
+## First selected new-profile improvement, scoped to its frozen executor
+
+The matched success-time campaign selected iteration2217 while Legacy still retained iteration0 at the observed snapshot. Exact-old-Line ordinary qualification improves8/10 to10/10 goals. Development raids improve1297/1375 to1111/1129ticks with losses1/2 to1/1. Across the eight cases both models win, total ticks decrease6.19% with five losses unchanged in aggregate, redistributed between cases; moderate19 adds one casualty. Second Pawn does not fire on the selected ringed31 run, despite five other main shooters and the goal succeeding. [Qualification](../agent-board/ACH-876-time-selected.md).
+
+Current nominal Assigned reuse of those same weights wins10/10 but is3.14% slower than C1 with13 versus10 losses. Its old-Line gains cannot be presented as stronger current-default behavior. [Portability check](../agent-board/ACH-877-time-selection-current.md). The profile also changes action cost/casualty credit, so this is not a pure time-bonus ablation. No production promotion follows.
+
+A read-only background observer in `runs/ach-875` preserves periodic raw actors and a live `status.json` from allthree frozen campaigns, roughlyone per32updates. It never changes optimizer/config/input/source files, distinguishes raw snapshots from selected/qualified models, verifies the exactprocess image, and exits when the three trainer processes finish. This preserves candidates for later ordinary qualification rather than retaining only a potentially unqualified development incumbent.

@@ -111,6 +111,8 @@ Use the comparison's seed and learner side when reproducing a row. `heuristic`, 
 
 ## Train platoon plans
 
+For opt-in training that rewards earlier successful Raid/Withdraw completion below casualty cost, use the [completion-efficiency guide](examples/bar-efficiency/README.md). It includes portable inputs, a saved executable and exact-resume commands.
+
 Use the [current formation training guide](examples/bar-formation-combat/README.md):
 
 ```powershell

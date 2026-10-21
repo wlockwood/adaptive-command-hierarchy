@@ -287,13 +287,45 @@ pub fn write_artifacts(output: &Path, c: &EpisodeConfig, r: &EpisodeResult) -> R
         value["travel_prediction"] = serde_json::to_value(bot.travel_prediction)?;
         value["station_ordering"] = serde_json::to_value(bot.station_ordering)?;
         value["travel_formation"] = serde_json::to_value(bot.travel_formation)?;
+        value["raid_plan_mask"] = serde_json::to_value(bot.raid_plan_mask)?;
     }
+    // Disclose a restricted learned action set so it is never read as an
+    // old-weights, full-action-set run. Omitted entirely for the default.
+    let action_set_overrides: Vec<_> = c
+        .bots
+        .iter()
+        .enumerate()
+        .filter(|(_, bot)| !bot.raid_plan_mask.is_all())
+        .map(|(side, bot)| {
+            // Only the learned selector consults the mask; fixed policies
+            // carry the setting (it is hashed) but ignore it.
+            let active = bot.platoon_policy == ach_core::PlatoonPolicy::Learned;
+            serde_json::json!({
+                "side": side,
+                "raid_plan_mask": bot.raid_plan_mask,
+                "active": active,
+                "scope": if active {
+                    "learned-policy Raid without protected-asset goal; Screen unavailable once the plan dwell is free"
+                } else {
+                    "inert: this side's platoon_policy is not learned, so the setting is ignored and actions are unchanged"
+                },
+                "weights": if active {
+                    "unchanged; action set restricted, not equivalent to old-weights training or evaluation"
+                } else {
+                    "not applicable; no learned policy on this side"
+                }
+            })
+        })
+        .collect();
     let external_hash = |p: &Option<std::path::PathBuf>| -> Result<Option<String>, Error> {
         p.as_ref()
             .map(|p| fs::read(p).map(|b| fingerprint(&b)).map_err(Into::into))
             .transpose()
     };
-    let manifest = serde_json::json!({"schema_version":1,"bot":"Adaptive Command Hierarchy","bundle":bundle,"actor_schema":1,"executor_version":executor,"mechanics":"MiniBAR approximate; BAR fidelity unverified","fixture_data":if c.catalog_path.is_none(){"illustrative synthetic units, not BAR stats"}else{"explicit external catalog"},"configuration":effective_configuration,"configuration_identity_version":2,"configuration_fingerprint":fingerprint(&config),"fingerprint_algorithm":"fnv1a64","catalog_fingerprint":external_hash(&c.catalog_path)?,"map_fingerprint":external_hash(&c.map_path)?,"build":build_identity(),"executable":executable_identity()?,"current_worktree":{"identity_stage":"artifact-write","ach":identity(&root)?,"minibar":identity(&minibar)?},"profiling":r.profile,"known_limits":["Loaded weights do not establish learned superiority; compare matched baselines","No BAR/Recoil validation","No explicit focus-fire in bounded formations; uses engine auto acquisition","Fixture ground combat only; no allied-platoon strategy or special abilities","Actor completion and referee outcome can disagree"],"views":{"decisions.jsonl":"side-tagged legal actor decisions","referee.json":"authoritative evaluation, never actor input","actions.jsonl":"actual side-tagged engine orders"}});
+    let mut manifest = serde_json::json!({"schema_version":1,"bot":"Adaptive Command Hierarchy","bundle":bundle,"actor_schema":1,"executor_version":executor,"mechanics":"MiniBAR approximate; BAR fidelity unverified","fixture_data":if c.catalog_path.is_none(){"illustrative synthetic units, not BAR stats"}else{"explicit external catalog"},"configuration":effective_configuration,"configuration_identity_version":2,"configuration_fingerprint":fingerprint(&config),"fingerprint_algorithm":"fnv1a64","catalog_fingerprint":external_hash(&c.catalog_path)?,"map_fingerprint":external_hash(&c.map_path)?,"build":build_identity(),"executable":executable_identity()?,"current_worktree":{"identity_stage":"artifact-write","ach":identity(&root)?,"minibar":identity(&minibar)?},"profiling":r.profile,"known_limits":["Loaded weights do not establish learned superiority; compare matched baselines","No BAR/Recoil validation","No explicit focus-fire in bounded formations; uses engine auto acquisition","Fixture ground combat only; no allied-platoon strategy or special abilities","Actor completion and referee outcome can disagree"],"views":{"decisions.jsonl":"side-tagged legal actor decisions","referee.json":"authoritative evaluation, never actor input","actions.jsonl":"actual side-tagged engine orders"}});
+    if !action_set_overrides.is_empty() {
+        manifest["action_set_overrides"] = action_set_overrides.into();
+    }
     if let Some(parent) = output.parent() {
         fs::create_dir_all(parent)?;
     }

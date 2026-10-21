@@ -215,6 +215,28 @@ pub fn action_mask(
     [true; 4]
 }
 
+/// Option-aware actor mask. `RaidPlanMask::All` is exactly [`action_mask`].
+/// `NoScreen` clears Screen only from a learned Raid mask that is otherwise
+/// free of protected-asset goals and still has another legal action, so
+/// lifecycle, Withdraw, asset-loss and dwell masks are never narrowed or emptied.
+pub fn action_mask_with_raid_plan_mask(
+    order: &MissionOrder,
+    s: &ActorSnapshot,
+    context: PlatoonPolicyContext,
+    raid_plan_mask: RaidPlanMask,
+) -> [bool; 4] {
+    let mut mask = action_mask(order, s, context);
+    if raid_plan_mask == RaidPlanMask::NoScreen
+        && order.kind == MissionKind::Raid
+        && !matches!(order.success, SuccessCondition::ProtectUntil { .. })
+        && mask[1]
+        && mask.iter().filter(|legal| **legal).count() > 1
+    {
+        mask[1] = false;
+    }
+    mask
+}
+
 pub fn features(
     order: &MissionOrder,
     s: &ActorSnapshot,

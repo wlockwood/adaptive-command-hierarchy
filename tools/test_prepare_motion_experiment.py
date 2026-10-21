@@ -1,4 +1,4 @@
-"""Focused tests for the ``--travel-formation`` option of prepare-motion-experiment.py.
+"""Focused tests for learner-only formation and Raid mask experiment preparation.
 
 Only small synthetic fixtures in temporary directories are used; no native or cargo code runs.
 Run from the repository root with: python -I -m unittest discover -s tools -p "test_prepare_motion_experiment.py"
@@ -259,6 +259,46 @@ class TravelFormationOptionTests(unittest.TestCase):
         self.assertEqual(recorded["map.json"], hashlib.sha256(map_source.read_bytes()).hexdigest())
         self.assertEqual(recorded["policy.json"], hashlib.sha256(fixture.policy.read_bytes()).hexdigest())
         self.assertEqual(read_json(moved / "receipt.json"), receipt)
+
+    def test_raid_mask_preserves_omitted_resets_all_and_changes_learner_only(self):
+        scenarios = {key: make_scenario(key, learner={"raid_plan_mask": "no_screen"},
+                     opponent={"raid_plan_mask": "no_screen"})
+                     for key in ["train/a.json", "train/b.json", "development/c.json"]}
+        fixture = Fixture(self.root, scenarios=scenarios)
+        for option in [None, "all", "no_screen"]:
+            out = self.root / str(option)
+            receipt = preparer.prepare(fixture.base, fixture.policy, out, "nominal",
+                                      raid_plan_mask=option)
+            self.assertEqual(receipt["raid_plan_mask_override"], option)
+            for relative, result in self.output_scenarios(out).items():
+                self.assertEqual(result["bots"][1]["raid_plan_mask"], "no_screen")
+                if option == "all":
+                    self.assertNotIn("raid_plan_mask", result["bots"][0])
+                else:
+                    self.assertEqual(result["bots"][0]["raid_plan_mask"], "no_screen")
+                self.assertEqual(result["bots"][1], make_scenario("unused",
+                    opponent={"raid_plan_mask": "no_screen"})["bots"][1])
+                self.assertEqual(hashlib.sha256((out / relative).read_bytes()).hexdigest(),
+                                 receipt["output_sha256"][relative])
+            self.assertEqual({r["raid_plan_mask"] for r in receipt["scenarios"]},
+                             {"all" if option == "all" else "no_screen"})
+
+    def test_raid_mask_cli_and_side_one_only(self):
+        fixture = Fixture(self.root, side=1)
+        out = self.root / "mask-cli"
+        command = [sys.executable, "-I", str(TOOL), "--mode", "nominal",
+                   "--raid-plan-mask", "no_screen", "--out", str(out),
+                   "--base-config", str(fixture.base), "--initial-policy", str(fixture.policy)]
+        result = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for relative, value in self.output_scenarios(out).items():
+            self.assertEqual(value["bots"][1]["raid_plan_mask"], "no_screen")
+            self.assertNotIn("raid_plan_mask", value["bots"][0], relative)
+        command[command.index("--raid-plan-mask") + 1] = "invalid"
+        command[command.index("--out") + 1] = str(self.root / "bad")
+        bad = subprocess.run(command, capture_output=True, text=True)
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertFalse((self.root / "bad").exists())
 
     def test_preparation_does_not_modify_sources(self):
         fixture = Fixture(self.root)

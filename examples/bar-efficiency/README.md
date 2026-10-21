@@ -50,3 +50,19 @@ Line preserves natural lateral order before combat while respecting Pincer/Regro
 `geometric6479` means selection iteration6479, stored in `models/platoon/geometric-headroom-candidate-2026-10-21.json`. Its Assigned/Line variants use the same weights and different executor flags.
 
 The completed matched512 reward comparison selected unchanged initial weights in both arms: no learned speed improvement yet. Its exact frozen Legacy/new-profile arms now continue to8192, using older Line source. The separate turn-aware Assigned run above uses the corrected source and a different initializer; it is not a matched arm of that comparison. [Campaign analysis](../../agent-board/ACH-858-matched-reward-results.md).
+
+## Raid plan-set ablation
+
+The preparer also accepts `--raid-plan-mask all|no_screen`. Omitted preserves each scenario; `all` removes the key; `no_screen` sets only the learner. The option affects free learned-policy Raid choices without a protected asset. Fixed policies ignore it; lifecycle and forced plan dwell still apply. The changed option has a distinct configuration fingerprint and manifest disclosure.
+
+This is a diagnostic option, **not a recommended default**. It stops the measured Screen/Pincer cycle and wins the two favorable raids, but loses a previously won development raid and increases casualties. [Native comparison](../../agent-board/ACH-865-native-results.md). Keep it out of a production configuration. A changed action set or reward profile requires a new training bundle.
+
+## Review a faster candidate
+
+The earlier formation232 checkpoint, reused with the current nominal Assigned executor, wins all ten development/positive training cases. It finishes9.6% faster overall than C1 with9 versus10 losses; moderate seed7 adds one casualty, so it remains unpromoted. This checkpoint predates the new time reward. Continuous playback also finds closer transient passes (about27 versus78 units in one matched raid), so faster completion does not establish better formation safety.
+
+```powershell
+cargo run --release -p ach-runner -- --scenario examples/bar-formation-combat/training/raid-open-road-favorable-two-defenders.json --seed 7 --platoon-model models/platoon/formation-headroom-candidate-2026-10-21.json --out runs/my-formation-review
+```
+
+Open `runs/my-formation-review/replay.html`. In this matched case it completes in997ticks versus the prior candidate's1351, with the same one casualty. [Full case comparison](../../agent-board/ACH-872-production-contrast.md). The existing production default is unchanged.

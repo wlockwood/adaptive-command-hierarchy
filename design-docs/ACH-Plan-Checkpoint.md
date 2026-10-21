@@ -30,3 +30,7 @@ Pre-commit verification: 160 Rust workspace tests, 11 JavaScript model tests, fo
 ## 2026-10-21 efficiency continuation
 
 ACH-848-863 add opt-in bounded first-success rewards and experimental advance lanes, with source-frozen matched training. Legacy/Assigned defaults remain unchanged. Two line correctness issues fixed; native safety gates still reject Line promotion. Three efficiency campaigns continue; no learned speed gain claimed. Next: ACH-861 retained favorable-Raid stall diagnosis, then bounded fix and ordinary qualification. See [efficiency results](ACH-Efficiency-Results.md).
+
+## 2026-10-21 later efficiency checkpoint
+
+ACH-861/865/867/868 diagnose60tickScreen-Pincercycling and verify an explicit default-off no-Screen ablation; native gains on favorable goals coexist with failed development/extra losses, so no default change. ACH-870/872/873 retain formation232 currentnominal10/10,9.58%fasteroverallvsC1,9vs10losses but moderate7extra casualty andworseclosepasses. ACH-876 new-time selection2217 improves its exactoldLine runtime8/10->10/10 and devtime/losses; ACH-877 currentAssignedreuse regresses. 517Rust/23viewer/12preparertests pass. Threefrozen campaigns plusrawactor preservation run. Next: Claude ACH-871 cycle-learning proposal and ACH-874 close-pass mechanism, then bounded implementation/ordinary qualification, preserving Screenutility and original casualty/mission gates.

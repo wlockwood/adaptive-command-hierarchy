@@ -1,0 +1,68 @@
+{
+  "date_utc": "2026-10-21T13:50:14.572934+00:00",
+  "source_head_before_commit": "6c6c13bb4b31e295af4f670a29c424813da1bda7",
+  "rust_tests": 517,
+  "viewer_model_tests": 23,
+  "preparer_tests": 12,
+  "strict_clippy": "passed",
+  "fmt": "passed",
+  "release": "passed",
+  "source_sha256": {
+    "crates/ach-core/src/runtime.rs": "b8a1940e14c6f6335c56b48c68a45d7f8797d4d504838ea6888901b51b13c9dc",
+    "crates/ach-core/src/platoon_policy.rs": "6aad43937f126f2e81a12b64f7844f1d523f6f4e804e8c05e09d1b2ae013c702",
+    "crates/ach-runner/src/artifacts.rs": "7c92b3584b678b8734a281839693cce2016ef5e676bc4adf60f760b5c6a55f37",
+    "tools/prepare-motion-experiment.py": "d6631f41f35cf39f4e1219682a8a16e2ad0947ae43f1805f1728c64cc6e5edc8",
+    "tools/test_prepare_motion_experiment.py": "8a911c74cc0d7e468234317c5823beacb89751c8ebb3749c90900cb22fad2d80"
+  },
+  "exe_sha256": "a6b9e0371403ce5cd2824d7e0af9779510f72dff2443a703c8e826e5f2c99556",
+  "native_evidence": [
+    "runs/ach-865-native/paired-results.json",
+    "runs/ach-870/matrix.json",
+    "runs/ach-872/formation-comparison.json",
+    "runs/ach-876",
+    "runs/ach-877"
+  ],
+  "defaults": {
+    "full_state_action_fingerprint_parity": 4,
+    "configured_mask_non_raid_state_action_parity": 4
+  },
+  "promotion": "No model/controller promotion; faster currentreviewcandidate retained with per-case/spacing limitations",
+  "training_observer_status_at_receipt": {
+    "checked_utc": "2026-10-21T13:50:13.396162+00:00",
+    "purpose": "Read-only periodic raw actor preservation, roughlyoneper32iterations; no optimizer/config/source changes or promotion",
+    "jobs": [
+      {
+        "label": "legacy",
+        "pid": 68616,
+        "running": true,
+        "iteration": 4220,
+        "best_iteration": 0,
+        "saved_actors": 16
+      },
+      {
+        "label": "success_time_v1",
+        "pid": 80568,
+        "running": true,
+        "iteration": 4203,
+        "best_iteration": 2217,
+        "saved_actors": 17
+      },
+      {
+        "label": "turn-aware-success-time",
+        "pid": 35180,
+        "running": true,
+        "iteration": 3026,
+        "best_iteration": 0,
+        "saved_actors": 15
+      }
+    ],
+    "free_bytes": 1564925952
+  },
+  "verification_log_sha256": {
+    "workspace-raid-mask.log": "1b489a76bae0501be38d02e43a9c33d618d30bff7858abe0c5e2202cf897e02a",
+    "clippy-raid-mask.log": "aac6c2a9a2aa90eb67017483f6e3efa16909203cef288d0dfca3d8d97e96d447",
+    "release-raid-mask.log": "616ae2e3b902ca8857bc9d10ef58a979ede407bb02094b24f92252af8ec5ebfb",
+    "preparer-mask-final.log": "b226e7fd73659c7d7b22c4a955104870de73298ed74031f2fd06b4664a762c6f",
+    "viewer-model-parent-intent.log": "2b81138704bbf02788e72e3c08c70043d2b60086703baacba29afc282a51c03b"
+  }
+}

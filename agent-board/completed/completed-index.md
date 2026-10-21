@@ -110,3 +110,21 @@ Latest milestone: [formation comparison results](../../design-docs/ACH-Formation
 | ACH-860 | DONE | Codex helper | [Parent Pincer intent review, root regression/fix](../ACH-860-line-parent-intent.md) |
 | ACH-862 | DONE | Codex helper | [Interrupted selection10/10, mixed time/casualties](../ACH-862-continuation-selection.md) |
 | ACH-863 | DONE | Codex helper | [Corrected Line turn-aware safety rejection](../ACH-863-line-turn-pilot.md) |
+
+
+## Cycle, candidate and time-selection follow-up
+
+| ID | Status | Owner | Result |
+| --- | --- | --- | --- |
+| ACH-847 | DONE | Codex | [Broad opt-in qualification, safety failures retained](../../design-docs/ACH-Efficiency-Results.md) |
+| ACH-861 | DONE | Claude | [Cycle cause and fixed controls](../ACH-861-report.md) |
+| ACH-865 | DONE | Claude/Codex | [Mask implementation; behavioral promotion rejected](../ACH-865-native-results.md) |
+| ACH-866 | DONE | Codex helper | [Optional qualified-incumbent proposal only](../ACH-866-selection-guard-proposal.md) |
+| ACH-867 | DONE | Claude | [PPO setup/fixed-baseline integration](../ACH-867-report.md) |
+| ACH-868 | DONE | Codex reviewer | [Independent scoped mask review](../ACH-868-mask-review.md) |
+| ACH-869 | DONE | Codex helper | [Current latest actor10/10, unsafe casualties](../ACH-869-latest-actor.md) |
+| ACH-870 | DONE | Codex helper | [Formation232 current-model reuse](../ACH-870-formation-selection-current.md) |
+| ACH-872 | DONE | Codex helper | [Same-build C1/prior-user contrast](../ACH-872-production-contrast.md) |
+| ACH-873 | DONE | Codex helper | [Continuous replay; fast advance, closer passes](../ACH-873-formation-playback.md) |
+| ACH-876 | DONE | Codex helper | [New-profile selection2217 frozen-runtime gain](../ACH-876-time-selected.md) |
+| ACH-877 | DONE | Codex helper | [Selection2217 currentAssigned regression](../ACH-877-time-selection-current.md) |

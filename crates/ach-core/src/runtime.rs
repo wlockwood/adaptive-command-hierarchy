@@ -140,6 +140,21 @@ impl TravelFormation {
         *self == Self::Assigned
     }
 }
+/// Opt-in legal-action restriction for learned Raid plan selection. `All`
+/// preserves the qualified four-action mask; `NoScreen` removes Screen only
+/// while a free learned Raid decision without a protected-asset goal is made.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RaidPlanMask {
+    #[default]
+    All,
+    NoScreen,
+}
+impl RaidPlanMask {
+    pub fn is_all(&self) -> bool {
+        *self == Self::All
+    }
+}
 /// Observation evidence is opt-in so existing campaigns keep their original
 /// terminal behavior. Only event-time witnessed hostile destruction is supported.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -202,6 +217,8 @@ pub struct BotConfig {
         skip_serializing_if = "crate::brains::withdrawal::WithdrawalApproach::is_threat_aware"
     )]
     pub withdrawal_approach: crate::brains::withdrawal::WithdrawalApproach,
+    #[serde(skip_serializing_if = "RaidPlanMask::is_all")]
+    pub raid_plan_mask: RaidPlanMask,
 }
 impl Default for BotConfig {
     fn default() -> Self {
@@ -235,6 +252,7 @@ impl Default for BotConfig {
             policy_teacher_rollout: false,
             policy_trace: false,
             withdrawal_approach: Default::default(),
+            raid_plan_mask: RaidPlanMask::All,
         }
     }
 }
@@ -789,8 +807,13 @@ impl HierarchyBot {
                                 &self.members,
                                 self.plan_context,
                             );
-                            let mask =
-                                crate::platoon_policy::action_mask(order, s, self.plan_context);
+                            // One mask governs greedy, sampled, teacher, trace and PPO.
+                            let mask = crate::platoon_policy::action_mask_with_raid_plan_mask(
+                                order,
+                                s,
+                                self.plan_context,
+                                self.config.raid_plan_mask,
+                            );
                             use crate::platoon_policy::{
                                 PolicyBehavior, PolicyDecision, PolicyTeacher,
                             };

@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "status": "unpromoted current-executor review candidate",
+  "model_sha256": "a4069e0c50c418245fef5e3202a4ce3bae2c83afeca4e097112c38ba1fb67b68",
+  "training_source": "runs/formation-headroom-ppo-2026-10-20",
+  "selected_iteration": 232,
+  "training_executor": "frozen formation v8, Legacy reward",
+  "qualified_reuse": "current nominal Assigned geometric-flanks-v10, noScreenAll; separately testedturnaware too",
+  "qualification": "agent-board/ACH-872-production-contrast.md",
+  "nominal_goals": "10/10 on development+two positive training Raid families",
+  "nominal_vs_current_C1": {
+    "ticks": 13314,
+    "C1_ticks": 14724,
+    "losses": 9,
+    "C1_losses": 10,
+    "percent_fewer_ticks": 9.576202119,
+    "per_case_regression": "moderate seed7 costs2 units versusC1 1; favorable19 six ticks slower"
+  },
+  "nominal_vs_prior_fa41_positive_raids": "4/4 both; candidate faster every case with equal or fewer losses; six development fa41casesnotrerun",
+  "limits": [
+    "No universal casualty-safe superiority",
+    "Not trained with new success_time_v1 reward",
+    "Reuse across executor versions explicit; no causal training-speed claim",
+    "No new assessment/transfer qualification; production defaultunchanged"
+  ]
+}

@@ -59,3 +59,9 @@ Completed foundations: [first POC](design-docs/ACH-First-Milestone-Results.md), 
 - [x] **Completion-time reward (ACH-849/850/853/857):** opt-in success_time_v1 uses per-side first Raid/Withdraw success, bounded below casualty cost, preserves duration goals/Legacy/resume provenance. [Results](design-docs/ACH-Efficiency-Results.md).
 - [x] **Advance-line prototype and diagnostics (ACH-851/852/854/856/860):** natural lateral order, bounded off-axis correction and parent Pincer/Regroup preservation, distinct default-off identities. Native safety gates reject promotion; prettier advance is insufficient.
 - [ ] **Efficiency learning and retained positive-Raid competency (ACH-858/861/862/863):** matched512 selects unchanged weights; exact frozen comparison extended8192, plus separate current-source Assigned turn-aware time training. Claude diagnoses favorable-Raid stalls; require goals/casualties/timing and participation before recommending a new policy.
+
+- [ ] **Optional autonomous qualified incumbent (ACH-866):** retain raw development-best independently, optionally guard a separate artifact against known positive Raid regressions; ordinary postselection qualification suffices now. Do not mutate frozen training. [Proposal](agent-board/ACH-866-selection-guard-proposal.md).
+
+- [x] **Learned cycle diagnosis and ablation (ACH-861/865/867/868):** explicit no-Screen mask, lifecycle/default parity, native PPO setup test; behavioral safety gate rejects default use.
+- [x] **Broader model/replay qualification (ACH-869/870/872/873/876/877):** actual current faster candidate and scoped new-profile learning gain, with per-case casualty and transient-spacing regressions retained. [Results](design-docs/ACH-Efficiency-Results.md).
+- [ ] **Preserve protection while reducing cycles/close passes (ACH-871/874):** use causal proposal before another mask/line change; keep frozentraining and ordinary goals/casualty limits intact.
