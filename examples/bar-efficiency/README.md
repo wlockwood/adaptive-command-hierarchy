@@ -49,7 +49,7 @@ Line preserves natural lateral order before combat while respecting Pincer/Regro
 
 `geometric6479` means selection iteration6479, stored in `models/platoon/geometric-headroom-candidate-2026-10-21.json`. Its Assigned/Line variants use the same weights and different executor flags.
 
-The completed matched512 reward comparison selected unchanged initial weights in both arms: no learned speed improvement yet. Its exact frozen Legacy/new-profile arms now continue to8192, using older Line source. The separate turn-aware Assigned run above uses the corrected source and a different initializer; it is not a matched arm of that comparison. [Campaign analysis](../../agent-board/ACH-858-matched-reward-results.md).
+The matched512 reward comparison selected unchanged initial weights in both arms. During its extension, the new profile selected iteration2217: ten of ten ordinary goals versus eight of ten for its initializer under that exact older Line controller. Reusing those weights under current Assigned instead increases time and casualties; they are not promoted. The exact frozen Legacy/new-profile arms continue to8192. The separate turn-aware Assigned run above uses the corrected source and a different initializer; it is not a matched arm of that comparison. [Campaign analysis](../../agent-board/ACH-858-matched-reward-results.md).
 
 ## Raid plan-set ablation
 
@@ -66,3 +66,21 @@ cargo run --release -p ach-runner -- --scenario examples/bar-formation-combat/tr
 ```
 
 Open `runs/my-formation-review/replay.html`. In this matched case it completes in997ticks versus the prior candidate's1351, with the same one casualty. [Full case comparison](../../agent-board/ACH-872-production-contrast.md). The existing production default is unchanged.
+
+## Compact native evaluation
+
+Use `--evidence metrics` when you need outcomes and first-success times without a replay:
+
+```powershell
+cargo run --release -p ach-runner -- --scenario examples/bar-formation-combat/training/raid-open-road-favorable-two-defenders.json --seed 7 --platoon-model models/platoon/formation-headroom-candidate-2026-10-21.json --evidence metrics --out runs/my-formation-metrics
+```
+
+The new directory contains `metrics.json`: retained outcomes, per-side first-success ticks, final native state hash, resolved configuration, model/input fingerprints and build identity. It executes the same per-tick native physics as a full run. It reduces evidence generation and disk use; it is not the deferred approximate hyper-training path. Omit the option for an ordinary replay. Existing outputs are never overwritten.
+
+## Positive Raid warm-up and advantage experiment
+
+`ppo-success-time-positive.json` samples only the two existing favorable/moderate Raids, from formation232, while keeping the original three development scenarios. It is a bounded learning experiment. The completed matched512 Legacy/new-profile comparison did **not** produce a safer, faster policy; neither selected model passed ordinary qualification. Original hard Raid failures remain report-only controls. [Results](../../agent-board/ACH-890-report.md).
+
+The current explicit experiment is `ppo-reference-positive.json`: entropy zero and `actor_advantage_baseline: initial_reference`. The paired control removes that key (default GAE) and also sets entropy zero. Reference mode uses a frozen initial greedy score for each training scenario/seed when assigning actor advantages; the critic still trains on its normal targets. This tests a different baseline, not a proven learning fix. The implementation is verified and the fresh matched512 pilot is running under [ACH-898](../../agent-board/ACH-898-report.md). Never resume an older GAE campaign with changed options.
+
+Reference mode requires PPO, an explicit initial model, `gamma: 1` and `gae_lambda: 1`. It adds one counted greedy reference episode per training scenario/seed at startup, stores the scores and their input/model identity, and reuses them on resume. `gae` is the unchanged default. With zero entropy, an all-zero actor gradient leaves actor optimizer state untouched; critic training continues. Clipping and batch standardization still limit the interpretation of this experiment. No safer or faster learned result has been qualified.

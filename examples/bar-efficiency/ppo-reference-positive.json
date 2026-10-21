@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "algorithm": "ppo",
+  "train": [
+    "../bar-formation-combat/training/raid-open-road-favorable-two-defenders.json",
+    "../bar-formation-combat/training/raid-crossfire-moderate-three-defenders.json"
+  ],
+  "development": [
+    "../bar-formation-combat/development/defend-eastern-factory.json",
+    "../bar-formation-combat/development/raid-ringed-nest.json",
+    "../bar-formation-combat/../bar-formation-arrival/development/withdraw-southwest-column.json"
+  ],
+  "seeds": [
+    7,
+    19
+  ],
+  "development_seeds": [
+    31,
+    43
+  ],
+  "side": 0,
+  "workers": 1,
+  "seed": 67,
+  "hidden": 8,
+  "iterations": 512,
+  "epochs": 4,
+  "batch_size": 64,
+  "learning_rate": 0.0003,
+  "critic_learning_rate": 0.001,
+  "gamma": 1.0,
+  "gae_lambda": 1.0,
+  "entropy": 0.0,
+  "clip": 0.2,
+  "teacher": "direct",
+  "initial_policy": "../../models/platoon/formation-headroom-candidate-2026-10-21.json",
+  "diagnostics": true,
+  "reward_profile": "success_time_v1",
+  "actor_advantage_baseline": "initial_reference"
+}

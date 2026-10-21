@@ -1,0 +1,29 @@
+{
+  "status": "implemented_and_verified_experiment_not_promoted",
+  "base_commit": "1bc9f12da541a271814c17de7f91dfc4ac9e9b37",
+  "source_archive": "runs/ach-898/ach-source.zip",
+  "source_archive_sha256": "c1d2a4ab040547e9171c55db9fb3142dfacee828788fa34486865abbc2e49231",
+  "source_files": 139,
+  "trainer_sha256": "c0ae37d22af13ea4b6959283d72cc9ab13638af1cbd70553898302e8773d685e",
+  "rust_tests_passed": 542,
+  "rust_tests_ignored": 1,
+  "viewer_tests_passed": 23,
+  "preparer_tests_passed": 14,
+  "workspace_strict_clippy": "passed",
+  "workspace_format": "passed",
+  "workspace_release_build": "passed",
+  "independent_review": "agent-board/ACH-896-reference-review.md",
+  "matched_pilot": "agent-board/ACH-898-report.md",
+  "default_actor_advantage": "gae_unchanged",
+  "reference_mode": "initial_reference_requires_ppo_gamma1_lambda1_explicit_initial_policy",
+  "startup_work": "one_additional_counted_greedy_episode_per_ordered_training_case_and_seed",
+  "reference_resume": "stored_scores_and_input_model_build_identity_validated_and_reused",
+  "learning_benefit": "unqualified",
+  "limits": [
+    "PPO clipping is not invariant to the baseline after policy updates",
+    "Batch standardization can erase uniform improvement",
+    "Episode-level credit does not identify individual causal decisions",
+    "Startup reference elapsed time is outside per-iteration throughput and ETA",
+    "Completed-run relocation retains the existing absolute-input-fingerprint limit"
+  ]
+}

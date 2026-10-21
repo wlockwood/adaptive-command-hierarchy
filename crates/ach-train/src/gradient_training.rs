@@ -24,6 +24,21 @@ pub enum GradientAlgorithm {
     Ppo,
 }
 
+/// Actor-only baseline; critic targets always retain the existing GAE path.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ActorAdvantageBaseline {
+    #[default]
+    Gae,
+    InitialReference,
+}
+
+impl ActorAdvantageBaseline {
+    pub fn is_gae(&self) -> bool {
+        *self == Self::Gae
+    }
+}
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 enum RolloutBehavior {
@@ -73,6 +88,8 @@ pub struct GradientTrainingConfig {
     /// evaluation and baselines. `legacy` is omitted from serialized configs.
     #[serde(skip_serializing_if = "RewardProfile::is_legacy")]
     pub reward_profile: RewardProfile,
+    #[serde(skip_serializing_if = "ActorAdvantageBaseline::is_gae")]
+    pub actor_advantage_baseline: ActorAdvantageBaseline,
 }
 
 fn diagnostics_disabled(enabled: &bool) -> bool {
@@ -105,12 +122,21 @@ impl Default for GradientTrainingConfig {
             teacher: PolicyTeacher::Coordinated,
             diagnostics: false,
             reward_profile: RewardProfile::Legacy,
+            actor_advantage_baseline: ActorAdvantageBaseline::Gae,
         }
     }
 }
 
 impl GradientTrainingConfig {
     fn validate_shape(&self) -> Result<(), String> {
+        if self.actor_advantage_baseline == ActorAdvantageBaseline::InitialReference
+            && (self.algorithm != GradientAlgorithm::Ppo
+                || self.gamma != 1.0
+                || self.gae_lambda != 1.0
+                || self.initial_policy.is_none())
+        {
+            return Err("initial_reference actor advantage requires PPO, gamma=1, gae_lambda=1 and explicit initial_policy".into());
+        }
         if self.schema_version != GRADIENT_CONFIG_VERSION {
             return Err(format!(
                 "unsupported gradient training config schema {}",
@@ -228,6 +254,165 @@ struct GradientCheckpoint {
     native_ticks: u64,
     imitation_examples: Vec<ImitationExample>,
     baselines: Vec<BaselineResult>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    initial_reference: Option<InitialReference>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct InitialReferenceRow {
+    case_index: usize,
+    scenario_sha256: String,
+    seed: u64,
+    score: f64,
+    ticks: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct InitialReference {
+    schema_version: u32,
+    initial_policy_sha256: String,
+    input_fingerprint: String,
+    build_identity: serde_json::Value,
+    side: usize,
+    reward_profile: RewardProfile,
+    rows: Vec<InitialReferenceRow>,
+    rows_sha256: String,
+    episodes: u64,
+    native_ticks: u64,
+}
+
+fn collect_initial_reference(
+    config: &GradientTrainingConfig,
+    cases: &[ScenarioCase],
+    actor: &DensePolicy,
+    input_fingerprint: &str,
+) -> Result<Option<InitialReference>, String> {
+    if config.actor_advantage_baseline.is_gae() {
+        return Ok(None);
+    }
+    let mut rows = Vec::new();
+    for (case_index, case) in cases.iter().enumerate() {
+        let scenario_sha256 = sha256(&fs::read(&case.source).map_err(display_err)?);
+        for &seed in &config.seeds {
+            let mut episode = case.config.clone();
+            episode.seed = seed;
+            let bot = &mut episode.bots[config.side];
+            bot.platoon_policy = PlatoonPolicy::Learned;
+            bot.platoon_model = Some(actor.clone());
+            let metrics = case.prepared.run_metrics(&episode).map_err(display_err)?;
+            if metrics.summary.rejected != 0 {
+                return Err("initial reference episode rejected engine orders".into());
+            }
+            let outcome = metrics
+                .summary
+                .outcomes
+                .iter()
+                .find(|outcome| outcome.side as usize == config.side)
+                .ok_or("initial reference omitted controlled outcome")?;
+            let score = case
+                .reward(
+                    config.reward_profile,
+                    config.side,
+                    outcome,
+                    metrics.summary.issued_actions,
+                    &metrics.objective_success_ticks,
+                    metrics.summary.ticks,
+                )
+                .total;
+            if !score.is_finite() {
+                return Err("initial reference score is non-finite".into());
+            }
+            rows.push(InitialReferenceRow {
+                case_index,
+                scenario_sha256: scenario_sha256.clone(),
+                seed,
+                score,
+                ticks: metrics.summary.ticks,
+            });
+        }
+    }
+    Ok(Some(InitialReference {
+        schema_version: 1,
+        initial_policy_sha256: sha256(
+            &fs::read(
+                config
+                    .initial_policy
+                    .as_ref()
+                    .ok_or("initial reference requires initial_policy")?,
+            )
+            .map_err(display_err)?,
+        ),
+        input_fingerprint: input_fingerprint.into(),
+        build_identity: build_identity(),
+        side: config.side,
+        reward_profile: config.reward_profile,
+        rows_sha256: sha256(&serde_json::to_vec(&rows).map_err(display_err)?),
+        episodes: rows.len() as u64,
+        native_ticks: rows.iter().map(|row| row.ticks).sum(),
+        rows,
+    }))
+}
+
+fn validate_initial_reference(checkpoint: &GradientCheckpoint) -> Result<(), String> {
+    let config = &checkpoint.config;
+    if config.actor_advantage_baseline.is_gae() {
+        return if checkpoint.initial_reference.is_none() {
+            Ok(())
+        } else {
+            Err("GAE checkpoint must not contain initial reference rows".into())
+        };
+    }
+    let table = checkpoint
+        .initial_reference
+        .as_ref()
+        .ok_or("initial reference rows missing from checkpoint")?;
+    let policy = config
+        .initial_policy
+        .as_ref()
+        .ok_or("initial reference policy missing")?;
+    if table.schema_version != 1
+        || table.initial_policy_sha256 != sha256(&fs::read(policy).map_err(display_err)?)
+        || table.input_fingerprint != checkpoint.input_fingerprint
+        || table.build_identity != checkpoint.build_identity
+        || table.side != config.side
+        || table.reward_profile != config.reward_profile
+        || table.rows.len() != config.train.len() * config.seeds.len()
+        || table.episodes != table.rows.len() as u64
+        || table.rows_sha256 != sha256(&serde_json::to_vec(&table.rows).map_err(display_err)?)
+    {
+        return Err("initial reference identity, rows or integrity hash mismatch".into());
+    }
+    let mut total_ticks = 0u64;
+    for (index, row) in table.rows.iter().enumerate() {
+        let case_index = index / config.seeds.len();
+        let scenario = config.train[case_index]
+            .canonicalize()
+            .map_err(display_err)?;
+        let scenario_config: ach_minibar::EpisodeConfig =
+            serde_json::from_slice(&fs::read(&scenario).map_err(display_err)?)
+                .map_err(display_err)?;
+        if row.case_index != case_index
+            || row.scenario_sha256 != sha256(&fs::read(&scenario).map_err(display_err)?)
+            || row.seed != config.seeds[index % config.seeds.len()]
+            || !row.score.is_finite()
+            || row.ticks == 0
+            || row.ticks > scenario_config.max_ticks
+        {
+            return Err("initial reference scenario/seed order or score/tick mismatch".into());
+        }
+        total_ticks = total_ticks
+            .checked_add(row.ticks)
+            .ok_or("initial reference tick overflow")?;
+    }
+    if total_ticks != table.native_ticks
+        || checkpoint.completed_episodes < table.episodes
+        || checkpoint.native_ticks < table.native_ticks
+    {
+        return Err("initial reference work accounting mismatch".into());
+    }
+    Ok(())
 }
 
 fn initial_best_rollout_behavior() -> RolloutBehavior {
@@ -327,6 +512,12 @@ pub fn run_new(
         &config.development_seeds,
     )?;
     let train_stats = evaluate_cases(&train, &parent_config, &actor, &config.seeds)?;
+    // Explicit one-time work; this never touches the sampler/optimizer RNG.
+    let initial_reference = collect_initial_reference(&config, &train, &actor, &fingerprint)?;
+    let reference_episodes = initial_reference.as_ref().map_or(0, |table| table.episodes);
+    let reference_ticks = initial_reference
+        .as_ref()
+        .map_or(0, |table| table.native_ticks);
     fs::create_dir(output).map_err(display_err)?;
     let mut checkpoint = GradientCheckpoint {
         schema_version: GRADIENT_CHECKPOINT_VERSION,
@@ -347,12 +538,15 @@ pub fn run_new(
         best_actor: actor,
         completed_episodes: (baselines.iter().map(|b| b.stats.episodes).sum::<usize>()
             + baseline_stats.episodes
-            + train_stats.episodes) as u64,
+            + train_stats.episodes) as u64
+            + reference_episodes,
         native_ticks: baselines.iter().map(|b| b.stats.native_ticks).sum::<u64>()
             + baseline_stats.native_ticks
-            + train_stats.native_ticks,
+            + train_stats.native_ticks
+            + reference_ticks,
         imitation_examples: Vec::new(),
         baselines,
+        initial_reference,
     };
     save_gradient_artifacts(output, &checkpoint)?;
     let target = checkpoint.config.iterations;
@@ -430,6 +624,7 @@ pub fn resume_run(run_dir: &Path, additional_iterations: usize) -> Result<(), St
             "gradient checkpoint contains invalid counters, scores, RNG, or examples".into(),
         );
     }
+    validate_initial_reference(&checkpoint)?;
     reconcile_gradient_history(run_dir, checkpoint.completed_iterations)?;
     let train = prepare_cases(&checkpoint.config.train, checkpoint.config.side)?;
     let development = prepare_cases(&checkpoint.config.development, checkpoint.config.side)?;
@@ -580,6 +775,22 @@ struct PpoSample {
     actor_eligible: bool,
 }
 
+fn apply_initial_reference_advantage(
+    samples: &mut [PpoSample],
+    sampled_score: f64,
+    reference_score: f64,
+) -> Result<(), String> {
+    // Subtract before narrowing: an f32 terminal reward can erase small gains.
+    let delta = (sampled_score - reference_score) / 1000.0;
+    if !delta.is_finite() || delta.abs() > f64::from(f32::MAX) {
+        return Err("initial reference actor advantage is non-finite".into());
+    }
+    for sample in samples.iter_mut().filter(|sample| sample.actor_eligible) {
+        sample.advantage = delta as f32;
+    }
+    Ok(())
+}
+
 struct RolloutJob {
     case_index: usize,
     seed: u64,
@@ -697,6 +908,13 @@ fn gradient_train_loop(
                 .as_ref()
                 .map_or(serde_json::Value::Null, RewardTotals::means);
         }
+        if let Some(reference) = &checkpoint.initial_reference {
+            row["actor_advantage_baseline"] =
+                serde_json::to_value(checkpoint.config.actor_advantage_baseline)
+                    .map_err(display_err)?;
+            row["initial_reference_episodes"] = reference.episodes.into();
+            row["initial_reference_ticks"] = reference.native_ticks.into();
+        }
         if checkpoint.config.diagnostics {
             row["diagnostics"] = serde_json::json!({
                 "schema_version": 1,
@@ -806,9 +1024,13 @@ fn collect_training_rollouts(
             })
             .collect()
     });
-    for run in runs {
+    for (run_index, run) in runs.into_iter().enumerate() {
         let (case_index, episode, components) = run?;
         let reward = components.total;
+        let reference_score = checkpoint
+            .initial_reference
+            .as_ref()
+            .map(|table| table.rows[run_index].score);
         result.score += reward;
         if !profile.is_legacy() {
             result
@@ -821,13 +1043,20 @@ fn collect_training_rollouts(
         let decisions =
             controlled_policy_decisions(episode.decisions, checkpoint.config.side as u8);
         if checkpoint.config.diagnostics {
-            result.diagnostics.push(training_episode_diagnostics(
+            let mut diagnostic = training_episode_diagnostics(
                 &cases[case_index],
                 &episode.summary,
                 &decisions,
                 checkpoint.config.side,
                 &components,
-            )?);
+            )?;
+            if let Some(reference) = reference_score {
+                diagnostic["actor_advantage_baseline"] = "initial_reference".into();
+                diagnostic["initial_reference_score"] = reference.into();
+                diagnostic["reference_score_delta"] = (reward - reference).into();
+                diagnostic["reference_actor_advantage"] = ((reward - reference) / 1000.0).into();
+            }
+            result.diagnostics.push(diagnostic);
         }
         match checkpoint.config.algorithm {
             GradientAlgorithm::Imitation => {
@@ -854,13 +1083,17 @@ fn collect_training_rollouts(
                 }
             }
             GradientAlgorithm::Ppo => {
-                result.ppo.extend(episode_ppo_samples(
+                let mut samples = episode_ppo_samples(
                     decisions,
                     reward as f32 / 1000.0,
                     &checkpoint.critic,
                     checkpoint.config.gamma,
                     checkpoint.config.gae_lambda,
-                )?);
+                )?;
+                if let Some(reference) = reference_score {
+                    apply_initial_reference_advantage(&mut samples, reward, reference)?;
+                }
+                result.ppo.extend(samples);
             }
         }
     }
@@ -1206,7 +1439,11 @@ fn train_ppo(
                 .into_iter()
                 .map(|value| (value / batch.len() as f64) as f32)
                 .collect();
-            if actor_examples > 0 {
+            let reference_zero_gradient = checkpoint.config.actor_advantage_baseline
+                == ActorAdvantageBaseline::InitialReference
+                && checkpoint.config.entropy == 0.0
+                && actor_gradient.iter().all(|value| *value == 0.0);
+            if actor_examples > 0 && !reference_zero_gradient {
                 checkpoint.actor_optimizer.update(
                     &mut checkpoint.actor.parameters,
                     &actor_gradient,
@@ -1350,7 +1587,7 @@ fn save_gradient_artifacts(output: &Path, checkpoint: &GradientCheckpoint) -> Re
         &output.join("checkpoint.json"),
         &serde_json::to_vec_pretty(checkpoint).map_err(display_err)?,
     )?;
-    let report = serde_json::json!({
+    let mut report = serde_json::json!({
         "schema_version": checkpoint.schema_version,
         "build_identity": checkpoint.build_identity,
         "config": checkpoint.config,
@@ -1370,6 +1607,11 @@ fn save_gradient_artifacts(output: &Path, checkpoint: &GradientCheckpoint) -> Re
         "imitation_examples": checkpoint.imitation_examples.len(),
         "teacher_label_origin": checkpoint.config.teacher,
     });
+    if let Some(reference) = &checkpoint.initial_reference {
+        report["initial_reference"] = serde_json::to_value(reference).map_err(display_err)?;
+        report["actor_advantage_baseline"] = "initial_reference".into();
+        report["actor_advantage_contract"] = "actor-only (sampled terminal score - frozen initial greedy case/seed score)/1000, f64 subtraction then f32; GAE critic targets unchanged; eligible-sample standardization can erase uniform deltas; fixed-baseline expectation applies to unclipped on-policy gradients, not arbitrary multi-epoch clipped PPO".into();
+    }
     atomic_write(
         &output.join("report.json"),
         &serde_json::to_vec_pretty(&report).map_err(display_err)?,
@@ -1656,11 +1898,138 @@ mod tests {
             native_ticks: 0,
             imitation_examples: Vec::new(),
             baselines: Vec::new(),
+            initial_reference: None,
         };
         train_ppo(&mut checkpoint, samples[1..].to_vec()).unwrap();
         assert_eq!(checkpoint.actor.parameters, actor.parameters);
         assert_eq!(checkpoint.actor_optimizer.step(), 0);
         assert_eq!(checkpoint.critic_optimizer.step(), 1);
+    }
+
+    #[test]
+    fn initial_reference_delta_uses_f64_and_changes_only_eligible_actor_advantages() {
+        let critic =
+            DensePolicy::zeroed("test", vec!["x".into()], vec!["value".into()], 0).unwrap();
+        let decisions = vec![
+            policy_decision(0, 1, [true, true, false, false], PolicyBehavior::Sampled),
+            policy_decision(0, 2, [true, false, false, false], PolicyBehavior::Sampled),
+            policy_decision(0, 3, [true, true, false, false], PolicyBehavior::Greedy),
+        ];
+        let before = episode_ppo_samples(decisions, 1.0, &critic, 0.9, 0.8).unwrap();
+        let mut samples = before.clone();
+        let sampled = 1020.00001;
+        let reference = 1020.0;
+        assert_eq!(
+            sampled as f32 - reference as f32,
+            0.0,
+            "narrowing first would erase the change"
+        );
+        apply_initial_reference_advantage(&mut samples, sampled, reference).unwrap();
+        assert_eq!(samples.len(), 3);
+        assert!(samples[0].advantage > 0.0);
+        assert_eq!(
+            samples[0].advantage,
+            ((sampled - reference) / 1000.0) as f32
+        );
+        assert!((samples[0].return_target - 0.72_f32.powi(2)).abs() < 1.0e-6);
+        assert_eq!(samples[2].return_target, 1.0);
+        for (old, new) in before.iter().zip(&samples) {
+            assert_eq!(old.decision, new.decision);
+            assert_eq!(old.return_target, new.return_target);
+            assert_eq!(old.actor_eligible, new.actor_eligible);
+            if !old.actor_eligible {
+                assert_eq!(old.advantage, new.advantage);
+            }
+        }
+        assert!(apply_initial_reference_advantage(&mut samples, f64::INFINITY, reference).is_err());
+    }
+
+    #[test]
+    fn fixed_bernoulli_baseline_preserves_unclipped_expected_score_gradient() {
+        let p = 0.6_f64;
+        for baseline in [0.0, 0.3, 0.8, 1.2] {
+            let expected = p * (1.0 - baseline) * (1.0 - p) + (1.0 - p) * -baseline * -p;
+            assert!((expected - p * (1.0 - p)).abs() < 1.0e-14);
+        }
+    }
+
+    #[test]
+    fn initial_reference_zero_delta_skips_actor_adam_with_stale_momentum() {
+        let actor = DensePolicy::zeroed(
+            "test",
+            vec!["x".into()],
+            vec!["a".into(), "b".into(), "c".into(), "d".into()],
+            0,
+        )
+        .unwrap();
+        let critic =
+            DensePolicy::zeroed("test", vec!["x".into()], vec!["value".into()], 0).unwrap();
+        let mut checkpoint = GradientCheckpoint {
+            schema_version: GRADIENT_CHECKPOINT_VERSION,
+            build_identity: serde_json::Value::Null,
+            config: GradientTrainingConfig {
+                algorithm: GradientAlgorithm::Ppo,
+                epochs: 2,
+                batch_size: 4,
+                entropy: 0.0,
+                actor_advantage_baseline: ActorAdvantageBaseline::InitialReference,
+                ..Default::default()
+            },
+            input_fingerprint: String::new(),
+            bundle_inputs: vec![],
+            actor: actor.clone(),
+            critic,
+            actor_optimizer: Adam::new(actor.parameters.len()),
+            critic_optimizer: Adam::new(2),
+            rng: DeterministicRng::new(2),
+            completed_iterations: 0,
+            best_development_score: 0.0,
+            best_train_rollout_score_before_update: 0.0,
+            best_train_rollout_behavior: RolloutBehavior::Greedy,
+            best_iteration: 0,
+            best_actor: actor,
+            completed_episodes: 0,
+            native_ticks: 0,
+            imitation_examples: vec![],
+            baselines: vec![],
+            initial_reference: None,
+        };
+        // Seed real Adam moments before the zero-gradient batch.
+        checkpoint
+            .actor_optimizer
+            .update(&mut checkpoint.actor.parameters, &[0.5; 8], 0.01, 1.0)
+            .unwrap();
+        let actor_before = checkpoint.actor.clone();
+        let optimizer_before = checkpoint.actor_optimizer.clone();
+        let mut default = checkpoint.clone();
+        default.config.actor_advantage_baseline = ActorAdvantageBaseline::Gae;
+        let samples = vec![PpoSample {
+            decision: policy_decision(0, 0, [true, true, true, true], PolicyBehavior::Sampled),
+            advantage: 0.0,
+            return_target: 1.0,
+            actor_eligible: true,
+        }];
+        train_ppo(&mut checkpoint, samples.clone()).unwrap();
+        assert_eq!(checkpoint.actor, actor_before);
+        assert_eq!(checkpoint.actor_optimizer, optimizer_before);
+        assert_eq!(checkpoint.critic_optimizer.step(), 2, "critic still trains");
+        let mut uniform = checkpoint.clone();
+        let mut common_improvement = vec![samples[0].clone(); 3];
+        for sample in &mut common_improvement {
+            sample.advantage = 2.0;
+        }
+        train_ppo(&mut uniform, common_improvement).unwrap();
+        assert_eq!(
+            uniform.actor, actor_before,
+            "standardization erases a uniform positive delta"
+        );
+        assert_eq!(uniform.actor_optimizer, optimizer_before);
+        train_ppo(&mut default, samples).unwrap();
+        assert_ne!(
+            default.actor.parameters, actor_before.parameters,
+            "GAE retains old zero-gradient momentum behavior"
+        );
+        assert_eq!(default.actor_optimizer.step(), optimizer_before.step() + 2);
     }
 
     #[test]
