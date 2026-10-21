@@ -459,6 +459,7 @@ impl HierarchyBot {
             return Err(CoreError::InvalidInput);
         }
         self.last_tick = Some(s.tick);
+        self.scheduler.invalidate_fire_targets(s, &self.roster);
         let closure_start = self.book.closures().len();
         for result in &feedback.commands {
             let _ = self.scheduler.acknowledge(result.clone());
@@ -597,6 +598,7 @@ impl HierarchyBot {
             return Err(CoreError::InvalidInput);
         }
         self.last_tick = Some(s.tick);
+        self.scheduler.invalidate_fire_targets(s, &self.roster);
         let closure_start = self.book.closures().len();
         let mut order_acks = vec![];
         let mut events = vec![];
@@ -1329,3 +1331,7 @@ mod plan_event_tests {
         assert_eq!(decoded["squads"][0]["units"], 3);
     }
 }
+
+#[cfg(test)]
+#[path = "runtime_fire_target_tests.rs"]
+mod fire_target_tests;

@@ -497,6 +497,12 @@ pub enum CoreCommand {
         target: Option<Target>,
         pursuit: bool,
     },
+    /// Independent current-entity fire preference; never authorizes movement or pursuit.
+    /// None clears only the native fire preference.
+    SetFireTarget {
+        unit: UnitId,
+        target: Option<UnitId>,
+    },
     QueueProduction {
         factory: UnitId,
         definition: String,
@@ -513,7 +519,9 @@ pub enum CoreCommand {
 impl CoreCommand {
     pub fn unit(&self) -> UnitId {
         match self {
-            Self::CombatIntent { unit, .. } | Self::CancelOrders { unit } => *unit,
+            Self::CombatIntent { unit, .. }
+            | Self::CancelOrders { unit }
+            | Self::SetFireTarget { unit, .. } => *unit,
             Self::QueueProduction { factory, .. } | Self::CancelProduction { factory, .. } => {
                 *factory
             }

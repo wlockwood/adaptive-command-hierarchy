@@ -1,0 +1,1057 @@
+diff --git a/src/strategy.rs b/src/strategy.rs
+--- a/src/strategy.rs
++++ b/src/strategy.rs
+@@ -77,6 +77,12 @@
+         entities: Vec<EntityId>,
+         target: AttackTarget,
+         mode: OrderMode,
++    },
++    /// Prefer a current, feasible enemy for ordinary fire without changing movement.
++    /// None clears only this preference. Explicit Attack retains precedence.
++    SetFireTarget {
++        entities: Vec<EntityId>,
++        target: Option<EntityId>,
+     },
+     Build {
+         builder: EntityId,
+@@ -373,6 +379,22 @@
+                 }
+             }
+         }
++        StrategyAction::SetFireTarget { entities, target } => {
++            validate_entities(side, entities, |capability| capability.attack, world)?;
++            if let Some(entity) = target {
++                let found = validate_target(*entity, world)?;
++                if !world.is_valid_side(found.side) {
++                    return Err(ActionRejection::InvalidTarget);
++                }
++                if found.side == side {
++                    return Err(ActionRejection::FriendlyTarget);
++                }
++                if !world.is_observed(side, *entity) {
++                    return Err(ActionRejection::TargetNotObserved);
++                }
++            }
++            Ok(())
++        }
+         StrategyAction::Build {
+             builder,
+             definition,
+@@ -1687,6 +1709,7 @@
+         entities: BTreeMap<EntityId, ActionEntity>,
+         queue_len: usize,
+         reject_placement: bool,
++        unobserved: Option<EntityId>,
+     }
+ 
+     impl ActionWorld for TestWorld {
+@@ -1702,8 +1725,8 @@
+             position.x >= 0.0 && position.z >= 0.0 && position.x <= 1_000.0 && position.z <= 1_000.0
+         }
+ 
+-        fn is_observed(&self, _side: SideId, _entity: EntityId) -> bool {
+-            true
++        fn is_observed(&self, _side: SideId, entity: EntityId) -> bool {
++            self.unobserved != Some(entity)
+         }
+ 
+         fn definition_exists(&self, definition: &str) -> bool {
+@@ -2227,4 +2250,67 @@
+             StrategyAction::Move { entities, .. } if entities == &[builder_id]
+         ));
+     }
+-}
++    #[test]
++    fn fire_target_validation_uses_existing_authority_visibility_and_envelope_guards() {
++        let action = |entities, target| StrategyAction::SetFireTarget { entities, target };
++        let mut w = world();
++        w.entities.insert(id(4), capable(255));
++        for (a, expected) in [
++            (action(vec![id(1)], Some(id(3))), Ok(())),
++            (action(vec![id(1)], None), Ok(())),
++            (
++                action(vec![], Some(id(3))),
++                Err(ActionRejection::EmptySelection),
++            ),
++            (
++                action(vec![id(1), id(1)], Some(id(3))),
++                Err(ActionRejection::DuplicateEntity),
++            ),
++            (
++                action(vec![id(3)], Some(id(1))),
++                Err(ActionRejection::NotOwned),
++            ),
++            (
++                action(vec![id(1)], Some(id(2))),
++                Err(ActionRejection::FriendlyTarget),
++            ),
++            (
++                action(vec![id(1)], Some(id(4))),
++                Err(ActionRejection::InvalidTarget),
++            ),
++            (
++                action(vec![id(1)], Some(id(90))),
++                Err(ActionRejection::InvalidTarget),
++            ),
++        ] {
++            assert_eq!(validate_action(0, &a, &w), expected, "{a:?}");
++        }
++        w.unobserved = Some(id(3));
++        assert_eq!(
++            validate_action(0, &action(vec![id(1)], Some(id(3))), &w),
++            Err(ActionRejection::TargetNotObserved)
++        );
++        w.entities.get_mut(&id(1)).unwrap().capabilities.attack = false;
++        assert_eq!(
++            validate_action(0, &action(vec![id(1)], None), &w),
++            Err(ActionRejection::CapabilityMissing)
++        );
++        w.entities.get_mut(&id(1)).unwrap().capabilities.attack = true;
++        w.entities.get_mut(&id(3)).unwrap().alive = false;
++        assert_eq!(
++            validate_action(0, &action(vec![id(1)], Some(id(3))), &w),
++            Err(ActionRejection::InvalidTarget)
++        );
++        w.entities.get_mut(&id(3)).unwrap().alive = true;
++        w.unobserved = None;
++        let mut validator = ActionValidator::default();
++        let queued = QueuedAction {
++            side: 0,
++            sequence: 7,
++            apply_at_tick: 0,
++            action: action(vec![id(1)], Some(id(3))),
++        };
++        assert_eq!(validator.validate_envelope(&queued, &w), Ok(()));
++        assert!(validator.validate_envelope(&queued, &w).is_err());
++    }
++}
+diff --git a/src/world.rs b/src/world.rs
+--- a/src/world.rs
++++ b/src/world.rs
+@@ -484,6 +484,8 @@
+     movement_goals: BTreeMap<EntityId, VecDeque<Vec2>>,
+     movement_route_epochs: BTreeMap<EntityId, u64>,
+     attack_orders: BTreeMap<EntityId, AttackTarget>,
++    // Independent fire preference, bound to its issuing native team.
++    fire_targets: BTreeMap<EntityId, (u8, EntityId)>,
+     repair_orders: BTreeMap<EntityId, EntityId>,
+     reclaim_orders: BTreeMap<EntityId, ReclaimTarget>,
+     observation_policy: ObservationPolicy,
+@@ -634,6 +636,7 @@
+             movement_goals: BTreeMap::new(),
+             movement_route_epochs: BTreeMap::new(),
+             attack_orders: BTreeMap::new(),
++            fire_targets: BTreeMap::new(),
+             repair_orders: BTreeMap::new(),
+             reclaim_orders: BTreeMap::new(),
+             observation_policy: config.observation_policy,
+@@ -1414,6 +1417,8 @@
+         self.movement_goals.remove(&entity);
+         self.movement_route_epochs.remove(&entity);
+         self.factories.remove(&entity);
++        self.fire_targets
++            .retain(|source, (_, target)| *source != entity && *target != entity);
+         let linked_project = self
+             .projects
+             .iter()
+@@ -1492,6 +1497,11 @@
+ 
+     pub fn pending_action_count(&self) -> usize {
+         self.action_inbox.len()
++    }
++
++    /// Requested unit-wide priority, distinct from native selection and launches.
++    pub fn fire_target(&self, entity: EntityId) -> Option<EntityId> {
++        self.fire_targets.get(&entity).map(|(_, target)| *target)
+     }
+ 
+     pub fn attack_order(&self, entity: EntityId) -> Option<AttackTarget> {
+@@ -2528,6 +2538,15 @@
+                     self.attack_orders.insert(*entity, *target);
+                 }
+             }
++            StrategyAction::SetFireTarget { entities, target } => {
++                for entity in entities {
++                    if let Some(target) = target {
++                        self.fire_targets.insert(*entity, (queued.side, *target));
++                    } else {
++                        self.fire_targets.remove(entity);
++                    }
++                }
++            }
+             StrategyAction::Build {
+                 builder,
+                 definition,
+@@ -2587,6 +2606,7 @@
+                     self.movement_goals.remove(entity);
+                     self.movement_route_epochs.remove(entity);
+                     self.attack_orders.remove(entity);
++                    self.fire_targets.remove(entity);
+                     self.repair_orders.remove(entity);
+                     self.reclaim_orders.remove(entity);
+                     self.builder_tasks.remove(entity);
+@@ -2849,6 +2869,15 @@
+             hash_u64(&mut hash, project.progress.to_bits());
+             hash_u64(&mut hash, project.health.to_bits());
+             hash_u64(&mut hash, project.state as u64);
++        }
++        if !self.fire_targets.is_empty() {
++            hash_u64(&mut hash, 0x4649_5245_5452_4754);
++            hash_u64(&mut hash, self.fire_targets.len() as u64);
++            for (source, (side, target)) in &self.fire_targets {
++                hash_u64(&mut hash, source.to_raw());
++                hash_u64(&mut hash, u64::from(*side));
++                hash_u64(&mut hash, target.to_raw());
++            }
+         }
+         if let Some(combat) = &self.combat {
+             hash_u64(&mut hash, combat.stepper.deterministic_state_hash());
+@@ -4088,6 +4117,26 @@
+             };
+             entities.into_iter().map(|e| (e.id, e)).collect()
+         });
++        self.fire_targets.retain(|source, (side, target)| {
++            self.entities
++                .get(*source)
++                .is_some_and(|u| u.health > 0.0 && u.owner == *side)
++                && self
++                    .entities
++                    .get(*target)
++                    .is_some_and(|u| u.health > 0.0 && u.owner < 2 && u.owner != *side)
++                && observations
++                    .get(*side as usize)
++                    .and_then(|contacts| contacts.get(target))
++                    .is_some_and(|c| {
++                        matches!(
++                            c.visibility,
++                            ObservationVisibility::LineOfSight
++                                | ObservationVisibility::Radar
++                                | ObservationVisibility::Sonar
++                        )
++                    })
++        });
+         let combat = self.combat.as_mut().expect("combat is enabled");
+         for (side, contacts) in observations.iter().enumerate() {
+             let disclosed: Vec<_> = contacts
+@@ -4182,9 +4231,6 @@
+                     })
+                     .flatten()
+             });
+-            if let Some(target) = target_entity {
+-                combat.targets.insert(id, target);
+-            }
+             let mut destination = self
+                 .movement_orders
+                 .get(&id)
+@@ -4236,12 +4282,33 @@
+                     }
+                 }
+             }
++            // A fire preference is never an input to locomotion, including
++            // transient zero-throttle hull alignment or post-route pursuit.
++            let fire_target = (!self.attack_orders.contains_key(&id))
++                .then(|| {
++                    let (_, target) = self.fire_targets.get(&id)?;
++                    let contact = contacts.get(target)?;
++                    Self::automatic_target_candidate(
++                        &self.entities,
++                        &self.catalog,
++                        id,
++                        entity,
++                        *target,
++                        contact,
++                    )
++                    .map(|(target, _)| target)
++                })
++                .flatten()
++                .or(target_entity);
++            if let Some(target) = fire_target {
++                combat.targets.insert(id, target);
++            }
+             combat
+                 .stepper
+                 .set_command(
+                     id.to_raw(),
+                     CombatCommand {
+-                        target: target_entity.map(EntityId::to_raw),
++                        target: fire_target.map(EntityId::to_raw),
+                         destination,
+                         throttle,
+                     },
+@@ -4262,45 +4329,57 @@
+         source: &WorldEntity,
+         contacts: &BTreeMap<EntityId, ObservedEntity>,
+     ) -> Option<EntityId> {
+-        let source_definition = catalog.get(source.definition)?;
+         contacts
+             .iter()
+             .filter_map(|(id, contact)| {
+-                if *id == source_id
+-                    || contact.side >= 2
+-                    || contact.side == source.owner
+-                    || !matches!(
+-                        contact.visibility,
+-                        ObservationVisibility::LineOfSight
+-                            | ObservationVisibility::Radar
+-                            | ObservationVisibility::Sonar
+-                    )
+-                {
+-                    return None;
+-                }
+-                let target = entities.get(*id)?;
+-                let definition = catalog.get(target.definition)?;
+-                let distance = source.position.distance_squared(contact.position);
+-                source_definition
+-                    .weapons
+-                    .iter()
+-                    .any(|weapon| {
+-                        !weapon.manual_fire
+-                            && weapon.range > 0.0
+-                            && distance <= weapon.range * weapon.range
+-                            && (weapon.only_target_categories.is_empty()
+-                                || weapon.only_target_categories.iter().any(|allowed| {
+-                                    definition
+-                                        .strategic
+-                                        .target_categories
+-                                        .iter()
+-                                        .any(|category| category.eq_ignore_ascii_case(allowed))
+-                                }))
+-                    })
+-                    .then_some((*id, distance))
++                Self::automatic_target_candidate(entities, catalog, source_id, source, *id, contact)
+             })
+             .min_by(|(a, ad), (b, bd)| ad.total_cmp(bd).then(a.cmp(b)))
+             .map(|(id, _)| id)
++    }
++
++    fn automatic_target_candidate(
++        entities: &EntityStore<WorldEntity>,
++        catalog: &WorldCatalog,
++        source_id: EntityId,
++        source: &WorldEntity,
++        id: EntityId,
++        contact: &ObservedEntity,
++    ) -> Option<(EntityId, f32)> {
++        let source_definition = catalog.get(source.definition)?;
++
++        if id == source_id
++            || contact.side >= 2
++            || contact.side == source.owner
++            || !matches!(
++                contact.visibility,
++                ObservationVisibility::LineOfSight
++                    | ObservationVisibility::Radar
++                    | ObservationVisibility::Sonar
++            )
++        {
++            return None;
++        }
++        let target = entities.get(id)?;
++        let definition = catalog.get(target.definition)?;
++        let distance = source.position.distance_squared(contact.position);
++        source_definition
++            .weapons
++            .iter()
++            .any(|weapon| {
++                !weapon.manual_fire
++                    && weapon.range > 0.0
++                    && distance <= weapon.range * weapon.range
++                    && (weapon.only_target_categories.is_empty()
++                        || weapon.only_target_categories.iter().any(|allowed| {
++                            definition
++                                .strategic
++                                .target_categories
++                                .iter()
++                                .any(|category| category.eq_ignore_ascii_case(allowed))
++                        }))
++            })
++            .then_some((id, distance))
+     }
+ 
+     fn apply_combat_state(&mut self) {
+@@ -8100,4 +8179,685 @@
+             assert!(w.take_witnessed_destructions(0).is_empty());
+         }
+     }
++    fn fire_target_action(
++        world: &mut World,
++        shooter: EntityId,
++        target: Option<EntityId>,
++        sequence: u64,
++    ) {
++        world.enqueue_action(QueuedAction {
++            side: 0,
++            sequence,
++            apply_at_tick: world.tick,
++            action: StrategyAction::SetFireTarget {
++                entities: vec![shooter],
++                target,
++            },
++        });
++    }
++    fn fire_target_pair() -> (World, EntityId, EntityId, EntityId) {
++        let mut w = combat_world(10000.);
++        let source = w
++            .spawn_active(0, UnitDefId(0), Vec2::new(24., 32.), BuildFacing::East)
++            .unwrap();
++        let near = w
++            .spawn_active(1, UnitDefId(1), Vec2::new(64., 64.), BuildFacing::West)
++            .unwrap();
++        let far = w
++            .spawn_active(1, UnitDefId(1), Vec2::new(104., 32.), BuildFacing::West)
++            .unwrap();
++        w.enable_combat(7, "BOT", 16.).unwrap();
++        (w, source, near, far)
++    }
++    #[test]
++    fn fire_target_priority_changes_actual_native_launch_and_clear_restores_nearest() {
++        let (mut w, s, near, far) = fire_target_pair();
++        fire_target_action(&mut w, s, Some(far), 1);
++        w.step_seconds(1. / 30.);
++        assert_eq!(w.action_decisions[0].result, Ok(()));
++        assert_eq!(w.combat.as_ref().unwrap().targets.get(&s), Some(&far));
++        assert_eq!(w.weapon_shot_sequences(s), Some(vec![1]));
++        w.step_seconds(1. / 30.);
++        assert!(w.entities.get(far).unwrap().health < 100.);
++        assert_eq!(w.entities.get(near).unwrap().health, 100.);
++        for _ in 0..20 {
++            w.step_seconds(1. / 30.);
++            assert_eq!(w.combat.as_ref().unwrap().targets.get(&s), Some(&far));
++        }
++        fire_target_action(&mut w, s, None, 2);
++        w.step_seconds(1. / 30.);
++        assert_eq!(w.combat.as_ref().unwrap().targets.get(&s), Some(&near));
++    }
++    fn fire_target_low_range_world() -> (World, EntityId, EntityId) {
++        let mut w = combat_world(10000.);
++        let mut defs = w.catalog.definitions.to_vec();
++        defs[0].weapons[0].range = 24.;
++        defs[0].weapons[0].damage = 0.;
++        w.catalog = Arc::new(WorldCatalog::new(defs).unwrap());
++        let shooter = w
++            .spawn_active(0, UnitDefId(0), Vec2::new(16., 32.), BuildFacing::East)
++            .unwrap();
++        let target = w
++            .spawn_active(1, UnitDefId(1), Vec2::new(112., 32.), BuildFacing::West)
++            .unwrap();
++        w.enable_combat(7, "BOT", 16.).unwrap();
++        (w, shooter, target)
++    }
++    fn fire_target_move(w: &mut World, s: EntityId, point: Vec2, mode: OrderMode, sequence: u64) {
++        w.enqueue_action(QueuedAction {
++            side: 0,
++            sequence,
++            apply_at_tick: w.tick,
++            action: StrategyAction::Move {
++                entities: vec![s],
++                destination: point,
++                mode,
++            },
++        });
++    }
++    fn fire_target_assert_movement_command(w: &mut World, s: EntityId) {
++        // Assembly occurs before physics pops completed route cells. Inspect
++        // the next command assembled from current queue state, not the prior
++        // tick's command after apply_combat_state has advanced that queue.
++        w.prepare_combat_commands();
++        let dest = w.movement_orders.get(&s).and_then(|q| q.front().copied());
++        let target = w
++            .combat
++            .as_ref()
++            .unwrap()
++            .targets
++            .get(&s)
++            .copied()
++            .map(EntityId::to_raw);
++        let before = w.combat_state_hash();
++        w.combat
++            .as_mut()
++            .unwrap()
++            .stepper
++            .set_command(
++                s.to_raw(),
++                CombatCommand {
++                    target,
++                    destination: dest,
++                    throttle: if dest.is_some() { 1. } else { 0. },
++                },
++            )
++            .unwrap();
++        assert_eq!(
++            before,
++            w.combat_state_hash(),
++            "raw command must have exactly the ordinary movement destination/throttle"
++        );
++    }
++    #[test]
++    fn fire_target_empty_queue_never_chases_but_attack_positive_control_does() {
++        let (mut w, s, t) = fire_target_low_range_world();
++        fire_target_action(&mut w, s, Some(t), 1);
++        for _ in 0..180 {
++            w.step_seconds(1. / 30.);
++            fire_target_assert_movement_command(&mut w, s);
++            assert_eq!(w.entities.get(s).unwrap().position, Vec2::new(16., 32.));
++            assert_eq!(w.fire_target(s), Some(t));
++        }
++        assert!(w.movement_goals.is_empty());
++        assert!(w.attack_orders.is_empty());
++        w.enqueue_action(QueuedAction {
++            side: 0,
++            sequence: 2,
++            apply_at_tick: w.tick,
++            action: StrategyAction::Attack {
++                entities: vec![s],
++                target: AttackTarget::Entity { entity: t },
++                mode: OrderMode::Replace,
++            },
++        });
++        w.step_seconds(1.);
++        assert!(w.entities.get(s).unwrap().position.x > 16.);
++    }
++    #[test]
++    fn fire_target_multiwaypoint_route_clear_replace_and_queue_exhaustion_match_control() {
++        for reverse in [false, true] {
++            let (mut w, s, t) = fire_target_low_range_world();
++            let (mut control, cs, _) = fire_target_low_range_world();
++            if reverse {
++                w.entities.get_mut(s).unwrap().heading = std::f32::consts::PI;
++                control.entities.get_mut(cs).unwrap().heading = std::f32::consts::PI;
++            }
++            for (point, mode, seq) in [
++                (Vec2::new(16., 80.), OrderMode::Replace, 1),
++                (Vec2::new(48., 80.), OrderMode::Append, 2),
++            ] {
++                fire_target_move(&mut w, s, point, mode, seq);
++                fire_target_move(&mut control, cs, point, mode, seq);
++            }
++            fire_target_action(&mut w, s, Some(t), 3);
++            let mut exhausted = false;
++            for tick in 0..450 {
++                if tick == 30 {
++                    fire_target_action(&mut w, s, None, 4);
++                }
++                if tick == 45 {
++                    fire_target_action(&mut w, s, Some(t), 5);
++                }
++                w.step_seconds(1. / 30.);
++                control.step_seconds(1. / 30.);
++                assert_eq!(w.movement_goals, control.movement_goals);
++                assert_eq!(w.movement_orders, control.movement_orders);
++                assert_eq!(w.movement_route_epochs, control.movement_route_epochs);
++                let a = w
++                    .combat
++                    .as_ref()
++                    .unwrap()
++                    .stepper
++                    .combatant(s.to_raw())
++                    .unwrap();
++                let b = control
++                    .combat
++                    .as_ref()
++                    .unwrap()
++                    .stepper
++                    .combatant(cs.to_raw())
++                    .unwrap();
++                assert_eq!(
++                    (a.position, a.heading, a.speed),
++                    (b.position, b.heading, b.speed),
++                    "tick{tick}"
++                );
++                fire_target_assert_movement_command(&mut w, s);
++                exhausted |= !w.movement_goals.contains_key(&s);
++            }
++            assert!(exhausted, "probe must run beyond genuine queue exhaustion");
++            assert_eq!(w.fire_target(s), Some(t));
++        }
++    }
++    #[test]
++    fn fire_target_out_of_range_is_soft_fallback_and_does_not_cancel_explicit_attack() {
++        let (mut w, s, near, far) = fire_target_pair();
++        w.entities.get_mut(far).unwrap().position = Vec2::new(127., 127.);
++        fire_target_action(&mut w, s, Some(far), 1);
++        w.step_seconds(1. / 30.);
++        assert_eq!(w.fire_target(s), Some(far));
++        assert_eq!(w.combat.as_ref().unwrap().targets.get(&s), Some(&near));
++        w.entities.get_mut(far).unwrap().position = Vec2::new(104., 32.);
++        w.enqueue_action(QueuedAction {
++            side: 0,
++            sequence: 2,
++            apply_at_tick: w.tick,
++            action: StrategyAction::Attack {
++                entities: vec![s],
++                target: AttackTarget::Entity { entity: near },
++                mode: OrderMode::Append,
++            },
++        });
++        w.step_seconds(1. / 30.);
++        assert_eq!(w.combat.as_ref().unwrap().targets.get(&s), Some(&near));
++        assert_eq!(w.fire_target(s), Some(far));
++        fire_target_move(&mut w, s, Vec2::new(24., 48.), OrderMode::Replace, 3);
++        w.step_seconds(1. / 30.);
++        assert_eq!(w.attack_order(s), None);
++        assert_eq!(w.fire_target(s), Some(far));
++        assert_eq!(w.combat.as_ref().unwrap().targets.get(&s), Some(&far));
++    }
++    #[test]
++    fn fire_target_filtered_loss_return_death_and_team_changes_clear_persistence() {
++        for case in [
++            "loss",
++            "target_death",
++            "source_death",
++            "source_team",
++            "target_team",
++        ] {
++            let (mut w, s, _, t) = fire_target_pair();
++            w.set_observation_policy(ObservationPolicy::Filtered {
++                line_of_sight_range: 90.,
++                radar_range: 0.,
++                radar_position_resolution: 0.,
++                remember_last_seen: true,
++            });
++            fire_target_action(&mut w, s, Some(t), 1);
++            w.step_seconds(1. / 30.);
++            assert_eq!(w.fire_target(s), Some(t), "{case}");
++            match case {
++                "loss" => w.entities.get_mut(t).unwrap().position = Vec2::new(127., 127.),
++                "target_death" => {
++                    w.destroy_entity(t);
++                }
++                "source_death" => {
++                    w.destroy_entity(s);
++                }
++                "source_team" => w.entities.get_mut(s).unwrap().owner = 1,
++                "target_team" => w.entities.get_mut(t).unwrap().owner = 0,
++                _ => unreachable!(),
++            }
++            w.step_seconds(1. / 30.);
++            assert_eq!(w.fire_target(s), None, "{case}");
++            if case == "loss" {
++                w.entities.get_mut(t).unwrap().position = Vec2::new(104., 32.);
++                w.step_seconds(1. / 30.);
++                assert_eq!(
++                    w.fire_target(s),
++                    None,
++                    "current return cannot resurrect preference"
++                );
++            }
++        }
++    }
++    #[test]
++    fn fire_target_hash_immediate_clear_cancel_and_action_replay_are_deterministic() {
++        let (mut w, s, near, far) = fire_target_pair();
++        let original = w.state_hash();
++        let action = StrategyAction::SetFireTarget {
++            entities: vec![s],
++            target: Some(far),
++        };
++        let encoded = serde_json::to_vec(&action).unwrap();
++        let decoded: StrategyAction = serde_json::from_slice(&encoded).unwrap();
++        assert_eq!(decoded, action);
++        w.execute_action(&QueuedAction {
++            side: 0,
++            sequence: 1,
++            apply_at_tick: 0,
++            action,
++        });
++        let far_hash = w.state_hash();
++        assert_ne!(original, far_hash);
++        w.execute_action(&QueuedAction {
++            side: 0,
++            sequence: 2,
++            apply_at_tick: 0,
++            action: StrategyAction::SetFireTarget {
++                entities: vec![s],
++                target: Some(near),
++            },
++        });
++        assert_ne!(w.state_hash(), far_hash);
++        w.execute_action(&QueuedAction {
++            side: 0,
++            sequence: 3,
++            apply_at_tick: 0,
++            action: StrategyAction::SetFireTarget {
++                entities: vec![s],
++                target: None,
++            },
++        });
++        assert_eq!(w.state_hash(), original);
++        let (mut replay, rs, rnear, rfar) = fire_target_pair();
++        for tick in 0..75 {
++            for (world, shooter, target) in [(&mut w, s, far), (&mut replay, rs, rfar)] {
++                if tick == 0 {
++                    fire_target_action(world, shooter, Some(target), 1);
++                }
++                if tick == 30 {
++                    fire_target_action(world, shooter, None, 2);
++                }
++                if tick == 45 {
++                    fire_target_action(world, shooter, Some(target), 3);
++                }
++                if tick == 60 {
++                    world.enqueue_action(QueuedAction {
++                        side: 0,
++                        sequence: 4,
++                        apply_at_tick: world.tick,
++                        action: StrategyAction::Cancel {
++                            target: CancelTarget::Orders { entity: shooter },
++                        },
++                    });
++                }
++                world.step_seconds(1. / 30.);
++            }
++            assert_eq!(
++                w.state_hash(),
++                replay.state_hash(),
++                "replayed native tick{tick}"
++            );
++        }
++        assert_eq!(near, rnear);
++        assert_eq!(w.fire_target(s), None);
++    }
++    #[test]
++    fn fire_target_keeps_fixed_script_manual_category_and_resource_firing_gates() {
++        for case in [
++            "turret",
++            "fixed",
++            "script",
++            "manual",
++            "shield",
++            "interceptor",
++            "category",
++            "resources",
++        ] {
++            let mut w = combat_world(if case == "resources" { 0. } else { 10000. });
++            let mut defs = w.catalog.definitions.to_vec();
++            let weapon = &mut defs[0].weapons[0];
++            match case {
++                "fixed" => {
++                    weapon.turret = false;
++                    weapon.main_direction = Some([0., 0., 1.]);
++                    weapon.max_angle_difference = Some(10.);
++                }
++                "script" => weapon.turret_yaw_limit_degrees = Some(45.),
++                "manual" => weapon.manual_fire = true,
++                "shield" => weapon.is_shield = true,
++                "interceptor" => weapon.interceptor = 1,
++                "category" => weapon.only_target_categories = vec!["AIR".into()],
++                _ => {}
++            }
++            w.catalog = Arc::new(WorldCatalog::new(defs).unwrap());
++            let source = w
++                .spawn_active(0, UnitDefId(0), Vec2::new(64., 64.), BuildFacing::East)
++                .unwrap();
++            w.spawn_active(1, UnitDefId(1), Vec2::new(85., 64.), BuildFacing::West)
++                .unwrap();
++            let priority = w
++                .spawn_active(1, UnitDefId(1), Vec2::new(30., 64.), BuildFacing::West)
++                .unwrap();
++            w.enable_combat(7, "BOT", 16.).unwrap();
++            fire_target_action(&mut w, source, Some(priority), 1);
++            for _ in 0..24 {
++                w.step_seconds(1. / 30.);
++                assert_eq!(
++                    w.entities.get(source).unwrap().position,
++                    Vec2::new(64., 64.)
++                );
++                assert_eq!(
++                    w.entities.get(source).unwrap().heading,
++                    BuildFacing::East.heading(),
++                    "{case}: priority cannot rotate hull"
++                );
++            }
++            let shots = w.weapon_shot_sequences(source).unwrap()[0];
++            if case == "turret" {
++                assert!(shots > 0);
++            } else {
++                assert_eq!(shots, 0, "{case}");
++            }
++        }
++    }
++    #[test]
++    fn fire_target_does_not_change_braking_coast_or_fixed_wing_minimum_motion() {
++        for aircraft in [false, true] {
++            let build = || {
++                let (mut w, s, t) = fire_target_low_range_world();
++                if aircraft {
++                    let mut defs = w.catalog.definitions.to_vec();
++                    defs[0].flight = Some(crate::model::FlightDef {
++                        cruise_altitude: 20.,
++                        minimum_speed: 8.,
++                        attack_run: false,
++                        hover: false,
++                        turn_radius: None,
++                    });
++                    w.catalog = Arc::new(WorldCatalog::new(defs).unwrap());
++                    w.combat = None;
++                    w.enable_combat(7, "BOT", 16.).unwrap();
++                }
++                fire_target_move(&mut w, s, Vec2::new(80., 80.), OrderMode::Replace, 1);
++                w.step_seconds(0.5);
++                (w, s, t)
++            };
++            let (mut w, s, t) = build();
++            let (mut c, cs, _) = build();
++            let before = w.entities.get(s).unwrap().position;
++            for (world, source) in [(&mut w, s), (&mut c, cs)] {
++                world.enqueue_action(QueuedAction {
++                    side: 0,
++                    sequence: 2,
++                    apply_at_tick: world.tick,
++                    action: StrategyAction::Cancel {
++                        target: CancelTarget::Orders { entity: source },
++                    },
++                });
++            }
++            fire_target_action(&mut w, s, Some(t), 3);
++            for _ in 0..90 {
++                w.step_seconds(1. / 30.);
++                c.step_seconds(1. / 30.);
++                let a = w
++                    .combat
++                    .as_ref()
++                    .unwrap()
++                    .stepper
++                    .combatant(s.to_raw())
++                    .unwrap();
++                let b = c
++                    .combat
++                    .as_ref()
++                    .unwrap()
++                    .stepper
++                    .combatant(cs.to_raw())
++                    .unwrap();
++                assert_eq!(
++                    (a.position, a.heading, a.speed),
++                    (b.position, b.heading, b.speed)
++                );
++            }
++            assert_ne!(
++                w.entities.get(s).unwrap().position,
++                before,
++                "physical coast/aircraft travel must not be teleported away"
++            );
++        }
++    }
++    #[test]
++    fn fire_target_current_radar_sonar_and_validation_to_tick_contact_loss() {
++        for sonar in [false, true] {
++            let mut w = combat_world(10000.);
++            let mut defs = w.catalog.definitions.to_vec();
++            defs[0].strategic.sight_distance = Some(0.);
++            if sonar {
++                defs[0].strategic.sonar_radius = Some(180.);
++            } else {
++                defs[0].strategic.radar_radius = Some(180.);
++            }
++            w.catalog = Arc::new(WorldCatalog::new(defs).unwrap());
++            let s = w
++                .spawn_active(0, UnitDefId(0), Vec2::new(24., 32.), BuildFacing::East)
++                .unwrap();
++            let t = w
++                .spawn_active(1, UnitDefId(1), Vec2::new(80., 32.), BuildFacing::West)
++                .unwrap();
++            w.enable_combat(7, "BOT", 16.).unwrap();
++            w.set_observation_policy(ObservationPolicy::Filtered {
++                line_of_sight_range: 0.,
++                radar_range: 0.,
++                radar_position_resolution: 0.,
++                remember_last_seen: true,
++            });
++            let obs = w.observation(0).unwrap();
++            let contact = obs.entities.iter().find(|e| e.id == t).unwrap();
++            assert_eq!(
++                contact.visibility,
++                if sonar {
++                    ObservationVisibility::Sonar
++                } else {
++                    ObservationVisibility::Radar
++                }
++            );
++            assert_eq!(contact.definition, None);
++            fire_target_action(&mut w, s, Some(t), 1);
++            w.step_seconds(1. / 30.);
++            assert_eq!(w.action_decisions[0].result, Ok(()));
++            assert_eq!(w.fire_target(s), Some(t));
++            // Accept while current, then lose the contact before command assembly.
++            fire_target_action(&mut w, s, Some(t), 2);
++            w.process_actions();
++            assert_eq!(w.action_decisions[0].result, Ok(()));
++            let mut defs = w.catalog.definitions.to_vec();
++            defs[0].strategic.radar_radius = Some(0.);
++            defs[0].strategic.sonar_radius = Some(0.);
++            w.catalog = Arc::new(WorldCatalog::new(defs).unwrap());
++            w.prepare_combat_commands();
++            assert_eq!(w.fire_target(s), None);
++            fire_target_action(&mut w, s, Some(t), 3);
++            let before = w.state_hash();
++            w.process_actions();
++            assert_eq!(
++                w.action_decisions[0].result,
++                Err(crate::strategy::ActionRejection::TargetNotObserved)
++            );
++            assert_eq!(before, w.state_hash());
++        }
++    }
++    #[test]
++    fn fire_target_default_frozen_native_vectors() {
++        let mut digests = Vec::new();
++        for case in 0..4 {
++            let mut w = combat_world(10000.);
++            let mut defs = w.catalog.definitions.to_vec();
++            if case == 3 {
++                defs[0].weapons[0].turret_yaw_limit_degrees = Some(45.);
++                defs[0].movement.reverse_speed = 12.;
++            }
++            w.catalog = Arc::new(WorldCatalog::new(defs).unwrap());
++            let source = w
++                .spawn_active(0, UnitDefId(0), Vec2::new(24., 32.), BuildFacing::West)
++                .unwrap();
++            let target = w
++                .spawn_active(1, UnitDefId(1), Vec2::new(104., 64.), BuildFacing::West)
++                .unwrap();
++            w.enable_combat(7, "BOT", 16.).unwrap();
++            match case {
++                1 => {
++                    for (point, mode, sequence) in [
++                        (Vec2::new(24., 96.), OrderMode::Replace, 1),
++                        (Vec2::new(64., 96.), OrderMode::Append, 2),
++                    ] {
++                        w.enqueue_action(QueuedAction {
++                            side: 0,
++                            sequence,
++                            apply_at_tick: 0,
++                            action: StrategyAction::Move {
++                                entities: vec![source],
++                                destination: point,
++                                mode,
++                            },
++                        });
++                    }
++                }
++                2 => order_attack(&mut w, source, target),
++                _ => {}
++            }
++            let mut digest = 0xcbf29ce484222325;
++            for _ in 0..180 {
++                w.step_seconds(1. / 30.);
++                hash_u64(&mut digest, w.state_hash());
++            }
++            digests.push(digest);
++        }
++        eprintln!("frozen native vectors {digests:?}");
++        assert_eq!(
++            digests,
++            vec![
++                1694027133613147386,
++                7925859477029664491,
++                1694027133613147386,
++                13843545261982778773
++            ]
++        );
++    }
++
++    #[test]
++    fn fire_target_blocked_route_keeps_actual_motion_equal_and_finishes_queued_job() {
++        let build = || {
++            let (mut w, s, t) = fire_target_low_range_world();
++            w.spawn_active(1, UnitDefId(2), Vec2::new(64., 80.), BuildFacing::East)
++                .unwrap();
++            fire_target_move(&mut w, s, Vec2::new(16., 80.), OrderMode::Replace, 1);
++            fire_target_move(&mut w, s, Vec2::new(96., 80.), OrderMode::Append, 2);
++            (w, s, t)
++        };
++        let (mut w, s, t) = build();
++        let (mut c, cs, _) = build();
++        fire_target_action(&mut w, s, Some(t), 3);
++        let mut exhausted = false;
++        for _ in 0..450 {
++            w.step_seconds(1. / 30.);
++            c.step_seconds(1. / 30.);
++            assert_eq!(w.movement_orders, c.movement_orders);
++            assert_eq!(w.movement_goals, c.movement_goals);
++            let a = w
++                .combat
++                .as_ref()
++                .unwrap()
++                .stepper
++                .combatant(s.to_raw())
++                .unwrap();
++            let b = c
++                .combat
++                .as_ref()
++                .unwrap()
++                .stepper
++                .combatant(cs.to_raw())
++                .unwrap();
++            assert_eq!(
++                (a.position, a.heading, a.speed),
++                (b.position, b.heading, b.speed)
++            );
++            exhausted |= !w.movement_goals.contains_key(&s);
++        }
++        assert!(exhausted);
++        assert_eq!(w.fire_target(s), Some(t));
++    }
++    #[test]
++    fn fire_target_ghost_and_remembered_are_never_live_priorities() {
++        for building in [false, true] {
++            let mut w = combat_world(10000.);
++            let mut defs = w.catalog.definitions.to_vec();
++            defs[1].strategic.is_mobile = !building;
++            defs[1].strategic.is_building = building;
++            w.catalog = Arc::new(WorldCatalog::new(defs).unwrap());
++            let s = w
++                .spawn_active(0, UnitDefId(0), Vec2::new(24., 32.), BuildFacing::East)
++                .unwrap();
++            let t = w
++                .spawn_active(1, UnitDefId(1), Vec2::new(104., 64.), BuildFacing::West)
++                .unwrap();
++            w.enable_combat(7, "BOT", 16.).unwrap();
++            w.set_observation_policy(ObservationPolicy::Filtered {
++                line_of_sight_range: 100.,
++                radar_range: 0.,
++                radar_position_resolution: 0.,
++                remember_last_seen: true,
++            });
++            fire_target_action(&mut w, s, Some(t), 1);
++            w.step_seconds(1. / 30.);
++            assert_eq!(w.fire_target(s), Some(t));
++            w.entities.get_mut(s).unwrap().position = Vec2::new(8., 8.);
++            w.entities.get_mut(t).unwrap().position = Vec2::new(127., 127.);
++            w.prepare_combat_commands();
++            let obs = w.observation(0).unwrap();
++            let stale = obs.entities.iter().find(|c| c.id == t).unwrap();
++            assert_eq!(
++                stale.visibility,
++                if building {
++                    ObservationVisibility::Ghost
++                } else {
++                    ObservationVisibility::Remembered
++                }
++            );
++            assert_eq!(w.fire_target(s), None);
++            fire_target_action(&mut w, s, Some(t), 2);
++            w.process_actions();
++            assert_eq!(
++                w.action_decisions[0].result,
++                Err(crate::strategy::ActionRejection::TargetNotObserved)
++            );
++        }
++    }
++    #[test]
++    fn fire_target_priority_preserves_friendly_obstruction_and_restores_fire_after_clearance() {
++        let (mut w, s, _, t) = fire_target_pair();
++        let wall = w
++            .spawn_active(0, UnitDefId(2), Vec2::new(52., 32.), BuildFacing::South)
++            .unwrap();
++        fire_target_action(&mut w, s, Some(t), 1);
++        w.step_seconds(0.25);
++        assert_eq!(w.combat.as_ref().unwrap().targets.get(&s), Some(&t));
++        assert_eq!(w.weapon_shot_sequences(s), Some(vec![0]));
++        assert_eq!(w.entities.get(t).unwrap().health, 100.);
++        w.destroy_entity(wall);
++        w.step_seconds(0.25);
++        assert!(w.weapon_shot_sequences(s).unwrap()[0] > 0);
++        assert!(w.entities.get(t).unwrap().health < 100.);
++    }
+ }

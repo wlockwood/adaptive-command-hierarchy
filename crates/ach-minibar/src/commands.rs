@@ -74,6 +74,15 @@ impl PendingActions {
                     });
                 }
             }
+            CoreCommand::SetFireTarget { target, .. } => {
+                if target.is_some_and(|id| !s.current_contacts().any(|c| c.id == id)) {
+                    return Err(err("target_unavailable"));
+                }
+                actions.push(StrategyAction::SetFireTarget {
+                    entities: vec![unit],
+                    target: target.map(|id| EntityId::from_raw(id.0)),
+                });
+            }
             CoreCommand::QueueProduction { definition, .. } => {
                 actions.push(StrategyAction::FactoryQueue {
                     factory: unit,

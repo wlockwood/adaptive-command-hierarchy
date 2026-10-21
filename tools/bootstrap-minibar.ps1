@@ -6,7 +6,8 @@ param(
     [switch]$ApplyVelocityPatch,
     [switch]$ApplyArrivalPatch,
     [switch]$ApplyTurretPatch,
-    [switch]$ApplyTelemetryPatch
+    [switch]$ApplyTelemetryPatch,
+    [switch]$ApplyFireTargetPatch
 )
 $ErrorActionPreference = 'Stop'
 $achRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -21,10 +22,11 @@ $velocityPatch = Join-Path $achRoot 'patches/minibar-blocked-velocity.patch'
 $arrivalPatch = Join-Path $achRoot 'patches/minibar-ground-arrival.patch'
 $turretPatch = Join-Path $achRoot 'patches/minibar-turret-state.patch'
 $telemetryPatch = Join-Path $achRoot 'patches/minibar-shot-telemetry.patch'
+$fireTargetPatch = Join-Path $achRoot 'patches/minibar-fire-target.patch'
 $created = $false
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw 'Git is required.' }
 if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { throw 'Rust/Cargo supporting edition 2024 is required.' }
-foreach ($patchPath in @($routingPatch, $splashPatch, $evidencePatch, $velocityPatch, $arrivalPatch, $turretPatch, $telemetryPatch)) {
+foreach ($patchPath in @($routingPatch, $splashPatch, $evidencePatch, $velocityPatch, $arrivalPatch, $turretPatch, $telemetryPatch, $fireTargetPatch)) {
     if (-not (Test-Path -LiteralPath $patchPath -PathType Leaf)) { throw "Required MiniBAR patch is missing: $patchPath" }
 }
 if (-not (Test-Path -LiteralPath $minibarRoot)) {
@@ -40,7 +42,7 @@ $actual = & git -c "safe.directory=$minibarRoot" -C $minibarRoot rev-parse HEAD
 if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect MiniBAR revision.' }
 if ($actual.Trim() -notin @($revision, $routingRevision, $splashRevision)) { throw "MiniBAR is at $actual; expected a qualified revision ($revision, $routingRevision or $splashRevision). Existing checkout was left untouched." }
 # Later patches intentionally refine earlier patch hunks. Test and peel the
-# layers in a temporary copy, then reconstruct all seven before touching the sibling.
+# layers in a temporary copy, then reconstruct all eight before touching the sibling.
 $layers = @(
     [pscustomobject]@{ Name = 'routing'; Path = $routingPatch; Flag = 'ApplyRoutingPatch'; Allow = $ApplyRoutingPatch; Applied = $false },
     [pscustomobject]@{ Name = 'splash'; Path = $splashPatch; Flag = 'ApplySplashPatch'; Allow = $ApplySplashPatch; Applied = $false },
@@ -48,7 +50,8 @@ $layers = @(
     [pscustomobject]@{ Name = 'blocked-target velocity'; Path = $velocityPatch; Flag = 'ApplyVelocityPatch'; Allow = $ApplyVelocityPatch; Applied = $false },
     [pscustomobject]@{ Name = 'ground arrival'; Path = $arrivalPatch; Flag = 'ApplyArrivalPatch'; Allow = $ApplyArrivalPatch; Applied = $false },
     [pscustomobject]@{ Name = 'turret state'; Path = $turretPatch; Flag = 'ApplyTurretPatch'; Allow = $ApplyTurretPatch; Applied = $false },
-    [pscustomobject]@{ Name = 'shot telemetry'; Path = $telemetryPatch; Flag = 'ApplyTelemetryPatch'; Allow = $ApplyTelemetryPatch; Applied = $false }
+    [pscustomobject]@{ Name = 'shot telemetry'; Path = $telemetryPatch; Flag = 'ApplyTelemetryPatch'; Allow = $ApplyTelemetryPatch; Applied = $false },
+    [pscustomobject]@{ Name = 'nonpursuing fire target'; Path = $fireTargetPatch; Flag = 'ApplyFireTargetPatch'; Allow = $ApplyFireTargetPatch; Applied = $false }
 )
 $relativePaths = @($layers | ForEach-Object {
     foreach ($line in Get-Content -LiteralPath $_.Path) {
@@ -139,5 +142,5 @@ try {
 $dirty = & git -c "safe.directory=$minibarRoot" -C $minibarRoot status --porcelain --untracked-files=all
 if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect MiniBAR working tree.' }
 if ($dirty) { Write-Warning 'MiniBAR has local changes; ACH manifests fingerprint relevant source contents. No changes were reset.' }
-Write-Output "MiniBAR ready: $minibarRoot at $actual with ACH routing, splash, witnessed-destruction, blocked-target velocity, ground arrival, turret state and shot telemetry patches verified."
+Write-Output "MiniBAR ready: $minibarRoot at $actual with ACH routing, splash, witnessed-destruction, blocked-target velocity, ground arrival, turret state, shot telemetry and nonpursuing fire-target patches verified."
 Write-Output 'Next: cargo test --workspace --locked; cargo run -p ach-runner -- --scenario examples/hold.json'

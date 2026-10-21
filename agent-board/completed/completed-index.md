@@ -193,3 +193,8 @@ Latest milestone: [formation comparison results](../../design-docs/ACH-Formation
 | ACH-950 | DONE | Codex helper | [Typed shared-fire bridge design](../ACH-950-shared-fire-target-bridge-design.md); independent command/channel, pure Clear and late-feedback handling |
 | ACH-951 | DONE | Codex review | [Independent native capability review](../ACH-951-native-target-review.md); no source blocker, baseline physics and fallback limits explicit |
 | ACH-952 | DONE | Codex helper | [Default full native parity](../ACH-952-native-default-parity.md);2528 hashes and548 action rows/bytes exact,215 source files verified |
+| ACH-949 | DONE | Codex helper/root | [Native nonpursuing target preference](../ACH-949-nonpursuing-target-report.md);561 tests, reviewed portable eighth layer, no policy gain claimed |
+| ACH-953 | DONE | Codex helper/root | [Independent typed fire-target transport](../ACH-953-fire-target-transport-report.md);406 focused checks, latest-channel dedupe and lifecycle invalidation |
+| ACH-955 | DONE | Codex helper/root | [Eight-layer bootstrap](../ACH-955-fire-target-bootstrap.md); scratch safety/idempotency checks, backed-up real installation by root |
+| ACH-956 | DONE | Codex review | [Independent typed transport review](../ACH-956-fire-target-transport-review.md); no source blocker |
+| ACH-957 | DONE | Codex helper | [Transport default parity](../ACH-957-transport-default-parity.md);218 source files,2528 native hashes,548 actions and5060 decision records exact |

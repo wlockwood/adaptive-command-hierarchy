@@ -1,0 +1,14 @@
+{
+  "manifest_sha256": "863819b393977c36edd8045c5f1a19ff39e278c6285a16bff0d48ce0c40cad96",
+  "pilot_sha256": "458e548c137a1dbfcbc91f4c1d1943a24d0785d77d7131f06d7f43a4ed04a970",
+  "source_archive_sha256": "33a3a19529c7a8bb90abc0693862e9cd039203a21726d1ca19dae438bd76f422",
+  "parity_results_sha256": "c3cf401c346820211833e7c88af984a4177142889a06ec496e40d1fd86797f54",
+  "source_actual_and_archive_closure": true,
+  "source_member_count": 218,
+  "observed_zero_exit_invocations": 2,
+  "native_hashes": 2528,
+  "action_rows": 548,
+  "primary_decision_rows": 5060,
+  "full_output_bytes": 71584111,
+  "all_default_parity_gates_passed": true
+}
