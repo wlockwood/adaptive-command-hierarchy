@@ -455,3 +455,336 @@ fn actual_positioning_report_focus_wins_even_none_and_replacement_needs_no_clear
         "an explicit no-focus report must not invoke stationary fallback"
     );
 }
+
+fn objective_fixture(mode: &str) -> (HierarchyBot, ActorSnapshot) {
+    let mut s = snapshot();
+    let mut factory = s.profiles["fighter"].clone();
+    factory.name = "objective".into();
+    factory.role = UnitRole::Factory;
+    factory.range = 0.;
+    factory.damage = 0.;
+    factory.speed = 0.;
+    s.profiles.insert("objective".into(), factory);
+    s.contacts.push(Contact {
+        id: UnitId(91),
+        position: Point2::new(320., 200.),
+        identity: Some("objective".into()),
+        health_fraction: Some(1.),
+        visibility: Visibility::LineOfSight,
+        age_seconds: 0.,
+        position_error: 0.,
+    });
+    let mut value = serde_json::to_value(config(false)).unwrap();
+    value["target"] = 91.into();
+    value["shared_fire_target"] = mode.into();
+    (
+        HierarchyBot::new(serde_json::from_value(value).unwrap()).unwrap(),
+        s,
+    )
+}
+
+#[test]
+fn mission_target_first_overrides_per_unit_only_inside_existing_focus_eligible_cohort() {
+    let (mut bot, s) = objective_fixture("mission_target_first");
+    let out = bot.step(&s, &Default::default()).unwrap();
+    assert_eq!(
+        bot.shared_focus.map(|(_, id)| id),
+        Some(UnitId(90)),
+        "CP selection stays combat focus"
+    );
+    assert_eq!(
+        fire(&out),
+        vec![(UnitId(1), Some(UnitId(91))), (UnitId(2), Some(UnitId(91)))]
+    );
+    let (mut control, control_snapshot) = objective_fixture("current_combat_focus");
+    let baseline = control
+        .step(&control_snapshot, &Default::default())
+        .unwrap();
+    let primary = |step: &BotStep| {
+        step.commands
+            .iter()
+            .filter(|p| !matches!(p.command, CoreCommand::SetFireTarget { .. }))
+            .map(|p| p.command.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(primary(&out), primary(&baseline));
+    let station_evidence = |step: &BotStep| {
+        step.decision
+            .events
+            .iter()
+            .filter(|event| event.event == "combat_positioning")
+            .map(|event| event.detail.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(station_evidence(&out), station_evidence(&baseline));
+    for event in out
+        .decision
+        .events
+        .iter()
+        .filter(|event| event.event == "shared_fire_target")
+    {
+        let detail: serde_json::Value = serde_json::from_str(&event.detail).unwrap();
+        assert_eq!(
+            detail["focus"], "91",
+            "request evidence must name actual objective, not CP focus90"
+        );
+    }
+}
+
+#[test]
+fn legacy_mode_digest_fixture() {
+    for mode in ["off", "current_combat_focus"] {
+        let (mut bot, mut s) = objective_fixture(mode);
+        let mut receipts = AdapterFeedback::default();
+        let mut digest = 0xcbf29ce484222325_u64;
+        for tick in [0, 1, 3, 4, 6] {
+            s.tick = Tick(tick);
+            if tick == 4 {
+                s.contacts[1].visibility = Visibility::Remembered;
+            }
+            if tick == 6 {
+                s.contacts[1].visibility = Visibility::Radar;
+            }
+            let step = bot.step(&s, &receipts).unwrap();
+            for byte in serde_json::to_vec(&step.decision).unwrap() {
+                digest = (digest ^ u64::from(byte)).wrapping_mul(0x100000001b3);
+            }
+            receipts = feedback(&step.commands, true);
+        }
+        assert_eq!(
+            digest,
+            if mode == "off" {
+                0xf2b259446256b897
+            } else {
+                0x2e4d7f1ac462acba
+            },
+            "old mode decision bytes must match the frozen legal frame sequence"
+        );
+    }
+}
+
+#[test]
+fn mission_priority_is_individual_and_has_no_old_mode_or_mission_scope_effect() {
+    let (mut bot, mut s) = objective_fixture("mission_target_first");
+    bot.step(&s, &Default::default()).unwrap();
+    let order = bot.book.active().unwrap().clone();
+    s.contacts[1].position = Point2::new(380., 200.);
+    assert_eq!(
+        requested_fire_target(
+            SharedFireTarget::MissionTargetFirst,
+            Some(&order),
+            &s,
+            UnitId(1),
+            UnitId(90)
+        ),
+        UnitId(91),
+        "exact range boundary qualifies"
+    );
+    assert_eq!(
+        requested_fire_target(
+            SharedFireTarget::MissionTargetFirst,
+            Some(&order),
+            &s,
+            UnitId(2),
+            UnitId(90)
+        ),
+        UnitId(90),
+        "other shooter is outside its own conservative range"
+    );
+    for mode in [SharedFireTarget::Off, SharedFireTarget::CurrentCombatFocus] {
+        assert_eq!(
+            requested_fire_target(mode, Some(&order), &s, UnitId(1), UnitId(90)),
+            UnitId(90)
+        );
+    }
+    for kind in [
+        MissionKind::Hold,
+        MissionKind::Defend,
+        MissionKind::Withdraw,
+        MissionKind::Delay,
+    ] {
+        let mut other = order.clone();
+        other.kind = kind;
+        assert_eq!(
+            requested_fire_target(
+                SharedFireTarget::MissionTargetFirst,
+                Some(&other),
+                &s,
+                UnitId(1),
+                UnitId(90)
+            ),
+            UnitId(90)
+        );
+    }
+    let mut mismatch = order.clone();
+    mismatch.target = Some(UnitId(92));
+    assert_eq!(
+        requested_fire_target(
+            SharedFireTarget::MissionTargetFirst,
+            Some(&mismatch),
+            &s,
+            UnitId(1),
+            UnitId(90)
+        ),
+        UnitId(90)
+    );
+    let mut no_destroy = order.clone();
+    no_destroy.success = SuccessCondition::OccupyUntil {
+        region: order.region,
+        tick: order.deadline,
+    };
+    assert_eq!(
+        requested_fire_target(
+            SharedFireTarget::MissionTargetFirst,
+            Some(&no_destroy),
+            &s,
+            UnitId(1),
+            UnitId(90)
+        ),
+        UnitId(90)
+    );
+    no_destroy.success = SuccessCondition::Attrition {
+        region: order.region,
+        min_enemy_losses: 1,
+    };
+    assert_eq!(
+        requested_fire_target(
+            SharedFireTarget::MissionTargetFirst,
+            Some(&no_destroy),
+            &s,
+            UnitId(1),
+            UnitId(90)
+        ),
+        UnitId(90)
+    );
+}
+
+#[test]
+fn mission_priority_requires_current_alive_in_region_and_conservative_error_range() {
+    let (mut bot, s) = objective_fixture("mission_target_first");
+    bot.step(&s, &Default::default()).unwrap();
+    let order = bot.book.active().unwrap();
+    for visibility in [
+        Visibility::LineOfSight,
+        Visibility::Radar,
+        Visibility::Sonar,
+    ] {
+        let mut case = s.clone();
+        case.contacts[1].visibility = visibility;
+        case.contacts[1].health_fraction = None;
+        assert_eq!(
+            requested_fire_target(
+                SharedFireTarget::MissionTargetFirst,
+                Some(order),
+                &case,
+                UnitId(1),
+                UnitId(90)
+            ),
+            UnitId(91)
+        );
+    }
+    for case in 0..7 {
+        let mut altered = s.clone();
+        match case {
+            0 => altered.contacts[1].visibility = Visibility::Ghost,
+            1 => altered.contacts[1].visibility = Visibility::Remembered,
+            2 => altered.contacts[1].health_fraction = Some(0.),
+            3 => altered.contacts[1].position = Point2::new(700., 200.),
+            4 => altered.contacts[1].position_error = 64.01,
+            5 => altered.contacts[1].position_error = 61., // distance120 +61 >180
+            _ => altered.contacts.retain(|c| c.id != UnitId(91)),
+        }
+        assert_eq!(
+            requested_fire_target(
+                SharedFireTarget::MissionTargetFirst,
+                Some(order),
+                &altered,
+                UnitId(1),
+                UnitId(90)
+            ),
+            UnitId(90),
+            "case {case}"
+        );
+    }
+    let mut boundary = s.clone();
+    boundary.contacts[1].position_error = 60.;
+    assert_eq!(
+        requested_fire_target(
+            SharedFireTarget::MissionTargetFirst,
+            Some(order),
+            &boundary,
+            UnitId(1),
+            UnitId(90)
+        ),
+        UnitId(91)
+    );
+}
+
+#[test]
+fn objective_contact_loss_and_scope_exit_track_requested_target_not_cp_focus() {
+    let (mut bot, mut s) = objective_fixture("mission_target_first");
+    let initial = fire_proposals(&bot.step(&s, &Default::default()).unwrap());
+    assert!(initial.iter().all(|p| matches!(
+        p.command,
+        CoreCommand::SetFireTarget {
+            target: Some(UnitId(91)),
+            ..
+        }
+    )));
+    s.tick = Tick(1);
+    s.contacts[1].visibility = Visibility::Remembered;
+    assert!(
+        fire(&bot.step(&s, &feedback(&initial, true)).unwrap()).is_empty(),
+        "native contact-loss pruning needs no redundant clear"
+    );
+    assert_eq!(
+        bot.shared_fire.managed().count(),
+        0,
+        "tracked actual objective was pruned while CP focus90 stayed current"
+    );
+    assert_eq!(bot.shared_focus.map(|(_, id)| id), Some(UnitId(90)));
+    s.tick = Tick(3);
+    let fallback = fire_proposals(&bot.step(&s, &Default::default()).unwrap());
+    assert_eq!(fallback.len(), 2);
+    assert!(fallback.iter().all(|p| matches!(
+        p.command,
+        CoreCommand::SetFireTarget {
+            target: Some(UnitId(90)),
+            ..
+        }
+    )));
+    s.tick = Tick(6);
+    s.contacts[1].visibility = Visibility::Radar;
+    let objective = fire_proposals(&bot.step(&s, &feedback(&fallback, true)).unwrap());
+    assert_eq!(objective.len(), 2);
+    assert!(objective.iter().all(|p| matches!(
+        p.command,
+        CoreCommand::SetFireTarget {
+            target: Some(UnitId(91)),
+            ..
+        }
+    )));
+    stop_engagement(&mut bot);
+    s.tick = Tick(7);
+    let clears = fire_proposals(&bot.step(&s, &feedback(&objective, true)).unwrap());
+    assert_eq!(clears.len(), 2);
+    assert!(
+        clears
+            .iter()
+            .all(|p| matches!(p.command, CoreCommand::SetFireTarget { target: None, .. }))
+    );
+    s.tick = Tick(8);
+    assert!(fire(&bot.step(&s, &feedback(&clears, true)).unwrap()).is_empty());
+}
+
+#[test]
+fn objective_in_range_cannot_add_shooters_outside_cp_focus_gate_or_enable_front_limited() {
+    let (mut bot, mut s) = objective_fixture("mission_target_first");
+    s.contacts[1].position = Point2::new(205., 220.); // short-range unit3 can reach only objective
+    s.units[1].definition = "front_limited".into();
+    let mut fixed = s.profiles["fighter"].clone();
+    fixed.combat.front_limited = true;
+    s.profiles.insert("front_limited".into(), fixed);
+    let out = bot.step(&s, &Default::default()).unwrap();
+    assert_eq!(fire(&out), vec![(UnitId(1), Some(UnitId(91)))]);
+}

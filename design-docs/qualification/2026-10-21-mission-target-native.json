@@ -1,0 +1,19 @@
+{
+  "input_manifest_sha256": "ea9305e28aef2d35606ff34e283c90b7dde8d71f4dd40ac6eb0d2ec4689b7413",
+  "execution_manifest_sha256": "09303570f181642d3190f5ec25198d8328577b12df255ddfa9a7d18340063117",
+  "reviewed_pilot_sha256": "b9a932fa08ac499f1dd5bdebf09af1adb5683e38dd4bb827c85dbd1698bd9338",
+  "supplement_sha256": "1370f176cfa8d209f90ecd2ee578e0bbd31f1d11a778f1806acb404734382018",
+  "results_sha256": "83d0c6d96adb1d9131736200f9eb5083ea44ca3f2ec8229200406652f1d95d46",
+  "diagnostic_evidence_sha256": "69846e5e34efccf352758a6b00aa7bfef81ba8bd58ca385265cd305956bfb116",
+  "source_member_counts": {
+    "ach": 149,
+    "minibar": 74
+  },
+  "source_input_runner_reference_closure": true,
+  "observed_exit_zero_jobs": 3,
+  "maximum_diagnostic_native_workers": 1,
+  "all_control_parity_gates_asserted": true,
+  "prediction_and_original_clock_gates_passed": true,
+  "no_source_build_identity_equality_assumed": true,
+  "full_output_bytes": 144222816
+}

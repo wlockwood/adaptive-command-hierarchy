@@ -133,7 +133,7 @@ pub(crate) fn fire_target_overrides(config: &EpisodeConfig) -> Vec<serde_json::V
         .enumerate()
         .filter(|(_, bot)| !bot.shared_fire_target.is_off())
         .map(|(side, bot)| {
-            serde_json::json!({
+            let mut disclosure = serde_json::json!({
                 "side": side,
                 "shared_fire_target": bot.shared_fire_target,
                 "contract": SHARED_FIRE_TARGET_CONTRACT,
@@ -144,7 +144,12 @@ pub(crate) fn fire_target_overrides(config: &EpisodeConfig) -> Vec<serde_json::V
                 "effect": "soft native fire preference only; it adds no movement, pursuit, or target chase",
                 "launch_limit": "a preference does not guarantee a shot; native weapon, category, range, turret arc, reload, obstruction and other firing gates still apply, and no alternate-target fallback is guaranteed for later launch checks",
                 "identity": "the enabled typed config value changes configuration_fingerprint; bundle and executor identifiers are unchanged"
-            })
+            });
+            if bot.shared_fire_target == ach_core::SharedFireTarget::MissionTargetFirst {
+                disclosure["contract"] = "mission-target-first-v1".into();
+                disclosure["target_priority"] = "diagnostic per-unit override only after unchanged current CombatPositioner-focus shooter eligibility: prefer the exact active Raid Destroy mission target only when it is current LOS/radar/sonar, alive if known, in the mission region, has position error at most 64, and distance plus error is within this shooter's observed range; otherwise request the existing combat focus; no cohort or movement change".into();
+            }
+            disclosure
         })
         .collect()
 }
@@ -445,6 +450,12 @@ pub fn write_artifacts(output: &Path, c: &EpisodeConfig, r: &EpisodeResult) -> R
     let mut manifest = serde_json::json!({"schema_version":1,"bot":"Adaptive Command Hierarchy","bundle":bundle,"actor_schema":1,"executor_version":executor,"mechanics":"MiniBAR approximate; BAR fidelity unverified","fixture_data":if c.catalog_path.is_none(){"illustrative synthetic units, not BAR stats"}else{"explicit external catalog"},"configuration":effective_configuration,"configuration_identity_version":2,"configuration_fingerprint":fingerprint(&config),"fingerprint_algorithm":"fnv1a64","catalog_fingerprint":external_hash(&c.catalog_path)?,"map_fingerprint":external_hash(&c.map_path)?,"build":build_identity(),"executable":executable_identity()?,"current_worktree":{"identity_stage":"artifact-write","ach":identity(&root)?,"minibar":identity(&minibar)?},"profiling":r.profile,"known_limits":["Loaded weights do not establish learned superiority; compare matched baselines","No BAR/Recoil validation","No explicit focus-fire in bounded formations; uses engine auto acquisition","Fixture ground combat only; no allied-platoon strategy or special abilities","Actor completion and referee outcome can disagree"],"views":{"decisions.jsonl":"side-tagged legal actor decisions","referee.json":"authoritative evaluation, never actor input","actions.jsonl":"actual side-tagged engine orders"}});
     if !fire_target_overrides.is_empty() {
         manifest["known_limits"][2] = "The opt-in shared-combat-focus-v1 requests a soft current-focus preference; native mount, arc, reload, obstruction, and other launch gates still apply, so focus fire is not guaranteed".into();
+        if c.bots
+            .iter()
+            .any(|bot| bot.shared_fire_target == ach_core::SharedFireTarget::MissionTargetFirst)
+        {
+            manifest["known_limits"][2] = "The diagnostic mission-target-first-v1 requests a soft per-unit mission-target preference after unchanged combat-focus eligibility, falling back to that focus; native mount, arc, reload, obstruction, and other launch gates still apply, so objective fire is not guaranteed; other enabled sides retain their disclosed preference contract".into();
+        }
         manifest["fire_target_overrides"] = fire_target_overrides.into();
     }
     if !action_set_overrides.is_empty() {
@@ -544,6 +555,71 @@ mod tests {
 mod shared_fire_target_identity_tests {
     use super::*;
     use ach_core::{PlatoonPolicy, SharedFireTarget};
+
+    #[test]
+    fn mission_target_first_is_a_distinct_diagnostic_disclosure_with_unchanged_base_eligibility() {
+        let mut old = EpisodeConfig::default();
+        old.bots[0].platoon_policy = PlatoonPolicy::Direct;
+        old.bots[0].shared_fire_target = SharedFireTarget::CurrentCombatFocus;
+        let before = fire_target_overrides(&old);
+        // Frozen ACH-961 macro evaluated independently: exact old disclosure bytes.
+        assert_eq!(
+            fingerprint(&serde_json::to_vec(&before).unwrap()),
+            "f3ee960a885830d3"
+        );
+        let (_, executor) = execution_identity(&old);
+        let mut diagnostic = old.clone();
+        diagnostic.bots[0].shared_fire_target = SharedFireTarget::MissionTargetFirst;
+        diagnostic.validate().unwrap();
+        let after = fire_target_overrides(&diagnostic);
+        assert_eq!(after[0]["contract"], "mission-target-first-v1");
+        assert_eq!(after[0]["shared_fire_target"], "mission_target_first");
+        assert_eq!(before[0]["contract"], SHARED_FIRE_TARGET_CONTRACT);
+        assert!(before[0].get("target_priority").is_none());
+        assert_eq!(execution_identity(&old), execution_identity(&diagnostic));
+        assert_ne!(
+            configuration_identity_bytes(&old, 2, executor).unwrap(),
+            configuration_identity_bytes(&diagnostic, 2, executor).unwrap()
+        );
+        for key in [
+            "scope",
+            "focus_eligibility",
+            "shooter_eligibility",
+            "profile_limits",
+            "effect",
+            "launch_limit",
+            "identity",
+        ] {
+            assert_eq!(
+                before[0][key], after[0][key],
+                "base eligibility/effect cannot expand: {key}"
+            );
+        }
+        for phrase in [
+            "diagnostic per-unit",
+            "unchanged current CombatPositioner-focus shooter eligibility",
+            "exact active Raid Destroy",
+            "current LOS/radar/sonar",
+            "alive if known",
+            "mission region",
+            "64",
+            "distance plus error",
+            "otherwise request the existing combat focus",
+            "no cohort or movement change",
+        ] {
+            assert!(
+                after[0]["target_priority"]
+                    .as_str()
+                    .unwrap()
+                    .contains(phrase)
+            );
+        }
+        assert_eq!(
+            fire_target_overrides(&old),
+            before,
+            "metadata evaluation cannot mutate old mode"
+        );
+    }
 
     #[test]
     fn omitted_and_explicit_off_have_no_resolved_field_override_or_identity_change() {

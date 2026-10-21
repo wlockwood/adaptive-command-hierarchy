@@ -35,9 +35,26 @@ Both Off controls reproduce every old native hash, complete summary, objective c
 
 The complete ten-case initializer check rejects shared focus for training: both ringed seeds lose4 versus initializer2 and production3. The other eight cases meet their casualty budgets. All20 new episodes exit0 with original goals, actor agreement and zero rejects. All ten Off controls exactly match the earlier initializer's summaries, clocks and final hashes.
 
+## Mission-target-priority continuation
+
+The separate diagnostic option `"shared_fire_target": "mission_target_first"` keeps the same combat-focus eligibility, cadence and movement. After a shooter qualifies, it prefers the exact active Raid Destroy objective only if that objective is current, in-region and individually within conservative range; otherwise it requests the existing combat focus. This does not add shooters or change other mission kinds. Off and CurrentCombatFocus command and metadata digests remain exact.
+
+On the original C1 ringed43 capture, this destroys the lab at1414 with2 losses (episode ends1417), versus Off1508/3 and CurrentCombatFocus1638/4. All original friendly units launch. Both control captures reproduce every earlier native hash, summary, clock, raw action and primary decision. The ordered lab receives more preference requests and has less health at the predeclared comparison ticks; telemetry does not identify the target of each actual projectile.
+
+The complete40-cell comparison uses both unchanged models, ten original cases, and Off/mission priority:
+
+| Model | Original safety limits with mission priority | Six Raid first-success sum, Off → priority | Whole-episode sum, Off → priority |
+| --- | --- | --- | --- |
+| formation232 |10/10 pass; both initializer and production casualty caps |7077 →7040 |13392 →13350 |
+| C1 |Rejected: favorable7 loses2 versus cap1 |8501 →8397 |14820 →14718 |
+
+The formation232 timing gain is0.52%, with both favorable raids18 ticks slower. C1's faster sum cannot offset its extra casualty. All20 Off controls match their original summaries, objective clocks, final native hashes and normalized configurations exactly. These are exposed development regressions, not transfer evidence. The option remains explicit, defaults stay Off, and ACH-966 training continues on the earlier qualified executor without it.
+
+Evidence: [source and checks](../agent-board/ACH-967-mission-target-priority.md), [independent review](../agent-board/ACH-969-mission-target-source-review.md), [three matched captures](../agent-board/ACH-968-mission-target-native.md), and [complete ordinary comparison](../agent-board/ACH-971-mission-target-matrix.md). The new full playback is `runs/ach-968/full/C1-ringed43-mission_target_first/replay.html`.
+
 ## Next causal steps
 
-The firing timeline is consistent with combat focus diverting units from a reachable raid objective. At1320 two Pawns can reach both the enemy Warrior and the lab, while shared focus requests the Warrior; the lab has126.1 HP Off versus453.8 On at1500. This supports a bounded mission-target-priority probe; it does not attribute individual shots to targets. Movement, masks, unit stats and original casualty/time gates must remain fixed.
+The firing timeline and priority ablation support combat-focus diversion as a useful diagnosis in the inspected ringed case, but C1's favorable regression prevents a general recommendation. Retain both failures and per-case limits before further execution or learning changes. Movement, masks, unit stats and original casualty/time gates remain fixed.
 
 Separately, Claude's learning review found that earlier gradient campaigns never trained the ringed family whose competence they were expected to retain. A declared coverage experiment on the qualified executor will test that hypothesis. Shared focus is excluded from that training. Same-family rehearsal is development evidence, not independent transfer qualification.
 

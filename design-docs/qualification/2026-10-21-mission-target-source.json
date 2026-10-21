@@ -1,0 +1,36 @@
+{
+  "base_commit": "ff4bcbf0e3a39e1b31704aca4afd612e45d2d3cc",
+  "baseline_archive_sha256": "f3e9e520ac20cd90ca56d564869c168831f1085b8d9f44fec91cad75b26da620",
+  "files": [
+    {
+      "path": "crates/ach-core/src/runtime.rs",
+      "before_sha256": "8ed2c4f8577b3ded9dbce74952f9c736cb1a667cc850bf6a4a6dc3488f9b47d0",
+      "after_sha256": "57daa4f8f99f6cf7bf261126ce13ddd5bb29f8ab0b424a6fb8b18e4d91e9642c"
+    },
+    {
+      "path": "crates/ach-core/src/runtime_shared_fire_target_tests.rs",
+      "before_sha256": "a0f2cf293d5e041cee9a5ede0eac71b0d18fd60a56cb5d72eebd468839c249cf",
+      "after_sha256": "2285c3b0eefdcd63184e5b42e5e9fdf034ccb4211d8d92e23708fa97c7889aad"
+    },
+    {
+      "path": "crates/ach-runner/src/artifacts.rs",
+      "before_sha256": "34cc28090b0aa8d7d5f7b3a0e355bdb842805dbccd50e0e2fc14b1a31f4817e2",
+      "after_sha256": "58e76f3ba34a1fd07da4a03b9a0539303aa011994a8c7497674cbcd56a3a29a8"
+    }
+  ],
+  "patch_sha256": "8a0c799d9aa264955628ae0e8044b25ff6548768390d9384ab442e884d07739d",
+  "ach_files_checked": 149,
+  "unmodified_ach_files_exact": 146,
+  "native_files_reverified_exact_unchanged": 74,
+  "checks": {
+    "core_tests": 382,
+    "metadata_tests": 3,
+    "strict_core_runner_clippy": true,
+    "owned_rustfmt": true,
+    "patch_reconstruction": true,
+    "off_decision_fnv1a64": "f2b259446256b897",
+    "current_focus_decision_fnv1a64": "2e4d7f1ac462acba",
+    "current_focus_disclosure_fnv1a64": "f3ee960a885830d3"
+  },
+  "native_qualification": "not run; diagnostic only"
+}

@@ -193,6 +193,8 @@ pub enum SharedFireTarget {
     #[default]
     Off,
     CurrentCombatFocus,
+    /// Diagnostic priority for the exact current Raid Destroy objective.
+    MissionTargetFirst,
 }
 impl SharedFireTarget {
     pub fn is_off(&self) -> bool {
@@ -549,7 +551,16 @@ impl HierarchyBot {
         let mut requests = BTreeMap::new();
         if due && let Some((_, focus)) = self.shared_focus {
             for unit in &shooters {
-                requests.insert(*unit, Some(focus));
+                requests.insert(
+                    *unit,
+                    Some(requested_fire_target(
+                        self.config.shared_fire_target,
+                        active.as_ref(),
+                        s,
+                        *unit,
+                        focus,
+                    )),
+                );
             }
         }
         for unit in self.shared_fire.managed() {
@@ -1483,6 +1494,40 @@ impl HierarchyBot {
         })
     }
 }
+/// Called only after the unchanged CP-focus shooter eligibility filter.
+/// Diagnostic priority cannot enlarge that cohort or authorize movement.
+fn requested_fire_target(
+    mode: SharedFireTarget,
+    order: Option<&MissionOrder>,
+    snapshot: &ActorSnapshot,
+    shooter: UnitId,
+    focus: UnitId,
+) -> UnitId {
+    if mode != SharedFireTarget::MissionTargetFirst {
+        return focus;
+    }
+    let Some(order) = order.filter(|order| order.kind == MissionKind::Raid) else {
+        return focus;
+    };
+    let Some(target) = order.target.filter(|target|
+        matches!(order.success, SuccessCondition::Destroy { target: requested } if requested == *target)) else { return focus; };
+    let Some(unit) = snapshot.own(shooter) else {
+        return focus;
+    };
+    snapshot
+        .current_contacts()
+        .find(|contact| {
+            contact.id == target
+                && contact.health_fraction.is_none_or(|health| health > 0.)
+                && contact.position_error <= 64.
+                && order.region.contains(contact.position)
+                && unit.range.is_finite()
+                && unit.range > 0.
+                && unit.position.distance(contact.position) + contact.position_error <= unit.range
+        })
+        .map_or(focus, |contact| contact.id)
+}
+
 fn plan_detail(report: &impl Serialize) -> Result<String, CoreError> {
     fn identifiers(value: &mut serde_json::Value) {
         match value {

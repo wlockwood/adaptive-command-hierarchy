@@ -1,0 +1,19 @@
+{
+  "manifest_sha256": "d46acd75b50766902b34487701bd7c7ad772f248651f63b933fcbf55f0e59bf4",
+  "pilot_sha256": "561f766e17bdd786a7c9e24b63e238759d68de8dfe2d1398f7e9fa98d8f4b4a8",
+  "results_sha256": "d66280b265282a570fef57296de051a68e8fb915dbc58d4678bfff165c709c16",
+  "supplement_sha256": "8a02032bd8b6549930585a5b4f96e2e95555e6f3d77413156c1d20fe10439861",
+  "frontier_and_full_parity_sha256": "ea2b389bf8086ccff9e678232053d21b3e3f181ed8534e4e7de79b947a1aa01f",
+  "source_actual_archive_members": 223,
+  "source_inputs_runner_reference_closure": true,
+  "all20Off_parity_asserted": true,
+  "Off_config_f32_approximation_needed": false,
+  "observed_exit_zero_jobs": 40,
+  "max_native_workers": 1,
+  "C1_ringed43_MissionTargetFirst_compact_full_parity_asserted": true,
+  "formation232_On_allten_strict_safety_pass": true,
+  "C1_On_allten_strict_safety_pass": false,
+  "On_failed_cells": [
+    "C1-raid-open-road-favorable-two-defenders-7-on"
+  ]
+}
