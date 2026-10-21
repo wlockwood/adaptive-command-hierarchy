@@ -9,7 +9,7 @@ Purpose: training workflow S1 needs the five fixed applicable combat modes versu
 - `crates/ach-core/src/brains/squad.rs`
 - `crates/ach-core/src/runtime.rs`
 - NEW `crates/ach-core/tests/selectors.rs`
-- `agent-board/ACH-401-report.md` and your own status in index
+- `agent-board/completed/ACH-401-report.md` and your own status in index
 
 Codex owns runner CLI/comparison code, runner tests, docs and qualification. Do not edit other files; request coordinator integration if needed. Avoid broad cargo fmt while Codex edits.
 

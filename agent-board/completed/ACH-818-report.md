@@ -1,0 +1,11 @@
+# ACH-818 takeover and closure
+
+Codex took over the missing Claude handoff after credits were exhausted. The implementation was already integrated and qualified by Codex under ACH-819 in commit `018d3b4`; this report closes the board bookkeeping rather than claiming another implementation or experiment.
+
+The defect was a blocked ground target publishing navigation drive speed as target velocity despite negligible realized displacement. Local Recoil `CGroundMoveType::OwnerMoved` establishes the horizontal stationary tolerance; the final correction uses the inclusive `<= 1e-4` boundary, keeps drive/acceleration/braking separate, and suppresses prediction/contact velocity only when the post-movement/collision stationary verdict holds. The verdict is simulation state, included in hashing and reset on external relocation. Aircraft and genuinely moving target lead retain their behavior. This does not qualify arbitrary sliding vectors or complete Recoil movement equivalence.
+
+The final portable patch is [minibar-blocked-velocity.patch](../../patches/minibar-blocked-velocity.patch), SHA256 `d7afdee94c4b8acbe7b17af55a8ca700b4e3b981c788f3025ff33c2c7e9dd2e6`. Claude's original scratch variant remains preserved under `runs/ach-818/`; the integrated patch includes the coordinator's boundary correction. The no-lead diagnostic is not integrated.
+
+The committed [results](../../design-docs/ACH-Blocked-Velocity-Results.md), [machine receipt](../../design-docs/qualification/2026-10-20-blocked-velocity.json), [review resolution](ACH-819-resolution.md) and [paired harness report](ACH-819-harness-report.md) are the authoritative qualification: 528 native library plus two binary tests, 393 ACH tests, 144 matched runs and 12 ordinary/compact matches. Original goals and casualties do not improve; two learned/Witnessed ringed-nest raids finish 36 ticks sooner. Hard raid/withdrawal failures remain visible. These counts describe that committed milestone, before the current movement/formation/turret work.
+
+ACH-823 subsequently demonstrated that this velocity correction did not repair locomotion: an unchanged close-goal Move still made a Rocketeer orbit, while Kite ordered artillery away from useful firing positions. Those independently reproduced defects are now owned by [ACH-824–829](ACH-824-829-repair-plan.md). No additional ACH-818 sweep is needed.

@@ -6,4 +6,4 @@ Read `design-docs/Hierarchical-Brains-v2.md`, `design-docs/AI-Training-Workflow-
 
 Check whether the first milestone preserves all six responsibility boundaries, Operations/Quartermaster peer authority, bidirectional mission/report semantics, stale revision rejection, exclusive unit ownership, persistence of formations, and honest observability. Identify the smallest useful POC of each controller and anything that accidentally promises learning or BAR fidelity.
 
-Write findings with severity and concrete fixes in `agent-board/ACH-002-report.md`. Distinguish blockers from follow-up work. Update the index and this task when done. Do not edit the spec directly while Codex is drafting it.
+Write findings with severity and concrete fixes in `agent-board/completed/ACH-002-report.md`. Distinguish blockers from follow-up work. Update the index and this task when done. Do not edit the spec directly while Codex is drafting it.
