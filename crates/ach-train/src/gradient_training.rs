@@ -66,6 +66,13 @@ pub struct GradientTrainingConfig {
     pub gae_lambda: f32,
     pub initial_policy: Option<PathBuf>,
     pub teacher: PolicyTeacher,
+    /// Observe sampled training episodes and PPO updates without changing them.
+    #[serde(skip_serializing_if = "diagnostics_disabled")]
+    pub diagnostics: bool,
+}
+
+fn diagnostics_disabled(enabled: &bool) -> bool {
+    !*enabled
 }
 
 impl Default for GradientTrainingConfig {
@@ -92,6 +99,7 @@ impl Default for GradientTrainingConfig {
             gae_lambda: 0.95,
             initial_policy: None,
             teacher: PolicyTeacher::Coordinated,
+            diagnostics: false,
         }
     }
 }
@@ -577,6 +585,7 @@ struct RolloutBatch {
     score: f64,
     episodes: u64,
     ticks: u64,
+    diagnostics: Vec<serde_json::Value>,
 }
 
 fn gradient_train_loop(
@@ -596,6 +605,7 @@ fn gradient_train_loop(
         let train_rollout_score_before_update = rollout.score;
         let rollout_behavior =
             RolloutBehavior::for_iteration(checkpoint.config.algorithm, iteration);
+        let mut ppo_diagnostics = None;
         let imitation_losses = match checkpoint.config.algorithm {
             GradientAlgorithm::Imitation => {
                 for example in rollout.imitation {
@@ -613,7 +623,7 @@ fn gradient_train_loop(
                 Some((before, after))
             }
             GradientAlgorithm::Ppo => {
-                train_ppo(checkpoint, rollout.ppo)?;
+                ppo_diagnostics = train_ppo(checkpoint, rollout.ppo)?;
                 None
             }
         };
@@ -643,7 +653,7 @@ fn gradient_train_loop(
         let ticks_per_second = iteration_ticks as f64 / elapsed_seconds;
         let eta_seconds = target_iteration.saturating_sub(checkpoint.completed_iterations) as f64
             * elapsed_seconds;
-        let row = serde_json::json!({
+        let mut row = serde_json::json!({
             "iteration": checkpoint.completed_iterations,
             "algorithm": checkpoint.config.algorithm,
             "train_episodes": rollout.episodes,
@@ -668,6 +678,14 @@ fn gradient_train_loop(
             "imitation_loss_before": imitation_losses.map(|x| x.0),
             "imitation_loss_after": imitation_losses.map(|x| x.1),
         });
+        if checkpoint.config.diagnostics {
+            row["diagnostics"] = serde_json::json!({
+                "schema_version": 1,
+                "action_names": ach_core::platoon_policy::ACTION_NAMES,
+                "training_episodes": rollout.diagnostics,
+                "ppo": ppo_diagnostics,
+            });
+        }
         append_gradient_history(output, &row)?;
         save_gradient_artifacts(output, checkpoint)?;
         println!(
@@ -701,6 +719,7 @@ fn collect_training_rollouts(
         score: 0.0,
         episodes: 0,
         ticks: 0,
+        diagnostics: Vec::new(),
     };
     let teacher_rollout =
         checkpoint.config.algorithm == GradientAlgorithm::Imitation && iteration == 0;
@@ -765,12 +784,21 @@ fn collect_training_rollouts(
             .collect()
     });
     for run in runs {
-        let (_case_index, episode, reward) = run?;
+        let (case_index, episode, reward) = run?;
         result.score += reward;
         result.episodes += 1;
         result.ticks += episode.summary.ticks;
         let decisions =
             controlled_policy_decisions(episode.decisions, checkpoint.config.side as u8);
+        if checkpoint.config.diagnostics {
+            result.diagnostics.push(training_episode_diagnostics(
+                &cases[case_index],
+                &episode.summary,
+                &decisions,
+                checkpoint.config.side,
+                reward,
+            )?);
+        }
         match checkpoint.config.algorithm {
             GradientAlgorithm::Imitation => {
                 for decision in decisions {
@@ -916,13 +944,166 @@ fn train_imitation(checkpoint: &mut GradientCheckpoint) -> Result<(), String> {
     Ok(())
 }
 
+fn training_episode_diagnostics(
+    case: &ScenarioCase,
+    summary: &ach_minibar::EpisodeSummary,
+    decisions: &[PolicyDecision],
+    side: usize,
+    score: f64,
+) -> Result<serde_json::Value, String> {
+    let outcome = summary
+        .outcomes
+        .iter()
+        .find(|outcome| outcome.side as usize == side)
+        .ok_or("diagnostic rollout omitted the controlled side outcome")?;
+    let requested = case.config.bots[side].mission;
+    let mut action_counts = [0_usize; 4];
+    let mut entropy_sum = 0.0;
+    let mut unforced = 0;
+    for decision in decisions {
+        if decision.mask.iter().filter(|enabled| **enabled).count() > 1 {
+            unforced += 1;
+            action_counts[decision.action] += 1;
+            let probabilities =
+                ach_core::platoon_policy::probabilities(&decision.logits, &decision.mask)
+                    .map_err(display_err)?;
+            entropy_sum -= probabilities
+                .iter()
+                .filter(|p| **p > 0.0)
+                .map(|p| f64::from(*p) * f64::from(*p).ln())
+                .sum::<f64>();
+        }
+    }
+    // A switch is a change of chosen action, not the initial plan selection.
+    let switches = decisions
+        .windows(2)
+        .filter(|pair| pair[0].action != pair[1].action)
+        .count();
+    Ok(serde_json::json!({
+        "scenario": case.source,
+        "seed": summary.seed,
+        "requested_mission": requested,
+        "final_mission": outcome.mission,
+        "raw_success": outcome.success,
+        "qualified_success": goal_qualified(outcome, requested, case.initial_combat),
+        "actor_completed": outcome.actor_completed,
+        "score": score,
+        "losses": outcome.losses,
+        "raid_target_damage_fraction": outcome.raid_target_damage_fraction,
+        "ticks": summary.ticks,
+        "trace_count": decisions.len(),
+        "forced_count": decisions.len() - unforced,
+        "unforced_count": unforced,
+        "unforced_action_counts": action_counts,
+        "mean_unforced_entropy": (unforced > 0).then(|| entropy_sum / unforced as f64),
+        "plan_switch_count": switches,
+    }))
+}
+
+fn diagnostic_statistics(values: impl IntoIterator<Item = f64>) -> serde_json::Value {
+    let values: Vec<_> = values.into_iter().collect();
+    let count = values.len();
+    let mean = (count > 0).then(|| values.iter().sum::<f64>() / count as f64);
+    let stddev = mean.map(|mean| {
+        (values
+            .iter()
+            .map(|value| (value - mean).powi(2))
+            .sum::<f64>()
+            / count as f64)
+            .sqrt()
+    });
+    serde_json::json!({
+        "count": count,
+        "mean": mean,
+        "stddev": stddev,
+        "min": values.iter().copied().reduce(f64::min),
+        "max": values.iter().copied().reduce(f64::max),
+        "negative_count": values.iter().filter(|value| **value < 0.0).count(),
+        "zero_count": values.iter().filter(|value| **value == 0.0).count(),
+        "positive_count": values.iter().filter(|value| **value > 0.0).count(),
+    })
+}
+
+fn ppo_diagnostics_before_update(
+    samples: &[PpoSample],
+    critic: &DensePolicy,
+) -> Result<serde_json::Value, String> {
+    let values: Vec<f64> = samples
+        .iter()
+        .map(|sample| {
+            critic
+                .logits(&sample.decision.inputs)
+                .map(|v| f64::from(v[0]))
+                .map_err(display_err)
+        })
+        .collect::<Result<_, _>>()?;
+    let mse = values
+        .iter()
+        .zip(samples)
+        .map(|(value, sample)| (value - f64::from(sample.return_target)).powi(2))
+        .sum::<f64>()
+        / samples.len() as f64;
+    Ok(serde_json::json!({
+        "raw_actor_advantage": diagnostic_statistics(samples.iter()
+            .filter(|sample| sample.actor_eligible).map(|sample| f64::from(sample.advantage))),
+        "critic_value_before_update": diagnostic_statistics(values),
+        "critic_return_target": diagnostic_statistics(samples.iter().map(|sample| f64::from(sample.return_target))),
+        "critic_mse_before_update": mse,
+    }))
+}
+
+fn ppo_diagnostics_after_update(
+    samples: &[PpoSample],
+    actor: &DensePolicy,
+    clip: f32,
+) -> Result<serde_json::Value, String> {
+    let mut count = 0;
+    let mut clipped = 0;
+    let mut kl_sum = 0.0;
+    let mut ratio_sum = 0.0;
+    let mut nonfinite_ratios = 0;
+    for sample in samples.iter().filter(|sample| sample.actor_eligible) {
+        let decision = &sample.decision;
+        let new_log_probability = crate::gradient::action_log_probability(
+            actor,
+            &decision.inputs,
+            &decision.mask,
+            decision.action,
+        )?;
+        let log_ratio = new_log_probability - f64::from(decision.log_probability);
+        let ratio = log_ratio.exp();
+        count += 1;
+        if ratio < 1.0 - f64::from(clip) || ratio > 1.0 + f64::from(clip) {
+            clipped += 1;
+        }
+        if !ratio.is_finite() {
+            nonfinite_ratios += 1;
+        }
+        ratio_sum += ratio;
+        // Nonnegative sampled k3 KL estimate; not an exact distribution KL.
+        kl_sum += ratio - 1.0 - log_ratio;
+    }
+    Ok(serde_json::json!({
+        "actor_sample_count": count,
+        "approx_kl": (count > 0 && nonfinite_ratios == 0).then(|| kl_sum / count as f64),
+        "mean_probability_ratio": (count > 0 && nonfinite_ratios == 0).then(|| ratio_sum / count as f64),
+        "clip_fraction": (count > 0).then(|| clipped as f64 / count as f64),
+        "nonfinite_ratio_count": nonfinite_ratios,
+    }))
+}
+
 fn train_ppo(
     checkpoint: &mut GradientCheckpoint,
     mut samples: Vec<PpoSample>,
-) -> Result<(), String> {
+) -> Result<Option<serde_json::Value>, String> {
     if samples.is_empty() {
-        return Ok(());
+        return Ok(None);
     }
+    let mut diagnostics = if checkpoint.config.diagnostics {
+        Some(ppo_diagnostics_before_update(&samples, &checkpoint.critic)?)
+    } else {
+        None
+    };
     let actor_advantages: Vec<f64> = samples
         .iter()
         .filter(|sample| sample.actor_eligible)
@@ -999,7 +1180,11 @@ fn train_ppo(
             )?;
         }
     }
-    Ok(())
+    if let Some(observer) = &mut diagnostics {
+        observer["post_update"] =
+            ppo_diagnostics_after_update(&samples, &checkpoint.actor, checkpoint.config.clip)?;
+    }
+    Ok(diagnostics)
 }
 
 fn append_gradient_history(output: &Path, row: &serde_json::Value) -> Result<(), String> {
@@ -1231,6 +1416,93 @@ mod tests {
         assert!((returns[1] - 1.0).abs() < 1.0e-6);
         assert!((advantages[0] - 0.265).abs() < 1.0e-6);
         assert!((returns[0] - 0.765).abs() < 1.0e-6);
+    }
+
+    #[test]
+    fn undiscounted_terminal_credit_is_return_minus_arbitrary_critic() {
+        let critic = DensePolicy {
+            schema_version: 1,
+            feature_schema: "test".into(),
+            input_names: vec!["x".into()],
+            action_names: vec!["value".into()],
+            hidden: 0,
+            parameters: vec![0.3, -0.7],
+        };
+        let mut decisions = vec![
+            policy_decision(0, 0, [true; 4], PolicyBehavior::Sampled),
+            policy_decision(0, 1, [true, false, false, false], PolicyBehavior::Sampled),
+            policy_decision(0, 60, [true; 4], PolicyBehavior::Sampled),
+        ];
+        for (decision, x) in decisions.iter_mut().zip([-0.8, 0.25, 0.9]) {
+            decision.inputs[0] = x;
+        }
+        let samples = episode_ppo_samples(decisions, 1.2, &critic, 1.0, 1.0).unwrap();
+        for sample in &samples {
+            let value = critic.logits(&sample.decision.inputs).unwrap()[0];
+            assert!((sample.advantage - (1.2 - value)).abs() < 1.0e-6);
+            assert!((sample.return_target - 1.2).abs() < 1.0e-6);
+        }
+        assert!(samples[0].actor_eligible && samples[2].actor_eligible);
+        assert!(!samples[1].actor_eligible);
+    }
+
+    #[test]
+    fn diagnostic_statistics_keep_forced_critic_rows_and_measure_known_policy_ratio() {
+        let actor = DensePolicy::zeroed(
+            "test",
+            vec!["x".into()],
+            vec!["a".into(), "b".into(), "c".into(), "d".into()],
+            0,
+        )
+        .unwrap();
+        let mut critic =
+            DensePolicy::zeroed("test", vec!["x".into()], vec!["value".into()], 0).unwrap();
+        critic.parameters = vec![0.0, 1.0];
+        let mut sampled = policy_decision(0, 0, [true; 4], PolicyBehavior::Sampled);
+        sampled.log_probability = (0.125_f32).ln();
+        let samples = vec![
+            PpoSample {
+                decision: sampled,
+                advantage: 1.0,
+                return_target: 1.5,
+                actor_eligible: true,
+            },
+            PpoSample {
+                decision: policy_decision(
+                    0,
+                    6,
+                    [true, false, false, false],
+                    PolicyBehavior::Sampled,
+                ),
+                advantage: -0.5,
+                return_target: 0.0,
+                actor_eligible: false,
+            },
+        ];
+        let before = ppo_diagnostics_before_update(&samples, &critic).unwrap();
+        assert_eq!(before["raw_actor_advantage"]["count"], 1);
+        assert_eq!(before["raw_actor_advantage"]["mean"], 1.0);
+        assert_eq!(before["raw_actor_advantage"]["positive_count"], 1);
+        assert_eq!(before["critic_return_target"]["count"], 2);
+        assert_eq!(before["critic_mse_before_update"], 0.625);
+        let after = ppo_diagnostics_after_update(&samples, &actor, 0.2).unwrap();
+        assert_eq!(after["actor_sample_count"], 1);
+        assert_eq!(after["clip_fraction"], 1.0);
+        assert!((after["mean_probability_ratio"].as_f64().unwrap() - 2.0).abs() < 1.0e-6);
+        assert!((after["approx_kl"].as_f64().unwrap() - (1.0 - 2.0_f64.ln())).abs() < 1.0e-6);
+        assert_eq!(diagnostic_statistics([])["mean"], serde_json::Value::Null);
+    }
+
+    #[test]
+    fn diagnostics_config_is_opt_in_and_omitted_when_disabled() {
+        let default: GradientTrainingConfig = serde_json::from_str("{}").unwrap();
+        assert!(!default.diagnostics);
+        assert!(
+            serde_json::to_value(default)
+                .unwrap()
+                .get("diagnostics")
+                .is_none()
+        );
     }
 
     #[test]

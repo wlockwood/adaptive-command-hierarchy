@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "purpose": "Separate positive Raid TRAINING cases, preserving original hard controls and development partition",
+  "cases": [
+    {
+      "name": "raid-open-road-favorable-two-defenders",
+      "source_training_scenario": "raid-open-road",
+      "source_sha256": "540bddd4a541115b903e3a6509502569acd9ba6ea6d27ad99294296be9b67722",
+      "blue_main_count": 4,
+      "blue_recon_count": 1,
+      "defender_count": 2,
+      "defender_roles": [
+        "armpw: mobile infantry screen",
+        "armflash: mobile tank screen"
+      ],
+      "retained_source_spawn_indices": [
+        5,
+        6
+      ],
+      "removed_defenders": [
+        {
+          "definition": "armwar",
+          "position": {
+            "x": 1830,
+            "z": 615
+          },
+          "side": 1
+        },
+        {
+          "definition": "armwar",
+          "position": {
+            "x": 2040,
+            "z": 735
+          },
+          "side": 1
+        }
+      ],
+      "only_semantic_change": "remove listed defending combat spawns; name explicitly marks new curriculum; no original input modified"
+    },
+    {
+      "name": "raid-crossfire-moderate-three-defenders",
+      "source_training_scenario": "raid-crossfire",
+      "source_sha256": "9d6f28d8a89cd3ad2706716825c8e2907a86c36fcba334f2cca8e5533d4e9746",
+      "blue_main_count": 6,
+      "blue_recon_count": 1,
+      "defender_count": 3,
+      "defender_roles": [
+        "armart: ranged artillery",
+        "armflash: mobile tank screen",
+        "armpw: close infantry screen"
+      ],
+      "retained_source_spawn_indices": [
+        6,
+        7,
+        9
+      ],
+      "removed_defenders": [
+        {
+          "definition": "armwar",
+          "position": {
+            "x": 2070,
+            "z": 768
+          },
+          "side": 1
+        },
+        {
+          "definition": "armwar",
+          "position": {
+            "x": 2205,
+            "z": 630
+          },
+          "side": 1
+        }
+      ],
+      "only_semantic_change": "remove listed defending combat spawns; name explicitly marks new curriculum; no original input modified"
+    }
+  ],
+  "source_catalog": "../bar-formation-curriculum/inputs/catalog.json",
+  "qualification_report": "../../agent-board/ACH-835-training-headroom.md",
+  "qualification_note": "30 scratch controls on all three proposed cases; only the two positive cases are integrated. Frozen input source hashes refer to normalized ../inputs paths; runtime values unchanged."
+}

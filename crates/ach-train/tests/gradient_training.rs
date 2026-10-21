@@ -234,3 +234,121 @@ fn resume_rejects_optimizer_state_with_wrong_parameter_dimensions() {
     assert!(resume_run(&output, 1).is_err());
     let _ = fs::remove_dir_all(root);
 }
+
+#[test]
+fn ppo_diagnostics_observe_sampled_training_without_changing_two_updates() {
+    let root = fixture_root("ppo-observer");
+    let config = fixture(&root, 2, GradientAlgorithm::Ppo);
+    let off = root.join("off");
+    run_new(&config, &off, Some(1)).unwrap();
+    let first: serde_json::Value =
+        serde_json::from_slice(&fs::read(off.join("checkpoint.json")).unwrap()).unwrap();
+    resume_run(&off, 1).unwrap();
+    let off_checkpoint: serde_json::Value =
+        serde_json::from_slice(&fs::read(off.join("checkpoint.json")).unwrap()).unwrap();
+    let mut enabled: serde_json::Value =
+        serde_json::from_slice(&fs::read(&config).unwrap()).unwrap();
+    enabled["diagnostics"] = true.into();
+    let enabled_config = root.join("enabled.json");
+    fs::write(&enabled_config, serde_json::to_vec(&enabled).unwrap()).unwrap();
+    let on = root.join("on");
+    run_new(&enabled_config, &on, None).unwrap();
+    let on_checkpoint: serde_json::Value =
+        serde_json::from_slice(&fs::read(on.join("checkpoint.json")).unwrap()).unwrap();
+    for key in [
+        "actor",
+        "critic",
+        "actor_optimizer",
+        "critic_optimizer",
+        "rng",
+        "best_actor",
+        "best_iteration",
+        "best_development_score",
+        "completed_iterations",
+        "completed_episodes",
+        "native_ticks",
+    ] {
+        assert_eq!(
+            off_checkpoint[key], on_checkpoint[key],
+            "observer changed {key}"
+        );
+    }
+    assert_ne!(
+        first["actor"]["parameters"],
+        off_checkpoint["actor"]["parameters"]
+    );
+    assert_ne!(
+        first["critic"]["parameters"],
+        off_checkpoint["critic"]["parameters"]
+    );
+    assert!(
+        off_checkpoint["actor_optimizer"]["step"].as_u64().unwrap()
+            > first["actor_optimizer"]["step"].as_u64().unwrap()
+    );
+    let rows = |dir: &Path| -> Vec<serde_json::Value> {
+        fs::read_to_string(dir.join("training.jsonl"))
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect()
+    };
+    let off_rows = rows(&off);
+    let on_rows = rows(&on);
+    assert_eq!(off_rows.len(), 2);
+    assert_eq!(on_rows.len(), 2);
+    for (off_row, on_row) in off_rows.iter().zip(&on_rows) {
+        assert!(off_row.get("diagnostics").is_none());
+        let observer = &on_row["diagnostics"];
+        let episodes = observer["training_episodes"].as_array().unwrap();
+        assert_eq!(episodes.len(), 1);
+        let episode = &episodes[0];
+        assert_eq!(episode["seed"], 7);
+        assert!(
+            episode["scenario"]
+                .as_str()
+                .unwrap()
+                .ends_with("train.json")
+        );
+        assert!(episode["raw_success"].is_boolean());
+        assert!(episode["qualified_success"].is_boolean());
+        assert!(episode["trace_count"].as_u64().unwrap() > 0);
+        assert_eq!(
+            episode["trace_count"].as_u64().unwrap(),
+            episode["forced_count"].as_u64().unwrap() + episode["unforced_count"].as_u64().unwrap()
+        );
+        assert_eq!(
+            episode["unforced_count"].as_u64().unwrap(),
+            episode["unforced_action_counts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_u64().unwrap())
+                .sum::<u64>()
+        );
+        assert!(
+            observer["ppo"]["raw_actor_advantage"]["count"]
+                .as_u64()
+                .unwrap()
+                > 0
+        );
+        assert!(
+            observer["ppo"]["critic_mse_before_update"]
+                .as_f64()
+                .unwrap()
+                .is_finite()
+        );
+        assert!(
+            observer["ppo"]["post_update"]["approx_kl"]
+                .as_f64()
+                .unwrap()
+                .is_finite()
+        );
+        let mut a = off_row.clone();
+        let mut b = on_row.clone();
+        b.as_object_mut().unwrap().remove("diagnostics");
+        without_timing(&mut a);
+        without_timing(&mut b);
+        assert_eq!(a, b);
+    }
+    let _ = fs::remove_dir_all(root);
+}

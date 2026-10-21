@@ -1,0 +1,633 @@
+{
+  "schema_version": 1,
+  "observed_utc": "2026-10-21T06:25:25.718328+00:00",
+  "purpose": "Per-family PPO observability and separate positive Raid curriculum; no model promotion",
+  "source_commit_before_changes": "6050304",
+  "matched128": {
+    "control": {
+      "iterations": 128,
+      "final": {
+        "native_ticks": 3920128,
+        "total_episodes": 2358,
+        "development_score": 1017.9059047619048,
+        "development_success_rate": 1.0,
+        "best_iteration": 7,
+        "best_development_score": 1019.2864761904763
+      },
+      "development_all_six_goal_iterations": 24,
+      "development_all_six_last32": 7,
+      "families": {
+        "defend-central-factory": {
+          "sampled_wins": 256,
+          "episodes": 256,
+          "last32_wins": 64,
+          "last32_episodes": 64,
+          "losses": 0
+        },
+        "defend-split-approaches": {
+          "sampled_wins": 256,
+          "episodes": 256,
+          "last32_wins": 64,
+          "last32_episodes": 64,
+          "losses": 0
+        },
+        "raid-crossfire": {
+          "sampled_wins": 0,
+          "episodes": 256,
+          "last32_wins": 0,
+          "last32_episodes": 64,
+          "losses": 259
+        },
+        "raid-open-road": {
+          "sampled_wins": 0,
+          "episodes": 256,
+          "last32_wins": 0,
+          "last32_episodes": 64,
+          "losses": 323
+        },
+        "withdraw-west-rally": {
+          "sampled_wins": 256,
+          "episodes": 256,
+          "last32_wins": 64,
+          "last32_episodes": 64,
+          "losses": 0
+        },
+        "withdraw-north-flank": {
+          "sampled_wins": 256,
+          "episodes": 256,
+          "last32_wins": 64,
+          "last32_episodes": 64,
+          "losses": 0
+        }
+      },
+      "history_sha256": "3127cc6d4b046288e60129346a3e15bbf1208677006146ae08b27f355b629ce8"
+    },
+    "headroom": {
+      "iterations": 128,
+      "final": {
+        "native_ticks": 4608963,
+        "total_episodes": 2874,
+        "development_score": 1017.9339047619047,
+        "development_success_rate": 1.0,
+        "best_iteration": 0,
+        "best_development_score": 1018.7410476190477
+      },
+      "development_all_six_goal_iterations": 125,
+      "development_all_six_last32": 32,
+      "families": {
+        "defend-central-factory": {
+          "sampled_wins": 256,
+          "episodes": 256,
+          "last32_wins": 64,
+          "last32_episodes": 64,
+          "losses": 0
+        },
+        "defend-split-approaches": {
+          "sampled_wins": 256,
+          "episodes": 256,
+          "last32_wins": 64,
+          "last32_episodes": 64,
+          "losses": 0
+        },
+        "raid-crossfire": {
+          "sampled_wins": 0,
+          "episodes": 256,
+          "last32_wins": 0,
+          "last32_episodes": 64,
+          "losses": 1164
+        },
+        "raid-open-road": {
+          "sampled_wins": 1,
+          "episodes": 256,
+          "last32_wins": 0,
+          "last32_episodes": 64,
+          "losses": 783
+        },
+        "withdraw-west-rally": {
+          "sampled_wins": 256,
+          "episodes": 256,
+          "last32_wins": 64,
+          "last32_episodes": 64,
+          "losses": 0
+        },
+        "withdraw-north-flank": {
+          "sampled_wins": 256,
+          "episodes": 256,
+          "last32_wins": 64,
+          "last32_episodes": 64,
+          "losses": 0
+        },
+        "raid-open-road-favorable-two-defenders": {
+          "sampled_wins": 234,
+          "episodes": 256,
+          "last32_wins": 62,
+          "last32_episodes": 64,
+          "losses": 551
+        },
+        "raid-crossfire-moderate-three-defenders": {
+          "sampled_wins": 204,
+          "episodes": 256,
+          "last32_wins": 55,
+          "last32_episodes": 64,
+          "losses": 449
+        }
+      },
+      "history_sha256": "da9958316a9888b577e8663433af00559f2fa813c57656b146e90388c9a8801e"
+    }
+  },
+  "ordinary_current_actor_128": {
+    "executable_sha256": "48185088f9286f223494d54fba11016ffbb8d39d99140f3d5e92b328fd961cae",
+    "rows": [
+      {
+        "label": "headroom",
+        "scenario": "development/raid-ringed-nest.json",
+        "seed": 31,
+        "returncode": 0,
+        "model_sha256": "f59e334ebbf0c54cef80677c389f6c32021aa712352244ccb19d1b36779ea507",
+        "run": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-836\\current-policy\\headroom-raid-ringed-nest-31",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\formation-diagnostics-headroom128-2026-10-20\\frozen\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\development\\raid-ringed-nest.json",
+          "--seed",
+          "31",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-836\\current-policy\\headroom-actor128.json",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-836\\current-policy\\headroom-raid-ringed-nest-31"
+        ],
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 31,
+          "ticks": 1549,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 3,
+              "losses": 4,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 1,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 292,
+          "proposed": 807,
+          "suppressed": 515,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 22,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2089,
+            "squad": 208,
+            "unit": 418
+          }
+        }
+      },
+      {
+        "label": "headroom",
+        "scenario": "development/raid-ringed-nest.json",
+        "seed": 43,
+        "returncode": 0,
+        "model_sha256": "f59e334ebbf0c54cef80677c389f6c32021aa712352244ccb19d1b36779ea507",
+        "run": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-836\\current-policy\\headroom-raid-ringed-nest-43",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\formation-diagnostics-headroom128-2026-10-20\\frozen\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\development\\raid-ringed-nest.json",
+          "--seed",
+          "43",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-836\\current-policy\\headroom-actor128.json",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-836\\current-policy\\headroom-raid-ringed-nest-43"
+        ],
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 43,
+          "ticks": 1939,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 2,
+              "losses": 5,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 2,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 334,
+          "proposed": 928,
+          "suppressed": 594,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 26,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2622,
+            "squad": 260,
+            "unit": 522
+          }
+        }
+      },
+      {
+        "label": "headroom",
+        "scenario": "training/raid-open-road-favorable-two-defenders.json",
+        "seed": 7,
+        "returncode": 0,
+        "model_sha256": "f59e334ebbf0c54cef80677c389f6c32021aa712352244ccb19d1b36779ea507",
+        "run": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-836\\current-policy\\headroom-raid-open-road-favorable-two-defenders-7",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\formation-diagnostics-headroom128-2026-10-20\\frozen\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\training\\raid-open-road-favorable-two-defenders.json",
+          "--seed",
+          "7",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-836\\current-policy\\headroom-actor128.json",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-836\\current-policy\\headroom-raid-open-road-favorable-two-defenders-7"
+        ],
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-open-road-favorable-two-defenders",
+          "seed": 7,
+          "ticks": 1099,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 2,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 0,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967302,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 194,
+          "proposed": 384,
+          "suppressed": 190,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 16,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 1481,
+            "squad": 148,
+            "unit": 298
+          }
+        }
+      },
+      {
+        "label": "headroom",
+        "scenario": "training/raid-crossfire-moderate-three-defenders.json",
+        "seed": 19,
+        "returncode": 0,
+        "model_sha256": "f59e334ebbf0c54cef80677c389f6c32021aa712352244ccb19d1b36779ea507",
+        "run": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-836\\current-policy\\headroom-raid-crossfire-moderate-three-defenders-19",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\formation-diagnostics-headroom128-2026-10-20\\frozen\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\training\\raid-crossfire-moderate-three-defenders.json",
+          "--seed",
+          "19",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-836\\current-policy\\headroom-actor128.json",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-836\\current-policy\\headroom-raid-crossfire-moderate-three-defenders-19"
+        ],
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-crossfire-moderate-three-defenders",
+          "seed": 19,
+          "ticks": 1303,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 3,
+              "losses": 4,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 0,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967305,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 157,
+          "proposed": 624,
+          "suppressed": 467,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 18,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 1755,
+            "squad": 174,
+            "unit": 327
+          }
+        }
+      },
+      {
+        "label": "control",
+        "scenario": "development/raid-ringed-nest.json",
+        "seed": 31,
+        "returncode": 0,
+        "model_sha256": "371d3b048d9c6ef1372b9f27dd6b73c77e754dd5cf413259cc722cc0d77bc08b",
+        "run": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-836\\current-policy\\control-raid-ringed-nest-31",
+        "command": [
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\formation-diagnostics-headroom128-2026-10-20\\frozen\\ach-runner.exe",
+          "--scenario",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-formation-combat\\development\\raid-ringed-nest.json",
+          "--seed",
+          "31",
+          "--platoon-model",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-836\\current-policy\\control-actor128.json",
+          "--out",
+          "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-836\\current-policy\\control-raid-ringed-nest-31"
+        ],
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 31,
+          "ticks": 1549,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 3,
+              "losses": 4,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 1,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 292,
+          "proposed": 807,
+          "suppressed": 515,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 22,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2089,
+            "squad": 208,
+            "unit": 418
+          }
+        }
+      }
+    ]
+  },
+  "checks": {
+    "workspace_tests": 437,
+    "strict_clippy": "pass",
+    "formatting": "pass",
+    "release": "pass",
+    "new_native_headroom_controls": 8,
+    "exact_two_update_model_adam_rng_observer_parity": "pass",
+    "fresh_review": "agent-board/ACH-836-review.md"
+  },
+  "artifacts": {
+    "runs/formation-diagnostics-control128-2026-10-20/launch.json": {
+      "sha256": "003f9520fe00269e3eb5bb5cc328e52237c1c175c8c4ff45696367bac1a1b775",
+      "manifest": {
+        "created_utc": "2026-10-21T06:18:37.631745+00:00",
+        "purpose": "Matched128 diagnostic PPO control vs two positive Raid training cases; same source, seed47, terminal credit, initial model and development. No promotion.",
+        "source_head": "6050304c93c1b0571811d062e6d18ad3ae6c3b66",
+        "source_archive_sha256": "10a44d7d39ea4e7e5e276b62b7f8f8d54ddc0f9011e97f1c751cc3760568d20e",
+        "source_inputs_sha256": {
+          "examples\\bar-formation-combat\\ppo-with-formation-arrival.json": "acdd46d5564e816796a8d465e2d4d44317dc6bd4036c8a0c125cc5f1a3cee17e",
+          "examples\\bar-formation-combat\\training\\defend-central-factory.json": "1cdda7cd32956c43c1e76b0d02424c79f209c1db7479624a56422047f1d710e0",
+          "examples\\bar-formation-curriculum\\inputs\\catalog.json": "7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc",
+          "examples\\bar-formation-curriculum\\inputs\\map.json": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+          "examples\\bar-formation-combat\\training\\defend-split-approaches.json": "14500b3136157121b007c64680db405b638dae173112b0e16b1740c115f0038f",
+          "examples\\bar-formation-combat\\training\\raid-crossfire.json": "cb43ed86efbe3a6960b4e25bef99c22925fd80b612f6bc8156edc65ac0315171",
+          "examples\\bar-formation-combat\\training\\raid-open-road.json": "ea98359a17b75d14714b73e1bcc9534f110dffd3801f765e069bfa5df1c2567a",
+          "examples\\bar-formation-arrival\\training\\withdraw-west-rally.json": "4edab5fe675bcd8c63194e745b4026a2bd774a8b68d037ea9eee5c9c76b79ca1",
+          "examples\\bar-formation-arrival\\training\\withdraw-north-flank.json": "f027b67c0f40d9c15e76b881640f6bbbaffceaa9af7098690a66fad785bbd5ea",
+          "examples\\bar-formation-combat\\development\\defend-eastern-factory.json": "98fc8b8be561aa0909ed7ebe0bff4b6836cb52c5ea08f912b9721e159a428e0a",
+          "examples\\bar-formation-combat\\development\\raid-ringed-nest.json": "5d0dd6b683c839d5d07ae343802bc2eec12392745184e72c4fdbff4a289a5c6f",
+          "examples\\bar-formation-arrival\\development\\withdraw-southwest-column.json": "95ec0d3eae852513440c4625e17265d35f981ea3f375c13227488e3b08d57468"
+        },
+        "files_sha256": {
+          "frozen\\ach-runner.exe": "48185088f9286f223494d54fba11016ffbb8d39d99140f3d5e92b328fd961cae",
+          "frozen\\ach-train.exe": "ad7791ff7835c5a02c582b34aacf00f96a1fad9fe9bd94458ec6621efd317f5a",
+          "frozen\\development\\defend-eastern-factory.json": "8b7ac928f4950654c1d7678c702dcd51ce91f48afadddda5c2d070b26bb24ab0",
+          "frozen\\development\\raid-ringed-nest.json": "3b976017821ee56ef1a17d26e964bf760d08dad98ccc0685fbfd6d23871cc5cf",
+          "frozen\\development\\withdraw-southwest-column.json": "a937e516f80eed7c18a103be9da2b8a915dbf6a97ab66e8272efd6c13a88267c",
+          "frozen\\initial-policy.json": "c1f4d116a0cea56739afc9d24627b4fb72ef38cc1c82ae68b3be3c8001bff859",
+          "frozen\\inputs\\catalog.json": "7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc",
+          "frozen\\inputs\\map.json": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+          "frozen\\ppo.json": "12f32e6a5dcac3fda7aaa6d36fc2465d6ea2df07a2c058a5ea9f54874887b798",
+          "frozen\\train\\defend-central-factory.json": "3c103eb13510bce10f4d38a2da514a7902b7116d1c8728227a6e8c78dfb0dd05",
+          "frozen\\train\\defend-split-approaches.json": "e2bff5cc6973abe676f784ad472bdb8e179e4e1d01651ca09408276e4a13867e",
+          "frozen\\train\\raid-crossfire.json": "9d6f28d8a89cd3ad2706716825c8e2907a86c36fcba334f2cca8e5533d4e9746",
+          "frozen\\train\\raid-open-road.json": "540bddd4a541115b903e3a6509502569acd9ba6ea6d27ad99294296be9b67722",
+          "frozen\\train\\withdraw-north-flank.json": "df5d5f2f959c93a6500d233dffe0aaf2dc88d0b7e6c02b6f34646de98f28396e",
+          "frozen\\train\\withdraw-west-rally.json": "2346531e3779a04fba42e63aa3f3157c6064cd7c256ff81cafcb6d3f487c5c8a"
+        }
+      }
+    },
+    "runs/formation-diagnostics-headroom128-2026-10-20/launch.json": {
+      "sha256": "b9d9d402ea73b368bfcf601ef4c57d2c4eae76cb2ac0956ff935a8bcb46f1340",
+      "manifest": {
+        "created_utc": "2026-10-21T06:18:37.950681+00:00",
+        "purpose": "Matched128 diagnostic PPO control vs two positive Raid training cases; same source, seed47, terminal credit, initial model and development. No promotion.",
+        "source_head": "6050304c93c1b0571811d062e6d18ad3ae6c3b66",
+        "source_archive_sha256": "10a44d7d39ea4e7e5e276b62b7f8f8d54ddc0f9011e97f1c751cc3760568d20e",
+        "source_inputs_sha256": {
+          "examples\\bar-formation-combat\\ppo-headroom.json": "34ff3dca8f97404e49e440f26d4a2add8a763efd5285711296cd926bdce4cd7c",
+          "examples\\bar-formation-combat\\training\\defend-central-factory.json": "1cdda7cd32956c43c1e76b0d02424c79f209c1db7479624a56422047f1d710e0",
+          "examples\\bar-formation-curriculum\\inputs\\catalog.json": "7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc",
+          "examples\\bar-formation-curriculum\\inputs\\map.json": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+          "examples\\bar-formation-combat\\training\\defend-split-approaches.json": "14500b3136157121b007c64680db405b638dae173112b0e16b1740c115f0038f",
+          "examples\\bar-formation-combat\\training\\raid-crossfire.json": "cb43ed86efbe3a6960b4e25bef99c22925fd80b612f6bc8156edc65ac0315171",
+          "examples\\bar-formation-combat\\training\\raid-open-road.json": "ea98359a17b75d14714b73e1bcc9534f110dffd3801f765e069bfa5df1c2567a",
+          "examples\\bar-formation-arrival\\training\\withdraw-west-rally.json": "4edab5fe675bcd8c63194e745b4026a2bd774a8b68d037ea9eee5c9c76b79ca1",
+          "examples\\bar-formation-arrival\\training\\withdraw-north-flank.json": "f027b67c0f40d9c15e76b881640f6bbbaffceaa9af7098690a66fad785bbd5ea",
+          "examples\\bar-formation-combat\\training\\raid-open-road-favorable-two-defenders.json": "347a200d66d7c3003cc2d9f87951c9dd9793c391d5c8c74ade5d2bdf3e0216fa",
+          "examples\\bar-formation-combat\\training\\raid-crossfire-moderate-three-defenders.json": "bb34b4eb7f52b5fcda2d8d4fba03d75da3898987a2c3d27ee1de9bf174bc37fa",
+          "examples\\bar-formation-combat\\development\\defend-eastern-factory.json": "98fc8b8be561aa0909ed7ebe0bff4b6836cb52c5ea08f912b9721e159a428e0a",
+          "examples\\bar-formation-combat\\development\\raid-ringed-nest.json": "5d0dd6b683c839d5d07ae343802bc2eec12392745184e72c4fdbff4a289a5c6f",
+          "examples\\bar-formation-arrival\\development\\withdraw-southwest-column.json": "95ec0d3eae852513440c4625e17265d35f981ea3f375c13227488e3b08d57468"
+        },
+        "files_sha256": {
+          "frozen\\ach-runner.exe": "48185088f9286f223494d54fba11016ffbb8d39d99140f3d5e92b328fd961cae",
+          "frozen\\ach-train.exe": "ad7791ff7835c5a02c582b34aacf00f96a1fad9fe9bd94458ec6621efd317f5a",
+          "frozen\\development\\defend-eastern-factory.json": "8b7ac928f4950654c1d7678c702dcd51ce91f48afadddda5c2d070b26bb24ab0",
+          "frozen\\development\\raid-ringed-nest.json": "3b976017821ee56ef1a17d26e964bf760d08dad98ccc0685fbfd6d23871cc5cf",
+          "frozen\\development\\withdraw-southwest-column.json": "a937e516f80eed7c18a103be9da2b8a915dbf6a97ab66e8272efd6c13a88267c",
+          "frozen\\initial-policy.json": "c1f4d116a0cea56739afc9d24627b4fb72ef38cc1c82ae68b3be3c8001bff859",
+          "frozen\\inputs\\catalog.json": "7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc",
+          "frozen\\inputs\\map.json": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+          "frozen\\ppo.json": "31d9bc6088cc7b865f477034419d78fa13f4425d3f76768df350197cb6746c3e",
+          "frozen\\train\\defend-central-factory.json": "3c103eb13510bce10f4d38a2da514a7902b7116d1c8728227a6e8c78dfb0dd05",
+          "frozen\\train\\defend-split-approaches.json": "e2bff5cc6973abe676f784ad472bdb8e179e4e1d01651ca09408276e4a13867e",
+          "frozen\\train\\raid-crossfire-moderate-three-defenders.json": "2327bd72170d029324529554d5317c6fbaded86ab88f5ccc4094c6ee7f88ea6f",
+          "frozen\\train\\raid-crossfire.json": "9d6f28d8a89cd3ad2706716825c8e2907a86c36fcba334f2cca8e5533d4e9746",
+          "frozen\\train\\raid-open-road-favorable-two-defenders.json": "56e5189919a83a20849d07931f79eb640271663bb1e329f1754071fa94c31c1a",
+          "frozen\\train\\raid-open-road.json": "540bddd4a541115b903e3a6509502569acd9ba6ea6d27ad99294296be9b67722",
+          "frozen\\train\\withdraw-north-flank.json": "df5d5f2f959c93a6500d233dffe0aaf2dc88d0b7e6c02b6f34646de98f28396e",
+          "frozen\\train\\withdraw-west-rally.json": "2346531e3779a04fba42e63aa3f3157c6064cd7c256ff81cafcb6d3f487c5c8a"
+        }
+      }
+    },
+    "runs/formation-headroom-ppo-2026-10-20/launch.json": {
+      "sha256": "3aa9ebce4a380e9d4a3b5ce308fbfa0ffef425d6af871d1fd1704f1676ace458",
+      "manifest": {
+        "created_utc": "2026-10-21T06:23:30.924117+00:00",
+        "purpose": "Frozen qualified v8 runtime+diagnostics+two contested positive Raid cases,8192 PPO iterations; distinct from ongoing six-family control. No promotion.",
+        "source_head": "6050304c93c1b0571811d062e6d18ad3ae6c3b66",
+        "source_archive_sha256": "10a44d7d39ea4e7e5e276b62b7f8f8d54ddc0f9011e97f1c751cc3760568d20e",
+        "source_inputs_sha256": {
+          "examples\\bar-formation-combat\\ppo-headroom.json": "34ff3dca8f97404e49e440f26d4a2add8a763efd5285711296cd926bdce4cd7c",
+          "examples\\bar-formation-combat\\training\\defend-central-factory.json": "1cdda7cd32956c43c1e76b0d02424c79f209c1db7479624a56422047f1d710e0",
+          "examples\\bar-formation-curriculum\\inputs\\catalog.json": "7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc",
+          "examples\\bar-formation-curriculum\\inputs\\map.json": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+          "examples\\bar-formation-combat\\training\\defend-split-approaches.json": "14500b3136157121b007c64680db405b638dae173112b0e16b1740c115f0038f",
+          "examples\\bar-formation-combat\\training\\raid-crossfire.json": "cb43ed86efbe3a6960b4e25bef99c22925fd80b612f6bc8156edc65ac0315171",
+          "examples\\bar-formation-combat\\training\\raid-open-road.json": "ea98359a17b75d14714b73e1bcc9534f110dffd3801f765e069bfa5df1c2567a",
+          "examples\\bar-formation-arrival\\training\\withdraw-west-rally.json": "4edab5fe675bcd8c63194e745b4026a2bd774a8b68d037ea9eee5c9c76b79ca1",
+          "examples\\bar-formation-arrival\\training\\withdraw-north-flank.json": "f027b67c0f40d9c15e76b881640f6bbbaffceaa9af7098690a66fad785bbd5ea",
+          "examples\\bar-formation-combat\\training\\raid-open-road-favorable-two-defenders.json": "347a200d66d7c3003cc2d9f87951c9dd9793c391d5c8c74ade5d2bdf3e0216fa",
+          "examples\\bar-formation-combat\\training\\raid-crossfire-moderate-three-defenders.json": "bb34b4eb7f52b5fcda2d8d4fba03d75da3898987a2c3d27ee1de9bf174bc37fa",
+          "examples\\bar-formation-combat\\development\\defend-eastern-factory.json": "98fc8b8be561aa0909ed7ebe0bff4b6836cb52c5ea08f912b9721e159a428e0a",
+          "examples\\bar-formation-combat\\development\\raid-ringed-nest.json": "5d0dd6b683c839d5d07ae343802bc2eec12392745184e72c4fdbff4a289a5c6f",
+          "examples\\bar-formation-arrival\\development\\withdraw-southwest-column.json": "95ec0d3eae852513440c4625e17265d35f981ea3f375c13227488e3b08d57468"
+        },
+        "files_sha256": {
+          "frozen\\ach-runner.exe": "48185088f9286f223494d54fba11016ffbb8d39d99140f3d5e92b328fd961cae",
+          "frozen\\ach-train.exe": "ad7791ff7835c5a02c582b34aacf00f96a1fad9fe9bd94458ec6621efd317f5a",
+          "frozen\\development\\defend-eastern-factory.json": "8b7ac928f4950654c1d7678c702dcd51ce91f48afadddda5c2d070b26bb24ab0",
+          "frozen\\development\\raid-ringed-nest.json": "3b976017821ee56ef1a17d26e964bf760d08dad98ccc0685fbfd6d23871cc5cf",
+          "frozen\\development\\withdraw-southwest-column.json": "a937e516f80eed7c18a103be9da2b8a915dbf6a97ab66e8272efd6c13a88267c",
+          "frozen\\initial-policy.json": "c1f4d116a0cea56739afc9d24627b4fb72ef38cc1c82ae68b3be3c8001bff859",
+          "frozen\\inputs\\catalog.json": "7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc",
+          "frozen\\inputs\\map.json": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+          "frozen\\ppo.json": "7503979028c014cb337192c304c063c39a71100efb6ce69e693b3b1e7dcb7576",
+          "frozen\\train\\defend-central-factory.json": "3c103eb13510bce10f4d38a2da514a7902b7116d1c8728227a6e8c78dfb0dd05",
+          "frozen\\train\\defend-split-approaches.json": "e2bff5cc6973abe676f784ad472bdb8e179e4e1d01651ca09408276e4a13867e",
+          "frozen\\train\\raid-crossfire-moderate-three-defenders.json": "2327bd72170d029324529554d5317c6fbaded86ab88f5ccc4094c6ee7f88ea6f",
+          "frozen\\train\\raid-crossfire.json": "9d6f28d8a89cd3ad2706716825c8e2907a86c36fcba334f2cca8e5533d4e9746",
+          "frozen\\train\\raid-open-road-favorable-two-defenders.json": "56e5189919a83a20849d07931f79eb640271663bb1e329f1754071fa94c31c1a",
+          "frozen\\train\\raid-open-road.json": "540bddd4a541115b903e3a6509502569acd9ba6ea6d27ad99294296be9b67722",
+          "frozen\\train\\withdraw-north-flank.json": "df5d5f2f959c93a6500d233dffe0aaf2dc88d0b7e6c02b6f34646de98f28396e",
+          "frozen\\train\\withdraw-west-rally.json": "2346531e3779a04fba42e63aa3f3157c6064cd7c256ff81cafcb6d3f487c5c8a"
+        },
+        "bounded_predecessor": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\formation-diagnostics-headroom128-2026-10-20"
+      }
+    }
+  }
+}

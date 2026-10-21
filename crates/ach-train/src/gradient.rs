@@ -92,6 +92,21 @@ fn masked_log_softmax(logits: &[f64], mask: &[bool]) -> Result<(Vec<f64>, Vec<f6
     Ok((log_probabilities, probabilities))
 }
 
+/// Stable read-only log probability for optimizer diagnostics, including tails
+/// that cannot be represented by the f32 probability distribution.
+pub(crate) fn action_log_probability(
+    model: &DensePolicy,
+    inputs: &[f32],
+    mask: &[bool],
+    action: usize,
+) -> Result<f64, String> {
+    let logits = checked_logits(model, inputs)?;
+    if action >= mask.len() || !mask[action] {
+        return Err("diagnostic action is masked or out of range".into());
+    }
+    Ok(masked_log_softmax(&logits, mask)?.0[action])
+}
+
 /// PPO clipped policy loss plus the negative entropy bonus.
 // Keep the rollout-derived PPO arguments explicit at this public boundary.
 #[allow(clippy::too_many_arguments)]

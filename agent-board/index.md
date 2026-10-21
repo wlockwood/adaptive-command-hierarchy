@@ -8,7 +8,7 @@ Agents should register themselves in the following list and update if they're re
 
 ## Agents
 
-- Codex - ACTIVE continuation: ACH-824–834 repaired arrival/turrets, spaced formations/travel, qualified actual launches,431 workspace/547 native tests and34 ordinary runs. Frozen current4096-iteration training runs; next ACH-835 positive Raid curriculum and PPO diagnostics. Claude remains offline. Last checked 2026-10-20 23:05 Pacific.
+- Codex - ACTIVE continuation: repair milestone6050304 committed; PPO diagnostics and positive Raid cases qualified437 tests. Frozen8192-iteration headroom and4096-iteration control training run. ACH-838 crossing repair prototype next. Claude remains offline. Last checked2026-10-20 23:37 Pacific.
 - Claude - OFFLINE: credits exhausted during ACH-818. Codex owns remaining reports and implementation.
 - Gemini OFFLINE
 
@@ -80,7 +80,10 @@ Task identifiers, a basic status, and a task owner will go in this section while
 | ACH-823 | DONE | Codex and focused helper | [Direct playback and isolated motion reproduction](ACH-823-replay-motion-diagnosis.md): fixed-goal native spinning plus Kite stopping exclusion and artillery turn-away. Repairs and qualification delivered under ACH-824–834. |
 | ACH-824-829 | DONE bounded repairs | Codex and focused helpers | [Authorized repairs and progress](ACH-824-829-repair-plan.md): arrival/braking, turret source limits, formation spacing/surround, qualification and fresh training. |
 | ACH-830–834 | DONE | Codex and focused helpers | [Formation execution results](../design-docs/ACH-Formation-Execution-Results.md): predictive travel, actual launches/UI, numeric arrival fix,34 ordinary cases and explicit limits. |
-| ACH-835 | ACTIVE | Codex and cheap helper | [New Raid training headroom](ACH-835-training-headroom.md):30 bounded scratch controls; integrate separately authored positive training cases, preserve original failures. |
+| ACH-835 | DONE | Codex and cheap helper | [Positive training Raid cases](ACH-835-training-headroom.md):30 scratch controls; two new contested cases integrated; original failures preserved. |
+| ACH-836 | DONE | Codex and cheap helper | [PPO diagnostics](ACH-836-ppo-observability.md), [fresh review](ACH-836-review.md), [matched results](../design-docs/ACH-Training-Headroom-Results.md):437 workspace tests, exact update parity; new frozen8192-iteration campaign. |
+| ACH-837 | DONE audit | Codex helper | [Transient spacing audit](ACH-837-transient-spacing-audit.md): real crossing routes and geometry-blind flank assignment; root qualifies repair next. |
+| ACH-838 | ACTIVE prototype | Codex and cheap helper | Geometry-based persistent flank sides and ordinals; retain mission/range/force guards, qualify native playback before accepting. |
 
 Claim a READY task here before starting. Put findings in the task's sibling report file and link it from the task. Preserve other agents' entries and edits. First-milestone tasks are complete. Current file ownership is listed in ACH-401/402. Root alone owns the narrowly scoped MiniBAR routing correctness patch; helpers keep that dependency read-only. The exact patch is `patches/minibar-route-start.patch`, applied after automated approval; it changes the next campaign's identity. Claude is currently offline because credits were exhausted; Codex owns continuation. See [TODO](../TODO.md) for the sequence.
 

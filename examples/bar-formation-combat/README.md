@@ -3,12 +3,14 @@
 Run from the repository root after applying the seven native patches:
 
 ```powershell
-cargo run --release -p ach-train --locked -- --gradient-config examples/bar-formation-combat/ppo-with-formation-arrival.json --out runs/my-formation-training
+cargo run --release -p ach-train --locked -- --gradient-config examples/bar-formation-combat/ppo-headroom.json --out runs/my-formation-training
 ```
 
 This runs 256 PPO iterations with two workers. One shared eight-hidden-unit policy selects Direct, Screen, Pincer or Regroup for the platoon. Squad and unit controllers execute those plans. The existing model supplies initial weights; no weights are automatically installed or promoted.
 
-`ppo.json` contains four raid/defense training families and two separate development families. `ppo-with-formation-arrival.json` adds two training withdrawals and one development withdrawal from the separately declared radius128 arrival probes. The original radius24 objectives are not widened or counted as successes here. Both use training seeds 7/19 and development 31/43; assessment/transfer families are excluded.
+`ppo-headroom.json` contains eight training families and three separate development families, with training seeds 7/19 and development seeds 31/43. It adds two explicitly easier but contested raids: favorable open road retains a Pawn and Blitz as defenders; moderate crossfire retains a Pawn, Blitz and Shellshocker. Both preserve the original friendly units, objective, deadline, sensors and unit values. Advancing controls win these encounters with casualties; waiting controls fail. These new results do not count as wins on the original hard raids, which remain in training. [Provenance](training-headroom-provenance.json) and [qualification](../../agent-board/ACH-835-training-headroom.md) record the differences.
+
+The smaller controls remain available: `ppo.json` contains four raid/defense training families and two development families; `ppo-with-formation-arrival.json` adds two training withdrawals and one development withdrawal using separately declared radius128 arrival probes. The original radius24 objectives are unchanged. Assessment/transfer families are excluded from all three configurations.
 
 The catalog has actual Pawn, Blitz, Rocketeer, Centurion and Shellshocker values and Shellshocker's explicit +/-90-degree script yaw limit. Both sides use current Coordinated execution and legal witnessed-destruction confirmation. Forces, timings and sensor inputs remain unchanged from the source encounters. The only withdrawal goal change is explicit in the separate arrival curriculum.
 
@@ -21,6 +23,8 @@ cargo run --release -p ach-train --locked -- --gradient-resume runs/my-formation
 ```
 
 Changing source, catalog or optimizer configuration requires a new run. Long runs should copy executables and inputs into a frozen directory first; active project edits must not change a campaign's identity.
+
+The headroom config enables `diagnostics`. Each history row includes sampled training outcomes by scenario and seed, actual goal success, casualties, target damage, plan counts, entropy and switching. PPO summaries include raw advantages, critic targets/MSE, and the post-update sampled KL estimate and clipping fraction. These observers consume no random draws and do not change updates. [Diagnostic definitions and limits](../../agent-board/ACH-836-ppo-observability.md) explain the fields. Inspect per-family success alongside unchanged development results; aggregate training scores from configurations with different case sets are not directly comparable.
 
 Inspect selected weights explicitly:
 

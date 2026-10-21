@@ -110,10 +110,10 @@ Use the comparison's seed and learner side when reproducing a row. `heuristic`, 
 Use the [current formation training guide](examples/bar-formation-combat/README.md):
 
 ```powershell
-cargo run --release -p ach-train --locked -- --gradient-config examples/bar-formation-combat/ppo-with-formation-arrival.json --out runs/my-platoon-training
+cargo run --release -p ach-train --locked -- --gradient-config examples/bar-formation-combat/ppo-headroom.json --out runs/my-platoon-training
 ```
 
-This runs 256 native PPO iterations with two workers, a shared eight-hidden-unit platoon policy, six training families and three development families. The two withdrawal training families request separate radius128 arrival areas that can contain a spaced platoon. Original compact objectives and old campaign identities remain preserved. For a combat-only experiment, choose `examples/bar-formation-combat/ppo.json` instead.
+This runs 256 native PPO iterations with two workers, a shared eight-hidden-unit platoon policy, eight training families and three development families. Two new contested raids provide demonstrated positive training examples alongside the original hard raids. The withdrawal cases request separate radius128 arrival areas that can contain a spaced platoon. Per-family outcomes and PPO diagnostics are enabled. Original compact objectives and old campaign identities remain preserved; smaller control configs are described in the guide.
 
 Progress includes episode/tick counts, throughput and ETA. The run writes `best-policy.json`, `checkpoint.json`, `training.jsonl` and `report.json`; the development-selected best is retained even if the current actor regresses. Add iterations only with unchanged sources, configuration and inputs:
 
