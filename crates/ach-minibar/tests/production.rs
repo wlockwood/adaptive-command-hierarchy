@@ -381,6 +381,9 @@ fn engine_spend(c: &EpisodeConfig, r: &EpisodeResult) -> ResourceAmount {
 #[test]
 fn a_factory_killed_mid_build_with_live_resources_is_charged_its_actual_spend() {
     let mut c = config("factory-killed-live");
+    // Isolate accounting after a deliberately scripted suicidal factory rush.
+    // Current tactical force/spacing guards may correctly refuse this attack.
+    c.bots[1].combat_execution = ach_core::CombatExecution::Historical;
     // Full stock, so construction runs at full speed and is well under way
     // when the factory is shot down. Enemy gunners walk into range and fire
     // as soon as they arrive (tick ~14 of a ~30 tick build).

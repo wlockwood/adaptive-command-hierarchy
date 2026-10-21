@@ -25,6 +25,11 @@ fn fixture(name: &str) -> EpisodeConfig {
     {
         *path = root.join(&*path);
     }
+    // These are the frozen selector/contested-family controls. Current
+    // formation/force guards are qualified independently below.
+    for bot in &mut config.bots {
+        bot.combat_execution = ach_core::CombatExecution::Historical;
+    }
     config
 }
 
@@ -290,4 +295,28 @@ fn new_families_vary_ranges_composition_force_ratio_and_movement_masks() {
             .iter()
             .all(|b| b.selector == SelectorPolicy::Heuristic)
     }));
+}
+
+#[test]
+fn vastly_outnumbered_attacker_can_retreat_instead_of_forcing_contested_damage() {
+    let mut config = fixture("numerical-advantage");
+    for bot in &mut config.bots {
+        bot.combat_execution = ach_core::CombatExecution::Coordinated;
+    }
+    let run = run_episode(&config).unwrap();
+    assert_eq!(run.summary.rejected, 0);
+    assert!(run.summary.outcomes[0].success);
+    assert!(!run.summary.outcomes[1].success);
+    assert_eq!(run.summary.outcomes[1].losses, 0);
+    assert_eq!(
+        run.summary.outcomes[0].protected_target_health_deficit,
+        Some(0.0)
+    );
+    assert!(
+        run.decisions
+            .iter()
+            .filter(|d| d.side == 1)
+            .flat_map(|d| &d.events)
+            .any(|e| e.event == "combat_positioning" && e.detail.contains("screen_superior"))
+    );
 }

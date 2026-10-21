@@ -1,0 +1,551 @@
+--- a/src/model.rs
++++ b/src/model.rs
+@@ -441,6 +441,9 @@
+     pub max_angle_difference: Option<f32>,
+     /// Degrees per second. None means instant aim, an explicit scenario assumption.
+     pub turret_yaw_speed: Option<f32>,
++    /// Script-enforced symmetric yaw half-width in degrees about hull-forward.
++    /// Distinct from the mount's 3D targeting cone. None leaves yaw unrestricted.
++    pub turret_yaw_limit_degrees: Option<f32>,
+     /// Degrees per second for vertical aim. None means instant pitch.
+     pub turret_pitch_speed: Option<f32>,
+     pub accuracy: f32,
+@@ -531,6 +534,7 @@
+             main_direction: None,
+             max_angle_difference: None,
+             turret_yaw_speed: None,
++            turret_yaw_limit_degrees: None,
+             turret_pitch_speed: None,
+             accuracy: 0.0,
+             moving_accuracy: 0.0,
+@@ -942,6 +946,8 @@
+ #[derive(Clone, Debug)]
+ pub(crate) struct WeaponState {
+     pub aim_heading: f32,
++    /// Hull heading at the last weapon update, for local-piece yaw coupling.
++    pub aim_body_heading: f32,
+     pub aim_pitch: f32,
+     pub reload_until: f32,
+     pub next_shot_at: f32,
+--- a/src/catalog.rs
++++ b/src/catalog.rs
+@@ -570,6 +570,16 @@
+             &format!("{weapon_prefix}.turret_pitch_speed"),
+             weapon.turret_pitch_speed,
+         );
++        if weapon
++            .turret_yaw_limit_degrees
++            .is_some_and(|angle| !angle.is_finite() || !(0.0..=180.0).contains(&angle))
++        {
++            push_issue(
++                issues,
++                format!("{weapon_prefix}.turret_yaw_limit_degrees"),
++                "must be finite and between zero and 180 degrees",
++            );
++        }
+         if weapon
+             .max_angle_difference
+             .is_some_and(|angle| !angle.is_finite() || !(0.0..=360.0).contains(&angle))
+--- a/src/engine.rs
++++ b/src/engine.rs
+@@ -2096,6 +2096,7 @@
+             }
+             for weapon in &unit.weapons {
+                 hash_value(&mut hash, u64::from(weapon.aim_heading.to_bits()));
++                hash_value(&mut hash, u64::from(weapon.aim_body_heading.to_bits()));
+                 hash_value(&mut hash, u64::from(weapon.aim_pitch.to_bits()));
+                 hash_value(&mut hash, u64::from(weapon.reload_until.to_bits()));
+                 hash_value(&mut hash, u64::from(weapon.next_shot_at.to_bits()));
+@@ -2292,6 +2293,7 @@
+             shot_sequence: 0,
+             next_shot_at: 0.0,
+             aim_heading: heading,
++            aim_body_heading: heading,
+             aim_pitch: 0.0,
+             predict_speed_mod: 1.0,
+             next_prediction_update: 0.0,
+@@ -2340,6 +2342,7 @@
+             weapon.shot_sequence = 0;
+             weapon.next_shot_at = 0.0;
+             weapon.aim_heading = spawn.heading;
++            weapon.aim_body_heading = spawn.heading;
+             weapon.aim_pitch = 0.0;
+             weapon.predict_speed_mod = 1.0;
+             weapon.next_prediction_update = 0.0;
+@@ -2963,6 +2966,15 @@
+ ) {
+     advance_stockpiles(units, definitions, time, &mut battle.combat_resources);
+     for index in 0..units.len() {
++        // Script turret pieces turn in unit space. A hull turn carries the
++        // actual barrel even with no target, a disabled mount, or an out-of-range
++        // target. Keep world-space observers faithful to that local pose.
++        let body_heading = units[index].heading;
++        for state in &mut units[index].weapons {
++            let hull_turn = angle_delta(state.aim_body_heading, body_heading);
++            state.aim_heading += hull_turn;
++            state.aim_body_heading = body_heading;
++        }
+         if !units[index].alive || units[index].stunned || units[index].side >= 2 {
+             continue;
+         }
+@@ -3140,8 +3152,21 @@
+                 .map(|_| flight_path.launch_pitch(origin.distance(aim_point), origin_y, target_y));
+             let (aim_ready, shot_ready) = {
+                 let state = &mut units[index].weapons[weapon_index];
+-                state.aim_heading = if aim_rate.is_infinite() {
++                let script_yaw_ready = !weapon.turret
++                    || weapon.turret_yaw_limit_degrees.is_none_or(|limit| {
++                        angle_delta(body_heading, desired_aim).abs() <= limit.to_radians() + 1e-6
++                    });
++                // An out-of-arc AimWeapon call returns false before turning
++                // the piece (armart.bos). Do not draw or physically aim at a
++                // rejected rear target. The independent firing cone remains.
++                state.aim_heading = if !script_yaw_ready {
++                    state.aim_heading
++                } else if aim_rate.is_infinite() {
+                     desired_aim
++                } else if weapon.turret_yaw_limit_degrees.is_some() && weapon.turret {
++                    let current = angle_delta(body_heading, state.aim_heading);
++                    let desired = angle_delta(body_heading, desired_aim);
++                    body_heading + approach(current, desired, aim_rate * DT)
+                 } else {
+                     turn_toward(state.aim_heading, desired_aim, aim_rate * DT)
+                 };
+@@ -3149,17 +3174,18 @@
+                     state.aim_heading = body_heading;
+                 }
+                 let yaw_ready = angle_delta(state.aim_heading, desired_aim).abs() <= tolerance;
+-                let pitch_ready = desired_pitch.is_none_or(|desired_pitch| {
+-                    let maximum_delta = weapon
+-                        .turret_pitch_speed
+-                        .expect("desired pitch requires a pitch speed")
+-                        .max(0.0)
+-                        .to_radians()
+-                        * DT;
+-                    let delta = desired_pitch - state.aim_pitch;
+-                    state.aim_pitch += delta.clamp(-maximum_delta, maximum_delta);
+-                    (desired_pitch - state.aim_pitch).abs() <= tolerance
+-                });
++                let pitch_ready = script_yaw_ready
++                    && desired_pitch.is_none_or(|desired_pitch| {
++                        let maximum_delta = weapon
++                            .turret_pitch_speed
++                            .expect("desired pitch requires a pitch speed")
++                            .max(0.0)
++                            .to_radians()
++                            * DT;
++                        let delta = desired_pitch - state.aim_pitch;
++                        state.aim_pitch += delta.clamp(-maximum_delta, maximum_delta);
++                        (desired_pitch - state.aim_pitch).abs() <= tolerance
++                    });
+                 let cone_ready = weapon_mount_allows_target(
+                     weapon,
+                     body_heading,
+@@ -3178,7 +3204,7 @@
+                         target_y - origin_y
+                     },
+                 );
+-                let aim_ready = yaw_ready && pitch_ready && cone_ready;
++                let aim_ready = script_yaw_ready && yaw_ready && pitch_ready && cone_ready;
+                 let ammunition_ready = !weapon.stockpile || state.stockpiled_rounds > 0;
+                 if aim_ready
+                     && ammunition_ready
+@@ -6146,6 +6172,212 @@
+         );
+     }
+ 
++    fn yaw_limit_stepper(limit: Option<f32>) -> CombatStepper {
++        let mut shooter = (*stepper_weapon(10.0)).clone();
++        shooter.weapons[0].turret_yaw_speed = Some(110.0);
++        shooter.weapons[0].turret_yaw_limit_degrees = limit;
++        shooter.weapons[0].max_angle_difference = Some(180.0);
++        shooter.weapons[0].fire_tolerance = 0.0001;
++        let mut stepper = CombatStepper::new(
++            Terrain::flat(400.0, 400.0, 16.0),
++            vec![Arc::new(shooter), stepper_target()],
++            11,
++        );
++        insert_stepper_pair(&mut stepper);
++        stepper
++    }
++
++    #[test]
++    fn script_yaw_limit_rear_target_after_hull_turn_preserves_local_aim_and_blocks_fire() {
++        let mut stepper = yaw_limit_stepper(Some(90.0));
++        // A formerly front-facing barrel rides with a hull that turns away.
++        stepper.units[0].heading = PI;
++        stepper.units[0].forward = Vec2::from_heading(PI);
++        for _ in 0..90 {
++            stepper.step();
++            let unit = &stepper.units[0];
++            assert!(angle_delta(unit.heading, unit.weapons[0].aim_heading).abs() < 0.001);
++            assert_eq!(unit.weapons[0].shot_sequence, 0);
++            assert_eq!(stepper.combatant(200).unwrap().hp, 100.0);
++        }
++    }
++
++    #[test]
++    fn script_yaw_limit_both_boundaries_are_inclusive_and_outside_is_rejected() {
++        for sign in [-1.0_f32, 1.0] {
++            for (degrees, fires) in [(90.0_f32, true), (90.01, false)] {
++                let mut stepper = yaw_limit_stepper(Some(90.0));
++                let target = stepper.units[0].position
++                    + Vec2::from_heading(sign * degrees.to_radians()) * 80.0;
++                stepper.units[1].position = target;
++                for _ in 0..40 {
++                    stepper.step();
++                }
++                assert_eq!(
++                    stepper.units[0].weapons[0].shot_sequence > 0,
++                    fires,
++                    "sign={sign}, degrees={degrees}"
++                );
++                assert!(
++                    angle_delta(
++                        stepper.units[0].heading,
++                        stepper.units[0].weapons[0].aim_heading
++                    )
++                    .abs()
++                        <= PI * 0.5 + 1e-5
++                );
++            }
++        }
++    }
++
++    #[test]
++    fn script_yaw_limit_follows_moving_hull_without_a_target() {
++        let mut stepper = yaw_limit_stepper(Some(90.0));
++        stepper.clear_command(100).unwrap();
++        for tick in 1..=40 {
++            let heading = tick as f32 * 0.1;
++            stepper.units[0].heading = heading;
++            stepper.units[0].forward = Vec2::from_heading(heading);
++            stepper.step();
++            assert!(
++                angle_delta(heading, stepper.primary_turret_heading(100).unwrap()).abs() < 1e-5
++            );
++        }
++    }
++
++    #[test]
++    fn script_yaw_limit_does_not_replace_a_firing_cone_or_restrict_free_turrets() {
++        let mut stepper = yaw_limit_stepper(None);
++        stepper.units[0].heading = PI;
++        stepper.units[0].forward = Vec2::from_heading(PI);
++        for _ in 0..60 {
++            stepper.step();
++        }
++        assert!(angle_delta(stepper.primary_turret_heading(100).unwrap(), 0.0).abs() < 0.001);
++        // Aiming backward is allowed here; this separate mount cone still blocks shooting.
++        assert_eq!(stepper.units[0].weapons[0].shot_sequence, 0);
++        let mut unrestricted = (*stepper.units[0].definition).clone();
++        unrestricted.weapons[0].max_angle_difference = None;
++        stepper.definitions[0] = Arc::new(unrestricted);
++        stepper.units[0].definition = Arc::clone(&stepper.definitions[0]);
++        for _ in 0..60 {
++            stepper.step();
++        }
++        assert!(stepper.units[0].weapons[0].shot_sequence > 0);
++    }
++
++    #[test]
++    fn script_yaw_limit_actual_hull_motion_couples_pose_and_hashes_deterministically() {
++        let mut left = yaw_limit_stepper(Some(90.0));
++        let mut moving = (*left.units[0].definition).clone();
++        moving.movement.max_speed = 20.0;
++        moving.movement.acceleration = 60.0;
++        moving.movement.turn_rate = 90.0;
++        left.definitions[0] = Arc::new(moving);
++        left.units[0].definition = Arc::clone(&left.definitions[0]);
++        left.commands[0].destination = Some(Vec2::new(30.0, 100.0));
++        left.commands[0].throttle = 1.0;
++        let mut right = yaw_limit_stepper(Some(90.0));
++        right.definitions = left.definitions.clone();
++        right.units = left.units.clone();
++        right.commands = left.commands.clone();
++        for _ in 0..120 {
++            left.step();
++            right.step();
++            assert_eq!(
++                left.deterministic_state_hash(),
++                right.deterministic_state_hash()
++            );
++            let unit = &left.units[0];
++            assert!(
++                angle_delta(unit.heading, unit.weapons[0].aim_heading).abs() <= PI * 0.5 + 1e-5
++            );
++        }
++        assert!(left.units[0].heading.abs() > 2.0);
++        let before = left.deterministic_state_hash();
++        left.units[0].weapons[0].aim_body_heading += 0.01;
++        assert_ne!(before, left.deterministic_state_hash());
++    }
++
++    #[test]
++    fn script_yaw_limit_disabled_and_fixed_mounts_keep_observer_semantics() {
++        for excluded in 0..3 {
++            let mut stepper = yaw_limit_stepper(Some(90.0));
++            let mut definition = (*stepper.units[0].definition).clone();
++            match excluded {
++                0 => definition.weapons[0].is_shield = true,
++                1 => definition.weapons[0].manual_fire = true,
++                _ => definition.weapons[0].interceptor = 1,
++            }
++            stepper.definitions[0] = Arc::new(definition);
++            stepper.units[0].definition = Arc::clone(&stepper.definitions[0]);
++            stepper.units[0].heading = PI;
++            stepper.units[0].forward = Vec2::from_heading(PI);
++            stepper.step();
++            assert!(stepper.primary_turret_heading(100).is_none());
++            assert_eq!(stepper.units[0].weapons[0].shot_sequence, 0);
++            assert!(angle_delta(PI, stepper.units[0].weapons[0].aim_heading).abs() < 0.001);
++        }
++        let mut stepper = yaw_limit_stepper(Some(0.0));
++        let mut fixed = (*stepper.units[0].definition).clone();
++        fixed.weapons[0].turret = false;
++        stepper.definitions[0] = Arc::new(fixed);
++        stepper.units[0].definition = Arc::clone(&stepper.definitions[0]);
++        stepper.units[0].weapons[0].aim_heading = 0.7;
++        stepper.step();
++        assert!(stepper.primary_turret_heading(100).is_none());
++        assert_eq!(
++            stepper.units[0].weapons[0].aim_heading,
++            stepper.units[0].heading
++        );
++        assert!(stepper.units[0].weapons[0].shot_sequence > 0);
++    }
++
++    #[test]
++    fn script_yaw_limit_projectile_launches_only_with_legal_actual_pose() {
++        let mut stepper = yaw_limit_stepper(Some(90.0));
++        let mut guided = (*stepper.units[0].definition).clone();
++        guided.weapons[0].hitscan = false;
++        guided.weapons[0].tracks = true;
++        guided.weapons[0].projectile_speed = 20.0;
++        stepper.definitions[0] = Arc::new(guided);
++        stepper.units[0].definition = Arc::clone(&stepper.definitions[0]);
++        stepper.units[0].heading = PI;
++        stepper.units[0].forward = Vec2::from_heading(PI);
++        for _ in 0..60 {
++            stepper.step();
++        }
++        assert!(stepper.guided_projectiles.is_empty());
++        stepper.units[0].heading = 0.0;
++        stepper.units[0].forward = Vec2::from_heading(0.0);
++        stepper.step();
++        assert_eq!(stepper.units[0].weapons[0].shot_sequence, 1);
++        assert_eq!(stepper.guided_projectiles.len(), 1);
++        assert!(
++            angle_delta(
++                stepper.guided_projectiles[0].heading,
++                stepper.units[0].weapons[0].aim_heading
++            )
++            .abs()
++                < 0.001
++        );
++        assert_eq!(stepper.combatant(200).unwrap().hp, 100.0);
++    }
++
++    #[test]
++    fn script_yaw_limit_range_is_aim_point_distance_not_collision_radius() {
++        for (distance, fires) in [(100.0_f32, true), (100.01, false)] {
++            let mut stepper = yaw_limit_stepper(Some(90.0));
++            let mut shooter = (*stepper.units[0].definition).clone();
++            shooter.weapons[0].range = 100.0;
++            stepper.definitions[0] = Arc::new(shooter);
++            stepper.units[0].definition = Arc::clone(&stepper.definitions[0]);
++            stepper.units[1].position.x = stepper.units[0].position.x + distance;
++            stepper.step();
++            assert_eq!(stepper.units[0].weapons[0].shot_sequence > 0, fires);
++        }
++    }
++
+     #[test]
+     fn stockpile_manufacture_charges_once_and_gates_round() {
+         let definition = tactical_unit(
+--- a/src/world.rs
++++ b/src/world.rs
+@@ -4200,7 +4200,24 @@
+                     if range > 0.0 && entity.position.distance_squared(position) > range * range {
+                         destination = Some(position);
+                         throttle = 1.0;
+-                    } else if definition.weapons.iter().any(|w| !w.turret) {
++                    } else if definition.weapons.iter().any(|w| {
++                        !w.turret
++                            || (!w.manual_fire
++                                && !w.is_shield
++                                && w.interceptor == 0
++                                && w.turret_yaw_limit_degrees.is_some_and(|limit| {
++                                    crate::model::angle_delta(
++                                        entity.heading,
++                                        (position - entity.position).heading(),
++                                    )
++                                    .abs()
++                                        > limit.to_radians()
++                                }))
++                    }) {
++                        // Recoil's attack command KeepPointingTo/SetMainHeading
++                        // turns a parked hull until its front weapon can aim.
++                        // This temporary zero-throttle destination cannot
++                        // replace a caller's existing Move order.
+                         destination = Some(position);
+                     }
+                 }
+@@ -6313,6 +6330,54 @@
+     }
+ 
+     #[test]
++    fn combat_script_yaw_limit_idle_alignment_preserves_move_authority_and_free_turrets() {
++        for (limited, explicit_attack, moving) in [
++            (true, false, false),
++            (true, true, false),
++            (false, false, false),
++            (true, false, true),
++        ] {
++            let mut world = combat_world(100.0);
++            let mut definitions = world.catalog.definitions.to_vec();
++            definitions[0].weapons[0].max_angle_difference = limited.then_some(180.0);
++            definitions[0].weapons[0].turret_yaw_limit_degrees = limited.then_some(90.0);
++            definitions[0].movement.turn_rate = 90.0;
++            world.catalog = Arc::new(WorldCatalog::new(definitions).unwrap());
++            let start = Vec2::new(24.0, 32.0);
++            let attacker = world
++                .spawn_active(0, UnitDefId(0), start, BuildFacing::West)
++                .unwrap();
++            let target = world
++                .spawn_active(1, UnitDefId(1), Vec2::new(104.0, 32.0), BuildFacing::West)
++                .unwrap();
++            world.enable_combat(5, "BOT", 16.0).unwrap();
++            if explicit_attack {
++                order_attack(&mut world, attacker, target);
++            }
++            if moving {
++                world
++                    .movement_orders
++                    .insert(attacker, VecDeque::from([Vec2::new(8.0, 32.0)]));
++            }
++            world.step_seconds(1.0);
++            let entity = world.entities.get(attacker).unwrap();
++            if moving {
++                assert!(entity.position.x < start.x);
++            } else {
++                assert!(entity.position.distance(start) < 0.001);
++                let changed =
++                    crate::model::angle_delta(BuildFacing::West.heading(), entity.heading).abs()
++                        > 0.1;
++                assert_eq!(
++                    changed, limited,
++                    "limited={limited}, explicit_attack={explicit_attack}"
++                );
++                assert!(world.entities.get(target).unwrap().health < 100.0);
++            }
++        }
++    }
++
++    #[test]
+     fn combat_world_wall_blocks_fire_until_destroyed() {
+         let mut world = combat_world(100.0);
+         let attacker = world
+--- a/scripts/make_catalog.py
++++ b/scripts/make_catalog.py
+@@ -270,6 +270,40 @@
+         t = (-start + math.sqrt(start * start + 2.0 * accel * weapon_range)) / accel
+         return weapon_range / t
+     return weapon_range / (t_acc + (weapon_range - d_acc) / top)
++
++
++def script_turret_yaw_limit(name, ud, mount_index):
++    """Recognize only an explicit symmetric BOS heading-rejection guard.
++
++    This is a script aiming limit, not maxAngleDif (a targeting cone). Unknown
++    scripts remain unrestricted. Read current source; no stale DB inference.
++    """
++    path = unit_db.find_script(BAR, ud.get("script"), name)
++    if not path or not path.lower().endswith(".bos"):
++        return None
++    script = unit_db._Script(path, BAR)
++    body = next((script.body(candidate) for candidate in unit_db._aim_names(mount_index)
++                 if script.body(candidate) is not None), None)
++    if body is None:
++        return None
++    guard = re.search(
++        r"if\s*\(\s*\(\s*heading\s*<\s*-(\d+)\s*\)\s*OR\s*"
++        r"\(\s*heading\s*>\s*\1\s*\)\s*\)\s*\{", body, re.I)
++    if guard is None:
++        return None
++    # Reject guards after a heading turn and guards which themselves turn it.
++    if re.search(r"\bturn\b", body[:guard.start()], re.I):
++        return None
++    depth, end = 1, guard.end()
++    while end < len(body) and depth:
++        depth += {"{": 1, "}": -1}.get(body[end], 0)
++        end += 1
++    rejected = body[guard.end():end - 1]
++    if depth or re.search(r"\bturn\b", rejected, re.I) or not re.search(
++            r"return\s*\(\s*0\s*\)\s*;\s*$", rejected, re.I):
++        return None
++    degrees = int(guard.group(1)) * 360.0 / unit_db.CIRCLE_DIVS
++    return degrees if 0.0 <= degrees <= 180.0 else None
+ 
+ 
+ def weapon_entry(name, ud, mount_index, mount, wd):
+@@ -334,6 +368,10 @@
+         entry["turret_yaw_speed"] = yaw
+     if pitch is not None:
+         entry["turret_pitch_speed"] = pitch
++    if entry["turret"]:
++        yaw_limit = script_turret_yaw_limit(name, ud, mount_index)
++        if yaw_limit is not None:
++            entry["turret_yaw_limit_degrees"] = yaw_limit
+     arc = unit_db.arc(mount)
+     if not arc["unrestricted"]:
+         entry["main_direction"] = unit_db._vec(mount.get("maindir"), [0.0, 0.0, 1.0])
+--- /dev/null
++++ b/scripts/test_make_catalog_yaw_limit.py
+@@ -0,0 +1,46 @@
++import tempfile
++import unittest
++from pathlib import Path
++from unittest.mock import patch
++
++import make_catalog
++
++
++class ScriptYawLimitTests(unittest.TestCase):
++    def read(self, body):
++        with tempfile.TemporaryDirectory() as directory:
++            source = Path(directory) / 'fixture.bos'
++            source.write_text('AimWeapon1(heading, pitch) {\n' + body + '\n}\n')
++            with patch.object(make_catalog.unit_db, 'find_script', return_value=str(source)):
++                return make_catalog.script_turret_yaw_limit('fixture', {}, 1)
++
++    def test_guard_is_symmetric_in_heading_units_and_includes_boundaries(self):
++        self.assertEqual(self.read('if ((heading < -16384) OR (heading > 16384)) { return (0); }\n'
++                                   'turn turret to y-axis heading speed <110>; return (1);'), 90.0)
++
++    def test_unrelated_target_cones_do_not_imply_physical_yaw_limits(self):
++        self.assertIsNone(self.read('turn turret to y-axis heading speed <110>; return (1);'))
++
++    def test_guard_must_reject_before_turn_and_be_symmetric(self):
++        for body in [
++            'if ((heading < -16384) OR (heading > 8192)) { return (0); }',
++            'if ((heading < -16384) OR (heading > 16384)) { return (1); }',
++            'turn turret to y-axis heading speed <110>; '
++            'if ((heading < -16384) OR (heading > 16384)) { return (0); }',
++            'if ((heading < -16384) OR (heading > 16384)) '
++            '{ turn turret to y-axis heading speed <110>; return (0); }',
++        ]:
++            with self.subTest(body=body):
++                self.assertIsNone(self.read(body))
++
++    def test_real_armart_guard_exports_ninety_degrees(self):
++        path = make_catalog.unit_db.find_script(make_catalog.BAR, None, 'armart')
++        if not path:
++            self.skipTest('BAR source not available')
++        self.assertEqual(make_catalog.script_turret_yaw_limit('armart', {}, 1), 90.0)
++        for name in ['armpw', 'armflash', 'armrock', 'armwar']:
++            self.assertIsNone(make_catalog.script_turret_yaw_limit(name, {}, 1))
++
++
++if __name__ == '__main__':
++    unittest.main()

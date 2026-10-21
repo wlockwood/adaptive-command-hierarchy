@@ -33,6 +33,7 @@ fn profiles() -> BTreeMap<String, UnitProfile> {
             damage: 5.0,
             role: UnitRole::Combat,
             build_options: vec![],
+            combat: Default::default(),
         },
     );
     p.insert(
@@ -48,6 +49,7 @@ fn profiles() -> BTreeMap<String, UnitProfile> {
             damage: 0.0,
             role: UnitRole::Factory,
             build_options: vec!["fixture-ranger".into()],
+            combat: Default::default(),
         },
     );
     p

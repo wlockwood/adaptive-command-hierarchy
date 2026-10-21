@@ -18,7 +18,11 @@ pub use scheduler::*;
 mod formations;
 pub use formations::*;
 pub mod brains;
+mod combat_positioning;
+mod formation_slots;
 pub mod platoon_policy;
 pub mod policy;
 mod runtime;
 pub use runtime::*;
+
+mod travel_separation;

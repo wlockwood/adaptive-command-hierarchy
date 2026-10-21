@@ -102,11 +102,26 @@ fn synchronized_raid_reaches_runtime_and_emits_bounded_pacing_evidence() {
     let initial = &replay.frames[0].actors[0];
     let first = run.decisions.iter().find(|d| d.side == 0).unwrap();
     let original = control.decisions.iter().find(|d| d.side == 0).unwrap();
-    assert!(first.issued.iter().any(|p| {
-        let ach_core::CoreCommand::CombatIntent { unit, destination: Some(at), .. } = p.command else { return false };
-        initial.units.iter().any(|u| u.id == unit.0.to_string() && u.position.distance(at) < 0.1)
-            && original.issued.iter().any(|old| matches!(old.command, ach_core::CoreCommand::CombatIntent { unit: id, destination: Some(goal), .. } if id == unit && goal.distance(at) > 32.0))
-    }), "a concrete approach command must change from advancing to waiting in place");
+    let held = first.issued.iter().find_map(|p| {
+        let unit=p.command.unit();
+        let start=initial.units.iter().find(|u|u.id==unit.0.to_string())?;
+        let stopped=match p.command {
+            ach_core::CoreCommand::CancelOrders { .. } => true,
+            ach_core::CoreCommand::CombatIntent { destination:Some(at),.. } => start.position.distance(at)<0.1,
+            _ => false,
+        };
+        (stopped && original.issued.iter().any(|old| matches!(old.command,ach_core::CoreCommand::CombatIntent { unit:id,destination:Some(goal),.. } if id==unit && goal.distance(start.position)>32.0)))
+            .then_some((unit,start.position))
+    }).expect("a concrete advancing command must become a real hold");
+    let after = replay.frames.iter().find(|f| f.tick == 10).unwrap().actors[0]
+        .units
+        .iter()
+        .find(|u| u.id == held.0.0.to_string())
+        .unwrap();
+    assert!(
+        after.position.distance(held.1) < 1.0,
+        "the held unit must actually stay in place during the initial wait"
+    );
     assert!(
         replay
             .frames

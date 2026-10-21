@@ -83,6 +83,7 @@ fn foe_profile(range: f32) -> UnitProfile {
         damage: 5.0,
         role: UnitRole::Combat,
         build_options: vec![],
+        combat: Default::default(),
     }
 }
 fn controller(selector: SelectorPolicy) -> SquadController {

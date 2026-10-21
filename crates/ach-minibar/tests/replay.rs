@@ -61,6 +61,7 @@ fn radar_and_hidden_twins_never_fill_enemy_identity_health_or_direction() {
         && c.health_fraction.is_none()));
     let json = serde_json::to_value(contacts).unwrap();
     assert!(json[0].get("heading").is_none());
+    assert!(json[0].get("shots_fired").is_none());
     config.sensors[0].radar = 0.0;
     let a = run_episode(&config).unwrap();
     let a = capture_replay(&config, &a.actions, &a.state_hashes).unwrap();
@@ -78,6 +79,11 @@ fn remembered_contacts_keep_their_recorded_age_and_visibility() {
     let mut config = EpisodeConfig::default();
     config.bots[0].mission = MissionKind::Withdraw;
     config.bots[1].mission = MissionKind::Withdraw;
+    // This sensor/reconstruction fixture needs units to leave sight. Keep its
+    // movement independent of coordinated formation spacing/goal feasibility.
+    for bot in &mut config.bots {
+        bot.combat_execution = ach_core::CombatExecution::Historical;
+    }
     config.sensors[0].sight = 470.0;
     let run = run_episode(&config).unwrap();
     let replay = capture_replay(&config, &run.actions, &run.state_hashes).unwrap();
@@ -111,4 +117,65 @@ fn long_reconstructions_sample_display_only_and_keep_the_final_tick() {
     assert_eq!(replay.sample_stride, 2);
     assert!(replay.frames.len() <= 2_001);
     assert_eq!(replay.frames.last().unwrap().tick, 2_101);
+}
+
+#[test]
+fn launch_telemetry_reconstructs_actual_firing_without_changing_state_hashes() {
+    let mut config = EpisodeConfig {
+        max_ticks: 12,
+        ..Default::default()
+    };
+    config.spawns[2].position.x = 280.0;
+    config.spawns[3].position.x = 280.0;
+    let run = run_episode(&config).unwrap();
+    let replay = capture_replay(&config, &run.actions, &run.state_hashes).unwrap();
+    assert!(
+        replay.frames[0]
+            .referee
+            .units
+            .iter()
+            .all(|u| u.shots_fired == vec![0])
+    );
+    assert!(
+        replay
+            .frames
+            .iter()
+            .flat_map(|f| &f.referee.units)
+            .any(|u| u.shots_fired.iter().any(|count| *count > 0))
+    );
+    for frame in &replay.frames {
+        for actor in &frame.actors {
+            for own in &actor.units {
+                assert_eq!(own.side, actor.side);
+                let truth = frame.referee.units.iter().find(|u| u.id == own.id).unwrap();
+                assert_eq!(own.shots_fired, truth.shots_fired);
+            }
+            let contacts = serde_json::to_value(&actor.contacts).unwrap();
+            assert!(
+                contacts
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .all(|c| c.get("shots_fired").is_none())
+            );
+        }
+    }
+    assert_eq!(
+        run.state_hashes,
+        ach_minibar::replay_actions(&config, &run.actions, run.summary.ticks).unwrap()
+    );
+    let again = capture_replay(&config, &run.actions, &run.state_hashes).unwrap();
+    assert_eq!(again, replay);
+}
+
+#[test]
+fn old_replay_units_default_to_unavailable_launch_telemetry() {
+    let old = serde_json::json!({
+        "id":"4294967296", "side":0, "definition":"fixture-ranger",
+        "position":{"x":20.0,"z":30.0}, "heading":0.0, "weapon_heading":0.0,
+        "health":200.0,"max_health":200.0,"active":true,"role":"combat","range":100.0
+    });
+    let unit: ach_minibar::replay::ReplayUnit = serde_json::from_value(old.clone()).unwrap();
+    assert!(unit.shots_fired.is_empty());
+    assert_eq!(serde_json::to_value(unit).unwrap(), old);
 }

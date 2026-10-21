@@ -153,6 +153,7 @@ fn selector_clock_is_distinct_from_execution_clock() {
             damage: 5.0,
             role: UnitRole::Combat,
             build_options: vec![],
+            combat: Default::default(),
         },
     );
     assert_eq!(

@@ -1,0 +1,11 @@
+{
+  "baseline_catalog_sha256": "f6625b89b2366459ca68113a3d4a8be27c9ea5716d60aa04cb21ffd013ace0b6",
+  "changes": [
+    {
+      "change": "added",
+      "new": 90.0,
+      "path": "unit_catalog/armart/simulation/weapons/0/turret_yaw_limit_degrees"
+    }
+  ],
+  "new_catalog_sha256": "7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc"
+}

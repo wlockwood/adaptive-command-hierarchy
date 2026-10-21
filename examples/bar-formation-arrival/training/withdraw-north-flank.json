@@ -1,0 +1,176 @@
+{
+  "bots": [
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "deadline": 1350,
+      "expires": 1380,
+      "mission": "withdraw",
+      "platoon_policy": "coordinated",
+      "product": "armpw",
+      "rally": {
+        "x": 360,
+        "z": 240
+      },
+      "region": {
+        "center": {
+          "x": 1536,
+          "z": 768
+        },
+        "radius": 2100
+      },
+      "arrival_radius": 128.0,
+      "combat_execution": "coordinated",
+      "destruction_evidence": "witnessed"
+    },
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "deadline": 1350,
+      "expires": 1380,
+      "mission": "raid",
+      "platoon_policy": "legacy",
+      "product": "armpw",
+      "rally": {
+        "x": 2700,
+        "z": 768
+      },
+      "region": {
+        "center": {
+          "x": 1536,
+          "z": 768
+        },
+        "radius": 2100
+      },
+      "combat_execution": "coordinated",
+      "destruction_evidence": "witnessed"
+    }
+  ],
+  "catalog_path": "../../bar-formation-curriculum/inputs/catalog.json",
+  "map_path": "../../bar-formation-curriculum/inputs/map.json",
+  "map_size": {
+    "x": 3072,
+    "z": 1536
+  },
+  "max_ticks": 1380,
+  "name": "withdraw-north-flank-formation128",
+  "schema_version": 1,
+  "seed": 29,
+  "sensors": [
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    },
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    }
+  ],
+  "spawns": [
+    {
+      "definition": "armwar",
+      "position": {
+        "x": 1230,
+        "z": 990
+      },
+      "side": 0
+    },
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 1335,
+        "z": 1095
+      },
+      "side": 0
+    },
+    {
+      "definition": "armrock",
+      "position": {
+        "x": 1425,
+        "z": 900
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflash",
+      "position": {
+        "x": 1290,
+        "z": 810
+      },
+      "side": 0
+    },
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 1440,
+        "z": 1200
+      },
+      "side": 0
+    },
+    {
+      "definition": "armart",
+      "position": {
+        "x": 1170,
+        "z": 1140
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflash",
+      "position": {
+        "x": 2040,
+        "z": 480
+      },
+      "side": 1
+    },
+    {
+      "definition": "armwar",
+      "position": {
+        "x": 2130,
+        "z": 570
+      },
+      "side": 1
+    },
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 2205,
+        "z": 675
+      },
+      "side": 1
+    },
+    {
+      "definition": "armart",
+      "position": {
+        "x": 1950,
+        "z": 405
+      },
+      "side": 1
+    },
+    {
+      "definition": "armrock",
+      "position": {
+        "x": 2220,
+        "z": 900
+      },
+      "side": 1
+    },
+    {
+      "definition": "armflea",
+      "name": "recon-side-1",
+      "position": {
+        "x": 2040,
+        "z": 400
+      },
+      "side": 1
+    }
+  ],
+  "starting_resources": {
+    "energy": 10000,
+    "metal": 2000
+  }
+}

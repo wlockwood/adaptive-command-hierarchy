@@ -1,0 +1,17 @@
+{
+  "notes": [
+    "Role assignments are this curriculum's choices, not extra unit bonuses.",
+    "Mixed Armada bots and vehicles; Bot Lab is a target, not a producer of the vehicles.",
+    "Shellshocker is slower than Pawn/Blitz but faster than Centurion; do not fabricate an artillery speed penalty."
+  ],
+  "roles": {
+    "artillery": "armart",
+    "factory-asset": "armlab",
+    "guard": "armwar",
+    "line-infantry": "armpw",
+    "raider": "armflash",
+    "scout": "armflea",
+    "skirmisher": "armrock"
+  },
+  "schema_version": 1
+}

@@ -97,5 +97,30 @@ pub fn profile(d: &minibar::UnitDef) -> UnitProfile {
         damage: d.weapons.iter().map(|w| w.damage).sum(),
         role: role(d),
         build_options: d.strategic.build_options.clone(),
+        combat: CombatProfile {
+            radius: d.movement.radius,
+            nominal_dps: d.weapons.iter().map(|w| w.paper_dps()).sum(),
+            // Native MiniBAR engine::emit_shot passes area_of_effect directly
+            // as Impact::radius. It is already the exported radius, not diameter.
+            splash_radius: d
+                .weapons
+                .iter()
+                .map(|w| w.area_of_effect)
+                .fold(0.0, f32::max),
+            turn_rate_degrees: d.movement.turn_rate,
+            reverse_speed: d.movement.reverse_speed,
+            // Use the strongest damaging mount; a restricted auxiliary weapon
+            // must not classify an otherwise freely aiming primary weapon.
+            front_limited: d
+                .weapons
+                .iter()
+                .filter(|w| w.damage > 0.0)
+                .max_by(|a, b| a.paper_dps().total_cmp(&b.paper_dps()))
+                .is_some_and(|w| {
+                    !w.turret
+                        || w.max_angle_difference.is_some_and(|a| a < 360.0)
+                        || w.turret_yaw_limit_degrees.is_some_and(|a| a < 180.0)
+                }),
+        },
     }
 }

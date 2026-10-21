@@ -65,6 +65,7 @@ fn features_are_named_bounded_goal_conditioned_and_never_enrich_unknown_contacts
             damage: 1000.0,
             role: UnitRole::Combat,
             build_options: vec![],
+            combat: Default::default(),
         },
     );
     assert_eq!(before, features(&order, &s, &members, Default::default()));

@@ -57,6 +57,7 @@ fn fixture() -> (MissionOrder, ActorSnapshot, BTreeMap<SquadId, Vec<UnitId>>) {
                 damage: 10.0,
                 role,
                 build_options: vec![],
+                combat: Default::default(),
             },
         );
     }
@@ -92,7 +93,15 @@ fn contact_engaging_one_member_commits_all_squads_to_shared_combat_focus() {
                 .iter()
                 .all(|d| d.assignment.target == Some(ENEMY))
         );
-        assert!(out.directives.iter().all(|d| d.mode == FormationMode::Kite));
+        assert!(
+            out.directives.iter().all(|d| d.mode != FormationMode::Kite),
+            "engagement must not order every role to retreat radially"
+        );
+        assert!(
+            out.directives
+                .iter()
+                .any(|d| d.mode == FormationMode::Encircle)
+        );
         assert_eq!(
             o.target,
             Some(FACTORY),

@@ -1,0 +1,184 @@
+{
+  "bots": [
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "deadline": 2160,
+      "expires": 2190,
+      "mission": "defend",
+      "platoon_policy": "coordinated",
+      "product": "armpw",
+      "rally": {
+        "x": 300,
+        "z": 768
+      },
+      "region": {
+        "center": {
+          "x": 1536,
+          "z": 768
+        },
+        "radius": 2100
+      }
+    },
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "deadline": 2160,
+      "expires": 2190,
+      "mission": "raid",
+      "platoon_policy": "legacy",
+      "product": "armpw",
+      "rally": {
+        "x": 2760,
+        "z": 768
+      },
+      "region": {
+        "center": {
+          "x": 1536,
+          "z": 768
+        },
+        "radius": 2100
+      }
+    }
+  ],
+  "catalog_path": "../inputs/catalog.json",
+  "map_path": "../inputs/map.json",
+  "map_size": {
+    "x": 3072,
+    "z": 1536
+  },
+  "max_ticks": 2190,
+  "mission_targets": [
+    "home-asset",
+    "home-asset"
+  ],
+  "name": "defend-offset-west",
+  "schema_version": 1,
+  "seed": 53,
+  "sensors": [
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    },
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    }
+  ],
+  "spawns": [
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 1140,
+        "z": 375
+      },
+      "side": 0
+    },
+    {
+      "definition": "armwar",
+      "position": {
+        "x": 1260,
+        "z": 540
+      },
+      "side": 0
+    },
+    {
+      "definition": "armrock",
+      "position": {
+        "x": 1140,
+        "z": 705
+      },
+      "side": 0
+    },
+    {
+      "definition": "armart",
+      "position": {
+        "x": 1320,
+        "z": 870
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflash",
+      "position": {
+        "x": 1140,
+        "z": 1035
+      },
+      "side": 0
+    },
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 1320,
+        "z": 1185
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflash",
+      "position": {
+        "x": 2280,
+        "z": 435
+      },
+      "side": 1
+    },
+    {
+      "definition": "armwar",
+      "position": {
+        "x": 2460,
+        "z": 630
+      },
+      "side": 1
+    },
+    {
+      "definition": "armart",
+      "position": {
+        "x": 2280,
+        "z": 900
+      },
+      "side": 1
+    },
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 2460,
+        "z": 1095
+      },
+      "side": 1
+    },
+    {
+      "definition": "armrock",
+      "position": {
+        "x": 2100,
+        "z": 765
+      },
+      "side": 1
+    },
+    {
+      "definition": "armlab",
+      "name": "home-asset",
+      "position": {
+        "x": 900,
+        "z": 768
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflea",
+      "name": "recon-side-1",
+      "position": {
+        "x": 409.6073597983848,
+        "z": 670.4548389919358
+      },
+      "side": 1
+    }
+  ],
+  "starting_resources": {
+    "energy": 10000,
+    "metal": 2000
+  }
+}

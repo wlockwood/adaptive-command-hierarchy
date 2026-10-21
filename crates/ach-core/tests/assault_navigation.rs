@@ -40,6 +40,7 @@ fn snapshot(contacts: Vec<Contact>, cap: f32) -> ActorSnapshot {
             damage: 10.0,
             role: UnitRole::Combat,
             build_options: Vec::new(),
+            combat: Default::default(),
         },
     );
     ActorSnapshot {

@@ -48,6 +48,40 @@ pub struct UnitProfile {
     pub damage: f32,
     pub role: UnitRole,
     pub build_options: Vec<String>,
+    /// Optional physical facts. Zero values mean unknown for legacy profiles.
+    #[serde(default, skip_serializing_if = "CombatProfile::is_default")]
+    pub combat: CombatProfile,
+}
+/// Simulator-independent physical facts for deterministic tactical execution.
+/// These are nominal catalog values, not estimates of damage actually delivered.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct CombatProfile {
+    pub radius: f32,
+    /// Sum of standard damage * burst * projectiles / reload across weapons.
+    pub nominal_dps: f32,
+    /// Largest native weapon impact radius, in world distance units.
+    pub splash_radius: f32,
+    pub turn_rate_degrees: f32,
+    pub reverse_speed: f32,
+    /// Primary damaging weapon has a fixed mount, restricted firing cone or physical yaw limit.
+    pub front_limited: bool,
+}
+impl CombatProfile {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+    fn valid(&self) -> bool {
+        [
+            self.radius,
+            self.nominal_dps,
+            self.splash_radius,
+            self.turn_rate_degrees,
+            self.reverse_speed,
+        ]
+        .into_iter()
+        .all(|v| v.is_finite() && v >= 0.0)
+    }
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct OwnUnit {
@@ -158,6 +192,7 @@ impl ActorSnapshot {
                 || p.range < 0.0
                 || !p.damage.is_finite()
                 || p.damage < 0.0
+                || !p.combat.valid()
             {
                 return Err(CoreError::InvalidInput);
             }

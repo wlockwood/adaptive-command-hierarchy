@@ -61,6 +61,7 @@ fn snapshot(at: Point2, contact: Contact) -> ActorSnapshot {
             damage: 10.0,
             role: UnitRole::Combat,
             build_options: vec![],
+            combat: Default::default(),
         },
     );
     snapshot

@@ -96,6 +96,7 @@ fn profile(range: f32) -> UnitProfile {
         damage: 5.0,
         role: UnitRole::Combat,
         build_options: vec![],
+        combat: Default::default(),
     }
 }
 /// Squad 1 = units 1,2; squad 2 = units 3,4, all at the rally, plus the

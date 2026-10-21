@@ -1,0 +1,422 @@
+{
+  "baseline": {
+    "catalog_diff": "inputs/catalog-diff.json",
+    "catalog_sha256": "f6625b89b2366459ca68113a3d4a8be27c9ea5716d60aa04cb21ffd013ace0b6",
+    "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-platoon-curriculum",
+    "preserved_artifacts_sha256": {
+      "assessment/defend-inner-crossing.json": "2f8918d9ddb2898e0a098f17e01350aedab66c78c4cb1e7cb73b31cd612e4693",
+      "assessment/defend-offset-west.json": "29dc726e0379ec5abe3f819e4b0fa400d93c4a8a7323dc92f4d4fd3cb2ebc991",
+      "assessment/raid-narrow-center.json": "feba379439dc0eab75c424d495a1a78d6c4ae118c1cc7ae0dbca17e788262e86",
+      "assessment/raid-two-lane-breach.json": "71c59bea92c02793259f9aa871327e806c6b9771adca289e140e4045f512454b",
+      "assessment/withdraw-double-pursuit.json": "1e16059eb951ffa0b04acd3c88969ef0bd489ffd34addcb514849a5148584d32",
+      "assessment/withdraw-east-rally.json": "95bba96465c06fa9212612f1fcc9f34a14d9c553c80085798e91a2d7c670f89e",
+      "campaign-hidden16-seed1.json": "5c61adb79fda701b01e7a5bd80d1b46fefcf5227ad6030bd1a83965313899302",
+      "campaign-hidden16-seed2.json": "93d4a59c3dca7f4eaba8252c11da096bc7e080ec8d4350c62ac15edee4d5d861",
+      "campaign-hidden8-seed1.json": "68b5a6dd7ffc9bdc559f66f709ca00f929d0f16623bc7be26cd75e24f9b51077",
+      "campaign-hidden8-seed2.json": "0e574ad01016d9a0562027ab2edcfb66be702b77b4b64e67a53de53be30a8f41",
+      "development/defend-eastern-factory.json": "9b8f2e5b057f5d3430f83c85e944b309f0129901ec2534ffd15c6d89e7ab0fb8",
+      "development/raid-ringed-nest.json": "fda6e0c7bb21fd0e95ad891e0493f1f6624714efabc350452482afa432c29c95",
+      "development/withdraw-southwest-column.json": "7d7785e8e1b3760e7e68f9ffc2d08fdc889486b695438a540f1a50a58cc77441",
+      "gradient-imitation.json": "9c8725ec1b2c477bd681b41a352e0e192b3d299402c3e43dd30e08f4a70664d4",
+      "gradient-ppo.json": "8f7bf80c5076c6cf30e602e8d09edf9545f0860fcf47e1181963450985e5463c",
+      "inputs/map.json": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+      "roles.json": "7be0b236acb5dc12672f563925c497bc0d2df836bed5b604fc20f77c187e2bd0",
+      "training/defend-central-factory.json": "fa14c0a6652a768bd01c5c7bf818c8e9de1cc4b33d8e1b24c5b762381ea06f83",
+      "training/defend-split-approaches.json": "edae81571f3b639dd124892e4e65421843de3526c8f15585b3c60d8a125e200c",
+      "training/raid-crossfire.json": "f6898357da3bdd5864a9d1809b711c42905666d489f75876983cda3bd09610a2",
+      "training/raid-open-road.json": "715a062d23f67661d9c15f47ce2f18d2f719234eaf0808ef8d88227fa8787175",
+      "training/withdraw-north-flank.json": "c6a685f2d21f76f62002cf939246763eeb406f2d8fb770e27c4e74955e44f71b",
+      "training/withdraw-west-rally.json": "85708aad2ffb3578dc8c3a7a19fd12c7f44c9e2cdeb36b0521f63a845ba88093",
+      "transfer/defend-northeast-factory.json": "7b6a5fb245505d8941371f73d763fc917dd7cbef2c1fb23648d946dac814c96f",
+      "transfer/defend-southwest-yard.json": "7cfb6f247fb8b6cea2575c04bf75c59758d122a0ee5e37c0f74488c390b5287d",
+      "transfer/raid-northwest-insertion.json": "31b19b78832d2c97d6b5d4b0101f934668927c6153ae910fac5caa666d04adcd",
+      "transfer/raid-southeast-approach.json": "731185d7057929a2c523ef76f18b8f93c49e5313e120e2df6d553476767e9f41",
+      "transfer/withdraw-northeast-rally.json": "758310a810957284aa9265c3fa5f2599672fd0e394f49cdf29ac2dc7e8baa8d2",
+      "transfer/withdraw-southbound-column.json": "6e82663ac32e9cf780730fbf42f5b42ba5d3084a6b43fdf3c117a8b93f0cdd1e"
+    },
+    "provenance_sha256": "80182a6cbc2c258eb0bfb523cba14b628891d0636821ecc0b7fb65138261a068"
+  },
+  "cases": [
+    {
+      "path": "training/defend-central-factory.json",
+      "recon_spawns": [
+        {
+          "definition": "armflea",
+          "name": "recon-side-1",
+          "position": {
+            "x": 364.6073597983848,
+            "z": 670.4548389919358
+          },
+          "side": 1
+        }
+      ],
+      "source_sha256": "264df6da08a8cda30af2459730eac07c38148e22f7bfc690b8c836dc0d266f55"
+    },
+    {
+      "path": "training/defend-split-approaches.json",
+      "recon_spawns": [
+        {
+          "definition": "armflea",
+          "name": "recon-side-1",
+          "position": {
+            "x": 379.6073597983848,
+            "z": 865.5451610080643
+          },
+          "side": 1
+        }
+      ],
+      "source_sha256": "c4df9074d65148b42426ba629822c81ec07acd0346adba53e77ee9fc7e0f0260"
+    },
+    {
+      "path": "training/raid-crossfire.json",
+      "recon_spawns": [
+        {
+          "definition": "armflea",
+          "name": "recon-side-0",
+          "position": {
+            "x": 2981.9397662556435,
+            "z": 959.3417161825449
+          },
+          "side": 0
+        }
+      ],
+      "source_sha256": "b2c15cad661440d45222b5500d103c02a952b3cf72ae490d871a20c8a27bbb74"
+    },
+    {
+      "path": "training/raid-open-road.json",
+      "recon_spawns": [
+        {
+          "definition": "armflea",
+          "name": "recon-side-0",
+          "position": {
+            "x": 2860.392640201615,
+            "z": 865.5451610080642
+          },
+          "side": 0
+        }
+      ],
+      "source_sha256": "a89d0840e601131a3e9a5969d0850f348671c21e57c20769600df552b22b162b"
+    },
+    {
+      "path": "training/withdraw-north-flank.json",
+      "recon_spawns": [
+        {
+          "definition": "armflea",
+          "name": "recon-side-1",
+          "position": {
+            "x": 2040,
+            "z": 400
+          },
+          "side": 1
+        }
+      ],
+      "source_sha256": "ecdfd6a7d022fb5b629533578a6d5f5cef11fbff76f070d6acd21a1271cf05f3"
+    },
+    {
+      "path": "training/withdraw-west-rally.json",
+      "recon_spawns": [
+        {
+          "definition": "armflea",
+          "name": "recon-side-1",
+          "position": {
+            "x": 2070,
+            "z": 535
+          },
+          "side": 1
+        }
+      ],
+      "source_sha256": "f7b76af6e9b8f670ed23f77b9e52dd86c43b1306bd4ff580ee85744b3e1a0061"
+    },
+    {
+      "path": "development/defend-eastern-factory.json",
+      "recon_spawns": [
+        {
+          "definition": "armflea",
+          "name": "recon-side-1",
+          "position": {
+            "x": 381.44660940672617,
+            "z": 414.4466094067263
+          },
+          "side": 1
+        }
+      ],
+      "source_sha256": "3f0e313d3d299c9446e5ba8a743cd09ed79d9f2f9aa7513dfca062c7f8a9242b"
+    },
+    {
+      "path": "development/raid-ringed-nest.json",
+      "recon_spawns": [
+        {
+          "definition": "armflea",
+          "name": "recon-side-0",
+          "position": {
+            "x": 2861.9397662556435,
+            "z": 959.3417161825449
+          },
+          "side": 0
+        }
+      ],
+      "source_sha256": "35e3c7e5a12eafac0f5b7501b582057efd6c41c4b33f51d6ab11b31645463773"
+    },
+    {
+      "path": "development/withdraw-southwest-column.json",
+      "recon_spawns": [
+        {
+          "definition": "armflea",
+          "name": "recon-side-1",
+          "position": {
+            "x": 2040,
+            "z": 175
+          },
+          "side": 1
+        }
+      ],
+      "source_sha256": "bfc97e973559df508a1cac04ce677ec6ebfaa38f6b2685e6a35b0d09bf137bf7"
+    },
+    {
+      "path": "assessment/defend-inner-crossing.json",
+      "recon_spawns": [
+        {
+          "definition": "armflea",
+          "name": "recon-side-1",
+          "position": {
+            "x": 259.6073597983848,
+            "z": 670.4548389919358
+          },
+          "side": 1
+        }
+      ],
+      "source_sha256": "c1412bb2f66cd1a53c6e4f3a5dad30bfce55d3e84129d75747e66b3aea20aec2"
+    },
+    {
+      "path": "assessment/defend-offset-west.json",
+      "recon_spawns": [
+        {
+          "definition": "armflea",
+          "name": "recon-side-1",
+          "position": {
+            "x": 409.6073597983848,
+            "z": 670.4548389919358
+          },
+          "side": 1
+        }
+      ],
+      "source_sha256": "7ba64ab4ed98b5aca14671b2dae232201f17e11375f86ef0d9e61530b671610b"
+    },
+    {
+      "path": "assessment/raid-narrow-center.json",
+      "recon_spawns": [
+        {
+          "definition": "armflea",
+          "name": "recon-side-0",
+          "position": {
+            "x": 2891.9397662556435,
+            "z": 959.3417161825449
+          },
+          "side": 0
+        }
+      ],
+      "source_sha256": "7243cd3f4c84e5cd80b2c28d0dc05410663ca85ce1b73f65ad6b95ecd6f13d91"
+    },
+    {
+      "path": "assessment/raid-two-lane-breach.json",
+      "recon_spawns": [
+        {
+          "definition": "armflea",
+          "name": "recon-side-0",
+          "position": {
+            "x": 2980.7348061512726,
+            "z": 490.21488349019893
+          },
+          "side": 0
+        }
+      ],
+      "source_sha256": "ffdc64ff6a70519821c14659f613f623f5b8ba3970684cbbd87aa68321fd251f"
+    },
+    {
+      "path": "assessment/withdraw-double-pursuit.json",
+      "recon_spawns": [
+        {
+          "definition": "armflea",
+          "name": "recon-side-1",
+          "position": {
+            "x": 2040,
+            "z": 160
+          },
+          "side": 1
+        }
+      ],
+      "source_sha256": "23871529f7b9e505c94c5c8408b5accea6ebf1f08dc666b1bcdfbe5cc85dff50"
+    },
+    {
+      "path": "assessment/withdraw-east-rally.json",
+      "recon_spawns": [
+        {
+          "definition": "armflea",
+          "name": "recon-side-1",
+          "position": {
+            "x": 2100,
+            "z": 310
+          },
+          "side": 1
+        }
+      ],
+      "source_sha256": "6915566447e18dee249df9a6e01334b330c3005a68b3d23d641f3b51287b33d9"
+    },
+    {
+      "path": "transfer/defend-northeast-factory.json",
+      "recon_spawns": [
+        {
+          "definition": "armflea",
+          "name": "recon-side-1",
+          "position": {
+            "x": 2831.939766255643,
+            "z": 93.65828381745482
+          },
+          "side": 1
+        }
+      ],
+      "source_sha256": "9a2b9279a7ae925f831d7cd621c797a0adc63911743186ea09bfffdc5e57f11d"
+    },
+    {
+      "path": "transfer/defend-southwest-yard.json",
+      "recon_spawns": [
+        {
+          "definition": "armflea",
+          "name": "recon-side-1",
+          "position": {
+            "x": 334.6073597983848,
+            "z": 1417.5451610080643
+          },
+          "side": 1
+        }
+      ],
+      "source_sha256": "4b15b8df0146aa512287ea67089a1dbf840a1419369918b1e326be3a2a48c4b6"
+    },
+    {
+      "path": "transfer/raid-northwest-insertion.json",
+      "recon_spawns": [
+        {
+          "definition": "armflea",
+          "name": "recon-side-0",
+          "position": {
+            "x": 2978.5533905932734,
+            "z": 951.4466094067261
+          },
+          "side": 0
+        }
+      ],
+      "source_sha256": "cddb3943b49a7c6b27dee86b9b9157a51793ecfd99169e04c7929391eba9267c"
+    },
+    {
+      "path": "transfer/raid-southeast-approach.json",
+      "recon_spawns": [
+        {
+          "definition": "armflea",
+          "name": "recon-side-0",
+          "position": {
+            "x": 124.60735979838478,
+            "z": 157.45483899193582
+          },
+          "side": 0
+        }
+      ],
+      "source_sha256": "2ab7df54af685eac572efb7a1b609aa2659fa440450bb5cc3b5627a629157632"
+    },
+    {
+      "path": "transfer/withdraw-northeast-rally.json",
+      "recon_spawns": [
+        {
+          "definition": "armflea",
+          "name": "recon-side-1",
+          "position": {
+            "x": 1950,
+            "z": 1120
+          },
+          "side": 1
+        }
+      ],
+      "source_sha256": "035694dd0caf7d78b67fd10f0bc186c95bb80700b385bc31044e4b67a57bda70"
+    },
+    {
+      "path": "transfer/withdraw-southbound-column.json",
+      "recon_spawns": [
+        {
+          "definition": "armflea",
+          "name": "recon-side-1",
+          "position": {
+            "x": 1350,
+            "z": 64
+          },
+          "side": 1
+        }
+      ],
+      "source_sha256": "7d5f7ee43bed2b3a7969f5f082c9b747f1b5bf269e29edbe90bf566e5b1cb3e7"
+    }
+  ],
+  "catalog_converter": {
+    "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-819\\native-qualification\\native\\scripts\\make_catalog.py",
+    "sha256": "4932b279118eed930d7ffd24a851e1ef7e989f83b1f18b116a64ce20fd23ac6b"
+  },
+  "catalog_sha256": "7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc",
+  "deadline_scale": 3,
+  "exporter": {
+    "path": "D:\\code\\BAR\\minibar\\scripts\\export_training_catalog.py",
+    "sha256": "d7a9a9604bf6f18729ef1650a6a96dfde5eb84e515978b9740a8ff6af0442d83"
+  },
+  "extra_expiry_ticks": 30,
+  "geometry_scale": 3,
+  "map_sha256": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+  "mcp_freshness": {
+    "checkout_bar_commit": null,
+    "difference_count": 0,
+    "differences": [],
+    "rebuild_command": null,
+    "saved_bar_commit": "138018b6b2005cac07b4389d750c9d1f0273c0a4",
+    "units_checked": 7,
+    "up_to_date": true
+  },
+  "role_map": "roles.json",
+  "schema_version": 1,
+  "source_manifest": "inputs/manifest.json",
+  "source_revision": "138018b6b2005cac07b4389d750c9d1f0273c0a4",
+  "status": "fresh source facts on byte-identical baseline episodes; requires new evaluation",
+  "supply": {
+    "base_income": 0,
+    "native_initial_storage_cap_each": 1000,
+    "note": "The source export manifest's 1M supply assumption describes its standalone matchup profile, not these ACH episodes.",
+    "requested_starting_resources": {
+      "energy": 10000,
+      "metal": 2000
+    }
+  },
+  "unit_scripts": {
+    "armart": {
+      "path": "scripts/Units/armart.bos",
+      "sha256": "7a3a6daf19efc7fccd3a740ba73d151b86e5663eee1b77afe4861c93e06dc7ab"
+    },
+    "armflash": {
+      "path": "scripts/Units/armflash.bos",
+      "sha256": "3c9ca572a5822a9ecf16da4be96822c18ac51ea6c412c2bcf25b01f174cd2709"
+    },
+    "armflea": {
+      "path": "scripts/Units/armflea.bos",
+      "sha256": "ae985a8357c4171387c04ff52baa8a192c2eaa89dea842b9044dec3726b8c1ef"
+    },
+    "armlab": {
+      "path": "scripts/Units/armlab.bos",
+      "sha256": "38255fd6459543ba2cce011a9cd41fb0d0e201e874005985012e209676d94c11"
+    },
+    "armpw": {
+      "path": "scripts/Units/armpw.bos",
+      "sha256": "90786cc5265dda52e88e65db03512f6ff1aa80026b9633ba7f7be9e583d2be84"
+    },
+    "armrock": {
+      "path": "scripts/Units/armrock.bos",
+      "sha256": "46b0fa129117a85c17da607b0f5a89fe27e5adccabbf03f1c10a2d09b76ce57f"
+    },
+    "armwar": {
+      "path": "scripts/Units/armwar.bos",
+      "sha256": "ccca8003ea76add0f6f45e87b84b506ca93bca9ef1f1bc55760d1e57a0a0a862"
+    }
+  }
+}

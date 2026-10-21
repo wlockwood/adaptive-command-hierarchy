@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "algorithm": "ppo",
+  "train": [
+    "training/defend-central-factory.json",
+    "training/defend-split-approaches.json",
+    "training/raid-crossfire.json",
+    "training/raid-open-road.json",
+    "../bar-formation-arrival/training/withdraw-west-rally.json",
+    "../bar-formation-arrival/training/withdraw-north-flank.json"
+  ],
+  "development": [
+    "development/defend-eastern-factory.json",
+    "development/raid-ringed-nest.json",
+    "../bar-formation-arrival/development/withdraw-southwest-column.json"
+  ],
+  "seeds": [
+    7,
+    19
+  ],
+  "development_seeds": [
+    31,
+    43
+  ],
+  "side": 0,
+  "workers": 2,
+  "seed": 47,
+  "hidden": 8,
+  "iterations": 256,
+  "epochs": 4,
+  "batch_size": 64,
+  "learning_rate": 0.0003,
+  "critic_learning_rate": 0.001,
+  "gamma": 1.0,
+  "gae_lambda": 1.0,
+  "entropy": 0.01,
+  "clip": 0.2,
+  "teacher": "direct",
+  "initial_policy": "../../models/platoon/coordinated-ppo-2026-10-20.json"
+}

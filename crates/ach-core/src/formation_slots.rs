@@ -1,0 +1,540 @@
+//! Pure bounded slot search. Unplaced units need an explicit caller fallback.
+use crate::{Point2, Region, UnitId};
+use std::collections::BTreeMap;
+
+#[derive(Clone, Debug)]
+pub(crate) struct SlotRequest {
+    pub unit: UnitId,
+    pub preferred: Point2,
+    pub radius: f32,
+    pub boundary_margin: f32,
+    pub firing_limit: Option<(Point2, f32)>,
+    pub minimum_firing_distance: f32,
+    pub exclusion_zones: Vec<(Point2, f32)>,
+    pub movement_limit: Option<(Point2, f32)>,
+    pub path_start: Option<Point2>,
+    pub fixed: bool,
+    pub forward_limit: Option<(Point2, Point2)>,
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) struct SlotAllocation {
+    pub positions: BTreeMap<UnitId, Point2>,
+    pub unplaced: Vec<UnitId>,
+}
+
+pub(crate) fn allocate_slots(
+    requests: &[SlotRequest],
+    region: Region,
+    map_size: Point2,
+    minimum_separation: f32,
+) -> SlotAllocation {
+    let mut ordered = BTreeMap::new();
+    let mut counts = BTreeMap::<UnitId, usize>::new();
+    for r in requests {
+        ordered.insert(r.unit, r);
+        *counts.entry(r.unit).or_default() += 1;
+    }
+    let mut result = SlotAllocation {
+        positions: BTreeMap::new(),
+        unplaced: vec![],
+    };
+    if !region.valid()
+        || !map_size.finite()
+        || map_size.x <= 0.0
+        || map_size.z <= 0.0
+        || !minimum_separation.is_finite()
+        || minimum_separation < 0.0
+    {
+        result.unplaced.extend(ordered.keys().copied());
+        return result;
+    }
+    let valid: Vec<_> = ordered
+        .values()
+        .copied()
+        .filter(|r| {
+            counts[&r.unit] == 1
+                && r.preferred.finite()
+                && r.radius.is_finite()
+                && r.radius >= 0.0
+                && r.boundary_margin.is_finite()
+                && r.boundary_margin >= r.radius
+                && r.boundary_margin <= (map_size.x - r.boundary_margin).min(map_size.x.next_down())
+                && r.boundary_margin <= (map_size.z - r.boundary_margin).min(map_size.z.next_down())
+                && r.exclusion_zones
+                    .iter()
+                    .all(|(p, d)| p.finite() && d.is_finite() && *d >= 0.0)
+                && r.forward_limit
+                    .is_none_or(|(a, b)| a.finite() && b.finite())
+                && r.path_start.is_none_or(Point2::finite)
+                && r.movement_limit
+                    .is_none_or(|(p, d)| p.finite() && d.is_finite() && d >= 0.0)
+                && r.minimum_firing_distance.is_finite()
+                && r.minimum_firing_distance >= 0.0
+                && r.firing_limit
+                    .is_none_or(|(p, d)| p.finite() && d.is_finite() && d >= 0.0)
+        })
+        .collect();
+    let max_radius = valid.iter().map(|r| r.radius).fold(0.0, f32::max);
+    let mut placed_radii = BTreeMap::new();
+    let legal = |r: &SlotRequest, p: Point2| {
+        p.finite()
+            && r.forward_limit.is_none_or(|(origin, toward)| {
+                (p.x - origin.x) * (toward.x - origin.x) + (p.z - origin.z) * (toward.z - origin.z)
+                    <= 0.001
+            })
+            && (r.fixed
+                || ordered
+                    .values()
+                    .filter(|other| other.fixed && other.unit != r.unit)
+                    .all(|other| {
+                        distance(p, other.preferred)
+                            >= f64::from(minimum_separation.max(r.radius + other.radius + 8.0))
+                    }))
+            && r.exclusion_zones.iter().all(|(center, clearance)| {
+                distance(p, *center) >= f64::from(*clearance)
+                    && r.path_start.is_none_or(|start| {
+                        segment_distance(start, p, *center) + 0.001
+                            >= f64::from(*clearance).min(distance(start, *center))
+                    })
+            })
+            && r.movement_limit
+                .is_none_or(|(center, reach)| distance(p, center) <= f64::from(reach))
+            && p.x >= r.boundary_margin
+            && p.z >= r.boundary_margin
+            && p.x < map_size.x
+            && p.z < map_size.z
+            && p.x <= map_size.x - r.boundary_margin
+            && p.z <= map_size.z - r.boundary_margin
+            && distance(p, region.center) <= f64::from(region.radius)
+            && r.firing_limit.is_none_or(|(target, reach)| {
+                distance(p, target) <= f64::from(reach)
+                    && distance(p, target) >= f64::from(r.minimum_firing_distance)
+            })
+    };
+    // Reserve legal existing preferences before a displaced unit can steal one.
+    // Within conflicts the lower stable UnitId keeps its preferred point.
+    for r in &valid {
+        if legal(r, r.preferred)
+            && separated(
+                r,
+                r.preferred,
+                &result.positions,
+                &placed_radii,
+                minimum_separation,
+            )
+        {
+            result.positions.insert(r.unit, r.preferred);
+            placed_radii.insert(r.unit, r.radius);
+        }
+    }
+    for r in valid {
+        if r.fixed || result.positions.contains_key(&r.unit) {
+            continue;
+        }
+        // Project the search origin into the intersecting constraints, rather
+        // than clamping every proposed candidate onto the same boundary.
+        let mut anchor = r.preferred;
+        for _ in 0..8 {
+            anchor = project_circle(anchor, region.center, region.radius);
+            if let Some((center, reach)) = r.movement_limit {
+                anchor = project_circle(anchor, center, reach);
+            }
+            if let Some((target, reach)) = r.firing_limit {
+                anchor = project_circle(anchor, target, reach);
+            }
+            anchor.x = anchor.x.clamp(
+                r.boundary_margin,
+                (map_size.x - r.boundary_margin).min(map_size.x.next_down()),
+            );
+            anchor.z = anchor.z.clamp(
+                r.boundary_margin,
+                (map_size.z - r.boundary_margin).min(map_size.z.next_down()),
+            );
+        }
+        // 1 anchor + 468 radial candidates: fixed bounded work per unit.
+        let step =
+            f64::from(minimum_separation).max(f64::from(r.radius) + f64::from(max_radius) + 8.0);
+        // Rounded f32 radial coordinates must still satisfy strict f64 clearance.
+        // Bias candidates outward; never relax the required pair separation.
+        let step =
+            step * 1.0001 + f64::from(map_size.x.max(map_size.z)) * f64::from(f32::EPSILON) * 4.0;
+        let mut selected = None;
+        if legal(r, anchor)
+            && separated(
+                r,
+                anchor,
+                &result.positions,
+                &placed_radii,
+                minimum_separation,
+            )
+        {
+            selected = Some(anchor);
+        }
+        'rings: for ring in 1..=12 {
+            if selected.is_some() {
+                break;
+            }
+            for spoke in 0..6 * ring {
+                let angle = std::f64::consts::TAU * f64::from(spoke) / f64::from(6 * ring);
+                let p = Point2::new(
+                    (f64::from(anchor.x) + angle.cos() * f64::from(ring) * step) as f32,
+                    (f64::from(anchor.z) + angle.sin() * f64::from(ring) * step) as f32,
+                );
+                if legal(r, p)
+                    && separated(r, p, &result.positions, &placed_radii, minimum_separation)
+                {
+                    selected = Some(p);
+                    break 'rings;
+                }
+            }
+        }
+        if let Some(p) = selected {
+            result.positions.insert(r.unit, p);
+            placed_radii.insert(r.unit, r.radius);
+        }
+    }
+    result.unplaced.extend(
+        ordered
+            .keys()
+            .filter(|id| !result.positions.contains_key(id))
+            .copied(),
+    );
+    result
+}
+
+fn distance(a: Point2, b: Point2) -> f64 {
+    (f64::from(a.x) - f64::from(b.x)).hypot(f64::from(a.z) - f64::from(b.z))
+}
+
+// Closest approach of the proposed straight local move. If already exposed,
+// escape may keep the initial exposure but may never take a deeper route.
+pub(crate) fn segment_distance(a: Point2, b: Point2, c: Point2) -> f64 {
+    let dx = f64::from(b.x) - f64::from(a.x);
+    let dz = f64::from(b.z) - f64::from(a.z);
+    let length2 = dx * dx + dz * dz;
+    let t = if length2 > 0.0 {
+        (((f64::from(c.x) - f64::from(a.x)) * dx + (f64::from(c.z) - f64::from(a.z)) * dz)
+            / length2)
+            .clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    (f64::from(a.x) + dx * t - f64::from(c.x)).hypot(f64::from(a.z) + dz * t - f64::from(c.z))
+}
+
+fn separated(
+    r: &SlotRequest,
+    p: Point2,
+    positions: &BTreeMap<UnitId, Point2>,
+    radii: &BTreeMap<UnitId, f32>,
+    minimum: f32,
+) -> bool {
+    positions.iter().all(|(id, other)| {
+        distance(p, *other)
+            >= f64::from(minimum).max(f64::from(r.radius) + f64::from(radii[id]) + 8.0)
+    })
+}
+
+fn project_circle(p: Point2, center: Point2, radius: f32) -> Point2 {
+    let d = distance(p, center);
+    if d <= f64::from(radius) {
+        return p;
+    }
+    let scale = f64::from(radius) / d;
+    Point2::new(
+        (f64::from(center.x) + (f64::from(p.x) - f64::from(center.x)) * scale) as f32,
+        (f64::from(center.z) + (f64::from(p.z) - f64::from(center.z)) * scale) as f32,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn request(id: u64, x: f32, z: f32, radius: f32) -> SlotRequest {
+        SlotRequest {
+            unit: UnitId(id),
+            preferred: Point2::new(x, z),
+            radius,
+            boundary_margin: radius,
+            firing_limit: None,
+            minimum_firing_distance: 0.0,
+            exclusion_zones: vec![],
+            movement_limit: None,
+            path_start: None,
+            fixed: false,
+            forward_limit: None,
+        }
+    }
+    fn region() -> Region {
+        Region {
+            center: Point2::new(200.0, 200.0),
+            radius: 190.0,
+        }
+    }
+    fn allocate(requests: &[SlotRequest]) -> SlotAllocation {
+        allocate_slots(requests, region(), Point2::new(400.0, 400.0), 24.0)
+    }
+    fn check_slots(
+        requests: &[SlotRequest],
+        result: &SlotAllocation,
+        authority: Region,
+        size: Point2,
+        minimum: f32,
+    ) {
+        for (id, p) in &result.positions {
+            let r = requests.iter().find(|r| r.unit == *id).unwrap();
+            assert!(p.finite() && authority.contains(*p));
+            assert!(
+                r.exclusion_zones
+                    .iter()
+                    .all(|(c, d)| p.distance(*c) + 0.001 >= *d)
+            );
+            assert!(p.x >= r.radius && p.z >= r.radius && p.x < size.x && p.z < size.z);
+            assert!(p.x <= size.x - r.radius && p.z <= size.z - r.radius);
+            if let Some((target, reach)) = r.firing_limit {
+                assert!(p.distance(target) <= reach + 0.001);
+                assert!(p.distance(target) + 0.001 >= r.minimum_firing_distance);
+            }
+            for (other_id, q) in &result.positions {
+                if id >= other_id {
+                    continue;
+                }
+                let other = requests.iter().find(|r| r.unit == *other_id).unwrap();
+                assert!(p.distance(*q) + 0.001 >= minimum.max(r.radius + other.radius + 8.0));
+            }
+        }
+    }
+    #[test]
+    fn six_identical_goals_get_separated_slots() {
+        let requests: Vec<_> = (0..6).map(|id| request(id, 200.0, 200.0, 8.0)).collect();
+        let result = allocate(&requests);
+        assert_eq!(result.positions.len(), 6);
+        assert!(result.unplaced.is_empty());
+        check_slots(
+            &requests,
+            &result,
+            region(),
+            Point2::new(400.0, 400.0),
+            24.0,
+        );
+    }
+    #[test]
+    fn actual_corner_and_different_radii_stay_inside_map() {
+        let requests = [
+            request(1, 400.0, 400.0, 0.0),
+            request(2, 399.0, 399.0, 14.0),
+            request(3, 399.0, 399.0, 25.0),
+            request(4, 399.0, 399.0, 5.0),
+        ];
+        let authority = Region {
+            center: Point2::new(390.0, 390.0),
+            radius: 100.0,
+        };
+        let result = allocate_slots(&requests, authority, Point2::new(400.0, 400.0), 10.0);
+        assert_eq!(result.positions.len(), 4);
+        check_slots(
+            &requests,
+            &result,
+            authority,
+            Point2::new(400.0, 400.0),
+            10.0,
+        );
+    }
+    #[test]
+    fn firing_circles_are_hard_limits() {
+        let requests: Vec<_> = (0..6)
+            .map(|id| SlotRequest {
+                firing_limit: Some((Point2::new(230.0, 200.0), 75.0)),
+                ..request(id, 100.0, 200.0, 8.0)
+            })
+            .collect();
+        let result = allocate(&requests);
+        assert_eq!(result.positions.len(), 6);
+        check_slots(
+            &requests,
+            &result,
+            region(),
+            Point2::new(400.0, 400.0),
+            24.0,
+        );
+    }
+    #[test]
+    fn map_projection_preserves_artillery_minimum_standoff() {
+        let requests = [SlotRequest {
+            firing_limit: Some((Point2::new(650.0, 400.0), 695.8)),
+            minimum_firing_distance: 532.5,
+            ..request(3, 404.0, -127.0, 16.0)
+        }];
+        let authority = Region {
+            center: Point2::new(600.0, 400.0),
+            radius: 700.0,
+        };
+        let size = Point2::new(1400.0, 800.0);
+        let result = allocate_slots(&requests, authority, size, 80.0);
+        assert_eq!(result.positions.len(), 1);
+        check_slots(&requests, &result, authority, size, 80.0);
+    }
+    #[test]
+    fn superior_wall_clearance_survives_map_projection_or_returns_unplaced() {
+        let requests = [SlotRequest {
+            exclusion_zones: vec![(Point2::new(200.0, 200.0), 250.0)],
+            ..request(1, -200.0, 200.0, 16.0)
+        }];
+        let authority = Region {
+            center: Point2::new(200.0, 200.0),
+            radius: 100.0,
+        };
+        let result = allocate_slots(&requests, authority, Point2::new(400.0, 400.0), 80.0);
+        assert!(result.positions.is_empty());
+        assert_eq!(result.unplaced, vec![UnitId(1)]);
+    }
+    #[test]
+    fn safe_endpoints_cannot_route_through_superior_wall() {
+        let requests = [SlotRequest {
+            exclusion_zones: vec![(Point2::new(200.0, 200.0), 90.0)],
+            path_start: Some(Point2::new(60.0, 200.0)),
+            ..request(1, 340.0, 200.0, 8.0)
+        }];
+        let result = allocate(&requests);
+        let point = result.positions[&UnitId(1)];
+        assert!(
+            segment_distance(Point2::new(60.0, 200.0), point, Point2::new(200.0, 200.0)) >= 89.999
+        );
+    }
+    #[test]
+    fn six_withdrawal_units_fit_radius128_without_roundoff_rejecting_south_slots() {
+        let requests: Vec<_> = (1..=6).map(|id| request(id, 300.0, 300.0, 16.0)).collect();
+        let authority = Region {
+            center: Point2::new(300.0, 300.0),
+            radius: 128.0,
+        };
+        for spacing in [80.0, 111.0] {
+            let result = allocate_slots(&requests, authority, Point2::new(3072.0, 1536.0), spacing);
+            assert_eq!(result.positions.len(), 6, "{result:?}");
+            assert!(result.unplaced.is_empty());
+            check_slots(
+                &requests,
+                &result,
+                authority,
+                Point2::new(3072.0, 1536.0),
+                spacing,
+            );
+        }
+    }
+    #[test]
+    fn impossible_small_region_returns_unplaced_without_collocation() {
+        let requests: Vec<_> = (0..6).map(|id| request(id, 200.0, 200.0, 8.0)).collect();
+        let authority = Region {
+            center: Point2::new(200.0, 200.0),
+            radius: 1.0,
+        };
+        let result = allocate_slots(&requests, authority, Point2::new(400.0, 400.0), 24.0);
+        assert_eq!(result.positions.len(), 1);
+        assert_eq!(result.unplaced.len(), 5);
+    }
+    #[test]
+    fn request_order_cannot_change_allocations() {
+        let mut requests: Vec<_> = (0..12).map(|id| request(id, 200.0, 200.0, 8.0)).collect();
+        let result = allocate(&requests);
+        requests.reverse();
+        assert_eq!(allocate(&requests), result);
+        requests.rotate_left(5);
+        assert_eq!(allocate(&requests), result);
+    }
+    #[test]
+    fn already_separated_preferences_survive_and_keep_priority_over_displaced_units() {
+        let requests = [
+            request(1, 200.0, 200.0, 8.0),
+            request(2, 200.0, 200.0, 8.0),
+            request(3, 224.0, 200.0, 8.0),
+            request(9, 248.0, 200.0, 8.0),
+        ];
+        let result = allocate(&requests);
+        for index in [0, 2, 3] {
+            assert_eq!(
+                result.positions[&requests[index].unit],
+                requests[index].preferred
+            );
+        }
+        assert_eq!(result.positions.len(), 4);
+    }
+    #[test]
+    fn malformed_requests_and_configuration_are_unplaced() {
+        let requests = [
+            request(1, f32::NAN, 20.0, 5.0),
+            request(2, 20.0, 20.0, -1.0),
+            SlotRequest {
+                firing_limit: Some((Point2::new(0.0, 0.0), f32::INFINITY)),
+                ..request(3, 20.0, 20.0, 5.0)
+            },
+        ];
+        assert_eq!(
+            allocate(&requests).unplaced,
+            vec![UnitId(1), UnitId(2), UnitId(3)]
+        );
+        for bad in [-1.0, f32::NAN, f32::INFINITY] {
+            let result = allocate_slots(
+                &[request(1, 200.0, 200.0, 8.0)],
+                region(),
+                Point2::new(400.0, 400.0),
+                bad,
+            );
+            assert!(result.positions.is_empty());
+            assert_eq!(result.unplaced, vec![UnitId(1)]);
+        }
+        for size in [Point2::new(0.0, 400.0), Point2::new(f32::NAN, 400.0)] {
+            assert!(
+                allocate_slots(&[request(1, 20.0, 20.0, 5.0)], region(), size, 24.0)
+                    .positions
+                    .is_empty()
+            );
+        }
+        let duplicates = [request(1, 200.0, 200.0, 5.0), request(1, 100.0, 100.0, 5.0)];
+        assert_eq!(allocate(&duplicates).unplaced, vec![UnitId(1)]);
+        assert!(allocate(&duplicates).positions.is_empty());
+    }
+
+    #[test]
+    fn sixty_four_units_fit_and_removing_a_member_keeps_survivors_preferred_slots() {
+        let requests: Vec<_> = (0..64).map(|id| request(id, 200.0, 200.0, 8.0)).collect();
+        let result = allocate(&requests);
+        assert_eq!(result.positions.len(), 64);
+        check_slots(
+            &requests,
+            &result,
+            region(),
+            Point2::new(400.0, 400.0),
+            24.0,
+        );
+        let survivors: Vec<_> = requests
+            .iter()
+            .filter(|r| r.unit != UnitId(3))
+            .map(|r| SlotRequest {
+                preferred: result.positions[&r.unit],
+                ..r.clone()
+            })
+            .collect();
+        let survivor_result = allocate(&survivors);
+        assert!(survivor_result.unplaced.is_empty());
+        for r in survivors {
+            assert_eq!(survivor_result.positions[&r.unit], r.preferred);
+        }
+    }
+
+    #[test]
+    fn own_radius_can_exactly_fit_the_map_and_impossible_firing_intersection_is_unplaced() {
+        let one = [request(1, 200.0, 200.0, 200.0)];
+        assert_eq!(
+            allocate(&one).positions[&UnitId(1)],
+            Point2::new(200.0, 200.0)
+        );
+        let impossible = [SlotRequest {
+            firing_limit: Some((Point2::new(1000.0, 1000.0), 1.0)),
+            ..request(1, 200.0, 200.0, 8.0)
+        }];
+        let result = allocate(&impossible);
+        assert!(result.positions.is_empty());
+        assert_eq!(result.unplaced, vec![UnitId(1)]);
+    }
+}

@@ -26,6 +26,10 @@ fn costly_withdrawal_is_not_qualified_by_rally_arrival_alone() {
         let mut config = fixture("development", "withdraw-southwest-column");
         config.seed = seed;
         config.bots[0].platoon_policy = PlatoonPolicy::Coordinated;
+        // This retained-goal/evaluator control uses the pre-spacing executor.
+        for bot in &mut config.bots {
+            bot.combat_execution = ach_core::CombatExecution::Historical;
+        }
         let run = run_episode(&config).unwrap();
         let outcome = &run.summary.outcomes[0];
         let initial = config.spawns.iter().filter(|spawn| spawn.side == 0).count();
@@ -50,6 +54,11 @@ fn costly_withdrawal_is_not_qualified_by_rally_arrival_alone() {
 fn fast_mixed_withdrawal_settles_at_the_rally_without_chasing() {
     let mut config = fixture("assessment", "withdraw-double-pursuit");
     config.seed = 53;
+    // Keep the original compact-arrival executor explicit; v6 formation
+    // spacing and the original radius24 objective are incompatible.
+    for bot in &mut config.bots {
+        bot.combat_execution = ach_core::CombatExecution::Historical;
+    }
     let prepared = PreparedEpisode::new(&config).unwrap();
     let initial = prepared.initial_combat_count(&config, 0).unwrap();
     let coordinated = prepared.run(&config).unwrap();
@@ -66,10 +75,12 @@ fn fast_mixed_withdrawal_settles_at_the_rally_without_chasing() {
             .any(|p| matches!(p.command, ach_core::CoreCommand::CancelOrders { .. }))
     );
 
-    // Historical movement remains reproducible: it circles outside Reach.
+    // Historical is the executor choice, not old native physics. The ground
+    // arrival repair now also lets this legacy executor reach the compact goal.
     config.bots[0].platoon_policy = PlatoonPolicy::Legacy;
     let legacy = prepared.run_metrics(&config).unwrap();
-    assert!(!legacy.summary.outcomes[0].success);
+    assert!(legacy.summary.outcomes[0].success);
+    assert_eq!(legacy.summary.rejected, 0);
 }
 
 #[test]

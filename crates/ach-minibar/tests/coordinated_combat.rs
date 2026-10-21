@@ -98,20 +98,22 @@ fn observed_legacy_defender_contests_the_asset_and_stays_near_it() {
         .find(|u| u.definition == "armlab")
         .unwrap();
     let at = asset.position;
-    let first = run
+    // Enforce the actual protected-asset leash for every issued destination.
+    // The wider formation may use the full256 radius to avoid free AoE clumps.
+    for proposal in run
         .decisions
         .iter()
-        .find(|d| d.side == 1 && !d.issued.is_empty())
-        .unwrap();
-    for proposal in &first.issued {
+        .filter(|d| d.side == 1)
+        .flat_map(|d| &d.issued)
+    {
         if let ach_core::CoreCommand::CombatIntent {
             destination: Some(destination),
             ..
         } = proposal.command
         {
             assert!(
-                destination.distance(at) <= 200.0,
-                "initial defense must anchor near the asset, not the region center"
+                destination.distance(at) <= 256.001,
+                "defense destination must remain within the protected asset leash: {destination:?}"
             );
         }
     }

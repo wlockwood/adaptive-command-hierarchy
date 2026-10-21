@@ -157,6 +157,7 @@ fn units_that_can_already_fire_or_are_inside_an_enemy_envelope_are_never_held() 
             damage: 10.0,
             role: UnitRole::Combat,
             build_options: vec![],
+            combat: Default::default(),
         },
     );
     let at = s.own(UnitId(1)).unwrap().position;
@@ -297,6 +298,7 @@ fn gun_profile() -> UnitProfile {
         damage: 10.0,
         role: UnitRole::Combat,
         build_options: vec![],
+        combat: Default::default(),
     }
 }
 

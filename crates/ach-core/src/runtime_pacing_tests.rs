@@ -45,6 +45,7 @@ fn waiting_raid() -> (HierarchyBot, ActorSnapshot) {
             damage: 0.0,
             role: UnitRole::Factory,
             build_options: vec![],
+            combat: Default::default(),
         },
     );
     s.contacts.push(Contact {
@@ -57,9 +58,16 @@ fn waiting_raid() -> (HierarchyBot, ActorSnapshot) {
         position_error: 0.0,
     });
     let first = bot.step(&s, &AdapterFeedback::default()).unwrap();
-    assert_eq!(
-        destination(&first, UnitId(1)),
-        s.own(UnitId(1)).unwrap().position,
+    assert!(
+        first.commands.iter().any(|p| match p.command {
+            CoreCommand::CancelOrders { unit } => unit == UnitId(1),
+            CoreCommand::CombatIntent {
+                unit,
+                destination: Some(at),
+                ..
+            } => unit == UnitId(1) && at == s.own(unit).unwrap().position,
+            _ => false,
+        }),
         "establish a real runtime hold before changing authority"
     );
     assert!(

@@ -14,6 +14,10 @@ pub struct ReplayUnit {
     pub position: Point2,
     pub heading: Option<f32>,
     pub weapon_heading: Option<f32>,
+    /// Cumulative native launch events in weapon-mount order; one event may
+    /// emit multiple projectiles. Presentation-only, absent in older captures.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shots_fired: Vec<u64>,
     pub health: f32,
     pub max_health: f32,
     pub active: bool,
@@ -75,6 +79,7 @@ fn referee_unit(world: &World, id: EntityId) -> Result<ReplayUnit, AdapterError>
         position: Point2::new(unit.position.x, unit.position.z),
         heading: Some(unit.heading),
         weapon_heading: world.primary_turret_heading(id),
+        shots_fired: world.weapon_shot_sequences(id).unwrap_or_default(),
         health: unit.health as f32,
         max_health: definition.health,
         active: unit.is_active(),
@@ -107,6 +112,7 @@ fn actor_view(world: &World, snapshot: ach_core::ActorSnapshot) -> Result<ActorV
                 position: unit.position,
                 heading: Some(owned.heading),
                 weapon_heading: world.primary_turret_heading(id),
+                shots_fired: world.weapon_shot_sequences(id).unwrap_or_default(),
                 health: unit.health,
                 max_health: unit.max_health,
                 active: unit.active,

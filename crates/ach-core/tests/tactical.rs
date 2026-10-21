@@ -79,6 +79,7 @@ fn foe_profile(range: f32) -> UnitProfile {
         damage: 5.0,
         role: UnitRole::Combat,
         build_options: vec![],
+        combat: Default::default(),
     }
 }
 /// Own squad members 1..=n with the given ranges, one protected asset (id 90),

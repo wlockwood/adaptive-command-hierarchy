@@ -5,7 +5,7 @@
 
 ## Implementation sequence
 
-Current next step: fix the [near-goal movement and unconditional Kite defects exposed by actual playback](agent-board/ACH-823-replay-motion-diagnosis.md). A single unchanged Move makes the isolated Rocketeer turn 1886 degrees in nine seconds; Kite bypasses ACH's stopping logic. Correct movement arrival/braking and qualify stable firing behavior before more training. The [retained raid diagnosis](agent-board/ACH-820-retained-raids.md) remains open. The bounded PPO run did not improve best640; no model promotion or old-campaign resume.
+Current next step: establish positive RAID training headroom and diagnose PPO policy regression under the repaired executor. [Formation/combat repairs](design-docs/ACH-Formation-Execution-Results.md) are qualified: seven native patches, stable spaced stations and waits, actual constrained Shellshocker pose, predictive travel separation, recorded launches, and six successful zero-loss formation128 withdrawals. Original compact goals remain unchanged. The original hard training raids still fail under tested controls; separately authored contested training cases can supply positive examples without disguising those failures. Frozen current training runs while implementation continues; no model promotion or old-campaign resume.
 
 Plan position: [functional platoon campaign](design-docs/ACH-Functional-Platoons-Plan.md), following the user's direction to continue through useful platoons. The v4 learned policy passed the original 24-case functional assessment, but its separately authored transfer suite exposed an 8/8 withdrawal failure. Keep the model unpromoted; transfer robustness and ambush withdrawal remain open.
 
@@ -44,3 +44,9 @@ Completed foundations: [first POC](design-docs/ACH-First-Milestone-Results.md), 
 - [ ] **Unattended progress watchdog:** detect prolonged missing generations, retain heartbeat history, and distinguish wall time from possible sleep/stalls. Overnight completion stopped at 06:03:53 before the 07:01 cutoff; cause remains unverified.
 
 - [x] **Blocked ground target velocity (ACH-818/819):** preserve drive state and true moving lead, suppress phantom stationary velocity in prediction, retain original goals; four-patch portability, 530 native/393 workspace tests and 144 paired runs qualified. [Results](design-docs/ACH-Blocked-Velocity-Results.md). No mission/casualty gain or model promotion.
+
+- [x] **Endpoint arrival and turret fidelity (ACH-824/825):** source-backed physical braking and yaw limits, seven-layer bootstrap and current catalog provenance; recorded Rocketeer settles, armart cannot point backward.
+- [x] **Stable AoE-aware platoon stations and travel (ACH-826–834):** shared tactical facts, support holds, bounded surround/superiority guard, owner/lifecycle/pacing preservation, casualty-stable slots, actual replay spacing and launch telemetry. [Results](design-docs/ACH-Formation-Execution-Results.md). Transient crossings/terrain reachability remain limits.
+- [x] **Explicit formation-sized arrival qualification:** new radius128 goals6/6 with zero losses and native settled spacing regression; strict radial rounding corrected. Original radius24 and older radius64 compact objectives remain distinct.
+- [ ] **Positive training Raid headroom (ACH-835):** integrate separately authored favorable/moderate contested cases after bounded controls; keep original hard raids as negative controls. New-family wins are not old-goal gains.
+- [ ] **PPO learning observability:** per-family sampled outcomes, forced/action distributions, terminal-credit/value/advantage and trust-region diagnostics; verify logging leaves seeded optimizer/model/RNG behavior unchanged.

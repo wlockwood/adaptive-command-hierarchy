@@ -1,0 +1,656 @@
+diff --git a/src/engine.rs b/src/engine.rs
+--- a/src/engine.rs
++++ b/src/engine.rs
+@@ -2699,7 +2699,13 @@
+             .get(unit.definition_index)
+             .and_then(|mask| mask.as_deref());
+         let movement = &unit.definition.movement;
+-        let Some(destination) = command.destination else {
++        // Arrival has the same physical stop as releasing the move command:
++        // keep the hull heading, decelerate, and integrate the remaining motion.
++        // Merely skipping this update left a nonzero drive speed frozen forever.
++        let Some(destination) = command
++            .destination
++            .filter(|destination| destination.distance_squared(unit.position) >= 0.25)
++        else {
+             unit.speed = approach(unit.speed, 0.0, movement.braking * DT);
+             unit.position = accepted_position(
+                 terrain,
+@@ -2712,15 +2718,16 @@
+             continue;
+         };
+         let desired_vector = destination - unit.position;
+-        if desired_vector.length_squared() < 0.25 {
+-            continue;
+-        }
++        let distance = desired_vector.length();
+         let travel_heading = desired_vector.heading();
+         let forward_turn = angle_delta(unit.heading, travel_heading).abs();
+         // Reversing saves a large hull turn and preserves turret aim when the
+         // destination lies behind the unit. This is deterministic and needs no
+         // policy/API expansion: units without reverse speed retain old behavior.
+-        let reversing = movement.reverse_speed > 0.0 && forward_turn > PI * 0.5;
++        // Zero throttle requests hull alignment only. Reverse is a travel
++        // choice and must not point the hull away from a rotate-only goal.
++        let reversing =
++            command.throttle > 0.0 && movement.reverse_speed > 0.0 && forward_turn > PI * 0.5;
+         let desired_heading = if reversing {
+             travel_heading + PI
+         } else {
+@@ -2733,13 +2740,34 @@
+ 
+         let must_brake_to_turn =
+             movement.turn_in_place && turn.to_degrees() > movement.turn_in_place_angle_limit;
+-        let desired_speed = if must_brake_to_turn {
++        let mut desired_speed = if must_brake_to_turn {
+             0.0
+         } else if reversing {
+             -movement.reverse_speed * command.throttle.clamp(0.0, 1.0)
+         } else {
+             movement.max_speed * command.throttle.clamp(0.0, 1.0)
+         };
++        // Recoil GroundMoveType::ChangeSpeed brakes for the final goal using
++        // v^2/(2*deceleration), and limits endpoint speed to distance*omega/2
++        // while turning to prevent an endless circle around a short goal.
++        // Solve v*DT + v^2/(2*b) <= remaining distance for this fixed-step
++        // integrator. Aim inside the existing 0.5 tolerance so the residual
++        // braking motion can finish there without snapping or a larger radius.
++        let stopping_speed = if movement.braking > 0.0 {
++            let step_braking = movement.braking * DT;
++            (step_braking * step_braking + 2.0 * movement.braking * (distance - 0.25).max(0.0))
++                .sqrt()
++                - step_braking
++        } else {
++            f32::INFINITY
++        };
++        let turning_speed = if turn > 1e-6 {
++            distance * movement.turn_rate.to_radians() * 0.5
++        } else {
++            f32::INFINITY
++        };
++        desired_speed =
++            desired_speed.signum() * desired_speed.abs().min(stopping_speed).min(turning_speed);
+         let changing_direction = desired_speed.signum() != unit.speed.signum()
+             && desired_speed.abs() > 1e-6
+             && unit.speed.abs() > 1e-6;
+@@ -8862,7 +8890,7 @@
+     }
+ 
+     #[test]
+-    fn unit_at_its_destination_keeps_drive_state_but_publishes_no_motion() {
++    fn unit_at_its_destination_brakes_and_publishes_the_coast_velocity() {
+         let mut stepper = rv_stepper(Vec2::new(100.0, 100.0), None, Some(Vec2::new(100.2, 100.0)));
+         stepper
+             .update(
+@@ -8875,11 +8903,13 @@
+             .unwrap();
+         stepper.step();
+         let unit = stepper.combatant(1).unwrap();
+-        assert_eq!(
+-            unit.speed, 40.0,
+-            "the correction must not alter drive state"
+-        );
+-        assert_eq!(unit.position, Vec2::new(100.0, 100.0));
++        assert!((unit.speed - 20.0).abs() < 1e-4);
++        assert!((unit.position.x - (100.0 + 20.0 * DT)).abs() < 1e-4);
++        assert_eq!(unit.observed_velocity(), unit.velocity());
++        stepper.step();
++        let unit = stepper.combatant(1).unwrap();
++        assert_eq!(unit.speed, 0.0);
++        assert!(unit.position.distance(Vec2::new(100.2, 100.0)) < 0.5);
+         assert_eq!(unit.observed_velocity(), Vec2::default());
+     }
+ 
+@@ -9155,6 +9185,397 @@
+             damage(true) > 0.0,
+             "lead from a stuck drive speed pushed the aim point out of range"
+         );
++    }
++    mod arrival_regressions {
++        use super::*;
++
++        // Movement fields copied verbatim from the frozen BAR 138018b6 catalog
++        // used by the witnessed raid; keep weapon behavior out of this fixture.
++        fn definitions() -> std::collections::BTreeMap<String, crate::model::MovementDef> {
++            serde_json::from_str(include_str!("arrival-fixtures.json")).unwrap()
++        }
++
++        fn run_both(
++            name: &str,
++            movement: crate::model::MovementDef,
++            position: Vec2,
++            heading: f32,
++            goal: Vec2,
++            initial_speed: f32,
++            ticks: usize,
++        ) {
++            let definition = tactical_unit(name, movement.clone(), Vec::new());
++            let terrain = Terrain::flat(4096.0, 2048.0, 16.0);
++            let simulator = Simulator::new(Scenario {
++                terrain: terrain.clone(),
++                units: vec![Spawn {
++                    side: 0,
++                    definition: definition.clone(),
++                    position,
++                    heading,
++                }],
++                max_time: ticks as f32 * DT,
++                trace_resources: Vec::new(),
++            })
++            .with_starting_speeds(vec![initial_speed])
++            .unwrap();
++            let mut workspace = TrialWorkspace::new(&simulator);
++            let mut stepper = CombatStepper::new(terrain.clone(), vec![Arc::new(definition)], 7);
++            stepper
++                .insert(CombatSpawn {
++                    key: 1,
++                    side: 0,
++                    definition: CombatDefinitionId(0),
++                    position,
++                    heading,
++                    hp: None,
++                })
++                .unwrap();
++            stepper
++                .update(
++                    1,
++                    CombatantUpdate {
++                        speed: Some(initial_speed),
++                        ..Default::default()
++                    },
++                )
++                .unwrap();
++            stepper
++                .set_command(
++                    1,
++                    CombatCommand {
++                        target: None,
++                        destination: Some(goal),
++                        throttle: 1.0,
++                    },
++                )
++                .unwrap();
++            let command = Command {
++                target: None,
++                destination: Some(goal),
++                throttle: 1.0,
++            };
++            let mut total_turn = 0.0;
++            let mut travelled = 0.0;
++            let mut late_turn = 0.0;
++            let mut peak_speed = initial_speed;
++            for tick in 0..ticks {
++                let before = workspace.units[0].clone();
++                update_movement(&mut workspace.units, &[command], &terrain, true, &[]);
++                stepper.step();
++                let a = &workspace.units[0];
++                let b = stepper.combatant(1).unwrap();
++                assert!(
++                    a.position.distance(b.position) < 1e-4,
++                    "{name} paths disagree at {tick}"
++                );
++                assert!((a.speed - b.speed).abs() < 1e-4);
++                let turn = angle_delta(before.heading, a.heading).abs();
++                total_turn += turn;
++                travelled += before.position.distance(a.position);
++                peak_speed = peak_speed.max(a.speed.abs());
++                if tick >= ticks - 120 {
++                    late_turn += turn;
++                }
++                assert!(turn <= movement.turn_rate.to_radians() * DT + 1e-5);
++                assert!(
++                    (a.speed - before.speed).abs()
++                        <= movement.acceleration.max(movement.braking) * DT + 1e-4
++                );
++                if a.speed.abs() > before.speed.abs() {
++                    assert!(
++                        a.speed.abs() - before.speed.abs() <= movement.acceleration * DT + 1e-4
++                    );
++                }
++                assert!(a.speed <= movement.max_speed + 1e-4);
++                assert!(a.speed >= -movement.reverse_speed - 1e-4);
++                assert!(
++                    before.position.distance(a.position) <= a.speed.abs() * DT + 3e-4,
++                    "{name}: movement must integrate velocity, never snap to the goal"
++                );
++                assert_eq!(b.observed_velocity(), b.velocity());
++            }
++            let unit = &workspace.units[0];
++            println!(
++                "{name} goal=({},{}) distance={} speed={} turn={} late_turn={} travelled={}",
++                goal.x,
++                goal.z,
++                unit.position.distance(goal),
++                unit.speed,
++                total_turn.to_degrees(),
++                late_turn.to_degrees(),
++                travelled
++            );
++            assert!(
++                unit.position.distance(goal) < 0.5,
++                "{name}: never arrived: {}",
++                unit.position.distance(goal)
++            );
++            assert_eq!(unit.speed, 0.0, "{name}: drive must stop");
++            assert!(late_turn < 1e-4, "{name}: settled goal keeps turning");
++            if position.distance(goal) >= 500.0 {
++                assert!(
++                    peak_speed >= movement.max_speed - 1e-3,
++                    "{name}: long approach never reached cruise speed"
++                );
++            }
++            if name == "recorded-armrock" {
++                assert!(total_turn.to_degrees() < 270.0);
++            }
++        }
++
++        #[test]
++        fn arrival_recorded_rocketeer_single_unchanged_goal() {
++            run_both(
++                "recorded-armrock",
++                definitions().remove("armrock").unwrap(),
++                Vec2::new(1942.0728, 756.66565),
++                7.4217963,
++                Vec2::new(1936.9347, 756.51154),
++                0.0,
++                270,
++            );
++        }
++
++        #[test]
++        fn arrival_all_five_bar_roles_close_rear_side_and_long() {
++            for (name, movement) in definitions() {
++                for offset in [
++                    Vec2::new(5.0, 0.0),
++                    Vec2::new(-5.0, 0.0),
++                    Vec2::new(0.0, 5.0),
++                    Vec2::new(500.0, 0.0),
++                ] {
++                    let position = Vec2::new(1000.0, 1000.0);
++                    run_both(
++                        &name,
++                        movement.clone(),
++                        position,
++                        0.0,
++                        position + offset,
++                        0.0,
++                        1200,
++                    );
++                }
++            }
++        }
++
++        #[test]
++        fn arrival_high_speed_overshoot_brakes_and_returns_without_snap() {
++            for (name, movement) in definitions() {
++                let initial_speed = movement.max_speed;
++                run_both(
++                    &name,
++                    movement,
++                    Vec2::new(1000.0, 1000.0),
++                    0.0,
++                    Vec2::new(1000.2, 1000.0),
++                    initial_speed,
++                    1200,
++                );
++            }
++        }
++
++        #[test]
++        fn arrival_zero_throttle_faces_rearward_point_despite_reverse_capability() {
++            let mut movement = definitions().remove("armrock").unwrap();
++            movement.reverse_speed = 25.0;
++            let definition = tactical_unit("rotate-only", movement.clone(), Vec::new());
++            let position = Vec2::new(1000.0, 1000.0);
++            let destination = position + Vec2::new(-100.0, 0.0);
++            let terrain = Terrain::flat(4096.0, 2048.0, 16.0);
++            let simulator = Simulator::new(Scenario {
++                terrain: terrain.clone(),
++                units: vec![Spawn {
++                    side: 0,
++                    definition: definition.clone(),
++                    position,
++                    heading: 0.0,
++                }],
++                max_time: 4.0,
++                trace_resources: Vec::new(),
++            });
++            let mut workspace = TrialWorkspace::new(&simulator);
++            let mut stepper = CombatStepper::new(terrain.clone(), vec![Arc::new(definition)], 7);
++            stepper
++                .insert(CombatSpawn {
++                    key: 1,
++                    side: 0,
++                    definition: CombatDefinitionId(0),
++                    position,
++                    heading: 0.0,
++                    hp: None,
++                })
++                .unwrap();
++            stepper
++                .set_command(
++                    1,
++                    CombatCommand {
++                        target: None,
++                        destination: Some(destination),
++                        throttle: 0.0,
++                    },
++                )
++                .unwrap();
++            let command = Command {
++                target: None,
++                destination: Some(destination),
++                throttle: 0.0,
++            };
++            let mut previous_heading = 0.0;
++            for tick in 0..120 {
++                update_movement(&mut workspace.units, &[command], &terrain, true, &[]);
++                stepper.step();
++                let unit = stepper.combatant(1).unwrap();
++                assert_eq!(unit.position, position);
++                assert_eq!(unit.speed, 0.0);
++                assert_eq!(workspace.units[0].position, position);
++                assert_eq!(workspace.units[0].heading, unit.heading);
++                assert!(
++                    angle_delta(previous_heading, unit.heading).abs()
++                        <= movement.turn_rate.to_radians() * DT + 1e-5
++                );
++                if tick == 0 {
++                    assert!(
++                        angle_delta(0.0, unit.heading).abs() > 0.0,
++                        "a rotate-only command must begin turning toward the point"
++                    );
++                }
++                previous_heading = unit.heading;
++            }
++            assert!(angle_delta(previous_heading, PI).abs() < 1e-5);
++        }
++
++        #[test]
++        fn arrival_long_reverse_preserves_reverse_speed_and_braking() {
++            let mut movement = definitions().remove("armrock").unwrap();
++            movement.reverse_speed = 25.0;
++            run_both(
++                "reverse",
++                movement,
++                Vec2::new(1000.0, 1000.0),
++                0.0,
++                Vec2::new(900.0, 1000.0),
++                0.0,
++                900,
++            );
++        }
++
++        #[test]
++        fn arrival_with_zero_max_speed_cannot_translate() {
++            let mut movement = definitions().remove("armrock").unwrap();
++            movement.max_speed = 0.0;
++            let definition = tactical_unit("immobile", movement, Vec::new());
++            let mut stepper = CombatStepper::new(
++                Terrain::flat(4096.0, 2048.0, 16.0),
++                vec![Arc::new(definition)],
++                7,
++            );
++            let position = Vec2::new(1000.0, 1000.0);
++            stepper
++                .insert(CombatSpawn {
++                    key: 1,
++                    side: 0,
++                    definition: CombatDefinitionId(0),
++                    position,
++                    heading: 0.0,
++                    hp: None,
++                })
++                .unwrap();
++            stepper
++                .set_command(
++                    1,
++                    CombatCommand {
++                        target: None,
++                        destination: Some(position + Vec2::new(5.0, 0.0)),
++                        throttle: 1.0,
++                    },
++                )
++                .unwrap();
++            for _ in 0..300 {
++                stepper.step();
++            }
++            assert_eq!(stepper.combatant(1).unwrap().position, position);
++            assert_eq!(stepper.combatant(1).unwrap().speed, 0.0);
++        }
++
++        #[test]
++        fn arrival_cannot_snap_through_an_occupant_to_a_close_goal() {
++            let movement = definitions().remove("armrock").unwrap();
++            let mover = Arc::new(tactical_unit("rock", movement.clone(), Vec::new()));
++            let mut immobile = movement;
++            immobile.max_speed = 0.0;
++            let blocker = Arc::new(tactical_unit("blocker", immobile, Vec::new()));
++            let mut stepper =
++                CombatStepper::new(Terrain::flat(4096.0, 2048.0, 16.0), vec![mover, blocker], 7);
++            for (key, definition, x) in [(1, 0, 1000.0), (2, 1, 1025.0)] {
++                stepper
++                    .insert(CombatSpawn {
++                        key,
++                        side: 0,
++                        definition: CombatDefinitionId(definition),
++                        position: Vec2::new(x, 1000.0),
++                        heading: 0.0,
++                        hp: None,
++                    })
++                    .unwrap();
++            }
++            stepper
++                .set_command(
++                    1,
++                    CombatCommand {
++                        target: None,
++                        destination: Some(Vec2::new(1020.0, 1000.0)),
++                        throttle: 1.0,
++                    },
++                )
++                .unwrap();
++            for _ in 0..300 {
++                stepper.step();
++                assert!(stepper.combatant(1).unwrap().position.x <= 1001.01);
++                assert_eq!(
++                    stepper.combatant(2).unwrap().position,
++                    Vec2::new(1025.0, 1000.0)
++                );
++            }
++            assert!(stepper.combatant(1).unwrap().motion_blocked);
++        }
++
++        #[test]
++        fn arrival_cannot_snap_through_impassable_terrain() {
++            let movement = definitions().remove("armrock").unwrap();
++            let mover = Arc::new(tactical_unit("rock", movement, Vec::new()));
++            let mut terrain = Terrain::flat(256.0, 256.0, 8.0);
++            for row in 0..terrain.rows {
++                terrain.passable[(row * terrain.cols + 16) as usize] = false;
++            }
++            let mut stepper = CombatStepper::new(terrain, vec![mover], 7);
++            stepper
++                .insert(CombatSpawn {
++                    key: 1,
++                    side: 0,
++                    definition: CombatDefinitionId(0),
++                    position: Vec2::new(96.0, 128.0),
++                    heading: 0.0,
++                    hp: None,
++                })
++                .unwrap();
++            stepper
++                .set_command(
++                    1,
++                    CombatCommand {
++                        target: None,
++                        destination: Some(Vec2::new(140.0, 128.0)),
++                        throttle: 1.0,
++                    },
++                )
++                .unwrap();
++            for _ in 0..300 {
++                stepper.step();
++                assert!(stepper.combatant(1).unwrap().position.x <= 116.01);
++            }
++            assert!(stepper.combatant(1).unwrap().motion_blocked);
++        }
+     }
+ }
+ 
+diff --git a/src/world.rs b/src/world.rs
+--- a/src/world.rs
++++ b/src/world.rs
+@@ -6057,6 +6057,79 @@
+     }
+ 
+     #[test]
++    fn arrival_bar_roles_complete_close_then_queued_waypoint_and_stop() {
++        let movements: BTreeMap<String, crate::model::MovementDef> =
++            serde_json::from_str(include_str!("arrival-fixtures.json")).unwrap();
++        for (name, movement) in movements {
++            let mut world = combat_world(100.0);
++            let mut definition = world.catalog.get(UnitDefId(0)).unwrap().clone();
++            definition.name = name.clone();
++            definition.movement = movement;
++            definition.weapons.clear();
++            world.catalog = Arc::new(WorldCatalog::new(vec![definition]).unwrap());
++            let start = Vec2::new(32.0, 32.0);
++            let close = Vec2::new(37.0, 32.0);
++            let goal = Vec2::new(80.0, 80.0);
++            let id = world
++                .spawn_active(0, UnitDefId(0), start, BuildFacing::East)
++                .unwrap();
++            world.enable_combat(17, "BOT", 16.0).unwrap();
++            for (sequence, destination, mode) in
++                [(1, close, OrderMode::Replace), (2, goal, OrderMode::Append)]
++            {
++                world.enqueue_action(QueuedAction {
++                    side: 0,
++                    sequence,
++                    apply_at_tick: 0,
++                    action: StrategyAction::Move {
++                        entities: vec![id],
++                        destination,
++                        mode,
++                    },
++                });
++            }
++            for _ in 0..900 {
++                world.step();
++            }
++            assert!(
++                !world.movement_goals.contains_key(&id),
++                "{name}: queued goal did not complete"
++            );
++            assert!(
++                !world.movement_orders.contains_key(&id),
++                "{name}: route did not complete"
++            );
++            let state = world
++                .combat
++                .as_ref()
++                .unwrap()
++                .stepper
++                .combatant(id.to_raw())
++                .unwrap();
++            assert!(
++                state.position.distance(goal) < 0.5,
++                "{name}: stopped {} short",
++                state.position.distance(goal)
++            );
++            assert_eq!(state.speed, 0.0);
++            let position = state.position;
++            let heading = state.heading;
++            for _ in 0..120 {
++                world.step();
++            }
++            let state = world
++                .combat
++                .as_ref()
++                .unwrap()
++                .stepper
++                .combatant(id.to_raw())
++                .unwrap();
++            assert_eq!(state.position, position);
++            assert_eq!(state.heading, heading);
++        }
++    }
++
++    #[test]
+     fn routed_combat_movement_does_not_revisit_the_implicit_start() {
+         for shared_goal in [false, true] {
+             let mut world = combat_world(100.0);
+diff --git a/src/arrival-fixtures.json b/src/arrival-fixtures.json
+new file mode 100644
+--- /dev/null
++++ b/src/arrival-fixtures.json
+@@ -0,0 +1,67 @@
++{
++  "armpw": {
++    "acceleration": 372.6,
++    "blocks_fire": true,
++    "blocks_movement": true,
++    "braking": 621,
++    "height": 30.0,
++    "max_speed": 87,
++    "radius": 11.0,
++    "reverse_speed": 0.0,
++    "turn_in_place": true,
++    "turn_in_place_angle_limit": 90.0,
++    "turn_rate": 200.13
++  },
++  "armflash": {
++    "acceleration": 61.092,
++    "blocks_fire": true,
++    "blocks_movement": true,
++    "braking": 122.175,
++    "height": 26.0,
++    "max_speed": 101,
++    "radius": 15.5,
++    "reverse_speed": 0.0,
++    "turn_in_place": true,
++    "turn_in_place_angle_limit": 90.0,
++    "turn_rate": 89.65
++  },
++  "armrock": {
++    "acceleration": 124.2,
++    "blocks_fire": true,
++    "blocks_movement": true,
++    "braking": 583.74,
++    "height": 28.0,
++    "max_speed": 50.7,
++    "radius": 12.0,
++    "reverse_speed": 0.0,
++    "turn_in_place": true,
++    "turn_in_place_angle_limit": 90.0,
++    "turn_rate": 209.6
++  },
++  "armwar": {
++    "acceleration": 74.52,
++    "blocks_fire": true,
++    "blocks_movement": true,
++    "braking": 738.99,
++    "height": 32.0,
++    "max_speed": 45,
++    "radius": 15.0,
++    "reverse_speed": 0.0,
++    "turn_in_place": true,
++    "turn_in_place_angle_limit": 90.0,
++    "turn_rate": 145.93
++  },
++  "armart": {
++    "acceleration": 24.543,
++    "blocks_fire": true,
++    "blocks_movement": true,
++    "braking": 90,
++    "height": 24.0,
++    "max_speed": 54,
++    "radius": 17.5,
++    "reverse_speed": 0.0,
++    "turn_in_place": true,
++    "turn_in_place_angle_limit": 90.0,
++    "turn_rate": 64.9
++  }
++}

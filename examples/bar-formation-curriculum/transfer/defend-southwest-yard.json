@@ -1,0 +1,160 @@
+{
+  "bots": [
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "deadline": 2160,
+      "expires": 2190,
+      "mission": "defend",
+      "platoon_policy": "coordinated",
+      "product": "armpw",
+      "rally": {
+        "x": 285,
+        "z": 1365
+      },
+      "region": {
+        "center": {
+          "x": 1536,
+          "z": 768
+        },
+        "radius": 2100
+      }
+    },
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "deadline": 2160,
+      "expires": 2190,
+      "mission": "raid",
+      "platoon_policy": "legacy",
+      "product": "armpw",
+      "rally": {
+        "x": 2760,
+        "z": 240
+      },
+      "region": {
+        "center": {
+          "x": 1536,
+          "z": 768
+        },
+        "radius": 2100
+      }
+    }
+  ],
+  "catalog_path": "../inputs/catalog.json",
+  "map_path": "../inputs/map.json",
+  "map_size": {
+    "x": 3072,
+    "z": 1536
+  },
+  "max_ticks": 2190,
+  "mission_targets": [
+    "home-asset",
+    "home-asset"
+  ],
+  "name": "defend-southwest-yard",
+  "schema_version": 1,
+  "seed": 109,
+  "sensors": [
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    },
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    }
+  ],
+  "spawns": [
+    {
+      "definition": "armflash",
+      "position": {
+        "x": 1095,
+        "z": 1065
+      },
+      "side": 0
+    },
+    {
+      "definition": "armrock",
+      "position": {
+        "x": 1260,
+        "z": 1170
+      },
+      "side": 0
+    },
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 960,
+        "z": 1260
+      },
+      "side": 0
+    },
+    {
+      "definition": "armwar",
+      "position": {
+        "x": 1365,
+        "z": 1335
+      },
+      "side": 0
+    },
+    {
+      "definition": "armlab",
+      "name": "home-asset",
+      "position": {
+        "x": 825,
+        "z": 1320
+      },
+      "side": 0
+    },
+    {
+      "definition": "armart",
+      "position": {
+        "x": 2205,
+        "z": 255
+      },
+      "side": 1
+    },
+    {
+      "definition": "armwar",
+      "position": {
+        "x": 2370,
+        "z": 405
+      },
+      "side": 1
+    },
+    {
+      "definition": "armflash",
+      "position": {
+        "x": 2505,
+        "z": 555
+      },
+      "side": 1
+    },
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 2265,
+        "z": 675
+      },
+      "side": 1
+    },
+    {
+      "definition": "armflea",
+      "name": "recon-side-1",
+      "position": {
+        "x": 334.6073597983848,
+        "z": 1417.5451610080643
+      },
+      "side": 1
+    }
+  ],
+  "starting_resources": {
+    "energy": 10000,
+    "metal": 2000
+  }
+}

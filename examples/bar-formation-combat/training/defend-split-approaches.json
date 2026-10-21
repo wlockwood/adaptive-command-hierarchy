@@ -1,0 +1,188 @@
+{
+  "bots": [
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "deadline": 1980,
+      "expires": 2010,
+      "mission": "defend",
+      "platoon_policy": "coordinated",
+      "product": "armpw",
+      "rally": {
+        "x": 480,
+        "z": 768
+      },
+      "region": {
+        "center": {
+          "x": 1536,
+          "z": 768
+        },
+        "radius": 2100
+      },
+      "combat_execution": "coordinated",
+      "destruction_evidence": "witnessed"
+    },
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "deadline": 1980,
+      "expires": 2010,
+      "mission": "raid",
+      "platoon_policy": "legacy",
+      "product": "armpw",
+      "rally": {
+        "x": 2700,
+        "z": 768
+      },
+      "region": {
+        "center": {
+          "x": 1536,
+          "z": 768
+        },
+        "radius": 2100
+      },
+      "combat_execution": "coordinated",
+      "destruction_evidence": "witnessed"
+    }
+  ],
+  "catalog_path": "../../bar-formation-curriculum/inputs/catalog.json",
+  "map_path": "../../bar-formation-curriculum/inputs/map.json",
+  "map_size": {
+    "x": 3072,
+    "z": 1536
+  },
+  "max_ticks": 2010,
+  "mission_targets": [
+    "home-asset",
+    "home-asset"
+  ],
+  "name": "defend-split-approaches",
+  "schema_version": 1,
+  "seed": 23,
+  "sensors": [
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    },
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    }
+  ],
+  "spawns": [
+    {
+      "definition": "armwar",
+      "position": {
+        "x": 1110,
+        "z": 495
+      },
+      "side": 0
+    },
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 1110,
+        "z": 1050
+      },
+      "side": 0
+    },
+    {
+      "definition": "armart",
+      "position": {
+        "x": 1350,
+        "z": 630
+      },
+      "side": 0
+    },
+    {
+      "definition": "armrock",
+      "position": {
+        "x": 1350,
+        "z": 915
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflash",
+      "position": {
+        "x": 990,
+        "z": 768
+      },
+      "side": 0
+    },
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 1440,
+        "z": 768
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflash",
+      "position": {
+        "x": 2370,
+        "z": 390
+      },
+      "side": 1
+    },
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 2370,
+        "z": 1140
+      },
+      "side": 1
+    },
+    {
+      "definition": "armart",
+      "position": {
+        "x": 2550,
+        "z": 600
+      },
+      "side": 1
+    },
+    {
+      "definition": "armwar",
+      "position": {
+        "x": 2550,
+        "z": 960
+      },
+      "side": 1
+    },
+    {
+      "definition": "armrock",
+      "position": {
+        "x": 2190,
+        "z": 768
+      },
+      "side": 1
+    },
+    {
+      "definition": "armlab",
+      "name": "home-asset",
+      "position": {
+        "x": 870,
+        "z": 768
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflea",
+      "name": "recon-side-1",
+      "position": {
+        "x": 379.6073597983848,
+        "z": 865.5451610080643
+      },
+      "side": 1
+    }
+  ],
+  "starting_resources": {
+    "energy": 10000,
+    "metal": 2000
+  }
+}

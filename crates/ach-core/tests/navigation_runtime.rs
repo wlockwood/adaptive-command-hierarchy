@@ -79,6 +79,7 @@ fn snapshot(tick: u64) -> ActorSnapshot {
             damage: 10.0,
             role: UnitRole::Combat,
             build_options: vec![],
+            combat: Default::default(),
         },
     );
     snapshot

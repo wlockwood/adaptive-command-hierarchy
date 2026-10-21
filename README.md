@@ -5,12 +5,16 @@ Adaptive Command Hierarchy (ACH) is a Beyond All Reason bot prototype running in
 From this repository in PowerShell:
 
 ```powershell
-pwsh -NoProfile -File tools/bootstrap-minibar.ps1
-cargo run --release -p ach-runner --locked -- --scenario examples/platoon-curriculum/development/raid-ringed-nest.json --out runs/first-platoon
+pwsh -NoProfile -File tools/bootstrap-minibar.ps1 -CloneIfMissing -ApplyRoutingPatch -ApplySplashPatch -ApplyEvidencePatch -ApplyVelocityPatch -ApplyArrivalPatch -ApplyTurretPatch -ApplyTelemetryPatch
+cargo run --release -p ach-runner --locked -- --scenario examples/bar-formation-combat/raid-ringed-nest.json --seed 31 --platoon-policy direct --out runs/first-platoon
 Start-Process .\runs\first-platoon\replay.html
 ```
 
-Setup requires Git, Rust/Cargo supporting edition 2024, and MiniBAR at `../minibar`. The qualified native revision is `12c6356013df8399c8c18c62e982b2d2e6486f43`. Bootstrap also accepts baseline `8994234ef8ec954c729a3d4fb72664337949964b` and routing revision `3d758b07029cb54fdd01a886fe3588d22291ae8a`, with all four included patches verified: the [routing fix](patches/minibar-route-start.patch), [splash surface fix](patches/minibar-splash-surface.patch), [witnessed-destruction channel](patches/minibar-witnessed-destruction.patch), and [blocked-target velocity correction](patches/minibar-blocked-velocity.patch). Bootstrap checks an existing checkout without resetting it; add `-ApplyRoutingPatch`, `-ApplySplashPatch`, `-ApplyEvidencePatch` and `-ApplyVelocityPatch` to apply whichever reviewed patches are missing. If MiniBAR is absent, add `-CloneIfMissing` to create the pinned checkout and apply all four patches. The velocity correction prevents a stationary blocked ground unit from publishing navigation drive speed to weapon prediction; moving-target lead remains active. The routing fix corrects exact endpoint caching and movement circling the route's start; the splash fix uses distance from the modeled collision surface for area damage. Cargo uses this repository's lockfile; the first dependency fetch requires network access unless the crates are cached.
+Setup requires Git, Rust/Cargo supporting edition 2024, and MiniBAR at `../minibar`. The command above creates it if missing and applies the seven reviewed native patches. An existing checkout is never reset: bootstrap verifies the qualified layers in a scratch copy and rejects unexpected edits to affected files before writing. Unrelated changes are preserved.
+
+The qualified native revision is `12c6356013df8399c8c18c62e982b2d2e6486f43`; bootstrap also accepts pinned base `8994234ef8ec954c729a3d4fb72664337949964b` and routing revision `3d758b07029cb54fdd01a886fe3588d22291ae8a`. The portable patches cover [routing](patches/minibar-route-start.patch), [splash surfaces](patches/minibar-splash-surface.patch), [witnessed destruction](patches/minibar-witnessed-destruction.patch), [blocked-target velocity](patches/minibar-blocked-velocity.patch), [ground arrival/braking](patches/minibar-ground-arrival.patch), [physical turret limits](patches/minibar-turret-state.patch), and [read-only launch counters](patches/minibar-shot-telemetry.patch). With all layers already present, running bootstrap without flags verifies them. Cargo uses this repository's lockfile; the first dependency fetch requires network access unless crates are cached.
+
+The current demo uses BAR-backed units, separated destinations, bounded travel avoidance and legal destruction confirmation on both sides. Artillery retains useful firing positions; Shellshocker's barrel obeys the source script's +/-90-degree limit. These mechanics are approximations, and current raid casualty regressions still need work. The original radius24 withdrawal goal cannot contain a widely spaced platoon; [separate radius128 arrival probes](examples/bar-formation-arrival/README.md) preserve that distinction.
 
 The runner prints mission outcomes and writes an evidence directory. Choose a new output path for each run; existing paths are refused. `--seed`, `--max-ticks`, and `--doctrine preserve|raid|sacrifice` override the scenario; doctrine applies to side 0. Run `cargo run -p ach-runner -- --help` for the command syntax.
 
@@ -103,42 +107,25 @@ Use the comparison's seed and learner side when reproducing a row. `heuristic`, 
 
 ## Train platoon plans
 
-The [movement stability results](design-docs/ACH-Movement-Withdrawal-Results.md) record fewer raid route flips with unchanged goal counts. Experimental [withdrawal approach controls](docs/WITHDRAWAL-CONTROLS.md) let you compare direct and threat-aware routes; they have not improved the current withdrawal goal failures.
-
-For supervised initialization followed by PPO, use the [gradient training guide](docs/GRADIENT-TRAINING.md). Both paths run native MiniBAR episodes and update the existing portable policy with backpropagation. The [first gradient results](design-docs/ACH-Gradient-Training-Results.md) match Direct on assessment and transfer; PPO has not improved the selected model. The evolution-strategy path below remains available as a control.
-
-Use the [BAR-backed role curriculum](examples/bar-platoon-curriculum/README.md) for new role training. It imports actual Pawn, Blitz, Rocketeer, Centurion and Shellshocker definitions through MiniBAR's unit DB and exporter. The commands below use this BAR-backed curriculum. The earlier synthetic experiment remains available for regression checks; its qualification does not transfer to the new catalog.
-
-Build and train from this directory in PowerShell:
+Use the [current formation training guide](examples/bar-formation-combat/README.md):
 
 ```powershell
-cargo run --release -p ach-train --locked -- --config examples/bar-platoon-curriculum/campaign-hidden8-seed1.json --out runs/my-platoon-campaign
+cargo run --release -p ach-train --locked -- --gradient-config examples/bar-formation-combat/ppo-with-formation-arrival.json --out runs/my-platoon-training
 ```
 
-The campaign uses six training families and three separate development families. Each generation prints goal completion, development fitness, the strongest scripted baseline, episode/tick counts, throughput, ETA and rejected actions. The initial BAR-backed two-generation smoke measured approximately 85–94 episodes/second; these larger encounters use real movement and projectile behavior. The overnight run uses frozen executable/input copies and an automatic 07:00 Pacific cutoff on 2026-10-20; its [status](runs/bar-overnight-2026-10-20/status.json) records checkpointed work. The four choices are Direct, Screen, Pincer and Regroup. One network serves the platoon; squads keep their own assignments and executor state. Withdrawal and expired authority remain scripted.
+This runs 256 native PPO iterations with two workers, a shared eight-hidden-unit platoon policy, six training families and three development families. The two withdrawal training families request separate radius128 arrival areas that can contain a spaced platoon. Original compact objectives and old campaign identities remain preserved. For a combat-only experiment, choose `examples/bar-formation-combat/ppo.json` instead.
 
-The run saves `best-policy.json`, `checkpoint.json`, `training.jsonl` and `report.json`. To add 32 generations with the same sources and inputs:
+Progress includes episode/tick counts, throughput and ETA. The run writes `best-policy.json`, `checkpoint.json`, `training.jsonl` and `report.json`; the development-selected best is retained even if the current actor regresses. Add iterations only with unchanged sources, configuration and inputs:
 
 ```powershell
-cargo run --release -p ach-train --locked -- --resume runs/my-platoon-campaign --generations 32
+cargo run --release -p ach-train --locked -- --gradient-resume runs/my-platoon-training --iterations 256
+cargo run --release -p ach-runner --locked -- --scenario examples/bar-formation-combat/development/raid-ringed-nest.json --seed 31 --platoon-model runs/my-platoon-training/best-policy.json --out runs/my-platoon-review
+Start-Process .\runs\my-platoon-review\replay.html
 ```
 
-Resume restores optimizer and random state. It refuses changed source, catalog, map or configuration identities. Run a new campaign after implementation changes; loading old weights for a separately recorded evaluation is supported. Use a new output directory for each campaign.
+Start a new experiment after implementation changes. Long campaigns should freeze executables and inputs before launch. The [training guide](examples/bar-formation-combat/README.md) explains splits, terminal credit, limits and explicit weight selection. Current weights remain experimental and unpromoted. Inspect spacing, actual weapon launches, target damage and losses; a green mission panel alone does not establish good tactics.
 
-Run your selected policy and open its decisions:
-
-```powershell
-cargo run --release -p ach-runner --locked -- --scenario examples/bar-platoon-curriculum/development/raid-ringed-nest.json --platoon-model runs/my-platoon-campaign/best-policy.json --out runs/my-platoon-replay
-Start-Process .\runs\my-platoon-replay\replay.html
-```
-
-The mission panel shows the recorded plan, stage and each squad's role, anchor and requested mode. To compare the same policy against six scripted controls:
-
-```powershell
-cargo run --release -p ach-runner --locked -- --compare-platoons examples/bar-platoon-curriculum/assessment --platoon-model runs/my-platoon-campaign/best-policy.json --out runs/my-platoon-comparison
-```
-
-Comparison defaults to seeds 53/67/79/97. The BAR-backed families derive from inspected synthetic geometries, so they are not an untouched sealed test. New model results require their own evaluation. For historical context, the previous **synthetic** V4 experiment selected the eight-hidden-unit seed-1 model at generation 53 by development score 685.566. It passed the original 24-case functional assessment (24/24, 24 combat losses, zero rejects), matching coordinated and fixed Pincer on goals while using fewer losses than either (35 and 32). On six separately authored transfer families, it completed 16/24 (RAID 8/8, DEFEND 8/8, WITHDRAW 0/8), with 48 combat losses and zero rejects; fixed Pincer also completed 16/24 with 46 losses. These are exposed synthetic regressions, and ambush withdrawal/generalization remain open. The selected weights remain experimental and unpromoted. The [v4 qualification receipt](design-docs/qualification/2026-10-20-functional-platoons.json) is authoritative for the final results; see the [results](design-docs/ACH-Functional-Platoons-Results.md), [curriculum](examples/platoon-curriculum/README.md) and [functional platoon plan](design-docs/ACH-Functional-Platoons-Plan.md) for context and experiment boundaries.
+The [advanced gradient reference](docs/GRADIENT-TRAINING.md), [earlier BAR curriculum](examples/bar-platoon-curriculum/README.md), [gradient results](design-docs/ACH-Gradient-Training-Results.md) and [original synthetic qualification](design-docs/ACH-Functional-Platoons-Results.md) retain historical controls and experiment boundaries. Their old physics/executor results do not qualify the current build.
 
 ## Code and checks
 

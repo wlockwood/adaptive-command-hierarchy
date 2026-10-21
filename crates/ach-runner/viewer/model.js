@@ -60,6 +60,36 @@
     const surviving = outcome.surviving_units;
     return { initial, surviving, fraction: Math.min(1, surviving / initial), passed: surviving * 4 >= initial * 3 };
   }
+  function launchCounts(unit) {
+    const counts = unit.shots_fired;
+    return Array.isArray(counts) && counts.every(value => Number.isSafeInteger(value) && value >= 0) ? counts : null;
+  }
+  function launchHistory(frames, unitsAt) {
+    const history = new Map();
+    let previous = new Map();
+    for (const frame of frames) {
+      const current = new Map();
+      for (const unit of unitsAt(frame)) {
+        const key = id(unit.id), counts = launchCounts(unit), prior = previous.get(key);
+        // A first positive sample is only a baseline. Require the same weapon
+        // slots in consecutive frames before treating a counter as an increase.
+        if (counts && prior && counts.length === prior.length && counts.some((count, weapon) => count > prior[weapon])) {
+          append(history, key, { tick: frame.tick });
+        }
+        current.set(key, counts);
+      }
+      previous = current;
+    }
+    return history;
+  }
+  function launchEvidence(units, history, frameTick, tick) {
+    return Object.fromEntries(units.map(unit => {
+      const counts = launchCounts(unit);
+      const lastTick = counts ? latest(history.get(id(unit.id)) || [], frameTick)?.tick ?? null : null;
+      return [id(unit.id), { counts, total: counts ? counts.reduce((sum, value) => sum + value, 0) : null,
+        lastTick, recent: lastTick !== null && tick - lastTick >= 0 && tick - lastTick <= 6 }];
+    }));
+  }
   function prepare(data) {
     if (data.schema_version !== 1 || !Array.isArray(data.frames) || !data.frames.length) throw new Error("Unsupported or empty inspector recording.");
     const sides = [0, 1].map(() => ({ records: [], missions: [], ownership: [], squads: new Map(), reports: new Map(), plans: new Map(), commands: new Map(), results: new Map(), events: [] }));
@@ -99,7 +129,12 @@
         detail: `LOS witnessed destruction of ${id(destruction.victim)} (${destruction.role}); event tick ${destruction.tick}`
       });
     }
-    return { data, frames: [...data.frames].sort((a, b) => a.tick - b.tick), sides };
+    const frames = [...data.frames].sort((a, b) => a.tick - b.tick);
+    const launches = {
+      referee: launchHistory(frames, frame => frame.referee.units),
+      actors: [0, 1].map(side => launchHistory(frames, frame => frame.actors.find(actor => actor.side === side)?.units || []))
+    };
+    return { data, frames, sides, launches };
   }
   function contactView(contact) {
     return { id: id(contact.id), position: contact.position, identity: contact.identity ?? null, health_fraction: contact.health_fraction ?? null, visibility: contact.visibility, age_seconds: contact.age_seconds, position_error: contact.position_error };
@@ -145,6 +180,8 @@
     const currentSquads = [...index.squads.values()].map(history => latest(history, tick)?.value).filter(value => value && (!value.assignment || missionKey(value.assignment) === missionKey(mission)));
     const state = { tick, frame: { tick: frame.tick }, side, referee, mode, ownUnits,
       units: referee ? frame.referee.units : ownUnits,
+      launches: launchEvidence(referee ? frame.referee.units : ownUnits,
+        referee ? prepared.launches.referee : prepared.launches.actors[side], frame.tick, tick),
       contacts: referee ? [] : (actor?.contacts || []).map(contactView),
       resources: actor?.resources || null, mission, report, ownership, platoonPlan,
       record: latest(index.records, tick), hierarchy: hierarchy(ownUnits, ownership, currentSquads),
@@ -164,7 +201,8 @@
     const command = owned ? latest(index.commands.get(id(item.id)) || [], state.tick) : null;
     const result = command ? latest(index.results.get(id(command.id)) || [], state.tick) : null;
     const ownership = owned ? state.ownership.find(value => id(value.unit) === id(item.id)) || null : null;
-    return { kind: selection.kind, item, command, result, ownership };
+    return { kind: selection.kind, item, command, result, ownership,
+      launches: selection.kind === "unit" ? state.launches[id(item.id)] : null };
   }
   function reconcileSelection(selection, previousContext, context, state) {
     return previousContext === context && select(state, selection) ? selection : null;

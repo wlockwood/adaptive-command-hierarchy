@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import json
 import math
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -36,6 +37,62 @@ def write(path, value):
 
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def fact_diff(old, new, path=""):
+    """Exact JSON facts diff, with additions distinguished from changed values."""
+    if isinstance(old, dict) and isinstance(new, dict):
+        changes = []
+        for key in sorted(old.keys() | new.keys()):
+            location = f"{path}/{key}".lstrip("/")
+            if key not in old:
+                changes.append({"path": location, "change": "added", "new": new[key]})
+            elif key not in new:
+                changes.append({"path": location, "change": "removed", "old": old[key]})
+            else:
+                changes.extend(fact_diff(old[key], new[key], location))
+        return changes
+    if isinstance(old, list) and isinstance(new, list) and len(old) == len(new):
+        return [change for i, (a, b) in enumerate(zip(old, new))
+                for change in fact_diff(a, b, f"{path}/{i}".lstrip("/"))]
+    return [] if old == new else [{"path": path, "change": "changed", "old": old, "new": new}]
+
+
+def copy_baseline_artifacts(baseline, output):
+    """Keep source episodes/configs/map byte-identical; retain fresh fact exports."""
+    fresh = {"inputs/catalog.json", "inputs/manifest.json", "inputs/unit-db-records.json", "provenance.json"}
+    artifacts = {}
+    for source in sorted(baseline.rglob("*.json")):
+        relative = source.relative_to(baseline).as_posix()
+        if relative in fresh:
+            continue
+        destination = output / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+        artifacts[relative] = sha(destination)
+    return artifacts
+
+
+def export_catalog(minibar, bar_root, inputs, converter_overlay=None):
+    exporter = minibar / "scripts/export_training_catalog.py"
+    arguments = ["--bar-root", str(bar_root), "--out", str(inputs), *ROLES.values()]
+    if converter_overlay is None:
+        command = [sys.executable, "-B", str(exporter), *arguments]
+    else:
+        # Keep canonical dependencies/DB in their existing checkout. Load only
+        # the selected source converter from a qualified scratch patch.
+        bootstrap = """import importlib.util, runpy, sys
+exporter, overlay = sys.argv[1:3]
+sys.path.insert(0, str(__import__('pathlib').Path(exporter).parent))
+spec = importlib.util.spec_from_file_location('make_catalog', overlay)
+module = importlib.util.module_from_spec(spec)
+sys.modules['make_catalog'] = module
+spec.loader.exec_module(module)
+sys.argv = [exporter, *sys.argv[3:]]
+runpy.run_path(exporter, run_name='__main__')
+"""
+        command = [sys.executable, "-B", "-c", bootstrap, str(exporter), str(converter_overlay), *arguments]
+    subprocess.run(command, check=True)
 
 
 def mcp_facts(minibar):
@@ -96,14 +153,15 @@ def recon_position(scenario, side, target, units):
     return max(candidates, key=lambda item: item[0])[1]
 
 
-def build(output, minibar, bar_root):
+def build(output, minibar, bar_root, baseline=None, converter_overlay=None):
     if output.exists():
         raise ValueError(f"refusing to overwrite existing curriculum: {output}")
+    if baseline is not None and not (baseline / "inputs/catalog.json").is_file():
+        raise ValueError(f"missing baseline catalog: {baseline}")
     facts, freshness = mcp_facts(minibar)
     inputs = output / "inputs"
     inputs.mkdir(parents=True)
-    subprocess.run([sys.executable, "-B", str(minibar / "scripts/export_training_catalog.py"),
-                    "--bar-root", str(bar_root), "--out", str(inputs), *ROLES.values()], check=True)
+    export_catalog(minibar, bar_root, inputs, converter_overlay)
     manifest = read(inputs / "manifest.json")
     if manifest["rejected"]:
         raise ValueError(manifest["rejected"])
@@ -196,6 +254,27 @@ def build(output, minibar, bar_root):
                      "native_initial_storage_cap_each": 1000, "base_income": 0,
                      "note": "The source export manifest's 1M supply assumption describes its standalone matchup profile, not these ACH episodes."},
           "status": "new source-backed experiment; prior synthetic results do not qualify these encounters"})
+    provenance = read(output / "provenance.json")
+    provenance["exporter"] = {"path": str(minibar / "scripts/export_training_catalog.py"),
+                              "sha256": sha(minibar / "scripts/export_training_catalog.py")}
+    converter = converter_overlay or minibar / "scripts/make_catalog.py"
+    provenance["catalog_converter"] = {"path": str(converter), "sha256": sha(converter)}
+    provenance["unit_scripts"] = {name: {"path": record["script_file"],
+        "sha256": sha(bar_root / record["script_file"])}
+        for name, record in facts.items() if record.get("script_file")}
+    if baseline is not None:
+        artifacts = copy_baseline_artifacts(baseline, output)
+        changes = fact_diff(read(baseline / "inputs/catalog.json"), catalog)
+        write(output / "inputs/catalog-diff.json", {"baseline_catalog_sha256": sha(baseline / "inputs/catalog.json"),
+              "new_catalog_sha256": sha(inputs / "catalog.json"), "changes": changes})
+        provenance["baseline"] = {"path": str(baseline), "provenance_sha256": sha(baseline / "provenance.json"),
+                                  "catalog_sha256": sha(baseline / "inputs/catalog.json"),
+                                  "preserved_artifacts_sha256": artifacts,
+                                  "catalog_diff": "inputs/catalog-diff.json"}
+        provenance["cases"] = read(baseline / "provenance.json")["cases"]
+        provenance["map_sha256"] = sha(inputs / "map.json")
+        provenance["status"] = "fresh source facts on byte-identical baseline episodes; requires new evaluation"
+    write(output / "provenance.json", provenance)
 
 
 def main():
@@ -203,9 +282,13 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--minibar-root", type=Path, default=ROOT.parent / "minibar")
     parser.add_argument("--bar-root", type=Path, default=ROOT.parent / "Beyond-All-Reason")
+    parser.add_argument("--baseline", type=Path, help="Preserve a frozen BAR curriculum's episode/config/map JSON bytes")
+    parser.add_argument("--converter-overlay", type=Path, help="Qualified make_catalog.py override; other exporter dependencies remain canonical")
     args = parser.parse_args()
     try:
-        build(args.out.resolve(), args.minibar_root.resolve(), args.bar_root.resolve())
+        build(args.out.resolve(), args.minibar_root.resolve(), args.bar_root.resolve(),
+              args.baseline.resolve() if args.baseline else None,
+              args.converter_overlay.resolve() if args.converter_overlay else None)
     except (ValueError, AssertionError, OSError, subprocess.SubprocessError) as error:
         parser.exit(1, f"BAR curriculum: {error}\n")
     print(f"Frozen BAR curriculum: {args.out}")

@@ -1,0 +1,64 @@
+--- a/src/world.rs
++++ b/src/world.rs
+@@ -843,6 +843,20 @@
+             .as_ref()?
+             .stepper
+             .primary_turret_heading(entity.to_raw())
++    }
++
++    /// Cumulative launch events by weapon mount, in definition order.
++    /// A burst increments once per emitted salvo event; one event can contain
++    /// multiple projectiles or beam damage pulses. This read-only presentation
++    /// export does not change actor observations or existing simulation hashes.
++    pub fn weapon_shot_sequences(&self, entity: EntityId) -> Option<Vec<u64>> {
++        let unit = self.combat.as_ref()?.stepper.combatant(entity.to_raw())?;
++        Some(
++            unit.weapons
++                .iter()
++                .map(|weapon| weapon.shot_sequence)
++                .collect(),
++        )
+     }
+ 
+     /// Sets one side's initial resource baseline before the first simulation
+@@ -6403,6 +6417,40 @@
+     }
+ 
+     #[test]
++    fn combat_shot_telemetry_counts_launch_events_without_mutating_world_or_observations() {
++        let mut world = combat_world(100.0);
++        let mut definitions = world.catalog.definitions.to_vec();
++        definitions[0].weapons[0].projectiles = 3;
++        world.catalog = Arc::new(WorldCatalog::new(definitions).unwrap());
++        let attacker = world
++            .spawn_active(0, UnitDefId(0), Vec2::new(24.0, 32.0), BuildFacing::East)
++            .unwrap();
++        let target = world
++            .spawn_active(1, UnitDefId(1), Vec2::new(104.0, 32.0), BuildFacing::West)
++            .unwrap();
++        assert_eq!(world.weapon_shot_sequences(attacker), None);
++        world.enable_combat(5, "BOT", 16.0).unwrap();
++        assert_eq!(world.weapon_shot_sequences(attacker), Some(vec![0]));
++        assert_eq!(world.weapon_shot_sequences(target), Some(vec![]));
++        order_attack(&mut world, attacker, target);
++        world.step();
++        // Three hits from one native launch event, not three counter increments.
++        assert_eq!(world.entities.get(target).unwrap().health, 70.0);
++        let observation = serde_json::to_value(world.observation(0).unwrap()).unwrap();
++        let hash = world.state_hash();
++        let combat_hash = world.combat_state_hash();
++        for _ in 0..3 {
++            assert_eq!(world.weapon_shot_sequences(attacker), Some(vec![1]));
++            assert_eq!(world.state_hash(), hash);
++            assert_eq!(world.combat_state_hash(), combat_hash);
++        }
++        assert_eq!(
++            serde_json::to_value(world.observation(0).unwrap()).unwrap(),
++            observation
++        );
++    }
++
++    #[test]
+     fn combat_script_yaw_limit_idle_alignment_preserves_move_authority_and_free_turrets() {
+         for (limited, explicit_attack, moving) in [
+             (true, false, false),

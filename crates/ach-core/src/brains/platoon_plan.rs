@@ -603,7 +603,23 @@ impl PlatoonPlanner {
                 base_role
             };
             let anchor = self.anchors[&sq.id];
-            let mode = Self::mode(order, plan, stage, base_role, sq, &facts, &scope);
+            let mode = if self.engagement.is_some()
+                && plan != PlatoonPlanKind::Regroup
+                && !matches!(stage, PlanStage::Withdraw | PlanStage::Expired)
+                && order
+                    .deviations
+                    .contains(&PermittedDeviation::ChangeFormation)
+            {
+                // Firing support holds its station; the line spreads around
+                // the shared contact. Do not make engagement an all-role retreat.
+                if base_role == SquadRole::Support {
+                    FormationMode::Hold
+                } else {
+                    FormationMode::Encircle
+                }
+            } else {
+                Self::mode(order, plan, stage, base_role, sq, &facts, &scope)
+            };
             let kind = if stage == PlanStage::Expired {
                 // Mirror the runtime's terminal handling.
                 if matches!(

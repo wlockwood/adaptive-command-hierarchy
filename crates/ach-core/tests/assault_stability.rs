@@ -50,6 +50,7 @@ fn fixture(z: f32) -> (MissionOrder, ActorSnapshot, CommandProposal) {
             damage: 10.0,
             role: UnitRole::Combat,
             build_options: vec![],
+            combat: Default::default(),
         },
     );
     let p = CommandProposal {

@@ -1,4 +1,13 @@
-param([switch]$CloneIfMissing, [switch]$ApplyRoutingPatch, [switch]$ApplySplashPatch, [switch]$ApplyEvidencePatch, [switch]$ApplyVelocityPatch)
+param(
+    [switch]$CloneIfMissing,
+    [switch]$ApplyRoutingPatch,
+    [switch]$ApplySplashPatch,
+    [switch]$ApplyEvidencePatch,
+    [switch]$ApplyVelocityPatch,
+    [switch]$ApplyArrivalPatch,
+    [switch]$ApplyTurretPatch,
+    [switch]$ApplyTelemetryPatch
+)
 $ErrorActionPreference = 'Stop'
 $achRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $minibarRoot = [IO.Path]::GetFullPath((Join-Path $achRoot '../minibar'))
@@ -9,10 +18,13 @@ $routingPatch = Join-Path $achRoot 'patches/minibar-route-start.patch'
 $splashPatch = Join-Path $achRoot 'patches/minibar-splash-surface.patch'
 $evidencePatch = Join-Path $achRoot 'patches/minibar-witnessed-destruction.patch'
 $velocityPatch = Join-Path $achRoot 'patches/minibar-blocked-velocity.patch'
+$arrivalPatch = Join-Path $achRoot 'patches/minibar-ground-arrival.patch'
+$turretPatch = Join-Path $achRoot 'patches/minibar-turret-state.patch'
+$telemetryPatch = Join-Path $achRoot 'patches/minibar-shot-telemetry.patch'
 $created = $false
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw 'Git is required.' }
 if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) { throw 'Rust/Cargo supporting edition 2024 is required.' }
-foreach ($patchPath in @($routingPatch, $splashPatch, $evidencePatch, $velocityPatch)) {
+foreach ($patchPath in @($routingPatch, $splashPatch, $evidencePatch, $velocityPatch, $arrivalPatch, $turretPatch, $telemetryPatch)) {
     if (-not (Test-Path -LiteralPath $patchPath -PathType Leaf)) { throw "Required MiniBAR patch is missing: $patchPath" }
 }
 if (-not (Test-Path -LiteralPath $minibarRoot)) {
@@ -27,62 +39,105 @@ if (-not (Test-Path -LiteralPath (Join-Path $minibarRoot 'Cargo.toml'))) { throw
 $actual = & git -c "safe.directory=$minibarRoot" -C $minibarRoot rev-parse HEAD
 if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect MiniBAR revision.' }
 if ($actual.Trim() -notin @($revision, $routingRevision, $splashRevision)) { throw "MiniBAR is at $actual; expected a qualified revision ($revision, $routingRevision or $splashRevision). Existing checkout was left untouched." }
-$routingApplied = $false
-& git -c "safe.directory=$minibarRoot" -C $minibarRoot apply --reverse --check $routingPatch 2>$null
-$routingApplied = ($LASTEXITCODE -eq 0)
-$splashApplied = $false
-& git -c "safe.directory=$minibarRoot" -C $minibarRoot apply --reverse --check $splashPatch 2>$null
-$splashApplied = ($LASTEXITCODE -eq 0)
-& git -c "safe.directory=$minibarRoot" -C $minibarRoot apply --reverse --check $evidencePatch 2>$null
-$evidenceApplied = ($LASTEXITCODE -eq 0)
-& git -c "safe.directory=$minibarRoot" -C $minibarRoot apply --reverse --check $velocityPatch 2>$null
-$velocityApplied = ($LASTEXITCODE -eq 0)
-if (-not $routingApplied -and -not ($ApplyRoutingPatch -or $created)) { throw 'MiniBAR needs the tested ACH routing fixes. Review patches/minibar-route-start.patch, then rerun with -ApplyRoutingPatch. Existing checkout was left untouched.' }
-if (-not $splashApplied -and -not ($ApplySplashPatch -or $created)) { throw 'MiniBAR needs the tested ACH splash surface fix. Review patches/minibar-splash-surface.patch, then rerun with -ApplySplashPatch. Existing checkout was left untouched.' }
-if (-not $evidenceApplied -and -not ($ApplyEvidencePatch -or $created)) { throw 'MiniBAR needs the tested ACH witnessed-destruction channel. Review patches/minibar-witnessed-destruction.patch, then rerun with -ApplyEvidencePatch. Existing checkout was left untouched.' }
-if (-not $velocityApplied -and -not ($ApplyVelocityPatch -or $created)) { throw 'MiniBAR needs the tested ACH blocked-target velocity fix. Review patches/minibar-blocked-velocity.patch, then rerun with -ApplyVelocityPatch. Existing checkout was left untouched.' }
-if (-not $velocityApplied) {
-    & git -c "safe.directory=$minibarRoot" -C $minibarRoot apply --check $velocityPatch
-    if ($LASTEXITCODE -ne 0) { throw 'Blocked-target velocity patch does not apply cleanly; no changes were reset.' }
+# Later patches intentionally refine earlier patch hunks. Test and peel the
+# layers in a temporary copy, then reconstruct all seven before touching the sibling.
+$layers = @(
+    [pscustomobject]@{ Name = 'routing'; Path = $routingPatch; Flag = 'ApplyRoutingPatch'; Allow = $ApplyRoutingPatch; Applied = $false },
+    [pscustomobject]@{ Name = 'splash'; Path = $splashPatch; Flag = 'ApplySplashPatch'; Allow = $ApplySplashPatch; Applied = $false },
+    [pscustomobject]@{ Name = 'witnessed-destruction'; Path = $evidencePatch; Flag = 'ApplyEvidencePatch'; Allow = $ApplyEvidencePatch; Applied = $false },
+    [pscustomobject]@{ Name = 'blocked-target velocity'; Path = $velocityPatch; Flag = 'ApplyVelocityPatch'; Allow = $ApplyVelocityPatch; Applied = $false },
+    [pscustomobject]@{ Name = 'ground arrival'; Path = $arrivalPatch; Flag = 'ApplyArrivalPatch'; Allow = $ApplyArrivalPatch; Applied = $false },
+    [pscustomobject]@{ Name = 'turret state'; Path = $turretPatch; Flag = 'ApplyTurretPatch'; Allow = $ApplyTurretPatch; Applied = $false },
+    [pscustomobject]@{ Name = 'shot telemetry'; Path = $telemetryPatch; Flag = 'ApplyTelemetryPatch'; Allow = $ApplyTelemetryPatch; Applied = $false }
+)
+$relativePaths = @($layers | ForEach-Object {
+    foreach ($line in Get-Content -LiteralPath $_.Path) {
+        if ($line -match '^\+\+\+ b/(.+)$') { $Matches[1] }
+    }
+} | Sort-Object -Unique)
+$probeRoot = Join-Path ([IO.Path]::GetTempPath()) ('ach-minibar-bootstrap-' + [Guid]::NewGuid().ToString('N'))
+$probeRoot = [IO.Path]::GetFullPath($probeRoot)
+New-Item -ItemType Directory -Path $probeRoot | Out-Null
+try {
+    foreach ($relativePath in $relativePaths) {
+        $sourcePath = Join-Path $minibarRoot $relativePath
+        $probePath = [IO.Path]::GetFullPath((Join-Path $probeRoot $relativePath))
+        if (-not $probePath.StartsWith($probeRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+            throw "Patch path escapes the qualification copy: $relativePath"
+        }
+        if (Test-Path -LiteralPath $sourcePath -PathType Leaf) {
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $probePath) | Out-Null
+            Copy-Item -LiteralPath $sourcePath -Destination $probePath
+        }
+    }
+    for ($index = $layers.Count - 1; $index -ge 0; $index--) {
+        $layer = $layers[$index]
+        & git -C $probeRoot apply --reverse --check $layer.Path 2>$null
+        $layer.Applied = ($LASTEXITCODE -eq 0)
+        if ($layer.Applied) {
+            & git -C $probeRoot apply --reverse $layer.Path
+            if ($LASTEXITCODE -ne 0) { throw "Cannot inspect the $($layer.Name) patch; sibling checkout was left untouched." }
+        }
+    }
+    # Once recognized layers are removed, affected files must match the pinned
+    # source. Preserve unrelated dirty files, but do not qualify unknown edits
+    # in a file that these patches change. Normalize checkout CRLF only.
+    & git -c "safe.directory=$minibarRoot" -C $minibarRoot cat-file -e "$revision^{commit}" 2>$null
+    if ($LASTEXITCODE -ne 0) { throw 'Pinned MiniBAR source is unavailable for preflight; sibling checkout was left untouched.' }
+    $normalizedPath = Join-Path $probeRoot '.ach-normalized-source'
+    foreach ($relativePath in $relativePaths) {
+        $object = "${revision}:$relativePath"
+        $probePath = Join-Path $probeRoot $relativePath
+        & git -c "safe.directory=$minibarRoot" -C $minibarRoot cat-file -e $object 2>$null
+        $existsInBase = ($LASTEXITCODE -eq 0)
+        if ($existsInBase) {
+            if (-not (Test-Path -LiteralPath $probePath -PathType Leaf)) {
+                throw "Pinned source file is missing: $relativePath. Sibling checkout was left untouched."
+            }
+            $baseHash = & git -c "safe.directory=$minibarRoot" -C $minibarRoot rev-parse $object
+            if ($LASTEXITCODE -ne 0) { throw "Cannot inspect pinned source: $relativePath" }
+            $normalized = [IO.File]::ReadAllText($probePath).Replace("`r`n", "`n")
+            [IO.File]::WriteAllText($normalizedPath, $normalized, [Text.UTF8Encoding]::new($false))
+            $probeHash = & git -C $probeRoot hash-object $normalizedPath
+            if ($LASTEXITCODE -ne 0 -or $probeHash.Trim() -ne $baseHash.Trim()) {
+                throw "Unknown source changes in $relativePath; sibling checkout was left untouched."
+            }
+        } elseif (Test-Path -LiteralPath $probePath) {
+            throw "Unknown source file at $relativePath; sibling checkout was left untouched."
+        }
+    }
+    foreach ($layer in $layers) {
+        & git -C $probeRoot apply --check $layer.Path
+        if ($LASTEXITCODE -ne 0) { throw "The $($layer.Name) patch does not compose cleanly; sibling checkout was left untouched." }
+        & git -C $probeRoot apply $layer.Path
+        if ($LASTEXITCODE -ne 0) { throw "Cannot qualify the $($layer.Name) patch; sibling checkout was left untouched." }
+    }
+    foreach ($layer in $layers) {
+        if (-not $layer.Applied -and -not ($layer.Allow -or $created)) {
+            $patchName = Split-Path -Leaf $layer.Path
+            throw "MiniBAR needs the tested ACH $($layer.Name) fix. Review patches/$patchName, then rerun with -$($layer.Flag). Existing checkout was left untouched."
+        }
+    }
+    foreach ($layer in $layers) {
+        if (-not $layer.Applied) {
+            & git -c "safe.directory=$minibarRoot" -C $minibarRoot apply $layer.Path
+            if ($LASTEXITCODE -ne 0) { throw "The $($layer.Name) patch failed; inspect the checkout before continuing." }
+        }
+    }
+    foreach ($relativePath in $relativePaths) {
+        $expectedHash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $probeRoot $relativePath)).Hash
+        $actualHash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $minibarRoot $relativePath)).Hash
+        if ($actualHash -ne $expectedHash) { throw "Qualified patch contents differ at $relativePath; inspect the checkout." }
+    }
+} finally {
+    $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar)
+    if ($probeRoot.StartsWith($tempRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase) -and
+        (Split-Path -Leaf $probeRoot).StartsWith('ach-minibar-bootstrap-')) {
+        Remove-Item -LiteralPath $probeRoot -Recurse -Force
+    }
 }
-if (-not $evidenceApplied) {
-    & git -c "safe.directory=$minibarRoot" -C $minibarRoot apply --check $evidencePatch
-    if ($LASTEXITCODE -ne 0) { throw 'Witnessed-destruction patch does not apply cleanly; no changes were reset.' }
-}
-if (-not $routingApplied) {
-    & git -c "safe.directory=$minibarRoot" -C $minibarRoot apply --check $routingPatch
-    if ($LASTEXITCODE -ne 0) { throw 'Routing patch does not apply cleanly; no changes were reset.' }
-}
-if (-not $splashApplied) {
-    & git -c "safe.directory=$minibarRoot" -C $minibarRoot apply --check $splashPatch
-    if ($LASTEXITCODE -ne 0) { throw 'Splash patch does not apply cleanly; no changes were reset.' }
-}
-if (-not $routingApplied) {
-    & git -c "safe.directory=$minibarRoot" -C $minibarRoot apply $routingPatch
-    if ($LASTEXITCODE -ne 0) { throw 'Routing patch failed; inspect the checkout before continuing.' }
-}
-if (-not $splashApplied) {
-    & git -c "safe.directory=$minibarRoot" -C $minibarRoot apply $splashPatch
-    if ($LASTEXITCODE -ne 0) { throw 'Splash patch failed; inspect the checkout before continuing.' }
-}
-if (-not $evidenceApplied) {
-    & git -c "safe.directory=$minibarRoot" -C $minibarRoot apply $evidencePatch
-    if ($LASTEXITCODE -ne 0) { throw 'Witnessed-destruction patch failed; inspect the checkout before continuing.' }
-}
-if (-not $velocityApplied) {
-    & git -c "safe.directory=$minibarRoot" -C $minibarRoot apply $velocityPatch
-    if ($LASTEXITCODE -ne 0) { throw 'Blocked-target velocity patch failed; inspect the checkout before continuing.' }
-}
-& git -c "safe.directory=$minibarRoot" -C $minibarRoot apply --reverse --check $velocityPatch 2>$null
-if ($LASTEXITCODE -ne 0) { throw 'Blocked-target velocity patch did not verify after application; inspect the checkout.' }
-& git -c "safe.directory=$minibarRoot" -C $minibarRoot apply --reverse --check $evidencePatch 2>$null
-if ($LASTEXITCODE -ne 0) { throw 'Witnessed-destruction patch did not verify after application; inspect the checkout.' }
-& git -c "safe.directory=$minibarRoot" -C $minibarRoot apply --reverse --check $routingPatch 2>$null
-if ($LASTEXITCODE -ne 0) { throw 'Routing patch did not verify after application; inspect the checkout.' }
-& git -c "safe.directory=$minibarRoot" -C $minibarRoot apply --reverse --check $splashPatch 2>$null
-if ($LASTEXITCODE -ne 0) { throw 'Splash patch did not verify after application; inspect the checkout.' }
 $dirty = & git -c "safe.directory=$minibarRoot" -C $minibarRoot status --porcelain --untracked-files=all
 if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect MiniBAR working tree.' }
 if ($dirty) { Write-Warning 'MiniBAR has local changes; ACH manifests fingerprint relevant source contents. No changes were reset.' }
-Write-Output "MiniBAR ready: $minibarRoot at $actual with ACH routing, splash, witnessed-destruction and blocked-target velocity patches verified."
+Write-Output "MiniBAR ready: $minibarRoot at $actual with ACH routing, splash, witnessed-destruction, blocked-target velocity, ground arrival, turret state and shot telemetry patches verified."
 Write-Output 'Next: cargo test --workspace --locked; cargo run -p ach-runner -- --scenario examples/hold.json'

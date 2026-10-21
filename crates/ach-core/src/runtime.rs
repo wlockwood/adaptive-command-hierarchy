@@ -216,6 +216,7 @@ pub struct HierarchyBot {
     platoon: PlatoonController,
     planner: PlatoonPlanner,
     waypoint_settler: crate::brains::unit::UnitWaypointSettler,
+    combat_positioner: crate::combat_positioning::CombatPositioner,
     withdrawal_navigator: crate::brains::withdrawal::WithdrawalNavigator,
     assault_navigator: crate::brains::assault::PersistentAssaultNavigator,
     approach_pacer: crate::brains::sync_approach::ApproachPacer,
@@ -295,6 +296,7 @@ impl HierarchyBot {
             platoon: PlatoonController::default(),
             planner: PlatoonPlanner::default(),
             waypoint_settler: Default::default(),
+            combat_positioner: Default::default(),
             withdrawal_navigator: Default::default(),
             assault_navigator: Default::default(),
             approach_pacer: Default::default(),
@@ -936,9 +938,12 @@ impl HierarchyBot {
                         commands
                     };
                     let commands = if self.config.platoon_policy != PlatoonPolicy::Legacy {
-                        let commands =
+                        let commands = if self.config.combat_execution.coordinates_engagement() {
+                            commands
+                        } else {
                             self.waypoint_settler
-                                .process(commands, &output.formation, s, a.kind);
+                                .process(commands, &output.formation, s, a.kind)
+                        };
                         let (commands, redirects) = if terminal {
                             (commands, vec![])
                         } else {
@@ -1037,6 +1042,77 @@ impl HierarchyBot {
                         detail,
                     ));
                 }
+                let staged = if self.config.combat_execution.coordinates_engagement() {
+                    let held_units = self.approach_pacer.held_units().into_iter().collect();
+                    let engagement_units = self
+                        .members
+                        .iter()
+                        .filter(|(id, _)| {
+                            self.config.platoon_policy == PlatoonPolicy::Legacy
+                                || matches!(
+                                    self.plan_intents.get(id),
+                                    Some(
+                                        ExecutionIntent::Assault
+                                            | ExecutionIntent::Engage
+                                            | ExecutionIntent::Support
+                                    )
+                                )
+                        })
+                        .flat_map(|(_, members)| members.iter().copied())
+                        .collect();
+                    let (commands, report) = self.combat_positioner.process(
+                        order,
+                        s,
+                        staged,
+                        terminal,
+                        &engagement_units,
+                        &held_units,
+                    );
+                    if let Some(report) = report {
+                        // Report execution quality against the stations actually issued,
+                        // rather than the superseded per-squad raw destinations.
+                        for squad in &mut squad_reports {
+                            let members = self.members.get(&squad.squad);
+                            let stations: Vec<_> = report
+                                .stations
+                                .iter()
+                                .filter(|(id, _)| members.is_some_and(|m| m.contains(id)))
+                                .collect();
+                            let blocked = report
+                                .blocked_units
+                                .iter()
+                                .filter(|id| members.is_some_and(|m| m.contains(id)))
+                                .count();
+                            let settled = stations
+                                .iter()
+                                .filter(|(id, point)| {
+                                    s.own(*id)
+                                        .is_some_and(|u| u.position.distance(*point) <= 8.0)
+                                })
+                                .count();
+                            let count = stations.len() + blocked;
+                            if count > 0 {
+                                squad.quality = settled as f32 / count as f32;
+                                squad.blocker = if blocked > 0 {
+                                    Some(Blocker::NoRoute)
+                                } else if squad.quality < 0.5 {
+                                    Some(Blocker::ExecutionDrift)
+                                } else {
+                                    None
+                                };
+                            }
+                        }
+                        events.push(event(
+                            Tier::Unit,
+                            "combat_positioning",
+                            Some(order.key()),
+                            plan_detail(&report)?,
+                        ));
+                    }
+                    commands
+                } else {
+                    staged
+                };
                 for command in staged {
                     self.scheduler.submit(command);
                 }

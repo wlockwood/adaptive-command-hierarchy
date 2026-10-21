@@ -164,6 +164,14 @@
       owner = `${name} · controller ${id} · epoch ${selected.ownership.epoch}`;
     }
     box.append(details([["Side / role", `${item.side} · ${human(item.role)}`], ["Health", `${number(item.health)} / ${number(item.max_health)}`], ["Position", position(item.position)], ["Construction", item.active ? "Active" : "Under construction"], ["Body direction", item.heading == null ? "Not recorded" : `${number(item.heading)} rad`], ["Weapon direction", item.weapon_heading == null ? "Not modeled" : `${number(item.weapon_heading)} rad`], ["Owner", owner]]));
+    const launches = selected.launches, launchCard = element("div", "launch-evidence");
+    launchCard.append(element("strong", "", "Weapon launches"), element("span", "launch-total",
+      launches.total == null ? "Not recorded" : `${launches.total.toLocaleString()} cumulative${launches.counts.length ? "" : " · no weapons"}`));
+    launchCard.append(element("small", "launch-help", "Native launch events; may contain multiple projectiles"));
+    if (launches.counts?.length) launchCard.append(element("p", "launch-counts",
+      launches.counts.map((count, index) => `Weapon ${index + 1}: ${count.toLocaleString()}`).join(" · ")));
+    if (launches.lastTick != null) launchCard.append(element("p", "launch-counts", `Latest recorded increase: tick ${launches.lastTick}`));
+    box.append(launchCard);
     if (selected.command) {
       const command = selected.command;
       let status = selected.result ? (selected.result.accepted ? "Command accepted" : `Command rejected: ${selected.result.reason ?? "no reason recorded"}`) : "Issued proposal · no feedback recorded yet";
@@ -327,6 +335,14 @@
     else if (unit.role === "builder") { for (let n = 0; n < 6; n++) { const a = n * Math.PI / 3; if (n) ctx.lineTo(x + Math.cos(a) * 7, z + Math.sin(a) * 7); else ctx.moveTo(x + 7, z); } ctx.closePath(); }
     else ctx.arc(x, z, 6, 0, Math.PI * 2);
     ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+    const launches = state.launches[String(unit.id)];
+    if (launches?.recent) {
+      // This halo marks only a recorded native counter increase, independent of
+      // the direction overlay. Contacts never enter this drawing path.
+      ctx.beginPath(); ctx.arc(x, z, 10, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(255, 216, 139, ${0.7 - (state.tick - launches.lastTick) * 0.07})`;
+      ctx.lineWidth = 2; ctx.stroke();
+    }
     if ($("show-headings").checked) {
       if (typeof unit.heading === "number") {
         const c = Math.cos(unit.heading), s = Math.sin(unit.heading), length = 13;

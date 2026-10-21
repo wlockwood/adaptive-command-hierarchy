@@ -65,6 +65,7 @@ fn profile(role: UnitRole, range: f32) -> UnitProfile {
         damage: 10.0,
         role,
         build_options: vec![],
+        combat: Default::default(),
     }
 }
 

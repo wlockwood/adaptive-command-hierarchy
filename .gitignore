@@ -1,3 +1,5 @@
 /target/
 /runs/
 /.superpowers/
+
+__pycache__/

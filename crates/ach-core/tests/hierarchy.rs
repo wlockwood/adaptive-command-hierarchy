@@ -234,6 +234,7 @@ fn expired_mission_forces_standing_hold_instead_of_reusing_kite() {
             damage: 5.0,
             role: UnitRole::Combat,
             build_options: vec![],
+            combat: Default::default(),
         },
     );
     let first = bot.step(&s, &AdapterFeedback::default()).unwrap();
@@ -277,6 +278,7 @@ fn lost_combat_force_withdraws_supply_before_a_released_unit_can_handoff() {
             damage: 5.0,
             role: UnitRole::Combat,
             build_options: vec![],
+            combat: Default::default(),
         },
     );
     s.profiles.insert(
@@ -292,6 +294,7 @@ fn lost_combat_force_withdraws_supply_before_a_released_unit_can_handoff() {
             damage: 0.0,
             role: UnitRole::Factory,
             build_options: vec!["fixture-ranger".into()],
+            combat: Default::default(),
         },
     );
     let first = bot.step(&s, &AdapterFeedback::default()).unwrap();

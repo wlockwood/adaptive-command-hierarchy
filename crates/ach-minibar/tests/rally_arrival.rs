@@ -1,6 +1,6 @@
 //! New declared arrival areas are separate objectives, not retroactive wins
 //! on the old radius-24 withdrawal fixtures.
-use ach_core::{SuccessCondition, UnitRole};
+use ach_core::{CombatExecution, SuccessCondition, UnitRole};
 use ach_minibar::{EpisodeConfig, replay::capture_replay, run_episode};
 use std::path::Path;
 
@@ -20,8 +20,17 @@ fn clear_probe(radius: f32) -> EpisodeConfig {
 
 #[test]
 fn declared_six_unit_arrival_matches_actor_and_referee_without_relaxing_old_objective() {
-    for (radius, success) in [(24.0, false), (64.0, true)] {
-        let c = clear_probe(radius);
+    for (radius, execution, success) in [
+        (24.0, CombatExecution::Coordinated, false),
+        (64.0, CombatExecution::Coordinated, false),
+        (128.0, CombatExecution::Coordinated, true),
+        (64.0, CombatExecution::Historical, true),
+    ] {
+        let mut c = clear_probe(radius);
+        c.bots[0].combat_execution = execution;
+        // Keep this isolated motion control alive after Reach, so the test
+        // observes physical settling/waiting rather than ending on first entry.
+        c.bots[1].mission = ach_core::MissionKind::Hold;
         let run = run_episode(&c).unwrap();
         assert_eq!(run.summary.rejected, 0);
         assert_eq!(run.summary.outcomes[0].losses, 0);
@@ -52,9 +61,16 @@ fn declared_six_unit_arrival_matches_actor_and_referee_without_relaxing_old_obje
                         .iter()
                         .filter(|u| u.role == UnitRole::Combat)
                         .collect();
-                    units.len() == 6 && units.iter().all(|u| region.contains(u.position))
+                    units.len() == 6
+                        && units.iter().all(|u| region.contains(u.position))
+                        && (execution == CombatExecution::Historical
+                            || units.iter().enumerate().all(|(i, u)| {
+                                units[i + 1..]
+                                    .iter()
+                                    .all(|v| u.position.distance(v.position) >= 80.0)
+                            }))
                 }),
-                "six native unit centers must actually occupy the requested area"
+                "six native unit centers must actually occupy the requested area; current formations must retain physical spacing"
             );
         }
     }

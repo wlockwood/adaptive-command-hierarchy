@@ -56,6 +56,76 @@ function fixture() {
   ] };
 }
 
+function launchFixture() {
+  const data = fixture();
+  data.final_tick = 30;
+  data.frames = [0, 10, 20, 30].map(tick => {
+    const own = { ...unit(big, 0), shots_fired: tick < 10 ? [0, 0] : tick < 20 ? [0, 2] : [1, 2] };
+    const enemy = { ...unit("enemy", 1), shots_fired: tick < 10 ? [0] : [9] };
+    return { tick, actors: [{ side: 0, units: [own], contacts: [{ id: "enemy", position: enemy.position, visibility: "line_of_sight", shots_fired: [999], launches: { total: 999, recent: true } }] },
+      { side: 1, units: [enemy], contacts: [] }], referee: { units: [own, enemy] } };
+  });
+  return data;
+}
+
+test("weapon launches use recorded counters without anticipating the next sampled frame", () => {
+  const p = M.prepare(launchFixture());
+  const evidence = tick => M.select(M.snapshot(p, tick, "side0"), { kind: "unit", id: big }).launches;
+  assert.deepEqual(evidence(0), { counts: [0, 0], total: 0, lastTick: null, recent: false });
+  assert.deepEqual(evidence(9), { counts: [0, 0], total: 0, lastTick: null, recent: false });
+  assert.deepEqual(evidence(10), { counts: [0, 2], total: 2, lastTick: 10, recent: true });
+  assert.equal(evidence(16).recent, true);
+  assert.equal(evidence(17).recent, false, "a sparse world frame must not keep flashing until the next frame");
+  assert.deepEqual(evidence(20), { counts: [1, 2], total: 3, lastTick: 20, recent: true });
+  assert.equal(evidence(30).recent, false, "unchanged counters must not flash");
+  assert.deepEqual(evidence(9), { counts: [0, 0], total: 0, lastTick: null, recent: false }, "backward seeks restore preceding evidence");
+  assert.deepEqual(evidence(10), { counts: [0, 2], total: 2, lastTick: 10, recent: true }, "forward seeks give the same flash without playback state");
+});
+
+test("legacy recordings and newly available counters do not infer launch events", () => {
+  const data = launchFixture();
+  delete data.frames[0].actors[0].units[0].shots_fired;
+  const p = M.prepare(data);
+  const first = M.select(M.snapshot(p, 0, "side0"), { kind: "unit", id: big }).launches;
+  assert.deepEqual(first, { counts: null, total: null, lastTick: null, recent: false });
+  const later = M.select(M.snapshot(p, 10, "side0"), { kind: "unit", id: big }).launches;
+  assert.deepEqual(later, { counts: [0, 2], total: 2, lastTick: null, recent: false }, "a first positive sample is not a recorded increase");
+  data.frames[0].actors[0].units[0].shots_fired = [];
+  assert.deepEqual(M.select(M.snapshot(M.prepare(data), 0, "side0"), { kind: "unit", id: big }).launches,
+    { counts: [], total: 0, lastTick: null, recent: false }, "a unit with no weapons has a recorded zero");
+});
+
+test("actor launch evidence never borrows referee or opponent counters and contacts remain redacted", () => {
+  const data = launchFixture();
+  data.frames[1].referee.units = data.frames[1].referee.units.map(value => ({ ...value, shots_fired: value.side === 0 ? [500, 500] : [99] }));
+  const p = M.prepare(data), actor = M.snapshot(p, 10, "side0");
+  assert.equal(M.select(actor, { kind: "unit", id: big }).launches.total, 2);
+  assert.equal(M.select(actor, { kind: "unit", id: "enemy" }), null);
+  assert.equal("enemy" in actor.launches, false);
+  const contact = M.select(actor, { kind: "contact", id: "enemy" });
+  assert.equal(contact.launches, null);
+  assert.equal("shots_fired" in contact.item, false);
+  assert.equal("launches" in contact.item, false);
+  assert.equal(M.select(M.snapshot(p, 10, "side1"), { kind: "unit", id: "enemy" }).launches.total, 9);
+  const referee = M.snapshot(p, 10, "referee", 0);
+  assert.equal(M.select(referee, { kind: "unit", id: big }).launches.total, 1000);
+  assert.equal(M.select(referee, { kind: "unit", id: "enemy" }).launches.total, 99);
+  assert.equal(M.select(referee, { kind: "unit", id: "enemy" }).launches.recent, true);
+});
+
+test("initial positive counters, counter resets, and changed weapon slots do not invent launch flashes", () => {
+  const data = launchFixture();
+  for (const [index, counts] of [[0, [4]], [1, [2]], [2, [3, 1]], [3, [3, 1]]]) {
+    data.frames[index].actors[0].units[0].shots_fired = counts;
+  }
+  const p = M.prepare(data);
+  for (const tick of [0, 10, 20, 30]) {
+    const selected = M.select(M.snapshot(p, tick, "side0"), { kind: "unit", id: big });
+    assert.equal(selected.launches.recent, false, `no comparable recorded increase at tick ${tick}`);
+    assert.equal(selected.launches.lastTick, null);
+  }
+});
+
 test("binary time lookup uses preceding sampled frame and exact decision tick", () => {
   const p = M.prepare(fixture());
   assert.equal(M.snapshot(p, 12, "side0", 0).frame.tick, 10);

@@ -35,17 +35,17 @@ pub(crate) fn execution_identity(config: &EpisodeConfig) -> (&'static str, &'sta
             } else {
                 "scripted-poc-v3"
             },
-            "deterministic-five-modes-synchronized-approach-v5",
+            "deterministic-five-modes-synchronized-travel-spacing-v9",
         );
     }
     match (planned, coordinated) {
         (true, true) => (
             "complete-platoon-v3",
-            "deterministic-five-modes-shared-engagement-v4",
+            "deterministic-five-modes-travel-spacing-v8",
         ),
         (false, true) => (
             "scripted-poc-v2",
-            "deterministic-five-modes-shared-engagement-v4",
+            "deterministic-five-modes-travel-spacing-v8",
         ),
         (true, false) => (
             "complete-platoon-v2",
