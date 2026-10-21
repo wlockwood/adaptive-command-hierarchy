@@ -45,6 +45,13 @@ pub fn from_observation(
                 range: def.weapons.iter().map(|w| w.range).fold(0.0, f32::max),
                 speed: def.movement.max_speed,
             });
+            s.own_kinematics.insert(
+                UnitId(entity.id.to_raw()),
+                OwnKinematics {
+                    heading: own.heading,
+                    realized_velocity: None,
+                },
+            );
         } else if entity.side < 2 && entity.side != o.side {
             if let Some(name) = &entity.definition {
                 known.insert(name.clone());
@@ -109,6 +116,11 @@ pub fn profile(d: &minibar::UnitDef) -> UnitProfile {
                 .fold(0.0, f32::max),
             turn_rate_degrees: d.movement.turn_rate,
             reverse_speed: d.movement.reverse_speed,
+            ground_movement: d.flight.is_none(),
+            acceleration: d.movement.acceleration,
+            braking: d.movement.braking,
+            turn_in_place: d.movement.turn_in_place,
+            turn_in_place_angle_limit: d.movement.turn_in_place_angle_limit,
             // Use the strongest damaging mount; a restricted auxiliary weapon
             // must not classify an otherwise freely aiming primary weapon.
             front_limited: d

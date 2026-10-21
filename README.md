@@ -6,7 +6,7 @@ From this repository in PowerShell:
 
 ```powershell
 pwsh -NoProfile -File tools/bootstrap-minibar.ps1 -CloneIfMissing -ApplyRoutingPatch -ApplySplashPatch -ApplyEvidencePatch -ApplyVelocityPatch -ApplyArrivalPatch -ApplyTurretPatch -ApplyTelemetryPatch
-cargo run --release -p ach-runner --locked -- --scenario examples/bar-formation-combat/raid-ringed-nest.json --seed 31 --platoon-policy direct --out runs/first-platoon
+cargo run --release -p ach-runner --locked -- --scenario examples/bar-formation-combat/raid-ringed-nest.json --seed 31 --platoon-model models/platoon/geometric-headroom-candidate-2026-10-20.json --out runs/first-platoon
 Start-Process .\runs\first-platoon\replay.html
 ```
 
@@ -14,7 +14,9 @@ Setup requires Git, Rust/Cargo supporting edition 2024, and MiniBAR at `../minib
 
 The qualified native revision is `12c6356013df8399c8c18c62e982b2d2e6486f43`; bootstrap also accepts pinned base `8994234ef8ec954c729a3d4fb72664337949964b` and routing revision `3d758b07029cb54fdd01a886fe3588d22291ae8a`. The portable patches cover [routing](patches/minibar-route-start.patch), [splash surfaces](patches/minibar-splash-surface.patch), [witnessed destruction](patches/minibar-witnessed-destruction.patch), [blocked-target velocity](patches/minibar-blocked-velocity.patch), [ground arrival/braking](patches/minibar-ground-arrival.patch), [physical turret limits](patches/minibar-turret-state.patch), and [read-only launch counters](patches/minibar-shot-telemetry.patch). With all layers already present, running bootstrap without flags verifies them. Cargo uses this repository's lockfile; the first dependency fetch requires network access unless crates are cached.
 
-The current demo uses BAR-backed units, separated destinations, bounded travel avoidance and legal destruction confirmation on both sides. Artillery retains useful firing positions; Shellshocker's barrel obeys the source script's +/-90-degree limit. These mechanics are approximations, and current raid casualty regressions still need work. The original radius24 withdrawal goal cannot contain a widely spaced platoon; [separate radius128 arrival probes](examples/bar-formation-arrival/README.md) preserve that distinction.
+The demo explicitly selects an unpromoted development candidate: six ordinary development cases pass, with one and two losses on its two raid seeds. The production model default is unchanged; independent assessment and transfer qualification remain open. [Current results](design-docs/ACH-Motion-Learning-Results.md).
+
+The current demo uses BAR-backed units, separated destinations, bounded travel avoidance and legal destruction confirmation on both sides. Artillery retains useful firing positions; Shellshocker's barrel obeys the source script's +/-90-degree limit. These mechanics are approximations; transient close passes and hard raid failures remain. Turn-aware travel and approach-ordered stations are [explicit experiments](examples/bar-motion-experiments/README.md), disabled by default. The original radius24 withdrawal goal cannot contain a widely spaced platoon; [separate radius128 arrival probes](examples/bar-formation-arrival/README.md) preserve that distinction.
 
 The runner prints mission outcomes and writes an evidence directory. Choose a new output path for each run; existing paths are refused. `--seed`, `--max-ticks`, and `--doctrine preserve|raid|sacrifice` override the scenario; doctrine applies to side 0. Run `cargo run -p ach-runner -- --help` for the command syntax.
 
@@ -34,6 +36,8 @@ Inspection reconstructs the logged engine actions and verifies every recorded wo
 **Side 0/Side 1** show owned units and legally disclosed contacts. Unknown radar type/health remain unknown; remembered contacts keep their last reported positions and ages. **Referee** shows the authoritative world and both mission regions, with a separate brain selector. Final referee outcomes appear only at the final tick in referee mode. The exported developer file contains both perspectives; these display filters are not access controls.
 
 The hierarchy shows Strategy, Operations, Platoon, Squads and their units, with a separate Quartermaster production branch. In reinforcement, scrub across the `handoff` event to see the new unit move from Quartermaster to its squad. White arrows show body direction; gold lines show the modeled primary weapon direction, not evidence that a shot was fired. No shots or target locks are invented.
+
+Current recordings also include native weapon-launch counters. Selecting an owned unit shows its cumulative and per-weapon launch events; a brief halo marks a recorded increase. One event can contain several projectiles. Enemy contacts do not receive hidden counters, and older recordings say when launch data was not recorded.
 
 World frames are retained every native tick for short episodes. Longer recordings sample at a disclosed stride, retaining at most 2,001 frames including start/end; every native hash is still verified. At intermediate sampled times, the map shows its displayed frame tick while decision panels use the requested tick. The map is a schematic of positions and mission regions; terrain, projectiles and full runtime checkpoint restore are not implemented.
 

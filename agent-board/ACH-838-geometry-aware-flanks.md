@@ -1,6 +1,6 @@
 # ACH-838: geometry-aware persistent flank prototype
 
-Status: prototype implemented in `crates/ach-core/src/combat_positioning.rs`, with five focused regression tests in that module. Positioner tests pass. The changed preference exposed a real Defend bounded-slot-search miss described below; the root agent repaired it separately in `formation_slots.rs`, and the unchanged coordinated-engagement integration suite now passes 7/7. Ordinary replay qualification remains pending. No ordinary replay, release build, model promotion or frozen campaign change was performed by this task.
+Status: prototype implemented in `crates/ach-core/src/combat_positioning.rs`, with five focused regression tests in that module. Positioner tests pass. The changed preference exposed a real Defend bounded-slot-search miss described below; the root agent repaired it separately in `formation_slots.rs`, and the unchanged coordinated-engagement integration suite now passes 7/7. Root subsequently completed ordinary replay qualification; see [accepted results](../design-docs/ACH-Geometric-Flanks-Results.md). The implementation helper did not perform those replay evaluations. No ordinary replay, release build, model promotion or frozen campaign change was performed by this task.
 
 ## Hypothesis and bounded behavior
 

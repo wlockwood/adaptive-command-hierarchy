@@ -1,11 +1,13 @@
 //! Stable platoon-wide firing and waiting stations from legal observations.
-use crate::formation_slots::{SlotRequest, allocate_slots};
+use crate::formation_slots::{SlotRequest, allocate_slots, allocate_slots_approach};
 use crate::*;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Default)]
 pub(crate) struct CombatPositioner {
+    physical_travel_prediction: bool,
+    approach_stations: bool,
     stations: BTreeMap<UnitId, Station>,
     mission: Option<MissionKey>,
     focus: Option<UnitId>,
@@ -30,6 +32,14 @@ pub(crate) struct PositioningReport {
     pub travel_waypoints: Vec<(UnitId, Point2)>,
 }
 impl CombatPositioner {
+    pub(crate) fn configure(&mut self, physical: bool, approach: bool) {
+        if self.physical_travel_prediction != physical || self.approach_stations != approach {
+            self.stations.clear();
+        }
+        self.physical_travel_prediction = physical;
+        self.approach_stations = approach;
+    }
+
     pub(crate) fn process(
         &mut self,
         order: &MissionOrder,
@@ -360,7 +370,12 @@ impl CombatPositioner {
                 forward_limit: None,
             });
         }
-        let allocation = allocate_slots(&requests, order.region, snapshot.map_size, spacing);
+        let allocate = if self.approach_stations {
+            allocate_slots_approach
+        } else {
+            allocate_slots
+        };
+        let allocation = allocate(&requests, order.region, snapshot.map_size, spacing);
         let travel_requests: Vec<_> = requests
             .iter()
             .filter_map(|r| {
@@ -377,6 +392,37 @@ impl CombatPositioner {
                                 .get(&r.unit)
                                 .is_none_or(|p| unit.position.distance(*p) <= 8.0),
                         exclusion_zones: &r.exclusion_zones,
+                        motion: snapshot.own_kinematics.get(&unit.id).and_then(|state| {
+                            if !self.physical_travel_prediction {
+                                return None;
+                            }
+                            let facts = &snapshot.profiles.get(&unit.definition)?.combat;
+                            if !facts.ground_movement {
+                                return None;
+                            }
+                            let motion = crate::ground_forecast::GroundMotion {
+                                heading: state.heading,
+                                velocity: state.realized_velocity?,
+                                acceleration: facts.acceleration,
+                                braking: facts.braking,
+                                turn_rate_degrees: facts.turn_rate_degrees,
+                                reverse_speed: facts.reverse_speed,
+                                turn_in_place: facts.turn_in_place,
+                                turn_in_place_angle_limit: facts.turn_in_place_angle_limit,
+                            };
+                            motion.valid(unit.speed).then_some(motion)
+                        }),
+                        // The nominal v10 search leaves these caller guards
+                        // after candidate selection. Move them into prediction
+                        // only for the explicitly selected physical experiment.
+                        movement_limit: self
+                            .physical_travel_prediction
+                            .then_some(r.movement_limit)
+                            .flatten(),
+                        forward_limit: self
+                            .physical_travel_prediction
+                            .then_some(r.forward_limit)
+                            .flatten(),
                     })
             })
             .collect();

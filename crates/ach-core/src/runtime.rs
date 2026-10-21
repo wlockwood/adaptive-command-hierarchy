@@ -99,6 +99,34 @@ impl CombatExecution {
         self != Self::Historical
     }
 }
+/// Opt-in formation travel prediction. Nominal preserves qualified execution;
+/// TurnAware uses available legal ground motion facts for bounded forecasting.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TravelPrediction {
+    #[default]
+    Nominal,
+    TurnAware,
+}
+impl TravelPrediction {
+    pub fn is_nominal(&self) -> bool {
+        *self == Self::Nominal
+    }
+}
+/// Opt-in ordering of existing station candidates. Stable preserves the
+/// qualified search order; Approach tries nearer points within each ring first.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StationOrdering {
+    #[default]
+    Stable,
+    Approach,
+}
+impl StationOrdering {
+    pub fn is_stable(&self) -> bool {
+        *self == Self::Stable
+    }
+}
 /// Observation evidence is opt-in so existing campaigns keep their original
 /// terminal behavior. Only event-time witnessed hostile destruction is supported.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -141,6 +169,10 @@ pub struct BotConfig {
     pub platoon_policy: PlatoonPolicy,
     #[serde(skip_serializing_if = "CombatExecution::is_coordinated")]
     pub combat_execution: CombatExecution,
+    #[serde(skip_serializing_if = "TravelPrediction::is_nominal")]
+    pub travel_prediction: TravelPrediction,
+    #[serde(skip_serializing_if = "StationOrdering::is_stable")]
+    pub station_ordering: StationOrdering,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub platoon_model: Option<crate::policy::DensePolicy>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -179,6 +211,8 @@ impl Default for BotConfig {
             selector: SelectorPolicy::Heuristic,
             platoon_policy: PlatoonPolicy::Legacy,
             combat_execution: CombatExecution::Coordinated,
+            travel_prediction: TravelPrediction::Nominal,
+            station_ordering: StationOrdering::Stable,
             platoon_model: None,
             policy_sampling: None,
             policy_teacher: Default::default(),
@@ -236,6 +270,11 @@ pub struct HierarchyBot {
 }
 impl HierarchyBot {
     pub fn new(config: BotConfig) -> Result<Self, CoreError> {
+        if config.combat_execution == CombatExecution::Historical
+            && (!config.travel_prediction.is_nominal() || !config.station_ordering.is_stable())
+        {
+            return Err(CoreError::InvalidInput);
+        }
         if let Some(model) = &config.platoon_model {
             crate::platoon_policy::validate_model(model)?;
         }
@@ -1060,6 +1099,10 @@ impl HierarchyBot {
                         })
                         .flat_map(|(_, members)| members.iter().copied())
                         .collect();
+                    self.combat_positioner.configure(
+                        self.config.travel_prediction == TravelPrediction::TurnAware,
+                        self.config.station_ordering == StationOrdering::Approach,
+                    );
                     let (commands, report) = self.combat_positioner.process(
                         order,
                         s,

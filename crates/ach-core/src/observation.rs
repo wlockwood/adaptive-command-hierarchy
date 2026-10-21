@@ -64,6 +64,20 @@ pub struct CombatProfile {
     pub splash_radius: f32,
     pub turn_rate_degrees: f32,
     pub reverse_speed: f32,
+    /// Explicitly known native ground/surface kinematics. False also covers
+    /// unknown legacy profiles; aircraft must not use a ground-drive forecast.
+    #[serde(skip_serializing_if = "false_fact")]
+    pub ground_movement: bool,
+    /// Nominal catalog acceleration and braking in world units/second squared.
+    #[serde(skip_serializing_if = "zero_fact")]
+    pub acceleration: f32,
+    #[serde(skip_serializing_if = "zero_fact")]
+    pub braking: f32,
+    #[serde(skip_serializing_if = "false_fact")]
+    pub turn_in_place: bool,
+    /// Native turn-in-place gate in degrees; zero means unknown for old profiles.
+    #[serde(skip_serializing_if = "zero_fact")]
+    pub turn_in_place_angle_limit: f32,
     /// Primary damaging weapon has a fixed mount, restricted firing cone or physical yaw limit.
     pub front_limited: bool,
 }
@@ -78,10 +92,30 @@ impl CombatProfile {
             self.splash_radius,
             self.turn_rate_degrees,
             self.reverse_speed,
+            self.acceleration,
+            self.braking,
+            self.turn_in_place_angle_limit,
         ]
         .into_iter()
         .all(|v| v.is_finite() && v >= 0.0)
     }
+}
+fn zero_fact(value: &f32) -> bool {
+    *value == 0.0
+}
+fn false_fact(value: &bool) -> bool {
+    !*value
+}
+
+/// Legal own-unit pose and optional realized motion over the preceding native
+/// 1/30-second observation interval. Absent velocity is unknown, not stationary.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OwnKinematics {
+    /// Hull heading in radians; forward is (cos(heading), sin(heading)).
+    pub heading: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub realized_velocity: Option<Point2>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct OwnUnit {
@@ -106,6 +140,8 @@ pub struct ActorSnapshot {
     pub units: Vec<OwnUnit>,
     pub contacts: Vec<Contact>,
     pub profiles: BTreeMap<String, UnitProfile>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub own_kinematics: BTreeMap<UnitId, OwnKinematics>,
 }
 impl ActorSnapshot {
     pub fn empty(side: u8, tick: Tick, map_size: Point2) -> Self {
@@ -118,6 +154,7 @@ impl ActorSnapshot {
             units: vec![],
             contacts: vec![],
             profiles: BTreeMap::new(),
+            own_kinematics: BTreeMap::new(),
         }
     }
     pub fn current_contacts(&self) -> impl Iterator<Item = &Contact> {
@@ -161,6 +198,16 @@ impl ActorSnapshot {
                 || u.range < 0.0
                 || !u.speed.is_finite()
                 || u.speed < 0.0
+            {
+                return Err(CoreError::InvalidInput);
+            }
+        }
+        for (id, motion) in &self.own_kinematics {
+            if !ids.contains(id)
+                || !motion.heading.is_finite()
+                || motion
+                    .realized_velocity
+                    .is_some_and(|velocity| !velocity.finite())
             {
                 return Err(CoreError::InvalidInput);
             }

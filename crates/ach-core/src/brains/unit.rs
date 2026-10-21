@@ -123,6 +123,7 @@ mod waypoint_settler_tests {
     fn snapshot(tick: u64, units: &[(u64, Point2, bool)]) -> ActorSnapshot {
         ActorSnapshot {
             schema_version: 1,
+            own_kinematics: Default::default(),
             tick: Tick(tick),
             side: 0,
             map_size: Point2::new(200.0, 200.0),

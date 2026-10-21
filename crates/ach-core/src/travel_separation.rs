@@ -1,10 +1,9 @@
 //! Bounded local travel steering. Terminal stations remain owned by the caller.
 //!
-//! Predictions use nominal maximum speed toward the supplied goal, rather than
-//! measured velocity or native acceleration/turning. This module knows no
-//! terrain and provides no global routing guarantee. Callers must retain the
-//! terminal station and revalidate any additional firing, leash or forward
-//! constraints before issuing the temporary waypoint.
+//! Complete motion facts use a bounded turn/acceleration forecast; older
+//! snapshots retain the nominal straight-line estimate. Terrain, routing and
+//! collision impulses remain unmodeled. Terminal stations stay with the caller.
+use crate::ground_forecast::{GroundMotion, HORIZON, SAMPLES, STEP, STEPS, forecast};
 use crate::{OwnUnit, Point2, Region, UnitId};
 use std::collections::BTreeMap;
 
@@ -16,6 +15,9 @@ pub(crate) struct TravelRequest<'a> {
     pub fixed: bool,
     /// Legal-observation threat circles; detours cannot cut closer through one.
     pub exclusion_zones: &'a [(Point2, f32)],
+    pub motion: Option<GroundMotion>,
+    pub movement_limit: Option<(Point2, f32)>,
+    pub forward_limit: Option<(Point2, Point2)>,
 }
 
 pub(crate) fn steer_travel(
@@ -75,7 +77,13 @@ pub(crate) fn steer_travel(
         if baseline.minimum >= 1. - 0.001 {
             continue;
         }
-        let reach = (r.unit.speed * HORIZON).min(distance);
+        // Score the actual extended waypoint when forecasting physical motion,
+        // rather than predicting braking at a short goal that is never issued.
+        let reach = if r.motion.is_some_and(|m| m.valid(r.unit.speed)) {
+            (r.unit.speed * 3.0 + minimum_separation).min(distance)
+        } else {
+            (r.unit.speed * HORIZON).min(distance)
+        };
         if !reach.is_finite() || reach < 1. {
             continue;
         }
@@ -110,16 +118,26 @@ pub(crate) fn steer_travel(
     result
 }
 
-const HORIZON: f32 = 1.25;
-
 #[derive(Clone, Copy)]
 struct Trajectory {
     start: Point2,
     end: Point2,
     arrival: f32,
+    curve: Option<[Point2; SAMPLES]>,
 }
 impl Trajectory {
-    fn at(self, t: f32) -> Point2 {
+    fn at(&self, t: f32) -> Point2 {
+        if let Some(points) = &self.curve {
+            let t = t.clamp(0.0, HORIZON);
+            let index = ((t / STEP).floor() as usize).min(STEPS - 1);
+            let begin = index as f32 * STEP;
+            let finish = ((index + 1) as f32 * STEP).min(HORIZON);
+            let f = ((t - begin) / (finish - begin)).clamp(0.0, 1.0);
+            return Point2::new(
+                points[index].x + (points[index + 1].x - points[index].x) * f,
+                points[index].z + (points[index + 1].z - points[index].z) * f,
+            );
+        }
         let f = if self.arrival > 0. {
             (t / self.arrival).clamp(0., 1.)
         } else {
@@ -133,11 +151,27 @@ impl Trajectory {
 }
 fn trajectory(r: &TravelRequest<'_>, goal: Option<Point2>) -> Trajectory {
     let start = r.unit.position;
+    if let Some(motion) = r.motion
+        && let Some(curve) = forecast(
+            start,
+            r.unit.speed,
+            if r.fixed { None } else { goal },
+            motion,
+        )
+    {
+        return Trajectory {
+            start,
+            end: curve[STEPS],
+            arrival: HORIZON,
+            curve: Some(curve),
+        };
+    }
     if r.fixed || !r.unit.speed.is_finite() || r.unit.speed <= 0. {
         return Trajectory {
             start,
             end: start,
             arrival: 0.,
+            curve: None,
         };
     }
     let end = goal.filter(|p| p.finite()).unwrap_or(start);
@@ -145,6 +179,7 @@ fn trajectory(r: &TravelRequest<'_>, goal: Option<Point2>) -> Trajectory {
         start,
         end,
         arrival: start.distance(end) / r.unit.speed,
+        curve: None,
     }
 }
 
@@ -193,13 +228,17 @@ fn score(
 }
 
 fn closest_approach(a: Trajectory, b: Trajectory) -> f32 {
-    let mut times = [
+    let mut times = vec![
         0.,
         a.arrival.clamp(0., HORIZON),
         b.arrival.clamp(0., HORIZON),
         HORIZON,
     ];
+    if a.curve.is_some() || b.curve.is_some() {
+        times.extend((1..STEPS).map(|i| i as f32 * STEP));
+    }
     times.sort_by(f32::total_cmp);
+    times.dedup();
     let relative = |t| {
         let p = a.at(t);
         let q = b.at(t);
@@ -220,11 +259,44 @@ fn legal(r: &TravelRequest<'_>, p: Point2, authority: Region, map: Point2) -> bo
         && p.z < map.z
         && p.x <= map.x - r.radius
         && p.z <= map.z - r.radius
+        && r.movement_limit.is_none_or(|(c, d)| p.distance(c) <= d)
+        && r.forward_limit
+            .is_none_or(|(a, b)| (p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z) <= 0.001)
         && r.exclusion_zones.iter().all(|(center, clearance)| {
             p.distance(*center) >= *clearance
                 && segment_distance(r.unit.position, p, *center) + 0.001
                     >= clearance.min(r.unit.position.distance(*center))
         })
+        && curve_legal(r, p, authority, map)
+}
+
+fn curve_legal(r: &TravelRequest<'_>, p: Point2, authority: Region, map: Point2) -> bool {
+    let Some(motion) = r.motion.filter(|m| m.valid(r.unit.speed)) else {
+        return true;
+    };
+    let Some(points) = forecast(r.unit.position, r.unit.speed, Some(p), motion) else {
+        return false;
+    };
+    let start = r.unit.position;
+    let region_bound = authority.radius.max(start.distance(authority.center)) + 0.001;
+    points.iter().all(|q| {
+        q.distance(authority.center) <= region_bound
+            && q.x >= r.radius.min(start.x) - 0.001
+            && q.z >= r.radius.min(start.z) - 0.001
+            && q.x <= (map.x - r.radius).max(start.x) + 0.001
+            && q.z <= (map.z - r.radius).max(start.z) + 0.001
+            && r.movement_limit
+                .is_none_or(|(c, d)| q.distance(c) <= d.max(start.distance(c)) + 0.001)
+            && r.forward_limit.is_none_or(|(a, b)| {
+                (q.x - a.x) * (b.x - a.x) + (q.z - a.z) * (b.z - a.z)
+                    <= ((start.x - a.x) * (b.x - a.x) + (start.z - a.z) * (b.z - a.z)).max(0.0)
+                        + 0.001
+            })
+    }) && points.windows(2).all(|pair| {
+        r.exclusion_zones.iter().all(|(c, d)| {
+            segment_distance(pair[0], pair[1], *c) + 0.001 >= d.min(start.distance(*c))
+        })
+    })
 }
 
 fn segment_distance(a: Point2, b: Point2, p: Point2) -> f32 {
@@ -263,6 +335,9 @@ mod tests {
             radius: 8.,
             fixed: false,
             exclusion_zones: &[],
+            motion: None,
+            movement_limit: None,
+            forward_limit: None,
         }
     }
     fn steer(requests: &[TravelRequest<'_>]) -> BTreeMap<UnitId, Point2> {
@@ -305,6 +380,71 @@ mod tests {
                 "measured approach {before} -> {after}"
             );
         }
+    }
+    #[test]
+    fn observed_northbound_motion_cannot_instantly_clear_a_parked_blocker_to_the_east() {
+        let own = unit(1, 400.0, 500.0, 54.0);
+        let parked = unit(2, 400.0, 580.0, 0.0);
+        let mut moving = request(&own, 800.0, 500.0);
+        let mut blocker = request(&parked, 400.0, 580.0);
+        blocker.fixed = true;
+        assert!(
+            steer(&[request(&own, 800.0, 500.0), blocker]).is_empty(),
+            "legacy nominal estimate incorrectly sees immediate eastward motion as safe"
+        );
+        moving.motion = Some(GroundMotion {
+            heading: std::f32::consts::FRAC_PI_2,
+            velocity: Point2::new(0.0, 54.0),
+            acceleration: 24.543,
+            braking: 90.0,
+            turn_rate_degrees: 64.9,
+            reverse_speed: 0.0,
+            turn_in_place: true,
+            turn_in_place_angle_limit: 90.0,
+        });
+        let mut blocker = request(&parked, 400.0, 580.0);
+        blocker.fixed = true;
+        let output = steer(&[moving, blocker]);
+        assert!(
+            output[&own.id].z < own.position.z,
+            "physical northward transient needs an early braking turn away from the blocker"
+        );
+    }
+    #[test]
+    fn legal_endpoint_and_straight_chord_do_not_authorize_a_curved_threat_cut() {
+        let own = unit(1, 400.0, 500.0, 54.0);
+        let zones = [(Point2::new(400.0, 540.0), 32.0)];
+        let mut moving = request(&own, 800.0, 500.0);
+        moving.exclusion_zones = &zones;
+        let authority = Region {
+            center: Point2::new(500.0, 500.0),
+            radius: 700.0,
+        };
+        assert!(legal(
+            &moving,
+            Point2::new(800.0, 500.0),
+            authority,
+            Point2::new(1000.0, 1000.0)
+        ));
+        moving.motion = Some(GroundMotion {
+            heading: std::f32::consts::FRAC_PI_2,
+            velocity: Point2::new(0.0, 54.0),
+            acceleration: 24.543,
+            braking: 90.0,
+            turn_rate_degrees: 64.9,
+            reverse_speed: 0.0,
+            turn_in_place: true,
+            turn_in_place_angle_limit: 90.0,
+        });
+        assert!(
+            !legal(
+                &moving,
+                Point2::new(800.0, 500.0),
+                authority,
+                Point2::new(1000.0, 1000.0)
+            ),
+            "the initial northward turn passes deeper through the excluded disk"
+        );
     }
     #[test]
     fn close_rear_following_spreads_but_separated_parallel_paths_are_inert() {

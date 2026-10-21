@@ -44,6 +44,7 @@ fn snapshot() -> ActorSnapshot {
     );
     ActorSnapshot {
         schema_version: 1,
+        own_kinematics: Default::default(),
         tick: Tick(8),
         side: 0,
         map_size: Point2::new(512.0, 512.0),

@@ -1,0 +1,1546 @@
+{
+  "schema_version": 1,
+  "status": "Qualified defaults preserved; experimental motion options remain opt-in; candidate unpromoted",
+  "default_executor": "deterministic-five-modes-geometric-flanks-v10",
+  "source_head_before_integration": "a3ebc15",
+  "native_base": "12c6356013df8399c8c18c62e982b2d2e6486f43",
+  "native_layers": 7,
+  "native_mechanics_unchanged_since_547_test_qualification": true,
+  "candidate": {
+    "schema_version": 1,
+    "status": "unpromoted development candidate",
+    "qualified_executor": "geometric-flanks-v10; later executor changes require fresh verification",
+    "source_selection": {
+      "run": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\geometric-flanks-headroom-ppo-2026-10-20",
+      "snapshot_iteration": 549,
+      "best_iteration": 24,
+      "best_development_score": 1019.6715238095238,
+      "checkpoint_sha256": "52e8a3d8a744cff94ab865826e52cc8f6f17e2276c5ad4ad8a4eeb7a0cc76de3",
+      "model_sha256": "fa41e63c6059ce75f621e6804f4e63afd346c91d0b61d7933babe0d005259b2a",
+      "note": "Ordinary development replay qualification of development-selected model; no promotion"
+    },
+    "ordinary_development_results": [
+      {
+        "name": "defend-eastern-factory",
+        "seed": 31,
+        "success": true,
+        "losses": 0,
+        "rejected": 0,
+        "ticks": 1800
+      },
+      {
+        "name": "defend-eastern-factory",
+        "seed": 43,
+        "success": true,
+        "losses": 0,
+        "rejected": 0,
+        "ticks": 1800
+      },
+      {
+        "name": "raid-ringed-nest",
+        "seed": 31,
+        "success": true,
+        "losses": 1,
+        "rejected": 0,
+        "ticks": 1327
+      },
+      {
+        "name": "raid-ringed-nest",
+        "seed": 43,
+        "success": true,
+        "losses": 2,
+        "rejected": 0,
+        "ticks": 1435
+      },
+      {
+        "name": "withdraw-southwest-column",
+        "seed": 31,
+        "success": true,
+        "losses": 0,
+        "rejected": 0,
+        "ticks": 1350
+      },
+      {
+        "name": "withdraw-southwest-column",
+        "seed": 43,
+        "success": true,
+        "losses": 0,
+        "rejected": 0,
+        "ticks": 1350
+      }
+    ],
+    "initial_policy_raid_development_losses": 6,
+    "candidate_raid_development_losses": 3,
+    "assessment_or_transfer_gate_passed": false,
+    "qualification_note": "Development-selected model with six ordinary development replays; not an independent held-out improvement or BAR-strength claim. No production default change."
+  },
+  "default_parity": {
+    "executable_sha256": "af07c9d10daa1f0efa2af2037cecd84ba3c31023675cd5cee7d1be6a0e0baebc",
+    "purpose": "Default runtime exact v10 replay compatibility, eight ordinary development/control cases",
+    "rows": [
+      {
+        "name": "defend-eastern-factory",
+        "seed": 31,
+        "policy": "candidate",
+        "run": "runs\\ach-845\\default\\defend-eastern-factory-31",
+        "previous": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\selected-learning-snapshot\\defend-eastern-factory-31",
+        "parity": {
+          "summary": true,
+          "actions": true,
+          "all_referee_frames": true
+        },
+        "summary": {
+          "schema_version": 1,
+          "name": "defend-eastern-factory",
+          "seed": 31,
+          "ticks": 1800,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "defend",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 1.0,
+              "protected_target_health_deficit": 0.0
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 4,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 0.0
+            }
+          ],
+          "issued_actions": 145,
+          "proposed": 1205,
+          "suppressed": 1060,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 24,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2406,
+            "squad": 240,
+            "unit": 480
+          }
+        }
+      },
+      {
+        "name": "defend-eastern-factory",
+        "seed": 43,
+        "policy": "candidate",
+        "run": "runs\\ach-845\\default\\defend-eastern-factory-43",
+        "previous": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\selected-learning-snapshot\\defend-eastern-factory-43",
+        "parity": {
+          "summary": true,
+          "actions": true,
+          "all_referee_frames": true
+        },
+        "summary": {
+          "schema_version": 1,
+          "name": "defend-eastern-factory",
+          "seed": 43,
+          "ticks": 1800,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "defend",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 1.0,
+              "protected_target_health_deficit": 0.0
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 4,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 0.0
+            }
+          ],
+          "issued_actions": 145,
+          "proposed": 1205,
+          "suppressed": 1060,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 24,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2406,
+            "squad": 240,
+            "unit": 480
+          }
+        }
+      },
+      {
+        "name": "raid-ringed-nest",
+        "seed": 31,
+        "policy": "candidate",
+        "run": "runs\\ach-845\\default\\raid-ringed-nest-31",
+        "previous": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\selected-learning-snapshot\\raid-ringed-nest-31",
+        "parity": {
+          "summary": true,
+          "actions": true,
+          "all_referee_frames": true
+        },
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 31,
+          "ticks": 1327,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 2,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 268,
+          "proposed": 884,
+          "suppressed": 616,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 18,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 1775,
+            "squad": 178,
+            "unit": 360
+          }
+        }
+      },
+      {
+        "name": "raid-ringed-nest",
+        "seed": 43,
+        "policy": "candidate",
+        "run": "runs\\ach-845\\default\\raid-ringed-nest-43",
+        "previous": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\selected-learning-snapshot\\raid-ringed-nest-43",
+        "parity": {
+          "summary": true,
+          "actions": true,
+          "all_referee_frames": true
+        },
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 43,
+          "ticks": 1435,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 5,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 3,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 293,
+          "proposed": 957,
+          "suppressed": 664,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 20,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 1923,
+            "squad": 192,
+            "unit": 386
+          }
+        }
+      },
+      {
+        "name": "withdraw-southwest-column",
+        "seed": 31,
+        "policy": "candidate",
+        "run": "runs\\ach-845\\default\\withdraw-southwest-column-31",
+        "previous": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\selected-learning-snapshot\\withdraw-southwest-column-31",
+        "parity": {
+          "summary": true,
+          "actions": true,
+          "all_referee_frames": true
+        },
+        "summary": {
+          "schema_version": 1,
+          "name": "withdraw-southwest-column-formation128",
+          "seed": 31,
+          "ticks": 1350,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "withdraw",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 3,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false
+            }
+          ],
+          "issued_actions": 180,
+          "proposed": 867,
+          "suppressed": 687,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 18,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 369,
+            "squad": 180,
+            "unit": 360
+          }
+        }
+      },
+      {
+        "name": "withdraw-southwest-column",
+        "seed": 43,
+        "policy": "candidate",
+        "run": "runs\\ach-845\\default\\withdraw-southwest-column-43",
+        "previous": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\selected-learning-snapshot\\withdraw-southwest-column-43",
+        "parity": {
+          "summary": true,
+          "actions": true,
+          "all_referee_frames": true
+        },
+        "summary": {
+          "schema_version": 1,
+          "name": "withdraw-southwest-column-formation128",
+          "seed": 43,
+          "ticks": 1350,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "withdraw",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 3,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false
+            }
+          ],
+          "issued_actions": 176,
+          "proposed": 866,
+          "suppressed": 690,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 18,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 369,
+            "squad": 180,
+            "unit": 360
+          }
+        }
+      },
+      {
+        "name": "raid-ringed-nest",
+        "seed": 31,
+        "policy": "initial",
+        "run": "runs\\ach-845\\default\\raid-ringed-nest-31-initial",
+        "previous": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\raid-ringed-nest-31-learned-coordinated",
+        "parity": {
+          "summary": true,
+          "actions": true,
+          "all_referee_frames": true
+        },
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 31,
+          "ticks": 1501,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 4,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 2,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 314,
+          "proposed": 954,
+          "suppressed": 640,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 22,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2018,
+            "squad": 202,
+            "unit": 406
+          }
+        }
+      },
+      {
+        "name": "raid-ringed-nest",
+        "seed": 43,
+        "policy": "initial",
+        "run": "runs\\ach-845\\default\\raid-ringed-nest-43-initial",
+        "previous": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-838\\raid-ringed-nest-43-learned-coordinated",
+        "parity": {
+          "summary": true,
+          "actions": true,
+          "all_referee_frames": true
+        },
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 43,
+          "ticks": 1513,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 4,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 2,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 320,
+          "proposed": 960,
+          "suppressed": 640,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 22,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2030,
+            "squad": 202,
+            "unit": 406
+          }
+        }
+      }
+    ]
+  },
+  "side0_only_experiments": {
+    "purpose": "Explicit side0-only movement experiments; side1 stable nominal; unchanged objectives/model/stats; bounded development evidence",
+    "executable_sha256": "af07c9d10daa1f0efa2af2037cecd84ba3c31023675cd5cee7d1be6a0e0baebc",
+    "rows": [
+      {
+        "mode": "turn-aware",
+        "name": "raid-ringed-nest",
+        "seed": 31,
+        "policy": "candidate",
+        "run": "runs\\ach-845\\experiments\\turn-aware-raid-ringed-nest-31-candidate",
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 31,
+          "ticks": 1315,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 2,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 262,
+          "proposed": 877,
+          "suppressed": 615,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 18,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 1760,
+            "squad": 176,
+            "unit": 356
+          }
+        },
+        "executor": null
+      },
+      {
+        "mode": "turn-aware",
+        "name": "raid-ringed-nest",
+        "seed": 31,
+        "policy": "direct",
+        "run": "runs\\ach-845\\experiments\\turn-aware-raid-ringed-nest-31-direct",
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 31,
+          "ticks": 1980,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 1,
+              "losses": 6,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 0.21962655
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 1,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.78037345,
+              "protected_target_health_deficit": 0.21962655
+            }
+          ],
+          "issued_actions": 388,
+          "proposed": 841,
+          "suppressed": 453,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 28,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2679,
+            "squad": 264,
+            "unit": 542
+          }
+        },
+        "executor": null
+      },
+      {
+        "mode": "turn-aware",
+        "name": "raid-ringed-nest",
+        "seed": 43,
+        "policy": "candidate",
+        "run": "runs\\ach-845\\experiments\\turn-aware-raid-ringed-nest-43-candidate",
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 43,
+          "ticks": 1279,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 5,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 3,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 277,
+          "proposed": 857,
+          "suppressed": 580,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 18,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 1715,
+            "squad": 172,
+            "unit": 346
+          }
+        },
+        "executor": null
+      },
+      {
+        "mode": "turn-aware",
+        "name": "raid-ringed-nest",
+        "seed": 43,
+        "policy": "direct",
+        "run": "runs\\ach-845\\experiments\\turn-aware-raid-ringed-nest-43-direct",
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 43,
+          "ticks": 1980,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 2,
+              "losses": 5,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 0.65433633
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 1,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.34566367,
+              "protected_target_health_deficit": 0.65433633
+            }
+          ],
+          "issued_actions": 367,
+          "proposed": 820,
+          "suppressed": 453,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 28,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2683,
+            "squad": 264,
+            "unit": 542
+          }
+        },
+        "executor": null
+      },
+      {
+        "mode": "approach",
+        "name": "raid-ringed-nest",
+        "seed": 31,
+        "policy": "candidate",
+        "run": "runs\\ach-845\\experiments\\approach-raid-ringed-nest-31-candidate",
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 31,
+          "ticks": 1267,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 5,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 4,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 261,
+          "proposed": 858,
+          "suppressed": 597,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 18,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 1695,
+            "squad": 170,
+            "unit": 342
+          }
+        },
+        "executor": null
+      },
+      {
+        "mode": "approach",
+        "name": "raid-ringed-nest",
+        "seed": 31,
+        "policy": "direct",
+        "run": "runs\\ach-845\\experiments\\approach-raid-ringed-nest-31-direct",
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 31,
+          "ticks": 1537,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 3,
+              "losses": 4,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 1,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 324,
+          "proposed": 792,
+          "suppressed": 468,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 22,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2080,
+            "squad": 206,
+            "unit": 424
+          }
+        },
+        "executor": null
+      },
+      {
+        "mode": "approach",
+        "name": "raid-ringed-nest",
+        "seed": 43,
+        "policy": "candidate",
+        "run": "runs\\ach-845\\experiments\\approach-raid-ringed-nest-43-candidate",
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 43,
+          "ticks": 1273,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 5,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 4,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 261,
+          "proposed": 857,
+          "suppressed": 596,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 18,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 1702,
+            "squad": 170,
+            "unit": 342
+          }
+        },
+        "executor": null
+      },
+      {
+        "mode": "approach",
+        "name": "raid-ringed-nest",
+        "seed": 43,
+        "policy": "direct",
+        "run": "runs\\ach-845\\experiments\\approach-raid-ringed-nest-43-direct",
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 43,
+          "ticks": 1207,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 3,
+              "losses": 4,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 2,
+              "losses": 2,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 274,
+          "proposed": 689,
+          "suppressed": 415,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 18,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 1633,
+            "squad": 162,
+            "unit": 336
+          }
+        },
+        "executor": null
+      },
+      {
+        "mode": "combined",
+        "name": "raid-ringed-nest",
+        "seed": 31,
+        "policy": "candidate",
+        "run": "runs\\ach-845\\experiments\\combined-raid-ringed-nest-31-candidate",
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 31,
+          "ticks": 1291,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 3,
+              "losses": 4,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 3,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 309,
+          "proposed": 849,
+          "suppressed": 540,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 18,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 1735,
+            "squad": 174,
+            "unit": 350
+          }
+        },
+        "executor": null
+      },
+      {
+        "mode": "combined",
+        "name": "raid-ringed-nest",
+        "seed": 31,
+        "policy": "direct",
+        "run": "runs\\ach-845\\experiments\\combined-raid-ringed-nest-31-direct",
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 31,
+          "ticks": 1693,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 3,
+              "losses": 4,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 1,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 401,
+          "proposed": 826,
+          "suppressed": 425,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 24,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2288,
+            "squad": 226,
+            "unit": 470
+          }
+        },
+        "executor": null
+      },
+      {
+        "mode": "combined",
+        "name": "raid-ringed-nest",
+        "seed": 43,
+        "policy": "candidate",
+        "run": "runs\\ach-845\\experiments\\combined-raid-ringed-nest-43-candidate",
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 43,
+          "ticks": 1279,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 4,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 3,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 292,
+          "proposed": 844,
+          "suppressed": 552,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 18,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 1716,
+            "squad": 172,
+            "unit": 346
+          }
+        },
+        "executor": null
+      },
+      {
+        "mode": "combined",
+        "name": "raid-ringed-nest",
+        "seed": 43,
+        "policy": "direct",
+        "run": "runs\\ach-845\\experiments\\combined-raid-ringed-nest-43-direct",
+        "summary": {
+          "schema_version": 1,
+          "name": "raid-ringed-nest",
+          "seed": 43,
+          "ticks": 1705,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "raid",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 3,
+              "losses": 4,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 1.0
+            },
+            {
+              "side": 1,
+              "mission": "defend",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "target_lost",
+              "surviving_units": 1,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 0.0,
+              "protected_target_health_deficit": 1.0
+            }
+          ],
+          "issued_actions": 410,
+          "proposed": 830,
+          "suppressed": 420,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 24,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2308,
+            "squad": 228,
+            "unit": 474
+          }
+        },
+        "executor": null
+      },
+      {
+        "mode": "combined",
+        "name": "defend-eastern-factory",
+        "seed": 31,
+        "policy": "candidate",
+        "run": "runs\\ach-845\\experiments\\combined-defend-eastern-factory-31-candidate",
+        "summary": {
+          "schema_version": 1,
+          "name": "defend-eastern-factory",
+          "seed": 31,
+          "ticks": 1800,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "defend",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 1.0,
+              "protected_target_health_deficit": 0.0
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 4,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 0.0
+            }
+          ],
+          "issued_actions": 121,
+          "proposed": 1205,
+          "suppressed": 1084,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 24,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2406,
+            "squad": 240,
+            "unit": 480
+          }
+        },
+        "executor": null
+      },
+      {
+        "mode": "combined",
+        "name": "defend-eastern-factory",
+        "seed": 43,
+        "policy": "candidate",
+        "run": "runs\\ach-845\\experiments\\combined-defend-eastern-factory-43-candidate",
+        "summary": {
+          "schema_version": 1,
+          "name": "defend-eastern-factory",
+          "seed": 43,
+          "ticks": 1800,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "defend",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false,
+              "protected_target": 4294967306,
+              "protected_target_health_fraction": 1.0,
+              "protected_target_health_deficit": 0.0
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 4,
+              "losses": 1,
+              "delivered": false,
+              "delivered_on_time": false,
+              "raid_target_damage_fraction": 0.0
+            }
+          ],
+          "issued_actions": 121,
+          "proposed": 1205,
+          "suppressed": 1084,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 24,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 2406,
+            "squad": 240,
+            "unit": 480
+          }
+        },
+        "executor": null
+      },
+      {
+        "mode": "combined",
+        "name": "withdraw-southwest-column",
+        "seed": 31,
+        "policy": "candidate",
+        "run": "runs\\ach-845\\experiments\\combined-withdraw-southwest-column-31-candidate",
+        "summary": {
+          "schema_version": 1,
+          "name": "withdraw-southwest-column-formation128",
+          "seed": 31,
+          "ticks": 1350,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "withdraw",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 3,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false
+            }
+          ],
+          "issued_actions": 183,
+          "proposed": 867,
+          "suppressed": 684,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 18,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 368,
+            "squad": 180,
+            "unit": 360
+          }
+        },
+        "executor": null
+      },
+      {
+        "mode": "combined",
+        "name": "withdraw-southwest-column",
+        "seed": 43,
+        "policy": "candidate",
+        "run": "runs\\ach-845\\experiments\\combined-withdraw-southwest-column-43-candidate",
+        "summary": {
+          "schema_version": 1,
+          "name": "withdraw-southwest-column-formation128",
+          "seed": 43,
+          "ticks": 1350,
+          "terminated": true,
+          "truncated": false,
+          "outcomes": [
+            {
+              "side": 0,
+              "mission": "withdraw",
+              "success": true,
+              "actor_completed": true,
+              "actor_status": "completed",
+              "actor_reason": "objective_met",
+              "surviving_units": 6,
+              "losses": 0,
+              "delivered": false,
+              "delivered_on_time": false
+            },
+            {
+              "side": 1,
+              "mission": "raid",
+              "success": false,
+              "actor_completed": false,
+              "actor_status": "failed",
+              "actor_reason": "evidence_unavailable",
+              "surviving_units": 3,
+              "losses": 3,
+              "delivered": false,
+              "delivered_on_time": false
+            }
+          ],
+          "issued_actions": 187,
+          "proposed": 868,
+          "suppressed": 681,
+          "rejected": 0,
+          "completion_disagreements": 0,
+          "tiers": {
+            "strategy": 18,
+            "operations": 2,
+            "quartermaster": 2,
+            "platoon": 368,
+            "squad": 180,
+            "unit": 360
+          }
+        },
+        "executor": null
+      }
+    ]
+  },
+  "validation": {
+    "workspace_tests_passed": 469,
+    "workspace_tests_ignored": 1,
+    "viewer_tests_passed": 23,
+    "strict_workspace_clippy": true,
+    "release_build": true,
+    "fresh_review": "agent-board/ACH-845-review.md",
+    "playback_review": "agent-board/ACH-845-playback-review.md"
+  },
+  "evidence_sha256": {
+    "runs/ach-845/workspace-tests.log": "316791d26a5a863e3e88e819d19f309458f334ee3645b1014dd8ff5a8a8191a8",
+    "runs/ach-845/clippy.log": "12283ae8b2b69f349ea155932e2517f19366fc01ea870d44e859e965405b6dee",
+    "runs/ach-845/release.log": "40894de53cbffa247e9d6b60e6527556749dd45505b310556a6c216a0b114200",
+    "runs/ach-845/viewer-tests.log": "cebaf1642e1b791f9216ab87e73bf74b90c13581c7eb66a3a1316a53de12199f",
+    "runs/ach-845/default/ach-runner.exe": "af07c9d10daa1f0efa2af2037cecd84ba3c31023675cd5cee7d1be6a0e0baebc",
+    "runs/ach-845/default/raid-ringed-nest-31/ach845-playback-audit.json": "fdd1883db9548e418df3fe8a963d1b795ef91b5aee4de5db4b88d0178bb82ac5",
+    "runs/ach-845/experiments/turn-aware31-audit.json": "c0ae52806c4e3cdecb5087f8892cf655e5d265c447afced943d30fbde264eb70"
+  },
+  "limitations": [
+    "All model comparisons use exposed development cases, not independent assessment or transfer.",
+    "Transient close passes, long Screen staging and original hard raid failures remain.",
+    "Frozen both-side pilots are confounded by simultaneous opposition changes; final matrix changes only side0.",
+    "Ground forecasts estimate own drive state from legal realized displacement; terrain, routing and collision impulses are unmodeled.",
+    "No production default model or movement option promoted."
+  ]
+}

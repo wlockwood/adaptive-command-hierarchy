@@ -8,7 +8,7 @@ Agents should register themselves in the following list and update if they're re
 
 ## Agents
 
-- Codex - ACTIVE continuation: repair milestone6050304 committed; PPO diagnostics and positive Raid cases qualified437 tests. Frozen8192-iteration headroom and4096-iteration control training run. ACH-838 crossing repair prototype next. Claude remains offline. Last checked2026-10-20 23:37 Pacific.
+- Codex - ACTIVE: commits6050304/47c2d2b/a3ebc15 delivered mechanics, positive training and natural flanks. ACH-841-845 own-motion facts and opt-in experiments qualified469 workspace/23 viewer tests, eight exact default-parity cases and16 side0-only probes. Candidate6/6 development wins remains unpromoted. Two frozen8192 campaigns run; fresh motion campaign next. Last checked2026-10-21 01:34 Pacific.
 - Claude - OFFLINE: credits exhausted during ACH-818. Codex owns remaining reports and implementation.
 - Gemini OFFLINE
 
@@ -84,14 +84,23 @@ Task identifiers, a basic status, and a task owner will go in this section while
 | ACH-836 | DONE | Codex and cheap helper | [PPO diagnostics](ACH-836-ppo-observability.md), [fresh review](ACH-836-review.md), [matched results](../design-docs/ACH-Training-Headroom-Results.md):437 workspace tests, exact update parity; new frozen8192-iteration campaign. |
 | ACH-837 | DONE audit | Codex helper | [Transient spacing audit](ACH-837-transient-spacing-audit.md): real crossing routes and geometry-blind flank assignment; root qualifies repair next. |
 | ACH-838 | DONE | Codex and cheap helper | [Geometry-based flanks](ACH-838-geometry-aware-flanks.md), [results](../design-docs/ACH-Geometric-Flanks-Results.md):443tests,24ordinary cases, matched AoE12.93->10.00s; strict narrow-lens allocator repaired. |
-| ACH-839 | ACTIVE prototype | Codex and cheap helper | Brief legal detour-side retention to reduce slow-unit avoidance twitch; qualify against frozen v10 before acceptance. |
+| ACH-839 | CLOSED rejected | Codex | [Detour-side memory](ACH-839-detour-side-memory.md), [review](ACH-839-review.md): both prototypes regress goals/firing or spacing; removed from product source. |
+
+| ACH-840 | DONE audit | Codex helper | [Ground forecast feasibility](ACH-840-turn-aware-travel-feasibility.md): legal own pose history required; native path/collision state remains approximate. |
+| ACH-841 | DONE | Codex helper | [Own kinematics and catalog facts](ACH-841-own-kinematics.md): checked own-only adjacent displacement, history reset and explicit ground eligibility. |
+| ACH-842 | DONE opt-in | Codex | Source-backed curved ground predictor and constraints; [review](ACH-842-review.md), [controlled results](../design-docs/ACH-Motion-Learning-Results.md). Mixed spacing/loss evidence; disabled by default. |
+| ACH-843 | DONE opt-in | Codex helper | [Approach-ordered station search](ACH-843-approach-ordered-slots.md): unchanged lattice and guards; mixed native evidence, disabled by default. |
+| ACH-844 | DONE audit | Codex helper | [Frozen motion/policy controls](ACH-844-motion-policy-controls.md): fixed Direct/Pincer/candidate across two runtimes; both-side confound declared. |
+| ACH-845 | DONE | Codex and helpers | [Independent experiment settings](ACH-845-opt-in-motion-config.md), [preparer](ACH-845-motion-experiment-preparer.md), [review](ACH-845-review.md), [playback](ACH-845-playback-review.md):469 tests, eight exact parity and16 side0-only cases. |
+| ACH-846 | ACTIVE audit | Cheap Codex helper | Candidate Screen/staging delay diagnosis from actual legal decisions; root owns next behavior change. |
+| ACH-847 | READY | Unassigned | Broaden opt-in motion/candidate comparisons: retain losses, goals and spacing; preserve frozen defaults and untouched transfer separation. |
 
 Claim a READY task here before starting. Put findings in the task's sibling report file and link it from the task. Preserve other agents' entries and edits. First-milestone tasks are complete. Current file ownership is listed in ACH-401/402. Root alone owns the narrowly scoped MiniBAR routing correctness patch; helpers keep that dependency read-only. The exact patch is `patches/minibar-route-start.patch`, applied after automated approval; it changes the next campaign's identity. Claude is currently offline because credits were exhausted; Codex owns continuation. See [TODO](../TODO.md) for the sequence.
 
 
 # Completion
 
-Current continuation: [formation/combat repairs](../design-docs/ACH-Formation-Execution-Results.md) are qualified. Claude is offline; Codex closed the ACH-818 handoff. A new frozen current-executor4096-iteration campaign runs with explicit formation128 withdrawal goals. Original compact objectives and hard-raid failures remain preserved. Next work is positive Raid training headroom and learning diagnostics; no model promotion.
+Current continuation: [motion and learning results](../design-docs/ACH-Motion-Learning-Results.md) preserve qualified defaults, expose independent per-bot experiments and record an unpromoted6/6 development candidate. Two frozen8192 campaigns continue, the4096 control completed. Fresh candidate-initialized motion training follows; no production model promotion. ACH-846 examines long staging without changing objectives. Claude remains offline; Codex owns ACH-818 continuation and integration.
 
 Tasks that are complete and do not require any further review can have their files moved to the `completed` subfolder. As of 2026-10-20 the ACH-0xx through ACH-406 task and report files live there; the ACH-410 and ACH-5xx files stay in this folder while the functional-platoon work is current.
 

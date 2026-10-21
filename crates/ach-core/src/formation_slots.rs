@@ -29,6 +29,25 @@ pub(crate) fn allocate_slots(
     map_size: Point2,
     minimum_separation: f32,
 ) -> SlotAllocation {
+    allocate_slots_ordered(requests, region, map_size, minimum_separation, false)
+}
+
+pub(crate) fn allocate_slots_approach(
+    requests: &[SlotRequest],
+    region: Region,
+    map_size: Point2,
+    minimum_separation: f32,
+) -> SlotAllocation {
+    allocate_slots_ordered(requests, region, map_size, minimum_separation, true)
+}
+
+fn allocate_slots_ordered(
+    requests: &[SlotRequest],
+    region: Region,
+    map_size: Point2,
+    minimum_separation: f32,
+    approach: bool,
+) -> SlotAllocation {
     let mut ordered = BTreeMap::new();
     let mut counts = BTreeMap::<UnitId, usize>::new();
     for r in requests {
@@ -175,12 +194,29 @@ pub(crate) fn allocate_slots(
             if selected.is_some() {
                 break;
             }
-            for spoke in 0..6 * ring {
-                let angle = std::f64::consts::TAU * f64::from(spoke) / f64::from(6 * ring);
-                let p = Point2::new(
-                    (f64::from(anchor.x) + angle.cos() * f64::from(ring) * step) as f32,
-                    (f64::from(anchor.z) + angle.sin() * f64::from(ring) * step) as f32,
-                );
+            let mut candidates: Vec<_> = (0..6 * ring)
+                .map(|spoke| {
+                    let angle = std::f64::consts::TAU * f64::from(spoke) / f64::from(6 * ring);
+                    (
+                        spoke,
+                        Point2::new(
+                            (f64::from(anchor.x) + angle.cos() * f64::from(ring) * step) as f32,
+                            (f64::from(anchor.z) + angle.sin() * f64::from(ring) * step) as f32,
+                        ),
+                    )
+                })
+                .collect();
+            // Reorder the same lattice points, never rotate the lattice or
+            // add capacity. A displaced mover prefers its approach side over
+            // a globally east-first endpoint across an occupied station.
+            if let Some(start) = r.path_start.filter(|_| approach) {
+                candidates.sort_by(|(a_index, a), (b_index, b)| {
+                    distance(start, *a)
+                        .total_cmp(&distance(start, *b))
+                        .then_with(|| a_index.cmp(b_index))
+                });
+            }
+            for (_, p) in candidates {
                 if legal(r, p)
                     && separated(r, p, &result.positions, &placed_radii, minimum_separation)
                 {
@@ -343,6 +379,73 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn displaced_station_uses_approach_side_without_crossing_a_fixed_anchor() {
+        let start = Point2::new(300.0, 620.0);
+        let center = Point2::new(500.0, 500.0);
+        let mut mover = request(1, center.x, center.z, 16.0);
+        mover.path_start = Some(start);
+        let mut fixed = request(90, center.x, center.z, 16.0);
+        fixed.fixed = true;
+        let requests = [mover, fixed];
+        let authority = Region {
+            center,
+            radius: 450.0,
+        };
+        let size = Point2::new(1000.0, 1000.0);
+        let stable = allocate_slots(&requests, authority, size, 96.0);
+        assert!(stable.positions[&UnitId(1)].x > 590.0);
+        let allocation = allocate_slots_approach(&requests, authority, size, 96.0);
+        assert!(allocation.unplaced.is_empty());
+        let at = allocation.positions[&UnitId(1)];
+        assert!(
+            at.x < center.x,
+            "rear approach must not select east-first station {at:?}"
+        );
+        assert!(
+            segment_distance(start, at, center) >= 96.0,
+            "station approach must clear the fixed anchor: {at:?}"
+        );
+        check_slots(&requests, &allocation, authority, size, 96.0);
+    }
+
+    #[test]
+    fn missing_approach_pose_retains_east_first_order_and_legal_preference_priority() {
+        let center = Point2::new(500.0, 500.0);
+        let mover = request(1, center.x, center.z, 16.0);
+        let mut fixed = request(90, center.x, center.z, 16.0);
+        fixed.fixed = true;
+        let authority = Region {
+            center,
+            radius: 450.0,
+        };
+        let size = Point2::new(1000.0, 1000.0);
+        let allocation =
+            allocate_slots_approach(&[mover.clone(), fixed.clone()], authority, size, 96.0);
+        let at = allocation.positions[&UnitId(1)];
+        assert!(at.x > center.x);
+        assert_eq!(
+            at.z, center.z,
+            "no approach pose must retain the old east-first spoke"
+        );
+        let mut displaced = mover;
+        displaced.path_start = Some(Point2::new(300.0, 620.0));
+        let allocation =
+            allocate_slots_approach(&[displaced.clone(), fixed.clone()], authority, size, 96.0);
+        let near = allocation.positions[&UnitId(1)];
+        assert!(
+            (distance(near, center) - distance(at, center)).abs() < 0.0001,
+            "sorting must preserve ring radius rather than adding capacity"
+        );
+        displaced.preferred = at;
+        let unchanged = allocate_slots_approach(&[displaced, fixed], authority, size, 96.0);
+        assert_eq!(
+            unchanged.positions[&UnitId(1)],
+            at,
+            "a legal preferred station keeps priority over approach-side search"
+        );
+    }
+
     #[test]
     fn narrow_firing_and_asset_leash_overlap_has_a_legal_station() {
         let mut support = request(3, -376.91034, 733.9362, 16.0);

@@ -24,34 +24,46 @@ pub(crate) fn execution_identity(config: &EpisodeConfig) -> (&'static str, &'sta
         .bots
         .iter()
         .any(|bot| bot.combat_execution.coordinates_engagement());
-    if config
+    let synchronized = config
         .bots
         .iter()
-        .any(|bot| bot.combat_execution == ach_core::CombatExecution::Synchronized)
-    {
-        return (
+        .any(|bot| bot.combat_execution == ach_core::CombatExecution::Synchronized);
+    let turn_aware = config.bots.iter().any(|bot| {
+        bot.combat_execution.coordinates_engagement()
+            && bot.travel_prediction == ach_core::TravelPrediction::TurnAware
+    });
+    let approach = config.bots.iter().any(|bot| {
+        bot.combat_execution.coordinates_engagement()
+            && bot.station_ordering == ach_core::StationOrdering::Approach
+    });
+    let executor = match (synchronized, turn_aware, approach) {
+        (false, false, false) => "deterministic-five-modes-geometric-flanks-v10",
+        (true, false, false) => "deterministic-five-modes-synchronized-geometric-flanks-v11",
+        (false, true, false) => "deterministic-five-modes-turn-aware-ground-v14",
+        (true, true, false) => "deterministic-five-modes-synchronized-turn-aware-ground-v15",
+        (false, false, true) => "deterministic-five-modes-approach-slots-v16",
+        (true, false, true) => "deterministic-five-modes-synchronized-approach-slots-v17",
+        (false, true, true) => "deterministic-five-modes-turn-aware-ground-approach-slots-v18",
+        (true, true, true) => {
+            "deterministic-five-modes-synchronized-turn-aware-ground-approach-slots-v19"
+        }
+    };
+    match (planned, coordinated, synchronized) {
+        (_, _, true) => (
             if planned {
                 "complete-platoon-v4"
             } else {
                 "scripted-poc-v3"
             },
-            "deterministic-five-modes-synchronized-geometric-flanks-v11",
-        );
-    }
-    match (planned, coordinated) {
-        (true, true) => (
-            "complete-platoon-v3",
-            "deterministic-five-modes-geometric-flanks-v10",
+            executor,
         ),
-        (false, true) => (
-            "scripted-poc-v2",
-            "deterministic-five-modes-geometric-flanks-v10",
-        ),
-        (true, false) => (
+        (true, true, false) => ("complete-platoon-v3", executor),
+        (false, true, false) => ("scripted-poc-v2", executor),
+        (true, false, false) => (
             "complete-platoon-v2",
             "deterministic-five-modes-coordinated-execution-v3",
         ),
-        (false, false) => ("scripted-poc-v1", "deterministic-five-modes-v2"),
+        (false, false, false) => ("scripted-poc-v1", "deterministic-five-modes-v2"),
     }
 }
 
@@ -64,6 +76,77 @@ pub(crate) fn configuration_identity_bytes(
         1 => Ok(serde_json::to_vec(config)?),
         2 => Ok(serde_json::to_vec(&(executor, config))?),
         _ => Err("unsupported configuration identity version".into()),
+    }
+}
+
+#[cfg(test)]
+mod motion_identity_tests {
+    use super::*;
+    use ach_core::{CombatExecution, PlatoonPolicy, StationOrdering, TravelPrediction};
+
+    #[test]
+    fn independent_motion_flags_select_all_eight_execution_versions() {
+        for planned in [false, true] {
+            for (travel, ordering, version, synchronized_version) in [
+                (
+                    TravelPrediction::Nominal,
+                    StationOrdering::Stable,
+                    "geometric-flanks-v10",
+                    "geometric-flanks-v11",
+                ),
+                (
+                    TravelPrediction::TurnAware,
+                    StationOrdering::Stable,
+                    "turn-aware-ground-v14",
+                    "turn-aware-ground-v15",
+                ),
+                (
+                    TravelPrediction::Nominal,
+                    StationOrdering::Approach,
+                    "approach-slots-v16",
+                    "approach-slots-v17",
+                ),
+                (
+                    TravelPrediction::TurnAware,
+                    StationOrdering::Approach,
+                    "turn-aware-ground-approach-slots-v18",
+                    "turn-aware-ground-approach-slots-v19",
+                ),
+            ] {
+                for synchronized in [false, true] {
+                    let mut config = EpisodeConfig::default();
+                    if planned {
+                        config.bots[0].platoon_policy = PlatoonPolicy::Direct;
+                    }
+                    config.bots[0].travel_prediction = travel;
+                    config.bots[0].station_ordering = ordering;
+                    if synchronized {
+                        config.bots[0].combat_execution = CombatExecution::Synchronized;
+                    }
+                    let (bundle, executor) = execution_identity(&config);
+                    let suffix = if synchronized {
+                        synchronized_version
+                    } else {
+                        version
+                    };
+                    let prefix = if synchronized {
+                        "deterministic-five-modes-synchronized-"
+                    } else {
+                        "deterministic-five-modes-"
+                    };
+                    assert_eq!(executor, format!("{prefix}{suffix}"));
+                    assert_eq!(
+                        bundle,
+                        match (planned, synchronized) {
+                            (false, false) => "scripted-poc-v2",
+                            (false, true) => "scripted-poc-v3",
+                            (true, false) => "complete-platoon-v3",
+                            (true, true) => "complete-platoon-v4",
+                        }
+                    );
+                }
+            }
+        }
     }
 }
 fn sources(root: &Path, path: &Path, files: &mut BTreeMap<String, Vec<u8>>) -> Result<(), Error> {
@@ -178,6 +261,8 @@ pub fn write_artifacts(output: &Path, c: &EpisodeConfig, r: &EpisodeResult) -> R
         .zip(&c.bots)
     {
         value["combat_execution"] = serde_json::to_value(bot.combat_execution)?;
+        value["travel_prediction"] = serde_json::to_value(bot.travel_prediction)?;
+        value["station_ordering"] = serde_json::to_value(bot.station_ordering)?;
     }
     let external_hash = |p: &Option<std::path::PathBuf>| -> Result<Option<String>, Error> {
         p.as_ref()

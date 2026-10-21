@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "status": "unpromoted development candidate",
+  "qualified_executor": "geometric-flanks-v10; later executor changes require fresh verification",
+  "source_selection": {
+    "run": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\geometric-flanks-headroom-ppo-2026-10-20",
+    "snapshot_iteration": 549,
+    "best_iteration": 24,
+    "best_development_score": 1019.6715238095238,
+    "checkpoint_sha256": "52e8a3d8a744cff94ab865826e52cc8f6f17e2276c5ad4ad8a4eeb7a0cc76de3",
+    "model_sha256": "fa41e63c6059ce75f621e6804f4e63afd346c91d0b61d7933babe0d005259b2a",
+    "note": "Ordinary development replay qualification of development-selected model; no promotion"
+  },
+  "ordinary_development_results": [
+    {
+      "name": "defend-eastern-factory",
+      "seed": 31,
+      "success": true,
+      "losses": 0,
+      "rejected": 0,
+      "ticks": 1800
+    },
+    {
+      "name": "defend-eastern-factory",
+      "seed": 43,
+      "success": true,
+      "losses": 0,
+      "rejected": 0,
+      "ticks": 1800
+    },
+    {
+      "name": "raid-ringed-nest",
+      "seed": 31,
+      "success": true,
+      "losses": 1,
+      "rejected": 0,
+      "ticks": 1327
+    },
+    {
+      "name": "raid-ringed-nest",
+      "seed": 43,
+      "success": true,
+      "losses": 2,
+      "rejected": 0,
+      "ticks": 1435
+    },
+    {
+      "name": "withdraw-southwest-column",
+      "seed": 31,
+      "success": true,
+      "losses": 0,
+      "rejected": 0,
+      "ticks": 1350
+    },
+    {
+      "name": "withdraw-southwest-column",
+      "seed": 43,
+      "success": true,
+      "losses": 0,
+      "rejected": 0,
+      "ticks": 1350
+    }
+  ],
+  "initial_policy_raid_development_losses": 6,
+  "candidate_raid_development_losses": 3,
+  "assessment_or_transfer_gate_passed": false,
+  "qualification_note": "Development-selected model with six ordinary development replays; not an independent held-out improvement or BAR-strength claim. No production default change."
+}
