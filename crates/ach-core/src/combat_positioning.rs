@@ -10,6 +10,7 @@ pub(crate) struct CombatPositioner {
     approach_stations: bool,
     advance_line: bool,
     line_engaged: bool,
+    surround_transit: bool,
     lanes: BTreeMap<UnitId, (f32, ControllerId, u64)>,
     stations: BTreeMap<UnitId, Station>,
     mission: Option<MissionKey>,
@@ -47,6 +48,12 @@ impl CombatPositioner {
         self.advance_line = line;
         self.physical_travel_prediction = physical;
         self.approach_stations = approach;
+    }
+
+    /// Opt into separated surround transit. It never changes station state, so
+    /// toggling it needs no reset.
+    pub(crate) fn configure_surround_transit(&mut self, mode: SurroundTransit) {
+        self.surround_transit = mode == SurroundTransit::Separated;
     }
 
     pub(crate) fn process(
@@ -516,6 +523,40 @@ impl CombatPositioner {
             allocate_slots
         };
         let allocation = allocate(&requests, order.region, snapshot.map_size, spacing);
+        // Opt-in separated surround transit. Only a normal (non-superior,
+        // non-terminal) Raid surround may steer, and only units still closing on
+        // their station from outside their own firing envelope. Everything else
+        // (in envelope, held, settled, unengaged) stays a fixed reservation, so
+        // no combat-in-place unit is ever moved. A steered unit carries the
+        // focus's minimum-firing-distance ring, which keeps detours out of the
+        // standoff zone. Stations are never touched.
+        let transit_mode = self.surround_transit
+            && focus.is_some()
+            && !terminal
+            && !superior
+            && order.kind == MissionKind::Raid;
+        let mut transit_rings: BTreeMap<UnitId, [(Point2, f32); 1]> = BTreeMap::new();
+        if let (true, Some(f)) = (transit_mode, focus) {
+            for r in requests.iter().filter(|r| !r.fixed) {
+                let (Some(u), Some(goal)) =
+                    (snapshot.own(r.unit), allocation.positions.get(&r.unit))
+                else {
+                    continue;
+                };
+                if engagement_units.contains(&u.id)
+                    && !held_units.contains(&u.id)
+                    && u.speed > 0.0
+                    && u.range > 0.0
+                    && u.position.distance(f.position) > u.range * 0.98
+                    && u.position.distance(*goal) > spacing
+                {
+                    // The unit's body, not only its centre, stays out of the
+                    // standoff zone. A bare 0.75 x range ring lets a detour
+                    // graze the ring and flip sides every replan.
+                    transit_rings.insert(u.id, [(f.position, u.range * 0.75 + r.radius)]);
+                }
+            }
+        }
         let travel_requests: Vec<_> = requests
             .iter()
             .filter_map(|r| {
@@ -530,8 +571,11 @@ impl CombatPositioner {
                             || allocation
                                 .positions
                                 .get(&r.unit)
-                                .is_none_or(|p| unit.position.distance(*p) <= 8.0),
-                        exclusion_zones: &r.exclusion_zones,
+                                .is_none_or(|p| unit.position.distance(*p) <= 8.0)
+                            || (transit_mode && !transit_rings.contains_key(&r.unit)),
+                        exclusion_zones: transit_rings
+                            .get(&r.unit)
+                            .map_or(&r.exclusion_zones[..], |ring| &ring[..]),
                         motion: snapshot.own_kinematics.get(&unit.id).and_then(|state| {
                             if !self.physical_travel_prediction {
                                 return None;
@@ -555,18 +599,16 @@ impl CombatPositioner {
                         // The nominal v10 search leaves these caller guards
                         // after candidate selection. Move them into prediction
                         // only for the explicitly selected physical experiment.
-                        movement_limit: self
-                            .physical_travel_prediction
+                        movement_limit: (self.physical_travel_prediction || transit_mode)
                             .then_some(r.movement_limit)
                             .flatten(),
-                        forward_limit: self
-                            .physical_travel_prediction
+                        forward_limit: (self.physical_travel_prediction || transit_mode)
                             .then_some(r.forward_limit)
                             .flatten(),
                     })
             })
             .collect();
-        let mut travel_waypoints = if focus.is_none() && !terminal {
+        let mut travel_waypoints = if (focus.is_none() || transit_mode) && !terminal {
             crate::travel_separation::steer_travel(
                 &travel_requests,
                 order.region,
@@ -597,6 +639,12 @@ impl CombatPositioner {
                     && r.exclusion_zones.iter().all(|(c, d)| {
                         crate::formation_slots::segment_distance(u.position, p, *c) + 0.001
                             >= f64::from(*d).min(f64::from(u.position.distance(*c)))
+                    })
+                    && transit_rings.get(id).is_none_or(|ring| {
+                        ring.iter().all(|(c, d)| {
+                            crate::formation_slots::segment_distance(u.position, p, *c) + 0.001
+                                >= f64::from(*d).min(f64::from(u.position.distance(*c)))
+                        })
                     })
             };
             let distance = u.position.distance(*point);
@@ -1658,5 +1706,149 @@ mod tests {
         assert!(report.objective_conflict.is_some());
         assert_eq!(report.blocked_units.len(), 1);
         assert!(report.stations.iter().all(|(_, p)| region.contains(*p)));
+    }
+
+    /// ACH-878 inline controls. `transit_world` places a settled inner flank
+    /// member A (at its own station, so fixed), a settled opposite-flank member C
+    /// and a fast outer-flank member B that must cross A's station to reach its
+    /// own. The positive control is found by search so the negatives below stay
+    /// tied to a genuine conflict.
+    fn transit_world(b: Point2) -> (MissionOrder, ActorSnapshot, Vec<CommandProposal>) {
+        let (mut order, mut snapshot, proposals) = setup(3);
+        enemy(&mut snapshot);
+        order.target = Some(UnitId(99));
+        order.success = SuccessCondition::Destroy { target: UnitId(99) };
+        let mut proposals = proposals;
+        proposals.truncate(3);
+        snapshot.units[0].position = Point2::new(880.0, 880.0);
+        snapshot.units[1].position = b;
+        snapshot.units[2].position = Point2::new(880.0, 1120.0);
+        for u in &mut snapshot.units {
+            u.speed = 100.0;
+        }
+        // Park A and C on the stations the allocator gives them.
+        let engaged: BTreeSet<_> = snapshot.units.iter().map(|u| u.id).collect();
+        let (_, report) = CombatPositioner::default().process(
+            &order,
+            &snapshot,
+            proposals.clone(),
+            false,
+            &engaged,
+            &BTreeSet::new(),
+        );
+        let stations: BTreeMap<_, _> = report.unwrap().stations.into_iter().collect();
+        snapshot.units[0].position = stations[&UnitId(1)];
+        snapshot.units[2].position = stations[&UnitId(3)];
+        (order, snapshot, proposals)
+    }
+
+    fn run_transit(
+        order: &MissionOrder,
+        snapshot: &ActorSnapshot,
+        proposals: &[CommandProposal],
+        mode: SurroundTransit,
+        terminal: bool,
+        engaged: &BTreeSet<UnitId>,
+        held: &BTreeSet<UnitId>,
+    ) -> (Vec<CommandProposal>, PositioningReport) {
+        let mut positioner = CombatPositioner::default();
+        positioner.configure_surround_transit(mode);
+        let (commands, report) =
+            positioner.process(order, snapshot, proposals.to_vec(), terminal, engaged, held);
+        (commands, report.unwrap())
+    }
+
+    fn conflict_world() -> (MissionOrder, ActorSnapshot, Vec<CommandProposal>) {
+        for x in (500..=760).step_by(20) {
+            for z in (860..=1140).step_by(20) {
+                let world = transit_world(Point2::new(x as f32, z as f32));
+                let engaged = world.1.units.iter().map(|u| u.id).collect();
+                let (_, report) = run_transit(
+                    &world.0,
+                    &world.1,
+                    &world.2,
+                    SurroundTransit::Separated,
+                    false,
+                    &engaged,
+                    &BTreeSet::new(),
+                );
+                if report
+                    .travel_waypoints
+                    .iter()
+                    .any(|(id, _)| *id == UnitId(2))
+                {
+                    return world;
+                }
+            }
+        }
+        panic!("no crossing geometry found");
+    }
+
+    #[test]
+    fn surround_transit_override_requires_a_normal_raid_surround_and_a_free_engaged_unit() {
+        let (order, snapshot, proposals) = conflict_world();
+        let all: BTreeSet<_> = snapshot.units.iter().map(|u| u.id).collect();
+        let none = BTreeSet::new();
+        let run = |mode, terminal, engaged: &BTreeSet<UnitId>, held: &BTreeSet<UnitId>| {
+            run_transit(&order, &snapshot, &proposals, mode, terminal, engaged, held)
+        };
+        let (off_commands, off) = run(SurroundTransit::Off, false, &all, &none);
+        assert!(off.travel_waypoints.is_empty());
+        let (on_commands, on) = run(SurroundTransit::Separated, false, &all, &none);
+        assert_eq!(on.phase, "surround");
+        let waypoint = on
+            .travel_waypoints
+            .iter()
+            .find(|(id, _)| *id == UnitId(2))
+            .map(|(_, p)| *p)
+            .expect("positive control");
+        assert_eq!(on.stations, off.stations, "stations never move");
+        assert_ne!(on_commands, off_commands);
+        // The settled flank members are fixed reservations.
+        assert!(on.travel_waypoints.iter().all(|(id, _)| *id == UnitId(2)));
+        let foe = snapshot.contacts[0].position;
+        let b = snapshot.units[1].position;
+        let ring = snapshot.units[1].range * 0.75;
+        assert!(
+            crate::formation_slots::segment_distance(b, waypoint, foe) as f32 >= ring,
+            "{waypoint:?} chord cuts the standoff ring"
+        );
+        // Held, unengaged, terminal and non-Raid surrounds keep the exact default.
+        let only_b = [UnitId(1), UnitId(3)].into();
+        let held_b = [UnitId(2)].into();
+        for (label, terminal, engaged, held) in [
+            ("held", false, &all, &held_b),
+            ("unengaged", false, &only_b, &none),
+            ("terminal", true, &all, &none),
+        ] {
+            let (commands, report) = run(SurroundTransit::Separated, terminal, engaged, held);
+            assert!(report.travel_waypoints.is_empty(), "{label}");
+            let (reference, _) = run(SurroundTransit::Off, terminal, engaged, held);
+            assert_eq!(commands, reference, "{label} must equal the default");
+        }
+        for kind in [MissionKind::Defend, MissionKind::Hold, MissionKind::Delay] {
+            let mut other = order.clone();
+            other.kind = kind;
+            let reference = run_transit(
+                &other,
+                &snapshot,
+                &proposals,
+                SurroundTransit::Off,
+                false,
+                &all,
+                &none,
+            );
+            let actual = run_transit(
+                &other,
+                &snapshot,
+                &proposals,
+                SurroundTransit::Separated,
+                false,
+                &all,
+                &none,
+            );
+            assert!(actual.1.travel_waypoints.is_empty(), "{kind:?}");
+            assert_eq!(actual.0, reference.0, "{kind:?} must equal the default");
+        }
     }
 }

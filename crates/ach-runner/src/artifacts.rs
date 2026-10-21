@@ -90,6 +90,34 @@ pub(crate) fn execution_identity(config: &EpisodeConfig) -> (&'static str, &'sta
     }
 }
 
+/// Contract name of the opt-in separated surround transit guard. The option is
+/// part of the serialized configuration, so it is bound by the configuration
+/// fingerprint; executor and bundle identities are intentionally unchanged.
+pub(crate) const SURROUND_TRANSIT_CONTRACT: &str = "surround-transit-v1";
+
+/// Disclose nondefault motion overrides per side. Empty (and omitted from the
+/// manifest) for every default configuration.
+pub(crate) fn motion_overrides(config: &EpisodeConfig) -> Vec<serde_json::Value> {
+    config
+        .bots
+        .iter()
+        .enumerate()
+        .filter(|(_, bot)| !bot.surround_transit.is_off())
+        .map(|(side, bot)| {
+            serde_json::json!({
+                "side": side,
+                "surround_transit": bot.surround_transit,
+                "contract": SURROUND_TRANSIT_CONTRACT,
+                "scope": "normal Raid surround with a focus, no superior-force screening, not terminal; only engaged, unheld units outside their own 0.98 x range envelope and farther than the spacing from their station may receive a bounded travel_separation detour",
+                "fixed_reservations": "units inside their envelope, held, near their station or not engaged are never steered",
+                "standoff": "detours and their extended chords stay outside the focus's 0.75 x own-range ring plus the unit radius",
+                "stations": "unchanged: allocation, flanks, ownership and epochs are not touched",
+                "identity": "bound by configuration_fingerprint through the serialized setting; executor_version and bundle are unchanged"
+            })
+        })
+        .collect()
+}
+
 pub(crate) fn configuration_identity_bytes(
     config: &EpisodeConfig,
     version: u32,
@@ -170,6 +198,62 @@ mod motion_identity_tests {
                 }
             }
         }
+    }
+}
+#[cfg(test)]
+mod surround_transit_identity_tests {
+    use super::*;
+    use ach_core::SurroundTransit;
+
+    fn config(transit: SurroundTransit) -> EpisodeConfig {
+        let mut config = EpisodeConfig::default();
+        config.bots[0].surround_transit = transit;
+        config
+    }
+
+    #[test]
+    fn default_has_no_override_and_unchanged_identity_bytes() {
+        let default = config(SurroundTransit::Off);
+        assert!(motion_overrides(&default).is_empty());
+        let plain = EpisodeConfig::default();
+        let (bundle, executor) = execution_identity(&default);
+        assert_eq!((bundle, executor), execution_identity(&plain));
+        assert_eq!(
+            configuration_identity_bytes(&default, 2, executor).unwrap(),
+            configuration_identity_bytes(&plain, 2, executor).unwrap()
+        );
+        assert!(
+            !String::from_utf8(configuration_identity_bytes(&default, 2, executor).unwrap())
+                .unwrap()
+                .contains("surround_transit")
+        );
+    }
+
+    #[test]
+    fn separated_is_disclosed_and_bound_without_changing_executor_ids() {
+        let default = config(SurroundTransit::Off);
+        let separated = config(SurroundTransit::Separated);
+        let (bundle, executor) = execution_identity(&default);
+        assert_eq!((bundle, executor), execution_identity(&separated));
+        let a = configuration_identity_bytes(&default, 2, executor).unwrap();
+        let b = configuration_identity_bytes(&separated, 2, executor).unwrap();
+        assert_ne!(a, b);
+        assert_ne!(fingerprint(&a), fingerprint(&b));
+        assert!(
+            String::from_utf8(b)
+                .unwrap()
+                .contains("\"surround_transit\":\"separated\"")
+        );
+        let disclosed = motion_overrides(&separated);
+        assert_eq!(disclosed.len(), 1);
+        assert_eq!(disclosed[0]["side"], 0);
+        assert_eq!(disclosed[0]["surround_transit"], "separated");
+        assert_eq!(disclosed[0]["contract"], SURROUND_TRANSIT_CONTRACT);
+        assert_eq!(SURROUND_TRANSIT_CONTRACT, "surround-transit-v1");
+        // Side selection moves only that side.
+        let mut other = EpisodeConfig::default();
+        other.bots[1].surround_transit = SurroundTransit::Separated;
+        assert_eq!(motion_overrides(&other)[0]["side"], 1);
     }
 }
 fn sources(root: &Path, path: &Path, files: &mut BTreeMap<String, Vec<u8>>) -> Result<(), Error> {
@@ -288,6 +372,7 @@ pub fn write_artifacts(output: &Path, c: &EpisodeConfig, r: &EpisodeResult) -> R
         value["station_ordering"] = serde_json::to_value(bot.station_ordering)?;
         value["travel_formation"] = serde_json::to_value(bot.travel_formation)?;
         value["raid_plan_mask"] = serde_json::to_value(bot.raid_plan_mask)?;
+        value["surround_transit"] = serde_json::to_value(bot.surround_transit)?;
     }
     // Disclose a restricted learned action set so it is never read as an
     // old-weights, full-action-set run. Omitted entirely for the default.
@@ -325,6 +410,10 @@ pub fn write_artifacts(output: &Path, c: &EpisodeConfig, r: &EpisodeResult) -> R
     let mut manifest = serde_json::json!({"schema_version":1,"bot":"Adaptive Command Hierarchy","bundle":bundle,"actor_schema":1,"executor_version":executor,"mechanics":"MiniBAR approximate; BAR fidelity unverified","fixture_data":if c.catalog_path.is_none(){"illustrative synthetic units, not BAR stats"}else{"explicit external catalog"},"configuration":effective_configuration,"configuration_identity_version":2,"configuration_fingerprint":fingerprint(&config),"fingerprint_algorithm":"fnv1a64","catalog_fingerprint":external_hash(&c.catalog_path)?,"map_fingerprint":external_hash(&c.map_path)?,"build":build_identity(),"executable":executable_identity()?,"current_worktree":{"identity_stage":"artifact-write","ach":identity(&root)?,"minibar":identity(&minibar)?},"profiling":r.profile,"known_limits":["Loaded weights do not establish learned superiority; compare matched baselines","No BAR/Recoil validation","No explicit focus-fire in bounded formations; uses engine auto acquisition","Fixture ground combat only; no allied-platoon strategy or special abilities","Actor completion and referee outcome can disagree"],"views":{"decisions.jsonl":"side-tagged legal actor decisions","referee.json":"authoritative evaluation, never actor input","actions.jsonl":"actual side-tagged engine orders"}});
     if !action_set_overrides.is_empty() {
         manifest["action_set_overrides"] = action_set_overrides.into();
+    }
+    let motion_overrides = motion_overrides(c);
+    if !motion_overrides.is_empty() {
+        manifest["motion_overrides"] = motion_overrides.into();
     }
     if let Some(parent) = output.parent() {
         fs::create_dir_all(parent)?;

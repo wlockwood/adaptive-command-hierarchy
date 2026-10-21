@@ -300,6 +300,53 @@ class TravelFormationOptionTests(unittest.TestCase):
         self.assertNotEqual(bad.returncode, 0)
         self.assertFalse((self.root / "bad").exists())
 
+    def test_surround_transit_freeze_reset_and_historical_preflight(self):
+        scenarios = {key: make_scenario(key, learner={"surround_transit": "separated"},
+                     opponent={"surround_transit": "separated"})
+                     for key in ["train/a.json", "train/b.json", "development/c.json"]}
+        fixture = Fixture(self.root, scenarios=scenarios)
+        original = {p: p.read_bytes() for p in (self.root / "src").rglob("*.json")}
+        for option in [None, "off", "separated"]:
+            out = self.root / str(option)
+            receipt = preparer.prepare(fixture.base, fixture.policy, out, "nominal",
+                                      surround_transit=option)
+            self.assertEqual(receipt["surround_transit_override"], option)
+            for relative, value in self.output_scenarios(out).items():
+                self.assertEqual(value["bots"][1]["surround_transit"], "separated")
+                if option == "off":
+                    self.assertNotIn("surround_transit", value["bots"][0])
+                else:
+                    self.assertEqual(value["bots"][0]["surround_transit"], "separated")
+                self.assertEqual(hashlib.sha256((out / relative).read_bytes()).hexdigest(),
+                                 receipt["output_sha256"][relative])
+            self.assertEqual({r["surround_transit"] for r in receipt["scenarios"]},
+                             {"off" if option == "off" else "separated"})
+        self.assertEqual({p: p.read_bytes() for p in original}, original)
+        historical = Fixture(self.root / "historical", scenarios={
+            key: make_scenario(key, learner={"combat_execution": "historical"})
+            for key in ["train/a.json", "development/c.json"]})
+        out = self.root / "rejected"
+        with self.assertRaisesRegex(ValueError, "require coordinated"):
+            preparer.prepare(historical.base, historical.policy, out, "nominal",
+                             surround_transit="separated")
+        self.assertFalse(out.exists())
+
+    def test_surround_transit_cli_side_one_and_invalid_value(self):
+        fixture = Fixture(self.root, side=1)
+        out = self.root / "transit-cli"
+        command = [sys.executable, "-I", str(TOOL), "--mode", "nominal",
+                   "--surround-transit", "separated", "--out", str(out),
+                   "--base-config", str(fixture.base), "--initial-policy", str(fixture.policy)]
+        result = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for relative, value in self.output_scenarios(out).items():
+            self.assertEqual(value["bots"][1]["surround_transit"], "separated")
+            self.assertNotIn("surround_transit", value["bots"][0], relative)
+        command[command.index("--surround-transit") + 1] = "invalid"
+        command[command.index("--out") + 1] = str(self.root / "bad-transit")
+        self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
+        self.assertFalse((self.root / "bad-transit").exists())
+
     def test_preparation_does_not_modify_sources(self):
         fixture = Fixture(self.root)
         files = [p for p in (self.root / "src").rglob("*.json")]

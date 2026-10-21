@@ -2,7 +2,10 @@ mod artifacts;
 mod baselines;
 mod inspector;
 mod platoon_eval;
-use std::{collections::BTreeSet, path::PathBuf};
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+};
 const HELP: &str = "Adaptive Command Hierarchy: deterministic MiniBAR POC\nUsage: ach-runner --scenario FILE [--seed N] [--max-ticks N] [--doctrine preserve|raid|sacrifice] [--selector heuristic|tactical|charge|hold|orbit|encircle|kite] [--learner-side 0|1] [--out DIRECTORY]\n       ach-runner --inspect RUN_DIRECTORY [--out NEW_HTML_FILE]\n       ach-runner --compare-formations SCENARIO_DIRECTORY [--seed N] [--learner-side 0|1] [--out NEW_DIRECTORY]\nComparison defaults: seeds 7 and 19, learner side 0, unchanged opponent. Scenario-relative catalog/map paths are supported. Existing output paths are never overwritten.\n";
 fn main() {
     if let Err(e) = run() {
@@ -14,7 +17,7 @@ fn run() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args == ["--help"] || args == ["-h"] {
         print!(
-            "{HELP}\nPlatoon policies: --platoon-policy legacy|coordinated|direct|screen|pincer|regroup\nLoad a learned platoon: --platoon-model FILE [--learner-side 0|1]\nCombat execution: --combat-execution historical|coordinated|synchronized [--learner-side 0|1] (synchronized is an experimental nonlegacy raid approach)\nWithdrawal approach control: --withdrawal-approach threat_aware|direct [--learner-side 0|1] (requires a nonlegacy platoon)\nCompare complete plans: --compare-platoons SCENARIO_DIRECTORY [--platoon-model FILE] [--seed N] [--out NEW_DIRECTORY]\nPlatoon comparison defaults to assessment seeds 53,67,79,97 and side 0. Train with the separate ach-train binary.\n"
+            "{HELP}\nEvidence: --evidence full|metrics (default full; metrics writes compact exact native results without replay artifacts)\nPlatoon policies: --platoon-policy legacy|coordinated|direct|screen|pincer|regroup\nLoad a learned platoon: --platoon-model FILE [--learner-side 0|1]\nCombat execution: --combat-execution historical|coordinated|synchronized [--learner-side 0|1] (synchronized is an experimental nonlegacy raid approach)\nWithdrawal approach control: --withdrawal-approach threat_aware|direct [--learner-side 0|1] (requires a nonlegacy platoon)\nCompare complete plans: --compare-platoons SCENARIO_DIRECTORY [--platoon-model FILE] [--seed N] [--out NEW_DIRECTORY]\nPlatoon comparison defaults to assessment seeds 53,67,79,97 and side 0. Train with the separate ach-train binary.\n"
         );
         return Ok(());
     }
@@ -54,6 +57,7 @@ fn run() -> Result<(), String> {
     let mut platoon_model = None;
     let mut withdrawal_approach = None;
     let mut combat_execution = None;
+    let mut metrics_evidence = None;
     let mut learner_side = 0usize;
     let mut n = 0;
     while n < args.len() {
@@ -73,6 +77,7 @@ fn run() -> Result<(), String> {
             "--compare-platoons",
             "--withdrawal-approach",
             "--combat-execution",
+            "--evidence",
         ]
         .contains(&key.as_str())
         {
@@ -89,6 +94,13 @@ fn run() -> Result<(), String> {
         }
         match key.as_str() {
             "--scenario" => scenario = Some(PathBuf::from(value)),
+            "--evidence" => {
+                metrics_evidence = Some(match value.as_str() {
+                    "full" => false,
+                    "metrics" => true,
+                    _ => return Err("invalid evidence; use full or metrics".into()),
+                });
+            }
             "--inspect" => inspect = Some(PathBuf::from(value)),
             "--compare-formations" => comparison = Some(PathBuf::from(value)),
             "--compare-platoons" => platoon_comparison = Some(PathBuf::from(value)),
@@ -150,6 +162,14 @@ fn run() -> Result<(), String> {
             _ => unreachable!(),
         }
         n += 2;
+    }
+    if metrics_evidence.is_some()
+        && (inspect.is_some() || comparison.is_some() || platoon_comparison.is_some())
+    {
+        return Err(
+            "cannot combine --evidence with --inspect, --compare-formations or --compare-platoons"
+                .into(),
+        );
     }
     if let Some(directory) = platoon_comparison {
         if comparison.is_some()
@@ -287,21 +307,95 @@ fn run() -> Result<(), String> {
             output.display()
         ));
     }
-    let result = ach_minibar::run_episode(&config).map_err(|e| e.to_string())?;
-    artifacts::write_artifacts(&output, &config, &result).map_err(|e| e.to_string())?;
+    let summary = if metrics_evidence.unwrap_or(false) {
+        let result = ach_minibar::run_episode_metrics(&config).map_err(|e| e.to_string())?;
+        write_metrics(&output, &config, &result).map_err(|e| e.to_string())?;
+        result.summary
+    } else {
+        let result = ach_minibar::run_episode(&config).map_err(|e| e.to_string())?;
+        artifacts::write_artifacts(&output, &config, &result).map_err(|e| e.to_string())?;
+        result.summary
+    };
     println!(
         "{}: {} ticks, {} engine actions, {} rejected; evidence: {}",
         config.name,
-        result.summary.ticks,
-        result.summary.issued_actions,
-        result.summary.rejected,
+        summary.ticks,
+        summary.issued_actions,
+        summary.rejected,
         output.display()
     );
-    for side in &result.summary.outcomes {
+    for side in &summary.outcomes {
         println!(
             "side {} {:?}: success={}, losses={}, reinforcement={}",
             side.side, side.mission, side.success, side.losses, side.delivered
         );
     }
+    Ok(())
+}
+
+fn write_metrics(
+    output: &Path,
+    config: &ach_minibar::EpisodeConfig,
+    result: &ach_minibar::EpisodeMetrics,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let (bundle, executor) = artifacts::execution_identity(config);
+    let identity = artifacts::configuration_identity_bytes(config, 2, executor)?;
+    let mut resolved = serde_json::to_value(config)?;
+    let mut model_fingerprints = Vec::new();
+    for (value, bot) in resolved["bots"]
+        .as_array_mut()
+        .expect("serialized bots")
+        .iter_mut()
+        .zip(&config.bots)
+    {
+        value["combat_execution"] = serde_json::to_value(bot.combat_execution)?;
+        value["travel_prediction"] = serde_json::to_value(bot.travel_prediction)?;
+        value["station_ordering"] = serde_json::to_value(bot.station_ordering)?;
+        value["travel_formation"] = serde_json::to_value(bot.travel_formation)?;
+        value["raid_plan_mask"] = serde_json::to_value(bot.raid_plan_mask)?;
+        value["surround_transit"] = serde_json::to_value(bot.surround_transit)?;
+        // Fingerprint the resolved typed model, not the source file's formatting.
+        model_fingerprints.push(
+            bot.platoon_model
+                .as_ref()
+                .map(|model| serde_json::to_vec(model).map(|bytes| artifacts::fingerprint(&bytes)))
+                .transpose()?,
+        );
+    }
+    let external_fingerprint = |path: &Option<PathBuf>| {
+        path.as_ref()
+            .map(|path| std::fs::read(path).map(|bytes| artifacts::fingerprint(&bytes)))
+            .transpose()
+    };
+    let mut metrics = serde_json::json!({
+        "schema_version": 1,
+        "evidence": "metrics",
+        "summary": result.summary,
+        "objective_success_ticks": result.objective_success_ticks,
+        "final_state_hash": result.final_state_hash,
+        "configuration": resolved,
+        "configuration_identity_version": 2,
+        "configuration_fingerprint": artifacts::fingerprint(&identity),
+        "fingerprint_algorithm": "fnv1a64",
+        "model_fingerprints": model_fingerprints,
+        "catalog_fingerprint": external_fingerprint(&config.catalog_path)?,
+        "map_fingerprint": external_fingerprint(&config.map_path)?,
+        "bundle": bundle,
+        "executor_version": executor,
+        "build": artifacts::build_identity(),
+        "profiling": result.profile,
+    });
+    let motion_overrides = artifacts::motion_overrides(config);
+    if !motion_overrides.is_empty() {
+        metrics["motion_overrides"] = motion_overrides.into();
+    }
+    // Resolve and serialize before creating the output directory so ordinary
+    // load/identity failures cannot leave a misleading partial metrics run.
+    let bytes = serde_json::to_vec_pretty(&metrics)?;
+    if let Some(parent) = output.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::create_dir(output)?;
+    std::fs::write(output.join("metrics.json"), bytes)?;
     Ok(())
 }

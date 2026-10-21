@@ -155,6 +155,23 @@ impl RaidPlanMask {
         *self == Self::All
     }
 }
+/// Opt-in crossing guard for the combat `surround` phase. `Off` preserves the
+/// qualified behaviour (no temporary travel waypoints once a focus exists).
+/// `Separated` lets only units still closing on their firing station from
+/// outside their own firing envelope receive bounded `steer_travel` detours
+/// around fixed (in-envelope, held, settled or unengaged) friendly units.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SurroundTransit {
+    #[default]
+    Off,
+    Separated,
+}
+impl SurroundTransit {
+    pub fn is_off(&self) -> bool {
+        *self == Self::Off
+    }
+}
 /// Observation evidence is opt-in so existing campaigns keep their original
 /// terminal behavior. Only event-time witnessed hostile destruction is supported.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -219,6 +236,8 @@ pub struct BotConfig {
     pub withdrawal_approach: crate::brains::withdrawal::WithdrawalApproach,
     #[serde(skip_serializing_if = "RaidPlanMask::is_all")]
     pub raid_plan_mask: RaidPlanMask,
+    #[serde(skip_serializing_if = "SurroundTransit::is_off")]
+    pub surround_transit: SurroundTransit,
 }
 impl Default for BotConfig {
     fn default() -> Self {
@@ -253,6 +272,7 @@ impl Default for BotConfig {
             policy_trace: false,
             withdrawal_approach: Default::default(),
             raid_plan_mask: RaidPlanMask::All,
+            surround_transit: SurroundTransit::Off,
         }
     }
 }
@@ -307,7 +327,8 @@ impl HierarchyBot {
         if config.combat_execution == CombatExecution::Historical
             && (!config.travel_prediction.is_nominal()
                 || !config.station_ordering.is_stable()
-                || !config.travel_formation.is_assigned())
+                || !config.travel_formation.is_assigned()
+                || !config.surround_transit.is_off())
         {
             return Err(CoreError::InvalidInput);
         }
@@ -1148,6 +1169,8 @@ impl HierarchyBot {
                         self.config.travel_formation == TravelFormation::Line
                             && !matches!(self.plan_context.plan, Some(2 | 3)),
                     );
+                    self.combat_positioner
+                        .configure_surround_transit(self.config.surround_transit);
                     let (commands, report) = self.combat_positioner.process(
                         order,
                         s,

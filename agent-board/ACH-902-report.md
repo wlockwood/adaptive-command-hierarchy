@@ -1,0 +1,29 @@
+# ACH-902 matched entropy-zero native qualification
+
+Qualification was predeclared at2026-10-21 16:11:06 UTC, while both ACH898 arms were still running. `runs/ach-902/predeclaration.json` fixes the selected final512 independent-development actor plus raw bucket indices0,2,4,6,9,11,13,15,17,19,21,23,26,28,30,32 per arm, including initial/final. No native outcomes were read before this declaration. Selected actors receive all10 ordinary cells; if selected safety fails, each available declared raw actor receives four positive-training guards before the six original development cells. Four hard negative controls per selected actor are report-only. These are evaluated regression cases, not untouched transfer evidence.
+
+The runner is the frozen ACH882 v1 binary SHA256 `ac3d4cf67439f7b62f161dd75eca3ed0b65274d260315df9a001b60287355100`. The reference is the exact formation232 nominal Assigned stable All surround_transit Off10-cell cohort and native metrics from ACH882. Both completed training actors are bound separately to the ACH898 frozen trainer/source receipts. No current source builds, source edits, model promotion, or full replay captures are authorized here.
+
+Safety requires every ordinary cell retain its requested goal, actual actor/referee completion, no rejected orders, and combat losses no higher than the initializer for that same cell. A useful candidate must pass all10 and have a strictly lower aggregate first-success clock across the six Raid cells than the initializer6991ticks. Episode-end ticks do not replace first-success clocks. Known reference moderate7 has two casualties; that tolerance is retained explicitly. No time gain obtained through extra losses qualifies.
+
+An archive coverage limit was discovered before native execution: the ACH898 monitor exited on a Windows status.json atomic-replacement sharing violation around iteration297. Root authorized only a retry/restart repair; original receipts and actors were preserved, with no training writes. `monitor-restart-receipt.json` records the failure and available archive population at restart. The original declared buckets remain fixed; unavailable buckets are omitted and disclosed in `cohort.json`, with no substitutions. Final selected and initial actors remain mandatory. This reduces raw search coverage but does not invalidate the selected comparison.
+
+The harness waits for stopped training PIDs, coherent checkpoint/report/best actor/final history at512, and final raw archives before freezing inputs. An unavailable PID does not establish a zero process exit code; completion is proved by coherent final artifacts. Native jobs are capped at two with a1GiB free-disk guard. All original ACH898 completed artifacts, source receipts, launch receipts and frozen inputs are hashed before and after evaluation.
+
+Completed170 native metrics episodes:162 ordinary plus8 report-only hard controls. Both training runs reached coherent512 checkpoints/reports/final history, with5166 GAE and5170 reference work episodes. No faster safe candidate was found. No replay or promotion is requested.
+
+| Arm | Selected iteration | Ordinary goals | Six-Raid first-success sum | Safety rejection |
+|---|---:|---:|---:|---|
+| Initializer | initial |10/10|6991|Reference |
+| GAE |13|10/10|8586|Moderate19 adds one casualty and266ticks |
+| Initial reference |34|10/10|7755|Favorable7/19 each add one casualty and78/94ticks |
+
+The selected model SHA256 values are `95750d940a1a55c0e4fe0d0800e2c14451b466e4e5126166e7fb572ff6f3880d` (GAE) and `67e79b6089bf2b6ee244e947de83638013b97c9adefda7ec74687dc42e8699b9` (reference). Reference selected is less slow than matched GAE selected but remains slower and less safe than the initializer; this is not a qualified benefit.
+
+Available fixed raw coverage was12GAE/13reference actors. GAE missing buckets19,21,23,26; reference missing19,21,23. Both initial and final actors were included, without replacements. Nine raws per arm failed positive guards. Changed GAE209 and reference208 passed every safety cell, reducing aggregate combat casualties by one/two respectively, but their six-Raid sums9191/9150 were2200/2159ticks slower. Initial raw actors exactly reproduced6991 and baseline outcomes. All other available raws failed guards or development. The incomplete archive prevents a claim about the seven unavailable actors or unexamined snapshots.
+
+All eight selected hard controls failed their requested goals, report-only. No rejected orders occurred in any170 episodes. Across ordinary evaluation29 cells had added casualties and13 cells were faster but costlier; the latter cannot support an efficiency claim. `analysis.json` gives selected per-cell rejection details; `result.json` and `guard-table.md` retain every observed gate and clock.
+
+Post-evaluation closure in `verification-after.json` verified114 original and81 frozen file hashes unchanged, including ACH898 training selections/checkpoints, frozen input/model/source provenance and ACH882 reference artifacts. Frozen runner hash and native build/resource/configuration compatibility were checked per cell. The native reference initial actors reproduce the old Off control exactly, independently confirming this ordinary comparison despite the newer reference-capable trainer source. Missing PID handles are still not treated as zero exit codes.
+
+Ownership returned. Training/source/model indexes and original independent-development selection were preserved; only the narrowly root-authorized monitor status-retry fix touched ACH898 script code. No source build, git operation, old campaign mutation, full capture, qualification-driven model rewrite, or promotion occurred. Further work needs a new bounded proposal rather than extending this pilot or relabeling its selected-score improvement as practical gain.

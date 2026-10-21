@@ -32,10 +32,13 @@ def resolve(reference, parent):
     return (path if path.is_absolute() else parent / path).resolve(strict=True)
 
 
-def prepare(base_path, policy_path, output, mode, travel_formation=None, raid_plan_mask=None):
+def prepare(base_path, policy_path, output, mode, travel_formation=None, raid_plan_mask=None,
+            surround_transit=None):
     """Read and validate all inputs before creating the exclusive output directory."""
     if raid_plan_mask not in [None, "all", "no_screen"]:
         raise ValueError("raid_plan_mask must be all or no_screen")
+    if surround_transit not in [None, "off", "separated"]:
+        raise ValueError("surround_transit must be off or separated")
     if output.exists():
         raise ValueError(f"refusing to overwrite existing output: {output}")
     sources = {}
@@ -98,8 +101,13 @@ def prepare(base_path, policy_path, output, mode, travel_formation=None, raid_pl
                 learner.pop("raid_plan_mask", None)
             elif raid_plan_mask == "no_screen":
                 learner["raid_plan_mask"] = "no_screen"
+            if surround_transit == "off":
+                learner.pop("surround_transit", None)
+            elif surround_transit == "separated":
+                learner["surround_transit"] = "separated"
             if (learner.get("combat_execution", "coordinated") == "historical"
-                    and (MODES[mode] or learner.get("travel_formation", "assigned") != "assigned")):
+                    and (MODES[mode] or learner.get("travel_formation", "assigned") != "assigned"
+                         or learner.get("surround_transit", "off") != "off")):
                 raise ValueError(f"motion experiments require coordinated/synchronized execution: {source}")
             for key in ["catalog_path", "map_path"]:
                 if scenario.get(key) is not None:
@@ -115,7 +123,8 @@ def prepare(base_path, policy_path, output, mode, travel_formation=None, raid_pl
             local_paths.append(relative)
             scenario_records.append({"source": str(source), "output": relative,
                                      "travel_formation": learner.get("travel_formation", "assigned"),
-                                     "raid_plan_mask": learner.get("raid_plan_mask", "all")})
+                                     "raid_plan_mask": learner.get("raid_plan_mask", "all"),
+                                     "surround_transit": learner.get("surround_transit", "off")})
         config[partition] = local_paths
     config["initial_policy"] = "initial-policy.json"
     files["ppo.json"] = encode(config)
@@ -127,6 +136,7 @@ def prepare(base_path, policy_path, output, mode, travel_formation=None, raid_pl
         "side": side,
         "travel_formation_override": travel_formation,
         "raid_plan_mask_override": raid_plan_mask,
+        "surround_transit_override": surround_transit,
         "chosen_flags": MODES[mode],
         "effective_flags": {"travel_prediction": "nominal", "station_ordering": "stable", **MODES[mode]},
         "source_head": head,
@@ -153,6 +163,8 @@ def main():
                         help="override only the learner advance formation; omitted preserves each scenario")
     parser.add_argument("--raid-plan-mask", choices=["all", "no_screen"],
                         help="override only the learner Raid plan mask; omitted preserves each scenario")
+    parser.add_argument("--surround-transit", choices=["off", "separated"],
+                        help="override only learner surround transit; omitted preserves each scenario")
     parser.add_argument("--out", type=Path, required=True, help="new, nonexisting output directory")
     parser.add_argument("--base-config", type=Path, default=DEFAULT_BASE,
                         help="PPO config; default is repository ppo-headroom.json")
@@ -160,7 +172,8 @@ def main():
                         help="initial policy; default is the repository geometric-headroom candidate")
     args = parser.parse_args()
     try:
-        receipt = prepare(args.base_config, args.initial_policy, args.out, args.mode, args.travel_formation, args.raid_plan_mask)
+        receipt = prepare(args.base_config, args.initial_policy, args.out, args.mode,
+                          args.travel_formation, args.raid_plan_mask, args.surround_transit)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"error: {error}\n")
     print(f"Prepared {len(receipt['scenarios'])} scenarios for learner side {receipt['side']} "
