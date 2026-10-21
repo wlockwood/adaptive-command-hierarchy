@@ -11,6 +11,7 @@ pub(crate) struct CombatPositioner {
     advance_line: bool,
     line_engaged: bool,
     surround_transit: bool,
+    execution_cadence: u64,
     lanes: BTreeMap<UnitId, (f32, ControllerId, u64)>,
     stations: BTreeMap<UnitId, Station>,
     mission: Option<MissionKey>,
@@ -34,6 +35,8 @@ pub(crate) struct PositioningReport {
     pub objective_conflict: Option<&'static str>,
     pub stations: Vec<(UnitId, Point2)>,
     pub travel_waypoints: Vec<(UnitId, Point2)>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub travel_holds: Vec<UnitId>,
 }
 impl CombatPositioner {
     pub(crate) fn configure(&mut self, physical: bool, approach: bool, line: bool) {
@@ -52,8 +55,13 @@ impl CombatPositioner {
 
     /// Opt into separated surround transit. It never changes station state, so
     /// toggling it needs no reset.
-    pub(crate) fn configure_surround_transit(&mut self, mode: SurroundTransit) {
+    pub(crate) fn configure_surround_transit(
+        &mut self,
+        mode: SurroundTransit,
+        execution_cadence: u64,
+    ) {
         self.surround_transit = mode == SurroundTransit::Separated;
+        self.execution_cadence = execution_cadence;
     }
 
     pub(crate) fn process(
@@ -523,27 +531,37 @@ impl CombatPositioner {
             allocate_slots
         };
         let allocation = allocate(&requests, order.region, snapshot.map_size, spacing);
-        // Opt-in separated surround transit. Only a normal (non-superior,
-        // non-terminal) Raid surround may steer, and only units still closing on
-        // their station from outside their own firing envelope. Everything else
-        // (in envelope, held, settled, unengaged) stays a fixed reservation, so
-        // no combat-in-place unit is ever moved. A steered unit carries the
-        // focus's minimum-firing-distance ring, which keeps detours out of the
-        // standoff zone. Stations are never touched.
+        // Opt-in separated surround transit. Protected moving units reserve
+        // their outgoing station Move; fixed means an actual cancel/settled
+        // command. Armed focuses permit outside-envelope detours; an unarmed
+        // factory permits only a forecast crossing with a useful firing ally.
+        // Each local adjustment preserves station progress and uses available
+        // physical hull motion. Shooting yields also cover the next execution
+        // interval, without a wall-clock release timer. Stations never move.
         let transit_mode = self.surround_transit
             && focus.is_some()
             && !terminal
             && !superior
             && order.kind == MissionKind::Raid;
         let mut transit_rings: BTreeMap<UnitId, [(Point2, f32); 1]> = BTreeMap::new();
+        let factory_peer_mode = transit_mode
+            && focus.is_some_and(|f| {
+                snapshot
+                    .profile_for_contact(f)
+                    .is_some_and(|p| p.role == UnitRole::Factory && p.range == 0. && p.damage == 0.)
+            });
         if let (true, Some(f)) = (transit_mode, focus) {
+            let armed_focus = snapshot
+                .profile_for_contact(f)
+                .is_some_and(|p| p.role == UnitRole::Combat && p.range > 0. && p.damage > 0.);
             for r in requests.iter().filter(|r| !r.fixed) {
                 let (Some(u), Some(goal)) =
                     (snapshot.own(r.unit), allocation.positions.get(&r.unit))
                 else {
                     continue;
                 };
-                if engagement_units.contains(&u.id)
+                if (armed_focus || factory_peer_mode)
+                    && engagement_units.contains(&u.id)
                     && !held_units.contains(&u.id)
                     && u.speed > 0.0
                     && u.range > 0.0
@@ -557,27 +575,38 @@ impl CombatPositioner {
                 }
             }
         }
-        let travel_requests: Vec<_> = requests
+        let mut travel_requests: Vec<_> = requests
             .iter()
             .filter_map(|r| {
-                snapshot
-                    .own(r.unit)
-                    .map(|unit| crate::travel_separation::TravelRequest {
+                snapshot.own(r.unit).map(|unit| {
+                    let goal = allocation.positions.get(&r.unit).copied();
+                    let stopped = goal.is_none_or(|point| {
+                        unit.position.distance(point) <= 8.0
+                            || (transit_mode
+                                && self.stations.get(&r.unit).is_some_and(|old| {
+                                    movers.iter().any(|(own, _, p)| {
+                                        own.id == r.unit
+                                            && old.owner == p.owner
+                                            && old.epoch == p.epoch
+                                    }) && old.point.distance(point) < 12.0
+                                        && old.stopped
+                                        && unit.position.distance(point) <= 20.0
+                                }))
+                    });
+                    crate::travel_separation::TravelRequest {
                         unit,
-                        goal: allocation.positions.get(&r.unit).copied(),
+                        goal,
                         radius: r.radius,
                         fixed: r.fixed
-                            || held_units.contains(&r.unit)
-                            || allocation
-                                .positions
-                                .get(&r.unit)
-                                .is_none_or(|p| unit.position.distance(*p) <= 8.0)
-                            || (transit_mode && !transit_rings.contains_key(&r.unit)),
+                            || (!transit_mode && held_units.contains(&r.unit))
+                            || stopped,
+                        may_steer: !transit_mode || transit_rings.contains_key(&r.unit),
+                        station_progress: transit_mode,
                         exclusion_zones: transit_rings
                             .get(&r.unit)
                             .map_or(&r.exclusion_zones[..], |ring| &ring[..]),
                         motion: snapshot.own_kinematics.get(&unit.id).and_then(|state| {
-                            if !self.physical_travel_prediction {
+                            if !self.physical_travel_prediction && !transit_mode {
                                 return None;
                             }
                             let facts = &snapshot.profiles.get(&unit.definition)?.combat;
@@ -605,9 +634,97 @@ impl CombatPositioner {
                         forward_limit: (self.physical_travel_prediction || transit_mode)
                             .then_some(r.forward_limit)
                             .flatten(),
-                    })
+                    }
+                })
             })
             .collect();
+        let mut travel_holds = BTreeSet::new();
+        if let (true, Some(f)) = (transit_mode, focus) {
+            let motions: BTreeMap<_, _> = snapshot
+                .units
+                .iter()
+                .filter_map(|u| {
+                    let state = snapshot.own_kinematics.get(&u.id)?;
+                    let facts = &snapshot.profiles.get(&u.definition)?.combat;
+                    if !facts.ground_movement {
+                        return None;
+                    }
+                    let motion = crate::ground_forecast::GroundMotion {
+                        heading: state.heading,
+                        velocity: state.realized_velocity?,
+                        acceleration: facts.acceleration,
+                        braking: facts.braking,
+                        turn_rate_degrees: facts.turn_rate_degrees,
+                        reverse_speed: facts.reverse_speed,
+                        turn_in_place: facts.turn_in_place,
+                        turn_in_place_angle_limit: facts.turn_in_place_angle_limit,
+                    };
+                    motion.valid(u.speed).then_some((u.id, motion))
+                })
+                .collect();
+            let firing_limits: BTreeMap<_, _> = travel_requests
+                .iter()
+                .filter_map(|r| {
+                    let u = r.unit;
+                    (u.role == UnitRole::Combat
+                        && engagement_units.contains(&u.id)
+                        && !held_units.contains(&u.id)
+                        && u.range > 0.
+                        && u.position.distance(f.position) <= u.range * 0.98 - f.position_error
+                        && snapshot.profiles.get(&u.definition).is_some_and(|p| {
+                            p.role == UnitRole::Combat && p.damage > 0. && !p.combat.front_limited
+                        })
+                        && movers.iter().any(|(own, _, p)| {
+                            own.id == u.id
+                                && p.mission == Some(order.key())
+                                && snapshot.tick <= p.valid_until
+                        }))
+                    .then_some((u.id, (f.position, u.range * 0.98 - f.position_error)))
+                })
+                .collect();
+            // No clock expiry can resume a known crossing. Each CancelOrders
+            // is justified anew by current firing utility, authority and safe
+            // physical stop versus a progressing outgoing station command.
+            let reaction_seconds = self.execution_cadence as f32 * crate::ground_forecast::STEP;
+            let (holds, _) = crate::travel_separation::firing_yields_reaction(
+                &travel_requests,
+                &firing_limits,
+                &motions,
+                order.region,
+                snapshot.map_size,
+                spacing,
+                reaction_seconds,
+            );
+            travel_holds = holds;
+            for r in &mut travel_requests {
+                if travel_holds.contains(&r.unit.id) {
+                    r.fixed = true;
+                    r.goal = None;
+                    r.may_steer = false;
+                    r.motion = motions.get(&r.unit.id).copied();
+                }
+            }
+            if factory_peer_mode {
+                let permitted: BTreeSet<_> = travel_requests
+                    .iter()
+                    .filter(|r| {
+                        r.may_steer
+                            && crate::travel_separation::useful_peer_crossing(
+                                r,
+                                &travel_requests,
+                                &firing_limits,
+                                &motions,
+                                spacing,
+                                reaction_seconds,
+                            )
+                    })
+                    .map(|r| r.unit.id)
+                    .collect();
+                for r in &mut travel_requests {
+                    r.may_steer &= permitted.contains(&r.unit.id);
+                }
+            }
+        }
         let mut travel_waypoints = if (focus.is_none() || transit_mode) && !terminal {
             crate::travel_separation::steer_travel(
                 &travel_requests,
@@ -651,10 +768,15 @@ impl CombatPositioner {
             if let Some(goal) = allocation.positions.get(id) {
                 let length = (u.speed * 3.0 + spacing).min(u.position.distance(*goal));
                 if length > distance && distance > 0.0 {
-                    let extended = Point2::new(
+                    let mut extended = Point2::new(
                         u.position.x + (point.x - u.position.x) * length / distance,
                         u.position.z + (point.z - u.position.z) * length / distance,
                     );
+                    if transit_mode {
+                        extended = crate::travel_separation::station_progress_point(
+                            u.position, *goal, extended,
+                        );
+                    }
                     if valid(extended) {
                         *point = extended;
                     }
@@ -672,6 +794,7 @@ impl CombatPositioner {
             },
             focus: focus.map(|c| c.id),
             travel_waypoints: travel_waypoints.iter().map(|(&id, &p)| (id, p)).collect(),
+            travel_holds: travel_holds.iter().copied().collect(),
             minimum_spacing: spacing,
             enemy_to_own_power: ratio,
             blocked_units: allocation.unplaced.clone(),
@@ -722,7 +845,7 @@ impl CombatPositioner {
                     epoch: p.epoch,
                 },
             );
-            if stopped {
+            if stopped || travel_holds.contains(&unit) {
                 p.command = CoreCommand::CancelOrders { unit };
             } else if let CoreCommand::CombatIntent { destination, .. } = &mut p.command {
                 *destination = Some(travel_waypoints.get(&unit).copied().unwrap_or(point));
@@ -1752,7 +1875,7 @@ mod tests {
         held: &BTreeSet<UnitId>,
     ) -> (Vec<CommandProposal>, PositioningReport) {
         let mut positioner = CombatPositioner::default();
-        positioner.configure_surround_transit(mode);
+        positioner.configure_surround_transit(mode, 0);
         let (commands, report) =
             positioner.process(order, snapshot, proposals.to_vec(), terminal, engaged, held);
         (commands, report.unwrap())
@@ -1849,6 +1972,434 @@ mod tests {
             );
             assert!(actual.1.travel_waypoints.is_empty(), "{kind:?}");
             assert_eq!(actual.0, reference.0, "{kind:?} must equal the default");
+        }
+    }
+    fn residual_915() -> (
+        MissionOrder,
+        ActorSnapshot,
+        Vec<CommandProposal>,
+        CombatPositioner,
+    ) {
+        let (mut order, mut s, mut proposals) = setup(2);
+        order.region = Region {
+            center: Point2::new(1536., 768.),
+            radius: 2100.,
+        };
+        order.rally = Point2::new(360., 768.);
+        order.deadline = Tick(1800);
+        order.expires = Tick(1830);
+        order.target = Some(UnitId(20));
+        s.tick = Tick(915);
+        s.map_size = Point2::new(3072., 1536.);
+        let p = s.profiles.get_mut("line").unwrap();
+        p.speed = 87.;
+        p.range = 180.;
+        p.combat = CombatProfile {
+            radius: 11.,
+            nominal_dps: 90.,
+            ground_movement: true,
+            acceleration: 372.6,
+            braking: 621.,
+            turn_rate_degrees: 200.13,
+            turn_in_place: true,
+            turn_in_place_angle_limit: 90.,
+            ..Default::default()
+        };
+        let mut factory = p.clone();
+        factory.name = "factory".into();
+        factory.role = UnitRole::Factory;
+        factory.damage = 0.;
+        factory.range = 0.;
+        factory.combat.nominal_dps = 0.;
+        s.profiles.insert("factory".into(), factory);
+        s.contacts = vec![Contact {
+            id: UnitId(20),
+            position: Point2::new(2368., 768.),
+            identity: Some("factory".into()),
+            health_fraction: Some(1.),
+            visibility: Visibility::LineOfSight,
+            age_seconds: 0.,
+            position_error: 0.,
+        }];
+        let mut positioner = CombatPositioner::default();
+        positioner.configure_surround_transit(SurroundTransit::Separated, 0);
+        positioner.mission = Some(order.key());
+        positioner.focus = Some(UnitId(20));
+        for (index, position, heading, velocity, station, side, ordinal) in [
+            (
+                0,
+                Point2::new(2320.417, 613.62994),
+                2.5169294,
+                Point2::new(-70.56885, 50.879517),
+                Point2::new(2305.6216, 901.77106),
+                -1.,
+                1,
+            ),
+            (
+                1,
+                Point2::new(2393.8167, 713.7228),
+                3.9004767,
+                Point2::new(-3.3691406, -3.1951904),
+                Point2::new(2199.0876, 769.5119),
+                1.,
+                0,
+            ),
+        ] {
+            let u = &mut s.units[index];
+            u.position = position;
+            u.speed = 87.;
+            u.range = 180.;
+            s.own_kinematics.insert(
+                u.id,
+                OwnKinematics {
+                    heading,
+                    realized_velocity: Some(velocity),
+                },
+            );
+            positioner.flanks.insert(u.id, (side, ordinal));
+            let angle = (side * (35_f32 + ordinal as f32 * 30.)).to_radians();
+            let preferred = Point2::new(2368. - 147.6 * angle.cos(), 768. - 147.6 * angle.sin());
+            positioner.stations.insert(
+                u.id,
+                Station {
+                    point: station,
+                    requested: preferred,
+                    stopped: false,
+                    owner: proposals[index].owner,
+                    epoch: proposals[index].epoch,
+                },
+            );
+            if let CoreCommand::CombatIntent { destination, .. } = &mut proposals[index].command {
+                *destination = Some(station);
+            }
+        }
+        (order, s, proposals, positioner)
+    }
+
+    #[test]
+    fn transit_v2_exact_915_moving_shooters_yield_one_actual_braking_hold() {
+        let (order, s, proposals, mut positioner) = residual_915();
+        let all = s.units.iter().map(|u| u.id).collect();
+        let (commands, report) =
+            positioner.process(&order, &s, proposals.clone(), false, &all, &BTreeSet::new());
+        let report = report.unwrap();
+        assert_eq!(
+            serde_json::to_value(&report).unwrap()["travel_holds"],
+            serde_json::json!([1])
+        );
+
+        let held: Vec<_> = commands
+            .iter()
+            .filter_map(|p| match p.command {
+                CoreCommand::CancelOrders { unit } => Some(unit),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            held,
+            vec![UnitId(1)],
+            "recorded moving station chords need one physically true firing yield"
+        );
+        assert!(matches!(
+            commands[1].command,
+            CoreCommand::CombatIntent {
+                destination: Some(_),
+                ..
+            }
+        ));
+        assert!(
+            report.travel_waypoints.is_empty(),
+            "factory focus cannot authorize outside-range detours"
+        );
+        assert_eq!(report.stations.len(), 2);
+        assert_eq!(report.stations[0].1, Point2::new(2305.6216, 901.77106));
+        assert_eq!(commands[0].owner, proposals[0].owner);
+        assert_eq!(commands[0].epoch, proposals[0].epoch);
+    }
+
+    #[test]
+    fn transit_v2_unarmed_focus_cannot_authorize_outside_detours() {
+        let (mut order, mut s, proposals) = conflict_world();
+        let all = s.units.iter().map(|u| u.id).collect();
+        order.target = Some(s.contacts[0].id);
+        let name = s.contacts[0].identity.clone().unwrap();
+        let profile = s.profiles.get_mut(&name).unwrap();
+        profile.role = UnitRole::Factory;
+        profile.damage = 0.;
+        profile.combat.nominal_dps = 0.;
+        profile.range = 0.;
+        let (_, report) = run_transit(
+            &order,
+            &s,
+            &proposals,
+            SurroundTransit::Separated,
+            false,
+            &all,
+            &BTreeSet::new(),
+        );
+        assert!(
+            report.travel_waypoints.is_empty(),
+            "unarmed factory is not evidence for a combat-focus detour"
+        );
+    }
+
+    #[test]
+    fn transit_v2_holds_are_revalidated_and_release_without_latched_station_changes() {
+        let (order, mut s, proposals, mut positioner) = residual_915();
+        let all = s.units.iter().map(|u| u.id).collect();
+        let (_, report) =
+            positioner.process(&order, &s, proposals.clone(), false, &all, &BTreeSet::new());
+        assert_eq!(report.unwrap().travel_holds, vec![UnitId(1)]);
+        // The passing unit reaches its original allocated station: no stale
+        // hold survives the now-clear outgoing station path.
+        s.tick = Tick(930);
+        s.units[1].position = Point2::new(2199.0876, 769.5119);
+        s.own_kinematics
+            .get_mut(&UnitId(2))
+            .unwrap()
+            .realized_velocity = Some(Point2::new(0., 0.));
+        let (commands, report) =
+            positioner.process(&order, &s, proposals.clone(), false, &all, &BTreeSet::new());
+        let report = report.unwrap();
+        assert!(report.travel_holds.is_empty());
+        assert!(
+            serde_json::to_value(&report)
+                .unwrap()
+                .get("travel_holds")
+                .is_none()
+        );
+        assert!(
+            matches!(commands[0].command,CoreCommand::CombatIntent{destination:Some(p),..} if p==Point2::new(2305.6216,901.77106))
+        );
+    }
+
+    #[test]
+    fn transit_v2_established_shooting_hold_releases_on_current_target_loss() {
+        let (order, mut s, proposals, mut positioner) = residual_915();
+        let all = s.units.iter().map(|u| u.id).collect();
+        let (_, report) =
+            positioner.process(&order, &s, proposals.clone(), false, &all, &BTreeSet::new());
+        assert_eq!(report.unwrap().travel_holds, vec![UnitId(1)]);
+        s.tick = Tick(930);
+        s.contacts.clear();
+        let (commands, report) =
+            positioner.process(&order, &s, proposals, false, &all, &BTreeSet::new());
+        let report = report.unwrap();
+        assert_eq!(report.focus, None);
+        assert!(report.travel_holds.is_empty());
+        assert!(
+            serde_json::to_value(&report)
+                .unwrap()
+                .get("travel_holds")
+                .is_none()
+        );
+        assert!(
+            matches!(
+                commands[0].command,
+                CoreCommand::CombatIntent {
+                    destination: Some(_),
+                    ..
+                }
+            ),
+            "lost firing utility must release the actual CancelOrders"
+        );
+    }
+
+    #[test]
+    fn transit_v2_missing_motion_front_limits_and_lifecycle_never_invent_a_stop() {
+        for case in [
+            "missing_motion",
+            "unknown_velocity",
+            "unsafe_braking",
+            "front_limited",
+            "held",
+            "unengaged",
+            "terminal",
+            "off",
+            "expired",
+            "non_raid",
+            "target_lost",
+            "out_of_range",
+            "authority",
+        ] {
+            let (mut order, mut s, proposals, mut positioner) = residual_915();
+            let mut all: BTreeSet<_> = s.units.iter().map(|u| u.id).collect();
+            let mut held = BTreeSet::new();
+            let mut terminal = false;
+            match case {
+                "missing_motion" => s.own_kinematics.clear(),
+                "unknown_velocity" => {
+                    s.own_kinematics
+                        .get_mut(&UnitId(1))
+                        .unwrap()
+                        .realized_velocity = None;
+                }
+                "unsafe_braking" => {
+                    s.profiles.get_mut("line").unwrap().combat.braking = 1.;
+                }
+                "front_limited" => {
+                    s.profiles.get_mut("line").unwrap().combat.front_limited = true;
+                }
+                "held" => held = all.clone(),
+                "unengaged" => all.clear(),
+                "terminal" => terminal = true,
+                "off" => positioner.configure_surround_transit(SurroundTransit::Off, 0),
+                "expired" => s.tick = order.expires,
+                "non_raid" => order.kind = MissionKind::Defend,
+                "target_lost" => s.contacts.clear(),
+                "out_of_range" => {
+                    s.units[0].position = Point2::new(1900., 600.);
+                    s.units[1].position = Point2::new(1900., 900.);
+                }
+                "authority" => {
+                    order.region = Region {
+                        center: Point2::new(100., 100.),
+                        radius: 100.,
+                    };
+                }
+                _ => unreachable!(),
+            }
+            let (_, report) = positioner.process(&order, &s, proposals, terminal, &all, &held);
+            assert!(
+                report.unwrap().travel_holds.is_empty(),
+                "{case}: no legal utility/safety proof, no shooting yield"
+            );
+        }
+    }
+
+    #[test]
+    fn transit_v2_exact_915_yield_is_independent_of_proposal_and_observation_order() {
+        let (order, mut s, mut proposals, mut positioner) = residual_915();
+        s.units.reverse();
+        proposals.reverse();
+        let all = s.units.iter().map(|u| u.id).collect();
+        let (commands, report) =
+            positioner.process(&order, &s, proposals, false, &all, &BTreeSet::new());
+        assert_eq!(report.unwrap().travel_holds, vec![UnitId(1)]);
+        assert_eq!(
+            commands
+                .iter()
+                .filter(|p| matches!(p.command, CoreCommand::CancelOrders { .. }))
+                .count(),
+            1
+        );
+    }
+    #[test]
+    fn actual_895_positioner_issues_the_earlier_safe_shooting_cancel() {
+        let fixture: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/fixtures/ach895-yield.json")).unwrap();
+        for case in fixture["cases"].as_array().unwrap() {
+            let mut positioner = CombatPositioner::default();
+            positioner.configure_surround_transit(
+                SurroundTransit::Separated,
+                case["reaction_frames"].as_u64().unwrap(),
+            );
+            let order: MissionOrder = serde_json::from_value(case["mission"].clone()).unwrap();
+            positioner.mission = Some(order.key());
+            positioner.focus = Some(UnitId(case["focus_id"].as_u64().unwrap()));
+            let mut snapshot = ActorSnapshot::empty(
+                0,
+                Tick(case["tick"].as_u64().unwrap()),
+                serde_json::from_value(case["map"].clone()).unwrap(),
+            );
+            snapshot.profiles = serde_json::from_value(case["profiles"].clone()).unwrap();
+            snapshot.contacts.push(Contact {
+                id: positioner.focus.unwrap(),
+                identity: Some(case["focus_identity"].as_str().unwrap().into()),
+                position: serde_json::from_value(case["focus"].clone()).unwrap(),
+                health_fraction: Some(1.),
+                visibility: Visibility::LineOfSight,
+                age_seconds: 0.,
+                position_error: 0.,
+            });
+            let mut proposals = Vec::new();
+            let mut expected_stations = BTreeMap::new();
+            for (index, row) in case["requests"].as_array().unwrap().iter().enumerate() {
+                let u: OwnUnit = serde_json::from_value(row["unit"].clone()).unwrap();
+                let motion = &row["motion"];
+                snapshot.own_kinematics.insert(
+                    u.id,
+                    OwnKinematics {
+                        heading: motion["heading"].as_f64().unwrap() as f32,
+                        realized_velocity: Some(
+                            serde_json::from_value(motion["velocity"].clone()).unwrap(),
+                        ),
+                    },
+                );
+                let point: Point2 = serde_json::from_value(row["goal"].clone()).unwrap();
+                expected_stations.insert(u.id, point);
+                let owned = case["ownership"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|o| o["unit"].as_u64().unwrap() == u.id.0)
+                    .unwrap();
+                let owner = ControllerId(owned["owner"].as_u64().unwrap());
+                let epoch = owned["epoch"].as_u64().unwrap();
+                let (side, ordinal) = match index {
+                    0 => (-1., 1),
+                    1 => (-1., 0),
+                    2 => (1., 0),
+                    _ => (1., 1),
+                };
+                positioner.flanks.insert(u.id, (side, ordinal));
+                let angle = (side * (35_f32 + ordinal as f32 * 30.)).to_radians();
+                let f = snapshot.contacts[0].position;
+                let requested = Point2::new(
+                    f.x - u.range * 0.82 * angle.cos(),
+                    f.z - u.range * 0.82 * angle.sin(),
+                );
+                positioner.stations.insert(
+                    u.id,
+                    Station {
+                        point,
+                        requested,
+                        stopped: row["fixed"].as_bool().unwrap(),
+                        owner,
+                        epoch,
+                    },
+                );
+                proposals.push(CommandProposal {
+                    id: ProposalId(index as u64 + 1),
+                    owner,
+                    epoch,
+                    mission: Some(order.key()),
+                    valid_until: order.expires,
+                    command: CoreCommand::CombatIntent {
+                        unit: u.id,
+                        destination: Some(point),
+                        target: None,
+                        pursuit: false,
+                    },
+                });
+                snapshot.units.push(u);
+            }
+            let all = snapshot.units.iter().map(|u| u.id).collect();
+            let (commands, report) = positioner.process(
+                &order,
+                &snapshot,
+                proposals.clone(),
+                false,
+                &all,
+                &BTreeSet::new(),
+            );
+            let report = report.unwrap();
+            assert_eq!(
+                report.travel_holds,
+                vec![UnitId(4_294_967_297)],
+                "{}",
+                case["name"]
+            );
+            assert!(commands.iter().any(|p|matches!(p.command,CoreCommand::CancelOrders{unit} if unit==UnitId(4_294_967_297))));
+            assert_eq!(
+                report.stations.into_iter().collect::<BTreeMap<_, _>>(),
+                expected_stations,
+                "station ownership/geometry is retained"
+            );
+            for (before, after) in proposals.iter().zip(commands.iter()) {
+                assert_eq!(before.owner, after.owner);
+                assert_eq!(before.epoch, after.epoch);
+            }
         }
     }
 }

@@ -7,7 +7,7 @@ pub(crate) const STEP: f32 = 1.0 / 30.0;
 pub(crate) const STEPS: usize = 38;
 pub(crate) const SAMPLES: usize = STEPS + 1;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Deserialize)]
 pub(crate) struct GroundMotion {
     pub heading: f32,
     pub velocity: Point2,
@@ -40,19 +40,83 @@ pub(crate) fn forecast(
     goal: Option<Point2>,
     motion: GroundMotion,
 ) -> Option<[Point2; SAMPLES]> {
-    if !start.finite() || goal.is_some_and(|p| !p.finite()) || !motion.valid(max_speed) {
+    if goal.is_some_and(|p| !p.finite()) {
         return None;
     }
+    let mut state = GroundState::new(start, max_speed, motion)?;
     let mut points = [start; SAMPLES];
-    let mut position = start;
-    let mut heading = motion.heading;
-    // Collision displacement is not the private drivetrain speed. Project its
-    // observed component onto the hull and bound it by the catalog speeds.
-    let mut speed = (motion.velocity.x * heading.cos() + motion.velocity.z * heading.sin())
-        .clamp(-motion.reverse_speed, max_speed);
-    let omega = motion.turn_rate_degrees.to_radians();
     for step in 0..STEPS {
         let dt = STEP.min((HORIZON - step as f32 * STEP).max(0.0));
+        if !state.advance(max_speed, goal, motion, dt) {
+            return None;
+        }
+        points[step + 1] = state.position;
+    }
+    Some(points)
+}
+
+/// Yield decisions must see the existing lookahead plus their next blind
+/// execution interval. Reject a cadence longer than the local model's original
+/// window rather than allocating an unbounded or falsely confident forecast.
+/// Ordinary travel forecasts retain the original fixed horizon and samples.
+pub(crate) fn forecast_reaction(
+    start: Point2,
+    max_speed: f32,
+    goal: Option<Point2>,
+    motion: GroundMotion,
+    reaction_seconds: f32,
+) -> Option<Vec<Point2>> {
+    if !reaction_seconds.is_finite()
+        || !(0.0..=HORIZON).contains(&reaction_seconds)
+        || goal.is_some_and(|p| !p.finite())
+    {
+        return None;
+    }
+    let mut state = GroundState::new(start, max_speed, motion)?;
+    let horizon = HORIZON + reaction_seconds;
+    let steps = (horizon / STEP).ceil() as usize;
+    let mut points = Vec::with_capacity(steps + 1);
+    points.push(start);
+    for step in 0..steps {
+        let dt = STEP.min((horizon - step as f32 * STEP).max(0.0));
+        if !state.advance(max_speed, goal, motion, dt) {
+            return None;
+        }
+        points.push(state.position);
+    }
+    Some(points)
+}
+
+struct GroundState {
+    position: Point2,
+    heading: f32,
+    speed: f32,
+}
+impl GroundState {
+    fn new(start: Point2, max_speed: f32, motion: GroundMotion) -> Option<Self> {
+        if !start.finite() || !motion.valid(max_speed) {
+            return None;
+        }
+        let speed = (motion.velocity.x * motion.heading.cos()
+            + motion.velocity.z * motion.heading.sin())
+        .clamp(-motion.reverse_speed, max_speed);
+        Some(Self {
+            position: start,
+            heading: motion.heading,
+            speed,
+        })
+    }
+    fn advance(
+        &mut self,
+        max_speed: f32,
+        goal: Option<Point2>,
+        motion: GroundMotion,
+        dt: f32,
+    ) -> bool {
+        let mut position = self.position;
+        let mut heading = self.heading;
+        let mut speed = self.speed;
+        let omega = motion.turn_rate_degrees.to_radians();
         let destination = goal.filter(|p| position.distance(*p) >= 0.5);
         if let Some(destination) = destination {
             let dx = destination.x - position.x;
@@ -105,11 +169,14 @@ pub(crate) fn forecast(
         position.x += heading.cos() * speed * dt;
         position.z += heading.sin() * speed * dt;
         if !position.finite() {
-            return None;
+            return false;
         }
-        points[step + 1] = position;
+
+        self.position = position;
+        self.heading = heading;
+        self.speed = speed;
+        true
     }
-    Some(points)
 }
 
 fn angle_delta(from: f32, to: f32) -> f32 {
@@ -208,5 +275,28 @@ mod tests {
                 .all(|p| p[1].x - p[0].x <= 54.0 * STEP + 1e-4)
         );
         assert!(path.iter().all(|p| p.z.abs() < 1e-4));
+    }
+    #[test]
+    fn reaction_window_uses_actual_cadence_and_rejects_unsupported_intervals() {
+        let start = Point2::new(0., 0.);
+        let goal = Some(Point2::new(1000., 0.));
+        let motion = artillery(0., Point2::new(54., 0.));
+        let original = forecast(start, 54., goal, motion).unwrap();
+        assert_eq!(
+            forecast_reaction(start, 54., goal, motion, 0.).unwrap(),
+            original
+        );
+        for frames in [1, 6, 15, 30] {
+            let reaction = frames as f32 * STEP;
+            let curve = forecast_reaction(start, 54., goal, motion, reaction).unwrap();
+            assert_eq!(
+                curve.len(),
+                ((HORIZON + reaction) / STEP).ceil() as usize + 1
+            );
+            assert!((curve.last().unwrap().x - 54. * (HORIZON + reaction)).abs() < 0.001);
+        }
+        for interval in [f32::NAN, f32::INFINITY, -STEP, HORIZON + STEP] {
+            assert!(forecast_reaction(start, 54., goal, motion, interval).is_none());
+        }
     }
 }

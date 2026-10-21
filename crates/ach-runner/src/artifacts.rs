@@ -93,7 +93,7 @@ pub(crate) fn execution_identity(config: &EpisodeConfig) -> (&'static str, &'sta
 /// Contract name of the opt-in separated surround transit guard. The option is
 /// part of the serialized configuration, so it is bound by the configuration
 /// fingerprint; executor and bundle identities are intentionally unchanged.
-pub(crate) const SURROUND_TRANSIT_CONTRACT: &str = "surround-transit-v1";
+pub(crate) const SURROUND_TRANSIT_CONTRACT: &str = "surround-transit-v3";
 
 /// Disclose nondefault motion overrides per side. Empty (and omitted from the
 /// manifest) for every default configuration.
@@ -108,9 +108,13 @@ pub(crate) fn motion_overrides(config: &EpisodeConfig) -> Vec<serde_json::Value>
                 "side": side,
                 "surround_transit": bot.surround_transit,
                 "contract": SURROUND_TRANSIT_CONTRACT,
-                "scope": "normal Raid surround with a focus, no superior-force screening, not terminal; only engaged, unheld units outside their own 0.98 x range envelope and farther than the spacing from their station may receive a bounded travel_separation detour",
-                "fixed_reservations": "units inside their envelope, held, near their station or not engaged are never steered",
+                "scope": "normal Raid surround, no superior-force screening, not terminal; outside-envelope detours require an identified armed Combat focus or a physical passing conflict with a useful firing ally at an unarmed factory; engaged unheld non-front-limited shooters may individually yield on a legal braking path when actual station moves conflict",
+                "fixed_reservations": "fixed means actual cancel/settled; protected moving units reserve their outgoing station goal; in-envelope shooters are never detoured",
                 "standoff": "detours and their extended chords stay outside the focus's 0.75 x own-range ring plus the unit radius",
+                "reaction_lookahead": "yield and factory-peer checks cover 1.25 seconds plus actual execution cadence / 30; cadence over 1.25 seconds is unsupported and produces no yields or factory-peer exceptions, never silently clamped",
+                "transit_prediction": "available legal own hull motion is used only for this opt-in focused Raid transit; global Nominal, Off and no-focus behavior remain unchanged",
+                "station_progress": "detour and extended waypoints stop at their closest projection toward the existing station; this bound applies only to opt-in focused transit",
+                "shooting_yields": "actual CancelOrders with legal own braking, firing-range and spacing forecasts; freshly revalidated each decision and released on clear paths or authority/lifecycle/contact changes",
                 "stations": "unchanged: allocation, flanks, ownership and epochs are not touched",
                 "identity": "bound by configuration_fingerprint through the serialized setting; executor_version and bundle are unchanged"
             })
@@ -249,7 +253,7 @@ mod surround_transit_identity_tests {
         assert_eq!(disclosed[0]["side"], 0);
         assert_eq!(disclosed[0]["surround_transit"], "separated");
         assert_eq!(disclosed[0]["contract"], SURROUND_TRANSIT_CONTRACT);
-        assert_eq!(SURROUND_TRANSIT_CONTRACT, "surround-transit-v1");
+        assert_eq!(SURROUND_TRANSIT_CONTRACT, "surround-transit-v3");
         // Side selection moves only that side.
         let mut other = EpisodeConfig::default();
         other.bots[1].surround_transit = SurroundTransit::Separated;

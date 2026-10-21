@@ -5,14 +5,19 @@
 //! collision impulses remain unmodeled. Terminal stations stay with the caller.
 use crate::ground_forecast::{GroundMotion, HORIZON, SAMPLES, STEP, STEPS, forecast};
 use crate::{OwnUnit, Point2, Region, UnitId};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
+#[derive(Clone)]
 pub(crate) struct TravelRequest<'a> {
     pub unit: &'a OwnUnit,
     pub goal: Option<Point2>,
     pub radius: f32,
-    /// Useful firing units and units without legal stations reserve their position.
+    /// An actual hold/cancel, not merely a unit protected from steering.
     pub fixed: bool,
+    /// Moving protected units reserve their real outgoing goal without detours.
+    pub may_steer: bool,
+    /// Opt-in transit only: stop an avoidance bearing at its closest station projection.
+    pub station_progress: bool,
     /// Legal-observation threat circles; detours cannot cut closer through one.
     pub exclusion_zones: &'a [(Point2, f32)],
     pub motion: Option<GroundMotion>,
@@ -62,6 +67,7 @@ pub(crate) fn steer_travel(
         };
         let distance = r.unit.position.distance(goal);
         if r.fixed
+            || !r.may_steer
             || !r.unit.speed.is_finite()
             || r.unit.speed <= 0.
             || distance < 1.
@@ -96,10 +102,13 @@ pub(crate) fn steer_travel(
         // is no random side reselection or dependency on input vector order.
         for degrees in [15_f32, -15., 30., -30., 45., -45., 60., -60., 75., -75.] {
             let (sin, cos) = degrees.to_radians().sin_cos();
-            let p = Point2::new(
+            let mut p = Point2::new(
                 r.unit.position.x + reach * (dx * cos - dz * sin),
                 r.unit.position.z + reach * (dz * cos + dx * sin),
             );
+            if r.station_progress {
+                p = station_progress_point(r.unit.position, goal, p);
+            }
             if !legal(r, p, authority, map_size) {
                 continue;
             }
@@ -116,6 +125,239 @@ pub(crate) fn steer_travel(
         }
     }
     result
+}
+
+/// Choose individual firing yields against the actual outgoing station commands.
+/// A hold needs known legal kinematics for every moving reservation; missing
+/// motion is never evidence of instantaneous stopping. Nominal detour scoring
+/// remains separate so this does not enable global physical travel prediction.
+#[cfg(test)]
+pub(crate) fn firing_yields(
+    requests: &[TravelRequest<'_>],
+    firing_limits: &BTreeMap<UnitId, (Point2, f32)>,
+    motions: &BTreeMap<UnitId, GroundMotion>,
+    authority: Region,
+    map: Point2,
+    spacing: f32,
+) -> (BTreeSet<UnitId>, BTreeSet<UnitId>) {
+    firing_yields_reaction(
+        requests,
+        firing_limits,
+        motions,
+        authority,
+        map,
+        spacing,
+        0.0,
+    )
+}
+
+pub(crate) fn firing_yields_reaction(
+    requests: &[TravelRequest<'_>],
+    firing_limits: &BTreeMap<UnitId, (Point2, f32)>,
+    motions: &BTreeMap<UnitId, GroundMotion>,
+    authority: Region,
+    map: Point2,
+    spacing: f32,
+    reaction_seconds: f32,
+) -> (BTreeSet<UnitId>, BTreeSet<UnitId>) {
+    let mut ordered = BTreeMap::new();
+    for r in requests {
+        if ordered.insert(r.unit.id, r).is_some() {
+            return (BTreeSet::new(), BTreeSet::new());
+        }
+    }
+    if !reaction_seconds.is_finite() || !(0.0..=HORIZON).contains(&reaction_seconds) {
+        return (BTreeSet::new(), BTreeSet::new());
+    }
+    let mut paths: BTreeMap<_, Vec<Point2>> = BTreeMap::new();
+    for (&id, r) in &ordered {
+        if let Some(&motion) = motions.get(&id).filter(|m| m.valid(r.unit.speed)) {
+            let Some(curve) = crate::ground_forecast::forecast_reaction(
+                r.unit.position,
+                r.unit.speed,
+                if r.fixed { None } else { r.goal },
+                motion,
+                reaction_seconds,
+            ) else {
+                return (BTreeSet::new(), BTreeSet::new());
+            };
+            paths.insert(id, curve);
+        } else if r.fixed || r.unit.speed <= 0. {
+            let steps = ((HORIZON + reaction_seconds) / STEP).ceil() as usize;
+            paths.insert(id, vec![r.unit.position; steps + 1]);
+        } else {
+            return (BTreeSet::new(), BTreeSet::new());
+        }
+    }
+    let conflicts: BTreeSet<_> = ordered
+        .iter()
+        .filter_map(|(&id, r)| {
+            (reaction_score(id, &paths[&id], r.radius, &paths, &ordered, spacing) < 1. - 0.001)
+                .then_some(id)
+        })
+        .collect();
+    let mut holds = BTreeSet::new();
+    if !authority.valid()
+        || !map.finite()
+        || !spacing.is_finite()
+        || ordered.values().any(|r| {
+            !r.fixed
+                && r.goal.is_some()
+                && r.unit.speed > 0.
+                && !motions
+                    .get(&r.unit.id)
+                    .is_some_and(|m| m.valid(r.unit.speed))
+        })
+    {
+        return (holds, conflicts);
+    }
+    for (&id, &(focus, range)) in firing_limits {
+        let Some(r) = ordered.get(&id) else { continue };
+        let Some(&motion) = motions.get(&id).filter(|m| m.valid(r.unit.speed)) else {
+            continue;
+        };
+        if r.fixed
+            || !conflicts.contains(&id)
+            || !range.is_finite()
+            || range <= 0.
+            || !focus.finite()
+        {
+            continue;
+        }
+        // An earlier individual yield may already have cleared this crossing.
+        // Do not stop the passing member as well.
+        if reaction_score(id, &paths[&id], r.radius, &paths, &ordered, spacing) >= 1. - 0.001 {
+            continue;
+        }
+        // This yields to a passing command, never to a second stopped unit.
+        // Recheck from fresh motion each decision instead of blindly resuming
+        // an unsafe station chord when a wall-clock timeout expires.
+        if !ordered.iter().any(|(&other, request)| {
+            other != id
+                && !request.fixed
+                && !holds.contains(&other)
+                && request.goal.is_some_and(|goal| {
+                    paths[&other].last().unwrap().distance(goal) + 0.001
+                        < request.unit.position.distance(goal)
+                })
+                && closest_curves(&paths[&id], &paths[&other])
+                    < spacing.max(r.radius + request.radius + 8.) - 0.001
+        }) {
+            continue;
+        }
+        let Some(points) = crate::ground_forecast::forecast_reaction(
+            r.unit.position,
+            r.unit.speed,
+            None,
+            motion,
+            reaction_seconds,
+        ) else {
+            continue;
+        };
+        if points[points.len() - 1].distance(points[points.len() - 2]) > 0.001
+            || !points.iter().all(|p| {
+                authority.contains(*p)
+                    && p.x >= r.radius
+                    && p.z >= r.radius
+                    && p.x <= map.x - r.radius
+                    && p.z <= map.z - r.radius
+                    && p.distance(focus) <= range
+                    && r.movement_limit.is_none_or(|(c, d)| p.distance(c) <= d)
+                    && r.forward_limit.is_none_or(|(a, b)| {
+                        (p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z) <= 0.001
+                    })
+            })
+            || !points.windows(2).all(|pair| {
+                r.exclusion_zones.iter().all(|(c, d)| {
+                    segment_distance(pair[0], pair[1], *c) + 0.001
+                        >= d.min(r.unit.position.distance(*c))
+                })
+            })
+        {
+            continue;
+        }
+        if reaction_score(id, &points, r.radius, &paths, &ordered, spacing) >= 1. - 0.001 {
+            paths.insert(id, points);
+            holds.insert(id);
+        }
+    }
+    (holds, conflicts)
+}
+
+fn closest_curves(a: &[Point2], b: &[Point2]) -> f32 {
+    a.windows(2)
+        .zip(b.windows(2))
+        .map(|(a, b)| {
+            segment_distance(
+                Point2::new(a[0].x - b[0].x, a[0].z - b[0].z),
+                Point2::new(a[1].x - b[1].x, a[1].z - b[1].z),
+                Point2::new(0., 0.),
+            )
+        })
+        .fold(f32::INFINITY, f32::min)
+}
+fn reaction_score(
+    id: UnitId,
+    path: &[Point2],
+    radius: f32,
+    paths: &BTreeMap<UnitId, Vec<Point2>>,
+    requests: &BTreeMap<UnitId, &TravelRequest<'_>>,
+    spacing: f32,
+) -> f32 {
+    paths
+        .iter()
+        .filter(|(other, _)| **other != id)
+        .map(|(other, other_path)| {
+            closest_curves(path, other_path)
+                / spacing.max(radius + requests[other].radius + 8.).max(1.)
+        })
+        .fold(1., f32::min)
+}
+
+/// A factory focus alone is insufficient authority for broad combat detours.
+/// This narrower exception routes only a physically predicted crossing with
+/// an already useful firing ally; no station or firing reservation is moved.
+pub(crate) fn useful_peer_crossing(
+    r: &TravelRequest<'_>,
+    requests: &[TravelRequest<'_>],
+    useful: &BTreeMap<UnitId, (Point2, f32)>,
+    motions: &BTreeMap<UnitId, GroundMotion>,
+    spacing: f32,
+    reaction_seconds: f32,
+) -> bool {
+    let Some(&motion) = motions.get(&r.unit.id).filter(|m| m.valid(r.unit.speed)) else {
+        return false;
+    };
+    let Some(path) = crate::ground_forecast::forecast_reaction(
+        r.unit.position,
+        r.unit.speed,
+        r.goal,
+        motion,
+        reaction_seconds,
+    ) else {
+        return false;
+    };
+    requests
+        .iter()
+        .filter(|other| other.unit.id != r.unit.id && useful.contains_key(&other.unit.id))
+        .any(|other| {
+            let Some(&motion) = motions
+                .get(&other.unit.id)
+                .filter(|m| m.valid(other.unit.speed))
+            else {
+                return false;
+            };
+            let Some(peer) = crate::ground_forecast::forecast_reaction(
+                other.unit.position,
+                other.unit.speed,
+                if other.fixed { None } else { other.goal },
+                motion,
+                reaction_seconds,
+            ) else {
+                return false;
+            };
+            closest_curves(&path, &peer) < spacing.max(r.radius + other.radius + 8.) - 0.001
+        })
 }
 
 #[derive(Clone, Copy)]
@@ -259,6 +501,9 @@ fn legal(r: &TravelRequest<'_>, p: Point2, authority: Region, map: Point2) -> bo
         && p.z < map.z
         && p.x <= map.x - r.radius
         && p.z <= map.z - r.radius
+        && (!r.station_progress
+            || r.goal
+                .is_some_and(|goal| p.distance(goal) < r.unit.position.distance(goal)))
         && r.movement_limit.is_none_or(|(c, d)| p.distance(c) <= d)
         && r.forward_limit
             .is_none_or(|(a, b)| (p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z) <= 0.001)
@@ -312,6 +557,19 @@ fn segment_distance(a: Point2, b: Point2, p: Point2) -> f32 {
     p.distance(Point2::new(a.x + dx * t, a.z + dz * t))
 }
 
+/// End an avoidance bearing before it starts increasing station distance.
+pub(crate) fn station_progress_point(start: Point2, goal: Point2, point: Point2) -> Point2 {
+    let length = start.distance(point);
+    if !length.is_finite() || length <= 0. {
+        return start;
+    }
+    let dx = (point.x - start.x) / length;
+    let dz = (point.z - start.z) / length;
+    let projection = ((goal.x - start.x) * dx + (goal.z - start.z) * dz).max(0.);
+    let reach = length.min(projection);
+    Point2::new(start.x + dx * reach, start.z + dz * reach)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -334,6 +592,8 @@ mod tests {
             goal: Some(Point2::new(x, z)),
             radius: 8.,
             fixed: false,
+            may_steer: true,
+            station_progress: false,
             exclusion_zones: &[],
             motion: None,
             movement_limit: None,
@@ -555,5 +815,334 @@ mod tests {
             .is_empty()
         );
         assert!(steer(&[request(&a, 800., 500.), request(&a, 800., 500.)]).is_empty());
+    }
+    #[test]
+    fn blind_960_resume_is_unsafe_but_renewed_single_hold_clears_the_crossing() {
+        let mut a = unit(1, 2320.417, 613.62994, 87.);
+        let b = unit(2, 2350.28, 718.05, 87.);
+        let motion = GroundMotion {
+            heading: 2.5169294,
+            velocity: Point2::new(-70.56885, 50.879517),
+            acceleration: 372.6,
+            braking: 621.,
+            turn_rate_degrees: 200.13,
+            reverse_speed: 0.,
+            turn_in_place: true,
+            turn_in_place_angle_limit: 90.,
+        };
+        a.position = forecast(a.position, a.speed, None, motion).unwrap()[STEPS];
+        let stop = GroundMotion {
+            velocity: Point2::new(0., 0.),
+            ..motion
+        };
+        let passing = GroundMotion {
+            heading: 2.8137789,
+            velocity: Point2::new(-82.785645, 26.8396),
+            ..motion
+        };
+        let mut ra = request(&a, 2305.6216, 901.77106);
+        ra.motion = Some(stop);
+        let mut rb = request(&b, 2199.0876, 769.5119);
+        rb.motion = Some(passing);
+        let minimum = closest_approach(trajectory(&ra, ra.goal), trajectory(&rb, rb.goal));
+        println!("negative-control blind resume at recorded960 clearance={minimum}");
+        assert!(
+            minimum < 75.,
+            "negative control must reproduce unsafe blind resume: {minimum}"
+        );
+        ra.may_steer = false;
+        rb.may_steer = false;
+        let motions = BTreeMap::from([(a.id, stop), (b.id, passing)]);
+        let limits = BTreeMap::from([
+            (a.id, (Point2::new(2368., 768.), 180. * 0.98)),
+            (b.id, (Point2::new(2368., 768.), 180. * 0.98)),
+        ]);
+        let (holds, _) = firing_yields(
+            &[ra, rb],
+            &limits,
+            &motions,
+            Region {
+                center: Point2::new(1536., 768.),
+                radius: 2100.,
+            },
+            Point2::new(3072., 1536.),
+            96.,
+        );
+        assert_eq!(
+            holds,
+            BTreeSet::from([a.id]),
+            "renew one safe useful hold, never blindly resume or stop the passing member"
+        );
+    }
+
+    #[test]
+    fn moving_protected_reservation_keeps_its_goal_without_being_steered() {
+        let a = unit(1, 400., 500., 100.);
+        let b = unit(2, 600., 500., 100.);
+        let mut protected = request(&b, 200., 500.);
+        protected.may_steer = false;
+        assert!(trajectory(&protected, protected.goal).at(HORIZON).x < b.position.x - 100.);
+        let result = steer(&[request(&a, 800., 500.), protected]);
+        assert!(result.contains_key(&a.id));
+        assert!(!result.contains_key(&b.id));
+    }
+    #[test]
+    fn firing_yield_uses_actual_stop_and_rejects_unknown_unsafe_or_out_of_range_motion() {
+        let a = unit(1, 400., 500., 100.);
+        let b = unit(2, 600., 500., 100.);
+        let mut ra = request(&a, 800., 500.);
+        ra.may_steer = false;
+        let mut rb = request(&b, 200., 500.);
+        rb.may_steer = false;
+        let motion = GroundMotion {
+            heading: 0.,
+            velocity: Point2::new(100., 0.),
+            acceleration: 100.,
+            braking: 1000.,
+            turn_rate_degrees: 180.,
+            reverse_speed: 0.,
+            turn_in_place: true,
+            turn_in_place_angle_limit: 90.,
+        };
+        let motions = BTreeMap::from([
+            (a.id, motion),
+            (
+                b.id,
+                GroundMotion {
+                    heading: std::f32::consts::PI,
+                    velocity: Point2::new(-100., 0.),
+                    ..motion
+                },
+            ),
+        ]);
+        let focus = Point2::new(400., 550.);
+        let authority = Region {
+            center: Point2::new(500., 500.),
+            radius: 700.,
+        };
+        // At rest near400, the other finishes the horizon at475: a stop cannot
+        // maintain80spacing here, so even a valid braking model is rejected.
+        let limits = BTreeMap::from([(a.id, (focus, 100.))]);
+        let choose = |motions: &BTreeMap<_, _>, limits: &BTreeMap<_, _>| {
+            firing_yields(
+                &[ra.clone(), rb.clone()],
+                limits,
+                motions,
+                authority,
+                Point2::new(1000., 1000.),
+                80.,
+            )
+            .0
+        };
+        assert!(choose(&BTreeMap::new(), &limits).is_empty());
+        assert!(choose(&motions, &limits).is_empty());
+        let far = BTreeMap::from([(a.id, (Point2::new(900., 900.), 100.))]);
+        assert!(choose(&motions, &far).is_empty());
+        let mut slow = motions.clone();
+        slow.get_mut(&a.id).unwrap().braking = 1.;
+        assert!(choose(&slow, &limits).is_empty());
+    }
+
+    #[derive(serde::Deserialize)]
+    struct CapturedCase {
+        name: String,
+        authority: Region,
+        map: Point2,
+        spacing: f32,
+        focus: Point2,
+        reaction_frames: u64,
+        requests: Vec<CapturedRow>,
+    }
+    #[derive(serde::Deserialize)]
+    struct CapturedRow {
+        unit: OwnUnit,
+        goal: Point2,
+        radius: f32,
+        fixed: bool,
+        motion: GroundMotion,
+        may_yield: bool,
+        effective_range: f32,
+        native_shots_before_hold: Vec<u64>,
+    }
+    impl CapturedCase {
+        fn requests(&self) -> Vec<TravelRequest<'_>> {
+            self.requests
+                .iter()
+                .map(|r| TravelRequest {
+                    unit: &r.unit,
+                    goal: Some(r.goal),
+                    radius: r.radius,
+                    fixed: r.fixed,
+                    may_steer: false,
+                    station_progress: true,
+                    exclusion_zones: &[],
+                    motion: Some(r.motion),
+                    movement_limit: None,
+                    forward_limit: None,
+                })
+                .collect()
+        }
+        fn motions(&self) -> BTreeMap<UnitId, GroundMotion> {
+            self.requests
+                .iter()
+                .map(|r| (r.unit.id, r.motion))
+                .collect()
+        }
+        fn useful(&self) -> BTreeMap<UnitId, (Point2, f32)> {
+            self.requests
+                .iter()
+                .filter(|r| r.may_yield)
+                .map(|r| {
+                    assert!(
+                        r.native_shots_before_hold.iter().sum::<u64>() > 0,
+                        "captured actor was already participating"
+                    );
+                    (r.unit.id, (self.focus, r.effective_range))
+                })
+                .collect()
+        }
+    }
+    fn captured(key: &str) -> Vec<CapturedCase> {
+        let fixture: serde_json::Value =
+            serde_json::from_str(include_str!("../tests/fixtures/ach895-yield.json")).unwrap();
+        serde_json::from_value(fixture[key].clone()).unwrap()
+    }
+    #[test]
+    fn actual_895_safe_firing_yield_is_detected_before_the_next_decision_blind_interval() {
+        for case in captured("cases") {
+            let requests = case.requests();
+            let limits = case.useful();
+            let motions = case.motions();
+            assert!(
+                firing_yields_reaction(
+                    &requests,
+                    &limits,
+                    &motions,
+                    case.authority,
+                    case.map,
+                    case.spacing,
+                    0.
+                )
+                .0
+                .is_empty(),
+                "frozen shorter lookahead is the negative control"
+            );
+            let (holds, _) = firing_yields_reaction(
+                &requests,
+                &limits,
+                &motions,
+                case.authority,
+                case.map,
+                case.spacing,
+                case.reaction_frames as f32 * STEP,
+            );
+            assert_eq!(
+                holds,
+                BTreeSet::from([UnitId(4_294_967_297)]),
+                "{}: earlier safe useful hold",
+                case.name
+            );
+            assert!(
+                firing_yields_reaction(
+                    &requests,
+                    &limits,
+                    &motions,
+                    case.authority,
+                    case.map,
+                    case.spacing,
+                    HORIZON + STEP
+                )
+                .0
+                .is_empty(),
+                "unsupported cadence fails safe, never silently clamped"
+            );
+        }
+    }
+    #[test]
+    fn actual_895_factory_peer_route_requires_a_useful_firing_ally_and_preserves_progress() {
+        for case in captured("passing_cases") {
+            let mut requests = case.requests();
+            let useful = case.useful();
+            let motions = case.motions();
+            let reaction = case.reaction_frames as f32 * STEP;
+            let passing: BTreeSet<_> = requests
+                .iter()
+                .filter(|r| {
+                    r.unit.position.distance(case.focus) > r.unit.range * 0.98
+                        && useful_peer_crossing(
+                            r,
+                            &requests,
+                            &useful,
+                            &motions,
+                            case.spacing,
+                            reaction,
+                        )
+                })
+                .map(|r| r.unit.id)
+                .collect();
+            assert_eq!(passing, BTreeSet::from([UnitId(4_294_967_296)]));
+            for r in &mut requests {
+                r.may_steer = passing.contains(&r.unit.id);
+            }
+            let output = steer_travel(&requests, case.authority, case.map, case.spacing);
+            let own = &requests[0];
+            let waypoint = output[&own.unit.id];
+            assert!(
+                waypoint.distance(own.goal.unwrap())
+                    < own.unit.position.distance(own.goal.unwrap())
+            );
+            let path = trajectory(own, Some(waypoint));
+            let ordered: BTreeMap<_, _> = requests.iter().map(|r| (r.unit.id, r)).collect();
+            let paths: BTreeMap<_, _> = requests
+                .iter()
+                .map(|r| (r.unit.id, trajectory(r, r.goal)))
+                .collect();
+            assert!(
+                score(
+                    own.unit.id,
+                    path,
+                    own.radius,
+                    &paths,
+                    &ordered,
+                    case.spacing
+                )
+                .minimum
+                    >= 1. - 0.001,
+                "actual physical route must restore original spacing"
+            );
+            assert!(
+                !useful_peer_crossing(
+                    own,
+                    &requests,
+                    &BTreeMap::new(),
+                    &motions,
+                    case.spacing,
+                    reaction
+                ),
+                "unarmed factory alone remains insufficient"
+            );
+            assert!(
+                !output.contains_key(&UnitId(4_294_967_297)),
+                "the useful shooter is not detoured"
+            );
+        }
+    }
+    #[test]
+    fn actual_895_1080_centurion_extension_must_make_station_progress() {
+        // Actual v2 C1 ringed43; the issued extended waypoint receded from the
+        // allocated station while the Centurion had fired zero launches.
+        let start = Point2::new(2006.5085, 983.3798);
+        let station = Point2::new(2320.9233, 1126.0326);
+        let issued = Point2::new(1966.3125, 1226.0736);
+        assert!(
+            issued.distance(station) > start.distance(station),
+            "negative native control"
+        );
+        let bounded = station_progress_point(start, station, issued);
+        assert!(
+            bounded.distance(station) < start.distance(station),
+            "accepted avoidance bearing must not extend beyond its closest approach to the station"
+        );
+        assert!(bounded.distance(start) > 0.);
     }
 }

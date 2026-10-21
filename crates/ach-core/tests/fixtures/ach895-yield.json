@@ -1,0 +1,1133 @@
+{
+  "provenance": {
+    "input_sha256": "0912d13d831550fe9b15d2e696980da9e25aea94d2c16c3eafb035ccb44ebcac",
+    "frozen_source_zip_sha256": "277a6ea815ed052385821f411b1e8af8f2a5b1c88213840a9958026878595fe5",
+    "note": "Actual v2 native legal own poses, adjacent velocity, recorded station goals and legal focus. Captured native counters demonstrate prior participation only."
+  },
+  "cases": [
+    {
+      "name": "formation232-900",
+      "authority": {
+        "center": {
+          "x": 1536.0,
+          "z": 768.0
+        },
+        "radius": 2100.0
+      },
+      "map": {
+        "x": 3072.0,
+        "z": 1536.0
+      },
+      "spacing": 96.0,
+      "focus": {
+        "x": 2368.0,
+        "z": 768.0
+      },
+      "reaction_frames": 15,
+      "requests": [
+        {
+          "unit": {
+            "id": 4294967296,
+            "definition": "armpw",
+            "position": {
+              "x": 2366.49609375,
+              "z": 544.9165649414062
+            },
+            "health": 120.3089828491211,
+            "max_health": 370.0,
+            "active": true,
+            "role": "combat",
+            "range": 180.0,
+            "speed": 87
+          },
+          "goal": {
+            "x": 2305.62158203125,
+            "z": 901.7710571289062
+          },
+          "radius": 11.0,
+          "fixed": false,
+          "motion": {
+            "heading": 1.6990940570831299,
+            "velocity": {
+              "x": -11.1328125,
+              "z": 86.2847900390625
+            },
+            "acceleration": 372.6,
+            "braking": 621,
+            "turn_rate_degrees": 200.13,
+            "reverse_speed": 0.0,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0
+          },
+          "may_yield": false,
+          "effective_range": 176.4,
+          "native_shots_before_hold": [
+            85
+          ]
+        },
+        {
+          "unit": {
+            "id": 4294967297,
+            "definition": "armpw",
+            "position": {
+              "x": 2434.236083984375,
+              "z": 726.8157348632812
+            },
+            "health": 168.9625244140625,
+            "max_health": 370.0,
+            "active": true,
+            "role": "combat",
+            "range": 180.0,
+            "speed": 87
+          },
+          "goal": {
+            "x": 2199.087646484375,
+            "z": 769.5119018554688
+          },
+          "radius": 11.0,
+          "fixed": false,
+          "motion": {
+            "heading": 2.1594350337982178,
+            "velocity": {
+              "x": -13.79150390625,
+              "z": 20.6597900390625
+            },
+            "acceleration": 372.6,
+            "braking": 621,
+            "turn_rate_degrees": 200.13,
+            "reverse_speed": 0.0,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0
+          },
+          "may_yield": true,
+          "effective_range": 176.4,
+          "native_shots_before_hold": [
+            94
+          ]
+        },
+        {
+          "unit": {
+            "id": 4294967298,
+            "definition": "armflash",
+            "position": {
+              "x": 2505.310791015625,
+              "z": 448.5220031738281
+            },
+            "health": 571.0021362304688,
+            "max_health": 730.0,
+            "active": true,
+            "role": "combat",
+            "range": 180.0,
+            "speed": 101
+          },
+          "goal": {
+            "x": 2305.62158203125,
+            "z": 634.2289428710938
+          },
+          "radius": 15.5,
+          "fixed": false,
+          "motion": {
+            "heading": 0.9418997168540955,
+            "velocity": {
+              "x": 25.13671875,
+              "z": 34.55841064453125
+            },
+            "acceleration": 61.092,
+            "braking": 122.175,
+            "turn_rate_degrees": 89.65,
+            "reverse_speed": 0.0,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0
+          },
+          "may_yield": false,
+          "effective_range": 176.4,
+          "native_shots_before_hold": [
+            41
+          ]
+        },
+        {
+          "unit": {
+            "id": 4294967299,
+            "definition": "armrock",
+            "position": {
+              "x": 1941.482421875,
+              "z": 499.8031921386719
+            },
+            "health": 720.0,
+            "max_health": 720.0,
+            "active": true,
+            "role": "combat",
+            "range": 475.0,
+            "speed": 50.7
+          },
+          "goal": {
+            "x": 2048.940185546875,
+            "z": 544.5919799804688
+          },
+          "radius": 12.0,
+          "fixed": false,
+          "motion": {
+            "heading": 0.3949076533317566,
+            "velocity": {
+              "x": 46.798095703125,
+              "z": 19.50531005859375
+            },
+            "acceleration": 124.2,
+            "braking": 583.74,
+            "turn_rate_degrees": 209.6,
+            "reverse_speed": 0.0,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0
+          },
+          "may_yield": false,
+          "effective_range": 465.5,
+          "native_shots_before_hold": [
+            0
+          ]
+        }
+      ],
+      "tick": 900,
+      "mission": {
+        "schema_version": 1,
+        "id": 1,
+        "revision": 1,
+        "parent": 2,
+        "recipient": 10,
+        "kind": "raid",
+        "intent": "preserve",
+        "issued": 0,
+        "expires": 1830,
+        "deadline": 1800,
+        "priority": 1,
+        "region": {
+          "center": {
+            "x": 1536.0,
+            "z": 768.0
+          },
+          "radius": 2100.0
+        },
+        "rally": {
+          "x": 360.0,
+          "z": 768.0
+        },
+        "target": 4294967302,
+        "roster_revision": 0,
+        "max_expected_loss_metal": 0.0,
+        "constraints": [
+          {
+            "kind": "stay_within",
+            "region": {
+              "center": {
+                "x": 1536.0,
+                "z": 768.0
+              },
+              "radius": 2100.0
+            }
+          }
+        ],
+        "deviations": [
+          "reposition",
+          "change_formation",
+          "request_reinforcement"
+        ],
+        "success": {
+          "kind": "destroy",
+          "target": 4294967302
+        }
+      },
+      "ownership": [
+        {
+          "unit": 4294967296,
+          "owner": 11,
+          "epoch": 1
+        },
+        {
+          "unit": 4294967297,
+          "owner": 11,
+          "epoch": 1
+        },
+        {
+          "unit": 4294967298,
+          "owner": 12,
+          "epoch": 1
+        },
+        {
+          "unit": 4294967299,
+          "owner": 12,
+          "epoch": 1
+        }
+      ],
+      "focus_id": 4294967302,
+      "focus_identity": "armlab",
+      "profiles": {
+        "armpw": {
+          "name": "armpw",
+          "health": 370.0,
+          "cost": {
+            "metal": 54.0,
+            "energy": 900.0
+          },
+          "build_time": 1650.0,
+          "build_power": 0.0,
+          "speed": 87,
+          "range": 180.0,
+          "damage": 9.0,
+          "role": "combat",
+          "build_options": [],
+          "combat": {
+            "radius": 11.0,
+            "nominal_dps": 90.0,
+            "splash_radius": 4,
+            "turn_rate_degrees": 200.13,
+            "reverse_speed": 0.0,
+            "ground_movement": true,
+            "acceleration": 372.6,
+            "braking": 621,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0,
+            "front_limited": false
+          }
+        },
+        "armrock": {
+          "name": "armrock",
+          "health": 720.0,
+          "cost": {
+            "metal": 120.0,
+            "energy": 1000.0
+          },
+          "build_time": 2010.0,
+          "build_power": 0.0,
+          "speed": 50.7,
+          "range": 475.0,
+          "damage": 157.0,
+          "role": "combat",
+          "build_options": [],
+          "combat": {
+            "radius": 12.0,
+            "nominal_dps": 41.31578947368421,
+            "splash_radius": 24,
+            "turn_rate_degrees": 209.6,
+            "reverse_speed": 0.0,
+            "ground_movement": true,
+            "acceleration": 124.2,
+            "braking": 583.74,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0,
+            "front_limited": false
+          }
+        },
+        "armflash": {
+          "name": "armflash",
+          "health": 730.0,
+          "cost": {
+            "metal": 110.0,
+            "energy": 900.0
+          },
+          "build_time": 2000.0,
+          "build_power": 0.0,
+          "speed": 101,
+          "range": 180.0,
+          "damage": 9.0,
+          "role": "combat",
+          "build_options": [],
+          "combat": {
+            "radius": 15.5,
+            "nominal_dps": 90.0,
+            "splash_radius": 4,
+            "turn_rate_degrees": 89.65,
+            "reverse_speed": 0.0,
+            "ground_movement": true,
+            "acceleration": 61.092,
+            "braking": 122.175,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0,
+            "front_limited": false
+          }
+        },
+        "armlab": {
+          "name": "armlab",
+          "health": 2900.0,
+          "cost": {
+            "metal": 500.0,
+            "energy": 950.0
+          },
+          "build_time": 5000.0,
+          "build_power": 150.0,
+          "speed": 0,
+          "range": 0,
+          "damage": 0,
+          "role": "factory",
+          "build_options": [
+            "armpw",
+            "armrock",
+            "armwar",
+            "armflea"
+          ],
+          "combat": {
+            "radius": 42.0,
+            "nominal_dps": 0,
+            "splash_radius": 0,
+            "turn_rate_degrees": 0,
+            "reverse_speed": 0.0,
+            "ground_movement": true,
+            "acceleration": 0,
+            "braking": 0,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0,
+            "front_limited": false
+          }
+        }
+      }
+    },
+    {
+      "name": "C1-930",
+      "authority": {
+        "center": {
+          "x": 1536.0,
+          "z": 768.0
+        },
+        "radius": 2100.0
+      },
+      "map": {
+        "x": 3072.0,
+        "z": 1536.0
+      },
+      "spacing": 96.0,
+      "focus": {
+        "x": 2368.0,
+        "z": 768.0
+      },
+      "reaction_frames": 15,
+      "requests": [
+        {
+          "unit": {
+            "id": 4294967296,
+            "definition": "armpw",
+            "position": {
+              "x": 2362.890380859375,
+              "z": 542.2926025390625
+            },
+            "health": 103.91070556640625,
+            "max_health": 370.0,
+            "active": true,
+            "role": "combat",
+            "range": 180.0,
+            "speed": 87
+          },
+          "goal": {
+            "x": 2305.62158203125,
+            "z": 901.7710571289062
+          },
+          "radius": 11.0,
+          "fixed": false,
+          "motion": {
+            "heading": 1.7055168151855469,
+            "velocity": {
+              "x": -11.68212890625,
+              "z": 86.2115478515625
+            },
+            "acceleration": 372.6,
+            "braking": 621,
+            "turn_rate_degrees": 200.13,
+            "reverse_speed": 0.0,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0
+          },
+          "may_yield": false,
+          "effective_range": 176.4,
+          "native_shots_before_hold": [
+            83
+          ]
+        },
+        {
+          "unit": {
+            "id": 4294967297,
+            "definition": "armpw",
+            "position": {
+              "x": 2427.972412109375,
+              "z": 729.199951171875
+            },
+            "health": 109.31005859375,
+            "max_health": 370.0,
+            "active": true,
+            "role": "combat",
+            "range": 180.0,
+            "speed": 87
+          },
+          "goal": {
+            "x": 2199.087646484375,
+            "z": 769.5119018554688
+          },
+          "radius": 11.0,
+          "fixed": false,
+          "motion": {
+            "heading": 2.342351198196411,
+            "velocity": {
+              "x": -25.97900390625,
+              "z": 26.7095947265625
+            },
+            "acceleration": 372.6,
+            "braking": 621,
+            "turn_rate_degrees": 200.13,
+            "reverse_speed": 0.0,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0
+          },
+          "may_yield": true,
+          "effective_range": 176.4,
+          "native_shots_before_hold": [
+            105
+          ]
+        },
+        {
+          "unit": {
+            "id": 4294967298,
+            "definition": "armflash",
+            "position": {
+              "x": 2514.69873046875,
+              "z": 436.8830871582031
+            },
+            "health": 558.6353759765625,
+            "max_health": 730.0,
+            "active": true,
+            "role": "combat",
+            "range": 180.0,
+            "speed": 101
+          },
+          "goal": {
+            "x": 2305.62158203125,
+            "z": 634.2289428710938
+          },
+          "radius": 15.5,
+          "fixed": false,
+          "motion": {
+            "heading": 1.0245299339294434,
+            "velocity": {
+              "x": 4.2333984375,
+              "z": 6.9598388671875
+            },
+            "acceleration": 61.092,
+            "braking": 122.175,
+            "turn_rate_degrees": 89.65,
+            "reverse_speed": 0.0,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0
+          },
+          "may_yield": false,
+          "effective_range": 176.4,
+          "native_shots_before_hold": [
+            47
+          ]
+        },
+        {
+          "unit": {
+            "id": 4294967299,
+            "definition": "armrock",
+            "position": {
+              "x": 1981.6324462890625,
+              "z": 475.31292724609375
+            },
+            "health": 720.0,
+            "max_health": 720.0,
+            "active": true,
+            "role": "combat",
+            "range": 475.0,
+            "speed": 50.7
+          },
+          "goal": {
+            "x": 2048.940185546875,
+            "z": 544.5919799804688
+          },
+          "radius": 12.0,
+          "fixed": false,
+          "motion": {
+            "heading": 0.7998300790786743,
+            "velocity": {
+              "x": 35.328369140625,
+              "z": 36.36383056640625
+            },
+            "acceleration": 124.2,
+            "braking": 583.74,
+            "turn_rate_degrees": 209.6,
+            "reverse_speed": 0.0,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0
+          },
+          "may_yield": false,
+          "effective_range": 465.5,
+          "native_shots_before_hold": [
+            0
+          ]
+        }
+      ],
+      "tick": 930,
+      "mission": {
+        "schema_version": 1,
+        "id": 1,
+        "revision": 1,
+        "parent": 2,
+        "recipient": 10,
+        "kind": "raid",
+        "intent": "preserve",
+        "issued": 0,
+        "expires": 1830,
+        "deadline": 1800,
+        "priority": 1,
+        "region": {
+          "center": {
+            "x": 1536.0,
+            "z": 768.0
+          },
+          "radius": 2100.0
+        },
+        "rally": {
+          "x": 360.0,
+          "z": 768.0
+        },
+        "target": 4294967302,
+        "roster_revision": 0,
+        "max_expected_loss_metal": 0.0,
+        "constraints": [
+          {
+            "kind": "stay_within",
+            "region": {
+              "center": {
+                "x": 1536.0,
+                "z": 768.0
+              },
+              "radius": 2100.0
+            }
+          }
+        ],
+        "deviations": [
+          "reposition",
+          "change_formation",
+          "request_reinforcement"
+        ],
+        "success": {
+          "kind": "destroy",
+          "target": 4294967302
+        }
+      },
+      "ownership": [
+        {
+          "unit": 4294967296,
+          "owner": 11,
+          "epoch": 1
+        },
+        {
+          "unit": 4294967297,
+          "owner": 11,
+          "epoch": 1
+        },
+        {
+          "unit": 4294967298,
+          "owner": 12,
+          "epoch": 1
+        },
+        {
+          "unit": 4294967299,
+          "owner": 12,
+          "epoch": 1
+        }
+      ],
+      "focus_id": 4294967302,
+      "focus_identity": "armlab",
+      "profiles": {
+        "armpw": {
+          "name": "armpw",
+          "health": 370.0,
+          "cost": {
+            "metal": 54.0,
+            "energy": 900.0
+          },
+          "build_time": 1650.0,
+          "build_power": 0.0,
+          "speed": 87,
+          "range": 180.0,
+          "damage": 9.0,
+          "role": "combat",
+          "build_options": [],
+          "combat": {
+            "radius": 11.0,
+            "nominal_dps": 90.0,
+            "splash_radius": 4,
+            "turn_rate_degrees": 200.13,
+            "reverse_speed": 0.0,
+            "ground_movement": true,
+            "acceleration": 372.6,
+            "braking": 621,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0,
+            "front_limited": false
+          }
+        },
+        "armrock": {
+          "name": "armrock",
+          "health": 720.0,
+          "cost": {
+            "metal": 120.0,
+            "energy": 1000.0
+          },
+          "build_time": 2010.0,
+          "build_power": 0.0,
+          "speed": 50.7,
+          "range": 475.0,
+          "damage": 157.0,
+          "role": "combat",
+          "build_options": [],
+          "combat": {
+            "radius": 12.0,
+            "nominal_dps": 41.31578947368421,
+            "splash_radius": 24,
+            "turn_rate_degrees": 209.6,
+            "reverse_speed": 0.0,
+            "ground_movement": true,
+            "acceleration": 124.2,
+            "braking": 583.74,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0,
+            "front_limited": false
+          }
+        },
+        "armflash": {
+          "name": "armflash",
+          "health": 730.0,
+          "cost": {
+            "metal": 110.0,
+            "energy": 900.0
+          },
+          "build_time": 2000.0,
+          "build_power": 0.0,
+          "speed": 101,
+          "range": 180.0,
+          "damage": 9.0,
+          "role": "combat",
+          "build_options": [],
+          "combat": {
+            "radius": 15.5,
+            "nominal_dps": 90.0,
+            "splash_radius": 4,
+            "turn_rate_degrees": 89.65,
+            "reverse_speed": 0.0,
+            "ground_movement": true,
+            "acceleration": 61.092,
+            "braking": 122.175,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0,
+            "front_limited": false
+          }
+        },
+        "armlab": {
+          "name": "armlab",
+          "health": 2900.0,
+          "cost": {
+            "metal": 500.0,
+            "energy": 950.0
+          },
+          "build_time": 5000.0,
+          "build_power": 150.0,
+          "speed": 0,
+          "range": 0,
+          "damage": 0,
+          "role": "factory",
+          "build_options": [
+            "armpw",
+            "armrock",
+            "armwar",
+            "armflea"
+          ],
+          "combat": {
+            "radius": 42.0,
+            "nominal_dps": 0,
+            "splash_radius": 0,
+            "turn_rate_degrees": 0,
+            "reverse_speed": 0.0,
+            "ground_movement": true,
+            "acceleration": 0,
+            "braking": 0,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0,
+            "front_limited": false
+          }
+        }
+      }
+    }
+  ],
+  "passing_cases": [
+    {
+      "name": "C1-945-passing",
+      "authority": {
+        "center": {
+          "x": 1536.0,
+          "z": 768.0
+        },
+        "radius": 2100.0
+      },
+      "map": {
+        "x": 3072.0,
+        "z": 1536.0
+      },
+      "spacing": 96.0,
+      "focus": {
+        "x": 2368.0,
+        "z": 768.0
+      },
+      "reaction_frames": 15,
+      "requests": [
+        {
+          "unit": {
+            "id": 4294967296,
+            "definition": "armpw",
+            "position": {
+              "x": 2356.0458984375,
+              "z": 585.2509765625
+            },
+            "health": 103.91070556640625,
+            "max_health": 370.0,
+            "active": true,
+            "role": "combat",
+            "range": 180.0,
+            "speed": 87
+          },
+          "goal": {
+            "x": 2305.62158203125,
+            "z": 901.7710571289062
+          },
+          "radius": 11.0,
+          "fixed": false,
+          "motion": {
+            "heading": 1.7287774085998535,
+            "velocity": {
+              "x": -13.68896484375,
+              "z": 85.916748046875
+            },
+            "acceleration": 372.6,
+            "braking": 621,
+            "turn_rate_degrees": 200.13,
+            "reverse_speed": 0.0,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0
+          },
+          "may_yield": false,
+          "effective_range": 176.4,
+          "native_shots_before_hold": [
+            83
+          ]
+        },
+        {
+          "unit": {
+            "id": 4294967297,
+            "definition": "armpw",
+            "position": {
+              "x": 2404.515869140625,
+              "z": 727.9195556640625
+            },
+            "health": 109.31005859375,
+            "max_health": 370.0,
+            "active": true,
+            "role": "combat",
+            "range": 180.0,
+            "speed": 87
+          },
+          "goal": {
+            "x": 2199.087646484375,
+            "z": 769.5119018554688
+          },
+          "radius": 11.0,
+          "fixed": false,
+          "motion": {
+            "heading": 4.0461225509643555,
+            "velocity": {
+              "x": -23.21044921875,
+              "z": -29.5220947265625
+            },
+            "acceleration": 372.6,
+            "braking": 621,
+            "turn_rate_degrees": 200.13,
+            "reverse_speed": 0.0,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0
+          },
+          "may_yield": true,
+          "effective_range": 176.4,
+          "native_shots_before_hold": [
+            110
+          ]
+        },
+        {
+          "unit": {
+            "id": 4294967298,
+            "definition": "armflash",
+            "position": {
+              "x": 2515.26318359375,
+              "z": 448.8202209472656
+            },
+            "health": 558.6353759765625,
+            "max_health": 730.0,
+            "active": true,
+            "role": "combat",
+            "range": 180.0,
+            "speed": 101
+          },
+          "goal": {
+            "x": 2305.62158203125,
+            "z": 634.2289428710938
+          },
+          "radius": 15.5,
+          "fixed": false,
+          "motion": {
+            "heading": 1.806873083114624,
+            "velocity": {
+              "x": -9.052734375,
+              "z": 37.61810302734375
+            },
+            "acceleration": 61.092,
+            "braking": 122.175,
+            "turn_rate_degrees": 89.65,
+            "reverse_speed": 0.0,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0
+          },
+          "may_yield": false,
+          "effective_range": 176.4,
+          "native_shots_before_hold": [
+            47
+          ]
+        },
+        {
+          "unit": {
+            "id": 4294967299,
+            "definition": "armrock",
+            "position": {
+              "x": 1999.296630859375,
+              "z": 493.4948425292969
+            },
+            "health": 720.0,
+            "max_health": 720.0,
+            "active": true,
+            "role": "combat",
+            "range": 475.0,
+            "speed": 50.7
+          },
+          "goal": {
+            "x": 2048.940185546875,
+            "z": 544.5919799804688
+          },
+          "radius": 12.0,
+          "fixed": false,
+          "motion": {
+            "heading": 0.7998265027999878,
+            "velocity": {
+              "x": 35.328369140625,
+              "z": 36.36383056640625
+            },
+            "acceleration": 124.2,
+            "braking": 583.74,
+            "turn_rate_degrees": 209.6,
+            "reverse_speed": 0.0,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0
+          },
+          "may_yield": false,
+          "effective_range": 465.5,
+          "native_shots_before_hold": [
+            1
+          ]
+        }
+      ],
+      "tick": 945,
+      "mission": {
+        "schema_version": 1,
+        "id": 1,
+        "revision": 1,
+        "parent": 2,
+        "recipient": 10,
+        "kind": "raid",
+        "intent": "preserve",
+        "issued": 0,
+        "expires": 1830,
+        "deadline": 1800,
+        "priority": 1,
+        "region": {
+          "center": {
+            "x": 1536.0,
+            "z": 768.0
+          },
+          "radius": 2100.0
+        },
+        "rally": {
+          "x": 360.0,
+          "z": 768.0
+        },
+        "target": 4294967302,
+        "roster_revision": 0,
+        "max_expected_loss_metal": 0.0,
+        "constraints": [
+          {
+            "kind": "stay_within",
+            "region": {
+              "center": {
+                "x": 1536.0,
+                "z": 768.0
+              },
+              "radius": 2100.0
+            }
+          }
+        ],
+        "deviations": [
+          "reposition",
+          "change_formation",
+          "request_reinforcement"
+        ],
+        "success": {
+          "kind": "destroy",
+          "target": 4294967302
+        }
+      },
+      "ownership": [
+        {
+          "unit": 4294967296,
+          "owner": 11,
+          "epoch": 1
+        },
+        {
+          "unit": 4294967297,
+          "owner": 11,
+          "epoch": 1
+        },
+        {
+          "unit": 4294967298,
+          "owner": 12,
+          "epoch": 1
+        },
+        {
+          "unit": 4294967299,
+          "owner": 12,
+          "epoch": 1
+        }
+      ],
+      "focus_id": 4294967302,
+      "focus_identity": "armlab",
+      "profiles": {
+        "armpw": {
+          "name": "armpw",
+          "health": 370.0,
+          "cost": {
+            "metal": 54.0,
+            "energy": 900.0
+          },
+          "build_time": 1650.0,
+          "build_power": 0.0,
+          "speed": 87,
+          "range": 180.0,
+          "damage": 9.0,
+          "role": "combat",
+          "build_options": [],
+          "combat": {
+            "radius": 11.0,
+            "nominal_dps": 90.0,
+            "splash_radius": 4,
+            "turn_rate_degrees": 200.13,
+            "reverse_speed": 0.0,
+            "ground_movement": true,
+            "acceleration": 372.6,
+            "braking": 621,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0,
+            "front_limited": false
+          }
+        },
+        "armrock": {
+          "name": "armrock",
+          "health": 720.0,
+          "cost": {
+            "metal": 120.0,
+            "energy": 1000.0
+          },
+          "build_time": 2010.0,
+          "build_power": 0.0,
+          "speed": 50.7,
+          "range": 475.0,
+          "damage": 157.0,
+          "role": "combat",
+          "build_options": [],
+          "combat": {
+            "radius": 12.0,
+            "nominal_dps": 41.31578947368421,
+            "splash_radius": 24,
+            "turn_rate_degrees": 209.6,
+            "reverse_speed": 0.0,
+            "ground_movement": true,
+            "acceleration": 124.2,
+            "braking": 583.74,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0,
+            "front_limited": false
+          }
+        },
+        "armflash": {
+          "name": "armflash",
+          "health": 730.0,
+          "cost": {
+            "metal": 110.0,
+            "energy": 900.0
+          },
+          "build_time": 2000.0,
+          "build_power": 0.0,
+          "speed": 101,
+          "range": 180.0,
+          "damage": 9.0,
+          "role": "combat",
+          "build_options": [],
+          "combat": {
+            "radius": 15.5,
+            "nominal_dps": 90.0,
+            "splash_radius": 4,
+            "turn_rate_degrees": 89.65,
+            "reverse_speed": 0.0,
+            "ground_movement": true,
+            "acceleration": 61.092,
+            "braking": 122.175,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0,
+            "front_limited": false
+          }
+        },
+        "armlab": {
+          "name": "armlab",
+          "health": 2900.0,
+          "cost": {
+            "metal": 500.0,
+            "energy": 950.0
+          },
+          "build_time": 5000.0,
+          "build_power": 150.0,
+          "speed": 0,
+          "range": 0,
+          "damage": 0,
+          "role": "factory",
+          "build_options": [
+            "armpw",
+            "armrock",
+            "armwar",
+            "armflea"
+          ],
+          "combat": {
+            "radius": 42.0,
+            "nominal_dps": 0,
+            "splash_radius": 0,
+            "turn_rate_degrees": 0,
+            "reverse_speed": 0.0,
+            "ground_movement": true,
+            "acceleration": 0,
+            "braking": 0,
+            "turn_in_place": true,
+            "turn_in_place_angle_limit": 90.0,
+            "front_limited": false
+          }
+        }
+      }
+    }
+  ]
+}

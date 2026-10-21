@@ -1,0 +1,84 @@
+{
+  "status": "bounded_model_configuration_review_candidate_no_default_promotion",
+  "contract": "surround-transit-v3",
+  "source_archive": "runs/ach-905/ach-source.zip",
+  "source_receipt": "runs/ach-905/source-receipt.json",
+  "runner_sha256": "2e29bdd3c2ff8b0c5500673017ab90d90f14693838d789c2373f3008d6152691",
+  "model_sha256": "a4069e0c50c418245fef5e3202a4ce3bae2c83afeca4e097112c38ba1fb67b68",
+  "configuration": {
+    "model": "formation232",
+    "travel_prediction": "nominal",
+    "travel_formation": "assigned",
+    "station_ordering": "stable",
+    "raid_plan_mask": "all",
+    "surround_transit": "separated"
+  },
+  "scope": "Existing ten ordinary cases per model/mode, exposed development and positive training cases; not untouched generalization",
+  "native_ordinary_episodes": 40,
+  "native_hard_control_episodes": 16,
+  "full_replays": 5,
+  "ordinary_goals_succeeded": 40,
+  "rejected_orders": 0,
+  "completion_disagreements": 0,
+  "off_exact_fingerprint_summary_state_hash_and_clock_controls": 28,
+  "within_model_casualty_nonregression": "passed_all_ordinary_cells",
+  "within_model_time_nonregression": "failed_some_cells_explicitly_retained",
+  "joint_comparison_to_production_c1_off": {
+    "goals": "10/10_each",
+    "every_case_casualty_budget": "matched_or_improved",
+    "candidate_losses": 8,
+    "reference_losses": 10,
+    "candidate_episode_ticks": 13392,
+    "reference_episode_ticks": 14724,
+    "episode_tick_reduction_percent": 9.05,
+    "favorable_seed19_objective_and_episode_delta_ticks": 24
+  },
+  "favorable_full_replay_native_pair_minima": {
+    "formation232_seed7": {"pawn_blitz": 99.48, "pawn_pawn": 97.31},
+    "c1_seed19": {"pawn_blitz": 97.71, "pawn_pawn": 99.60},
+    "any_friendly_pair_at_most75": false
+  },
+  "formation_favorable_hold": {
+    "unit": "4294967297",
+    "cancel_tick": 900,
+    "move_tick": 975,
+    "native_launches_during_hold": 22,
+    "distance_during_hold": 0.138,
+    "distance_after_release_before_end": 45.17,
+    "passing_pawn_distance": 213
+  },
+  "isolated_checks": {
+    "core_library_tests": 76,
+    "public_transit_tests": 11,
+    "identity_tests": 3,
+    "strict_core_clippy": "passed",
+    "format": "passed"
+  },
+  "main_integration": "runs/ach-905/main-integration.json; original main bytes matched frozen baseline before eight path copies",
+  "final_merged_verification": {
+    "source_archive_sha256": "4793c546a326b3245964094a82769f24846207c3bab79a9091105306afa70b12",
+    "source_and_fixture_files": 141,
+    "runner_sha256": "62b8fd167baa2b2a040913928eeba98d8cb31875656cac5c8178cd30082dc7fa",
+    "trainer_sha256": "32299108d801d8dcfb817d977ba387e25385c7c3ff57bac99fa09eca7203cb57",
+    "rust_workspace_tests_passed": 562,
+    "existing_ignored_test": 1,
+    "post_lint_public_test_rerun_passed": 11,
+    "strict_all_target_clippy": "passed",
+    "format_and_release_build": "passed",
+    "source_bytes_revalidated_after_build": true,
+    "representative_native_parity": "runs/ach-912/native-parity.json; separated and Off exact outcomes, first clocks, state, configuration, resources and native build",
+    "new_training": "agent-board/ACH-910-report.md; fresh4096 reference/entropy-zero run with native archive32"
+  },
+  "native_report": "agent-board/ACH-905-report.md",
+  "source_report": "agent-board/ACH-900-report.md",
+  "limits": [
+    "V3 does not improve every model/case clock; the coherent formation232 combination is the review candidate",
+    "Ringed precontact geometry still contains a 42.99-unit close pass identical before first divergence",
+    "Full native firing and spacing checked in three separated cases, not all ordinary cells",
+    "C1 favorable final Move did not translate before episode end, although firing continued",
+    "Ringed Rocketeer hold had zero launches during its short hold; range alone does not prove firing",
+    "Local physical forecast omits terrain, collisions and private drivetrain state",
+    "Reaction intervals exceeding 1.25 seconds reject new yields and factory-peer routing instead of clamping",
+    "No full BAR validation and no generic flag or production model promotion"
+  ]
+}

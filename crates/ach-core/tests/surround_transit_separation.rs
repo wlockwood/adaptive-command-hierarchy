@@ -319,6 +319,32 @@ fn nominal_closest(from: Point2, destination: Point2, speed: f32, other: Point2)
     other.distance(Point2::new(from.x + dx * t, from.z + dz * t))
 }
 
+fn moving_closest(
+    a: Point2,
+    goal_a: Point2,
+    speed_a: f32,
+    b: Point2,
+    goal_b: Point2,
+    speed_b: f32,
+) -> f32 {
+    let mut times = [
+        0.,
+        HORIZON,
+        (a.distance(goal_a) / speed_a).clamp(0., HORIZON),
+        (b.distance(goal_b) / speed_b).clamp(0., HORIZON),
+    ];
+    times.sort_by(f32::total_cmp);
+    let relative = |t: f32| {
+        let p = toward(a, goal_a, speed_a * t);
+        let q = toward(b, goal_b, speed_b * t);
+        Point2::new(p.x - q.x, p.z - q.z)
+    };
+    times
+        .windows(2)
+        .map(|t| segment_distance(relative(t[0]), relative(t[1]), Point2::new(0., 0.)))
+        .fold(f32::INFINITY, f32::min)
+}
+
 fn segment_distance(a: Point2, b: Point2, p: Point2) -> f32 {
     nominal_closest(a, b, f32::MAX, p)
 }
@@ -352,8 +378,8 @@ fn tick_750_blitz_gets_a_transit_waypoint_while_every_station_is_unchanged() {
     );
     let station = on.stations[&BLITZ];
     let blitz = pos(&s, BLITZ);
-    // The recorded replay issued exactly this station; the straight chord
-    // passes about 32 units from the settled Pawn.
+    // The recorded replay issued exactly this station. The in-envelope Pawn
+    // still receives its station Move, so its reservation must move as well.
     assert_eq!(off.destinations[&BLITZ], Some(station));
     let at = on.waypoints.get(&BLITZ).copied().expect("transit waypoint");
     assert_eq!(on.destinations[&BLITZ], Some(at), "the waypoint is issued");
@@ -366,10 +392,13 @@ fn tick_750_blitz_gets_a_transit_waypoint_while_every_station_is_unchanged() {
         assert_eq!(on.destinations[&fixed], Some(on.stations[&fixed]));
     }
     let pawn = pos(&s, PAWN1);
-    let before = nominal_closest(blitz, station, 101.0, pawn) / SPACING;
-    let after = nominal_closest(blitz, at, 101.0, pawn) / SPACING;
+    let before = moving_closest(blitz, station, 101., pawn, on.stations[&PAWN1], 87.) / SPACING;
+    let after = moving_closest(blitz, at, 101., pawn, on.stations[&PAWN1], 87.) / SPACING;
     assert!(before < 0.4, "recorded crossing ratio {before}");
-    assert!(after >= 0.95, "detour must restore clearance, got {after}");
+    assert!(
+        after >= 0.999,
+        "detour must restore actual moving-command clearance, got {after}"
+    );
     // Standoff ring: neither the waypoint nor its chord enters 0.75 x range.
     let ring = RANGE * 0.75;
     assert!(segment_distance(blitz, at, focus(&s)) >= ring - 0.01);
@@ -608,7 +637,7 @@ fn superior_force_screen_is_unchanged_and_never_steered() {
 }
 
 #[test]
-fn units_inside_their_firing_envelope_are_fixed_reservations() {
+fn in_envelope_units_keep_station_moves_without_unproven_stops() {
     let mut s = snapshot(TICK_750);
     let f = focus(&s);
     // The Blitz sits on the near side of the focus inside 0.98 x range, with the

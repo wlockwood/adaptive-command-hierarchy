@@ -125,7 +125,7 @@ fn surround_transit_is_identity_neutral_by_default_and_bound_when_selected() {
     assert_eq!(disclosed.len(), 1);
     assert_eq!(disclosed[0]["side"], 0);
     assert_eq!(disclosed[0]["surround_transit"], "separated");
-    assert_eq!(disclosed[0]["contract"], "surround-transit-v1");
+    assert_eq!(disclosed[0]["contract"], "surround-transit-v3");
 
     // Side selection moves only the opposite side's disclosure and identity.
     let mut other = scenario(SurroundTransit::Off);
@@ -176,7 +176,7 @@ fn surround_transit_is_identity_neutral_by_default_and_bound_when_selected() {
         let mut fixed = scenario(SurroundTransit::Separated);
         fixed.bots[0].platoon_policy = policy;
         let m = manifest(&root, "fixed", &serde_json::to_vec(&fixed).unwrap());
-        assert_eq!(m["motion_overrides"][0]["contract"], "surround-transit-v1");
+        assert_eq!(m["motion_overrides"][0]["contract"], "surround-transit-v3");
         let _ = fs::remove_dir_all(root.join("fixed"));
     }
     let _ = fs::remove_dir_all(root);

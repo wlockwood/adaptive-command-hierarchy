@@ -17,6 +17,10 @@ const MAX_GRADIENT_ITERATIONS: usize = 100_000;
 const MAX_IMITATION_EXAMPLES: usize = 250_000;
 const MAX_GRADIENT_BATCH: usize = 4096;
 
+fn actor_archive_disabled(interval: &usize) -> bool {
+    *interval == 0
+}
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum GradientAlgorithm {
@@ -90,6 +94,9 @@ pub struct GradientTrainingConfig {
     pub reward_profile: RewardProfile,
     #[serde(skip_serializing_if = "ActorAdvantageBaseline::is_gae")]
     pub actor_advantage_baseline: ActorAdvantageBaseline,
+    /// Preserve the current raw actor at this update interval; zero disables archiving.
+    #[serde(skip_serializing_if = "actor_archive_disabled")]
+    pub actor_archive_interval: usize,
 }
 
 fn diagnostics_disabled(enabled: &bool) -> bool {
@@ -123,6 +130,7 @@ impl Default for GradientTrainingConfig {
             diagnostics: false,
             reward_profile: RewardProfile::Legacy,
             actor_advantage_baseline: ActorAdvantageBaseline::Gae,
+            actor_archive_interval: 0,
         }
     }
 }
@@ -157,6 +165,11 @@ impl GradientTrainingConfig {
         }
         if self.hidden > 32 || self.epochs == 0 || self.epochs > 100 {
             return Err("hidden must be 0..=32 and epochs must be 1..=100".into());
+        }
+        if self.actor_archive_interval > MAX_GRADIENT_ITERATIONS {
+            return Err(format!(
+                "actor_archive_interval must be <= {MAX_GRADIENT_ITERATIONS}"
+            ));
         }
         if self.batch_size == 0 || self.batch_size > MAX_GRADIENT_BATCH {
             return Err(format!("batch_size must be 1..={MAX_GRADIENT_BATCH}"));
@@ -281,6 +294,24 @@ struct InitialReference {
     rows_sha256: String,
     episodes: u64,
     native_ticks: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+struct ActorArchiveMetadata {
+    schema_version: u32,
+    iteration: usize,
+    reason: String,
+    policy_sha256: String,
+    input_fingerprint: String,
+    bundle_inputs: Vec<BundleInput>,
+    build_identity: serde_json::Value,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct ActorArchiveReport {
+    count: usize,
+    latest_iteration: Option<usize>,
 }
 
 fn collect_initial_reference(
@@ -549,6 +580,10 @@ pub fn run_new(
         initial_reference,
     };
     save_gradient_artifacts(output, &checkpoint)?;
+    if checkpoint.config.actor_archive_interval > 0 {
+        write_actor_archive(output, &checkpoint, 0)?;
+        save_gradient_report(output, &checkpoint, Some(0))?;
+    }
     let target = checkpoint.config.iterations;
     gradient_train_loop(output, &mut checkpoint, train, development, pool, target)
 }
@@ -626,6 +661,17 @@ pub fn resume_run(run_dir: &Path, additional_iterations: usize) -> Result<(), St
     }
     validate_initial_reference(&checkpoint)?;
     reconcile_gradient_history(run_dir, checkpoint.completed_iterations)?;
+    reconcile_actor_archives(run_dir, &checkpoint)?;
+    if checkpoint.config.actor_archive_interval > 0 {
+        let prior_report =
+            reported_actor_archive_summary(run_dir, checkpoint.config.actor_archive_interval)?;
+        let (current_archive, _) = actor_archive_paths(run_dir, checkpoint.completed_iterations);
+        if current_archive.is_file()
+            && prior_report.latest_iteration != Some(checkpoint.completed_iterations)
+        {
+            save_gradient_report(run_dir, &checkpoint, Some(checkpoint.completed_iterations))?;
+        }
+    }
     let train = prepare_cases(&checkpoint.config.train, checkpoint.config.side)?;
     let development = prepare_cases(&checkpoint.config.development, checkpoint.config.side)?;
     validate_resolved_partitions(&train, &development)?;
@@ -676,6 +722,336 @@ fn gradient_fingerprint(
     let inputs = gradient_bundle_inputs(config, parent)?;
     let encoded = serde_json::to_vec(&(build_identity(), semantic, inputs)).map_err(display_err)?;
     Ok(sha256(&encoded))
+}
+
+fn actor_archive_paths(output: &Path, iteration: usize) -> (PathBuf, PathBuf) {
+    let stem = format!("iteration-{iteration:06}");
+    let directory = output.join("actor-archive");
+    (
+        directory.join(format!("{stem}.json")),
+        directory.join(format!("{stem}.metadata.json")),
+    )
+}
+
+fn parse_actor_archive_name(name: &str) -> Result<(usize, bool), String> {
+    let (stem, metadata) = if let Some(stem) = name.strip_suffix(".metadata.json") {
+        (stem, true)
+    } else if let Some(stem) = name.strip_suffix(".json") {
+        (stem, false)
+    } else {
+        return Err(format!("actor archive contains unexpected file {name:?}"));
+    };
+    let Some(digits) = stem.strip_prefix("iteration-") else {
+        return Err(format!("actor archive contains unexpected file {name:?}"));
+    };
+    if digits.len() != 6 || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(format!(
+            "actor archive contains invalid iteration name {name:?}"
+        ));
+    }
+    let iteration = digits
+        .parse::<usize>()
+        .map_err(|error| format!("invalid actor archive iteration in {name:?}: {error}"))?;
+    if iteration > MAX_GRADIENT_ITERATIONS {
+        return Err(format!(
+            "actor archive iteration {iteration} exceeds the configured bound"
+        ));
+    }
+    Ok((iteration, metadata))
+}
+
+fn scan_actor_archive_files(output: &Path) -> Result<(BTreeSet<usize>, BTreeSet<usize>), String> {
+    let directory = output.join("actor-archive");
+    if !directory.exists() {
+        return Ok((BTreeSet::new(), BTreeSet::new()));
+    }
+    let mut models = BTreeSet::new();
+    let mut metadata = BTreeSet::new();
+    for entry in fs::read_dir(&directory).map_err(display_err)? {
+        let entry = entry.map_err(display_err)?;
+        if !entry.file_type().map_err(display_err)?.is_file() {
+            return Err("actor archive contains a non-file entry".into());
+        }
+        let name = entry
+            .file_name()
+            .into_string()
+            .map_err(|_| "actor archive filename is not valid UTF-8")?;
+        let (iteration, is_metadata) = parse_actor_archive_name(&name)?;
+        let inserted = if is_metadata {
+            metadata.insert(iteration)
+        } else {
+            models.insert(iteration)
+        };
+        if !inserted {
+            return Err(format!("actor archive repeats iteration {iteration}"));
+        }
+        if models.len().max(metadata.len()) > MAX_GRADIENT_ITERATIONS + 1 {
+            return Err("actor archive exceeds the maximum snapshot count".into());
+        }
+    }
+    Ok((models, metadata))
+}
+
+fn expected_actor_archive_iterations(checkpoint: &GradientCheckpoint) -> BTreeSet<usize> {
+    let interval = checkpoint.config.actor_archive_interval;
+    let completed = checkpoint.completed_iterations;
+    let mut expected = BTreeSet::from([0]);
+    if interval > 0 {
+        let mut iteration = interval;
+        while iteration <= completed {
+            expected.insert(iteration);
+            let Some(next) = iteration.checked_add(interval) else {
+                break;
+            };
+            iteration = next;
+        }
+        if interval > 0
+            && completed == checkpoint.config.iterations
+            && !completed.is_multiple_of(interval)
+        {
+            expected.insert(completed);
+        }
+    }
+    expected
+}
+
+fn write_actor_archive(
+    output: &Path,
+    checkpoint: &GradientCheckpoint,
+    iteration: usize,
+) -> Result<(), String> {
+    if checkpoint.config.actor_archive_interval == 0
+        || iteration != checkpoint.completed_iterations
+        || iteration > MAX_GRADIENT_ITERATIONS
+    {
+        return Err("invalid actor archive iteration or disabled archive option".into());
+    }
+    fs::create_dir_all(output.join("actor-archive")).map_err(display_err)?;
+    let (model_path, metadata_path) = actor_archive_paths(output, iteration);
+    let model_json = checkpoint.actor.to_json().map_err(display_err)?;
+    let interval = checkpoint.config.actor_archive_interval;
+    let reason = if iteration == 0 {
+        "initial"
+    } else if iteration.is_multiple_of(interval) {
+        "interval"
+    } else if iteration == checkpoint.config.iterations {
+        "final"
+    } else {
+        return Err(format!(
+            "iteration {iteration} is not an actor archive boundary"
+        ));
+    };
+    let metadata = ActorArchiveMetadata {
+        schema_version: 1,
+        iteration,
+        reason: reason.into(),
+        policy_sha256: sha256(model_json.as_bytes()),
+        input_fingerprint: checkpoint.input_fingerprint.clone(),
+        bundle_inputs: checkpoint.bundle_inputs.clone(),
+        build_identity: checkpoint.build_identity.clone(),
+    };
+    let metadata_json = serde_json::to_vec_pretty(&metadata).map_err(display_err)?;
+
+    for (path, expected) in [
+        (&model_path, model_json.as_bytes()),
+        (&metadata_path, metadata_json.as_slice()),
+    ] {
+        if path.exists() && fs::read(path).map_err(display_err)? != expected {
+            return Err(format!(
+                "actor archive collision or corrupt existing file {}",
+                path.display()
+            ));
+        }
+    }
+    if !model_path.exists() {
+        atomic_write(&model_path, model_json.as_bytes())?;
+    }
+    if !metadata_path.exists() {
+        atomic_write(&metadata_path, &metadata_json)?;
+    }
+    Ok(())
+}
+
+fn validate_actor_archive(
+    output: &Path,
+    checkpoint: &GradientCheckpoint,
+    iteration: usize,
+) -> Result<(), String> {
+    let (model_path, metadata_path) = actor_archive_paths(output, iteration);
+    let model_bytes = fs::read(&model_path).map_err(display_err)?;
+    let metadata_bytes = fs::read(&metadata_path).map_err(display_err)?;
+    let model = DensePolicy::from_json(std::str::from_utf8(&model_bytes).map_err(|error| {
+        format!("actor archive model is not UTF-8 at iteration {iteration}: {error}")
+    })?)
+    .map_err(|error| format!("actor archive model is invalid at iteration {iteration}: {error}"))?;
+    platoon_policy::validate_model(&model).map_err(|error| {
+        format!("actor archive model validation failed at iteration {iteration}: {error}")
+    })?;
+    if iteration == checkpoint.completed_iterations
+        && checkpoint.actor.to_json().map_err(display_err)?.as_bytes() != model_bytes
+    {
+        return Err(format!(
+            "actor archive model differs from the committed checkpoint at iteration {iteration}"
+        ));
+    }
+    let metadata: ActorArchiveMetadata =
+        serde_json::from_slice(&metadata_bytes).map_err(|error| {
+            format!("actor archive metadata is invalid at iteration {iteration}: {error}")
+        })?;
+    let interval = checkpoint.config.actor_archive_interval;
+    let reason_matches = if iteration == 0 {
+        metadata.reason == "initial"
+    } else if iteration.is_multiple_of(interval) {
+        metadata.reason == "interval"
+    } else {
+        metadata.reason == "final"
+    };
+    if metadata.schema_version != 1
+        || metadata.iteration != iteration
+        || !reason_matches
+        || metadata.policy_sha256 != sha256(&model_bytes)
+        || metadata.input_fingerprint != checkpoint.input_fingerprint
+        || metadata.bundle_inputs != checkpoint.bundle_inputs
+        || metadata.build_identity != checkpoint.build_identity
+    {
+        return Err(format!(
+            "actor archive metadata mismatch at iteration {iteration}"
+        ));
+    }
+    Ok(())
+}
+
+fn reported_actor_archive_summary(
+    output: &Path,
+    expected_interval: usize,
+) -> Result<ActorArchiveReport, String> {
+    let path = output.join("report.json");
+    if !path.exists() {
+        return Ok(ActorArchiveReport::default());
+    }
+    let report: serde_json::Value =
+        serde_json::from_slice(&fs::read(path).map_err(display_err)?).map_err(display_err)?;
+    let Some(archive) = report.get("actor_archive") else {
+        if report
+            .get("completed_iterations")
+            .and_then(serde_json::Value::as_u64)
+            == Some(0)
+        {
+            return Ok(ActorArchiveReport::default());
+        }
+        return Err("actor archive report is missing its archive summary".into());
+    };
+    if archive.get("interval").and_then(serde_json::Value::as_u64)
+        != u64::try_from(expected_interval).ok()
+        || archive
+            .get("maximum_count")
+            .and_then(serde_json::Value::as_u64)
+            != Some((MAX_GRADIENT_ITERATIONS + 1) as u64)
+        || archive
+            .get("metadata_schema_version")
+            .and_then(serde_json::Value::as_u64)
+            != Some(1)
+    {
+        return Err("actor archive report contract does not match the checkpoint".into());
+    }
+    let count = archive
+        .get("count")
+        .and_then(serde_json::Value::as_u64)
+        .and_then(|value| usize::try_from(value).ok())
+        .ok_or("actor archive report has no valid count")?;
+    let latest_iteration = match archive.get("latest_iteration") {
+        Some(serde_json::Value::Null) => None,
+        Some(value) => Some(
+            value
+                .as_u64()
+                .and_then(|value| usize::try_from(value).ok())
+                .ok_or("actor archive report has an invalid latest iteration")?,
+        ),
+        None => return Err("actor archive report has no latest iteration field".into()),
+    };
+    if count > MAX_GRADIENT_ITERATIONS + 1
+        || (count == 0) != latest_iteration.is_none()
+        || latest_iteration.is_some_and(|iteration| iteration > MAX_GRADIENT_ITERATIONS)
+    {
+        return Err("actor archive report count or latest iteration is inconsistent".into());
+    }
+    Ok(ActorArchiveReport {
+        count,
+        latest_iteration,
+    })
+}
+
+fn reconcile_actor_archives(output: &Path, checkpoint: &GradientCheckpoint) -> Result<(), String> {
+    if checkpoint.config.actor_archive_interval == 0 {
+        return Ok(());
+    }
+    let (models, metadata) = scan_actor_archive_files(output)?;
+    let expected = expected_actor_archive_iterations(checkpoint);
+    let mut present = models.union(&metadata).copied().collect::<BTreeSet<_>>();
+    let reported =
+        reported_actor_archive_summary(output, checkpoint.config.actor_archive_interval)?;
+    if reported
+        .latest_iteration
+        .is_some_and(|iteration| iteration > checkpoint.completed_iterations)
+    {
+        return Err("actor archive report includes an uncommitted future iteration".into());
+    }
+    for iteration in present.clone() {
+        if iteration > checkpoint.completed_iterations {
+            return Err(format!(
+                "actor archive iteration {iteration} is newer than the committed checkpoint"
+            ));
+        }
+        if models.contains(&iteration) && metadata.contains(&iteration) {
+            validate_actor_archive(output, checkpoint, iteration)?;
+        } else if iteration != checkpoint.completed_iterations {
+            return Err(format!(
+                "actor archive pair is incomplete at iteration {iteration}"
+            ));
+        }
+    }
+    for iteration in expected {
+        if iteration > checkpoint.completed_iterations {
+            continue;
+        }
+        if !present.contains(&iteration) {
+            if iteration != checkpoint.completed_iterations {
+                return Err(format!(
+                    "actor archive is missing committed iteration {iteration}"
+                ));
+            }
+            write_actor_archive(output, checkpoint, iteration)?;
+            present.insert(iteration);
+        } else if !(models.contains(&iteration) && metadata.contains(&iteration)) {
+            write_actor_archive(output, checkpoint, iteration)?;
+            validate_actor_archive(output, checkpoint, iteration)?;
+        }
+    }
+    let (models, metadata) = scan_actor_archive_files(output)?;
+    if models != metadata {
+        return Err("actor archive model/metadata pair is incomplete after reconciliation".into());
+    }
+    let actual_count = models.len();
+    let actual_latest = models.last().copied();
+    let one_unreported_current = actual_count == reported.count.saturating_add(1)
+        && actual_latest == Some(checkpoint.completed_iterations)
+        && reported
+            .latest_iteration
+            .is_none_or(|iteration| iteration < checkpoint.completed_iterations);
+    if reported.count > actual_count
+        || (reported.count != actual_count && !one_unreported_current)
+        || (reported.count == actual_count && reported.latest_iteration != actual_latest)
+    {
+        return Err("actor archive files do not match the checkpoint report".into());
+    }
+    Ok(())
+}
+
+fn should_archive_iteration(checkpoint: &GradientCheckpoint, target: usize) -> bool {
+    let interval = checkpoint.config.actor_archive_interval;
+    interval > 0
+        && (checkpoint.completed_iterations.is_multiple_of(interval)
+            || checkpoint.completed_iterations == target)
 }
 
 fn validate_adam_state(optimizer: &Adam, expected_parameters: usize) -> Result<(), String> {
@@ -925,6 +1301,10 @@ fn gradient_train_loop(
         }
         append_gradient_history(output, &row)?;
         save_gradient_artifacts(output, checkpoint)?;
+        if should_archive_iteration(checkpoint, target_iteration) {
+            write_actor_archive(output, checkpoint, checkpoint.completed_iterations)?;
+            save_gradient_report(output, checkpoint, Some(checkpoint.completed_iterations))?;
+        }
         println!(
             "gradient {}/{} {:?} train {:.2} dev {:.2} best {:.2}; {} episodes, {} ticks, {:.1} episodes/s, {:.1} ticks/s, ETA {:.0}s{}",
             checkpoint.completed_iterations,
@@ -1587,6 +1967,14 @@ fn save_gradient_artifacts(output: &Path, checkpoint: &GradientCheckpoint) -> Re
         &output.join("checkpoint.json"),
         &serde_json::to_vec_pretty(checkpoint).map_err(display_err)?,
     )?;
+    save_gradient_report(output, checkpoint, None)
+}
+
+fn save_gradient_report(
+    output: &Path,
+    checkpoint: &GradientCheckpoint,
+    archived_iteration: Option<usize>,
+) -> Result<(), String> {
     let mut report = serde_json::json!({
         "schema_version": checkpoint.schema_version,
         "build_identity": checkpoint.build_identity,
@@ -1611,6 +1999,35 @@ fn save_gradient_artifacts(output: &Path, checkpoint: &GradientCheckpoint) -> Re
         report["initial_reference"] = serde_json::to_value(reference).map_err(display_err)?;
         report["actor_advantage_baseline"] = "initial_reference".into();
         report["actor_advantage_contract"] = "actor-only (sampled terminal score - frozen initial greedy case/seed score)/1000, f64 subtraction then f32; GAE critic targets unchanged; eligible-sample standardization can erase uniform deltas; fixed-baseline expectation applies to unclipped on-policy gradients, not arbitrary multi-epoch clipped PPO".into();
+    }
+    if checkpoint.config.actor_archive_interval > 0 {
+        let mut archive =
+            reported_actor_archive_summary(output, checkpoint.config.actor_archive_interval)?;
+        if let Some(iteration) = archived_iteration {
+            validate_actor_archive(output, checkpoint, iteration)?;
+            match archive.latest_iteration {
+                Some(latest) if latest == iteration => {}
+                Some(latest) if latest < iteration => {
+                    archive.count = archive
+                        .count
+                        .checked_add(1)
+                        .ok_or("actor archive count overflow")?;
+                    archive.latest_iteration = Some(iteration);
+                }
+                None => {
+                    archive.count = 1;
+                    archive.latest_iteration = Some(iteration);
+                }
+                Some(_) => return Err("actor archives cannot be reported out of order".into()),
+            }
+        }
+        report["actor_archive"] = serde_json::json!({
+            "interval": checkpoint.config.actor_archive_interval,
+            "count": archive.count,
+            "latest_iteration": archive.latest_iteration,
+            "maximum_count": MAX_GRADIENT_ITERATIONS + 1,
+            "metadata_schema_version": 1,
+        });
     }
     atomic_write(
         &output.join("report.json"),

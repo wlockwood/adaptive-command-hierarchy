@@ -1169,8 +1169,10 @@ impl HierarchyBot {
                         self.config.travel_formation == TravelFormation::Line
                             && !matches!(self.plan_context.plan, Some(2 | 3)),
                     );
-                    self.combat_positioner
-                        .configure_surround_transit(self.config.surround_transit);
+                    self.combat_positioner.configure_surround_transit(
+                        self.config.surround_transit,
+                        self.config.cadences.execution,
+                    );
                     let (commands, report) = self.combat_positioner.process(
                         order,
                         s,

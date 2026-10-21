@@ -84,3 +84,22 @@ The new directory contains `metrics.json`: retained outcomes, per-side first-suc
 The explicit experiment is `ppo-reference-positive.json`: entropy zero and `actor_advantage_baseline: initial_reference`. The paired control removes that key (default GAE) and also sets entropy zero. Reference mode uses a frozen initial greedy score for each training scenario/seed when assigning actor advantages; the critic still trains on its normal targets. This tests a different baseline, not a proven learning fix. The implemented matched512 pilot is complete: neither arm produced a faster safe candidate under [ordinary qualification](../../agent-board/ACH-902-report.md). A fresh matched8192 duration trial is preparing; its results cannot be assumed from development scores. Never resume an older GAE campaign with changed options.
 
 Reference mode requires PPO, an explicit initial model, `gamma: 1` and `gae_lambda: 1`. It adds one counted greedy reference episode per training scenario/seed at startup, stores the scores and their input/model identity, and reuses them on resume. `gae` is the unchanged default. With zero entropy, an all-zero actor gradient leaves actor optimizer state untouched; critic training continues. Clipping and batch standardization still limit the interpretation of this experiment. No safer or faster learned result has been qualified.
+
+## Spaced combat review
+
+The v3 traffic repair with formation232 is a review candidate: ten ordinary goals, eight versus production C1's ten losses, and9.05% fewer total episode ticks. The two traced favorable crossing pairs remain97–99 units apart. One favorable case is24ticks slower; earlier no-focus spacing remains open. This result combines existing learned weights with a repaired executor, not a newly learned time-reward gain. [Native comparison](../../agent-board/ACH-905-report.md).
+
+Prepare an explicit learner-only configuration and play it:
+
+```powershell
+python tools/prepare-motion-experiment.py --mode nominal --surround-transit separated --base-config examples/bar-efficiency/ppo-reference-positive.json --initial-policy models/platoon/formation-headroom-candidate-2026-10-21.json --out runs/my-spaced-inputs
+cargo run --release -p ach-runner -- --scenario runs/my-spaced-inputs/train/00-raid-open-road-favorable-two-defenders.json --seed 7 --platoon-model runs/my-spaced-inputs/initial-policy.json --out runs/my-spaced-replay
+```
+
+Open `runs/my-spaced-replay/replay.html`. The repair uses current own movement and the actual decision interval to yield before braking becomes unsafe. A held unit can keep firing while teammates pass. Extended avoidance waypoints must progress toward the assigned station. Default Off behavior is preserved.
+
+## Preserve intermediate actors during training
+
+Set `"actor_archive_interval": 32` in a fresh gradient configuration to save the initial model, every32updates and the final update under `actor-archive/`. Each model has metadata binding its iteration, SHA-256, inputs and build. These are raw policies requiring ordinary qualification; `best-policy.json` remains the independent development selection.
+
+The trainer writes these files directly. No external snapshot monitor is required. Resume verifies existing files and can repair the latest partial pair from checkpoint state; corrupt or missing earlier archives are reported. Zero or omitted disables archiving and preserves existing learning and artifacts. Use the frozen executable belonging to the run when resuming. [Implementation and checks](../../agent-board/ACH-908-report.md).
