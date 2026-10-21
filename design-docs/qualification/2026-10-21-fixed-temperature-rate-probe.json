@@ -1,0 +1,500 @@
+{
+  "task": "ACH-984",
+  "status": "complete; sampled mechanism gates pass but no faster-safe actor",
+  "utc": "2026-10-21T21:35:19.277372+00:00",
+  "actual_outer_final": {
+    "finished_utc": "2026-10-21T21:34:35.473698+00:00",
+    "pid": 64928,
+    "actual_exit_code": 0,
+    "exit_observation": "owned Popen.wait() return value",
+    "start_identity": {
+      "checked_utc": "2026-10-21T21:33:43.543636+00:00",
+      "pid": 64928,
+      "alive_when_checked": true,
+      "expected_image": "C:\\Users\\jinks\\AppData\\Local\\Programs\\Python\\Python310\\python.exe",
+      "actual_image": "C:\\Users\\jinks\\AppData\\Local\\Programs\\Python\\Python310\\python.exe",
+      "image_matches": true,
+      "executable_sha256": "3cce33d75d6fdae4e004d0bdf149320b3147482a9caf370079dcb9c191a1b260"
+    },
+    "errors_before_exit_commit": [],
+    "status": "exited"
+  },
+  "training": [
+    {
+      "job": "T00625LR-gae",
+      "completed_iterations": 64,
+      "completed_episodes": 816,
+      "native_ticks": 1115396,
+      "selected_iteration": 0,
+      "final_process": {
+        "finished_utc": "2026-10-21T21:34:30.068613+00:00",
+        "pid": 85428,
+        "actual_exit_code": 0,
+        "exit_observation": "owned Popen.wait() return value",
+        "start_identity": {
+          "checked_utc": "2026-10-21T21:33:43.898802+00:00",
+          "pid": 85428,
+          "alive_when_checked": true,
+          "expected_image": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-978\\frozen\\ach-train.exe",
+          "actual_image": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-978\\frozen\\ach-train.exe",
+          "image_matches": true,
+          "executable_sha256": "e6619efa060636509c018f2fb7fb0a2f56864e828a3b93f50a9320afb3ecbe15"
+        },
+        "errors_before_exit_commit": [],
+        "status": "exited"
+      },
+      "final_process_sha256": "244bb0ff855d77e616e86f42eb93613f443b6464f7ff8d64bddc00bd04b7d7da",
+      "checkpoint_sha256": "7ac8d5ba4291d26a96297445b6ed03fe6ef656f7321b33d7fa5344d3a1f3355e",
+      "best_policy_sha256": "a4069e0c50c418245fef5e3202a4ce3bae2c83afeca4e097112c38ba1fb67b68",
+      "history_sha256": "69294e4d727cafe1dea6ffc19eeef91d70077f53be701af843587693d66944a3"
+    },
+    {
+      "job": "T00625LR-initial_reference",
+      "completed_iterations": 64,
+      "completed_episodes": 822,
+      "native_ticks": 1119825,
+      "selected_iteration": 17,
+      "final_process": {
+        "finished_utc": "2026-10-21T21:34:30.512054+00:00",
+        "pid": 76952,
+        "actual_exit_code": 0,
+        "exit_observation": "owned Popen.wait() return value",
+        "start_identity": {
+          "checked_utc": "2026-10-21T21:33:44.050277+00:00",
+          "pid": 76952,
+          "alive_when_checked": true,
+          "expected_image": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-978\\frozen\\ach-train.exe",
+          "actual_image": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-978\\frozen\\ach-train.exe",
+          "image_matches": true,
+          "executable_sha256": "e6619efa060636509c018f2fb7fb0a2f56864e828a3b93f50a9320afb3ecbe15"
+        },
+        "errors_before_exit_commit": [],
+        "status": "exited"
+      },
+      "final_process_sha256": "35b31766ccfd9d9d08ccbd99cc3de55ae8b799edce2400d35df1621d4e6548ab",
+      "checkpoint_sha256": "9eff9c0fc7ba422cd542a08a5eeba71768768bd89d4d5ca2c4dbd6f34d830664",
+      "best_policy_sha256": "bce7827681d03f6ba69e972c55f6fa8ebac51865dffd1d2d80dccbe3f7aa0f59",
+      "history_sha256": "39401d9cef50a196750b1deee1686cf20a64e2040fe0182b4a265df68eb70599"
+    }
+  ],
+  "training_episodes": 1638,
+  "training_ticks": 2235221,
+  "all80_goals_actors_zero_rejects_disagreements": true,
+  "new_native_actual_exit0": 60,
+  "reused_logical_cells": 20,
+  "qualification_after_both_actual_exits": true,
+  "initial_allten_physical_parity": true,
+  "source225_exe_inputs_scripts_closure": true,
+  "changed_safe_actor_count": 2,
+  "faster_safe_actor_count": 0,
+  "overall_AND_late_sampled_predictions_pass": true,
+  "evidence_sha256": {
+    "input-manifest.json": "70896ea3e17677dfe74960334d6c0b10f9412f4dca85319d1f028f13ab528183",
+    "readiness.json": "848c4deda13ad271b4b43073de53414f889cec3c69867a612aa88e9de5dbfc61",
+    "decision-summary.json": "7489ef849965b1c47defdcc60c433f34686e0b61318198522fb258e980be3f2b",
+    "qualification/results.json": "2a502c630c2433468901477944299e696be3cf9ac39c8a8edf5a19121feb953b",
+    "qualification/completion-receipt.json": "ca142e93f8335080a296d40b9fbb9d4fd8cd0e62d826c7522d77a222c561f018",
+    "root-launch-authorization.json": "a60c01c0d5de91898ff3a8c9adaa5569fdd7facb10daf5ecf884495fa4b31d70"
+  },
+  "no_extension_or_promotion": true,
+  "sampled_and_greedy_summary": {
+    "late_windows_both_pass": true,
+    "overall_AND_late_pass": true,
+    "extra_monitors": [
+      {
+        "first16": {
+          "updates": [
+            1,
+            16
+          ],
+          "episodes": 96,
+          "switch_median": 6.0,
+          "qualified_failures": 0,
+          "failure_fraction": 0.0,
+          "unforced": 13691,
+          "greedy_deviations": 227,
+          "deviation_ratio": 0.016580235191001387,
+          "weighted_entropy": 0.048567153072435705,
+          "mean_update_KL": 0.0005152289559515483,
+          "mean_update_clip_fraction": 0.005521152000640944,
+          "mechanism_pass": true
+        },
+        "last16": {
+          "updates": [
+            49,
+            64
+          ],
+          "episodes": 96,
+          "switch_median": 6.0,
+          "qualified_failures": 0,
+          "failure_fraction": 0.0,
+          "unforced": 13405,
+          "greedy_deviations": 231,
+          "deviation_ratio": 0.01723237597911227,
+          "weighted_entropy": 0.048224767886020974,
+          "mean_update_KL": 0.000565012568404936,
+          "mean_update_clip_fraction": 0.00439672706089025,
+          "mechanism_pass": true
+        },
+        "window_parameter_disclosure": "No archive16/48 exists; parameter movement is measured at raw32/64 and selected only, never inferred from history.",
+        "job": "T00625LR-gae",
+        "unforced_count": 54188,
+        "greedy_deviations": 911,
+        "deviations_per_unforced": 0.016811840259836126,
+        "unforced_weighted_mean_entropy": 0.047186675784342096,
+        "entropy_note": "Existing sampled-policy entropy; weighted by unforced decisions, not greedy-action entropy.",
+        "mean_update_approx_KL": 0.0004527378094821209,
+        "mean_update_clip_fraction": 0.005216018367241963,
+        "parameter_deltas": [
+          {
+            "actor": "raw32",
+            "L2_from_initializer": 0.11215091749379226,
+            "Linf_from_initializer": 0.04070946,
+            "changed_parameters": 235,
+            "parameters": 388
+          },
+          {
+            "actor": "raw64",
+            "L2_from_initializer": 0.16786244621318694,
+            "Linf_from_initializer": 0.060058780000000006,
+            "changed_parameters": 235,
+            "parameters": 388
+          },
+          {
+            "actor": "selected",
+            "L2_from_initializer": 0.0,
+            "Linf_from_initializer": 0.0,
+            "changed_parameters": 0,
+            "parameters": 388
+          }
+        ],
+        "actor_eligible_samples": 54188,
+        "raw_nonzero_advantage_samples": 54188,
+        "raw_nonzero_fraction": 1.0,
+        "zero_eligible_update_rows": 0,
+        "all_raw_zero_update_rows": 0,
+        "warning": "Counts/entropy/parameter deltas reveal starvation; no threshold fitted and no E2b change."
+      },
+      {
+        "first16": {
+          "updates": [
+            1,
+            16
+          ],
+          "episodes": 96,
+          "switch_median": 6.0,
+          "qualified_failures": 1,
+          "failure_fraction": 0.010416666666666666,
+          "unforced": 13834,
+          "greedy_deviations": 216,
+          "deviation_ratio": 0.015613705363596936,
+          "weighted_entropy": 0.04462408272133402,
+          "mean_update_KL": 0.0004904912256707972,
+          "mean_update_clip_fraction": 0.00520577609797571,
+          "mechanism_pass": false
+        },
+        "last16": {
+          "updates": [
+            49,
+            64
+          ],
+          "episodes": 96,
+          "switch_median": 6.0,
+          "qualified_failures": 0,
+          "failure_fraction": 0.0,
+          "unforced": 13877,
+          "greedy_deviations": 226,
+          "deviation_ratio": 0.016285940765295093,
+          "weighted_entropy": 0.04027243096672248,
+          "mean_update_KL": 0.0003067824522041996,
+          "mean_update_clip_fraction": 0.004903839455332404,
+          "mechanism_pass": true
+        },
+        "window_parameter_disclosure": "No archive16/48 exists; parameter movement is measured at raw32/64 and selected only, never inferred from history.",
+        "job": "T00625LR-initial_reference",
+        "unforced_count": 55628,
+        "greedy_deviations": 874,
+        "deviations_per_unforced": 0.015711512188106708,
+        "unforced_weighted_mean_entropy": 0.041981984494055324,
+        "entropy_note": "Existing sampled-policy entropy; weighted by unforced decisions, not greedy-action entropy.",
+        "mean_update_approx_KL": 0.0003611868173077909,
+        "mean_update_clip_fraction": 0.004666144191400008,
+        "parameter_deltas": [
+          {
+            "actor": "raw32",
+            "L2_from_initializer": 0.027690821998100572,
+            "Linf_from_initializer": 0.008322925000000009,
+            "changed_parameters": 234,
+            "parameters": 388
+          },
+          {
+            "actor": "raw64",
+            "L2_from_initializer": 0.05579762244161217,
+            "Linf_from_initializer": 0.015619300000000003,
+            "changed_parameters": 235,
+            "parameters": 388
+          },
+          {
+            "actor": "selected",
+            "L2_from_initializer": 0.011215712631345756,
+            "Linf_from_initializer": 0.0016741399999999906,
+            "changed_parameters": 234,
+            "parameters": 388
+          }
+        ],
+        "actor_eligible_samples": 55628,
+        "raw_nonzero_advantage_samples": 54464,
+        "raw_nonzero_fraction": 0.9790752858272812,
+        "zero_eligible_update_rows": 0,
+        "all_raw_zero_update_rows": 0,
+        "warning": "Counts/entropy/parameter deltas reveal starvation; no threshold fitted and no E2b change."
+      }
+    ],
+    "jobs": [
+      {
+        "job": "T00625LR-gae",
+        "temperature": 0.0625,
+        "P_switch_median": 6.0,
+        "P_switch_at_most6": true,
+        "P_fail_count": 0,
+        "P_fail_denominator": 384,
+        "P_fail_fraction": 0.0,
+        "P_fail_at_most1percent": true,
+        "prediction_pass": true,
+        "reference_score_delta_counts": {
+          "null_or_absent": 384,
+          "exact_zero": 0,
+          "nonzero": 0
+        },
+        "reference_actor_advantage_counts": {
+          "null_or_absent": 384,
+          "exact_zero": 0,
+          "nonzero": 0
+        },
+        "temperature_summary_monitor": {
+          "schema_version": 1,
+          "temperature": 0.0625,
+          "validated_rows": 64,
+          "validated_episodes": 384,
+          "actor_advantage_totals": {
+            "eligible": 54188,
+            "raw_zero": 0,
+            "raw_nonzero": 54188,
+            "raw_positive": 26319,
+            "raw_negative": 27869,
+            "standardized_positive": 26068,
+            "standardized_zero": 0,
+            "standardized_negative": 28120,
+            "zero_raw_made_positive": 0,
+            "zero_raw_made_negative": 0
+          },
+          "reference_delta_episode_totals": null,
+          "E2b_hazard": "Exact zero raw advantages made positive/negative are counted, not corrected; no E2b change authorized"
+        },
+        "greedy_actors": [
+          {
+            "id": "T00625LR-gae-raw-000000",
+            "kind": "raw",
+            "iteration": 0,
+            "safe": true,
+            "six_Raid_first_success_sum": 7077,
+            "faster_safe": false,
+            "whole_episode_ticks": 13392,
+            "failed_cases": []
+          },
+          {
+            "id": "T00625LR-gae-raw-000032",
+            "kind": "raw",
+            "iteration": 32,
+            "safe": false,
+            "six_Raid_first_success_sum": 7193,
+            "faster_safe": false,
+            "whole_episode_ticks": 13506,
+            "failed_cases": [
+              {
+                "case": "raid-crossfire-moderate-three-defenders-7",
+                "losses": 2,
+                "initializer_cap": 1,
+                "C1_cap": 1,
+                "gates": {
+                  "goal": true,
+                  "actor": true,
+                  "zero_rejects": true,
+                  "zero_disagreements": true,
+                  "initializer_loss_cap": false,
+                  "C1_loss_cap": false,
+                  "objective_clock_present": true
+                },
+                "objective_success_ticks": [
+                  1407,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "T00625LR-gae-raw-000064",
+            "kind": "raw",
+            "iteration": 64,
+            "safe": true,
+            "six_Raid_first_success_sum": 7080,
+            "faster_safe": false,
+            "whole_episode_ticks": 13398,
+            "failed_cases": []
+          },
+          {
+            "id": "T00625LR-gae-selected",
+            "kind": "selected",
+            "iteration": 0,
+            "safe": true,
+            "six_Raid_first_success_sum": 7077,
+            "faster_safe": false,
+            "whole_episode_ticks": 13392,
+            "failed_cases": []
+          }
+        ]
+      },
+      {
+        "job": "T00625LR-initial_reference",
+        "temperature": 0.0625,
+        "P_switch_median": 6.0,
+        "P_switch_at_most6": true,
+        "P_fail_count": 2,
+        "P_fail_denominator": 384,
+        "P_fail_fraction": 0.005208333333333333,
+        "P_fail_at_most1percent": true,
+        "prediction_pass": true,
+        "reference_score_delta_counts": {
+          "null_or_absent": 0,
+          "exact_zero": 7,
+          "nonzero": 377
+        },
+        "reference_actor_advantage_counts": {
+          "null_or_absent": 0,
+          "exact_zero": 7,
+          "nonzero": 377
+        },
+        "temperature_summary_monitor": {
+          "schema_version": 1,
+          "temperature": 0.0625,
+          "validated_rows": 64,
+          "validated_episodes": 384,
+          "actor_advantage_totals": {
+            "eligible": 55628,
+            "raw_zero": 1164,
+            "raw_nonzero": 54464,
+            "raw_positive": 17558,
+            "raw_negative": 36906,
+            "standardized_positive": 29784,
+            "standardized_zero": 0,
+            "standardized_negative": 25844,
+            "zero_raw_made_positive": 812,
+            "zero_raw_made_negative": 352
+          },
+          "reference_delta_episode_totals": {
+            "nonzero_episodes": 377,
+            "zero_episodes": 7,
+            "positive_episodes": 135,
+            "negative_episodes": 242
+          },
+          "E2b_hazard": "Exact zero raw advantages made positive/negative are counted, not corrected; no E2b change authorized"
+        },
+        "greedy_actors": [
+          {
+            "id": "T00625LR-initial_reference-raw-000000",
+            "kind": "raw",
+            "iteration": 0,
+            "safe": true,
+            "six_Raid_first_success_sum": 7077,
+            "faster_safe": false,
+            "whole_episode_ticks": 13392,
+            "failed_cases": []
+          },
+          {
+            "id": "T00625LR-initial_reference-raw-000032",
+            "kind": "raw",
+            "iteration": 32,
+            "safe": false,
+            "six_Raid_first_success_sum": 7072,
+            "faster_safe": false,
+            "whole_episode_ticks": 13386,
+            "failed_cases": [
+              {
+                "case": "raid-crossfire-moderate-three-defenders-7",
+                "losses": 2,
+                "initializer_cap": 1,
+                "C1_cap": 1,
+                "gates": {
+                  "goal": true,
+                  "actor": true,
+                  "zero_rejects": true,
+                  "zero_disagreements": true,
+                  "initializer_loss_cap": false,
+                  "C1_loss_cap": false,
+                  "objective_clock_present": true
+                },
+                "objective_success_ticks": [
+                  1271,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "T00625LR-initial_reference-raw-000064",
+            "kind": "raw",
+            "iteration": 64,
+            "safe": true,
+            "six_Raid_first_success_sum": 7307,
+            "faster_safe": false,
+            "whole_episode_ticks": 13620,
+            "failed_cases": []
+          },
+          {
+            "id": "T00625LR-initial_reference-selected",
+            "kind": "selected",
+            "iteration": 17,
+            "safe": false,
+            "six_Raid_first_success_sum": 6933,
+            "faster_safe": false,
+            "whole_episode_ticks": 13248,
+            "failed_cases": [
+              {
+                "case": "raid-crossfire-moderate-three-defenders-7",
+                "losses": 2,
+                "initializer_cap": 1,
+                "C1_cap": 1,
+                "gates": {
+                  "goal": true,
+                  "actor": true,
+                  "zero_rejects": true,
+                  "zero_disagreements": true,
+                  "initializer_loss_cap": false,
+                  "C1_loss_cap": false,
+                  "objective_clock_present": true
+                },
+                "objective_success_ticks": [
+                  1248,
+                  null
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "both_T1_history_and_raw_weights_exact": true,
+    "initial_actor_runner_physical_parity_allten": true,
+    "cooled_both_mechanism_predictions_pass": true,
+    "cooled_changed_faster_safe_actors": [],
+    "longrun_blockers": [
+      "no cooled changed actor passed all greedy safety and strict7077time gates"
+    ],
+    "interpretation": "Sampled mechanism predictions and greedy per-case safety are separate. This bounded probe never authorizes a longer run or promotion. No E2b advantage change.",
+    "logical_cells": 80,
+    "new_native_cells": 60,
+    "within_newrunner_reuse": 20
+  },
+  "limits": "Exploratory short seed67 rehearsal; lower update displacement observed, not proof of a general LR fix. Selected GAE is unchanged initializer; no faster-safe actor. No E2b source/temperature change, hard/full/assessment/transfer/extension/promotion.",
+  "evidence_root": "runs/ach-984"
+}

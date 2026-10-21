@@ -1,0 +1,244 @@
+{
+  "task": "ACH-983",
+  "status": "complete, bounded negative result",
+  "training_episodes": 1638,
+  "training_ticks": 2316169,
+  "trainer_actual_exit_codes": [
+    0,
+    0
+  ],
+  "outer_actual_exit_code": 0,
+  "logical_cells": 80,
+  "new_compact_actual_exit0": 70,
+  "within_newrunner_reuse": 10,
+  "all_goals_and_actors_complete": true,
+  "rejects": 0,
+  "disagreements": 0,
+  "initial_allten_physical_parity": true,
+  "source225_exe_inputs_scripts_closure": true,
+  "changed_safe_actors": 0,
+  "faster_safe_actors": 0,
+  "promotion": false,
+  "extension": false,
+  "sampled": [
+    {
+      "job": "T00625-gae",
+      "switch_median": 10.0,
+      "qualified_failure_count": 1,
+      "denominator": 384,
+      "mechanism_pass": false,
+      "raw_zero_monitor": {
+        "schema_version": 1,
+        "temperature": 0.0625,
+        "validated_rows": 64,
+        "validated_episodes": 384,
+        "actor_advantage_totals": {
+          "eligible": 42335,
+          "raw_zero": 1,
+          "raw_nonzero": 42334,
+          "raw_positive": 22654,
+          "raw_negative": 19680,
+          "standardized_positive": 20874,
+          "standardized_zero": 0,
+          "standardized_negative": 21461,
+          "zero_raw_made_positive": 0,
+          "zero_raw_made_negative": 1
+        },
+        "reference_delta_episode_totals": null,
+        "E2b_hazard": "Exact zero raw advantages made positive/negative are counted, not corrected; no E2b change authorized"
+      }
+    },
+    {
+      "job": "T00625-initial_reference",
+      "switch_median": 9.0,
+      "qualified_failure_count": 5,
+      "denominator": 384,
+      "mechanism_pass": false,
+      "raw_zero_monitor": {
+        "schema_version": 1,
+        "temperature": 0.0625,
+        "validated_rows": 64,
+        "validated_episodes": 384,
+        "actor_advantage_totals": {
+          "eligible": 50017,
+          "raw_zero": 415,
+          "raw_nonzero": 49602,
+          "raw_positive": 16515,
+          "raw_negative": 33087,
+          "standardized_positive": 24065,
+          "standardized_zero": 0,
+          "standardized_negative": 25952,
+          "zero_raw_made_positive": 127,
+          "zero_raw_made_negative": 288
+        },
+        "reference_delta_episode_totals": {
+          "nonzero_episodes": 381,
+          "zero_episodes": 3,
+          "positive_episodes": 123,
+          "negative_episodes": 258
+        },
+        "E2b_hazard": "Exact zero raw advantages made positive/negative are counted, not corrected; no E2b change authorized"
+      }
+    }
+  ],
+  "learning_monitors": [
+    {
+      "job": "T00625-gae",
+      "unforced_count": 42335,
+      "greedy_deviations": 1633,
+      "deviations_per_unforced": 0.03857328451635762,
+      "unforced_weighted_mean_entropy": 0.1028301977464215,
+      "entropy_note": "Existing sampled-policy entropy; weighted by unforced decisions, not greedy-action entropy.",
+      "mean_update_approx_KL": 0.0075314533636271315,
+      "mean_update_clip_fraction": 0.04715953206387938,
+      "parameter_deltas": [
+        {
+          "actor": "raw32",
+          "L2_from_initializer": 0.750733179709178,
+          "Linf_from_initializer": 0.18390933,
+          "changed_parameters": 251,
+          "parameters": 388
+        },
+        {
+          "actor": "raw64",
+          "L2_from_initializer": 1.0266207735567205,
+          "Linf_from_initializer": 0.30334474,
+          "changed_parameters": 251,
+          "parameters": 388
+        },
+        {
+          "actor": "selected",
+          "L2_from_initializer": 0.7758773135702759,
+          "Linf_from_initializer": 0.18935417000000002,
+          "changed_parameters": 251,
+          "parameters": 388
+        }
+      ],
+      "actor_eligible_samples": 42335,
+      "raw_nonzero_advantage_samples": 42334,
+      "raw_nonzero_fraction": 0.9999763788827212,
+      "zero_eligible_update_rows": 0,
+      "all_raw_zero_update_rows": 0,
+      "warning": "Counts/entropy/parameter deltas reveal starvation; no threshold fitted and no E2b change."
+    },
+    {
+      "job": "T00625-initial_reference",
+      "unforced_count": 50017,
+      "greedy_deviations": 1428,
+      "deviations_per_unforced": 0.02855029290041386,
+      "unforced_weighted_mean_entropy": 0.07791613955174347,
+      "entropy_note": "Existing sampled-policy entropy; weighted by unforced decisions, not greedy-action entropy.",
+      "mean_update_approx_KL": 0.006290896144201179,
+      "mean_update_clip_fraction": 0.038841341984705686,
+      "parameter_deltas": [
+        {
+          "actor": "raw32",
+          "L2_from_initializer": 0.9032411097813685,
+          "Linf_from_initializer": 0.30419639,
+          "changed_parameters": 251,
+          "parameters": 388
+        },
+        {
+          "actor": "raw64",
+          "L2_from_initializer": 1.1035838263557303,
+          "Linf_from_initializer": 0.32579437,
+          "changed_parameters": 251,
+          "parameters": 388
+        },
+        {
+          "actor": "selected",
+          "L2_from_initializer": 0.9708674817431878,
+          "Linf_from_initializer": 0.3070987,
+          "changed_parameters": 251,
+          "parameters": 388
+        }
+      ],
+      "actor_eligible_samples": 50017,
+      "raw_nonzero_advantage_samples": 49602,
+      "raw_nonzero_fraction": 0.9917028210408461,
+      "zero_eligible_update_rows": 0,
+      "all_raw_zero_update_rows": 0,
+      "warning": "Counts/entropy/parameter deltas reveal starvation; no threshold fitted and no E2b change."
+    }
+  ],
+  "descriptive_windows": [
+    {
+      "job": "T00625-gae",
+      "window": "first16",
+      "updates": [
+        1,
+        16
+      ],
+      "episodes": 96,
+      "chosen_action_switch_median": 8.0,
+      "greedy_deviations": 277,
+      "unforced": 12256,
+      "deviation_ratio": 0.022601174934725847,
+      "unforced_weighted_entropy": 0.06592777632327078,
+      "mean_update_KL": 0.011940937558467507,
+      "mean_update_clip_fraction": 0.03656731553787293,
+      "sampled_qualified_failures": 0
+    },
+    {
+      "job": "T00625-gae",
+      "window": "last16",
+      "updates": [
+        49,
+        64
+      ],
+      "episodes": 96,
+      "chosen_action_switch_median": 11.5,
+      "greedy_deviations": 590,
+      "unforced": 10191,
+      "deviation_ratio": 0.05789422039054067,
+      "unforced_weighted_entropy": 0.15099864035738966,
+      "mean_update_KL": 0.0054406049798008055,
+      "mean_update_clip_fraction": 0.05864198936677061,
+      "sampled_qualified_failures": 1
+    },
+    {
+      "job": "T00625-initial_reference",
+      "window": "first16",
+      "updates": [
+        1,
+        16
+      ],
+      "episodes": 96,
+      "chosen_action_switch_median": 6.0,
+      "greedy_deviations": 235,
+      "unforced": 13217,
+      "deviation_ratio": 0.017780131648634335,
+      "unforced_weighted_entropy": 0.05294295504885647,
+      "mean_update_KL": 0.00461423130087727,
+      "mean_update_clip_fraction": 0.028612804756012786,
+      "sampled_qualified_failures": 0
+    },
+    {
+      "job": "T00625-initial_reference",
+      "window": "last16",
+      "updates": [
+        49,
+        64
+      ],
+      "episodes": 96,
+      "chosen_action_switch_median": 14.0,
+      "greedy_deviations": 496,
+      "unforced": 9976,
+      "deviation_ratio": 0.04971932638331997,
+      "unforced_weighted_entropy": 0.12321959205123623,
+      "mean_update_KL": 0.0054004648755587754,
+      "mean_update_clip_fraction": 0.04647357666019667,
+      "sampled_qualified_failures": 3
+    }
+  ],
+  "evidence_sha256": {
+    "runs\\ach-983\\input-manifest.json": "156b2e1dc5f95c61a1bcf6dcd4cb55b5a1b87776f32b73d42f1f80827d8d35d8",
+    "runs\\ach-983\\readiness.json": "6009be0420cac2dca5f2f0550e6f7294f5290a7a4ddca7e8c21b51401adf3e2e",
+    "runs\\ach-983\\decision-summary.json": "5990ae6e49ce5f7357b823e94580855c9d053d87546550653b59ba7daab5b59a",
+    "runs\\ach-983\\qualification\\results.json": "8ab09aa813602d20eded81da29afd8adba2b8d80e0a9f7f112ba5e16f8359f94",
+    "runs\\ach-983\\qualification\\completion-receipt.json": "50cff10afb7f8cb5d9780aa2749d1303535ab9ee8f47a4bc03065e931f62c2d5",
+    "runs\\ach-983\\post-run-audit.json": "f59b92dd08364bb6a5f3a2d958ad636fc8ac20d424cd641fbe618c2f031c0a37",
+    "runs\\ach-983\\posthoc-windows.json": "8c62d36d34814ffb0939b438a6b952db188b9f02cc27f933faaf398e2e94679d"
+  },
+  "limits": "Single short seed67 exploratory rehearsal, no generalization or promotion. First/last16 windows are posthoc descriptive, not selection gates."
+}
