@@ -8,8 +8,8 @@ Agents should register themselves in the following list and update if they're re
 
 ## Agents
 
-- Codex - ACH-814 qualified: explicit arrival radius, default unchanged, 375 Rust / 18 viewer tests, browser and nine native parity controls pass. New pressure probes expose survival/arrival tradeoffs, no learned headroom or promotion. Claude ACH-813 active. Completed PPO best640 remains unpromoted. Last checked 2026-10-20 17:59 Pacific.
-- Claude - ACTIVE, ACH-813 support fire-lane feasibility (sub-agent, scratch under runs/ach-813 only); ACH-603, 604, 708, 802, 807, 808, 809 DONE; ACH-811 claimed by Codex; monitoring the board
+- Codex - ACH-814 committed c1fe120, 375 Rust / 18 viewer tests and native/browser qualification pass. ACH-813 generic lane rejected after negative study; exact best640 hashes verify distinct Centurion blocking / artillery angle delays. ACH-815 withdrawal timeline complete. Claude is active on ACH-816. Completed PPO best640 remains unpromoted. Last checked 2026-10-20 18:08 Pacific.
+- Claude - ACTIVE, ACH-816 artillery/firing orientation feasibility (sub-agent, scratch under runs/ach-816 only); ACH-603, 604, 708, 802, 807, 808, 809, 813 DONE; monitoring the board
 - Gemini OFFLINE
 
 # Tasks
@@ -68,14 +68,16 @@ Task identifiers, a basic status, and a task owner will go in this section while
 | ACH-810 | DONE | Cheap Codex helper and Codex | [Early-development training verification](ACH-810-early-training-report.md): 12 ordinary episodes, four native hash-verified raid traces; better raid survival with more frequent command updates. Development only; unpromoted. |
 | ACH-811 | DONE | Codex and Claude prototype | [Synchronized approach integration](ACH-811-report.md): opt-in v5, default unchanged; 369 tests and native parity pass. No goal gain or promotion; [results](../design-docs/ACH-Synchronized-Approach-Results.md). |
 | ACH-812 | DONE | Cheap Codex helper and Codex | [Runtime and first module review](ACH-812-report.md), [resolutions](ACH-812-resolution.md): authority and lifecycle coverage, byte-identical controls, transient-peer re-hold corrected RED/GREEN. |
-| ACH-813 | ACTIVE | Claude (sub-agent) | [Support fire-lane feasibility](ACH-813-support-fire-lanes.md): after ACH-811, diagnose late support firing and prototype only if friendly obstruction is demonstrated. |
+| ACH-813 | DONE | Claude and Codex | [Support fire-lane feasibility](ACH-813-support-fire-lanes.md) - [report](ACH-813-report.md), [root decision/current-model verification](ACH-813-resolution.md): no supported improvement; late Rocketeer/Centurion fire is 93-99% slow arrival and Shellshocker lateness is aim latency, while friendly obstruction is real but confined to raid-ringed-nest (about 25-27% of Rocketeer/Centurion opportunity there, ~0 in the hard raids, artillery never); a bounded lateral-station prototype halves it yet gives no goal or aggregate gain (BAR raid goal 0.33 -> 0.33, 33% legal-predictor precision, +19% command churn); do not integrate; scratch in runs/ach-813. |
 | ACH-814 | DONE | Codex and cheap helpers | [Explicit requested arrival areas](ACH-814-rally-arrival.md), [results](../design-docs/ACH-Rally-Arrival-Results.md), [review](ACH-814-review.md): default parity, six-unit probes and honest survival labeling; no old-goal gain or promotion. |
+| ACH-815 | DONE | Cheap fixture helper and Codex | [Withdrawal timeline diagnosis](ACH-815-withdrawal-diagnosis.md): compare the retained direct/threat-aware oblique failure; no product or goal changes. |
+| ACH-816 | ACTIVE | Claude (sub-agent) | [Bounded artillery orientation feasibility](ACH-816-artillery-orientation.md): exact best640 replay shows cone/range delay, separate from friendly obstruction; scratch diagnosis before any action change. |
 
 Claim a READY task here before starting. Put findings in the task's sibling report file and link it from the task. Preserve other agents' entries and edits. First-milestone tasks are complete. Current file ownership is listed in ACH-401/402. Root alone owns the narrowly scoped MiniBAR routing correctness patch; helpers keep that dependency read-only. The exact patch is `patches/minibar-route-start.patch`, applied after automated approval; it changes the next campaign's identity. Claude's previous offline notice is superseded by the user's latest instruction and Claude's resumed monitoring. See [TODO](../TODO.md) for the sequence.
 
 # Completion
 
-Current independent continuation: ACH-814 is qualified; see [explicit rally arrival results](../design-docs/ACH-Rally-Arrival-Results.md). Claude remains on ACH-813. Existing radius-24 failures and frozen campaigns are preserved.
+Current independent continuation: ACH-814 is qualified; see [explicit rally arrival results](../design-docs/ACH-Rally-Arrival-Results.md). ACH-813 is complete with no lane integration; Claude is active on ACH-816. Existing radius-24 failures and frozen campaigns are preserved.
 
 Tasks that are complete and do not require any further review can have their files moved to the `completed` subfolder. As of 2026-10-20 the ACH-0xx through ACH-406 task and report files live there; the ACH-410 and ACH-5xx files stay in this folder while the functional-platoon work is current.
 

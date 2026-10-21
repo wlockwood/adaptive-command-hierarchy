@@ -1,0 +1,343 @@
+{
+  "schema_version": 1,
+  "task": "ACH-813 root current-model verification",
+  "model": "models/platoon/coordinated-ppo-2026-10-20.json",
+  "model_sha256": "c1f4d116a0cea56739afc9d24627b4fb72ef38cc1c82ae68b3be3c8001bff859",
+  "harness": "runs/ach-813/bin/h813.exe",
+  "harness_sha256": "3f80cc10aad45df9cdfea0c550640a1ed4326c6539c084e447f27a2179f972b6",
+  "execution": "coordinated, no lane, current selected best640",
+  "native_source": "12c6356013df8399c8c18c62e982b2d2e6486f43 plus read-only diagnostic instrumentation in Claude scratch",
+  "diagnostic_patches": {
+    "runs/ach-813/minibar-diag.patch": "abd855513625563ea74294656f7b88549ace1c6c9cb46daa299b9e4762d13c00",
+    "runs/ach-813/minibar-native-shots.patch": "38781cd9c405fcada78ea360ba573a7c383a00bf29db20dcff1b723f297d4458"
+  },
+  "rows": [
+    {
+      "seed": 31,
+      "hashes_verified": 1980,
+      "units": [
+        {
+          "def": "armpw",
+          "first_range": 1364,
+          "first_opp": 1373,
+          "first_fire": 1373,
+          "first_combat_fire": 1373,
+          "shots": 135,
+          "state_ticks": {
+            "fired": 135,
+            "friendly": 123,
+            "none": 28,
+            "oor": 42,
+            "reload": 277,
+            "reload_fr": 3
+          },
+          "blockers": {
+            "armflash": 57,
+            "armpw": 69
+          },
+          "longest_blocked_run": 61,
+          "pre_fire": {
+            "fired": 1
+          },
+          "id_suffix": 296
+        },
+        {
+          "def": "armflash",
+          "first_range": 1387,
+          "first_opp": 1392,
+          "first_fire": 1405,
+          "first_combat_fire": 1405,
+          "shots": 103,
+          "state_ticks": {
+            "fired": 103,
+            "friendly": 54,
+            "none": 75,
+            "oor": 134,
+            "reload": 223
+          },
+          "blockers": {
+            "armpw": 54
+          },
+          "longest_blocked_run": 31,
+          "pre_fire": {
+            "fired": 1,
+            "friendly": 13
+          },
+          "id_suffix": 297
+        },
+        {
+          "def": "armrock",
+          "first_range": 1292,
+          "first_opp": 1341,
+          "first_fire": 1397,
+          "first_combat_fire": 1397,
+          "shots": 4,
+          "state_ticks": {
+            "fired": 4,
+            "friendly": 199,
+            "oor": 110,
+            "reload": 137,
+            "reload_fr": 179,
+            "yaw": 11
+          },
+          "blockers": {
+            "armflash": 140,
+            "armpw": 124,
+            "armwar": 114
+          },
+          "longest_blocked_run": 61,
+          "pre_fire": {
+            "fired": 1,
+            "friendly": 32,
+            "oor": 20,
+            "yaw": 4
+          },
+          "id_suffix": 298
+        },
+        {
+          "def": "armwar",
+          "first_range": 1357,
+          "first_opp": 1358,
+          "first_fire": 1494,
+          "first_combat_fire": 1494,
+          "shots": 23,
+          "state_ticks": {
+            "fired": 23,
+            "friendly": 459,
+            "none": 15,
+            "reload": 78,
+            "reload_fr": 48
+          },
+          "blockers": {
+            "armflash": 151,
+            "armpw": 356
+          },
+          "longest_blocked_run": 166,
+          "pre_fire": {
+            "fired": 1,
+            "friendly": 136
+          },
+          "id_suffix": 299
+        },
+        {
+          "def": "armpw",
+          "first_range": 1371,
+          "first_opp": 1380,
+          "first_fire": 1380,
+          "first_combat_fire": 1380,
+          "shots": 153,
+          "state_ticks": {
+            "fired": 153,
+            "friendly": 85,
+            "none": 12,
+            "oor": 39,
+            "reload": 305,
+            "reload_fr": 7
+          },
+          "blockers": {
+            "armflash": 67,
+            "armpw": 25
+          },
+          "longest_blocked_run": 33,
+          "pre_fire": {
+            "fired": 1
+          },
+          "id_suffix": 300
+        },
+        {
+          "def": "armart",
+          "first_range": 1192,
+          "first_opp": 1311,
+          "first_fire": 1587,
+          "first_combat_fire": 1587,
+          "shots": 4,
+          "state_ticks": {
+            "cone": 122,
+            "fired": 4,
+            "oor": 156,
+            "pitch": 32,
+            "reload": 342,
+            "yaw": 14
+          },
+          "blockers": null,
+          "longest_blocked_run": 0,
+          "pre_fire": {
+            "cone": 122,
+            "fired": 1,
+            "oor": 108,
+            "pitch": 32,
+            "yaw": 14
+          },
+          "id_suffix": 301
+        }
+      ]
+    },
+    {
+      "seed": 43,
+      "hashes_verified": 1980,
+      "units": [
+        {
+          "def": "armpw",
+          "first_range": 1364,
+          "first_opp": 1368,
+          "first_fire": 1368,
+          "first_combat_fire": 1368,
+          "shots": 165,
+          "state_ticks": {
+            "fired": 165,
+            "friendly": 56,
+            "none": 21,
+            "oor": 6,
+            "reload": 358,
+            "reload_fr": 7
+          },
+          "blockers": {
+            "armflash": 52,
+            "armpw": 11
+          },
+          "longest_blocked_run": 27,
+          "pre_fire": {
+            "fired": 1
+          },
+          "id_suffix": 296
+        },
+        {
+          "def": "armflash",
+          "first_range": 1387,
+          "first_opp": 1392,
+          "first_fire": 1405,
+          "first_combat_fire": 1405,
+          "shots": 90,
+          "state_ticks": {
+            "fired": 90,
+            "friendly": 129,
+            "none": 83,
+            "oor": 93,
+            "reload": 193,
+            "reload_fr": 1
+          },
+          "blockers": {
+            "armpw": 130
+          },
+          "longest_blocked_run": 79,
+          "pre_fire": {
+            "fired": 1,
+            "friendly": 13
+          },
+          "id_suffix": 297
+        },
+        {
+          "def": "armrock",
+          "first_range": 1292,
+          "first_opp": 1341,
+          "first_fire": 1393,
+          "first_combat_fire": 1393,
+          "shots": 6,
+          "state_ticks": {
+            "fired": 6,
+            "friendly": 120,
+            "oor": 133,
+            "reload": 200,
+            "reload_fr": 181
+          },
+          "blockers": {
+            "armflash": 22,
+            "armpw": 167,
+            "armwar": 112
+          },
+          "longest_blocked_run": 147,
+          "pre_fire": {
+            "fired": 1,
+            "friendly": 16,
+            "oor": 36
+          },
+          "id_suffix": 298
+        },
+        {
+          "def": "armwar",
+          "first_range": 1357,
+          "first_opp": 1358,
+          "first_fire": 1494,
+          "first_combat_fire": 1494,
+          "shots": 23,
+          "state_ticks": {
+            "fired": 23,
+            "friendly": 427,
+            "none": 23,
+            "reload": 115,
+            "reload_fr": 35
+          },
+          "blockers": {
+            "armflash": 69,
+            "armpw": 393
+          },
+          "longest_blocked_run": 160,
+          "pre_fire": {
+            "fired": 1,
+            "friendly": 136
+          },
+          "id_suffix": 299
+        },
+        {
+          "def": "armpw",
+          "first_range": 1371,
+          "first_opp": 1380,
+          "first_fire": 1380,
+          "first_combat_fire": 1380,
+          "shots": 143,
+          "state_ticks": {
+            "fired": 143,
+            "friendly": 121,
+            "none": 36,
+            "oor": 11,
+            "reload": 287,
+            "reload_fr": 3
+          },
+          "blockers": {
+            "armflash": 72,
+            "armpw": 52
+          },
+          "longest_blocked_run": 48,
+          "pre_fire": {
+            "fired": 1
+          },
+          "id_suffix": 300
+        },
+        {
+          "def": "armart",
+          "first_range": 1192,
+          "first_opp": 1359,
+          "first_fire": 1627,
+          "first_combat_fire": 1968,
+          "shots": 3,
+          "state_ticks": {
+            "cone": 226,
+            "fired": 3,
+            "oor": 113,
+            "pitch": 32,
+            "reload": 234,
+            "yaw": 14
+          },
+          "blockers": null,
+          "longest_blocked_run": 0,
+          "pre_fire": {
+            "cone": 109,
+            "fired": 1,
+            "oor": 113,
+            "pitch": 32,
+            "yaw": 14
+          },
+          "id_suffix": 301
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Evaluation-only engine firing gates never enter actor inputs",
+    "id_suffix is the scratch diagnostic ID modulo1000, not the full entity ID",
+    "First target evaluation does not imply all firing gates ready",
+    "Launches do not imply hits or damage",
+    "Current-model baseline verification only, not a new paired prototype comparison"
+  ],
+  "decision": "Do not integrate generic fire-lane prototype; follow distinct artillery-orientation diagnosis"
+}
