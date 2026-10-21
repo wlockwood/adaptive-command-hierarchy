@@ -108,6 +108,10 @@ pub struct BotConfig {
     pub target: Option<UnitId>,
     pub region: Region,
     pub rally: Point2,
+    /// Requested Reach area around the rally, in world units. This is a
+    /// declared objective, not an automatically adjusted formation tolerance.
+    #[serde(skip_serializing_if = "is_default_arrival_radius")]
+    pub arrival_radius: f32,
     pub deadline: Tick,
     pub delivery_deadline: Option<Tick>,
     pub expires: Tick,
@@ -147,6 +151,7 @@ impl Default for BotConfig {
                 radius: 230.0,
             },
             rally: Point2::new(100.0, 200.0),
+            arrival_radius: 24.0,
             deadline: Tick(240),
             delivery_deadline: None,
             expires: Tick(300),
@@ -168,6 +173,9 @@ impl Default for BotConfig {
 }
 fn is_false(value: &bool) -> bool {
     !*value
+}
+fn is_default_arrival_radius(value: &f32) -> bool {
+    *value == 24.0
 }
 use crate::brains::{
     operations::OperationsController,
@@ -245,6 +253,12 @@ impl HierarchyBot {
             || config.expires < config.deadline
             || !config.region.valid()
             || !config.rally.finite()
+            || !config.arrival_radius.is_finite()
+            || config.arrival_radius <= 0.0
+            || (matches!(config.mission, MissionKind::Withdraw | MissionKind::Hold)
+                && (config.mission != MissionKind::Hold || config.doctrine != Doctrine::Sacrifice)
+                && config.region.center.distance(config.rally) + config.arrival_radius
+                    > config.region.radius + 0.01)
             || !config.region.contains(config.rally)
             || !config.budget.valid()
             || (config.mission == MissionKind::Delay && config.doctrine != Doctrine::Sacrifice)

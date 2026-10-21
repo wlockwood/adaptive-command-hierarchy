@@ -3,6 +3,25 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const M = require("./model.js");
 
+test("a reached rally does not imply the withdrawal survival gate passed", () => {
+  const reached = { mission: "withdraw", success: true, surviving_units: 1 };
+  const failedSurvival = M.withdrawalSurvival(reached, 6);
+  assert.equal(failedSurvival.passed, false);
+  assert.equal(failedSurvival.surviving, 1);
+  assert.equal(failedSurvival.initial, 6);
+  assert.equal(M.withdrawalSurvival({ ...reached, surviving_units: 5 }, 6).passed, true);
+  assert.equal(M.withdrawalSurvival(reached, 0), null, "missing initial force cannot establish survival");
+  assert.equal(M.withdrawalSurvival({ mission: "raid", surviving_units: 1 }, 6), null);
+});
+
+test("arrival wording uses the requested Reach area rather than travel authority", () => {
+  const mission = { deadline: 900, region: { center: { x: 1000, z: 1000 }, radius: 2100 }, success: { kind: "reach", region: { center: { x: 390, z: 650 }, radius: 64 } } };
+  const text = M.objectiveText(mission);
+  assert.match(text, /radius 64/);
+  assert.doesNotMatch(text, /2100/);
+  assert.match(text, /tick 900/);
+});
+
 test("mission objective wording distinguishes asset survival, destruction and area control", () => {
   assert.equal(M.objectiveText({ kind: "defend", deadline: 20, success: { kind: "protect_until", target: "9007199254740993", tick: 20 } }), "Protect unit 9007199254740993 through tick 20");
   assert.equal(M.objectiveText({ kind: "raid", deadline: 20, success: { kind: "destroy", target: "9007199254740993" } }), "Destroy unit 9007199254740993 by tick 20");

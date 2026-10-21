@@ -49,9 +49,16 @@
     if (goal.kind === "protect_until") return `Protect unit ${goal.target} through tick ${goal.tick}`;
     if (goal.kind === "destroy") return `Destroy unit ${goal.target} by tick ${mission.deadline}`;
     if (goal.kind === "occupy_until") return `Maintain uncontested control through tick ${goal.tick}`;
-    if (goal.kind === "reach") return `Reach the destination by tick ${mission.deadline}`;
+    if (goal.kind === "reach") return `Reach the destination${goal.region?.radius == null ? "" : ` area (radius ${goal.region.radius})`} by tick ${mission.deadline}`;
     if (goal.kind === "attrition") return `Inflict ${goal.min_enemy_losses} enemy combat loss(es) in the objective region by tick ${mission.deadline}`;
     return goal.kind.replaceAll("_", " ");
+  }
+  // This is the training survival floor, not the raw Reach condition or a
+  // complete learned-model qualification. Call only with a known initial force.
+  function withdrawalSurvival(outcome, initial) {
+    if (outcome?.mission !== "withdraw" || !Number.isInteger(initial) || initial <= 0 || !Number.isInteger(outcome.surviving_units) || outcome.surviving_units < 0) return null;
+    const surviving = outcome.surviving_units;
+    return { initial, surviving, fraction: Math.min(1, surviving / initial), passed: surviving * 4 >= initial * 3 };
   }
   function prepare(data) {
     if (data.schema_version !== 1 || !Array.isArray(data.frames) || !data.frames.length) throw new Error("Unsupported or empty inspector recording.");
@@ -161,7 +168,7 @@
     const query = text.toLowerCase().trim();
     return events.filter(event => (tier === "all" || event.tier === tier) && (!query || `${event.event} ${event.detail} ${event.unit ?? ""}`.toLowerCase().includes(query)));
   }
-  const api = { prepare, snapshot, select, reconcileSelection, filterEvents, before, objectiveText };
+  const api = { prepare, snapshot, select, reconcileSelection, filterEvents, before, objectiveText, withdrawalSurvival };
   root.ACHModel = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(globalThis);

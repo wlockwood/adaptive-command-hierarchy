@@ -96,6 +96,10 @@
     box.append(element("span", `status-tag ${report?.status || ""}`, report ? human(report.status) : "No report for revision"));
     const rows = [["Intent", human(mission.intent)], ["Region", `${position(mission.region?.center)} · r ${number(mission.region?.radius)}`], ["Rally", position(mission.rally)], ["Deadline", mission.deadline == null ? "Not recorded" : `tick ${mission.deadline}`], ["Status reason", human(report?.terminal_reason ?? report?.blocker)], ["Progress", percent(report?.progress)]];
     rows.unshift(["Objective", M.objectiveText(mission)]);
+    if (mission.success?.kind === "reach" && mission.success.region) {
+      const area = mission.success.region;
+      rows.push(["Arrival area", `${position(area.center)} · r ${number(area.radius)}`]);
+    }
     if (mission.success?.kind === "protect_until") {
       const asset = state.ownUnits.find(unit => unit.id === String(mission.success.target));
       rows.push(["Protected asset", asset ? `${asset.definition} · unit ${asset.id} · health ${percent(asset.health / asset.max_health)}` : `Unit ${mission.success.target} · absent from this actor frame`]);
@@ -189,7 +193,14 @@
     $("outcome-panel").hidden = !state.summary;
     const box = $("outcome-detail"); box.replaceChildren();
     if (!state.summary) return;
-    for (const outcome of state.summary.outcomes || []) box.append(element("p", "outcome-line", `Side ${outcome.side} · ${human(outcome.mission)} · referee ${outcome.success ? "success" : "failure"} · actor ${human(outcome.actor_status)} (${human(outcome.actor_reason)}) · survivors ${outcome.surviving_units} · losses ${outcome.losses}`));
+    for (const outcome of state.summary.outcomes || []) {
+      const first = prepared.frames[0];
+      const actor = first?.tick === 0 ? first.actors.find(actor => actor.side === outcome.side) : null;
+      const initial = actor?.units.filter(unit => unit.role === "combat" && unit.active).length;
+      const survival = M.withdrawalSurvival(outcome, initial);
+      const survivalText = survival ? ` · training survival ${survival.surviving}/${survival.initial} (${percent(survival.fraction)}, ${survival.passed ? "meets" : "below"} 75%)` : "";
+      box.append(element("p", "outcome-line", `Side ${outcome.side} · ${human(outcome.mission)} · referee objective ${outcome.success ? "met" : "not met"} · actor ${human(outcome.actor_status)} (${human(outcome.actor_reason)}) · survivors ${outcome.surviving_units} · losses ${outcome.losses}${survivalText}`));
+    }
   }
   function choose(value) {
     selection = M.select(state, value) ? value : null; renderHierarchy(); renderSelection(); draw();
@@ -275,6 +286,12 @@
     const x = transform.x(mission.region.center), z = transform.z(mission.region.center), r = mission.region.radius * transform.scale;
     ctx.beginPath(); ctx.arc(x, z, Math.max(0, r), 0, Math.PI * 2); ctx.fillStyle = `${colors[side]}09`; ctx.fill(); ctx.strokeStyle = `${colors[side]}65`; ctx.setLineDash([5, 5]); ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = `${colors[side]}a0`; ctx.font = "9px Consolas,monospace"; ctx.textAlign = "center"; ctx.fillText(`S${side} ${human(mission.kind).toUpperCase()} · r${mission.revision}`, x, z - Math.min(r, 58) - 8);
+    const arrival = mission.success?.kind === "reach" ? mission.success.region : null;
+    if (arrival?.center && Number.isFinite(arrival.radius) && arrival.radius > 0) {
+      const ax = transform.x(arrival.center), az = transform.z(arrival.center), ar = arrival.radius * transform.scale;
+      ctx.beginPath(); ctx.arc(ax, az, ar, 0, Math.PI * 2); ctx.fillStyle = `${colors[side]}18`; ctx.fill(); ctx.strokeStyle = `${colors[side]}cc`; ctx.setLineDash([2, 3]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.font = "9px Consolas,monospace"; ctx.fillStyle = colors[side]; ctx.textAlign = "left"; ctx.fillText(`arrival · r${number(arrival.radius)}`, ax + ar + 6, az - 6);
+    }
     if (mission.rally) {
       const rx = transform.x(mission.rally), rz = transform.z(mission.rally); ctx.beginPath(); ctx.strokeStyle = `${colors[side]}a0`; ctx.moveTo(rx - 6, rz); ctx.lineTo(rx + 6, rz); ctx.moveTo(rx, rz - 6); ctx.lineTo(rx, rz + 6); ctx.stroke();
       ctx.font = "8px Consolas,monospace"; ctx.fillStyle = `${colors[side]}a0`; ctx.textAlign = "left"; ctx.fillText("rally", rx + 8, rz + 3);

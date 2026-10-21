@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "name": "rally-southbound-oblique-pursuit",
+  "seed": 113,
+  "max_ticks": 1380,
+  "map_size": { "x": 3072, "z": 1536 },
+  "starting_resources": { "metal": 2000.0, "energy": 10000.0 },
+  "catalog_path": "../bar-platoon-curriculum/inputs/catalog.json",
+  "map_path": "../bar-platoon-curriculum/inputs/map.json",
+  "bots": [
+    {
+      "mission": "withdraw",
+      "region": { "center": { "x": 1536.0, "z": 768.0 }, "radius": 2100.0 },
+      "rally": { "x": 1260.0, "z": 250.0 },
+      "arrival_radius": 64.0,
+      "deadline": 1320,
+      "expires": 1350,
+      "product": "armpw",
+      "cadences": { "execution": 15 },
+      "platoon_policy": "coordinated",
+      "combat_execution": "coordinated"
+    },
+    {
+      "mission": "raid",
+      "region": { "center": { "x": 1536.0, "z": 768.0 }, "radius": 2100.0 },
+      "rally": { "x": 2700.0, "z": 768.0 },
+      "deadline": 1320,
+      "expires": 1350,
+      "product": "armpw",
+      "cadences": { "execution": 15 },
+      "platoon_policy": "legacy",
+      "combat_execution": "coordinated"
+    }
+  ],
+  "sensors": [
+    { "sight": 0.0, "radar": 0.0, "error": 8.0 },
+    { "sight": 0.0, "radar": 0.0, "error": 8.0 }
+  ],
+  "spawns": [
+    { "side": 0, "definition": "armart", "position": { "x": 1320.0, "z": 1140.0 } },
+    { "side": 0, "definition": "armrock", "position": { "x": 1485.0, "z": 1245.0 } },
+    { "side": 0, "definition": "armwar", "position": { "x": 1590.0, "z": 1080.0 } },
+    { "side": 0, "definition": "armflash", "position": { "x": 1710.0, "z": 1200.0 } },
+    { "side": 0, "definition": "armpw", "position": { "x": 1455.0, "z": 990.0 } },
+    { "side": 0, "definition": "armpw", "position": { "x": 1605.0, "z": 930.0 } },
+    { "side": 1, "definition": "armwar", "position": { "x": 1815.0, "z": 870.0 } },
+    { "side": 1, "definition": "armrock", "position": { "x": 1965.0, "z": 990.0 } },
+    { "side": 1, "definition": "armflash", "position": { "x": 2070.0, "z": 825.0 } },
+    { "side": 1, "definition": "armpw", "position": { "x": 1995.0, "z": 705.0 } },
+    { "side": 1, "definition": "armart", "position": { "x": 1905.0, "z": 1080.0 } },
+    { "side": 1, "definition": "armflea", "name": "recon-side-1", "position": { "x": 2055.0, "z": 660.0 } }
+  ]
+}

@@ -37,7 +37,7 @@ impl OperationsController {
                 o.success = SuccessCondition::Reach {
                     region: Region {
                         center: c.rally,
-                        radius: 24.0,
+                        radius: c.arrival_radius,
                     },
                 };
             }
@@ -66,7 +66,7 @@ impl OperationsController {
             o.success = SuccessCondition::Reach {
                 region: Region {
                     center: c.rally,
-                    radius: 24.0,
+                    radius: c.arrival_radius,
                 },
             };
         }

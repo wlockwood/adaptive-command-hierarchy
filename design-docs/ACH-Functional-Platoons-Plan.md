@@ -56,6 +56,8 @@ Functional assessment uses six separate families with seeds 53/67/79/97. Require
 
 ## Final v4 qualification status (2026-10-20)
 
+Continuation checkpoint, ACH-814: [explicit requested rally areas](ACH-Rally-Arrival-Results.md) separate new arrival objectives from the retained radius-24 failures. Both routing controls qualify on 8/12 new authored runs; the oblique-pressure case exposes survival/arrival tradeoffs rather than a supported trainable choice. Withdrawal plans remain masked and models remain unpromoted. Claude's ACH-813 independently diagnoses support firing before any further combat-executor change.
+
 Four fresh 64-generation campaigns evaluated 104,664 episodes and 57.63 million native ticks at approximately 354–371 episodes/second while two campaigns ran concurrently. Development selection chose `platoon-campaign-v4-hidden8-seed1`, generation 53, with development score 685.566. The choice was made before v4 assessment/transfer reevaluation; selection details and checkpoints are in the [qualification receipt](qualification/2026-10-20-functional-platoons.json).
 
 The selected model passed the original six-family, three-mission assessment at 24/24 qualified goals with zero engine rejects and 24 combat losses. It matched coordinated (24/24, 35 losses) and Pincer (24/24, 32 losses) on goals while recording fewer losses. The six-family transfer suite scored 16/24: RAID 8/8, DEFEND 8/8, WITHDRAW 0/8; it recorded 48 losses and zero rejects. Pincer scored 16/24 with 46 losses. These suites are exposed synthetic regression evidence, not BAR strength or untouched tests. Ambush withdrawal and generalization remain open, so the selected weights are not promoted.
