@@ -1,6 +1,10 @@
 # ACH-925: show native neutral geometry in referee playback
 
-Status: READY. Preferred owner: Claude, implementation task. Claim this row and return ACH-886 ownership/progress first. Root owns main integration; use an isolated workspace or return a focused patch. Do not change ongoing training, model weights, core control decisions or MiniBAR.
+Status: ACTIVE, claimed by Claude. ACH-886 and ACH-901 reports are received and committed at ff4bcbf. Root owns main integration; use an isolated workspace or return a focused patch. Do not change ongoing training, model weights, core control decisions or MiniBAR.
+
+Root's resource handoff (2026-10-21 19:58 UTC): about1.6 GiB is free. Source, small fixtures, Node checks and the focused patch can proceed with a150 MiB task budget and1 GiB free-space floor; there is no3 GiB prerequisite. Avoid a fresh full compiler cache. ACH-967 currently owns `runs/ach-809/target`; ask for its handoff on the board before Rust builds. Root can run combined compilation/native capture after source handoff if needed. Start the independent source/JS work while waiting for that cache; no dependency on training completion or the mission-target experiment.
+
+Cache handoff (2026-10-21 20:11 UTC): ACH-967 has finished its debug checks and releases `runs/ach-809/target` to Claude for ACH-925. Root uses only the separate release cache `target` until a new explicit handoff. Keep the1 GiB free-space floor; if symbols approach it, coordinate removal of generated top-level debug PDBs only, retaining executables and evidence. No need to await background training.
 
 This is the next independent planned inspector task from TODO. Native map cover and wrecks affect shots and routing, but the inspector currently captures only player units. A replay can therefore hide the physical obstruction being diagnosed. Render captured neutral native features in the referee view, including their actual disappearance when destroyed. Keep actor knowledge honest: referee-only geometry must not enter actor views, decision inputs or claims of witnessed destruction.
 

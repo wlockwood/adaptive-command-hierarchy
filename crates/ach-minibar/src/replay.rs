@@ -1,8 +1,9 @@
 //! Presentation-only reconstruction. Referee fields never enter a controller.
 use crate::{AdapterError, EpisodeConfig, build_world, err, observation};
 use ach_core::{Point2, ResourceAmount, UnitRole, Visibility};
-use minibar::{EntityId, QueuedAction, World};
+use minibar::{EntityId, EntityRole, QueuedAction, StaticBlocker, World, WorldEntity, WorldEvent};
 use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
 
 const DISPLAY_INTERVALS: u64 = 2_000;
 
@@ -61,6 +62,290 @@ pub struct ReplayCapture {
     pub sample_stride: u64,
     pub verified_ticks: u64,
     pub frames: Vec<ReplayFrame>,
+    /// Referee-only neutral native features (map cover, wrecks, heaps). `None`
+    /// means the capture predates feature recording or did not record it; it
+    /// must never be read as "the map had no features". `Some(vec![])` is a
+    /// recorded empty set. Actor views and decision inputs never carry this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub neutral_features: Option<Vec<ReplayFeature>>,
+}
+
+/// How a neutral feature entered the native world. This comes from the actual
+/// capture/creation path, never from a definition-name prefix.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FeatureKind {
+    /// Present at tick 0 and matched to a captured map blocker.
+    MapFeature,
+    /// Created by the native destruction of a non-feature entity.
+    Wreck,
+    /// Created by the native destruction of another feature (wreck successor).
+    Heap,
+    /// A neutral feature whose origin was not established by native evidence.
+    Unclassified,
+}
+
+/// Where `max_health` and `health` come from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FeatureHealthBasis {
+    /// Captured map blockers carry no native health; MiniBAR gives each proxy
+    /// a single simulator hit point. Not BAR feature health.
+    SimulatorProxy,
+    /// The definition's corpse/heap health from the loaded catalog.
+    NativeDefinition,
+    Unknown,
+}
+
+/// Native cause evidence for a feature leaving the entity store.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FeatureRemovalCause {
+    /// `WorldEvent::EntityDestroyed` fired for the entity in that native step.
+    Destroyed,
+    /// `WorldEvent::Reclaimed` fired for the entity in that native step.
+    Reclaimed,
+    /// The entity left the store without either native event.
+    Unclassified,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FeatureRemoval {
+    /// First native tick at which the entity is absent from world state.
+    pub tick: u64,
+    pub cause: FeatureRemovalCause,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FeatureFootprint {
+    pub min_x: f32,
+    pub min_z: f32,
+    pub max_x: f32,
+    pub max_z: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FeatureHealthSample {
+    pub tick: u64,
+    pub health: f32,
+}
+
+/// Presentation-only record of one neutral native feature. Shapes are the
+/// simplified collision geometry MiniBAR uses for occupancy and fire, not the
+/// BAR model mesh.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ReplayFeature {
+    /// Exact native entity id (decimal string of the 64-bit handle).
+    pub id: String,
+    pub kind: FeatureKind,
+    /// Native definition name: the captured map feature name for map features,
+    /// the catalog corpse/heap definition otherwise.
+    pub definition: String,
+    /// Captured engine feature id; provenance for map features only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub native_feature_id: Option<u32>,
+    /// Exact id of the entity whose destruction created this wreck or heap.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_entity: Option<String>,
+    pub position: Point2,
+    /// Absent when native data carries no heading (captured map features).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heading: Option<f32>,
+    /// Captured axis-aligned bounds used for occupancy (map features).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub footprint: Option<FeatureFootprint>,
+    /// Collision radius of the definition (wrecks and heaps).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub radius: Option<f32>,
+    /// Native collision height that obstructs fire; absent if unknown or none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fire_height: Option<f32>,
+    pub blocks_movement: bool,
+    pub blocks_fire: bool,
+    pub health_basis: FeatureHealthBasis,
+    pub max_health: f32,
+    /// First native tick at which the entity exists in world state.
+    pub first_tick: u64,
+    /// Health at `first_tick` and at every later tick where it changed.
+    pub health: Vec<FeatureHealthSample>,
+    /// Native removal; `None` means present through the final recorded tick.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub removal: Option<FeatureRemoval>,
+}
+
+/// Neutral native features are `EntityRole::Feature` entities that no player
+/// owns. The role and owner are native fields; the definition name is not used.
+fn is_neutral_feature(entity: &WorldEntity) -> bool {
+    entity.role == EntityRole::Feature && entity.owner == u8::MAX
+}
+
+struct FeatureTracker {
+    features: Vec<ReplayFeature>,
+    index: BTreeMap<EntityId, usize>,
+    live: BTreeSet<EntityId>,
+}
+
+impl FeatureTracker {
+    fn new(world: &World) -> Self {
+        let mut tracker = Self {
+            features: Vec::new(),
+            index: BTreeMap::new(),
+            live: BTreeSet::new(),
+        };
+        tracker.observe(world);
+        tracker
+    }
+
+    /// Reads state after a native step. This borrows the world immutably and
+    /// never feeds an actor observation, so it cannot change simulation state.
+    fn observe(&mut self, world: &World) {
+        let tick = world.tick;
+        let current: BTreeMap<EntityId, &WorldEntity> = world
+            .entities
+            .iter()
+            .filter(|(_, entity)| is_neutral_feature(entity))
+            .collect();
+        let gone: Vec<EntityId> = self
+            .live
+            .iter()
+            .filter(|id| !current.contains_key(id))
+            .copied()
+            .collect();
+        for id in gone {
+            self.live.remove(&id);
+            let cause = if world
+                .events
+                .iter()
+                .any(|e| matches!(e, WorldEvent::Reclaimed { entity, .. } if *entity == id))
+            {
+                FeatureRemovalCause::Reclaimed
+            } else if world
+                .events
+                .iter()
+                .any(|e| matches!(e, WorldEvent::EntityDestroyed { entity } if *entity == id))
+            {
+                FeatureRemovalCause::Destroyed
+            } else {
+                FeatureRemovalCause::Unclassified
+            };
+            self.features[self.index[&id]].removal = Some(FeatureRemoval { tick, cause });
+        }
+        let initial = tick == 0 && self.features.is_empty();
+        let blockers = &world.map.static_blockers;
+        let arrivals: Vec<EntityId> = current
+            .keys()
+            .filter(|id| !self.index.contains_key(id))
+            .copied()
+            .collect();
+        // new_with_static_features inserts blockers in map order before any
+        // other entity. Accept that provenance only when every position agrees.
+        let matched = initial
+            && arrivals.len() == blockers.len()
+            && arrivals.iter().zip(blockers).all(|(id, b)| {
+                let p = current[id].position;
+                p.x.to_bits() == b.x.to_bits() && p.z.to_bits() == b.z.to_bits()
+            });
+        for (n, id) in arrivals.into_iter().enumerate() {
+            let entity = current[&id];
+            let blocker = matched.then(|| &blockers[n]);
+            let created = world.events.iter().find_map(|e| match e {
+                WorldEvent::WreckCreated { source, wreck } if *wreck == id => Some(*source),
+                _ => None,
+            });
+            let kind = if blocker.is_some() {
+                FeatureKind::MapFeature
+            } else if let Some(source) = created {
+                if self.index.contains_key(&source) {
+                    FeatureKind::Heap
+                } else {
+                    FeatureKind::Wreck
+                }
+            } else {
+                FeatureKind::Unclassified
+            };
+            if let Some(feature) = describe_feature(world, id, entity, kind, blocker, created) {
+                self.index.insert(id, self.features.len());
+                self.live.insert(id);
+                self.features.push(feature);
+            }
+        }
+        for id in &self.live {
+            let feature = &mut self.features[self.index[id]];
+            let health = current[id].health as f32;
+            if feature.health.last().is_none_or(|s| s.health != health) {
+                feature.health.push(FeatureHealthSample { tick, health });
+            }
+        }
+    }
+
+    fn finish(self) -> Vec<ReplayFeature> {
+        self.features
+    }
+}
+
+fn describe_feature(
+    world: &World,
+    id: EntityId,
+    entity: &WorldEntity,
+    kind: FeatureKind,
+    blocker: Option<&StaticBlocker>,
+    source: Option<EntityId>,
+) -> Option<ReplayFeature> {
+    let definition = world.catalog.get(entity.definition)?;
+    let movement = &definition.movement;
+    let tick = world.tick;
+    let health = entity.health as f32;
+    let (footprint, radius, fire_height, blocks_movement, blocks_fire, health_basis) =
+        if let Some(b) = blocker {
+            (
+                Some(FeatureFootprint {
+                    min_x: b.min_x,
+                    min_z: b.min_z,
+                    max_x: b.max_x,
+                    max_z: b.max_z,
+                }),
+                None,
+                // Zero is unknown/no obstruction in the capture, not a height.
+                (b.blocks_fire && b.fire_height > 0.0).then_some(b.fire_height),
+                b.blocks_movement,
+                b.blocks_fire,
+                FeatureHealthBasis::SimulatorProxy,
+            )
+        } else {
+            (
+                None,
+                Some(movement.radius),
+                movement
+                    .blocks_fire
+                    .then(|| movement.collision_vertical_bounds(0.0).1),
+                movement.blocks_movement,
+                movement.blocks_fire,
+                if kind == FeatureKind::Unclassified {
+                    FeatureHealthBasis::Unknown
+                } else {
+                    FeatureHealthBasis::NativeDefinition
+                },
+            )
+        };
+    Some(ReplayFeature {
+        id: id.to_raw().to_string(),
+        kind,
+        definition: blocker.map_or_else(|| definition.name.clone(), |b| b.definition.clone()),
+        native_feature_id: blocker.map(|b| b.feature_id),
+        source_entity: source.map(|s| s.to_raw().to_string()),
+        position: Point2::new(entity.position.x, entity.position.z),
+        heading: blocker.is_none().then_some(entity.heading),
+        footprint,
+        radius,
+        fire_height,
+        blocks_movement,
+        blocks_fire,
+        health_basis,
+        max_health: definition.health,
+        first_tick: tick,
+        health: vec![FeatureHealthSample { tick, health }],
+        removal: None,
+    })
 }
 
 fn referee_unit(world: &World, id: EntityId) -> Result<ReplayUnit, AdapterError> {
@@ -177,6 +462,7 @@ pub fn capture_replay(
     let sample_stride = ticks.div_ceil(DISPLAY_INTERVALS).max(1);
     let mut frames = Vec::new();
     let mut action_index = 0;
+    let mut features = FeatureTracker::new(&world);
     loop {
         let retain = world.tick.is_multiple_of(sample_stride) || world.tick == ticks;
         // This is the original actor polling order. Calling it even for
@@ -216,10 +502,12 @@ pub fn capture_replay(
                 world.tick
             )));
         }
+        features.observe(&world);
     }
     Ok(ReplayCapture {
         sample_stride,
         verified_ticks: ticks,
         frames,
+        neutral_features: Some(features.finish()),
     })
 }

@@ -43,13 +43,25 @@
     $("step-forward").disabled = tick >= data.final_tick;
     text($("brain-label"), `SIDE ${state.side}`);
     $("brain-label").classList.toggle("side1", state.side === 1);
-    renderMetrics(); renderHierarchy(); renderMission(); renderSelection(); renderEvents(); renderOutcome(); draw();
+    renderMetrics(); renderHierarchy(); renderMission(); renderSelection(); renderEvents(); renderOutcome(); renderFeatureStatus(); draw();
   }
   function renderMetrics() {
     const box = $("actor-metrics"); box.replaceChildren();
     for (const [value, label] of [[state.ownUnits.length, "Owned units"], [number(state.resources?.metal), "Metal · actor"], [number(state.resources?.energy), "Energy · actor"]]) {
       const metric = element("div", "metric"); metric.append(element("span", "", value), element("small", "", label)); box.append(metric);
     }
+  }
+  const causeText = { destroyed: "destroyed (native event)", reclaimed: "reclaimed (native event)" };
+  function renderFeatureStatus() {
+    const note = $("feature-status"), features = state.features;
+    $("show-features").disabled = !(state.referee && features?.recorded);
+    if (!state.referee) { text(note, "Neutral native features are referee-only and are not part of this actor view."); return; }
+    if (!features.recorded) { text(note, "Neutral features: not recorded in this replay. The map may still have had native cover or wrecks."); return; }
+    const parts = [`${features.present.length} neutral feature${features.present.length === 1 ? "" : "s"} present at world frame ${features.tick}`];
+    for (const removed of features.removed.slice(-3)) parts.push(`${removed.definition} #${shortId(removed.id)} ${causeText[removed.cause] || "removed (no native cause event)"} at tick ${removed.tick}`);
+    if (features.removed.length > 3) parts.push(`${features.removed.length - 3} earlier removals`);
+    if (features.rejected) parts.push(`${features.rejected} malformed record${features.rejected === 1 ? "" : "s"} ignored`);
+    text(note, parts.join(" · "));
   }
   function node(parent, name, icon, suffix) {
     const wrapper = element("div", "tree-node"), head = element("div", "node-head");
@@ -135,6 +147,23 @@
     const asOf = state.record?.tick;
     if (asOf != null) box.append(element("p", "detail-subtitle", `Latest recorded decision: tick ${asOf}`));
   }
+  function renderFeatureSelection(box, feature) {
+    const bounds = feature.footprint, proxy = feature.health_basis === "simulator_proxy";
+    box.append(element("div", "detail-title", feature.definition), element("p", "detail-subtitle", `Neutral feature ${feature.id}`));
+    box.append(details([
+      ["Kind", human(feature.kind)], ["Position", position(feature.position)],
+      ["Native feature id", feature.native_feature_id ?? "Not recorded"],
+      ["Heading", typeof feature.heading === "number" ? `${number(feature.heading)} rad` : "Not recorded"],
+      ["Footprint", bounds ? `x ${number(bounds.min_x)} to ${number(bounds.max_x)}, z ${number(bounds.min_z)} to ${number(bounds.max_z)}` : "Not recorded"],
+      ["Collision radius", feature.radius != null ? `${number(feature.radius)} world units` : "Not recorded"],
+      ["Fire-blocking height", feature.fire_height != null ? `${number(feature.fire_height)} world units` : feature.blocks_fire ? "Unknown" : "Does not block fire"],
+      ["Blocks movement", feature.blocks_movement ? "Yes" : "No"], ["Blocks fire", feature.blocks_fire ? "Yes" : "No"],
+      ["Health", `${number(feature.current_health)} / ${number(feature.max_health)}`],
+      ["Health basis", proxy ? "MiniBAR proxy hit point, not native BAR feature health" : human(feature.health_basis)],
+      ["First present", `tick ${feature.first_tick}`], ["Created from entity", feature.source_entity ?? "Not applicable"]
+    ]));
+    empty(box, "Referee-only native state. Footprints are simplified collision geometry, not the BAR model. No actor observation contained this feature.");
+  }
   function renderSelection() {
     const box = $("selection-detail"); box.replaceChildren();
     const selected = M.select(state, selection); $("clear-selection").hidden = !selected;
@@ -151,6 +180,7 @@
       return;
     }
     const item = selected.item;
+    if (selected.kind === "feature") { renderFeatureSelection(box, item); return; }
     if (selected.kind === "contact") {
       box.append(element("div", "detail-title", item.identity ?? "Unknown contact"), element("p", "detail-subtitle", `Contact ${item.id}`));
       box.append(details([["Disclosure", human(item.visibility)], ["Position", position(item.position)], ["Position error", `${number(item.position_error)} world units`], ["Age", `${number(item.age_seconds)} s`], ["Health", percent(item.health_fraction)], ["Heading", "Unknown · not disclosed"]]));
@@ -266,6 +296,7 @@
     ctx.textAlign = "right";
     for (let n = 0; n <= 4; n++) ctx.fillText(String(Math.round(mapZ * n / 4)), offsetX - 9, offsetZ + mapZ * scale * n / 4 + 3);
     ctx.save(); ctx.beginPath(); ctx.rect(offsetX - 14, offsetZ - 14, mapX * scale + 28, mapZ * scale + 28); ctx.clip();
+    drawFeatures();
     if ($("show-missions").checked) {
       if (state.referee) {
         for (const side of [0, 1]) { const mission = M.snapshot(prepared, tick, "referee", side).mission; if (mission) drawMission(mission, side); }
@@ -325,6 +356,34 @@
     if ($("show-health").checked && contact.health_fraction != null) healthBar(x, z, contact.health_fraction, current ? hostileColor : "#98aebd");
     hitTargets.push({ x, z, selection: { kind: "contact", id: String(contact.id) } });
   }
+  const featureDash = { map_feature: [], wreck: [5, 3], heap: [1.5, 3], unclassified: [2, 2] };
+  function drawFeatures() {
+    if (!state.features?.recorded || !$("show-features").checked) return;
+    for (const feature of state.features.present) drawFeature(feature);
+  }
+  function drawFeature(feature) {
+    const chosen = selection?.kind === "feature" && selection.id === String(feature.id), box = feature.footprint;
+    const cx = transform.x(feature.position), cz = transform.z(feature.position);
+    let reach, distance;
+    ctx.save(); ctx.setLineDash(featureDash[feature.kind] || []); ctx.strokeStyle = chosen ? "#f1f6ff" : "#a49f92"; ctx.fillStyle = "#a49f9238"; ctx.lineWidth = chosen ? 2 : 1.2; ctx.beginPath();
+    if (box) {
+      const left = transform.x({ x: box.min_x }), top = transform.z({ z: box.min_z });
+      const width = Math.max(4, (box.max_x - box.min_x) * transform.scale), height = Math.max(4, (box.max_z - box.min_z) * transform.scale);
+      ctx.rect(left, top, width, height); reach = Math.max(width, height) / 2;
+      distance = (x, z) => Math.hypot(Math.max(left - x, 0, x - left - width), Math.max(top - z, 0, z - top - height));
+    } else {
+      reach = Math.max(3, feature.radius * transform.scale); ctx.arc(cx, cz, reach, 0, Math.PI * 2);
+      distance = (x, z) => Math.max(0, Math.hypot(x - cx, z - cz) - reach);
+    }
+    ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+    if ($("show-headings").checked && typeof feature.heading === "number") {
+      ctx.beginPath(); ctx.moveTo(cx, cz); ctx.lineTo(cx + Math.cos(feature.heading) * reach, cz + Math.sin(feature.heading) * reach); ctx.strokeStyle = "#c9c4b6"; ctx.lineWidth = 1; ctx.stroke();
+    }
+    if ($("show-health").checked && feature.max_health > 0 && feature.current_health < feature.max_health) healthBar(cx, cz - reach + 17, feature.current_health / feature.max_health, "#a49f92");
+    ctx.restore();
+    // Edge distance plus a bias lets a nearby player unit win the same click.
+    hitTargets.push({ distance: (x, z) => distance(x, z) + 10, selection: { kind: "feature", id: String(feature.id) } });
+  }
   function ring(x, z) { ctx.beginPath(); ctx.arc(x, z, 13, 0, Math.PI * 2); ctx.strokeStyle = "#f1f6ff"; ctx.lineWidth = 1.5; ctx.stroke(); }
   function healthBar(x, z, fraction, color) { ctx.fillStyle = "#08121fb0"; ctx.fillRect(x - 10, z - 17, 20, 3); ctx.fillStyle = fraction < 0.3 ? "#ef9c7c" : color; ctx.fillRect(x - 10, z - 17, 20 * Math.max(0, Math.min(1, fraction)), 3); }
   function drawUnit(unit) {
@@ -371,7 +430,7 @@
     $("jump").addEventListener("click", () => { pause(); seek($("tick-input").value); });
     $("tick-input").addEventListener("keydown", event => { if (event.key === "Enter") { pause(); seek(event.target.value); } });
     $("view-mode").addEventListener("change", event => setView(event.target.value)); $("brain-side").addEventListener("change", event => setView(mode, event.target.value));
-    for (const id of ["show-missions", "show-health", "show-headings", "show-errors", "show-range"]) $(id).addEventListener("change", draw);
+    for (const id of ["show-missions", "show-health", "show-headings", "show-errors", "show-range", "show-features"]) $(id).addEventListener("change", draw);
     for (const id of ["event-tier", "show-routine"]) $(id).addEventListener("change", () => { eventLimit = 100; renderEvents(); });
     $("event-search").addEventListener("input", () => { eventLimit = 100; renderEvents(); });
     $("more-events").addEventListener("click", () => { eventLimit += 100; renderEvents(); });
@@ -379,7 +438,7 @@
     canvas.addEventListener("click", event => {
       const rect = canvas.getBoundingClientRect(), x = event.clientX - rect.left, z = event.clientY - rect.top;
       let nearest = null, distance = 18;
-      for (const target of hitTargets) { const d = Math.hypot(target.x - x, target.z - z); if (d <= distance) { nearest = target; distance = d; } }
+      for (const target of hitTargets) { const d = target.distance ? target.distance(x, z) : Math.hypot(target.x - x, target.z - z); if (d <= distance) { nearest = target; distance = d; } }
       choose(nearest?.selection || null);
     });
     document.addEventListener("keydown", event => {

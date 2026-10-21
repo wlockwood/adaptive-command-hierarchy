@@ -1,0 +1,26 @@
+{
+  "workspace_tests_passed": 619,
+  "workspace_tests_ignored": 1,
+  "ignored_inspector_test_separately_passed": true,
+  "viewer_tests_passed": 30,
+  "browser_checks_passed": 6,
+  "strict_clippy_retry_exit": 0,
+  "strict_first_attempt": "stale shared-cache check metadata omitted the new enum; forced source timestamp refresh then full strict workspace rebuild passed; no source fix required",
+  "format_and_js_syntax_passed": true,
+  "review_fix": "missing/unsorted/duplicate/post-removal feature-health histories rejected, with reproduced RED then30/30GREEN",
+  "native_cover_ticks": 175,
+  "native_cover_byte_exact_controls": {
+    "actions.jsonl": "5360a2c439f0901984d9ae49301a6171683f00c367f4f8d9f9d406b8864c2c60",
+    "decisions.jsonl": "93c92f74493924f2042a7f01f2f50742478df1bf06089dbf33491389872ca97a",
+    "referee.json": "1b8d116400b17c0ea96bab11ba660d3dd7f2a4252c1b1be711ce13309dbd4184",
+    "summary.json": "c4927c677b5a850da7cbe936c321adad67a9c90fb3157d5d9e6ae0a9f3d3bf11"
+  },
+  "cover_native_removal_tick": 65,
+  "new_inspector_verified_original_raid_ticks": 1417,
+  "raid_neutral_feature_count": 5,
+  "runner_sha256": "fe5113cb4eea159472e1ac66baca8c2e881c2df8f8fe93e7b8e2481b4f496d30",
+  "source_archive_sha256": "f576000114cb744f8a615a01d8ab0d325a43ebe0317b3bbfb7d1c20802fd989e",
+  "source_files_reverified": 224,
+  "browser_tool_sha256": "e6c9c484d1a9131fffed749bfa2fc4554eb4ccab062ed3853187676a421f7718",
+  "default_or_model_promotion": "none"
+}

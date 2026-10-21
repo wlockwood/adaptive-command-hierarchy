@@ -79,6 +79,7 @@ fn valid_cli_writes_complete_artifacts_and_refuses_overwrite() {
         "frames",
         "decisions",
         "summary",
+        "neutral_features",
     ]
     .into_iter()
     .collect();
@@ -92,6 +93,8 @@ fn valid_cli_writes_complete_artifacts_and_refuses_overwrite() {
         expected_keys
     );
     assert_eq!(replay["schema_version"], 1);
+    // The default scenario has no native features: a recorded empty set.
+    assert_eq!(replay["neutral_features"], serde_json::json!([]));
     assert_eq!(replay["ticks_per_second"], 30);
     assert_eq!(replay["seed"], "9007199254740993");
     assert_eq!(replay["summary"]["seed"], "9007199254740993");
@@ -509,4 +512,89 @@ fn inspect_resolves_old_relative_external_map_from_another_working_directory() {
     assert!(!r.status.success());
     assert!(String::from_utf8_lossy(&r.stderr).contains("fingerprint"));
     assert!(!run.join("changed.html").exists());
+}
+
+#[test]
+fn cover_destruction_payload_drives_referee_only_features_in_the_viewer_model() {
+    let root = scratch();
+    let scenario = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../examples/cover-destruction/cover-destruction.json");
+    let out = root.join("cover");
+    let result = Command::new(env!("CARGO_BIN_EXE_ach-runner"))
+        .args([
+            "--scenario",
+            scenario.to_str().unwrap(),
+            "--out",
+            out.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let html = fs::read_to_string(out.join("replay.html")).unwrap();
+    let data = embedded_data(&html);
+    let cover = &data["neutral_features"][0];
+    assert_eq!(cover["definition"], "synthetic-cover");
+    assert_eq!(cover["removal"]["cause"], "destroyed");
+    let removal = cover["removal"]["tick"].as_u64().unwrap();
+    assert!(removal > 1 && removal < data["final_tick"].as_u64().unwrap());
+    // Reconstructing the recorded run again gives the same feature record.
+    let second = root.join("again.html");
+    let inspected = Command::new(env!("CARGO_BIN_EXE_ach-runner"))
+        .args([
+            "--inspect",
+            out.to_str().unwrap(),
+            "--out",
+            second.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert!(inspected.status.success());
+    assert_eq!(
+        embedded_data(&fs::read_to_string(&second).unwrap())["neutral_features"],
+        data["neutral_features"]
+    );
+    let model = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("viewer/model.js");
+    let script = r#"
+        const assert = require('node:assert/strict');
+        const fs = require('node:fs');
+        const model = require(process.argv[2]);
+        const html = fs.readFileSync(process.argv[1], 'utf8');
+        const data = JSON.parse(html.match(/<script id="ach-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
+        const removal = Number(process.argv[3]);
+        const prepared = model.prepare(data);
+        const at = (tick, mode) => model.snapshot(prepared, tick, mode, 0);
+        const before = at(removal - 1, 'referee').features, after = at(removal, 'referee').features;
+        assert.equal(data.sample_stride, 1, 'exact ticks require an unsampled fixture');
+        assert.equal(before.recorded, true);
+        assert.deepEqual(before.present.map(f => f.id), ['4294967296']);
+        assert.deepEqual(after.present, []);
+        assert.equal(after.removed[0].tick, removal);
+        assert.equal(after.removed[0].cause, 'destroyed');
+        for (const mode of ['side0', 'side1']) {
+          const state = at(removal - 1, mode);
+          assert.equal(state.features, null);
+          assert.equal(model.select(state, {kind: 'feature', id: '4294967296'}), null);
+          assert.ok(!JSON.stringify(state).includes('synthetic-cover'));
+        }
+        const old = {...data}; delete old.neutral_features;
+        assert.equal(model.snapshot(model.prepare(old), removal, 'referee', 0).features.recorded, false);
+    "#;
+    let result = Command::new("node")
+        .arg("-e")
+        .arg(script)
+        .arg(out.join("replay.html"))
+        .arg(model)
+        .arg(removal.to_string())
+        .output()
+        .expect("Node.js is required for this explicitly selected development test");
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    fs::remove_dir_all(root).ok();
 }

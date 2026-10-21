@@ -39,6 +39,11 @@ pub(crate) fn payload(
         "decisions": decisions,
         "summary": summary
     });
+    // Referee-only. Omitted, not emptied, when a capture has no feature record
+    // so the viewer can say "not recorded" instead of showing an empty map.
+    if let Some(features) = &capture.neutral_features {
+        value["neutral_features"] = serde_json::to_value(features)?;
+    }
     stringify_identifiers(&mut value);
     Ok(value)
 }
@@ -345,6 +350,68 @@ mod tests {
         assert_eq!(value["nested"][0]["tick"], 4);
         assert!(value["missing"]["unit"].is_null());
         assert_eq!(value["text"]["id"], "already-a-string");
+    }
+
+    #[test]
+    fn payload_distinguishes_unrecorded_neutral_features_from_a_recorded_empty_set() {
+        use ach_minibar::replay::{
+            FeatureFootprint, FeatureHealthBasis, FeatureHealthSample, FeatureKind, ReplayFeature,
+            capture_replay,
+        };
+        let config = EpisodeConfig {
+            max_ticks: 6,
+            ..Default::default()
+        };
+        let run = ach_minibar::run_episode(&config).unwrap();
+        let mut capture = capture_replay(&config, &run.actions, &run.state_hashes).unwrap();
+        assert_eq!(capture.neutral_features, Some(Vec::new()));
+        let recorded = payload(&config, capture.clone(), &run.decisions, &run.summary).unwrap();
+        assert_eq!(recorded["neutral_features"], serde_json::json!([]));
+
+        capture.neutral_features = Some(vec![ReplayFeature {
+            id: u64::MAX.to_string(),
+            kind: FeatureKind::MapFeature,
+            definition: "synthetic-cover".into(),
+            native_feature_id: Some(1),
+            source_entity: Some("9007199254740993".into()),
+            position: ach_core::Point2::new(392.0, 232.0),
+            heading: None,
+            footprint: Some(FeatureFootprint {
+                min_x: 376.0,
+                min_z: 208.0,
+                max_x: 408.0,
+                max_z: 256.0,
+            }),
+            radius: None,
+            fire_height: Some(60.0),
+            blocks_movement: true,
+            blocks_fire: true,
+            health_basis: FeatureHealthBasis::SimulatorProxy,
+            max_health: 1.0,
+            first_tick: 0,
+            health: vec![FeatureHealthSample {
+                tick: 0,
+                health: 1.0,
+            }],
+            removal: None,
+        }]);
+        let value = payload(&config, capture.clone(), &run.decisions, &run.summary).unwrap();
+        let feature = &value["neutral_features"][0];
+        assert_eq!(feature["id"], u64::MAX.to_string());
+        assert_eq!(feature["source_entity"], "9007199254740993");
+        assert_eq!(feature["native_feature_id"], 1);
+        assert_eq!(feature["kind"], "map_feature");
+        assert!(feature.get("heading").is_none() && feature.get("removal").is_none());
+        let html = html(&value).unwrap();
+        assert!(html.contains("\"neutral_features\""));
+
+        // Frames and actors never carry feature fields.
+        let frames = serde_json::to_string(&value["frames"]).unwrap();
+        assert!(!frames.contains("neutral") && !frames.contains("synthetic-cover"));
+
+        capture.neutral_features = None;
+        let old = payload(&config, capture, &run.decisions, &run.summary).unwrap();
+        assert!(old.get("neutral_features").is_none());
     }
 
     #[test]

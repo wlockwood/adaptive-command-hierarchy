@@ -90,6 +90,43 @@
         lastTick, recent: lastTick !== null && tick - lastTick >= 0 && tick - lastTick <= 6 }];
     }));
   }
+  // Referee-only neutral native features. A recording without the field has
+  // not recorded them; that is never the same as a map with no features.
+  const FEATURE_KINDS = ["map_feature", "wreck", "heap", "unclassified"];
+  const finite = value => typeof value === "number" && Number.isFinite(value);
+  const wholeTick = value => Number.isInteger(value) && value >= 0;
+  const record = value => value !== null && typeof value === "object" && !Array.isArray(value);
+  function validFeature(item) {
+    if (!record(item) || typeof item.id !== "string" || !/^[0-9]+$/.test(item.id) || !FEATURE_KINDS.includes(item.kind) ||
+        typeof item.definition !== "string" || !record(item.position) || !finite(item.position.x) || !finite(item.position.z) ||
+        !wholeTick(item.first_tick) || !finite(item.max_health) || typeof item.blocks_movement !== "boolean" || typeof item.blocks_fire !== "boolean" ||
+        !Array.isArray(item.health) || !item.health.length || item.health.some(sample => !record(sample) || !wholeTick(sample.tick) || !finite(sample.health))) return false;
+    if (item.removal != null && (!record(item.removal) || !wholeTick(item.removal.tick) || item.removal.tick <= item.first_tick)) return false;
+    if (item.health[0].tick !== item.first_tick || item.health.some((sample, index) =>
+      (index > 0 && sample.tick <= item.health[index - 1].tick) ||
+      (item.removal != null && sample.tick >= item.removal.tick))) return false;
+    const box = item.footprint;
+    if (box != null && (!record(box) || ![box.min_x, box.min_z, box.max_x, box.max_z].every(finite) || box.min_x > box.max_x || box.min_z > box.max_z)) return false;
+    if (item.radius != null && (!finite(item.radius) || item.radius < 0)) return false;
+    return box != null || item.radius != null;
+  }
+  function prepareFeatures(data) {
+    if (!Array.isArray(data.neutral_features)) return { recorded: false, items: [], rejected: 0 };
+    const items = data.neutral_features.filter(validFeature);
+    return { recorded: true, items, rejected: data.neutral_features.length - items.length };
+  }
+  function featuresAt(features, tick) {
+    if (!features.recorded) return { recorded: false, tick, present: [], removed: [], rejected: 0 };
+    const present = [], removed = [];
+    for (const item of features.items) {
+      if (item.first_tick > tick) continue;
+      if (item.removal && item.removal.tick <= tick) {
+        removed.push({ id: item.id, kind: item.kind, definition: item.definition, tick: item.removal.tick, cause: item.removal.cause ?? "unclassified" });
+      } else present.push({ ...item, current_health: latest(item.health, tick).health });
+    }
+    removed.sort((a, b) => a.tick - b.tick);
+    return { recorded: true, tick, present, removed, rejected: features.rejected };
+  }
   function prepare(data) {
     if (data.schema_version !== 1 || !Array.isArray(data.frames) || !data.frames.length) throw new Error("Unsupported or empty inspector recording.");
     const sides = [0, 1].map(() => ({ records: [], missions: [], ownership: [], squads: new Map(), reports: new Map(), plans: new Map(), commands: new Map(), results: new Map(), events: [] }));
@@ -134,7 +171,7 @@
       referee: launchHistory(frames, frame => frame.referee.units),
       actors: [0, 1].map(side => launchHistory(frames, frame => frame.actors.find(actor => actor.side === side)?.units || []))
     };
-    return { data, frames, sides, launches };
+    return { data, frames, sides, launches, features: prepareFeatures(data) };
   }
   function contactView(contact) {
     return { id: id(contact.id), position: contact.position, identity: contact.identity ?? null, health_fraction: contact.health_fraction ?? null, visibility: contact.visibility, age_seconds: contact.age_seconds, position_error: contact.position_error };
@@ -182,6 +219,8 @@
       units: referee ? frame.referee.units : ownUnits,
       launches: launchEvidence(referee ? frame.referee.units : ownUnits,
         referee ? prepared.launches.referee : prepared.launches.actors[side], frame.tick, tick),
+      // Neutral native geometry is referee truth: actor modes receive null, never an empty list.
+      features: referee ? featuresAt(prepared.features, frame.tick) : null,
       contacts: referee ? [] : (actor?.contacts || []).map(contactView),
       resources: actor?.resources || null, mission, report, ownership, platoonPlan,
       record: latest(index.records, tick), hierarchy: hierarchy(ownUnits, ownership, currentSquads),
@@ -193,6 +232,10 @@
   }
   function select(state, selection) {
     if (!selection) return null;
+    if (selection.kind === "feature") {
+      const feature = state.features?.present.find(value => id(value.id) === id(selection.id));
+      return feature ? { kind: "feature", item: feature, command: null, result: null, ownership: null, launches: null } : null;
+    }
     if (!["unit", "contact"].includes(selection.kind)) return null;
     const item = (selection.kind === "unit" ? state.units : state.contacts).find(value => id(value.id) === id(selection.id));
     if (!item) return null;

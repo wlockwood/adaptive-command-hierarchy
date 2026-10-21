@@ -276,3 +276,124 @@ test("actual native platoon-plan event excerpt parses numeric squad unit counts"
   assert.equal(plan.squads[0].target, "4294967306");
   assert.equal(plan.squads[0].units, 2);
 });
+
+const coverId = "4294967296", wreckId = "18446744073709551613";
+function features() {
+  return [
+    { id: coverId, kind: "map_feature", definition: "synthetic-cover", native_feature_id: 1, position: { x: 392, z: 232 },
+      footprint: { min_x: 376, min_z: 208, max_x: 408, max_z: 256 }, fire_height: 60, blocks_movement: true, blocks_fire: true,
+      health_basis: "simulator_proxy", max_health: 1, first_tick: 0, health: [{ tick: 0, health: 1 }], removal: { tick: 14, cause: "destroyed" } },
+    { id: wreckId, kind: "wreck", definition: "armpw_dead", source_entity: big, position: { x: 50, z: 60 }, heading: 1.5, radius: 9, blocks_movement: true,
+      blocks_fire: true, health_basis: "native_definition", max_health: 70, first_tick: 8, health: [{ tick: 8, health: 70 }, { tick: 16, health: 40 }] }
+  ];
+}
+function featureFixture() { return { ...fixture(), neutral_features: features() }; }
+
+test("old recordings without neutral features disclose 'not recorded' instead of an empty map", () => {
+  const prepared = M.prepare(fixture());
+  const referee = M.snapshot(prepared, 10, "referee");
+  assert.deepEqual(referee.features, { recorded: false, tick: 10, present: [], removed: [], rejected: 0 });
+  assert.equal(M.snapshot(prepared, 10, "side0").features, null);
+  const empty = M.snapshot(M.prepare({ ...fixture(), neutral_features: [] }), 10, "referee").features;
+  assert.equal(empty.recorded, true, "an explicitly empty record is a recorded empty set");
+  assert.equal(empty.present.length, 0);
+  assert.equal(M.snapshot(M.prepare({ ...fixture(), neutral_features: null }), 10, "referee").features.recorded, false);
+});
+
+test("referee features appear and disappear from native captured lifetimes, including backward scrub", () => {
+  const prepared = M.prepare(featureFixture());
+  const at = tick => M.snapshot(prepared, tick, "referee").features;
+  assert.deepEqual(at(0).present.map(f => f.id), [coverId]);
+  // Frames are sampled at 0, 10, 20; the world is drawn from the preceding frame,
+  // so the exact removal tick 14 shows only from the sampled frame at tick 20.
+  assert.deepEqual(at(14).present.map(f => f.id), [coverId, wreckId]);
+  assert.equal(at(14).tick, 10);
+  const after = at(20);
+  assert.deepEqual(after.present.map(f => f.id), [wreckId]);
+  assert.deepEqual(after.removed, [{ id: coverId, kind: "map_feature", definition: "synthetic-cover", tick: 14, cause: "destroyed" }]);
+  assert.deepEqual(at(0).removed, [], "a later destruction is not known earlier");
+  assert.deepEqual(at(5).present.map(f => f.id), [coverId], "a wreck is absent before its native creation tick (frame 0)");
+  assert.deepEqual(at(10).present.map(f => f.id), [coverId, wreckId]);
+  assert.equal(at(10).present.find(f => f.id === wreckId).current_health, 70);
+  assert.equal(at(20).present.find(f => f.id === wreckId).current_health, 40);
+  assert.deepEqual(at(10).present.map(f => f.id), [coverId, wreckId], "scrubbing backward restores the feature");
+});
+
+test("native geometry values are preserved and ids stay exact strings", () => {
+  const prepared = M.prepare(featureFixture());
+  const state = M.snapshot(prepared, 10, "referee");
+  const cover = state.features.present.find(f => f.id === coverId);
+  assert.deepEqual(cover.footprint, { min_x: 376, min_z: 208, max_x: 408, max_z: 256 });
+  assert.equal(cover.fire_height, 60);
+  assert.equal(cover.heading, undefined, "map features carry no native heading");
+  const wreck = state.features.present.find(f => f.id === wreckId);
+  assert.equal(wreck.id, "18446744073709551613");
+  assert.equal(wreck.radius, 9);
+  assert.equal(wreck.heading, 1.5);
+  assert.equal(wreck.source_entity, big);
+});
+
+test("features never enter actor modes and feature selection is distinct from player units", () => {
+  const prepared = M.prepare(featureFixture());
+  for (const mode of ["side0", "side1"]) {
+    const state = M.snapshot(prepared, 20, mode);
+    assert.equal(state.features, null);
+    assert.equal(M.select(state, { kind: "feature", id: wreckId }), null);
+    const text = JSON.stringify(state);
+    assert.ok(!text.includes(coverId) && !text.includes(wreckId) && !text.includes("synthetic-cover") && !text.includes("armpw_dead"));
+    assert.ok(!state.events.some(e => /destroy|feature/i.test(`${e.event} ${e.detail}`) && /synthetic-cover|armpw_dead/.test(e.detail)));
+  }
+  const referee = M.snapshot(prepared, 10, "referee");
+  const selected = M.select(referee, { kind: "feature", id: coverId });
+  assert.equal(selected.kind, "feature");
+  assert.equal(selected.item.definition, "synthetic-cover");
+  assert.equal(M.select(referee, { kind: "unit", id: coverId }), null, "a feature id is not a unit");
+  assert.equal(M.select(referee, { kind: "contact", id: coverId }), null);
+  assert.equal(M.select(referee, { kind: "feature", id: big }), null, "a unit id is not a feature");
+  assert.equal(M.select(referee, { kind: "unit", id: big }).kind, "unit");
+  // The destroyed feature cannot remain selected after its recorded removal.
+  assert.equal(M.select(M.snapshot(prepared, 20, "referee"), { kind: "feature", id: coverId }), null);
+  // Switching to an actor view cannot retain a feature selection.
+  assert.equal(M.reconcileSelection({ kind: "feature", id: coverId }, "referee", "side0", M.snapshot(prepared, 10, "side0")), null);
+});
+
+test("referee view destruction is not presented as an actor witnessed event", () => {
+  const prepared = M.prepare(featureFixture());
+  const referee = M.snapshot(prepared, 20, "referee");
+  assert.equal(referee.events.filter(e => e.event === "witnessed_destruction").length, 0);
+  assert.ok(!referee.events.some(e => String(e.unit) === coverId));
+});
+
+test("malformed, numeric-id or geometry-less feature records are rejected and counted", () => {
+  const bad = [
+    { ...features()[0], id: 4294967296 },
+    { ...features()[0], id: "0x10" },
+    { ...features()[0], kind: "tree" },
+    { ...features()[0], position: { x: NaN, z: 1 } },
+    { ...features()[0], footprint: { min_x: 5, min_z: 0, max_x: 1, max_z: 1 } },
+    { ...features()[0], footprint: undefined, radius: undefined },
+    { ...features()[0], removal: { tick: 0, cause: "destroyed" } },
+    { ...features()[0], health: [] },
+    null, 7
+  ];
+  const prepared = M.prepare({ ...fixture(), neutral_features: [...bad, features()[1]] });
+  const state = M.snapshot(prepared, 20, "referee").features;
+  assert.equal(state.recorded, true);
+  assert.equal(state.rejected, bad.length);
+  assert.deepEqual(state.present.map(f => f.id), [wreckId]);
+});
+
+test("feature health histories cover creation and strictly increase within the native lifetime", () => {
+  const bad = [
+    [{ tick: 1, health: 1 }],
+    [{ tick: 0, health: 1 }, { tick: 5, health: 0.5 }, { tick: 4, health: 0.8 }],
+    [{ tick: 0, health: 1 }, { tick: 0, health: 0.5 }],
+    [{ tick: 0, health: 1 }, { tick: 14, health: 0 }]
+  ].map(health => ({ ...features()[0], health }));
+  const prepared = M.prepare({ ...fixture(), neutral_features: [...bad, features()[1]] });
+  for (const tick of [0, 10, 20]) {
+    const state = M.snapshot(prepared, tick, "referee").features;
+    assert.equal(state.rejected, bad.length);
+    assert.deepEqual(state.present.map(f => f.id), tick < 10 ? [] : [wreckId]);
+  }
+});
