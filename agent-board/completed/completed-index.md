@@ -189,3 +189,7 @@ Latest milestone: [formation comparison results](../../design-docs/ACH-Formation
 | ACH-945 | DONE | Codex root | [Corrected hold command assertion](../ACH-945-current-hold-regression.md); runtime unchanged, separate source freeze |
 | ACH-946 | DONE | Codex helper | [Real-C1 compact interaction](../ACH-946-native-results.md); both faster options add a casualty, no full captures |
 | ACH-948 | DONE | Codex helper | [Nonpursuing target capability design](../ACH-948-nonpursuing-fire-target-design.md); current Attack/Append chase gap and separate fire/locomotion contract |
+| ACH-947 | DONE | Codex training pipeline | [Seed73 matched512 replication](../ACH-947-seed-replication.md);10,336 episodes,348 new qualification episodes, actual exits0, no faster-safe update |
+| ACH-950 | DONE | Codex helper | [Typed shared-fire bridge design](../ACH-950-shared-fire-target-bridge-design.md); independent command/channel, pure Clear and late-feedback handling |
+| ACH-951 | DONE | Codex review | [Independent native capability review](../ACH-951-native-target-review.md); no source blocker, baseline physics and fallback limits explicit |
+| ACH-952 | DONE | Codex helper | [Default full native parity](../ACH-952-native-default-parity.md);2528 hashes and548 action rows/bytes exact,215 source files verified |

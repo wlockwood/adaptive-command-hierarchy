@@ -1,0 +1,39 @@
+{
+  "native_runs": 2,
+  "native_return_codes": [
+    0,
+    0
+  ],
+  "manifest_sha256": "abcd2465e36d3bbc466136583c7adfa299b5718849e500e86f9efcbc3a339254",
+  "pilot_sha256": "f8a8bc7ad62be4fb44a3ec17a3d1e93444dddba359f15eb6ea9269cce5f651af",
+  "runner_sha256": "66663a03bd532afa741ec896f226f3161e9207822af9cd4a43b280a8ec056760",
+  "source_archive_sha256": "64e58138f3b2e0b16f8aa915eef9202e57a6a2643b2a75f2810f992074984901",
+  "zip_and_actual_isolated_tree_source_files_verified": 215,
+  "ach141_exact_qualified912": true,
+  "engine_unchanged_sha256": "15bd8500814b050321667e9a52dd5010812589f854865cb1af8c5637374452e3",
+  "all_original_and_frozen_inputs_unchanged": true,
+  "parity_result_sha256": "9fd5e36532827777c2390c8845122ba6f56066838ee33661a79e5e5ea94549f5",
+  "every_tick_summary_clock_actionrows_and_actionbytes_all_passed": true,
+  "cases": [
+    {
+      "id": "C1-ringed43",
+      "native_ticks_compared": 1513,
+      "native_action_rows": 370,
+      "SetFireTarget_count": 0,
+      "actions_sha256": "2a931d00d2269d5b24fad58ae05f34cd0626bc3032d3e1aeb70621e5c8d96e61",
+      "referee_sha256": "0124cd69ff509145645ecfa67f925e2d944247a0c065b72bb3ee91f0954e2769",
+      "summary_sha256": "b74a12579b6578769cd3a4a3aa055e854cba90117321fd85d79d817e5e9234ea"
+    },
+    {
+      "id": "formation232-favorable7",
+      "native_ticks_compared": 1015,
+      "native_action_rows": 178,
+      "SetFireTarget_count": 0,
+      "actions_sha256": "2b5fb37f38dd188c50136cd9a66954d4e141d116ab8d46ba28726cecaccb6be0",
+      "referee_sha256": "99508b5113dd6e4832b4add29ced407f2ffec1a78e908b4250dddd3dd1488033",
+      "summary_sha256": "68d5d26a9e3cff470424f7ddcbbe7a9e8eba756e5f2bda0efb5d040c15c622d6"
+    }
+  ],
+  "feature_policy_experiments": 0,
+  "free_bytes": 2948853760
+}
