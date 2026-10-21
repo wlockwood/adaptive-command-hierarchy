@@ -154,3 +154,17 @@ Latest milestone: [formation comparison results](../../design-docs/ACH-Formation
 | ACH-909 | DONE | Codex helper | [Early turn mismatch; broad TurnAware rejected](../ACH-909-report.md) |
 | ACH-912 | DONE | Codex helper | [Merged562-test/build/native parity verification](../ACH-912-merged-verification.md) |
 | ACH-914 | DONE | Codex helper | [Final independent source review, no blockers](../ACH-914-final-review.md) |
+| ACH-913 | REJECTED | Codex helper | [Stationary-peer turn-check prototype and tests](../ACH-913-report.md); rejected on first native casualty gate |
+| ACH-915 | DONE | Codex helper | [Exact-control paired native result](../ACH-915-report.md), improved geometry with added casualty |
+| ACH-916 | DONE | Codex helper | [Independent source review of isolated turn check](../ACH-916-review.md) |
+| ACH-917 | DONE | Codex helper | [Per-cell completed training milestone diagnosis](../ACH-917-training-progress.md) |
+| ACH-918 | DONE | Codex helper | [Measured replanning activation gap](../ACH-918-turn-check-diagnosis.md) |
+| ACH-904 | DONE | Codex helper | [Matched8192 duration runs](../ACH-923-training-endpoints.md), no faster-safe endpoint |
+| ACH-907 | DONE | Codex helper | [Duration milestone qualification](../ACH-923-training-endpoints.md), exact evidence reuse |
+| ACH-910 | DONE | Codex training pipeline | [Repaired-executor4096 endpoint](../ACH-923-training-endpoints.md),129 native archive pairs |
+| ACH-919 | REJECTED | Codex helper | [Replanning predicate repair](../ACH-919-report.md), first native time gate failed |
+| ACH-920 | DONE | Codex helper | [Full2048 raw-archive screen](../ACH-920-full-archive-screen.md), no faster-safe actor |
+| ACH-921 | DONE | Codex helper | [Replanning paired native result](../ACH-921-report.md), named crossing cleared but246ticks slower |
+| ACH-922 | DONE | Codex helper | [Independent replanning source review](../ACH-922-review.md) |
+| ACH-923 | DONE | Codex helper | [Three training endpoints and archive audit](../ACH-923-training-endpoints.md) |
+| ACH-924 | DONE | Codex helper | [Full4096 archive screen](../ACH-924-full-endpoint-screen.md), all1290 cells retained |

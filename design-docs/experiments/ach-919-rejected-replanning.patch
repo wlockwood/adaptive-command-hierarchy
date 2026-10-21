@@ -1,0 +1,867 @@
+diff --git a/crates/ach-core/src/travel_separation.rs b/crates/ach-core/src/travel_separation.rs
+--- a/crates/ach-core/src/travel_separation.rs
++++ b/crates/ach-core/src/travel_separation.rs
+@@ -192,7 +192,7 @@
+         .iter()
+         .map(|(&id, r)| (id, trajectory(r, outgoing[&id])))
+         .collect();
+-    for (&id, &old_point) in waypoints {
++    for &id in waypoints.keys() {
+         let Some(r) = physical.get(&id) else { continue };
+         if r.fixed || !r.may_steer {
+             continue;
+@@ -200,18 +200,15 @@
+         let Some(goal) = r.goal.filter(|p| p.finite()) else {
+             continue;
+         };
+-        // Only a nominally clear proposed chord with a physically unsafe turn
+-        // around a stopped ally activates this local experiment.
+-        let mut nominal = r.clone();
+-        nominal.motion = None;
++        // Recheck a physically unsafe proposed detour around a stopped ally
++        // even when its nominal chord is already unsafe. Otherwise the next
++        // replan can silently replace a checked braking goal with that chord.
+         let activates = parked.iter().any(|other| {
+             if *other == id {
+                 return false;
+             }
+             let clearance = spacing.max(r.radius + physical[other].radius + 8.).max(1.);
+-            closest_approach(trajectory(&nominal, Some(old_point)), paths[other])
+-                >= clearance - 0.001
+-                && closest_approach(paths[&id], paths[other]) < clearance - 0.001
++            closest_approach(paths[&id], paths[other]) < clearance - 0.001
+         });
+         if !activates {
+             continue;
+diff --git a/crates/ach-core/src/combat_positioning.rs b/crates/ach-core/src/combat_positioning.rs
+--- a/crates/ach-core/src/combat_positioning.rs
++++ b/crates/ach-core/src/combat_positioning.rs
+@@ -1024,8 +1024,17 @@
+         ActorSnapshot,
+         Vec<CommandProposal>,
+     ) {
+-        let value: serde_json::Value =
+-            serde_json::from_str(include_str!("../tests/fixtures/ach909-close-pass.json")).unwrap();
++        close_pass_fixture_from(include_str!("../tests/fixtures/ach909-close-pass.json"))
++    }
++    fn close_pass_fixture_from(
++        source: &str,
++    ) -> (
++        CombatPositioner,
++        MissionOrder,
++        ActorSnapshot,
++        Vec<CommandProposal>,
++    ) {
++        let value: serde_json::Value = serde_json::from_str(source).unwrap();
+         let case = &value["snapshot"];
+         let order: MissionOrder = serde_json::from_value(case["mission"].clone()).unwrap();
+         let mut positioner = CombatPositioner {
+@@ -1035,7 +1044,7 @@
+         positioner.configure_surround_transit(SurroundTransit::Separated, 15);
+         let mut snapshot = ActorSnapshot::empty(
+             0,
+-            Tick(375),
++            Tick(case["tick"].as_u64().unwrap()),
+             serde_json::from_value(value["map_size"].clone()).unwrap(),
+         );
+         snapshot.contacts = case["contacts"]
+@@ -1292,6 +1301,111 @@
+                 (after.owner, after.epoch, after.mission)
+             );
+         }
++    }
++    #[test]
++    fn turn_checked_actual_390_rechecks_an_already_unsafe_nominal_detour() {
++        let (mut positioner, order, snapshot, proposals) =
++            close_pass_fixture_from(include_str!("../tests/fixtures/ach915-close-pass-390.json"));
++        let all = snapshot.units.iter().map(|u| u.id).collect();
++        let (nominal, baseline_report) = positioner.process(
++            &order,
++            &snapshot,
++            proposals.clone(),
++            false,
++            &all,
++            &BTreeSet::new(),
++        );
++        let shell = UnitId(4_294_967_301);
++        let parked = UnitId(4_294_967_297);
++        let goal = nominal
++            .iter()
++            .find_map(|p| match p.command {
++                CoreCommand::CombatIntent {
++                    unit, destination, ..
++                } if unit == shell => destination,
++                _ => None,
++            })
++            .unwrap();
++        assert!(
++            goal.distance(Point2::new(1532.2867, 1189.5448)) < 0.05,
++            "captured emitted390 nominal goal {goal:?}"
++        );
++        let u = snapshot.own(shell).unwrap();
++        let peer = snapshot.own(parked).unwrap();
++        let distance = u.position.distance(goal);
++        let reach = (u.speed * crate::ground_forecast::HORIZON).min(distance);
++        let end = Point2::new(
++            u.position.x + (goal.x - u.position.x) * reach / distance,
++            u.position.z + (goal.z - u.position.z) * reach / distance,
++        );
++        let chord = crate::formation_slots::segment_distance(u.position, end, peer.position);
++        assert!(
++            chord < 96.,
++            "the old activation conjunct rejects this nominal chord: {chord}"
++        );
++        let before = emitted_clearance(&snapshot, &nominal, shell, parked);
++        assert!(
++            (before - 74.9373).abs() < 0.05,
++            "recorded390 physical baseline {before}"
++        );
++        positioner.configure_turn_check(true);
++        let (commands, report) = positioner.process(
++            &order,
++            &snapshot,
++            proposals.clone(),
++            false,
++            &all,
++            &BTreeSet::new(),
++        );
++        let after = emitted_clearance(&snapshot, &commands, shell, parked);
++        assert!(
++            after > before + 0.001,
++            "unsafe nominal chord must not bypass physical reranking: {before} -> {after}"
++        );
++        let report = report.unwrap();
++        assert_eq!(report.stations, baseline_report.unwrap().stations);
++        let station = report
++            .stations
++            .iter()
++            .find(|(id, _)| *id == shell)
++            .unwrap()
++            .1;
++        let goal = commands
++            .iter()
++            .find_map(|p| match p.command {
++                CoreCommand::CombatIntent {
++                    unit, destination, ..
++                } if unit == shell => destination,
++                _ => None,
++            })
++            .unwrap();
++        assert!(goal.distance(station) < u.position.distance(station));
++        for peer in snapshot.units.iter().filter(|u| u.id != shell) {
++            let before = emitted_clearance(&snapshot, &nominal, shell, peer.id);
++            let after = emitted_clearance(&snapshot, &commands, shell, peer.id);
++            let clearance = 96_f32.max(
++                snapshot.profiles[&u.definition].combat.radius
++                    + snapshot.profiles[&peer.definition].combat.radius
++                    + 8.,
++            );
++            assert!(
++                after + 0.001 >= before.min(clearance),
++                "no new peer deficit {}: {before} -> {after}",
++                peer.id.0
++            );
++            eprintln!(
++                "actual390 peer{} physicalclearance {before} -> {after}",
++                peer.id.0
++            );
++        }
++        for (a, b) in proposals.iter().zip(&commands) {
++            assert_eq!((a.owner, a.epoch, a.mission), (b.owner, b.epoch, b.mission));
++        }
++        eprintln!(
++            "actual390 nominalchord={chord} physical={before}->{after}, emittedgoal={goal:?}, stationdistance={}->{}",
++            u.position.distance(station),
++            goal.distance(station)
++        );
+     }
+     #[test]
+     fn turn_checked_requires_known_stationary_outgoing_command_motion_and_cadence() {
+diff --git a/crates/ach-core/tests/fixtures/ach915-close-pass-390.json b/crates/ach-core/tests/fixtures/ach915-close-pass-390.json
+new file mode 100644
+--- /dev/null
++++ b/crates/ach-core/tests/fixtures/ach915-close-pass-390.json
+@@ -0,0 +1,683 @@
++{
++  "description": "Complete legal own actual ACH-915 TurnChecked tick390 state; source-owned regression for renewed candidate-local checking, not a native success claim.",
++  "catalog_sha256": "7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc",
++  "source_hashes": {
++    "crates/ach-core/src/combat_positioning.rs": "fb2ed6120036b805505e54d7a17f609f50aded3979950dc0e728ef8bdad5f0ef",
++    "crates/ach-core/src/travel_separation.rs": "ac1ea2d1ec1c40c67b7ba598f2299ec59d31a23cbbf97775ae7b80b6246e8438",
++    "crates/ach-core/src/ground_forecast.rs": "91a0f2c1a8ebeddbe826fb68c66ad58ca6fe53816634eb5484c14b7429f64342"
++  },
++  "baseline_evidence_hashes": {
++    "replay.json": "bd290d6d78b4d91121b05bdb114b27e2847cd8fc16e7c751d0d7d816f3a82eac",
++    "actions.jsonl": "b40e7e7c8aaecca55ed7af691111ea129018cdf20584c15abe4425b58a3ec48b",
++    "decisions.jsonl": "45105c129fada321363d36ea77afdca6ccf2e85320bfdef47855f617fa5d779c",
++    "manifest.json": "df6aa6dfee025691d0314105542f7d83af3c66074bed35c3df9c64745f97db84"
++  },
++  "map_size": {
++    "x": 3072.0,
++    "z": 1536.0
++  },
++  "ticks_per_second": 30,
++  "execution_cadence_ticks": 15,
++  "snapshot": {
++    "tick": 390,
++    "latest_decision_tick": 390,
++    "positioning": {
++      "blocked_units": [],
++      "enemy_to_own_power": null,
++      "focus": null,
++      "minimum_spacing": 96.0,
++      "objective_conflict": null,
++      "phase": "formation",
++      "stations": [
++        [
++          4294967296,
++          {
++            "x": 1568.0,
++            "z": 828.0
++          }
++        ],
++        [
++          4294967297,
++          {
++            "x": 1503.9888916015625,
++            "z": 994.2960205078125
++          }
++        ],
++        [
++          4294967298,
++          {
++            "x": 1648.0,
++            "z": 768.0
++          }
++        ],
++        [
++          4294967299,
++          {
++            "x": 1583.9888916015625,
++            "z": 934.2960205078125
++          }
++        ],
++        [
++          4294967300,
++          {
++            "x": 1568.0,
++            "z": 708.0
++          }
++        ],
++        [
++          4294967301,
++          {
++            "x": 1696.0111083984375,
++            "z": 874.2960205078125
++          }
++        ]
++      ],
++      "travel_waypoints": [
++        [
++          4294967296,
++          {
++            "x": 1534.3536376953125,
++            "z": 852.2764282226562
++          }
++        ],
++        [
++          4294967299,
++          {
++            "x": 1569.946533203125,
++            "z": 868.66845703125
++          }
++        ],
++        [
++          4294967301,
++          {
++            "x": 1532.2867431640625,
++            "z": 1189.5447998046875
++          }
++        ]
++      ]
++    },
++    "mission": {
++      "schema_version": 1,
++      "id": 1,
++      "revision": 1,
++      "parent": 2,
++      "recipient": 10,
++      "kind": "raid",
++      "intent": "preserve",
++      "issued": 0,
++      "expires": 2010,
++      "deadline": 1980,
++      "priority": 1,
++      "region": {
++        "center": {
++          "x": 1536.0,
++          "z": 768.0
++        },
++        "radius": 2100.0
++      },
++      "rally": {
++        "x": 300.0,
++        "z": 768.0
++      },
++      "target": 4294967306,
++      "roster_revision": 0,
++      "max_expected_loss_metal": 0.0,
++      "constraints": [
++        {
++          "kind": "stay_within",
++          "region": {
++            "center": {
++              "x": 1536.0,
++              "z": 768.0
++            },
++            "radius": 2100.0
++          }
++        }
++      ],
++      "deviations": [
++        "reposition",
++        "change_formation",
++        "request_reinforcement"
++      ],
++      "success": {
++        "kind": "destroy",
++        "target": 4294967306
++      }
++    },
++    "squads": [
++      {
++        "squad": 1,
++        "assignment": {
++          "id": 1,
++          "revision": 1
++        },
++        "requested": "hold",
++        "accepted": "hold",
++        "executing": "hold",
++        "quality": 0.5,
++        "blocker": null
++      },
++      {
++        "squad": 2,
++        "assignment": {
++          "id": 1,
++          "revision": 1
++        },
++        "requested": "hold",
++        "accepted": "hold",
++        "executing": "hold",
++        "quality": 0.0,
++        "blocker": "execution_drift"
++      },
++      {
++        "squad": 3,
++        "assignment": {
++          "id": 1,
++          "revision": 1
++        },
++        "requested": "hold",
++        "accepted": "hold",
++        "executing": "hold",
++        "quality": 0.0,
++        "blocker": "execution_drift"
++      },
++      {
++        "squad": 4,
++        "assignment": {
++          "id": 1,
++          "revision": 1
++        },
++        "requested": "charge",
++        "accepted": "charge",
++        "executing": "charge",
++        "quality": 0.0,
++        "blocker": "execution_drift"
++      }
++    ],
++    "ownership": [
++      {
++        "unit": 4294967296,
++        "owner": 11,
++        "epoch": 1
++      },
++      {
++        "unit": 4294967297,
++        "owner": 11,
++        "epoch": 1
++      },
++      {
++        "unit": 4294967298,
++        "owner": 12,
++        "epoch": 1
++      },
++      {
++        "unit": 4294967299,
++        "owner": 12,
++        "epoch": 1
++      },
++      {
++        "unit": 4294967300,
++        "owner": 13,
++        "epoch": 1
++      },
++      {
++        "unit": 4294967301,
++        "owner": 13,
++        "epoch": 1
++      }
++    ],
++    "contacts": [
++      {
++        "age_seconds": 7.833333969116211,
++        "health_fraction": 1.0,
++        "id": "4294967303",
++        "identity": "armwar",
++        "position": {
++          "x": 2107.131103515625,
++          "z": 669.8472290039062
++        },
++        "position_error": 352.5000305175781,
++        "visibility": "remembered"
++      },
++      {
++        "age_seconds": 7.833333969116211,
++        "health_fraction": 1.0,
++        "id": "4294967304",
++        "identity": "armflash",
++        "position": {
++          "x": 2099.197021484375,
++          "z": 937.0923461914062
++        },
++        "position_error": 791.166748046875,
++        "visibility": "remembered"
++      },
++      {
++        "age_seconds": 7.833333969116211,
++        "health_fraction": 0.8184967637062073,
++        "id": "4294967305",
++        "identity": "armpw",
++        "position": {
++          "x": 2409.89404296875,
++          "z": 961.0214233398438
++        },
++        "position_error": 681.5000610351562,
++        "visibility": "remembered"
++      },
++      {
++        "age_seconds": 7.833333969116211,
++        "health_fraction": null,
++        "id": "4294967306",
++        "identity": "armlab",
++        "position": {
++          "x": 2400.0,
++          "z": 768.0
++        },
++        "position_error": 0.0,
++        "visibility": "ghost"
++      }
++    ],
++    "units": {
++      "4294967296": {
++        "unit": {
++          "active": true,
++          "definition": "armpw",
++          "heading": 2.0908071994781494,
++          "health": 370.0,
++          "id": "4294967296",
++          "max_health": 370.0,
++          "position": {
++            "x": 1458.9779052734375,
++            "z": 712.3535766601562
++          },
++          "range": 180.0,
++          "role": "combat",
++          "shots_fired": [
++            0
++          ],
++          "side": 0,
++          "weapon_heading": 2.090808868408203
++        },
++        "previous_position": {
++          "x": 1460.4189453125,
++          "z": 709.8369140625
++        },
++        "velocity_inferred_per_second": [
++          -43.231201171875,
++          75.4998779296875
++        ],
++        "speed": 87.00096736336235,
++        "station": [
++          1568.0,
++          828.0
++        ],
++        "station_distance": 158.93367286344932,
++        "reported_waypoint": [
++          1534.3536376953125,
++          852.2764282226562
++        ],
++        "latest_native_command": {
++          "side": 0,
++          "sequence": 48,
++          "apply_at_tick": 390,
++          "action": {
++            "type": "move",
++            "entities": [
++              {
++                "slot": 0,
++                "generation": 1
++              }
++            ],
++            "destination": {
++              "x": 1534.3536,
++              "z": 852.2764
++            },
++            "mode": "replace"
++          }
++        },
++        "native_movement_facts": {
++          "max_speed": 87,
++          "acceleration": 372.6,
++          "braking": 621,
++          "turn_rate": 200.13,
++          "reverse_speed": 0.0,
++          "turn_in_place": true,
++          "turn_in_place_angle_limit": 90.0,
++          "radius": 11.0
++        }
++      },
++      "4294967297": {
++        "unit": {
++          "active": true,
++          "definition": "armflash",
++          "heading": 0.7231032252311707,
++          "health": 730.0,
++          "id": "4294967297",
++          "max_health": 730.0,
++          "position": {
++            "x": 1503.5062255859375,
++            "z": 993.8699340820312
++          },
++          "range": 180.0,
++          "role": "combat",
++          "shots_fired": [
++            0
++          ],
++          "side": 0,
++          "weapon_heading": 0.7231025695800781
++        },
++        "previous_position": {
++          "x": 1503.5062255859375,
++          "z": 993.8699340820312
++        },
++        "velocity_inferred_per_second": [
++          0.0,
++          0.0
++        ],
++        "speed": 0.0,
++        "station": [
++          1503.9888916015625,
++          994.2960205078125
++        ],
++        "station_distance": 0.6438292668668871,
++        "reported_waypoint": null,
++        "latest_native_command": {
++          "side": 0,
++          "sequence": 18,
++          "apply_at_tick": 90,
++          "action": {
++            "type": "move",
++            "entities": [
++              {
++                "slot": 1,
++                "generation": 1
++              }
++            ],
++            "destination": {
++              "x": 1503.9889,
++              "z": 994.296
++            },
++            "mode": "replace"
++          }
++        },
++        "native_movement_facts": {
++          "max_speed": 101,
++          "acceleration": 61.092,
++          "braking": 122.175,
++          "turn_rate": 89.65,
++          "reverse_speed": 0.0,
++          "turn_in_place": true,
++          "turn_in_place_angle_limit": 90.0,
++          "radius": 15.5
++        }
++      },
++      "4294967298": {
++        "unit": {
++          "active": true,
++          "definition": "armrock",
++          "heading": 0.11407661437988281,
++          "health": 720.0,
++          "id": "4294967298",
++          "max_health": 720.0,
++          "position": {
++            "x": 1261.03173828125,
++            "z": 723.6634521484375
++          },
++          "range": 475.0,
++          "role": "combat",
++          "shots_fired": [
++            0
++          ],
++          "side": 0,
++          "weapon_heading": 0.11407661437988281
++        },
++        "previous_position": {
++          "x": 1259.352783203125,
++          "z": 723.4710693359375
++        },
++        "velocity_inferred_per_second": [
++          50.36865234375,
++          5.771484375
++        ],
++        "speed": 50.6982363679095,
++        "station": [
++          1648.0,
++          768.0
++        ],
++        "station_distance": 389.4998909538036,
++        "reported_waypoint": null,
++        "latest_native_command": {
++          "side": 0,
++          "sequence": 19,
++          "apply_at_tick": 90,
++          "action": {
++            "type": "move",
++            "entities": [
++              {
++                "slot": 2,
++                "generation": 1
++              }
++            ],
++            "destination": {
++              "x": 1648.0,
++              "z": 768.0
++            },
++            "mode": "replace"
++          }
++        },
++        "native_movement_facts": {
++          "max_speed": 50.7,
++          "acceleration": 124.2,
++          "braking": 583.74,
++          "turn_rate": 209.6,
++          "reverse_speed": 0.0,
++          "turn_in_place": true,
++          "turn_in_place_angle_limit": 90.0,
++          "radius": 12.0
++        }
++      },
++      "4294967299": {
++        "unit": {
++          "active": true,
++          "definition": "armwar",
++          "heading": -0.0243024080991745,
++          "health": 1590.0,
++          "id": "4294967299",
++          "max_health": 1590.0,
++          "position": {
++            "x": 1338.9466552734375,
++            "z": 868.8985595703125
++          },
++          "range": 325.0,
++          "role": "combat",
++          "shots_fired": [
++            0
++          ],
++          "side": 0,
++          "weapon_heading": -0.02430248260498047
++        },
++        "previous_position": {
++          "x": 1337.4471435546875,
++          "z": 868.9349975585938
++        },
++        "velocity_inferred_per_second": [
++          44.9853515625,
++          -1.0931396484375
++        ],
++        "speed": 44.99863119576758,
++        "station": [
++          1583.9888916015625,
++          934.2960205078125
++        ],
++        "station_distance": 253.61885868712622,
++        "reported_waypoint": [
++          1569.946533203125,
++          868.66845703125
++        ],
++        "latest_native_command": {
++          "side": 0,
++          "sequence": 49,
++          "apply_at_tick": 390,
++          "action": {
++            "type": "move",
++            "entities": [
++              {
++                "slot": 3,
++                "generation": 1
++              }
++            ],
++            "destination": {
++              "x": 1569.9465,
++              "z": 868.66846
++            },
++            "mode": "replace"
++          }
++        },
++        "native_movement_facts": {
++          "max_speed": 45,
++          "acceleration": 74.52,
++          "braking": 738.99,
++          "turn_rate": 145.93,
++          "reverse_speed": 0.0,
++          "turn_in_place": true,
++          "turn_in_place_angle_limit": 90.0,
++          "radius": 15.0
++        }
++      },
++      "4294967300": {
++        "unit": {
++          "active": true,
++          "definition": "armpw",
++          "heading": -2.917301893234253,
++          "health": 370.0,
++          "id": "4294967300",
++          "max_health": 370.0,
++          "position": {
++            "x": 1584.4686279296875,
++            "z": 702.5234375
++          },
++          "range": 180.0,
++          "role": "combat",
++          "shots_fired": [
++            0
++          ],
++          "side": 0,
++          "weapon_heading": -2.9173033237457275
++        },
++        "previous_position": {
++          "x": 1585.5057373046875,
++          "z": 702.760009765625
++        },
++        "velocity_inferred_per_second": [
++          -31.11328125,
++          -7.09716796875
++        ],
++        "speed": 31.912475042187694,
++        "station": [
++          1568.0,
++          708.0
++        ],
++        "station_distance": 17.355357752085936,
++        "reported_waypoint": null,
++        "latest_native_command": {
++          "side": 0,
++          "sequence": 46,
++          "apply_at_tick": 375,
++          "action": {
++            "type": "move",
++            "entities": [
++              {
++                "slot": 4,
++                "generation": 1
++              }
++            ],
++            "destination": {
++              "x": 1568.0,
++              "z": 708.0
++            },
++            "mode": "replace"
++          }
++        },
++        "native_movement_facts": {
++          "max_speed": 87,
++          "acceleration": 372.6,
++          "braking": 621,
++          "turn_rate": 200.13,
++          "reverse_speed": 0.0,
++          "turn_in_place": true,
++          "turn_in_place_angle_limit": 90.0,
++          "radius": 11.0
++        }
++      },
++      "4294967301": {
++        "unit": {
++          "active": true,
++          "definition": "armart",
++          "heading": 0.2736984193325043,
++          "health": 620.0,
++          "id": "4294967301",
++          "max_health": 620.0,
++          "position": {
++            "x": 1391.75537109375,
++            "z": 973.1771850585938
++          },
++          "range": 710.0,
++          "role": "combat",
++          "shots_fired": [
++            0
++          ],
++          "side": 0,
++          "weapon_heading": 0.2736990451812744
++        },
++        "previous_position": {
++          "x": 1390.309814453125,
++          "z": 972.7713623046875
++        },
++        "velocity_inferred_per_second": [
++          43.36669921875,
++          12.1746826171875
++        ],
++        "speed": 45.043240313711664,
++        "station": [
++          1696.0111083984375,
++          874.2960205078125
++        ],
++        "station_distance": 319.9203625681518,
++        "reported_waypoint": [
++          1532.2867431640625,
++          1189.5447998046875
++        ],
++        "latest_native_command": {
++          "side": 0,
++          "sequence": 50,
++          "apply_at_tick": 390,
++          "action": {
++            "type": "move",
++            "entities": [
++              {
++                "slot": 5,
++                "generation": 1
++              }
++            ],
++            "destination": {
++              "x": 1532.2867,
++              "z": 1189.5448
++            },
++            "mode": "replace"
++          }
++        },
++        "native_movement_facts": {
++          "max_speed": 54,
++          "acceleration": 24.543,
++          "braking": 90,
++          "turn_rate": 64.9,
++          "reverse_speed": 0.0,
++          "turn_in_place": true,
++          "turn_in_place_angle_limit": 90.0,
++          "radius": 17.5
++        }
++      }
++    }
++  },
++  "origin_source_archive_sha256": "18e56f3c915bc18b733868db6a8558a0cb6c7e3c615ec137644a684cdcd72632",
++  "captured_runner_sha256": "e24625227c8704d690e80fafeb989d740489267df69a30c44e21802314f96093"
++}

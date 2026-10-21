@@ -1,0 +1,1616 @@
+diff --git a/crates/ach-core/src/combat_positioning.rs b/crates/ach-core/src/combat_positioning.rs
+--- a/crates/ach-core/src/combat_positioning.rs
++++ b/crates/ach-core/src/combat_positioning.rs
+@@ -7,6 +7,7 @@
+ #[derive(Default)]
+ pub(crate) struct CombatPositioner {
+     physical_travel_prediction: bool,
++    turn_checked: bool,
+     approach_stations: bool,
+     advance_line: bool,
+     line_engaged: bool,
+@@ -39,6 +40,9 @@
+     pub travel_holds: Vec<UnitId>,
+ }
+ impl CombatPositioner {
++    pub(crate) fn configure_turn_check(&mut self, enabled: bool) {
++        self.turn_checked = enabled;
++    }
+     pub(crate) fn configure(&mut self, physical: bool, approach: bool, line: bool) {
+         if self.physical_travel_prediction != physical
+             || self.approach_stations != approach
+@@ -784,6 +788,86 @@
+             }
+             valid(*point)
+         });
++        // Check the final emitted nominal waypoint, after the extension above.
++        // No second extension follows a checked candidate's progress bound.
++        if self.turn_checked && focus.is_none() && allowed && !terminal {
++            let outgoing: BTreeMap<_, _> = requests
++                .iter()
++                .filter_map(|r| {
++                    let unit = snapshot.own(r.unit)?;
++                    let proposal = proposals.iter().find(|p| match p.command {
++                        CoreCommand::CombatIntent { unit, .. }
++                        | CoreCommand::CancelOrders { unit } => unit == r.unit,
++                        _ => false,
++                    })?;
++                    match proposal.command {
++                        CoreCommand::CancelOrders { .. } => Some((r.unit, None)),
++                        CoreCommand::CombatIntent {
++                            destination: Some(_),
++                            ..
++                        } => {
++                            let point = *allocation.positions.get(&r.unit)?;
++                            let stopped = unit.position.distance(point) <= 8.
++                                || self.stations.get(&r.unit).is_some_and(|old| {
++                                    old.owner == proposal.owner
++                                        && old.epoch == proposal.epoch
++                                        && old.point.distance(point) < 12.
++                                        && old.stopped
++                                        && unit.position.distance(point) <= 20.
++                                });
++                            Some((
++                                r.unit,
++                                if stopped {
++                                    None
++                                } else {
++                                    Some(travel_waypoints.get(&r.unit).copied().unwrap_or(point))
++                                },
++                            ))
++                        }
++                        _ => None,
++                    }
++                })
++                .collect();
++            let physical: Vec<_> = travel_requests
++                .iter()
++                .cloned()
++                .map(|mut r| {
++                    r.motion = snapshot.own_kinematics.get(&r.unit.id).and_then(|state| {
++                        let facts = &snapshot.profiles.get(&r.unit.definition)?.combat;
++                        if !facts.ground_movement {
++                            return None;
++                        }
++                        let motion = crate::ground_forecast::GroundMotion {
++                            heading: state.heading,
++                            velocity: state.realized_velocity?,
++                            acceleration: facts.acceleration,
++                            braking: facts.braking,
++                            turn_rate_degrees: facts.turn_rate_degrees,
++                            reverse_speed: facts.reverse_speed,
++                            turn_in_place: facts.turn_in_place,
++                            turn_in_place_angle_limit: facts.turn_in_place_angle_limit,
++                        };
++                        motion.valid(r.unit.speed).then_some(motion)
++                    });
++                    let guards = requests
++                        .iter()
++                        .find(|source| source.unit == r.unit.id)
++                        .unwrap();
++                    r.movement_limit = guards.movement_limit;
++                    r.forward_limit = guards.forward_limit;
++                    r
++                })
++                .collect();
++            travel_waypoints = crate::travel_separation::check_stationary_turns(
++                &physical,
++                &outgoing,
++                &travel_waypoints,
++                order.region,
++                snapshot.map_size,
++                spacing,
++                self.execution_cadence,
++            );
++        }
+         let report = PositioningReport {
+             phase: if superior {
+                 "screen_superior"
+@@ -934,6 +1018,389 @@
+ #[cfg(test)]
+ mod tests {
+     use super::*;
++    fn close_pass_fixture() -> (
++        CombatPositioner,
++        MissionOrder,
++        ActorSnapshot,
++        Vec<CommandProposal>,
++    ) {
++        let value: serde_json::Value =
++            serde_json::from_str(include_str!("../tests/fixtures/ach909-close-pass.json")).unwrap();
++        let case = &value["snapshot"];
++        let order: MissionOrder = serde_json::from_value(case["mission"].clone()).unwrap();
++        let mut positioner = CombatPositioner {
++            mission: Some(order.key()),
++            ..Default::default()
++        };
++        positioner.configure_surround_transit(SurroundTransit::Separated, 15);
++        let mut snapshot = ActorSnapshot::empty(
++            0,
++            Tick(375),
++            serde_json::from_value(value["map_size"].clone()).unwrap(),
++        );
++        snapshot.contacts = case["contacts"]
++            .as_array()
++            .unwrap()
++            .iter()
++            .map(|c| {
++                let mut c = c.clone();
++                c["id"] = c["id"].as_str().unwrap().parse::<u64>().unwrap().into();
++                serde_json::from_value(c).unwrap()
++            })
++            .collect();
++        let mut proposals = Vec::new();
++        for (index, (id, row)) in case["units"].as_object().unwrap().iter().enumerate() {
++            let id = UnitId(id.parse().unwrap());
++            let observed = &row["unit"];
++            let facts = &row["native_movement_facts"];
++            let definition = observed["definition"].as_str().unwrap().to_owned();
++            let f = |key: &str| facts[key].as_f64().unwrap() as f32;
++            snapshot.profiles.insert(
++                definition.clone(),
++                UnitProfile {
++                    name: definition.clone(),
++                    health: observed["max_health"].as_f64().unwrap() as f32,
++                    cost: ResourceAmount::default(),
++                    build_time: 0.,
++                    build_power: 0.,
++                    speed: f("max_speed"),
++                    range: observed["range"].as_f64().unwrap() as f32,
++                    damage: 1.,
++                    role: UnitRole::Combat,
++                    build_options: vec![],
++                    combat: CombatProfile {
++                        radius: f("radius"),
++                        turn_rate_degrees: f("turn_rate"),
++                        reverse_speed: f("reverse_speed"),
++                        ground_movement: true,
++                        acceleration: f("acceleration"),
++                        braking: f("braking"),
++                        turn_in_place: facts["turn_in_place"].as_bool().unwrap(),
++                        turn_in_place_angle_limit: f("turn_in_place_angle_limit"),
++                        ..Default::default()
++                    },
++                },
++            );
++            let u = OwnUnit {
++                id,
++                definition,
++                position: serde_json::from_value(observed["position"].clone()).unwrap(),
++                health: observed["health"].as_f64().unwrap() as f32,
++                max_health: observed["max_health"].as_f64().unwrap() as f32,
++                active: true,
++                role: UnitRole::Combat,
++                range: observed["range"].as_f64().unwrap() as f32,
++                speed: f("max_speed"),
++            };
++            let velocity = &row["velocity_inferred_per_second"];
++            snapshot.own_kinematics.insert(
++                id,
++                OwnKinematics {
++                    heading: observed["heading"].as_f64().unwrap() as f32,
++                    realized_velocity: Some(Point2::new(
++                        velocity[0].as_f64().unwrap() as f32,
++                        velocity[1].as_f64().unwrap() as f32,
++                    )),
++                },
++            );
++            let station = &row["station"];
++            let point = Point2::new(
++                station[0].as_f64().unwrap() as f32,
++                station[1].as_f64().unwrap() as f32,
++            );
++            let owned = case["ownership"]
++                .as_array()
++                .unwrap()
++                .iter()
++                .find(|o| o["unit"].as_u64() == Some(id.0))
++                .unwrap();
++            let owner = ControllerId(owned["owner"].as_u64().unwrap());
++            let epoch = owned["epoch"].as_u64().unwrap();
++            positioner.stations.insert(
++                id,
++                Station {
++                    point,
++                    requested: point,
++                    stopped: u.position.distance(point) <= 8.,
++                    owner,
++                    epoch,
++                },
++            );
++            snapshot.units.push(u);
++            proposals.push(CommandProposal {
++                id: ProposalId(index as u64 + 1),
++                owner,
++                epoch,
++                mission: Some(order.key()),
++                valid_until: order.expires,
++                command: CoreCommand::CombatIntent {
++                    unit: id,
++                    destination: Some(point),
++                    target: None,
++                    pursuit: false,
++                },
++            });
++        }
++        (positioner, order, snapshot, proposals)
++    }
++    fn emitted_clearance(
++        snapshot: &ActorSnapshot,
++        commands: &[CommandProposal],
++        a: UnitId,
++        b: UnitId,
++    ) -> f32 {
++        let curve = |id| {
++            let u = snapshot.own(id).unwrap();
++            let m = snapshot.own_kinematics[&id];
++            let facts = snapshot.profiles[&u.definition].combat;
++            let goal = commands
++                .iter()
++                .find_map(|p| match p.command {
++                    CoreCommand::CombatIntent {
++                        unit, destination, ..
++                    } if unit == id => Some(destination),
++                    CoreCommand::CancelOrders { unit } if unit == id => Some(None),
++                    _ => None,
++                })
++                .unwrap();
++            crate::ground_forecast::forecast(
++                u.position,
++                u.speed,
++                goal,
++                crate::ground_forecast::GroundMotion {
++                    heading: m.heading,
++                    velocity: m.realized_velocity.unwrap(),
++                    acceleration: facts.acceleration,
++                    braking: facts.braking,
++                    turn_rate_degrees: facts.turn_rate_degrees,
++                    reverse_speed: facts.reverse_speed,
++                    turn_in_place: facts.turn_in_place,
++                    turn_in_place_angle_limit: facts.turn_in_place_angle_limit,
++                },
++            )
++            .unwrap()
++        };
++        let a = curve(a);
++        let b = curve(b);
++        a.windows(2)
++            .zip(b.windows(2))
++            .map(|(a, b)| {
++                let p = Point2::new(a[0].x - b[0].x, a[0].z - b[0].z);
++                let q = Point2::new(a[1].x - b[1].x, a[1].z - b[1].z);
++                let dx = q.x - p.x;
++                let dz = q.z - p.z;
++                let d = dx * dx + dz * dz;
++                let t = if d > 0. {
++                    (-(p.x * dx + p.z * dz) / d).clamp(0., 1.)
++                } else {
++                    0.
++                };
++                Point2::new(p.x + t * dx, p.z + t * dz).distance(Point2::new(0., 0.))
++            })
++            .fold(f32::INFINITY, f32::min)
++    }
++    #[test]
++    fn turn_checked_actual_375_improves_emitted_goal_without_new_peer_deficits() {
++        let (mut positioner, order, snapshot, proposals) = close_pass_fixture();
++        let all = snapshot.units.iter().map(|u| u.id).collect();
++        let (nominal, baseline_report) = positioner.process(
++            &order,
++            &snapshot,
++            proposals.clone(),
++            false,
++            &all,
++            &BTreeSet::new(),
++        );
++        let baseline = emitted_clearance(
++            &snapshot,
++            &nominal,
++            UnitId(4_294_967_301),
++            UnitId(4_294_967_297),
++        );
++        assert!(
++            (baseline - 79.2945).abs() < 0.05,
++            "captured nominal emitted-command mismatch: {baseline}"
++        );
++        positioner.configure_turn_check(true);
++        let (commands, report) = positioner.process(
++            &order,
++            &snapshot,
++            proposals.clone(),
++            false,
++            &all,
++            &BTreeSet::new(),
++        );
++        let report = report.unwrap();
++        let clearance = emitted_clearance(
++            &snapshot,
++            &commands,
++            UnitId(4_294_967_301),
++            UnitId(4_294_967_297),
++        );
++        assert!(
++            clearance > baseline + 0.001,
++            "actual emitted extended command must improve parked-peer clearance: {baseline} -> {clearance}; {:?}",
++            report.travel_waypoints
++        );
++        assert_eq!(report.stations, baseline_report.unwrap().stations);
++        let shell = snapshot.own(UnitId(4_294_967_301)).unwrap();
++        let station = report
++            .stations
++            .iter()
++            .find(|(id, _)| *id == shell.id)
++            .unwrap()
++            .1;
++        let point = commands
++            .iter()
++            .find_map(|p| match p.command {
++                CoreCommand::CombatIntent {
++                    unit, destination, ..
++                } if unit == shell.id => destination,
++                _ => None,
++            })
++            .unwrap();
++        assert!(
++            point.distance(station) < shell.position.distance(station),
++            "emitted goal must make station progress"
++        );
++        for peer in snapshot.units.iter().filter(|u| u.id != shell.id) {
++            let before = emitted_clearance(&snapshot, &nominal, shell.id, peer.id);
++            let after = emitted_clearance(&snapshot, &commands, shell.id, peer.id);
++            let spacing = 96_f32.max(
++                snapshot.profiles[&shell.definition].combat.radius
++                    + snapshot.profiles[&peer.definition].combat.radius
++                    + 8.,
++            );
++            eprintln!(
++                "actual375 peer {} clearance {before} -> {after}, desired {spacing}",
++                peer.id.0
++            );
++            assert!(
++                after + 0.001 >= before.min(spacing),
++                "never introduce another peer deficit {peer:?}: {before} -> {after}"
++            );
++        }
++        eprintln!("actual375 emitted clearance {baseline} -> {clearance}, goal {point:?}");
++        eprintln!(
++            "actual375 station distance {} -> {}",
++            shell.position.distance(station),
++            point.distance(station)
++        );
++        for (before, after) in proposals.iter().zip(&commands) {
++            assert_eq!(
++                (before.owner, before.epoch, before.mission),
++                (after.owner, after.epoch, after.mission)
++            );
++        }
++    }
++    #[test]
++    fn turn_checked_requires_known_stationary_outgoing_command_motion_and_cadence() {
++        for scenario in [
++            "missing_motion",
++            "moving_stop",
++            "moving_goal",
++            "unknown_outgoing",
++            "zero_cadence",
++            "unsupported_cadence",
++            "terminal",
++            "authority",
++        ] {
++            let run = |enabled| {
++                let (mut positioner, mut order, mut snapshot, mut proposals) = close_pass_fixture();
++                positioner.configure_turn_check(enabled);
++                let parked = UnitId(4_294_967_297);
++                match scenario {
++                    "missing_motion" => {
++                        snapshot
++                            .own_kinematics
++                            .get_mut(&parked)
++                            .unwrap()
++                            .realized_velocity = None
++                    }
++                    "moving_stop" => {
++                        snapshot
++                            .own_kinematics
++                            .get_mut(&parked)
++                            .unwrap()
++                            .realized_velocity = Some(Point2::new(1., 0.))
++                    }
++                    "moving_goal" => {
++                        // Still protected by the old fixed/held flag, but its
++                        // actual outgoing Move means it is not a parked peer.
++                        let station = positioner.stations.get_mut(&parked).unwrap();
++                        station.point.x += 50.;
++                        station.requested = station.point;
++                        station.stopped = false;
++                        for p in &mut proposals {
++                            if let CoreCommand::CombatIntent {
++                                unit, destination, ..
++                            } = &mut p.command
++                                && *unit == parked
++                            {
++                                *destination = Some(station.point);
++                            }
++                        }
++                    }
++                    "unknown_outgoing" => {
++                        let mut u = snapshot.units[0].clone();
++                        u.id = UnitId(999);
++                        u.position = Point2::new(300., 300.);
++                        snapshot.own_kinematics.insert(
++                            u.id,
++                            OwnKinematics {
++                                heading: 0.,
++                                realized_velocity: Some(Point2::new(0., 0.)),
++                            },
++                        );
++                        snapshot.units.push(u);
++                    }
++                    "zero_cadence" => positioner.execution_cadence = 0,
++                    "unsupported_cadence" => positioner.execution_cadence = 38,
++                    "authority" => order.deviations.clear(),
++                    _ => {}
++                }
++                let all = snapshot.units.iter().map(|u| u.id).collect();
++                let held = if scenario == "moving_goal" {
++                    BTreeSet::from([parked])
++                } else {
++                    BTreeSet::new()
++                };
++                let (commands, report) = positioner.process(
++                    &order,
++                    &snapshot,
++                    proposals,
++                    scenario == "terminal",
++                    &all,
++                    &held,
++                );
++                serde_json::to_vec(&(commands, report)).unwrap()
++            };
++            assert!(
++                run(false) == run(true),
++                "{scenario} cannot authorize a stationary-peer turn check"
++            );
++        }
++    }
++    #[test]
++    fn turn_checked_supported_nondefault_cadence_preserves_the_existing_forecast_bound() {
++        for cadence in [1, 15, 30, 37] {
++            let (mut positioner, order, snapshot, proposals) = close_pass_fixture();
++            positioner.configure_turn_check(true);
++            positioner.execution_cadence = cadence;
++            let all = snapshot.units.iter().map(|u| u.id).collect();
++            let (commands, _) =
++                positioner.process(&order, &snapshot, proposals, false, &all, &BTreeSet::new());
++            assert!(
++                emitted_clearance(
++                    &snapshot,
++                    &commands,
++                    UnitId(4_294_967_301),
++                    UnitId(4_294_967_297)
++                ) > 79.3,
++                "supported cadence {cadence}"
++            );
++        }
++    }
+     fn setup(n: u64) -> (MissionOrder, ActorSnapshot, Vec<CommandProposal>) {
+         let config = BotConfig {
+             mission: MissionKind::Raid,
+diff --git a/crates/ach-core/src/runtime.rs b/crates/ach-core/src/runtime.rs
+--- a/crates/ach-core/src/runtime.rs
++++ b/crates/ach-core/src/runtime.rs
+@@ -101,12 +101,15 @@
+ }
+ /// Opt-in formation travel prediction. Nominal preserves qualified execution;
+ /// TurnAware uses available legal ground motion facts for bounded forecasting.
++/// TurnChecked retains nominal routing, locally checking proposed detours near
++/// observed stationary peers against actual outgoing physical reservations.
+ #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+ #[serde(rename_all = "snake_case")]
+ pub enum TravelPrediction {
+     #[default]
+     Nominal,
+     TurnAware,
++    TurnChecked,
+ }
+ impl TravelPrediction {
+     pub fn is_nominal(&self) -> bool {
+@@ -1173,6 +1176,9 @@
+                         self.config.surround_transit,
+                         self.config.cadences.execution,
+                     );
++                    self.combat_positioner.configure_turn_check(
++                        self.config.travel_prediction == TravelPrediction::TurnChecked,
++                    );
+                     let (commands, report) = self.combat_positioner.process(
+                         order,
+                         s,
+diff --git a/crates/ach-core/src/travel_separation.rs b/crates/ach-core/src/travel_separation.rs
+--- a/crates/ach-core/src/travel_separation.rs
++++ b/crates/ach-core/src/travel_separation.rs
+@@ -121,6 +121,146 @@
+         }
+         if let Some((p, path)) = selected {
+             result.insert(id, p);
++            paths.insert(id, path);
++        }
++    }
++    result
++}
++
++/// Reconsider only an emitted nominal detour whose real turn cuts toward an
++/// observed stationary peer with an outgoing stop. Every reservation uses its
++/// actual outgoing goal; a protected/fixed flag alone never proves a stop.
++pub(crate) fn check_stationary_turns(
++    requests: &[TravelRequest<'_>],
++    outgoing: &BTreeMap<UnitId, Option<Point2>>,
++    waypoints: &BTreeMap<UnitId, Point2>,
++    authority: Region,
++    map: Point2,
++    spacing: f32,
++    execution_ticks: u64,
++) -> BTreeMap<UnitId, Point2> {
++    let mut result = waypoints.clone();
++    if execution_ticks == 0
++        || execution_ticks as f64 / 30. > f64::from(HORIZON)
++        || !authority.valid()
++        || !map.finite()
++        || map.x <= 0.
++        || map.z <= 0.
++        || !spacing.is_finite()
++        || spacing < 0.
++    {
++        return result;
++    }
++    let mut physical = BTreeMap::new();
++    for r in requests {
++        let (Some(goal), Some(motion)) = (
++            outgoing.get(&r.unit.id),
++            r.motion.filter(|m| m.valid(r.unit.speed)),
++        ) else {
++            return result;
++        };
++        if goal.is_some_and(|p| !p.finite())
++            || !r.unit.active
++            || r.unit.health <= 0.
++            || !r.unit.position.finite()
++            || !r.radius.is_finite()
++            || r.radius < 0.
++        {
++            return result;
++        }
++        let mut r = r.clone();
++        r.fixed = goal.is_none();
++        r.motion = Some(motion);
++        r.station_progress = true;
++        if physical.insert(r.unit.id, r).is_some() {
++            return result;
++        }
++    }
++    let parked: BTreeSet<_> = physical
++        .iter()
++        .filter_map(|(&id, r)| {
++            let motion = r.motion.unwrap();
++            (outgoing[&id].is_none() && motion.velocity.x == 0. && motion.velocity.z == 0.)
++                .then_some(id)
++        })
++        .collect();
++    if parked.is_empty() {
++        return result;
++    }
++    let ordered: BTreeMap<_, _> = physical.iter().map(|(&id, r)| (id, r)).collect();
++    let mut paths: BTreeMap<_, _> = physical
++        .iter()
++        .map(|(&id, r)| (id, trajectory(r, outgoing[&id])))
++        .collect();
++    for (&id, &old_point) in waypoints {
++        let Some(r) = physical.get(&id) else { continue };
++        if r.fixed || !r.may_steer {
++            continue;
++        }
++        let Some(goal) = r.goal.filter(|p| p.finite()) else {
++            continue;
++        };
++        // Only a nominally clear proposed chord with a physically unsafe turn
++        // around a stopped ally activates this local experiment.
++        let mut nominal = r.clone();
++        nominal.motion = None;
++        let activates = parked.iter().any(|other| {
++            if *other == id {
++                return false;
++            }
++            let clearance = spacing.max(r.radius + physical[other].radius + 8.).max(1.);
++            closest_approach(trajectory(&nominal, Some(old_point)), paths[other])
++                >= clearance - 0.001
++                && closest_approach(paths[&id], paths[other]) < clearance - 0.001
++        });
++        if !activates {
++            continue;
++        }
++        let distance = r.unit.position.distance(goal);
++        let reach = (r.unit.speed * 3. + spacing).min(distance);
++        if !reach.is_finite() || reach < 1. || distance < 1. {
++            continue;
++        }
++        let dx = (goal.x - r.unit.position.x) / distance;
++        let dz = (goal.z - r.unit.position.z) / distance;
++        let baseline = score(id, paths[&id], r.radius, &paths, &ordered, spacing);
++        let mut best = baseline;
++        let mut selected = None;
++        for degrees in [15_f32, -15., 30., -30., 45., -45., 60., -60., 75., -75.] {
++            let (sin, cos) = degrees.to_radians().sin_cos();
++            let point = station_progress_point(
++                r.unit.position,
++                goal,
++                Point2::new(
++                    r.unit.position.x + reach * (dx * cos - dz * sin),
++                    r.unit.position.z + reach * (dz * cos + dx * sin),
++                ),
++            );
++            if !legal(r, point, authority, map) {
++                continue;
++            }
++            let path = trajectory(r, Some(point));
++            if path.end.distance(goal) >= distance {
++                continue;
++            }
++            let candidate = score(id, path, r.radius, &paths, &ordered, spacing);
++            // Do not trade a parked peer's deficit for a new crossing with a
++            // moving peer, or worsen an already unavoidable current deficit.
++            let preserves_peers = paths.iter().all(|(&other, peer)| {
++                other == id
++                    || closest_approach(path, *peer) + 0.001
++                        >= spacing
++                            .max(r.radius + physical[&other].radius + 8.)
++                            .max(1.)
++                            .min(closest_approach(paths[&id], *peer))
++            });
++            if preserves_peers && candidate.better_than(best) {
++                best = candidate;
++                selected = Some((point, path));
++            }
++        }
++        if let Some((point, path)) = selected {
++            result.insert(id, point);
+             paths.insert(id, path);
+         }
+     }
+@@ -610,6 +750,98 @@
+             Point2::new(1000., 1000.),
+             80.,
+         )
++    }
++    #[test]
++    fn stationary_turn_check_preserves_guards_and_never_treats_a_fixed_move_as_parked() {
++        let own = unit(1, 400., 500., 54.);
++        let peer = unit(2, 400., 580., 54.);
++        let motion = GroundMotion {
++            heading: std::f32::consts::FRAC_PI_2,
++            velocity: Point2::new(0., 54.),
++            acceleration: 24.543,
++            braking: 90.,
++            turn_rate_degrees: 64.9,
++            reverse_speed: 0.,
++            turn_in_place: true,
++            turn_in_place_angle_limit: 90.,
++        };
++        let parked = GroundMotion {
++            heading: 0.,
++            velocity: Point2::new(0., 0.),
++            ..motion
++        };
++        let original = BTreeMap::from([(own.id, Point2::new(600., 500.))]);
++        let authority = Region {
++            center: Point2::new(500., 500.),
++            radius: 700.,
++        };
++        let map = Point2::new(1000., 1000.);
++        for scenario in [
++            "clear",
++            "forward",
++            "movement",
++            "threat",
++            "authority",
++            "map",
++            "protected",
++            "fixed_move",
++            "coasting_cancel",
++            "missing_goal",
++            "missing_motion",
++            "no_proposal",
++        ] {
++            let mut a = request(&own, 800., 500.);
++            a.motion = Some(motion);
++            let mut b = request(&peer, 400., 580.);
++            b.fixed = true;
++            b.motion = Some(parked);
++            let zones = [(Point2::new(460., 500.), 100.)];
++            let mut region = authority;
++            let mut bounds = map;
++            let mut proposed = original.clone();
++            let mut outgoing = BTreeMap::from([(own.id, Some(original[&own.id])), (peer.id, None)]);
++            match scenario {
++                "forward" => a.forward_limit = Some((own.position, Point2::new(800., 500.))),
++                "movement" => a.movement_limit = Some((own.position, 1.)),
++                "threat" => a.exclusion_zones = &zones,
++                "authority" => {
++                    region = Region {
++                        center: own.position,
++                        radius: 20.,
++                    }
++                }
++                "map" => bounds = Point2::new(410., 510.),
++                "protected" => a.may_steer = false,
++                "fixed_move" => {
++                    outgoing.insert(peer.id, Some(Point2::new(800., 580.)));
++                }
++                "coasting_cancel" => {
++                    b.motion = Some(GroundMotion {
++                        velocity: Point2::new(1., 0.),
++                        ..parked
++                    })
++                }
++                "missing_goal" => {
++                    outgoing.remove(&peer.id);
++                }
++                "missing_motion" => b.motion = None,
++                "no_proposal" => proposed.clear(),
++                _ => {}
++            }
++            let result =
++                check_stationary_turns(&[a, b], &outgoing, &proposed, region, bounds, 80., 15);
++            if scenario == "clear" {
++                assert!(
++                    result[&own.id].z < own.position.z,
++                    "check must turn away from parked peer: {result:?}"
++                );
++            } else {
++                assert_eq!(
++                    result, proposed,
++                    "{scenario} cannot authorize a replacement"
++                );
++            }
++        }
+     }
+     #[test]
+     fn head_on_and_crossing_paths_are_diverted_with_forward_progress() {
+diff --git a/crates/ach-core/tests/motion_config.rs b/crates/ach-core/tests/motion_config.rs
+--- a/crates/ach-core/tests/motion_config.rs
++++ b/crates/ach-core/tests/motion_config.rs
+@@ -26,7 +26,7 @@
+ #[test]
+ fn independent_motion_options_round_trip_and_change_configuration_bytes() {
+     let mut encodings = std::collections::BTreeSet::new();
+-    for travel in ["nominal", "turn_aware"] {
++    for travel in ["nominal", "turn_aware", "turn_checked"] {
+         for ordering in ["stable", "approach"] {
+             let mut value = serde_json::to_value(BotConfig::default()).unwrap();
+             value["travel_prediction"] = json!(travel);
+@@ -42,7 +42,7 @@
+             assert!(encodings.insert(encoded));
+         }
+     }
+-    assert_eq!(encodings.len(), 4);
++    assert_eq!(encodings.len(), 6);
+ }
+ 
+ #[test]
+@@ -50,6 +50,7 @@
+     for (travel, ordering, valid) in [
+         ("nominal", "stable", true),
+         ("turn_aware", "stable", false),
++        ("turn_checked", "stable", false),
+         ("nominal", "approach", false),
+         ("turn_aware", "approach", false),
+     ] {
+diff --git a/crates/ach-runner/src/artifacts.rs b/crates/ach-runner/src/artifacts.rs
+--- a/crates/ach-runner/src/artifacts.rs
++++ b/crates/ach-runner/src/artifacts.rs
+@@ -98,7 +98,7 @@
+ /// Disclose nondefault motion overrides per side. Empty (and omitted from the
+ /// manifest) for every default configuration.
+ pub(crate) fn motion_overrides(config: &EpisodeConfig) -> Vec<serde_json::Value> {
+-    config
++    let mut overrides: Vec<_> = config
+         .bots
+         .iter()
+         .enumerate()
+@@ -119,7 +119,20 @@
+                 "identity": "bound by configuration_fingerprint through the serialized setting; executor_version and bundle are unchanged"
+             })
+         })
+-        .collect()
++        .collect();
++    overrides.extend(config.bots.iter().enumerate().filter(|(_,bot)|bot.travel_prediction==ach_core::TravelPrediction::TurnChecked).map(|(side,_)|serde_json::json!({
++        "side":side,
++        "travel_prediction":"turn_checked",
++        "contract":"stationary-peer-turn-check-v1",
++        "scope":"no-focus nonterminal formation with authority to change formation; checks only an already proposed nominal detour whose real turn conflicts with an observed stationary own peer commanded to stop",
++        "inputs":"complete legal own heading, adjacent realized velocity, ground catalog motion, and actual outgoing goal/cancel for every reservation; fixed/protected flags alone never prove a stop",
++        "search":"same bounded angle candidates, final emitted command after nominal extension; checked candidates end at closest station projection and strictly improve actual physical all-peer Score while preserving each peer's existing clearance deficit",
++        "bounds":"existing 1.25 second forecast; positive actual execution cadence must fit inside that horizon, otherwise nominal output is retained; no new waits or timers",
++        "limits":"desired spacing is unchanged; best feasible improvement may remain below it, and no candidate or missing facts retain nominal output; terrain and collision impulses remain unmodeled",
++        "stations":"unchanged allocation, parent plans, ownership and epochs; no change to existing Nominal, TurnAware or focused v3 transit semantics",
++        "identity":"serialized setting binds configuration_fingerprint; versioned motion contract is explicit, executor_version and bundle are unchanged"
++    })));
++    overrides
+ }
+ 
+ pub(crate) fn configuration_identity_bytes(
+@@ -208,6 +221,32 @@
+ mod surround_transit_identity_tests {
+     use super::*;
+     use ach_core::SurroundTransit;
++    #[test]
++    fn turn_checked_is_explicit_bound_and_separate_from_existing_modes() {
++        let default = EpisodeConfig::default();
++        let (bundle, executor) = execution_identity(&default);
++        let original = configuration_identity_bytes(&default, 2, executor).unwrap();
++        assert!(motion_overrides(&default).is_empty());
++        let mut checked = default.clone();
++        checked.bots[0].travel_prediction = ach_core::TravelPrediction::TurnChecked;
++        assert_eq!((bundle, executor), execution_identity(&checked));
++        assert_ne!(
++            original,
++            configuration_identity_bytes(&checked, 2, executor).unwrap()
++        );
++        let disclosure = motion_overrides(&checked);
++        assert_eq!(disclosure.len(), 1);
++        assert_eq!(disclosure[0]["side"], 0);
++        assert_eq!(disclosure[0]["contract"], "stationary-peer-turn-check-v1");
++        checked.bots[0].surround_transit = SurroundTransit::Separated;
++        let disclosure = motion_overrides(&checked);
++        assert_eq!(disclosure.len(), 2);
++        assert_eq!(disclosure[0]["contract"], "surround-transit-v3");
++        let mut aware = default;
++        aware.bots[0].travel_prediction = ach_core::TravelPrediction::TurnAware;
++        assert!(motion_overrides(&aware).is_empty());
++        assert_ne!(execution_identity(&aware), execution_identity(&checked));
++    }
+ 
+     fn config(transit: SurroundTransit) -> EpisodeConfig {
+         let mut config = EpisodeConfig::default();
+diff --git a/tools/prepare-motion-experiment.py b/tools/prepare-motion-experiment.py
+--- a/tools/prepare-motion-experiment.py
++++ b/tools/prepare-motion-experiment.py
+@@ -14,6 +14,7 @@
+ MODES = {
+     "nominal": {},
+     "turn-aware": {"travel_prediction": "turn_aware", "station_ordering": "stable"},
++    "turn-checked": {"travel_prediction": "turn_checked", "station_ordering": "stable"},
+     "approach": {"travel_prediction": "nominal", "station_ordering": "approach"},
+     "combined": {"travel_prediction": "turn_aware", "station_ordering": "approach"},
+ }
+diff --git a/tools/test_prepare_motion_experiment.py b/tools/test_prepare_motion_experiment.py
+--- a/tools/test_prepare_motion_experiment.py
++++ b/tools/test_prepare_motion_experiment.py
+@@ -75,6 +75,19 @@
+ 
+ 
+ class TravelFormationOptionTests(unittest.TestCase):
++    def test_turn_checked_changes_only_learner_prediction_and_discloses_flags(self):
++        fixture = Fixture(self.root)
++        receipt = fixture.prepare(self.root / "checked", mode="turn-checked")
++        for relative, result in self.output_scenarios(self.root / "checked").items():
++            key = {"train/00-a.json": "train/a.json", "train/01-b.json": "train/b.json", "development/00-c.json": "development/c.json"}[relative]
++            expected = fixture.source(key)
++            expected["bots"][0]["travel_prediction"] = "turn_checked"
++            expected["bots"][0]["station_ordering"] = "stable"
++            for field in ["catalog_path", "map_path"]:
++                expected[field] = result[field]
++            self.assertEqual(result, expected)
++        self.assertEqual(receipt["effective_flags"], {"travel_prediction": "turn_checked", "station_ordering": "stable"})
++
+     def setUp(self):
+         self.temp = tempfile.TemporaryDirectory()
+         self.addCleanup(self.temp.cleanup)
+diff --git a/crates/ach-core/tests/fixtures/ach909-close-pass.json b/crates/ach-core/tests/fixtures/ach909-close-pass.json
+new file mode 100644
+--- /dev/null
++++ b/crates/ach-core/tests/fixtures/ach909-close-pass.json
+@@ -0,0 +1,705 @@
++{
++  "description": "Legal own tick375 snapshot for full-positioner focused comparison; observed raw actions retained, not a synthetic fitted fixture. Core Snapshot adapter assembly remains test responsibility.",
++  "catalog_sha256": "7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc",
++  "source_hashes": {
++    "crates/ach-core/src/combat_positioning.rs": "a91c95fa35cd2a007d202f4a194ed6e1ed15c1a76d48410c0361d93bacbe8564",
++    "crates/ach-core/src/travel_separation.rs": "ce4b22bb31f6e62e956afbdcd62f390b945e40133c323ce9964163907cab9cd4",
++    "crates/ach-core/src/ground_forecast.rs": "91a0f2c1a8ebeddbe826fb68c66ad58ca6fe53816634eb5484c14b7429f64342"
++  },
++  "baseline_evidence_hashes": {
++    "replay.json": "38cbe26d0eb61d01d5e395695010bcde9eed740a0ab2a89f6d69739023e74049",
++    "actions.jsonl": "93d477e2b97b766803fb8a243f52808262c3330eab3e491a937ec7cc09fbdf5f",
++    "decisions.jsonl": "4451e2081b900ade8588ba88a6193520cd02bb5294c55344828c8a8763f5bd65",
++    "manifest.json": "6f52a4d023dd4056837667082285f415d85af35521459fc265d5b6155eae8c98"
++  },
++  "map_size": {
++    "x": 3072.0,
++    "z": 1536.0
++  },
++  "ticks_per_second": 30,
++  "execution_cadence_ticks": 15,
++  "snapshot": {
++    "tick": 375,
++    "latest_decision_tick": 375,
++    "positioning": {
++      "blocked_units": [],
++      "enemy_to_own_power": null,
++      "focus": null,
++      "minimum_spacing": 96.0,
++      "objective_conflict": null,
++      "phase": "formation",
++      "stations": [
++        [
++          4294967296,
++          {
++            "x": 1568.0,
++            "z": 828.0
++          }
++        ],
++        [
++          4294967297,
++          {
++            "x": 1503.9888916015625,
++            "z": 994.2960205078125
++          }
++        ],
++        [
++          4294967298,
++          {
++            "x": 1648.0,
++            "z": 768.0
++          }
++        ],
++        [
++          4294967299,
++          {
++            "x": 1583.9888916015625,
++            "z": 934.2960205078125
++          }
++        ],
++        [
++          4294967300,
++          {
++            "x": 1568.0,
++            "z": 708.0
++          }
++        ],
++        [
++          4294967301,
++          {
++            "x": 1696.0111083984375,
++            "z": 874.2960205078125
++          }
++        ]
++      ],
++      "travel_waypoints": [
++        [
++          4294967296,
++          {
++            "x": 1393.8856201171875,
++            "z": 826.036865234375
++          }
++        ],
++        [
++          4294967299,
++          {
++            "x": 1547.415771484375,
++            "z": 863.8312377929688
++          }
++        ],
++        [
++          4294967301,
++          {
++            "x": 1503.96240234375,
++            "z": 1192.438720703125
++          }
++        ]
++      ]
++    },
++    "mission": {
++      "schema_version": 1,
++      "id": 1,
++      "revision": 1,
++      "parent": 2,
++      "recipient": 10,
++      "kind": "raid",
++      "intent": "preserve",
++      "issued": 0,
++      "expires": 2010,
++      "deadline": 1980,
++      "priority": 1,
++      "region": {
++        "center": {
++          "x": 1536.0,
++          "z": 768.0
++        },
++        "radius": 2100.0
++      },
++      "rally": {
++        "x": 300.0,
++        "z": 768.0
++      },
++      "target": 4294967306,
++      "roster_revision": 0,
++      "max_expected_loss_metal": 0.0,
++      "constraints": [
++        {
++          "kind": "stay_within",
++          "region": {
++            "center": {
++              "x": 1536.0,
++              "z": 768.0
++            },
++            "radius": 2100.0
++          }
++        }
++      ],
++      "deviations": [
++        "reposition",
++        "change_formation",
++        "request_reinforcement"
++      ],
++      "success": {
++        "kind": "destroy",
++        "target": 4294967306
++      }
++    },
++    "squads": [
++      {
++        "squad": 1,
++        "assignment": {
++          "id": 1,
++          "revision": 1
++        },
++        "requested": "hold",
++        "accepted": "hold",
++        "executing": "hold",
++        "quality": 0.5,
++        "blocker": null
++      },
++      {
++        "squad": 2,
++        "assignment": {
++          "id": 1,
++          "revision": 1
++        },
++        "requested": "hold",
++        "accepted": "hold",
++        "executing": "hold",
++        "quality": 0.0,
++        "blocker": "execution_drift"
++      },
++      {
++        "squad": 3,
++        "assignment": {
++          "id": 1,
++          "revision": 1
++        },
++        "requested": "hold",
++        "accepted": "hold",
++        "executing": "hold",
++        "quality": 0.0,
++        "blocker": "execution_drift"
++      },
++      {
++        "squad": 4,
++        "assignment": {
++          "id": 1,
++          "revision": 1
++        },
++        "requested": "charge",
++        "accepted": "charge",
++        "executing": "charge",
++        "quality": 0.0,
++        "blocker": "execution_drift"
++      }
++    ],
++    "ownership": [
++      {
++        "unit": 4294967296,
++        "owner": 11,
++        "epoch": 1
++      },
++      {
++        "unit": 4294967297,
++        "owner": 11,
++        "epoch": 1
++      },
++      {
++        "unit": 4294967298,
++        "owner": 12,
++        "epoch": 1
++      },
++      {
++        "unit": 4294967299,
++        "owner": 12,
++        "epoch": 1
++      },
++      {
++        "unit": 4294967300,
++        "owner": 13,
++        "epoch": 1
++      },
++      {
++        "unit": 4294967301,
++        "owner": 13,
++        "epoch": 1
++      }
++    ],
++    "contacts": [
++      {
++        "age_seconds": 7.333333492279053,
++        "health_fraction": 1.0,
++        "id": "4294967303",
++        "identity": "armwar",
++        "position": {
++          "x": 2107.131103515625,
++          "z": 669.8472290039062
++        },
++        "position_error": 330.0,
++        "visibility": "remembered"
++      },
++      {
++        "age_seconds": 7.333333492279053,
++        "health_fraction": 1.0,
++        "id": "4294967304",
++        "identity": "armflash",
++        "position": {
++          "x": 2099.197021484375,
++          "z": 937.0923461914062
++        },
++        "position_error": 740.6666870117188,
++        "visibility": "remembered"
++      },
++      {
++        "age_seconds": 7.333333492279053,
++        "health_fraction": 0.8184967637062073,
++        "id": "4294967305",
++        "identity": "armpw",
++        "position": {
++          "x": 2409.89404296875,
++          "z": 961.0214233398438
++        },
++        "position_error": 638.0,
++        "visibility": "remembered"
++      },
++      {
++        "age_seconds": 7.333333492279053,
++        "health_fraction": null,
++        "id": "4294967306",
++        "identity": "armlab",
++        "position": {
++          "x": 2400.0,
++          "z": 768.0
++        },
++        "position_error": 0.0,
++        "visibility": "ghost"
++      }
++    ],
++    "units": {
++      "4294967296": {
++        "unit": {
++          "active": true,
++          "definition": "armpw",
++          "heading": 2.608858585357666,
++          "health": 370.0,
++          "id": "4294967296",
++          "max_health": 370.0,
++          "position": {
++            "x": 1482.6429443359375,
++            "z": 676.2308349609375
++          },
++          "range": 180.0,
++          "role": "combat",
++          "shots_fired": [
++            0
++          ],
++          "side": 0,
++          "weapon_heading": 2.6088602542877197
++        },
++        "previous_position": {
++          "x": 1485.14111328125,
++          "z": 674.7579345703125
++        },
++        "velocity_inferred_per_second": [
++          -74.945068359375,
++          44.18701171875
++        ],
++        "speed": 87.0014670912183,
++        "heading_to_current_goal_degrees": -28.830618087331505,
++        "station": [
++          1568.0,
++          828.0
++        ],
++        "station_distance": 174.1255478334298,
++        "reported_waypoint": [
++          1393.8856201171875,
++          826.036865234375
++        ],
++        "latest_native_command": {
++          "side": 0,
++          "sequence": 44,
++          "apply_at_tick": 375,
++          "action": {
++            "type": "move",
++            "entities": [
++              {
++                "slot": 0,
++                "generation": 1
++              }
++            ],
++            "destination": {
++              "x": 1393.8856,
++              "z": 826.03687
++            },
++            "mode": "replace"
++          }
++        },
++        "native_movement_facts": {
++          "max_speed": 87,
++          "acceleration": 372.6,
++          "braking": 621,
++          "turn_rate": 200.13,
++          "reverse_speed": 0.0,
++          "turn_in_place": true,
++          "turn_in_place_angle_limit": 90.0,
++          "radius": 11.0
++        }
++      },
++      "4294967297": {
++        "unit": {
++          "active": true,
++          "definition": "armflash",
++          "heading": 0.7231032252311707,
++          "health": 730.0,
++          "id": "4294967297",
++          "max_health": 730.0,
++          "position": {
++            "x": 1503.5062255859375,
++            "z": 993.8699340820312
++          },
++          "range": 180.0,
++          "role": "combat",
++          "shots_fired": [
++            0
++          ],
++          "side": 0,
++          "weapon_heading": 0.7231025695800781
++        },
++        "previous_position": {
++          "x": 1503.5062255859375,
++          "z": 993.8699340820312
++        },
++        "velocity_inferred_per_second": [
++          0.0,
++          0.0
++        ],
++        "speed": 0.0,
++        "heading_to_current_goal_degrees": 0.004695882383386773,
++        "station": [
++          1503.9888916015625,
++          994.2960205078125
++        ],
++        "station_distance": 0.6438292668668871,
++        "reported_waypoint": null,
++        "latest_native_command": {
++          "side": 0,
++          "sequence": 18,
++          "apply_at_tick": 90,
++          "action": {
++            "type": "move",
++            "entities": [
++              {
++                "slot": 1,
++                "generation": 1
++              }
++            ],
++            "destination": {
++              "x": 1503.9889,
++              "z": 994.296
++            },
++            "mode": "replace"
++          }
++        },
++        "native_movement_facts": {
++          "max_speed": 101,
++          "acceleration": 61.092,
++          "braking": 122.175,
++          "turn_rate": 89.65,
++          "reverse_speed": 0.0,
++          "turn_in_place": true,
++          "turn_in_place_angle_limit": 90.0,
++          "radius": 15.5
++        }
++      },
++      "4294967298": {
++        "unit": {
++          "active": true,
++          "definition": "armrock",
++          "heading": 0.11407732963562012,
++          "health": 720.0,
++          "id": "4294967298",
++          "max_health": 720.0,
++          "position": {
++            "x": 1235.847412109375,
++            "z": 720.7777099609375
++          },
++          "range": 475.0,
++          "role": "combat",
++          "shots_fired": [
++            0
++          ],
++          "side": 0,
++          "weapon_heading": 0.11407732963562012
++        },
++        "previous_position": {
++          "x": 1234.16845703125,
++          "z": 720.5853271484375
++        },
++        "velocity_inferred_per_second": [
++          50.36865234375,
++          5.771484375
++        ],
++        "speed": 50.6982363679095,
++        "heading_to_current_goal_degrees": 1.2250059022281444e-07,
++        "station": [
++          1648.0,
++          768.0
++        ],
++        "station_distance": 414.8490091364239,
++        "reported_waypoint": null,
++        "latest_native_command": {
++          "side": 0,
++          "sequence": 19,
++          "apply_at_tick": 90,
++          "action": {
++            "type": "move",
++            "entities": [
++              {
++                "slot": 2,
++                "generation": 1
++              }
++            ],
++            "destination": {
++              "x": 1648.0,
++              "z": 768.0
++            },
++            "mode": "replace"
++          }
++        },
++        "native_movement_facts": {
++          "max_speed": 50.7,
++          "acceleration": 124.2,
++          "braking": 583.74,
++          "turn_rate": 209.6,
++          "reverse_speed": 0.0,
++          "turn_in_place": true,
++          "turn_in_place_angle_limit": 90.0,
++          "radius": 12.0
++        }
++      },
++      "4294967299": {
++        "unit": {
++          "active": true,
++          "definition": "armwar",
++          "heading": 0.23931822180747986,
++          "health": 1590.0,
++          "id": "4294967299",
++          "max_health": 1590.0,
++          "position": {
++            "x": 1316.47412109375,
++            "z": 869.0239868164062
++          },
++          "range": 325.0,
++          "role": "combat",
++          "shots_fired": [
++            0
++          ],
++          "side": 0,
++          "weapon_heading": 0.2393183708190918
++        },
++        "previous_position": {
++          "x": 1315.016845703125,
++          "z": 868.6683959960938
++        },
++        "velocity_inferred_per_second": [
++          43.71826171875,
++          10.667724609375
++        ],
++        "speed": 45.00096394579328,
++        "heading_to_current_goal_degrees": -15.000008372762805,
++        "station": [
++          1583.9888916015625,
++          934.2960205078125
++        ],
++        "station_distance": 275.3626532811951,
++        "reported_waypoint": [
++          1547.415771484375,
++          863.8312377929688
++        ],
++        "latest_native_command": {
++          "side": 0,
++          "sequence": 45,
++          "apply_at_tick": 375,
++          "action": {
++            "type": "move",
++            "entities": [
++              {
++                "slot": 3,
++                "generation": 1
++              }
++            ],
++            "destination": {
++              "x": 1547.4158,
++              "z": 863.83124
++            },
++            "mode": "replace"
++          }
++        },
++        "native_movement_facts": {
++          "max_speed": 45,
++          "acceleration": 74.52,
++          "braking": 738.99,
++          "turn_rate": 145.93,
++          "reverse_speed": 0.0,
++          "turn_in_place": true,
++          "turn_in_place_angle_limit": 90.0,
++          "radius": 15.0
++        }
++      },
++      "4294967300": {
++        "unit": {
++          "active": true,
++          "definition": "armpw",
++          "heading": -1.1708377599716187,
++          "health": 370.0,
++          "id": "4294967300",
++          "max_health": 370.0,
++          "position": {
++            "x": 1593.3232421875,
++            "z": 713.5421752929688
++          },
++          "range": 180.0,
++          "role": "combat",
++          "shots_fired": [
++            0
++          ],
++          "side": 0,
++          "weapon_heading": -1.1708383560180664
++        },
++        "previous_position": {
++          "x": 1593.089599609375,
++          "z": 714.0948486328125
++        },
++        "velocity_inferred_per_second": [
++          7.00927734375,
++          -16.5802001953125
++        ],
++        "speed": 18.00091684882322,
++        "heading_to_current_goal_degrees": -100.57098604139915,
++        "station": [
++          1568.0,
++          708.0
++        ],
++        "station_distance": 25.92262143118965,
++        "reported_waypoint": null,
++        "latest_native_command": {
++          "side": 0,
++          "sequence": 46,
++          "apply_at_tick": 375,
++          "action": {
++            "type": "move",
++            "entities": [
++              {
++                "slot": 4,
++                "generation": 1
++              }
++            ],
++            "destination": {
++              "x": 1568.0,
++              "z": 708.0
++            },
++            "mode": "replace"
++          }
++        },
++        "native_movement_facts": {
++          "max_speed": 87,
++          "acceleration": 372.6,
++          "braking": 621,
++          "turn_rate": 200.13,
++          "reverse_speed": 0.0,
++          "turn_in_place": true,
++          "turn_in_place_angle_limit": 90.0,
++          "radius": 11.0
++        }
++      },
++      "4294967301": {
++        "unit": {
++          "active": true,
++          "definition": "armart",
++          "heading": -0.2926609516143799,
++          "health": 620.0,
++          "id": "4294967301",
++          "max_health": 620.0,
++          "position": {
++            "x": 1368.1292724609375,
++            "z": 973.091064453125
++          },
++          "range": 710.0,
++          "role": "combat",
++          "shots_fired": [
++            0
++          ],
++          "side": 0,
++          "weapon_heading": -0.2926616668701172
++        },
++        "previous_position": {
++          "x": 1366.40576171875,
++          "z": 973.6103515625
++        },
++        "velocity_inferred_per_second": [
++          51.705322265625,
++          -15.57861328125
++        ],
++        "speed": 54.00123648916639,
++        "heading_to_current_goal_degrees": 74.99997770767561,
++        "station": [
++          1696.0111083984375,
++          874.2960205078125
++        ],
++        "station_distance": 342.4426361391086,
++        "reported_waypoint": [
++          1503.96240234375,
++          1192.438720703125
++        ],
++        "latest_native_command": {
++          "side": 0,
++          "sequence": 47,
++          "apply_at_tick": 375,
++          "action": {
++            "type": "move",
++            "entities": [
++              {
++                "slot": 5,
++                "generation": 1
++              }
++            ],
++            "destination": {
++              "x": 1503.9624,
++              "z": 1192.4387
++            },
++            "mode": "replace"
++          }
++        },
++        "native_movement_facts": {
++          "max_speed": 54,
++          "acceleration": 24.543,
++          "braking": 90,
++          "turn_rate": 64.9,
++          "reverse_speed": 0.0,
++          "turn_in_place": true,
++          "turn_in_place_angle_limit": 90.0,
++          "radius": 17.5
++        }
++      }
++    },
++    "selected_pairs": {
++      "4294967297:4294967301": {
++        "actual_distance": 136.96233372888886,
++        "station_distance": 226.43438728158333,
++        "forecast_current_native_goal_nominal": 106.64735139297565,
++        "forecast_current_native_goal_physical": 79.4853186969361,
++        "forecast_station_nominal": 81.39673364427418,
++        "forecast_station_physical": 81.39673364427291
++      },
++      "4294967296:4294967298": {
++        "actual_distance": 250.78368926080077,
++        "station_distance": 100.0,
++        "forecast_current_native_goal_nominal": 135.03187376277293,
++        "forecast_current_native_goal_physical": 134.15937960639354,
++        "forecast_station_nominal": 240.4287185617598,
++        "forecast_station_physical": 217.63939502032176
++      }
++    }
++  }
++}

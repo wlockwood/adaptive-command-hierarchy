@@ -1,0 +1,231 @@
+{
+  "schema_version": 1,
+  "status": "rejected timing gate; no main integration or broader matrix",
+  "base_commit": "619163c plus rejected913overlay",
+  "scope": "C1 ringed-nest seed43, v3 separated, Nominal versus TurnChecked renewal fix",
+  "runner_sha256": "61f5ecdbe395724dd5427c9323e888b6ff40d6850bd532e8efa5f57617473188",
+  "source_archive_sha256": "3b178d420fee00266db1b6e3867d2f3df756687d7aea1b6315159e4258449088",
+  "source_and_fixture_count": 145,
+  "model_sha256": "c1f4d116a0cea56739afc9d24627b4fb72ef38cc1c82ae68b3be3c8001bff859",
+  "resources": {
+    "catalog_path": {
+      "source": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-882\\frozen\\catalog-7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc.json",
+      "frozen": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-921\\frozen\\catalog-7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc.json",
+      "sha256": "7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc"
+    },
+    "map_path": {
+      "source": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-882\\frozen\\map-a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12.json",
+      "frozen": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-921\\frozen\\map-a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12.json",
+      "sha256": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12"
+    }
+  },
+  "control_parity_vs905": {
+    "summary": true,
+    "all_native_hashes": true,
+    "objective_clock": true
+  },
+  "gates": {
+    "control_exact": true,
+    "better_pre930_global_spacing": true,
+    "no_extra_losses": true,
+    "retained_success": true,
+    "no_slower_objective": false
+  },
+  "first_native_state_difference_tick": 376,
+  "first_phase_focus_difference": {
+    "nominal": {
+      "tick": 930,
+      "phase": "surround",
+      "focus": 4294967306
+    },
+    "turn_checked": {
+      "tick": 930,
+      "phase": "formation",
+      "focus": null
+    }
+  },
+  "modes": {
+    "nominal": {
+      "build": {
+        "ach": {
+          "content_fingerprint": "962f74d347282d7f",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 134
+        },
+        "minibar": {
+          "content_fingerprint": "6425aad742f1fb46",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "configuration_fingerprint": "bd324bd335e944f1",
+      "summary": {
+        "schema_version": 1,
+        "name": "raid-ringed-nest",
+        "seed": 43,
+        "ticks": 1513,
+        "terminated": true,
+        "truncated": false,
+        "outcomes": [
+          {
+            "side": 0,
+            "mission": "raid",
+            "success": true,
+            "actor_completed": true,
+            "actor_status": "completed",
+            "actor_reason": "objective_met",
+            "surviving_units": 4,
+            "losses": 3,
+            "delivered": false,
+            "delivered_on_time": false,
+            "raid_target_damage_fraction": 1.0
+          },
+          {
+            "side": 1,
+            "mission": "defend",
+            "success": false,
+            "actor_completed": false,
+            "actor_status": "failed",
+            "actor_reason": "target_lost",
+            "surviving_units": 2,
+            "losses": 2,
+            "delivered": false,
+            "delivered_on_time": false,
+            "protected_target": 4294967306,
+            "protected_target_health_fraction": 0.0,
+            "protected_target_health_deficit": 1.0
+          }
+        ],
+        "issued_actions": 370,
+        "proposed": 969,
+        "suppressed": 599,
+        "rejected": 0,
+        "completion_disagreements": 0,
+        "tiers": {
+          "strategy": 22,
+          "operations": 2,
+          "quartermaster": 2,
+          "platoon": 2031,
+          "squad": 202,
+          "unit": 406
+        }
+      },
+      "first_objective_success_tick": 1508,
+      "pre930_global_minimum": [
+        "4294967297:4294967301",
+        {
+          "distance": 42.99022832986298,
+          "tick": 468
+        }
+      ],
+      "named_blitz_shell": {
+        "distance": 42.99022832986298,
+        "tick": 468
+      },
+      "pre930_exposure_pair_ticks_at_most75": 247,
+      "artifact_sha256": {
+        "manifest.json": "41789b03e5825c99b8ecd400cb5d852ef75a51b2ce140dd8abc029e74dc6654e",
+        "summary.json": "b74a12579b6578769cd3a4a3aa055e854cba90117321fd85d79d817e5e9234ea",
+        "referee.json": "0124cd69ff509145645ecfa67f925e2d944247a0c065b72bb3ee91f0954e2769",
+        "actions.jsonl": "2a931d00d2269d5b24fad58ae05f34cd0626bc3032d3e1aeb70621e5c8d96e61",
+        "decisions.jsonl": "09c69ac3a3cf186120d0ed5aed7f0658b7a7b4fb8a01a0c922a9b20002fced7b",
+        "replay.json": "69f0214f251ad3b5a3a6d5d6a6edabf85f9fe4e018f2760ea4c7575ab691e2bb"
+      }
+    },
+    "turn_checked": {
+      "build": {
+        "ach": {
+          "content_fingerprint": "962f74d347282d7f",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 134
+        },
+        "minibar": {
+          "content_fingerprint": "6425aad742f1fb46",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "configuration_fingerprint": "103d9df7fd0a80f0",
+      "summary": {
+        "schema_version": 1,
+        "name": "raid-ringed-nest",
+        "seed": 43,
+        "ticks": 1759,
+        "terminated": true,
+        "truncated": false,
+        "outcomes": [
+          {
+            "side": 0,
+            "mission": "raid",
+            "success": true,
+            "actor_completed": true,
+            "actor_status": "completed",
+            "actor_reason": "objective_met",
+            "surviving_units": 4,
+            "losses": 3,
+            "delivered": false,
+            "delivered_on_time": false,
+            "raid_target_damage_fraction": 1.0
+          },
+          {
+            "side": 1,
+            "mission": "defend",
+            "success": false,
+            "actor_completed": false,
+            "actor_status": "failed",
+            "actor_reason": "target_lost",
+            "surviving_units": 2,
+            "losses": 2,
+            "delivered": false,
+            "delivered_on_time": false,
+            "protected_target": 4294967306,
+            "protected_target_health_fraction": 0.0,
+            "protected_target_health_deficit": 1.0
+          }
+        ],
+        "issued_actions": 378,
+        "proposed": 1169,
+        "suppressed": 791,
+        "rejected": 0,
+        "completion_disagreements": 0,
+        "tiers": {
+          "strategy": 24,
+          "operations": 2,
+          "quartermaster": 2,
+          "platoon": 2359,
+          "squad": 236,
+          "unit": 474
+        }
+      },
+      "first_objective_success_tick": 1754,
+      "pre930_global_minimum": [
+        "4294967296:4294967301",
+        {
+          "distance": 54.20288785375081,
+          "tick": 689
+        }
+      ],
+      "named_blitz_shell": {
+        "distance": 82.49911728735765,
+        "tick": 463
+      },
+      "pre930_exposure_pair_ticks_at_most75": 292,
+      "artifact_sha256": {
+        "manifest.json": "11a50e65acb70cacb0b9de3783e14b12dce7efa1ffcfc20cb1eb9effa67b710f",
+        "summary.json": "447e7a0cabfbba8f988b3ce08b95cc8ae8ccb9671d002259e6e5a8bd6530ea1f",
+        "referee.json": "37425cc2ca1a27466591faa65a9bf3f78998758cbfad23e977394991b4c2969a",
+        "actions.jsonl": "546660fd1a8e5d5292096e75a30f20c7635a031f3f889556362b565d93041521",
+        "decisions.jsonl": "bc191bd516c1e05339212dd804d6f46f806d2ba531540d02639d84899e388e3b",
+        "replay.json": "9d07c5b2f0bcc16e9d6d0ef56995c5c049c41ea739a0d9b6e98a07a5190bfdd4"
+      }
+    }
+  },
+  "portable_patch_sha256": "2b5d0f2245dec533556c380f257861526aff687fc848e3021ae8d7613db3e4ca",
+  "artifacts": {
+    "runs\\ach-921\\analysis.json": "3a8481e7fe9e44077ec91cee5550c8c56a01d9c3f9ac9254c7e6b7b84f02d42f",
+    "runs\\ach-921\\motion-detail.json": "3b5d218c959fdabaad433aeff8cd80510d232a3a942f82340d39273932076fab",
+    "runs\\ach-919\\source-receipt.json": "740a4c83445bc4d06224f3530a8dd0fb339f895133a4087a6aa0a73bcf0e4fbc"
+  }
+}

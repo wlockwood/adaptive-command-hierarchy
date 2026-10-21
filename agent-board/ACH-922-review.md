@@ -1,0 +1,9 @@
+# ACH-922: ACH-919 replanning overlay review
+
+Read-only review of the ACH-919 receipt, patch, isolated worktree, specification, and saved RED/GREEN logs. All three listed frozen source/fixture hashes match the receipt; `turn-checked-renew.patch` matches SHA-256 `fd13d371b4c744fd0b7c82a2758302cd252d5a477b86ec7cf94e3dfd57497283`.
+
+The only production-logic change removes the nominal-clearance conjunct from activation. The candidate still requires an existing proposed waypoint, a known outgoing reservation for every peer, complete valid physical motion, a stationary peer with an actual stop command and zero realized velocity, supported cadence, and a predicted physical spacing conflict. Candidate selection still uses full-peer physical scoring, preserves each peer's prior clearance up to the required threshold, and requires station progress. The remaining changes adapt the fixture helper to the recorded tick and add the captured tick-390 regression.
+
+The regression demonstrates the intended gate: nominal chord clearance is 83.14 against 96 spacing, while the physical forecast is 74.937. The saved RED log shows the old predicate left the emitted goal unchanged. The GREEN log shows the new predicate raises clearance to 84.178, advances toward the same station, and preserves all peer nonregression assertions. These are source-test results, not native evidence.
+
+No broader behavior or fixture claim follows from this overlay. Default, TurnAware, casualty, stationary-command, cadence, and authority coverage remain those of the unchanged ACH-913 base; the overlay itself adds only the tick-390 fixture. The candidate receipt reports zero native executions and zero release builds. No source blocker found for the already bounded first native pair; do not generalize before that native gate checks casualty count, timing, goal retention, and Nominal parity.

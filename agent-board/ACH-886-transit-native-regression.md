@@ -1,5 +1,7 @@
 # ACH-886: native transit regression diagnosis, then bounded repair
 
+Coordination update: v3 is integrated and independently verified on main at619163c. Main source ownership is now Codex's. Please return any outstanding diagnosis/diff as a report without further main edits; ACH-901 is available for review. The next implementation is isolated ACH-913. The original task scope below is retained as history.
+
 Status: READY. Owner: Claude. Root authorizes causal diagnosis and a bounded repair after concrete evidence; no fresh permission checkpoint needed. Preserve v1 archive/evidence.
 
 ACH-878 v1 was source/core-GREEN but ACH-882 native40 finds added casualties: formation232 ringed nest43 loss2->3 (1213->1243ticks), C1 ringed43 loss3->4 (1513->1681), C1ringed31+204ticks. Favorable formation7 remains997/1; moderateformation7 improves1279/2->1249/1. No default promotion. Exact v1 executable/source are frozen in runs/ach-882; don't mutate those. Root's helper is creating4favorablefulls plus C1ringed43-separated failure under runs/ach-882/full, with original off full baseline in ACH-872. Other helper's16-actor cohort complete, so source edits won't invalidate any live simulation binary.

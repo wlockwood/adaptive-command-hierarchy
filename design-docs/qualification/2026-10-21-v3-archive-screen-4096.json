@@ -1,0 +1,4726 @@
+{
+  "schema_version": 1,
+  "status": "complete; no faster safe learned actor; no promotion",
+  "scope": "Exploratory full development archive screen; unsealed, no promotion; no additional training",
+  "milestone": 4096,
+  "actual_iteration": 4096,
+  "source_archive_sha256": "4793c546a326b3245964094a82769f24846207c3bab79a9091105306afa70b12",
+  "runner_sha256": "62b8fd167baa2b2a040913928eeba98d8cb31875656cac5c8178cd30082dc7fa",
+  "manifest_sha256": "c65abec7a8f3888fad1a4aa028486b333ec77361cd1753b9473c5c04ef9b36f6",
+  "result_sha256": "ce41b3dd02e85094c9bbf92cccfd57633f4b361461aaf9370808a4e5c4d84ce1",
+  "completion_receipt": {
+    "verified_utc": "2026-10-21T17:29:34.251773+00:00",
+    "manifest_sha256": "c65abec7a8f3888fad1a4aa028486b333ec77361cd1753b9473c5c04ef9b36f6",
+    "script_sha256": "a62e3a4f4d18d6070568a7111353e0920a4b0ef0bb07cb4c4971b144e37678a2",
+    "result_sha256": "ce41b3dd02e85094c9bbf92cccfd57633f4b361461aaf9370808a4e5c4d84ce1",
+    "declared_actors": 129,
+    "declared_cells": 1290,
+    "actual_new_native_cells": 584,
+    "actual_reused_cells": 706,
+    "native_invocations_exit0": 584,
+    "all_bound_inputs_and_archives_unchanged": true,
+    "all_recorded_metrics_hashes_verified": true,
+    "all_frozen_builds": [
+      {
+        "build": {
+          "ach": {
+            "content_fingerprint": "1deec6f42d842d28",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 132
+          },
+          "minibar": {
+            "content_fingerprint": "6425aad742f1fb46",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 61
+          },
+          "source_identity_stage": "cargo-build"
+        },
+        "cells": 10
+      },
+      {
+        "build": {
+          "ach": {
+            "content_fingerprint": "9a06c36355da94e0",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 134
+          },
+          "minibar": {
+            "content_fingerprint": "6425aad742f1fb46",
+            "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+            "source_files": 61
+          },
+          "source_identity_stage": "cargo-build"
+        },
+        "cells": 1280
+      }
+    ],
+    "new_native_ticks": 934123,
+    "safe_actors": [
+      {
+        "iteration": 0,
+        "safe": true,
+        "learned_faster_safe": false,
+        "six_raid_first_success_sum": 7077,
+        "whole_episode_ticks": 13392,
+        "failed_cells": 0
+      },
+      {
+        "iteration": 224,
+        "safe": true,
+        "learned_faster_safe": false,
+        "six_raid_first_success_sum": 9467,
+        "whole_episode_ticks": 15798,
+        "failed_cells": 0
+      },
+      {
+        "iteration": 864,
+        "safe": true,
+        "learned_faster_safe": false,
+        "six_raid_first_success_sum": 9862,
+        "whole_episode_ticks": 16182,
+        "failed_cells": 0
+      },
+      {
+        "iteration": 3136,
+        "safe": true,
+        "learned_faster_safe": false,
+        "six_raid_first_success_sum": 8864,
+        "whole_episode_ticks": 15186,
+        "failed_cells": 0
+      }
+    ],
+    "faster_safe_actors": [],
+    "free_bytes": 1713598464,
+    "native_logs_and_metrics_bytes": 14598336,
+    "full_capture_count": 0,
+    "total_rejected_orders": 0,
+    "total_completion_disagreements": 1
+  },
+  "candidate_population": "actor0 and every native archive interval32 <= actual captured milestone; no selected-only actor added",
+  "safety_gate": "all ten requested goals and actor/referee completion, zero rejects/disagreements, per-cell losses <= BOTH initializer and production C1 Off",
+  "timing_gate": "strictly lower six-Raid first-success sum than7077, only among fully safe actors; report whole episode and production comparisons separately",
+  "actors": [
+    {
+      "iteration": 0,
+      "model_sha256": "a4069e0c50c418245fef5e3202a4ce3bae2c83afeca4e097112c38ba1fb67b68",
+      "safe": true,
+      "raid_first_success_sum": 7077,
+      "whole_episode_ticks": 13392,
+      "learned_faster_safe": false,
+      "failed_cases": []
+    },
+    {
+      "iteration": 32,
+      "model_sha256": "d01f8abdf0409e951174f5b7cd5e0a471fd7e53d20b75fb42edc0f3a62c1231e",
+      "safe": false,
+      "raid_first_success_sum": 10048,
+      "whole_episode_ticks": 16374,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 64,
+      "model_sha256": "3a70bcfd04ea2fb61237de1b5beb50226b0b95b9331c49a2293740cbfc38e6eb",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17648,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 96,
+      "model_sha256": "fca25bf6830e256065ac49b6754daf26f1ec7f2f978e1e94f83c9246580eb3c4",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17618,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 128,
+      "model_sha256": "8edb6cc4d2284e29bfdea072931362b37dc056a4e0964fe8fdfda823bf21aac8",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17695,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 160,
+      "model_sha256": "74b95b91b159a49546579648c41e54152a87459f19453db7e9669f0847d254ae",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17820,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 192,
+      "model_sha256": "2c5761b3cd7d53e11a34f14cfe97bb7a00825354928f96384e90ff973d6ec28c",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17820,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 224,
+      "model_sha256": "956a5055682178083af0b1d68680fc105c170d407e78e5665297b695ffcd6cb4",
+      "safe": true,
+      "raid_first_success_sum": 9467,
+      "whole_episode_ticks": 15798,
+      "learned_faster_safe": false,
+      "failed_cases": []
+    },
+    {
+      "iteration": 256,
+      "model_sha256": "d58b9308133b42ed2cecfd132abd4e60d2610e4460db96d17ce3aefa903309bc",
+      "safe": false,
+      "raid_first_success_sum": 7260,
+      "whole_episode_ticks": 13584,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 288,
+      "model_sha256": "a5f2a2e7e8963d9ce35ed16c4e2e81bc9d390cdf5da8444000d2c6c045e390a0",
+      "safe": false,
+      "raid_first_success_sum": 7260,
+      "whole_episode_ticks": 13584,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 320,
+      "model_sha256": "bcc328845c35d4eff3fd4d80a709708fa7921990645466a26199c8cc3c3c8fb2",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 14524,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 352,
+      "model_sha256": "b7a55fef6cd18d69311408ff0192ee1292b43c130dea8a0c1b22a77afb09ec28",
+      "safe": false,
+      "raid_first_success_sum": 7260,
+      "whole_episode_ticks": 13584,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 384,
+      "model_sha256": "6c2e8fb8b6ac4f8f549ced95e41e404349c585b67828b87b4831d2400f135de3",
+      "safe": false,
+      "raid_first_success_sum": 7128,
+      "whole_episode_ticks": 13452,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 416,
+      "model_sha256": "ba0e6c83dc88088904b81052b1215f2f2d3489365f6d78b519b9600f9b90890c",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17820,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 448,
+      "model_sha256": "37e1f9030c19fdf2aa5e29d03f6d4c828ea8c1cfd459a42f6d9fea2cd8e869fe",
+      "safe": false,
+      "raid_first_success_sum": 6269,
+      "whole_episode_ticks": 12588,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 480,
+      "model_sha256": "cf9fc3c4c54ee33aa4eae494ab9cc0c1e0ecc885e44701fffcd2d9454262f365",
+      "safe": false,
+      "raid_first_success_sum": 7875,
+      "whole_episode_ticks": 14196,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 512,
+      "model_sha256": "43a2f63edab8a360e63e5c60033054105499c1ba07ad105a374e36938623d16f",
+      "safe": false,
+      "raid_first_success_sum": 7260,
+      "whole_episode_ticks": 13584,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 544,
+      "model_sha256": "f98e6b3ab529d1561051ee19ddbe47d0991fe3273bf787cee7016849c0a23845",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 15040,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 576,
+      "model_sha256": "92794d3179f6f6091246cde63105fea521a2d0c0dc58cef24ee96041db4aba52",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 14590,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 608,
+      "model_sha256": "3080685eb0caac9500e4411ac8c42186e179dbfa8604a92c0dbf4a758e897f2e",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 13763,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 640,
+      "model_sha256": "4953ea75ce452d52e3f8b6a8ca1098c7b73769d6bc4f43a843ef815efad8a41e",
+      "safe": false,
+      "raid_first_success_sum": 7960,
+      "whole_episode_ticks": 14286,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 672,
+      "model_sha256": "a598ff84d7971e5fe2cc69206948d47594ede89495f17aad271b13f72f388824",
+      "safe": false,
+      "raid_first_success_sum": 6456,
+      "whole_episode_ticks": 12780,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 704,
+      "model_sha256": "099bb78c234f4b45e872fc8abd7583a60cc4fc509cfc68ad0de0bf6c107d5506",
+      "safe": false,
+      "raid_first_success_sum": 6802,
+      "whole_episode_ticks": 13122,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 736,
+      "model_sha256": "5d11c7833fad152d64ba0ed7b6debe5ed91aa0bc963be7a2abc1d35e0ab1569a",
+      "safe": false,
+      "raid_first_success_sum": 7318,
+      "whole_episode_ticks": 13632,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 768,
+      "model_sha256": "699d41fc843602d61874705ecfd75aec3caf2d917713b35e16008bfbe1355f68",
+      "safe": false,
+      "raid_first_success_sum": 7021,
+      "whole_episode_ticks": 13338,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 800,
+      "model_sha256": "8435cb882473fafdba21697e05fc887b0414bbd09c1e965031769df354bc73ba",
+      "safe": false,
+      "raid_first_success_sum": 6805,
+      "whole_episode_ticks": 13122,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 832,
+      "model_sha256": "6b1f3941a0b597a26b6099c98bbffe06081d23f5688940cfba88ca6e38e9301b",
+      "safe": false,
+      "raid_first_success_sum": 7390,
+      "whole_episode_ticks": 13710,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 864,
+      "model_sha256": "bb26db039d2c36e1c75d771003749285fb4c730d4b4f919662575c5550f455da",
+      "safe": true,
+      "raid_first_success_sum": 9862,
+      "whole_episode_ticks": 16182,
+      "learned_faster_safe": false,
+      "failed_cases": []
+    },
+    {
+      "iteration": 896,
+      "model_sha256": "62dcec903f9fca614329dafacd90462bfa28943f95bb24fcc36d9a9a68779093",
+      "safe": false,
+      "raid_first_success_sum": 9099,
+      "whole_episode_ticks": 15420,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 928,
+      "model_sha256": "3ba54ce499461ad48989ffb14052c00159c4213c829c3b11b4fe153da3f6d189",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16870,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 960,
+      "model_sha256": "517cd3c8c0078cacda3d9292ef5b2ff0b30f3eb9f4e2359b1a896b5c54650a28",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 14548,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 992,
+      "model_sha256": "02193707d2de6f9809f1305f74c99d08ef42540f696ee06a949ba644c4d94639",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16989,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1024,
+      "model_sha256": "42c0a73cdceaebb1772f8e0cb76a348340392c3ec2cdfd82450f9f201857d1ad",
+      "safe": false,
+      "raid_first_success_sum": 7375,
+      "whole_episode_ticks": 13692,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1056,
+      "model_sha256": "8a668049d6544d5e1ed123fc0607783d3799db296de358c595393789a3a5e1de",
+      "safe": false,
+      "raid_first_success_sum": 9950,
+      "whole_episode_ticks": 16266,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1088,
+      "model_sha256": "2d068c3fcbbff0cce1ca07274a15296697230df2e68155b55729b556fb398adc",
+      "safe": false,
+      "raid_first_success_sum": 7403,
+      "whole_episode_ticks": 13722,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1120,
+      "model_sha256": "57cb5b58d649d9ffd8b9e4e3bb62ef5b96dff0d7d1e77b96a577be4849b74cde",
+      "safe": false,
+      "raid_first_success_sum": 7845,
+      "whole_episode_ticks": 14160,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1152,
+      "model_sha256": "9f350f63131988e89a64e17e97d200fab8811ac7d68d34385a3a235644f5dc32",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17803,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1184,
+      "model_sha256": "957d7df1d174ccaad4f4f62c0770e82873523a24aec4d24fcb56da0901d624c0",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17820,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1216,
+      "model_sha256": "23deb39b23b47fe1c40762bec0a940384fa9448be7f859884cfae1517cfd936d",
+      "safe": false,
+      "raid_first_success_sum": 8039,
+      "whole_episode_ticks": 14364,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1248,
+      "model_sha256": "9f3154cceb76814a796d1d5a533d564e44f0cfe672675eef46d35072fd3f9109",
+      "safe": false,
+      "raid_first_success_sum": 7189,
+      "whole_episode_ticks": 13512,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1280,
+      "model_sha256": "6ccc747590c71db25ac80dd0a1b4bba8e8b68634848037145a9bd266ca9b3c79",
+      "safe": false,
+      "raid_first_success_sum": 8769,
+      "whole_episode_ticks": 15090,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1312,
+      "model_sha256": "dcbf71f51922b28ee728db179d6694a373c94620cc01ef0710193814375a992d",
+      "safe": false,
+      "raid_first_success_sum": 8498,
+      "whole_episode_ticks": 14820,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1344,
+      "model_sha256": "5fcff87c16fc749659c6d17e203bd3ede1e238b236a7592f74cc01ecc8ce3bb6",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17671,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1376,
+      "model_sha256": "2471579c89bfb07c51aa7ae721e4d045e354fb3a6754d5e14473689caf2b88df",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17026,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1408,
+      "model_sha256": "8c5d426db31b5cebd257fdb554c3b6f8a5e050744177b251d55c1b98ca5a378b",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17140,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1440,
+      "model_sha256": "cd45e8eccfdc5f6c5e83da70dc4a3cc57edc48c602123856e48e22a465ecd040",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16294,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1472,
+      "model_sha256": "c7c453ef812763d2cd59e2bbb516ea5f7ed54afd4e0495a0a64a84436b7bb170",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17415,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1504,
+      "model_sha256": "e077c50ce6e15a63fc4965535438c526bd0da29eb25921ee73ce6e8b4fd705d4",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17210,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1536,
+      "model_sha256": "c3c22b02062afe772356c08452dac0c369b81e14db3386097f386fa2b3714207",
+      "safe": false,
+      "raid_first_success_sum": 9258,
+      "whole_episode_ticks": 15582,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1568,
+      "model_sha256": "329124ee1e5cfb4427387773bdf7f63ef422c421d7d0fdc38c9f22407ea0733b",
+      "safe": false,
+      "raid_first_success_sum": 9024,
+      "whole_episode_ticks": 15342,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1600,
+      "model_sha256": "9c2b85fb3a5c1c9ed38e564ff0ff47cdccea2442ee3a1475e1e03ca449aa7cec",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17820,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1632,
+      "model_sha256": "9eba57b64879a7d5942a28ca38973532bb616a0fb86202b0b11a19594658b966",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16588,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1664,
+      "model_sha256": "0f30b2363ef07f6fc8c39eb21e4b104794f900980fae2b9c67c669824416e28c",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17820,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1696,
+      "model_sha256": "232317b418c773c0440cbcc178ed7a317aac839cd5c988276246977c2dbd1e74",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17820,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1728,
+      "model_sha256": "fc150cc7f0b19bb658453a23669e82d9075df116f9f192af5b03c82cbe4d7569",
+      "safe": false,
+      "raid_first_success_sum": 7444,
+      "whole_episode_ticks": 13764,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1760,
+      "model_sha256": "d363b2e33418140d071a0db450fd1d992090f5ac0b0ba019a9c0f6c08ece0633",
+      "safe": false,
+      "raid_first_success_sum": 8433,
+      "whole_episode_ticks": 14748,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1792,
+      "model_sha256": "ec37a3b15c55fddf6a29f1de36ffdad01a459aa4cc88d4c984b674b39c4f0a89",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17062,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1824,
+      "model_sha256": "70c6f973357115c9543e034b7e0a76703d6198c6e06b6d84c3efc3d52ca01347",
+      "safe": false,
+      "raid_first_success_sum": 7212,
+      "whole_episode_ticks": 13524,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1856,
+      "model_sha256": "ed8e49e3429b044176abd16d6060318a91f80ddd957c75dab814a2a3397460be",
+      "safe": false,
+      "raid_first_success_sum": 11202,
+      "whole_episode_ticks": 17526,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1888,
+      "model_sha256": "ba831fdb2e835887f5283eb54bb91bcf6ccc40d0dc7ae65f89d233a4d8f13108",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 15041,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1920,
+      "model_sha256": "36e308ddb492b0ce97a919cabd106bf64f9fe71b835fba220ed34f07daa22f7c",
+      "safe": false,
+      "raid_first_success_sum": 7762,
+      "whole_episode_ticks": 14082,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1952,
+      "model_sha256": "d4a7951b8693da98e62e69e007de66499e65c3b0ec4ebb8c89c00b808b36ab05",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 14129,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 1984,
+      "model_sha256": "baedc5f676739afc68e571a537d57a5016eb2f42ad16efbc8a917375eff5e62b",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16898,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2016,
+      "model_sha256": "02382215c11f96fed675148920d5d4d2fd09afc2daec80abf148fb1862a9e716",
+      "safe": false,
+      "raid_first_success_sum": 8686,
+      "whole_episode_ticks": 15006,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2048,
+      "model_sha256": "12a325443598dcd82c185b4133479589e1847ed22a63fbe4acadbe97bb2fda12",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16265,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2080,
+      "model_sha256": "65c114ea2d7053c587c30a0a3298a196a3dd36266549ccfa8b9e7cabcbb90848",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 14015,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2112,
+      "model_sha256": "9968a75bf6182b4a0574cc22ba984bc4502d6927359b3c6dfe20ec02e7173d7d",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 15929,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2144,
+      "model_sha256": "98b21112978af33b583137c940b1cb3015ba61ee6b4307b54986b8bf9edb9afd",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 14560,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2176,
+      "model_sha256": "e195ccaba68a72430ef0e6b316726b92bc3a486ca8d02126b08ec530db12ed67",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17820,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2208,
+      "model_sha256": "341361cf7947310a81af83becacb15e0765a4e5450099425282e3e5bc781353a",
+      "safe": false,
+      "raid_first_success_sum": 7434,
+      "whole_episode_ticks": 13752,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2240,
+      "model_sha256": "d5ff258f98f3f5a0d09fccd9a65f7d1c23470de4a84f4dbb67e2e3b438416aa9",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17797,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2272,
+      "model_sha256": "832271f121424baa850ec30ac79c5af53aac880957c6068e0a20ac5bac07ff05",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17820,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2304,
+      "model_sha256": "706946b729cab399f04c9deccae28b23f7c584ff24e879f5262fed0d9d29f585",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17755,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2336,
+      "model_sha256": "32c857b89ead377b242a9f33b32aab9707febfac5687204cb1b7df8b80173926",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17820,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2368,
+      "model_sha256": "6fc1b00cf15f92a438a23dfc4bc57f15c01b982b9e8bcc62708123b46e21aefe",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16546,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2400,
+      "model_sha256": "6594d2e75e35fd018a9be86f8fdc7e8828fc3d8015da504a20eebb4189b4c98c",
+      "safe": false,
+      "raid_first_success_sum": 7836,
+      "whole_episode_ticks": 14160,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2432,
+      "model_sha256": "2c576de77661408060d90a7fcdff1a39b09d0d91de9014087b5cecd3a74a863a",
+      "safe": false,
+      "raid_first_success_sum": 9584,
+      "whole_episode_ticks": 15912,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2464,
+      "model_sha256": "8a50146a43ee363aff54148169d996d41dda25f526dc4356d942e73863962983",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17673,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2496,
+      "model_sha256": "26e8d823ddd6ed5f0c45e4bb2634943848058299b3b7ba8531c0e0eb8cd2aae1",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 15705,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2528,
+      "model_sha256": "b3c3748a381097603a0bcc3aee4e442598eb61ee7fa1bbc0aa1ab493c304370b",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 14297,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2560,
+      "model_sha256": "9ecb342771c58cc07163b04d45f582269b81135f5ba06f4d9f2ad44f03a6f0ee",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16924,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2592,
+      "model_sha256": "5b61fb01e37b563f1af2f474f94567c217d7c085abb27575f1b2d2037576c195",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 15557,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2624,
+      "model_sha256": "e996339d4eabcebcf4c3381eced41329c72f627f91b9ef9c9d373dfc52c1723e",
+      "safe": false,
+      "raid_first_success_sum": 7486,
+      "whole_episode_ticks": 13812,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2656,
+      "model_sha256": "15c5f1badeb80d107c0b6b1f313e5df8e7a5ad58d107c63f9afa18cfb0dd2006",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 15502,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2688,
+      "model_sha256": "e364ba497b17d7cad8da81ce9e4c2a736017bedbc5757d59547f99565c1795ce",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 15508,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2720,
+      "model_sha256": "765cae6b72701f597a30b33f118b541cd90d52ee30d166399b6bf6fbb10f3ccd",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16139,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2752,
+      "model_sha256": "6b725c8cbc21ed983e8cf3bef2cac76fa5eea1c8ae65d6b99e778057ff33c54b",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16334,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2784,
+      "model_sha256": "adef4d3da4f498da0ec8647e37afeb2735b85118bd3391d88c0baeae22e0258a",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 15365,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2816,
+      "model_sha256": "dd7fe9c88afd7989ac8889e529b0b84d25cd0dfd77988145a4f3d8ff46542dd7",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 15239,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2848,
+      "model_sha256": "5553aec72fc6e26b96ad3ca271b25c6cdea2f2d603274fcaf0a8b6487dd281a2",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16673,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2880,
+      "model_sha256": "816a177c49aa5a036545f5437725622ba95eeaf2a522428b0ad5af3c7a572f89",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 15521,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2912,
+      "model_sha256": "c1e10a69951a6f98af4c5f210383ecabdeefd99486d4eceb71b0946deef944d2",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 15808,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2944,
+      "model_sha256": "10b781ec623cf84741f2b2ef39d92a6d6e58e902269b2e166a232654f971e741",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 15808,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 2976,
+      "model_sha256": "f2186832a4815f4d3f6026af9f075a7a4eb35da9dd07dc5b3a042c2266ba1eaa",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17260,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3008,
+      "model_sha256": "2388506d85b59f7c5b8d7fee976aefb28da95a8e1510dd4c48c691dd1e67114c",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16366,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3040,
+      "model_sha256": "e68c6c209417484e04e0a3229a08bd3529899312834f9e72a7fb1ff33ccf86b6",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17372,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3072,
+      "model_sha256": "7b43c93dfa52abef122b0b2b12678772844d7d8fd9e6fe147f295f2c3029e3db",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17072,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3104,
+      "model_sha256": "044aa7720a9408dc11061a278c5989abe1d7891d5a44999bbf9c4dd87145306c",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16923,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3136,
+      "model_sha256": "0def8ae777a030741dc62e054f0e0e5147e89ffeb29cb8a1c1beb715697515d5",
+      "safe": true,
+      "raid_first_success_sum": 8864,
+      "whole_episode_ticks": 15186,
+      "learned_faster_safe": false,
+      "failed_cases": []
+    },
+    {
+      "iteration": 3168,
+      "model_sha256": "e22e48b17b9f1071d9efaf5708bc8c1ba68e678d17da788f4212269c80d063c4",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 15563,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3200,
+      "model_sha256": "11170baed7c9ff60fb546f43111f4cbe82be75b913b450d4d2d07657050eee6a",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 15616,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3232,
+      "model_sha256": "26e1331215198c01661f966ec2e61deb9465f6f823af73f78e0dfbd95140e7b7",
+      "safe": false,
+      "raid_first_success_sum": 8296,
+      "whole_episode_ticks": 14616,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3264,
+      "model_sha256": "66afad94982424809305356aca6f506e9a662ded9185eb40237920c6bc462d47",
+      "safe": false,
+      "raid_first_success_sum": 8686,
+      "whole_episode_ticks": 15006,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3296,
+      "model_sha256": "ce486a44703d0c5e84cc43d74d247086ed7935291d7f988b62bc508980fa4f1b",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16757,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3328,
+      "model_sha256": "17e39d81042ec6ca29c6a8f938b3dd71e6758acb17ced9d0e883cd47dccb1b86",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16551,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3360,
+      "model_sha256": "1df0058fbae756bfc09f7e6758157eb2bd7cca0543d79ce2fd503fb05b76e554",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16511,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3392,
+      "model_sha256": "23a0fd793050cceb16f382471a48c44666caffc7dc8dd40230e735b317b307a4",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16102,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3424,
+      "model_sha256": "5ff9d634c2da784e1948524d960f4b36d3f517b56e84e816c79cc43c4c9b48d4",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16617,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3456,
+      "model_sha256": "739cdb1fa369d8c1a58090116fd638ddf6c382148df5bdfb2c8e2f310937a44d",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16691,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3488,
+      "model_sha256": "3620660a054c8ab65eda54570c80373e3418768e0d1f1ff3ad456e25f214f16e",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16055,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3520,
+      "model_sha256": "f44ffc87e7fd24162a470cdbb88c622f47d6e257b7a5270c21f4a0f951b0aa8d",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 15707,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3552,
+      "model_sha256": "6413df3559a21aea853df5d9440e149ffebdad499a3773d30895b94706840ebe",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17003,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3584,
+      "model_sha256": "d4a7299b4a3c95df358375c5219b47ff6816e3ea36f2219c1a5d51ad568f5ffc",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16011,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "actor_not_completed",
+            "completion_disagreement",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3616,
+      "model_sha256": "adfb088f1b0722230dc8b6b108ce735f21393744b34c61937abc6123134fd718",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16841,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3648,
+      "model_sha256": "e3749378bb8645c0e66c3e0bb84070551feb6e23595fec9a1013435750c51f34",
+      "safe": false,
+      "raid_first_success_sum": 8247,
+      "whole_episode_ticks": 14574,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3680,
+      "model_sha256": "7d90cd422c2212ad3b751590eaf6fa5154f1cd5a8460c32d7c39bd0cdeb3bf1f",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 15862,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3712,
+      "model_sha256": "c4a6cb62a013ca2ad01a1c414dbf70b7dcb5724875072a1f24aee2b408c29163",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17326,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3744,
+      "model_sha256": "002e7ae3e5751f59fe3087fbacc51ebad424334ee29f5e1e03e22ebe7d98e36d",
+      "safe": false,
+      "raid_first_success_sum": 9488,
+      "whole_episode_ticks": 15804,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3776,
+      "model_sha256": "49b82c53225b7ac8d28622063b96af0befdbaa8120f88d502eb2f260c4585bf4",
+      "safe": false,
+      "raid_first_success_sum": 9806,
+      "whole_episode_ticks": 16128,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3808,
+      "model_sha256": "b33d10932bfd07e3c73dbcda7019123104f5e536c57a5e09279f6d4c26f68e85",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 17271,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3840,
+      "model_sha256": "012a923e0992cf925c1e5fbc8b284260730c888318a85c99b79a4af3209328cd",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 15089,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3872,
+      "model_sha256": "558d7dc6bbd965eb23ada54ee52ce69e63cecd9ead6fdb736290dd7708523a3c",
+      "safe": false,
+      "raid_first_success_sum": 8323,
+      "whole_episode_ticks": 14646,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3904,
+      "model_sha256": "da2355f94852e409d29970e01d713044cc7f4faa6450e14188270671dfae9c98",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16307,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3936,
+      "model_sha256": "5cf47d15f72f1f6a302b4b02a45216532dd76ac8459884c83b8b7949cda54cea",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16853,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 3968,
+      "model_sha256": "7fd04b9c4f85edf597357e4bd6d9d2bf88bbdee6a6741ddc0aadcfe0a32aa57d",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16943,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 4000,
+      "model_sha256": "22437eaa471232eaecc6a0b1e97c849bce4a2b0dba3c24138ea7aa09e4ecdaa6",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 15311,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-19",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 4032,
+      "model_sha256": "f13aa197be0920dc5040a3ad41247ced823a8106bc28d7a41718c6bfd64a5ed7",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 15802,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 4064,
+      "model_sha256": "da9fb54483a3726bdd5c3d7dc9565a28366b2f15e85824850f824c2d06d61fd8",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 15532,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-crossfire-moderate-three-defenders-7",
+          "reasons": [
+            "initializer_loss_regression",
+            "production_loss_regression"
+          ]
+        }
+      ]
+    },
+    {
+      "iteration": 4096,
+      "model_sha256": "340c2439d5c349da81a13c317c352c55a2f985a2b65c7a8203a2f635ea2bb5f6",
+      "safe": false,
+      "raid_first_success_sum": null,
+      "whole_episode_ticks": 16840,
+      "learned_faster_safe": false,
+      "failed_cases": [
+        {
+          "case": "raid-ringed-nest-31",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock",
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-ringed-nest-43",
+          "reasons": [
+            "initializer_loss_regression"
+          ]
+        },
+        {
+          "case": "raid-open-road-favorable-two-defenders-19",
+          "reasons": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_raid_objective_clock"
+          ]
+        }
+      ]
+    }
+  ]
+}

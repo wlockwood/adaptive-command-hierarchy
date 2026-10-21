@@ -1,0 +1,7 @@
+# Rejected ACH experiments
+
+These patches preserve reviewable experiments; they are not installed or included by the build or MiniBAR bootstrap.
+
+`ach-913-rejected-turn-check.patch` applies to ACH619163c and includes the legal replay-state fixture. Its portable SHA256 is `ed2c5fe04d4d145b5e9a446aed8053f66b64492a8daf94b90fe41c85a510d444`. It differs from the frozen helper patch `be1cd0c1063540f5d43f6b887c39616d2fa45ad15ccaf46108b2e9830192a7a0` only by a required `new file mode 100644` header for the new fixture; `git apply --check` passes against the qualified main source. The implementation passes focused source tests and independent review, but its exact-control paired native mission adds a casualty. Do not enable or apply it to production. [Result](../../agent-board/ACH-915-report.md), [follow-up diagnosis](../../agent-board/ACH-918-turn-check-diagnosis.md).
+
+`ach-919-rejected-replanning.patch` applies after that913 patch. Its portable SHA256 is `2b5d0f2245dec533556c380f257861526aff687fc848e3021ae8d7613db3e4ca`; the frozen helper patch is `fd13d371b4c744fd0b7c82a2758302cd252d5a477b86ec7cf94e3dfd57497283`, again differing only by the required new-fixture file-mode header. `git apply --check` passes against the frozen913 source. The native follow-up clears the named crossing but delays the objective246ticks and leaves other crossings. It also remains rejected. [Result](../../agent-board/ACH-921-report.md).

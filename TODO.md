@@ -5,7 +5,7 @@
 
 ## Implementation sequence
 
-Current next step: qualify the command/prediction repair for in-range shooting yields (ACH-886/889/892), then run the controlled entropy-zero actor-advantage experiment (ACH-891/893). V1 fixes the original crossing but fails native casualty gates; positive-only timing warm-up selections also fail ordinary safety. Preserve all original goals and default controls. [Current results](design-docs/ACH-Efficiency-Results.md).
+Current next step: diagnose useful versus idle SCREEN execution under ACH-927 and prepare the matched v3 GAE control under ACH-926. Shooting-yield v3 and native raw actor archives are committed at619163c. All three training endpoints and the full129-actor v3 archive screen completed without a faster-safe learned update. Both local turn-check prototypes fail native gates and remain isolated. Preserve all original goals, casualty budgets and default controls. [Current results](design-docs/ACH-Efficiency-Results.md).
 
 Plan position: [functional platoon campaign](design-docs/ACH-Functional-Platoons-Plan.md), following the user's direction to continue through useful platoons. The v4 learned policy passed the original 24-case functional assessment, but its separately authored transfer suite exposed an 8/8 withdrawal failure. Keep the model unpromoted; transfer robustness and ambush withdrawal remain open.
 
@@ -71,7 +71,7 @@ Completed foundations: [first POC](design-docs/ACH-First-Milestone-Results.md), 
 
 - [x] **Positive-only timing warm-up (ACH-888/890):** matched512 arms complete; no selected or noninitial fallback policy meets ordinary safety. Preserve this negative result.
 - [x] **Reference actor-advantage ablation (ACH-891/893/898/902):** implemented, reviewed and matched512 completed. Both selected actors win10/10 but add casualties and slow summed Raid first-success. Available safe changed raw actors are slower; no promotion.
-- [ ] **Retained tempo learning:** v3 earlier reaction is qualified for bounded review. ACH-904 tests longer optimization with the exact entropy-zero source/settings in new matched runs. Claude's ACH-901 reviews the next causal learning experiment; no faster safe learned update has qualified yet.
+- [ ] **Retained tempo learning:** all three frozen endpoints completed without a faster-safe learned update, including full screening of129 native v3 archives. ACH-926 prepares the single matched v3 GAE comparator; Claude's ACH-901 can review the current causal evidence. Preserve every completed negative result.
 - [x] **Native raw actor preservation (ACH-908):** optional archive interval, exact model/input/build hashes, resume/collision checks and enabled/disabled learning parity; retain snapshots without an external monitor.
-- [ ] **Earlier formation spacing (ACH-909):** source-backed no-focus turn/execution mismatch; global TurnAware improves geometry but adds a casualty and slows the mission. Design a narrower candidate check before another source change.
-- [ ] **Train the repaired executor (ACH-910):** fresh one-worker4,096-iteration run, success-time reference baseline and native archive32; compare predeclared milestones against both its v3 initializer and production C1 with per-case casualty gates.
+- [ ] **Earlier formation spacing (ACH-909/913/919):** global TurnAware and two local turn-check prototypes fail native safety/time gates. The replanning follow-up clears the named crossing but exposes another moving pair and246ticks of delay. Keep the qualified executor; diagnose plan-level Screen stops and mixed-range standoff under ACH-927 before another routing change.
+- [x] **Train and screen the repaired executor (ACH-910/923/924):**4,096 updates,41,010 native episodes,129 immutable actor archives and full1290-cell development screen. No changed actor is both faster and safe; no promotion.

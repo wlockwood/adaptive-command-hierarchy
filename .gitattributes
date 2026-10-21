@@ -1,2 +1,4 @@
 # Preserve hunk context lines (including a single space on blank lines).
 patches/*.patch text eol=lf whitespace=-blank-at-eol
+# Rejected experiments keep their frozen receipt bytes, including patch context.
+design-docs/experiments/*.patch -text whitespace=-blank-at-eol

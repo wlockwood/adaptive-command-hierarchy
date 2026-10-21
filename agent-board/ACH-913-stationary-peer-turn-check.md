@@ -1,6 +1,6 @@
 # ACH-913: bounded stationary-peer turn check
 
-Status: READY. Preferred owner: Claude. Implementation task in an isolated worktree, never the shared main checkout. Root retains integration and production decisions. Return any outstanding ACH-886 work first.
+Status: REJECTED native first-case gate. [Implementation report](ACH-913-report.md), [independent source review](ACH-916-review.md), [paired native result](ACH-915-report.md). The isolated candidate wins but adds one casualty; no broader matrix or main integration. [ACH-919](ACH-919-turn-check-replanning.md) addresses the measured replanning activation gap separately. Root prepared `runs/ach-913/wt` on branch `codex/ach-913-turn-check`, restored all141 qualified baseline source/fixture bytes and verified their hashes. Main remains at619163c. Root retains integration and production decisions.
 
 The current v3 combat repair is qualified for bounded review; preserve it. ACH-909 identifies a different no-focus failure: a Shellshocker's nominal avoidance predicts an instant turn around a parked Blitz. Assigned stations are226units apart, but actual hull motion passes within43. Global `turn_aware` fixes early geometry while adding a casualty and132completion ticks, so it is rejected. Read ACH-909 and use its complete legal-own snapshot under `runs/ach-909/close-pass-fixture.json`.
 
