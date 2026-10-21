@@ -1,0 +1,1257 @@
+{
+  "schema_version": 1,
+  "status": "rejected first native mission/participation gates; no broader matrix or main integration",
+  "base_git_commit": "f5aa4329fe314e375f0f8ba9025b6cb6317fc629",
+  "source_archive_sha256": "d83dcd19b2f65a94f27bfc9d2902c1ecf98ae8f129caba8166b467b0426500cc",
+  "source_files": 144,
+  "runner_sha256": "608aa3600c6ea1464cdf289e342003e3b88ae168a5e5ceebfa7bfc3cf069fcc3",
+  "model_sha256": "c1f4d116a0cea56739afc9d24627b4fb72ef38cc1c82ae68b3be3c8001bff859",
+  "gates": {
+    "control_exact": true,
+    "shorter_blitz_idle_305_765": true,
+    "all_six_original_main_fire": false,
+    "no_extra_losses": true,
+    "retained_success": false,
+    "no_slower_objective": false
+  },
+  "control_parity_vs905": {
+    "summary": true,
+    "all_native_hashes": true,
+    "objective_clock": true
+  },
+  "first_native_state_difference_tick": 166,
+  "first_plan_stage_difference": {
+    "all": {
+      "tick": 155,
+      "plan": "screen",
+      "stage": "screen",
+      "started": 60,
+      "current_contacts": [],
+      "derived_selection_mask": [
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    "current_screen": {
+      "tick": 155,
+      "plan": "pincer",
+      "stage": "staging",
+      "started": 155,
+      "current_contacts": [],
+      "derived_selection_mask": [
+        true,
+        false,
+        true,
+        true
+      ]
+    }
+  },
+  "first_derived_mask_difference": {
+    "all": {
+      "tick": 155,
+      "plan": "screen",
+      "stage": "screen",
+      "started": 60,
+      "current_contacts": [],
+      "derived_selection_mask": [
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    "current_screen": {
+      "tick": 155,
+      "plan": "pincer",
+      "stage": "staging",
+      "started": 155,
+      "current_contacts": [],
+      "derived_selection_mask": [
+        true,
+        false,
+        true,
+        true
+      ]
+    }
+  },
+  "first_current_contact_difference_at_native_frame": {
+    "tick": 928,
+    "all": [
+      {
+        "age_seconds": 0.0,
+        "health_fraction": 0.9917196035385132,
+        "id": "4294967306",
+        "identity": "armlab",
+        "position": {
+          "x": 2400.0,
+          "z": 768.0
+        },
+        "position_error": 0.0,
+        "visibility": "line_of_sight"
+      }
+    ],
+    "current_screen": []
+  },
+  "modes": {
+    "all": {
+      "summary": {
+        "schema_version": 1,
+        "name": "raid-ringed-nest",
+        "seed": 43,
+        "ticks": 1513,
+        "terminated": true,
+        "truncated": false,
+        "outcomes": [
+          {
+            "side": 0,
+            "mission": "raid",
+            "success": true,
+            "actor_completed": true,
+            "actor_status": "completed",
+            "actor_reason": "objective_met",
+            "surviving_units": 4,
+            "losses": 3,
+            "delivered": false,
+            "delivered_on_time": false,
+            "raid_target_damage_fraction": 1.0
+          },
+          {
+            "side": 1,
+            "mission": "defend",
+            "success": false,
+            "actor_completed": false,
+            "actor_status": "failed",
+            "actor_reason": "target_lost",
+            "surviving_units": 2,
+            "losses": 2,
+            "delivered": false,
+            "delivered_on_time": false,
+            "protected_target": 4294967306,
+            "protected_target_health_fraction": 0.0,
+            "protected_target_health_deficit": 1.0
+          }
+        ],
+        "issued_actions": 370,
+        "proposed": 969,
+        "suppressed": 599,
+        "rejected": 0,
+        "completion_disagreements": 0,
+        "tiers": {
+          "strategy": 22,
+          "operations": 2,
+          "quartermaster": 2,
+          "platoon": 2031,
+          "squad": 202,
+          "unit": 406
+        }
+      },
+      "first_objective_success_tick": 1508,
+      "pre930_global_minimum": [
+        "4294967297:4294967301",
+        {
+          "distance": 42.99022832986298,
+          "tick": 468
+        }
+      ],
+      "named_blitz_shell": {
+        "distance": 42.99022832986298,
+        "tick": 468
+      },
+      "native_firing": {
+        "4294967296": {
+          "definition": "armpw",
+          "launches": 50,
+          "launch_ticks": [
+            [
+              1170,
+              1
+            ],
+            [
+              1173,
+              1
+            ],
+            [
+              1176,
+              1
+            ],
+            [
+              1180,
+              1
+            ],
+            [
+              1183,
+              1
+            ],
+            [
+              1186,
+              1
+            ],
+            [
+              1190,
+              1
+            ],
+            [
+              1193,
+              1
+            ],
+            [
+              1196,
+              1
+            ],
+            [
+              1202,
+              1
+            ],
+            [
+              1205,
+              1
+            ],
+            [
+              1208,
+              1
+            ],
+            [
+              1212,
+              1
+            ],
+            [
+              1215,
+              1
+            ],
+            [
+              1218,
+              1
+            ],
+            [
+              1222,
+              1
+            ],
+            [
+              1225,
+              1
+            ],
+            [
+              1228,
+              1
+            ],
+            [
+              1232,
+              1
+            ],
+            [
+              1235,
+              1
+            ],
+            [
+              1238,
+              1
+            ],
+            [
+              1242,
+              1
+            ],
+            [
+              1245,
+              1
+            ],
+            [
+              1248,
+              1
+            ],
+            [
+              1252,
+              1
+            ],
+            [
+              1255,
+              1
+            ],
+            [
+              1258,
+              1
+            ],
+            [
+              1262,
+              1
+            ],
+            [
+              1265,
+              1
+            ],
+            [
+              1268,
+              1
+            ],
+            [
+              1272,
+              1
+            ],
+            [
+              1275,
+              1
+            ],
+            [
+              1278,
+              1
+            ],
+            [
+              1289,
+              1
+            ],
+            [
+              1292,
+              1
+            ],
+            [
+              1295,
+              1
+            ],
+            [
+              1299,
+              1
+            ],
+            [
+              1302,
+              1
+            ],
+            [
+              1305,
+              1
+            ],
+            [
+              1309,
+              1
+            ],
+            [
+              1312,
+              1
+            ],
+            [
+              1315,
+              1
+            ],
+            [
+              1319,
+              1
+            ],
+            [
+              1322,
+              1
+            ],
+            [
+              1325,
+              1
+            ],
+            [
+              1329,
+              1
+            ],
+            [
+              1332,
+              1
+            ],
+            [
+              1335,
+              1
+            ],
+            [
+              1339,
+              1
+            ],
+            [
+              1342,
+              1
+            ]
+          ]
+        },
+        "4294967297": {
+          "definition": "armflash",
+          "launches": 63,
+          "launch_ticks": [
+            [
+              1147,
+              1
+            ],
+            [
+              1150,
+              1
+            ],
+            [
+              1153,
+              1
+            ],
+            [
+              1157,
+              1
+            ],
+            [
+              1160,
+              1
+            ],
+            [
+              1163,
+              1
+            ],
+            [
+              1167,
+              1
+            ],
+            [
+              1170,
+              1
+            ],
+            [
+              1173,
+              1
+            ],
+            [
+              1177,
+              1
+            ],
+            [
+              1180,
+              1
+            ],
+            [
+              1183,
+              1
+            ],
+            [
+              1187,
+              1
+            ],
+            [
+              1190,
+              1
+            ],
+            [
+              1193,
+              1
+            ],
+            [
+              1197,
+              1
+            ],
+            [
+              1200,
+              1
+            ],
+            [
+              1203,
+              1
+            ],
+            [
+              1207,
+              1
+            ],
+            [
+              1210,
+              1
+            ],
+            [
+              1213,
+              1
+            ],
+            [
+              1217,
+              1
+            ],
+            [
+              1220,
+              1
+            ],
+            [
+              1377,
+              1
+            ],
+            [
+              1378,
+              1
+            ],
+            [
+              1381,
+              1
+            ],
+            [
+              1384,
+              1
+            ],
+            [
+              1388,
+              1
+            ],
+            [
+              1391,
+              1
+            ],
+            [
+              1394,
+              1
+            ],
+            [
+              1398,
+              1
+            ],
+            [
+              1401,
+              1
+            ],
+            [
+              1404,
+              1
+            ],
+            [
+              1408,
+              1
+            ],
+            [
+              1411,
+              1
+            ],
+            [
+              1414,
+              1
+            ],
+            [
+              1424,
+              1
+            ],
+            [
+              1427,
+              1
+            ],
+            [
+              1430,
+              1
+            ],
+            [
+              1434,
+              1
+            ],
+            [
+              1437,
+              1
+            ],
+            [
+              1440,
+              1
+            ],
+            [
+              1444,
+              1
+            ],
+            [
+              1447,
+              1
+            ],
+            [
+              1450,
+              1
+            ],
+            [
+              1454,
+              1
+            ],
+            [
+              1457,
+              1
+            ],
+            [
+              1460,
+              1
+            ],
+            [
+              1464,
+              1
+            ],
+            [
+              1467,
+              1
+            ],
+            [
+              1470,
+              1
+            ],
+            [
+              1474,
+              1
+            ],
+            [
+              1477,
+              1
+            ],
+            [
+              1480,
+              1
+            ],
+            [
+              1484,
+              1
+            ],
+            [
+              1487,
+              1
+            ],
+            [
+              1490,
+              1
+            ],
+            [
+              1494,
+              1
+            ],
+            [
+              1497,
+              1
+            ],
+            [
+              1500,
+              1
+            ],
+            [
+              1504,
+              1
+            ],
+            [
+              1507,
+              1
+            ],
+            [
+              1510,
+              1
+            ]
+          ]
+        },
+        "4294967298": {
+          "definition": "armrock",
+          "launches": 5,
+          "launch_ticks": [
+            [
+              960,
+              1
+            ],
+            [
+              1075,
+              1
+            ],
+            [
+              1190,
+              1
+            ],
+            [
+              1305,
+              1
+            ],
+            [
+              1420,
+              1
+            ]
+          ]
+        },
+        "4294967299": {
+          "definition": "armwar",
+          "launches": 17,
+          "launch_ticks": [
+            [
+              1169,
+              1
+            ],
+            [
+              1179,
+              1
+            ],
+            [
+              1189,
+              1
+            ],
+            [
+              1199,
+              1
+            ],
+            [
+              1209,
+              1
+            ],
+            [
+              1219,
+              1
+            ],
+            [
+              1266,
+              1
+            ],
+            [
+              1342,
+              1
+            ],
+            [
+              1382,
+              1
+            ],
+            [
+              1383,
+              1
+            ],
+            [
+              1393,
+              1
+            ],
+            [
+              1403,
+              1
+            ],
+            [
+              1413,
+              1
+            ],
+            [
+              1423,
+              1
+            ],
+            [
+              1433,
+              1
+            ],
+            [
+              1505,
+              1
+            ],
+            [
+              1506,
+              1
+            ]
+          ]
+        },
+        "4294967300": {
+          "definition": "armpw",
+          "launches": 65,
+          "launch_ticks": [
+            [
+              1148,
+              1
+            ],
+            [
+              1151,
+              1
+            ],
+            [
+              1154,
+              1
+            ],
+            [
+              1158,
+              1
+            ],
+            [
+              1161,
+              1
+            ],
+            [
+              1164,
+              1
+            ],
+            [
+              1168,
+              1
+            ],
+            [
+              1171,
+              1
+            ],
+            [
+              1174,
+              1
+            ],
+            [
+              1178,
+              1
+            ],
+            [
+              1181,
+              1
+            ],
+            [
+              1184,
+              1
+            ],
+            [
+              1188,
+              1
+            ],
+            [
+              1191,
+              1
+            ],
+            [
+              1194,
+              1
+            ],
+            [
+              1198,
+              1
+            ],
+            [
+              1201,
+              1
+            ],
+            [
+              1204,
+              1
+            ],
+            [
+              1208,
+              1
+            ],
+            [
+              1211,
+              1
+            ],
+            [
+              1214,
+              1
+            ],
+            [
+              1218,
+              1
+            ],
+            [
+              1261,
+              1
+            ],
+            [
+              1262,
+              1
+            ],
+            [
+              1263,
+              1
+            ],
+            [
+              1266,
+              1
+            ],
+            [
+              1282,
+              1
+            ],
+            [
+              1283,
+              1
+            ],
+            [
+              1286,
+              1
+            ],
+            [
+              1289,
+              1
+            ],
+            [
+              1293,
+              1
+            ],
+            [
+              1296,
+              1
+            ],
+            [
+              1299,
+              1
+            ],
+            [
+              1303,
+              1
+            ],
+            [
+              1306,
+              1
+            ],
+            [
+              1309,
+              1
+            ],
+            [
+              1313,
+              1
+            ],
+            [
+              1316,
+              1
+            ],
+            [
+              1319,
+              1
+            ],
+            [
+              1323,
+              1
+            ],
+            [
+              1326,
+              1
+            ],
+            [
+              1329,
+              1
+            ],
+            [
+              1333,
+              1
+            ],
+            [
+              1336,
+              1
+            ],
+            [
+              1339,
+              1
+            ],
+            [
+              1343,
+              1
+            ],
+            [
+              1346,
+              1
+            ],
+            [
+              1349,
+              1
+            ],
+            [
+              1353,
+              1
+            ],
+            [
+              1356,
+              1
+            ],
+            [
+              1359,
+              1
+            ],
+            [
+              1363,
+              1
+            ],
+            [
+              1366,
+              1
+            ],
+            [
+              1369,
+              1
+            ],
+            [
+              1373,
+              1
+            ],
+            [
+              1376,
+              1
+            ],
+            [
+              1379,
+              1
+            ],
+            [
+              1383,
+              1
+            ],
+            [
+              1386,
+              1
+            ],
+            [
+              1389,
+              1
+            ],
+            [
+              1393,
+              1
+            ],
+            [
+              1396,
+              1
+            ],
+            [
+              1399,
+              1
+            ],
+            [
+              1403,
+              1
+            ],
+            [
+              1406,
+              1
+            ]
+          ]
+        },
+        "4294967301": {
+          "definition": "armart",
+          "launches": 5,
+          "launch_ticks": [
+            [
+              974,
+              1
+            ],
+            [
+              1104,
+              1
+            ],
+            [
+              1234,
+              1
+            ],
+            [
+              1364,
+              1
+            ],
+            [
+              1494,
+              1
+            ]
+          ]
+        },
+        "4294967307": {
+          "definition": "armflea",
+          "launches": 3,
+          "launch_ticks": [
+            [
+              102,
+              1
+            ],
+            [
+              122,
+              1
+            ],
+            [
+              143,
+              1
+            ]
+          ]
+        }
+      },
+      "idle_common_window": {
+        "4294967296": {
+          "zero_displacement_no_launch_ticks_305_765": 321,
+          "launches_305_765": 0
+        },
+        "4294967297": {
+          "zero_displacement_no_launch_ticks_305_765": 461,
+          "launches_305_765": 0
+        },
+        "4294967298": {
+          "zero_displacement_no_launch_ticks_305_765": 46,
+          "launches_305_765": 0
+        },
+        "4294967299": {
+          "zero_displacement_no_launch_ticks_305_765": 136,
+          "launches_305_765": 0
+        },
+        "4294967300": {
+          "zero_displacement_no_launch_ticks_305_765": 361,
+          "launches_305_765": 0
+        },
+        "4294967301": {
+          "zero_displacement_no_launch_ticks_305_765": 14,
+          "launches_305_765": 0
+        }
+      },
+      "mask_status": "reconstructed from public helper and prior reported plan context at plan-report events only; not every planner update or a logged neural trace",
+      "build": {
+        "ach": {
+          "content_fingerprint": "b9b30c1607dc260e",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 134
+        },
+        "minibar": {
+          "content_fingerprint": "6425aad742f1fb46",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "artifact_sha256": {
+        "manifest.json": "4e3beb37e091afc38c2a8fe2e8bdf1a91b24123a5f311957a6615ff892c9e1af",
+        "summary.json": "b74a12579b6578769cd3a4a3aa055e854cba90117321fd85d79d817e5e9234ea",
+        "referee.json": "0124cd69ff509145645ecfa67f925e2d944247a0c065b72bb3ee91f0954e2769",
+        "actions.jsonl": "2a931d00d2269d5b24fad58ae05f34cd0626bc3032d3e1aeb70621e5c8d96e61",
+        "decisions.jsonl": "09c69ac3a3cf186120d0ed5aed7f0658b7a7b4fb8a01a0c922a9b20002fced7b",
+        "replay.json": "69f0214f251ad3b5a3a6d5d6a6edabf85f9fe4e018f2760ea4c7575ab691e2bb"
+      }
+    },
+    "current_screen": {
+      "summary": {
+        "schema_version": 1,
+        "name": "raid-ringed-nest",
+        "seed": 43,
+        "ticks": 1980,
+        "terminated": true,
+        "truncated": false,
+        "outcomes": [
+          {
+            "side": 0,
+            "mission": "raid",
+            "success": false,
+            "actor_completed": false,
+            "actor_status": "failed",
+            "actor_reason": "evidence_unavailable",
+            "surviving_units": 6,
+            "losses": 1,
+            "delivered": false,
+            "delivered_on_time": false,
+            "raid_target_damage_fraction": 0.008280409
+          },
+          {
+            "side": 1,
+            "mission": "defend",
+            "success": true,
+            "actor_completed": true,
+            "actor_status": "completed",
+            "actor_reason": "objective_met",
+            "surviving_units": 4,
+            "losses": 0,
+            "delivered": false,
+            "delivered_on_time": false,
+            "protected_target": 4294967306,
+            "protected_target_health_fraction": 0.9917196,
+            "protected_target_health_deficit": 0.008280396
+          }
+        ],
+        "issued_actions": 339,
+        "proposed": 1331,
+        "suppressed": 992,
+        "rejected": 0,
+        "completion_disagreements": 0,
+        "tiers": {
+          "strategy": 28,
+          "operations": 2,
+          "quartermaster": 2,
+          "platoon": 2674,
+          "squad": 264,
+          "unit": 530
+        }
+      },
+      "first_objective_success_tick": null,
+      "pre930_global_minimum": [
+        "4294967299:4294967300",
+        {
+          "distance": 81.32900307050319,
+          "tick": 666
+        }
+      ],
+      "named_blitz_shell": {
+        "distance": 276.34022226695,
+        "tick": 921
+      },
+      "native_firing": {
+        "4294967296": {
+          "definition": "armpw",
+          "launches": 0,
+          "launch_ticks": []
+        },
+        "4294967297": {
+          "definition": "armflash",
+          "launches": 0,
+          "launch_ticks": []
+        },
+        "4294967298": {
+          "definition": "armrock",
+          "launches": 0,
+          "launch_ticks": []
+        },
+        "4294967299": {
+          "definition": "armwar",
+          "launches": 0,
+          "launch_ticks": []
+        },
+        "4294967300": {
+          "definition": "armpw",
+          "launches": 0,
+          "launch_ticks": []
+        },
+        "4294967301": {
+          "definition": "armart",
+          "launches": 0,
+          "launch_ticks": []
+        },
+        "4294967307": {
+          "definition": "armflea",
+          "launches": 3,
+          "launch_ticks": [
+            [
+              102,
+              1
+            ],
+            [
+              122,
+              1
+            ],
+            [
+              143,
+              1
+            ]
+          ]
+        }
+      },
+      "idle_common_window": {
+        "4294967296": {
+          "zero_displacement_no_launch_ticks_305_765": 61,
+          "launches_305_765": 0
+        },
+        "4294967297": {
+          "zero_displacement_no_launch_ticks_305_765": 119,
+          "launches_305_765": 0
+        },
+        "4294967298": {
+          "zero_displacement_no_launch_ticks_305_765": 71,
+          "launches_305_765": 0
+        },
+        "4294967299": {
+          "zero_displacement_no_launch_ticks_305_765": 107,
+          "launches_305_765": 0
+        },
+        "4294967300": {
+          "zero_displacement_no_launch_ticks_305_765": 61,
+          "launches_305_765": 0
+        },
+        "4294967301": {
+          "zero_displacement_no_launch_ticks_305_765": 105,
+          "launches_305_765": 0
+        }
+      },
+      "mask_status": "reconstructed from public helper and prior reported plan context at plan-report events only; not every planner update or a logged neural trace",
+      "build": {
+        "ach": {
+          "content_fingerprint": "b9b30c1607dc260e",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 134
+        },
+        "minibar": {
+          "content_fingerprint": "6425aad742f1fb46",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "artifact_sha256": {
+        "manifest.json": "5f2bad740d2cfe8fbd240d4da8801ce9ed7e42e7afe269d9d7ca9dc6e8e446c7",
+        "summary.json": "f5b38a48ec962eb89569f613afd3d019b0934e7daf6f5f227d04814e88f7a44c",
+        "referee.json": "aa6489907558e775fef3ba6de771638ad10810ec4903a99f63badf1e99c755da",
+        "actions.jsonl": "f54cf997ca43ac01a350980bf3e95a1642c1487a61e38d029bd506724537c584",
+        "decisions.jsonl": "81ff4a248736bc13fc5c1760367fb187e43005d56c49e9f1b9f796daa097268a",
+        "replay.json": "68604fd849532db21c50fbc2b854b383d7cecf8dc077de655ceef595aaffdee4"
+      }
+    }
+  },
+  "artifact_sha256": {
+    "runs\\ach-930\\analysis.json": "30e999bf8baa18ac2fab51ff037e48e6d72c40b871eb024b3541f1fd430405bb",
+    "runs\\ach-930\\completion-receipt.json": "c83cae211eb0904df5da39a94c9da416dec53c7b47cb1db5fa5349c65edc0ef8",
+    "runs\\ach-929\\source-receipt.json": "19c8fc479cf85a733599fb0fe5a78840ddc652dcc8e125f0cf1d888ad13cf4c5"
+  },
+  "portable_patch_sha256": "59abf0b2cb52e91f0ecc29a04b8d646c0abea447ec0454bb39c79204df5f3fa4"
+}

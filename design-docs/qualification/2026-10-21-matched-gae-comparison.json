@@ -1,0 +1,137 @@
+{
+  "all_raw_actor_count": 258,
+  "reference_result_sha256": "ce41b3dd02e85094c9bbf92cccfd57633f4b361461aaf9370808a4e5c4d84ce1",
+  "gae_result_sha256": "1ec84f3651af2a871d85cb4bf53955e489208bb9c0e40a2ab40d936147a13ee4",
+  "safe_only_time_total_losses_frontier": [
+    {
+      "arm": "initial_reference",
+      "iteration": 0,
+      "identity_sha256": "3e64b893366150e1c54c9da0cf81612997261cec853b27d0b9c0544ef39f9923",
+      "safe": true,
+      "learned_faster_safe": false,
+      "six_raid_first_success_sum": 7077,
+      "whole_episode_ticks": 13392,
+      "failed_safety_cells": 0,
+      "requested_goal_failures": 0,
+      "actor_completion_failures": 0,
+      "friendly_losses_total": 8,
+      "all_requested_goals_and_actor_complete": true
+    },
+    {
+      "arm": "initial_reference",
+      "iteration": 3136,
+      "identity_sha256": "6c0f01f1b6c5c26a98b4ebd2219d59ab16b234e3807e2ad89e7c4164808e8621",
+      "safe": true,
+      "learned_faster_safe": false,
+      "six_raid_first_success_sum": 8864,
+      "whole_episode_ticks": 15186,
+      "failed_safety_cells": 0,
+      "requested_goal_failures": 0,
+      "actor_completion_failures": 0,
+      "friendly_losses_total": 7,
+      "all_requested_goals_and_actor_complete": true
+    },
+    {
+      "arm": "gae",
+      "iteration": 0,
+      "identity_sha256": "3e64b893366150e1c54c9da0cf81612997261cec853b27d0b9c0544ef39f9923",
+      "safe": true,
+      "learned_faster_safe": false,
+      "six_raid_first_success_sum": 7077,
+      "whole_episode_ticks": 13392,
+      "failed_safety_cells": 0,
+      "requested_goal_failures": 0,
+      "actor_completion_failures": 0,
+      "friendly_losses_total": 8,
+      "all_requested_goals_and_actor_complete": true
+    }
+  ],
+  "frontier_definition": "nondominated sixRaid firstsuccess sum and totalfriendlylosses, restricted to every fixed per-cell safety gate; duplicate shared initializer disclosed in botharms",
+  "safe_actor_rows": [
+    {
+      "arm": "initial_reference",
+      "iteration": 0,
+      "identity_sha256": "3e64b893366150e1c54c9da0cf81612997261cec853b27d0b9c0544ef39f9923",
+      "safe": true,
+      "learned_faster_safe": false,
+      "six_raid_first_success_sum": 7077,
+      "whole_episode_ticks": 13392,
+      "failed_safety_cells": 0,
+      "requested_goal_failures": 0,
+      "actor_completion_failures": 0,
+      "friendly_losses_total": 8,
+      "all_requested_goals_and_actor_complete": true
+    },
+    {
+      "arm": "initial_reference",
+      "iteration": 224,
+      "identity_sha256": "4958a2c4c0d9ad99549b93c07679829640032652214b63134c7b3c93da29eb17",
+      "safe": true,
+      "learned_faster_safe": false,
+      "six_raid_first_success_sum": 9467,
+      "whole_episode_ticks": 15798,
+      "failed_safety_cells": 0,
+      "requested_goal_failures": 0,
+      "actor_completion_failures": 0,
+      "friendly_losses_total": 7,
+      "all_requested_goals_and_actor_complete": true
+    },
+    {
+      "arm": "initial_reference",
+      "iteration": 864,
+      "identity_sha256": "8f47c7d925799ac612398818ad7ca466da373918465c3d873506cd43d91d8ac9",
+      "safe": true,
+      "learned_faster_safe": false,
+      "six_raid_first_success_sum": 9862,
+      "whole_episode_ticks": 16182,
+      "failed_safety_cells": 0,
+      "requested_goal_failures": 0,
+      "actor_completion_failures": 0,
+      "friendly_losses_total": 8,
+      "all_requested_goals_and_actor_complete": true
+    },
+    {
+      "arm": "initial_reference",
+      "iteration": 3136,
+      "identity_sha256": "6c0f01f1b6c5c26a98b4ebd2219d59ab16b234e3807e2ad89e7c4164808e8621",
+      "safe": true,
+      "learned_faster_safe": false,
+      "six_raid_first_success_sum": 8864,
+      "whole_episode_ticks": 15186,
+      "failed_safety_cells": 0,
+      "requested_goal_failures": 0,
+      "actor_completion_failures": 0,
+      "friendly_losses_total": 7,
+      "all_requested_goals_and_actor_complete": true
+    },
+    {
+      "arm": "gae",
+      "iteration": 0,
+      "identity_sha256": "3e64b893366150e1c54c9da0cf81612997261cec853b27d0b9c0544ef39f9923",
+      "safe": true,
+      "learned_faster_safe": false,
+      "six_raid_first_success_sum": 7077,
+      "whole_episode_ticks": 13392,
+      "failed_safety_cells": 0,
+      "requested_goal_failures": 0,
+      "actor_completion_failures": 0,
+      "friendly_losses_total": 8,
+      "all_requested_goals_and_actor_complete": true
+    }
+  ],
+  "arm_summaries": {
+    "initial_reference": {
+      "actors": 129,
+      "safe_actors": 4,
+      "learned_faster_safe": 0,
+      "all_goals_actor_completed": 46
+    },
+    "gae": {
+      "actors": 129,
+      "safe_actors": 1,
+      "learned_faster_safe": 0,
+      "all_goals_actor_completed": 102
+    }
+  },
+  "case_inputs_and_runner_equal_after_bound_resource_path_normalization": true
+}

@@ -1,0 +1,15 @@
+# ACH-929: current-contact Screen availability
+
+Status: REJECTED first native mission and participation gates. [Result](ACH-930-report.md): repeated Pincer/Regroup switches, no shots from any of six main units, Raid failed at1980. Source tests and [independent review](ACH-931-current-screen-review.md) passed, but the option remains isolated. [ACH-934](ACH-934-screen-search-execution.md) preserves Screen selection and changes bounded execution instead. Main and all frozen training executors remain unchanged.
+
+The C1 ringed replay selects Screen at60 while the scout has live contacts, then holds it through755 after the scout dies at155 and every contact becomes remembered/ghost. Screen uses the longest own range710 for its852 standoff and does not have Direct/Pincer's automatic Raid commit. The Blitz parks305..765. Formation232's useful initial Screen also has live contacts at60. Blanket NoScreen changes both initial approach states and already failed qualification.
+
+Add an explicit experimental `RaidPlanMask::CurrentScreen` / `current_screen`. Inside the existing option-aware public mask's unprotected Raid/free-choice guards, remove Screen only if no `Contact::current()` exists. LOS, radar and sonar all count, including unknown identities and current factories. Do not invent enemy role/range information or narrow contact scope by distance/region. Ghost and remembered contacts remain valid conservative search knowledge, but cannot alone qualify a live Screen choice.
+
+Preserve All/NoScreen semantics exactly, lifecycle and Withdraw overrides, protected-asset goals, minimum dwell, nonempty masks, fixed/scripted Screen, action names/features/weights/rewards, unit executors, authority and MiniBAR. The mask does not force Direct or prove progress. Existing teacher/sampled/greedy/trace/PPO paths must continue using the same public mask.
+
+Implement only in `runs/ach-929/wt`, branch `codex/ach-929-current-screen`, basef5aa432 with all141 exact qualified source bytes restored from912. Source provenance is `runs/ach-929/baseline-source.json`; no rejected turn-check source is present. Its MiniBAR junction is read-only. Root retains main/release/native ownership.
+
+First reproduce actual60 current-contact versus155 remembered-only mask behavior in a failing source test. Add meaningful sensor/unknown/factory/dwell/protected/non-Raid/lifecycle and default controls, serialization/runner identity and preparer support. No new timing/geometry constants. Return source/patch hashes and cache ownership before root freezes/builds.
+
+Native first pair: C1 ringed43, qualified v3 separated executor, All versus CurrentScreen. Exact All native control, original goal/first clock/casualty budgets and deadlines. Require a quicker retained win at no additional loss, actual shorter no-fire waits and all main units participating. Report spacing and earliest legal plan/contact/action divergence honestly. Reject before broader cases if quality gates fail. Only a passing first case can proceed to the ten-case ordinary comparison with both C1 and formation232; no default or model promotion is implied.

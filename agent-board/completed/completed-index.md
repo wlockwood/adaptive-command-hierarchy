@@ -168,3 +168,17 @@ Latest milestone: [formation comparison results](../../design-docs/ACH-Formation
 | ACH-922 | DONE | Codex helper | [Independent replanning source review](../ACH-922-review.md) |
 | ACH-923 | DONE | Codex helper | [Three training endpoints and archive audit](../ACH-923-training-endpoints.md) |
 | ACH-924 | DONE | Codex helper | [Full4096 archive screen](../ACH-924-full-endpoint-screen.md), all1290 cells retained |
+| ACH-927 | DONE | Codex helper | [Learned Screen waits versus useful firing holds](../ACH-927-stop-convergence-diagnosis.md) |
+| ACH-928 | DONE | Codex helper | [Conditional Screen availability design review](../ACH-928-design-review.md) |
+| ACH-929 | REJECTED | Codex helper | [Conditional Screen mask implementation](../ACH-929-report.md), source checks pass but original Raid fails |
+| ACH-930 | DONE | Codex helper | [Native Pincer/Regroup cycle failure](../ACH-930-report.md), all six main units never fire |
+| ACH-931 | DONE | Codex helper | [Independent CurrentScreen source review](../ACH-931-current-screen-review.md) |
+| ACH-933 | DONE | Codex helper | [Screen search and coordinated handoff design review](../ACH-933-screen-search-design.md) |
+| ACH-926 | DONE | Codex training pipeline | [Matched GAE4096 endpoint](../ACH-926-matched-v3-gae.md); 41006 episodes, no qualified update, final OS exit unknown |
+| ACH-936 | DONE | Codex helper | [All129 GAE archives,1290 ordinary cells](../ACH-936-gae-full-archive.md); no changed actor passes casualty gates |
+| ACH-934 | REJECTED | Codex helper | [Screen search source prototype](../ACH-934-report.md);148 focused tests, native casualty gate fails |
+| ACH-935 | DONE | Codex helper | [Staged native phase1](../ACH-935-screen-search-native.md); exact Off control, participation restored, extra casualty, no phase2 |
+| ACH-937 | DONE | Codex helper | [Training supervisor repair and endpoint audit](../ACH-937-supervisor-and-926-audit.md); tracked utility, three smoke tests |
+| ACH-938 | DONE | Codex helper | [Independent Screen search source review](../ACH-938-screen-search-review.md); no source blocker, native risks explicit |
+| ACH-939 | DONE | Codex helper | [Short-range losses before support arrival](../ACH-939-screen-search-casualty-diagnosis.md); legal source/native causal diagnosis |
+| ACH-940 | DONE | Codex helper | [Existing pacing composition review](../ACH-940-search-cohesion-review.md); continuous Screen eligibility required, release-latch risk retained |

@@ -1,0 +1,866 @@
+diff --git a/crates/ach-core/src/runtime.rs b/crates/ach-core/src/runtime.rs
+--- a/crates/ach-core/src/runtime.rs
++++ b/crates/ach-core/src/runtime.rs
+@@ -143,12 +143,14 @@
+ /// Opt-in legal-action restriction for learned Raid plan selection. `All`
+ /// preserves the qualified four-action mask; `NoScreen` removes Screen only
+ /// while a free learned Raid decision without a protected-asset goal is made.
++/// `CurrentScreen` removes it only when no legal contact is current.
+ #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+ #[serde(rename_all = "snake_case")]
+ pub enum RaidPlanMask {
+     #[default]
+     All,
+     NoScreen,
++    CurrentScreen,
+ }
+ impl RaidPlanMask {
+     pub fn is_all(&self) -> bool {
+diff --git a/crates/ach-core/src/platoon_policy.rs b/crates/ach-core/src/platoon_policy.rs
+--- a/crates/ach-core/src/platoon_policy.rs
++++ b/crates/ach-core/src/platoon_policy.rs
+@@ -219,6 +219,8 @@
+ /// `NoScreen` clears Screen only from a learned Raid mask that is otherwise
+ /// free of protected-asset goals and still has another legal action, so
+ /// lifecycle, Withdraw, asset-loss and dwell masks are never narrowed or emptied.
++/// `CurrentScreen` applies the same restriction only when no current contact
++/// exists. All current sensors/identities count without guessing threat facts.
+ pub fn action_mask_with_raid_plan_mask(
+     order: &MissionOrder,
+     s: &ActorSnapshot,
+@@ -226,7 +228,12 @@
+     raid_plan_mask: RaidPlanMask,
+ ) -> [bool; 4] {
+     let mut mask = action_mask(order, s, context);
+-    if raid_plan_mask == RaidPlanMask::NoScreen
++    let restrict_screen = match raid_plan_mask {
++        RaidPlanMask::All => false,
++        RaidPlanMask::NoScreen => true,
++        RaidPlanMask::CurrentScreen => !s.contacts.iter().any(Contact::current),
++    };
++    if restrict_screen
+         && order.kind == MissionKind::Raid
+         && !matches!(order.success, SuccessCondition::ProtectUntil { .. })
+         && mask[1]
+diff --git a/crates/ach-core/tests/raid_plan_mask.rs b/crates/ach-core/tests/raid_plan_mask.rs
+--- a/crates/ach-core/tests/raid_plan_mask.rs
++++ b/crates/ach-core/tests/raid_plan_mask.rs
+@@ -1,6 +1,173 @@
+ use ach_core::{platoon_policy::*, *};
+ 
+ const SCREEN: usize = 1;
++#[test]
++fn current_screen_actual_60_keeps_live_contacts_but_155_revokes_remembered_only() {
++    let fixture: serde_json::Value =
++        serde_json::from_str(include_str!("fixtures/ach905-current-screen.json")).unwrap();
++    for case in fixture["cases"].as_array().unwrap() {
++        let tick = case["tick"].as_u64().unwrap();
++        let o: MissionOrder = serde_json::from_value(case["mission"].clone()).unwrap();
++        let mut s = ActorSnapshot::empty(0, Tick(tick), Point2::new(3072., 1536.));
++        s.contacts = serde_json::from_value(case["contacts"].clone()).unwrap();
++        let ctx = PlatoonPolicyContext {
++            plan: Some(case["context_plan"].as_u64().unwrap() as usize),
++            plan_started: Tick(case["plan_started"].as_u64().unwrap()),
++            ..Default::default()
++        };
++        let actual = action_mask_with_raid_plan_mask(&o, &s, ctx, RaidPlanMask::CurrentScreen);
++        let current = s.contacts.iter().any(Contact::current);
++        assert_eq!(
++            actual,
++            [true, current, true, true],
++            "actual tick{tick}, target_state{}",
++            case["target_state"]
++        );
++        assert_eq!(
++            action_mask_with_raid_plan_mask(&o, &s, ctx, RaidPlanMask::All),
++            [true; 4]
++        );
++        assert_eq!(
++            action_mask_with_raid_plan_mask(&o, &s, ctx, RaidPlanMask::NoScreen),
++            [true, false, true, true]
++        );
++    }
++}
++
++#[test]
++fn current_screen_preserves_every_current_sensor_unknown_and_factory_even_outside_region() {
++    let mut o = order(MissionKind::Raid);
++    o.region = Region {
++        center: Point2::new(100., 100.),
++        radius: 50.,
++    };
++    for visibility in [
++        Visibility::LineOfSight,
++        Visibility::Radar,
++        Visibility::Sonar,
++    ] {
++        for identity in [None, Some("armlab".to_owned()), Some("armed".to_owned())] {
++            let mut s = snapshot(120);
++            s.contacts.push(Contact {
++                id: UnitId(20),
++                position: Point2::new(950., 450.),
++                identity,
++                health_fraction: None,
++                visibility,
++                age_seconds: 0.,
++                position_error: 64.,
++            });
++            assert_eq!(
++                action_mask_with_raid_plan_mask(
++                    &o,
++                    &s,
++                    Default::default(),
++                    RaidPlanMask::CurrentScreen
++                ),
++                [true; 4],
++                "{visibility:?}"
++            );
++            assert_eq!(
++                mask(&o, &s, Default::default()),
++                [true, false, true, true],
++                "NoScreen stays unconditional"
++            );
++        }
++    }
++    for visibility in [Visibility::Ghost, Visibility::Remembered] {
++        let mut s = snapshot(120);
++        s.contacts.push(Contact {
++            id: UnitId(20),
++            position: Point2::new(450., 250.),
++            identity: Some("armlab".into()),
++            health_fraction: Some(1.),
++            visibility,
++            age_seconds: 0.,
++            position_error: 0.,
++        });
++        assert_eq!(
++            action_mask_with_raid_plan_mask(
++                &o,
++                &s,
++                Default::default(),
++                RaidPlanMask::CurrentScreen
++            ),
++            [true, false, true, true],
++            "zero age/error cannot make {visibility:?} current"
++        );
++    }
++}
++
++#[test]
++fn current_screen_keeps_all_existing_scope_lifecycle_and_dwell_guards() {
++    for kind in [
++        MissionKind::Hold,
++        MissionKind::Withdraw,
++        MissionKind::Delay,
++        MissionKind::Defend,
++        MissionKind::Raid,
++    ] {
++        for protected in [false, true] {
++            for tick in [0, 59, 60, 69, 70, 599, 600, 601] {
++                for plan in [None, Some(0), Some(1), Some(2), Some(3)] {
++                    let mut o = if protected {
++                        protected_raid()
++                    } else {
++                        order(kind)
++                    };
++                    o.kind = kind;
++                    o.target = Some(UnitId(99));
++                    let ctx = PlatoonPolicyContext {
++                        plan,
++                        plan_started: Tick(10),
++                        ..Default::default()
++                    };
++                    for s in [snapshot(tick), with_asset(snapshot(tick))] {
++                        let public = action_mask(&o, &s, ctx);
++                        let checked = action_mask_with_raid_plan_mask(
++                            &o,
++                            &s,
++                            ctx,
++                            RaidPlanMask::CurrentScreen,
++                        );
++                        assert_eq!(
++                            checked,
++                            mask(&o, &s, ctx),
++                            "no-current state follows the existing guarded NoScreen behavior"
++                        );
++                        assert!(checked.iter().any(|m| *m));
++                        assert!(checked.iter().zip(public).all(|(a, b)| !*a || b));
++                    }
++                }
++            }
++        }
++    }
++    // Contacts returning do not bypass the dwell of an already selected plan.
++    let mut s = snapshot(30);
++    s.contacts.push(Contact {
++        id: UnitId(20),
++        position: Point2::new(450., 250.),
++        identity: None,
++        health_fraction: None,
++        visibility: Visibility::Radar,
++        age_seconds: 0.,
++        position_error: 10.,
++    });
++    let ctx = PlatoonPolicyContext {
++        plan: Some(0),
++        plan_started: Tick(10),
++        ..Default::default()
++    };
++    assert_eq!(
++        action_mask_with_raid_plan_mask(
++            &order(MissionKind::Raid),
++            &s,
++            ctx,
++            RaidPlanMask::CurrentScreen
++        ),
++        [true, false, false, false]
++    );
++}
+ 
+ fn region() -> Region {
+     Region {
+@@ -217,6 +384,17 @@
+     assert_eq!(encoded["raid_plan_mask"], "no_screen");
+     let round: BotConfig = serde_json::from_value(encoded).unwrap();
+     assert_eq!(round.raid_plan_mask, RaidPlanMask::NoScreen);
++    let current: BotConfig =
++        serde_json::from_str(r#"{"raid_plan_mask":"current_screen"}"#).unwrap();
++    assert_eq!(current.raid_plan_mask, RaidPlanMask::CurrentScreen);
++    let bytes = serde_json::to_vec(&current).unwrap();
++    assert_ne!(bytes, serde_json::to_vec(&omitted).unwrap());
++    assert_eq!(
++        serde_json::from_slice::<BotConfig>(&bytes)
++            .unwrap()
++            .raid_plan_mask,
++        RaidPlanMask::CurrentScreen
++    );
+     for bad in ["screen", "No_Screen", "none", ""] {
+         assert!(
+             serde_json::from_value::<BotConfig>(serde_json::json!({"raid_plan_mask": bad}))
+@@ -318,11 +496,98 @@
+     assert_eq!(omitted, control);
+ }
+ 
++#[test]
++fn current_screen_runtime_contact_loss_and_return_share_greedy_sample_teacher_masks() {
++    let mut traces = Vec::new();
++    for behavior in ["greedy", "sampled", "teacher"] {
++        let mut config = raid_config(RaidPlanMask::CurrentScreen);
++        if behavior == "sampled" {
++            config.policy_sampling = Some(PolicySamplingConfig { seed: 7 });
++        }
++        if behavior == "teacher" {
++            config.policy_teacher_rollout = true;
++        }
++        let mut bot = HierarchyBot::new(config).unwrap();
++        let mut trace = Vec::new();
++        for tick in 0..=400 {
++            let mut s = snapshot(tick);
++            s.contacts.push(Contact {
++                id: UnitId(20),
++                position: Point2::new(450., 250.),
++                identity: None,
++                health_fraction: None,
++                visibility: if tick <= 90 || tick > 210 {
++                    Visibility::Radar
++                } else {
++                    Visibility::Remembered
++                },
++                age_seconds: 0.,
++                position_error: 32.,
++            });
++            let step = bot.step(&s, &Default::default()).unwrap();
++            trace.extend(step.policy_decision);
++        }
++        let mut free_current = 0;
++        let mut free_stale = 0;
++        for d in &trace {
++            let current = d.tick.0 <= 90 || d.tick.0 > 210;
++            if d.mask.iter().filter(|m| **m).count() > 1 {
++                assert_eq!(
++                    d.mask,
++                    [true, current, true, true],
++                    "{behavior} {:?}",
++                    d.tick
++                );
++                if current {
++                    free_current += 1;
++                } else {
++                    free_stale += 1;
++                }
++            }
++            assert!(
++                d.mask[d.action] && d.mask[d.teacher_action],
++                "{behavior} chooses traced legal actions"
++            );
++            if !d.mask[SCREEN] {
++                assert_eq!(probabilities(&d.logits, &d.mask).unwrap()[SCREEN], 0.);
++            }
++        }
++        assert!(
++            free_current > 0 && free_stale > 0,
++            "{behavior} must exercise both free states"
++        );
++        traces.push(trace);
++    }
++    assert_eq!(
++        traces[0][0].action, SCREEN,
++        "initial current unknown contact preserves the Screen-loving model"
++    );
++    assert!(
++        traces[0]
++            .iter()
++            .any(|d| d.tick.0 > 90 && d.tick.0 <= 210 && d.action != SCREEN)
++    );
++    assert!(
++        traces[0]
++            .iter()
++            .any(|d| d.tick.0 > 210 && d.action == SCREEN),
++        "returning current contacts restore Screen at a free decision"
++    );
++}
++
+ /// Fixed policies never consult the learned action mask, so the setting is
+ /// accepted (preparation and baselines clone templates that carry it) and must
+ /// not change a single action or decision record. Only the config fingerprint
+ /// (the serialized bytes) differs, so the option stays visible in identity.
+ fn fixed_run(policy: PlatoonPolicy, mask: RaidPlanMask) -> Vec<String> {
++    fixed_run_with_visibility(policy, mask, Visibility::Radar)
++}
++
++fn fixed_run_with_visibility(
++    policy: PlatoonPolicy,
++    mask: RaidPlanMask,
++    visibility: Visibility,
++) -> Vec<String> {
+     let config = BotConfig {
+         mission: MissionKind::Raid,
+         doctrine: Doctrine::Raid,
+@@ -342,7 +607,7 @@
+             position: Point2::new(450.0, 250.0),
+             identity: None,
+             health_fraction: None,
+-            visibility: Visibility::Radar,
++            visibility,
+             age_seconds: 0.0,
+             position_error: 32.0,
+         });
+@@ -364,6 +629,16 @@
+     ] {
+         let base = fixed_run(policy, RaidPlanMask::All);
+         let restricted = fixed_run(policy, RaidPlanMask::NoScreen);
++        assert_eq!(
++            fixed_run_with_visibility(policy, RaidPlanMask::All, Visibility::Remembered),
++            fixed_run_with_visibility(policy, RaidPlanMask::CurrentScreen, Visibility::Remembered),
++            "CurrentScreen cannot alter fixed {policy:?} even with no current contacts"
++        );
++        assert_eq!(
++            base,
++            fixed_run(policy, RaidPlanMask::CurrentScreen),
++            "CurrentScreen must remain inert for {policy:?}"
++        );
+         assert!(base.len() > 100);
+         assert!(base.iter().any(|step| step.contains("\"commands\":[{")));
+         assert_eq!(
+diff --git a/crates/ach-core/tests/fixtures/ach905-current-screen.json b/crates/ach-core/tests/fixtures/ach905-current-screen.json
+new file mode 100644
+--- /dev/null
++++ b/crates/ach-core/tests/fixtures/ach905-current-screen.json
+@@ -0,0 +1,298 @@
++{
++  "description": "Legal mask-relevant projection of exact qualified v3 C1 ringed43 states. No referee inputs; contacts retain actual visibility/identity/error, context from preceding accepted plan.",
++  "evidence_sha256": {
++    "replay.json": "69f0214f251ad3b5a3a6d5d6a6edabf85f9fe4e018f2760ea4c7575ab691e2bb",
++    "decisions.jsonl": "09c69ac3a3cf186120d0ed5aed7f0658b7a7b4fb8a01a0c922a9b20002fced7b",
++    "manifest.json": "2fce2163158a64058a09ed19458d413df76bb32d2474125d75bde045ea15faf4"
++  },
++  "cases": [
++    {
++      "tick": 60,
++      "context_plan": 0,
++      "plan_started": 0,
++      "mission": {
++        "schema_version": 1,
++        "id": 1,
++        "revision": 1,
++        "parent": 2,
++        "recipient": 10,
++        "kind": "raid",
++        "intent": "preserve",
++        "issued": 0,
++        "expires": 2010,
++        "deadline": 1980,
++        "priority": 1,
++        "region": {
++          "center": {
++            "x": 1536.0,
++            "z": 768.0
++          },
++          "radius": 2100.0
++        },
++        "rally": {
++          "x": 300.0,
++          "z": 768.0
++        },
++        "target": 4294967306,
++        "roster_revision": 0,
++        "max_expected_loss_metal": 0.0,
++        "constraints": [
++          {
++            "kind": "stay_within",
++            "region": {
++              "center": {
++                "x": 1536.0,
++                "z": 768.0
++              },
++              "radius": 2100.0
++            }
++          }
++        ],
++        "deviations": [
++          "reposition",
++          "change_formation",
++          "request_reinforcement"
++        ],
++        "success": {
++          "kind": "destroy",
++          "target": 4294967306
++        }
++      },
++      "contacts": [
++        {
++          "age_seconds": 0.0,
++          "health_fraction": 1.0,
++          "id": 4294967305,
++          "identity": "armpw",
++          "position": {
++            "x": 2218.445556640625,
++            "z": 820.6748657226562
++          },
++          "position_error": 0.0,
++          "visibility": "line_of_sight"
++        },
++        {
++          "age_seconds": 0.0,
++          "health_fraction": 1.0,
++          "id": 4294967306,
++          "identity": "armlab",
++          "position": {
++            "x": 2400.0,
++            "z": 768.0
++          },
++          "position_error": 0.0,
++          "visibility": "line_of_sight"
++        }
++      ],
++      "target_state": "live"
++    },
++    {
++      "tick": 155,
++      "context_plan": 1,
++      "plan_started": 60,
++      "mission": {
++        "schema_version": 1,
++        "id": 1,
++        "revision": 1,
++        "parent": 2,
++        "recipient": 10,
++        "kind": "raid",
++        "intent": "preserve",
++        "issued": 0,
++        "expires": 2010,
++        "deadline": 1980,
++        "priority": 1,
++        "region": {
++          "center": {
++            "x": 1536.0,
++            "z": 768.0
++          },
++          "radius": 2100.0
++        },
++        "rally": {
++          "x": 300.0,
++          "z": 768.0
++        },
++        "target": 4294967306,
++        "roster_revision": 0,
++        "max_expected_loss_metal": 0.0,
++        "constraints": [
++          {
++            "kind": "stay_within",
++            "region": {
++              "center": {
++                "x": 1536.0,
++                "z": 768.0
++              },
++              "radius": 2100.0
++            }
++          }
++        ],
++        "deviations": [
++          "reposition",
++          "change_formation",
++          "request_reinforcement"
++        ],
++        "success": {
++          "kind": "destroy",
++          "target": 4294967306
++        }
++      },
++      "contacts": [
++        {
++          "age_seconds": 0.0,
++          "health_fraction": 1.0,
++          "id": 4294967303,
++          "identity": "armwar",
++          "position": {
++            "x": 2107.131103515625,
++            "z": 669.8472290039062
++          },
++          "position_error": 0.0,
++          "visibility": "remembered"
++        },
++        {
++          "age_seconds": 0.0,
++          "health_fraction": 1.0,
++          "id": 4294967304,
++          "identity": "armflash",
++          "position": {
++            "x": 2099.197021484375,
++            "z": 937.0923461914062
++          },
++          "position_error": 0.0,
++          "visibility": "remembered"
++        },
++        {
++          "age_seconds": 0.0,
++          "health_fraction": 0.8184967637062073,
++          "id": 4294967305,
++          "identity": "armpw",
++          "position": {
++            "x": 2409.89404296875,
++            "z": 961.0214233398438
++          },
++          "position_error": 0.0,
++          "visibility": "remembered"
++        },
++        {
++          "age_seconds": 0.0,
++          "health_fraction": null,
++          "id": 4294967306,
++          "identity": "armlab",
++          "position": {
++            "x": 2400.0,
++            "z": 768.0
++          },
++          "position_error": 0.0,
++          "visibility": "ghost"
++        }
++      ],
++      "target_state": "hidden"
++    },
++    {
++      "tick": 305,
++      "context_plan": 1,
++      "plan_started": 60,
++      "mission": {
++        "schema_version": 1,
++        "id": 1,
++        "revision": 1,
++        "parent": 2,
++        "recipient": 10,
++        "kind": "raid",
++        "intent": "preserve",
++        "issued": 0,
++        "expires": 2010,
++        "deadline": 1980,
++        "priority": 1,
++        "region": {
++          "center": {
++            "x": 1536.0,
++            "z": 768.0
++          },
++          "radius": 2100.0
++        },
++        "rally": {
++          "x": 300.0,
++          "z": 768.0
++        },
++        "target": 4294967306,
++        "roster_revision": 0,
++        "max_expected_loss_metal": 0.0,
++        "constraints": [
++          {
++            "kind": "stay_within",
++            "region": {
++              "center": {
++                "x": 1536.0,
++                "z": 768.0
++              },
++              "radius": 2100.0
++            }
++          }
++        ],
++        "deviations": [
++          "reposition",
++          "change_formation",
++          "request_reinforcement"
++        ],
++        "success": {
++          "kind": "destroy",
++          "target": 4294967306
++        }
++      },
++      "contacts": [
++        {
++          "age_seconds": 5.000000476837158,
++          "health_fraction": 1.0,
++          "id": 4294967303,
++          "identity": "armwar",
++          "position": {
++            "x": 2107.131103515625,
++            "z": 669.8472290039062
++          },
++          "position_error": 225.00001525878906,
++          "visibility": "remembered"
++        },
++        {
++          "age_seconds": 5.000000476837158,
++          "health_fraction": 1.0,
++          "id": 4294967304,
++          "identity": "armflash",
++          "position": {
++            "x": 2099.197021484375,
++            "z": 937.0923461914062
++          },
++          "position_error": 505.00006103515625,
++          "visibility": "remembered"
++        },
++        {
++          "age_seconds": 5.000000476837158,
++          "health_fraction": 0.8184967637062073,
++          "id": 4294967305,
++          "identity": "armpw",
++          "position": {
++            "x": 2409.89404296875,
++            "z": 961.0214233398438
++          },
++          "position_error": 435.0000305175781,
++          "visibility": "remembered"
++        },
++        {
++          "age_seconds": 5.000000476837158,
++          "health_fraction": null,
++          "id": 4294967306,
++          "identity": "armlab",
++          "position": {
++            "x": 2400.0,
++            "z": 768.0
++          },
++          "position_error": 0.0,
++          "visibility": "ghost"
++        }
++      ],
++      "target_state": "hidden"
++    }
++  ]
++}
+diff --git a/crates/ach-runner/src/artifacts.rs b/crates/ach-runner/src/artifacts.rs
+--- a/crates/ach-runner/src/artifacts.rs
++++ b/crates/ach-runner/src/artifacts.rs
+@@ -353,6 +353,77 @@
+     writer.flush()?;
+     Ok(())
+ }
++fn action_set_overrides(c: &EpisodeConfig) -> Vec<serde_json::Value> {
++    c.bots.iter().enumerate().filter(|(_,bot)|!bot.raid_plan_mask.is_all()).map(|(side,bot)| {
++        let active=bot.platoon_policy==ach_core::PlatoonPolicy::Learned;
++        let current=bot.raid_plan_mask==ach_core::RaidPlanMask::CurrentScreen;
++        let mut value=serde_json::json!({
++            "side":side,
++            "raid_plan_mask":bot.raid_plan_mask,
++            "active":active,
++            "scope":if active && current {
++                "learned-policy Raid without protected-asset goal; Screen unavailable at a free plan choice only when no current LOS/radar/sonar contact exists; unknown identities and current factories preserve it, without range or region filtering"
++            }else if active {
++                "learned-policy Raid without protected-asset goal; Screen unavailable once the plan dwell is free"
++            }else{
++                "inert: this side's platoon_policy is not learned, so the setting is ignored and actions are unchanged"
++            },
++            "weights":if active {
++                "unchanged; action set restricted, not equivalent to old-weights training or evaluation"
++            }else{
++                "not applicable; no learned policy on this side"
++            }
++        });
++        if current {value["contract"]="raid-current-screen-v1".into();}
++        value
++    }).collect()
++}
++
++#[cfg(test)]
++mod action_set_identity_tests {
++    use super::*;
++    #[test]
++    fn current_screen_identity_and_disclosure_preserve_existing_options() {
++        let mut c = EpisodeConfig::default();
++        c.bots[0].platoon_policy = ach_core::PlatoonPolicy::Learned;
++        let original = serde_json::to_vec(&c).unwrap();
++        assert!(!String::from_utf8_lossy(&original).contains("raid_plan_mask"));
++        assert!(action_set_overrides(&c).is_empty());
++        let identity = execution_identity(&c);
++        c.bots[0].raid_plan_mask = ach_core::RaidPlanMask::NoScreen;
++        let old = action_set_overrides(&c);
++        assert_eq!(
++            old,
++            vec![
++                serde_json::json!({"side":0,"raid_plan_mask":"no_screen","active":true,"scope":"learned-policy Raid without protected-asset goal; Screen unavailable once the plan dwell is free","weights":"unchanged; action set restricted, not equivalent to old-weights training or evaluation"})
++            ]
++        );
++        let no_screen_bytes = configuration_identity_bytes(&c, 2, identity.1).unwrap();
++        c.bots[0].raid_plan_mask = ach_core::RaidPlanMask::CurrentScreen;
++        assert_eq!(identity, execution_identity(&c));
++        let current = action_set_overrides(&c);
++        assert_eq!(current[0]["raid_plan_mask"], "current_screen");
++        assert_eq!(current[0]["contract"], "raid-current-screen-v1");
++        assert_eq!(current[0]["active"], true);
++        assert!(
++            current[0]["scope"]
++                .as_str()
++                .unwrap()
++                .contains("no current LOS/radar/sonar")
++        );
++        let current_bytes = configuration_identity_bytes(&c, 2, identity.1).unwrap();
++        assert_ne!(fingerprint(&no_screen_bytes), fingerprint(&current_bytes));
++        c.bots[0].raid_plan_mask = ach_core::RaidPlanMask::All;
++        assert!(action_set_overrides(&c).is_empty());
++        assert_eq!(serde_json::to_vec(&c).unwrap(), original);
++        c.bots[1].raid_plan_mask = ach_core::RaidPlanMask::CurrentScreen;
++        let inert = action_set_overrides(&c);
++        assert_eq!(inert[0]["side"], 1);
++        assert_eq!(inert[0]["active"], false);
++        assert!(inert[0]["scope"].as_str().unwrap().starts_with("inert"));
++    }
++}
++
+ pub fn write_artifacts(output: &Path, c: &EpisodeConfig, r: &EpisodeResult) -> Result<(), Error> {
+     // Reconstruct and verify before creating any output artifact.
+     let capture = ach_minibar::replay::capture_replay(c, &r.actions, &r.state_hashes)?;
+@@ -380,32 +451,7 @@
+     }
+     // Disclose a restricted learned action set so it is never read as an
+     // old-weights, full-action-set run. Omitted entirely for the default.
+-    let action_set_overrides: Vec<_> = c
+-        .bots
+-        .iter()
+-        .enumerate()
+-        .filter(|(_, bot)| !bot.raid_plan_mask.is_all())
+-        .map(|(side, bot)| {
+-            // Only the learned selector consults the mask; fixed policies
+-            // carry the setting (it is hashed) but ignore it.
+-            let active = bot.platoon_policy == ach_core::PlatoonPolicy::Learned;
+-            serde_json::json!({
+-                "side": side,
+-                "raid_plan_mask": bot.raid_plan_mask,
+-                "active": active,
+-                "scope": if active {
+-                    "learned-policy Raid without protected-asset goal; Screen unavailable once the plan dwell is free"
+-                } else {
+-                    "inert: this side's platoon_policy is not learned, so the setting is ignored and actions are unchanged"
+-                },
+-                "weights": if active {
+-                    "unchanged; action set restricted, not equivalent to old-weights training or evaluation"
+-                } else {
+-                    "not applicable; no learned policy on this side"
+-                }
+-            })
+-        })
+-        .collect();
++    let action_set_overrides = action_set_overrides(c);
+     let external_hash = |p: &Option<std::path::PathBuf>| -> Result<Option<String>, Error> {
+         p.as_ref()
+             .map(|p| fs::read(p).map(|b| fingerprint(&b)).map_err(Into::into))
+diff --git a/tools/prepare-motion-experiment.py b/tools/prepare-motion-experiment.py
+--- a/tools/prepare-motion-experiment.py
++++ b/tools/prepare-motion-experiment.py
+@@ -35,8 +35,8 @@
+ def prepare(base_path, policy_path, output, mode, travel_formation=None, raid_plan_mask=None,
+             surround_transit=None):
+     """Read and validate all inputs before creating the exclusive output directory."""
+-    if raid_plan_mask not in [None, "all", "no_screen"]:
+-        raise ValueError("raid_plan_mask must be all or no_screen")
++    if raid_plan_mask not in [None, "all", "no_screen", "current_screen"]:
++        raise ValueError("raid_plan_mask must be all, no_screen or current_screen")
+     if surround_transit not in [None, "off", "separated"]:
+         raise ValueError("surround_transit must be off or separated")
+     if output.exists():
+@@ -99,8 +99,8 @@
+                 learner["travel_formation"] = "line"
+             if raid_plan_mask == "all":
+                 learner.pop("raid_plan_mask", None)
+-            elif raid_plan_mask == "no_screen":
+-                learner["raid_plan_mask"] = "no_screen"
++            elif raid_plan_mask in ["no_screen", "current_screen"]:
++                learner["raid_plan_mask"] = raid_plan_mask
+             if surround_transit == "off":
+                 learner.pop("surround_transit", None)
+             elif surround_transit == "separated":
+@@ -161,7 +161,7 @@
+     parser.add_argument("--mode", choices=MODES, required=True)
+     parser.add_argument("--travel-formation", choices=["assigned", "line"],
+                         help="override only the learner advance formation; omitted preserves each scenario")
+-    parser.add_argument("--raid-plan-mask", choices=["all", "no_screen"],
++    parser.add_argument("--raid-plan-mask", choices=["all", "no_screen", "current_screen"],
+                         help="override only the learner Raid plan mask; omitted preserves each scenario")
+     parser.add_argument("--surround-transit", choices=["off", "separated"],
+                         help="override only learner surround transit; omitted preserves each scenario")
+diff --git a/tools/test_prepare_motion_experiment.py b/tools/test_prepare_motion_experiment.py
+--- a/tools/test_prepare_motion_experiment.py
++++ b/tools/test_prepare_motion_experiment.py
+@@ -265,7 +265,7 @@
+                      opponent={"raid_plan_mask": "no_screen"})
+                      for key in ["train/a.json", "train/b.json", "development/c.json"]}
+         fixture = Fixture(self.root, scenarios=scenarios)
+-        for option in [None, "all", "no_screen"]:
++        for option in [None, "all", "no_screen", "current_screen"]:
+             out = self.root / str(option)
+             receipt = preparer.prepare(fixture.base, fixture.policy, out, "nominal",
+                                       raid_plan_mask=option)
+@@ -275,25 +275,26 @@
+                 if option == "all":
+                     self.assertNotIn("raid_plan_mask", result["bots"][0])
+                 else:
+-                    self.assertEqual(result["bots"][0]["raid_plan_mask"], "no_screen")
++                    self.assertEqual(result["bots"][0]["raid_plan_mask"], option or "no_screen")
+                 self.assertEqual(result["bots"][1], make_scenario("unused",
+                     opponent={"raid_plan_mask": "no_screen"})["bots"][1])
+                 self.assertEqual(hashlib.sha256((out / relative).read_bytes()).hexdigest(),
+                                  receipt["output_sha256"][relative])
+             self.assertEqual({r["raid_plan_mask"] for r in receipt["scenarios"]},
+-                             {"all" if option == "all" else "no_screen"})
++                             {option or "no_screen"})
+ 
+     def test_raid_mask_cli_and_side_one_only(self):
+         fixture = Fixture(self.root, side=1)
+-        out = self.root / "mask-cli"
+-        command = [sys.executable, "-I", str(TOOL), "--mode", "nominal",
+-                   "--raid-plan-mask", "no_screen", "--out", str(out),
+-                   "--base-config", str(fixture.base), "--initial-policy", str(fixture.policy)]
+-        result = subprocess.run(command, capture_output=True, text=True)
+-        self.assertEqual(result.returncode, 0, result.stderr)
+-        for relative, value in self.output_scenarios(out).items():
+-            self.assertEqual(value["bots"][1]["raid_plan_mask"], "no_screen")
+-            self.assertNotIn("raid_plan_mask", value["bots"][0], relative)
++        for option in ["no_screen", "current_screen"]:
++            out = self.root / ("mask-cli-" + option)
++            command = [sys.executable, "-I", str(TOOL), "--mode", "nominal",
++                       "--raid-plan-mask", option, "--out", str(out),
++                       "--base-config", str(fixture.base), "--initial-policy", str(fixture.policy)]
++            result = subprocess.run(command, capture_output=True, text=True)
++            self.assertEqual(result.returncode, 0, result.stderr)
++            for relative, value in self.output_scenarios(out).items():
++                self.assertEqual(value["bots"][1]["raid_plan_mask"], option)
++                self.assertNotIn("raid_plan_mask", value["bots"][0], relative)
+         command[command.index("--raid-plan-mask") + 1] = "invalid"
+         command[command.index("--out") + 1] = str(self.root / "bad")
+         bad = subprocess.run(command, capture_output=True, text=True)

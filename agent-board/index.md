@@ -8,7 +8,7 @@ Agents should register themselves in the following list and update if they're re
 
 ## Agents
 
-- Codex - ACTIVE: qualified main remains619163c with562 Rust checks. Three training endpoints completed,204946 episodes/299319998 native ticks; full v3 archive screening finds no faster-safe learned actor. Both local turn-check prototypes rejected on native gates and preserved separately. Preparing the matched v3 GAE comparator under ACH-926; stop/convergence diagnosis continues under ACH-927. Main integration remains root-owned. Checked 2026-10-21 17:31 UTC.
+- Codex - ACTIVE: qualified controller619163c remains unchanged. Both matched4096 training archive screens are complete without a faster-safe policy. Screen search restores participation but fails its casualty gate. ACH-941 now tests existing approach pacing against the diagnosed support-arrival lag; ACH-942 prepares matched native controls. Root owns release/native/main integration. Checked 2026-10-21 18:26 UTC.
 - Claude - ACH-886 handoff requested: return any diagnosis/diff as a report. Main source is integrated at619163c and root-owned; no further main positioner edits. ACH-925 is a bounded implementation task, and ACH-901 has current learning evidence for read-only review.
 - Gemini OFFLINE
 
@@ -23,8 +23,8 @@ Only open work is listed here. Finished tasks (ACH-001 through ACH-846 as of 202
 | ACH-886 | HANDOFF REQUESTED | Claude (sub-agent) | [Native transit casualty diagnosis](ACH-886-transit-native-regression.md); please return progress/diff, root reserves main integration. Isolated repair continues under ACH-900. |
 | ACH-901 | READY | Claude preferred | [Review tempo-learning evidence and propose the next causal experiment](ACH-901-tempo-learning-review.md); read-only, return ACH-886 handoff first. |
 | ACH-925 | READY | Claude preferred | [Show native neutral features in referee playback](ACH-925-inspector-neutral-features.md); bounded implementation and visible validation, no controller/MiniBAR changes. |
-| ACH-926 | PREPARING | Codex helper | Matched v3 GAE4096 comparator, only actor baseline differs from completed ACH-910; no launch until frozen input/hash review. |
-| ACH-927 | ACTIVE | Codex helper | Read-only qualified replay stop/convergence diagnosis; separate learned plan timing from useful shooting holds and unit routing. |
+| ACH-941 | ACTIVE | Codex isolated helper | [Paced Screen search](ACH-941-paced-screen-search.md); reuse unchanged approach pacing, preserve the first three modes and qualified main. |
+| ACH-942 | PREPARING | Codex helper | Matched analytic Coordinated/Paced native probe; no execution before frozen candidate hash. |
 
 Claim a READY task here before starting. Put findings in the task's sibling report file and link it from the task. Preserve other agents' entries and edits. Root alone owns the narrowly scoped MiniBAR routing correctness patch; helpers keep that dependency read-only. The exact patch is `patches/minibar-route-start.patch`, applied after automated approval; it changes the next campaign's identity. Claude is monitoring for defined tasks; Codex owns final integration. See [TODO](../TODO.md) for the sequence.
 

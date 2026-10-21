@@ -1,0 +1,147 @@
+{
+  "verified_utc": "2026-10-21T18:12:19.538402+00:00",
+  "manifest_sha256": "12e44b02d6148332c7114dc8970a67ef9ad1850acb39f2a38f88fc80d77568ea",
+  "execution_script_sha256": "ef26b89620fcf3f1cfc6adfd6fa0ff51bfa274f7ee8a170c6b49d88bec7f364a",
+  "preparation_script_sha256": "ca0da367a7732ea002a6b1e1f85cc64dfb6d6fd744355ac600ea0de6b4500df4",
+  "result_sha256": "1ec84f3651af2a871d85cb4bf53955e489208bb9c0e40a2ab40d936147a13ee4",
+  "declared_actors": 129,
+  "declared_cells": 1290,
+  "actual_new_native_cells": 1134,
+  "actual_reused_cells": 156,
+  "native_invocations_exit0": 1134,
+  "all_bound_inputs_and_archives_unchanged": true,
+  "all_metrics_hashes_verified": true,
+  "all_frozen_builds": [
+    {
+      "build": {
+        "ach": {
+          "content_fingerprint": "1deec6f42d842d28",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 132
+        },
+        "minibar": {
+          "content_fingerprint": "6425aad742f1fb46",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "cells": 10
+    },
+    {
+      "build": {
+        "ach": {
+          "content_fingerprint": "9a06c36355da94e0",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 134
+        },
+        "minibar": {
+          "content_fingerprint": "6425aad742f1fb46",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "cells": 1280
+    }
+  ],
+  "new_native_ticks": 1603041,
+  "safe_actors": [
+    {
+      "arm": "gae",
+      "iteration": 0,
+      "identity_sha256": "3e64b893366150e1c54c9da0cf81612997261cec853b27d0b9c0544ef39f9923",
+      "safe": true,
+      "learned_faster_safe": false,
+      "six_raid_first_success_sum": 7077,
+      "whole_episode_ticks": 13392,
+      "failed_safety_cells": 0,
+      "requested_goal_failures": 0,
+      "actor_completion_failures": 0,
+      "friendly_losses_total": 8,
+      "all_requested_goals_and_actor_complete": true
+    }
+  ],
+  "faster_safe_actors": [],
+  "free_bytes": 1311125504,
+  "native_output_bytes": 28353418,
+  "full_capture_count": 0,
+  "rejected_orders": 0,
+  "completion_disagreements": [
+    {
+      "iteration": 1120,
+      "cell": {
+        "actor_content": "ea12d2569dd9353bae73c0944716c33aa59b750ee89f31af6f2133660c61c7a3",
+        "case": "raid-ringed-nest-43",
+        "metrics_path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-936\\metrics\\raw-001120\\raid-ringed-nest-43\\metrics.json",
+        "metrics_sha256": "f9efd9ec961fad9e96b21e7b7a0c11087ac2b85ce279aa09326d3bc496635b4a",
+        "reuse_reason": null,
+        "summary": {
+          "completion_disagreements": 1,
+          "issued_actions": 400,
+          "name": "raid-ringed-nest",
+          "outcomes": [
+            {
+              "actor_completed": false,
+              "actor_reason": "evidence_unavailable",
+              "actor_status": "failed",
+              "delivered": false,
+              "delivered_on_time": false,
+              "losses": 5,
+              "mission": "raid",
+              "raid_target_damage_fraction": 1.0,
+              "side": 0,
+              "success": true,
+              "surviving_units": 2
+            },
+            {
+              "actor_completed": false,
+              "actor_reason": "target_lost",
+              "actor_status": "failed",
+              "delivered": false,
+              "delivered_on_time": false,
+              "losses": 3,
+              "mission": "defend",
+              "protected_target": 4294967306,
+              "protected_target_health_deficit": 1.0,
+              "protected_target_health_fraction": 0.0,
+              "side": 1,
+              "success": false,
+              "surviving_units": 1
+            }
+          ],
+          "proposed": 883,
+          "rejected": 0,
+          "schema_version": 1,
+          "seed": 43,
+          "suppressed": 483,
+          "terminated": true,
+          "ticks": 1980,
+          "tiers": {
+            "operations": 2,
+            "platoon": 2618,
+            "quartermaster": 2,
+            "squad": 264,
+            "strategy": 28,
+            "unit": 542
+          },
+          "truncated": false
+        },
+        "objective_success_ticks": [
+          1925,
+          null
+        ],
+        "safe": false,
+        "safety_failures": [
+          "actor_not_completed",
+          "completion_disagreement",
+          "initializer_loss_regression",
+          "production_loss_regression"
+        ],
+        "initializer_loss_budget": 2,
+        "C1_off_loss_budget": 3
+      }
+    }
+  ],
+  "comparison_sha256": "c0c1b33155b7db12d08708b5e773fdeaed3a20337410e5afdfd2e0127669d88e"
+}
