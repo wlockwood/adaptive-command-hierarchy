@@ -74,6 +74,12 @@ Resume reads its configuration and optimizer state from `checkpoint.json` and ve
 
 `training/training.jsonl` records reward components, first-success timing, sampled mission outcomes and optimizer diagnostics. `best-policy.json` is selected on development score; inspect it in ordinary replays before recommending it. Development success alone missed a favorable-training failure in the geometric6479 candidate. See [results and limitations](../../design-docs/ACH-Efficiency-Results.md).
 
+## Experimental exploration temperature
+
+PPO recipes may set `"sampling_temperature": 0.25` before inputs are frozen. Omitted or explicit `1.0` preserves normal sampling. Lower values concentrate sampled choices around the actor's preferred plans; rollout probabilities, PPO updates and diagnostics use the same temperature. Greedy evaluation and exported models retain the base weights. This option is experimental, requires PPO, and does not establish safer or stronger learning.
+
+Use `"diagnostics": true` for the bounded comparison. Non-default temperature adds a `sampling_temperature` history summary with chosen-action switches, deviations from the traced greedy choice, and zero/nonzero reference-advantage counts. These describe exploration; greedy goal, casualty and timing checks remain separate. Changing temperature requires a fresh campaign, and the new source build cannot resume an older frozen binary's checkpoint. [Implementation and limits](../../agent-board/ACH-976-report.md), [bounded real-scenario probe](../../agent-board/ACH-978-temperature-probe-preparation.md).
+
 ## Older formation experiments
 
 The preparer supports an independent `--travel-formation` override:

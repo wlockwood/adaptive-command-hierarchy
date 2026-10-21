@@ -1,0 +1,130 @@
+{
+  "checks": {
+    "utc": "2026-10-21T21:11:11.327024+00:00",
+    "checks": [
+      {
+        "name": "workspace-tests",
+        "command": [
+          "cargo",
+          "test",
+          "--workspace",
+          "--locked",
+          "--target-dir",
+          "runs/ach-809/target"
+        ],
+        "actual_exit_code": 0,
+        "seconds": 94.96899999998277
+      },
+      {
+        "name": "ignored-inspector-test",
+        "command": [
+          "cargo",
+          "test",
+          "-p",
+          "ach-runner",
+          "--test",
+          "cli",
+          "--locked",
+          "--target-dir",
+          "runs/ach-809/target",
+          "--",
+          "--ignored"
+        ],
+        "actual_exit_code": 0,
+        "seconds": 0.45300000003771856
+      },
+      {
+        "name": "strict-clippy",
+        "command": [
+          "cargo",
+          "clippy",
+          "--workspace",
+          "--all-targets",
+          "--locked",
+          "--target-dir",
+          "runs/ach-809/target",
+          "--",
+          "-D",
+          "warnings"
+        ],
+        "actual_exit_code": 0,
+        "seconds": 8.312999999965541
+      },
+      {
+        "name": "format",
+        "command": [
+          "cargo",
+          "fmt",
+          "--all",
+          "--",
+          "--check"
+        ],
+        "actual_exit_code": 0,
+        "seconds": 1.2179999999934807
+      },
+      {
+        "name": "viewer-tests",
+        "command": [
+          "node",
+          "--test",
+          "crates/ach-runner/viewer/model.test.js"
+        ],
+        "actual_exit_code": 0,
+        "seconds": 0.11000000004423782
+      },
+      {
+        "name": "app-syntax",
+        "command": [
+          "node",
+          "--check",
+          "crates/ach-runner/viewer/app.js"
+        ],
+        "actual_exit_code": 0,
+        "seconds": 0.030999999959021807
+      },
+      {
+        "name": "browser-tool-syntax",
+        "command": [
+          "node",
+          "--check",
+          "tools/check-inspector-features.cjs"
+        ],
+        "actual_exit_code": 0,
+        "seconds": 0.031000000017229468
+      }
+    ]
+  },
+  "release": {
+    "utc": "2026-10-21T21:11:31.738820+00:00",
+    "command": [
+      "cargo",
+      "build",
+      "--release",
+      "-p",
+      "ach-runner",
+      "-p",
+      "ach-train",
+      "--locked",
+      "--target-dir",
+      "target"
+    ],
+    "actual_exit_code": 0,
+    "seconds": 14.547000000020489,
+    "observed_exit_code": 0,
+    "source_archive": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-981\\temperature-source.zip",
+    "source_archive_sha256": "4fc928ae013a7955dd8623e2859e98db21d89235c6b95c528541a586a7a82ae8",
+    "source_receipt": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-981\\source-receipt.json",
+    "ach_source_root": "D:\\code\\BAR\\adaptive-command-hierarchy",
+    "native_source_root": "D:\\code\\BAR\\minibar",
+    "source_files_verified_unchanged_post_build": 225,
+    "runner": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-981\\frozen\\ach-runner.exe",
+    "runner_sha256": "48bef74aefa27145e5f160ac8d59121f281cde3238a5275a3f7be3496e47a477",
+    "trainer": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-981\\frozen\\ach-train.exe",
+    "trainer_sha256": "e6619efa060636509c018f2fb7fb0a2f56864e828a3b93f50a9320afb3ecbe15"
+  },
+  "workspace_tests_passed": 632,
+  "ignored_inspector_test_separately_passed": true,
+  "viewer_tests_passed": 30,
+  "actual_source_review_sha256": "1cdca048e68dae231f34c1d526ee8027741dcc8aa8531cc51340a7b6c264f52b",
+  "real_training_parity": "pending ACH-978; no learned-strength claim"
+}

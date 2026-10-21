@@ -9,7 +9,7 @@ use ach_core::{
     policy::DensePolicy,
 };
 use ach_minibar::PolicyEpisode;
-use std::io::Write;
+use std::{borrow::Cow, io::Write};
 
 const GRADIENT_CONFIG_VERSION: u32 = 1;
 const GRADIENT_CHECKPOINT_VERSION: u32 = 1;
@@ -97,6 +97,21 @@ pub struct GradientTrainingConfig {
     /// Preserve the current raw actor at this update interval; zero disables archiving.
     #[serde(skip_serializing_if = "actor_archive_disabled")]
     pub actor_archive_interval: usize,
+    /// Sampled-PPO exploration temperature `T`: rollout sampling, the stored
+    /// log-probabilities, PPO ratios/losses/entropy and post-update diagnostics
+    /// all use a copy of the base actor whose final-layer weights and biases
+    /// are divided by `T`, i.e. softmax(logits / T). Gradients are pulled back
+    /// to the base actor by dividing final-layer entries by `T`. Critic/GAE,
+    /// the frozen greedy reference, greedy development evaluation, archives,
+    /// checkpoints and inference always use the untempered base actor. Exactly
+    /// `1.0` (the default) is omitted from serialization and takes the
+    /// unchanged arithmetic path.
+    #[serde(skip_serializing_if = "sampling_temperature_default")]
+    pub sampling_temperature: f32,
+}
+
+fn sampling_temperature_default(temperature: &f32) -> bool {
+    *temperature == 1.0
 }
 
 fn diagnostics_disabled(enabled: &bool) -> bool {
@@ -131,11 +146,17 @@ impl Default for GradientTrainingConfig {
             reward_profile: RewardProfile::Legacy,
             actor_advantage_baseline: ActorAdvantageBaseline::Gae,
             actor_archive_interval: 0,
+            sampling_temperature: 1.0,
         }
     }
 }
 
 impl GradientTrainingConfig {
+    /// True when sampled training uses a non-default exploration temperature.
+    fn tempered(&self) -> bool {
+        self.sampling_temperature != 1.0
+    }
+
     fn validate_shape(&self) -> Result<(), String> {
         if self.actor_advantage_baseline == ActorAdvantageBaseline::InitialReference
             && (self.algorithm != GradientAlgorithm::Ppo
@@ -195,6 +216,12 @@ impl GradientTrainingConfig {
                 "learning rates, PPO controls, and discount factors are outside finite bounds"
                     .into(),
             );
+        }
+        if !self.sampling_temperature.is_finite() || self.sampling_temperature <= 0.0 {
+            return Err("sampling_temperature must be finite and positive".into());
+        }
+        if self.tempered() && self.algorithm != GradientAlgorithm::Ppo {
+            return Err("sampling_temperature other than 1.0 requires PPO sampled rollouts".into());
         }
         if has_duplicates(&self.seeds) || has_duplicates(&self.development_seeds) {
             return Err("seed lists must not contain duplicates".into());
@@ -1143,6 +1170,189 @@ fn xavier_initialize(model: &mut DensePolicy, rng: &mut DeterministicRng) {
     }
 }
 
+/// First parameter of the final (output) layer in the flat `DensePolicy`
+/// layout: hidden rows come first, and a linear model is all final layer.
+fn final_layer_start(model: &DensePolicy) -> usize {
+    model.hidden * (model.input_names.len() + 1)
+}
+
+fn checked_temperature(temperature: f32) -> Result<f64, String> {
+    if !temperature.is_finite() || temperature <= 0.0 {
+        return Err("sampling_temperature must be finite and positive".into());
+    }
+    Ok(f64::from(temperature))
+}
+
+/// Clone of the base actor with final-layer weights and biases divided by `T`,
+/// so its masked softmax is softmax(base logits / T). Hidden layers are
+/// unchanged; every scaled value must stay finite in f32.
+fn tempered_actor(actor: &DensePolicy, temperature: f32) -> Result<DensePolicy, String> {
+    let divisor = checked_temperature(temperature)?;
+    actor.validate().map_err(display_err)?;
+    let mut tempered = actor.clone();
+    let start = final_layer_start(actor);
+    for parameter in &mut tempered.parameters[start..] {
+        let scaled = f64::from(*parameter) / divisor;
+        if !scaled.is_finite() || scaled.abs() > f64::from(f32::MAX) {
+            return Err("tempered actor parameter is non-finite or outside f32 range".into());
+        }
+        *parameter = scaled as f32;
+    }
+    tempered.validate().map_err(display_err)?;
+    Ok(tempered)
+}
+
+/// The actor used for sampled training: the base actor itself at exactly 1.0.
+fn actor_view(actor: &DensePolicy, temperature: f32) -> Result<Cow<'_, DensePolicy>, String> {
+    if temperature == 1.0 {
+        Ok(Cow::Borrowed(actor))
+    } else {
+        tempered_actor(actor, temperature).map(Cow::Owned)
+    }
+}
+
+/// Chain rule from the tempered actor back to the base actor: final-layer
+/// parameter gradients are divided by `T`; hidden-layer gradients already carry
+/// the scaled output weights through backprop and are left untouched.
+fn pull_back_final_layer(
+    gradient: &mut [f64],
+    model: &DensePolicy,
+    temperature: f32,
+) -> Result<(), String> {
+    let divisor = checked_temperature(temperature)?;
+    if gradient.len() != model.parameters.len() {
+        return Err("gradient length does not match the actor".into());
+    }
+    for value in &mut gradient[final_layer_start(model)..] {
+        *value /= divisor;
+        if !value.is_finite() || value.abs() > f64::from(f32::MAX) {
+            return Err(
+                "pulled-back final-layer gradient is non-finite or outside f32 range".into(),
+            );
+        }
+    }
+    Ok(())
+}
+
+/// A plan switch is a change of chosen action between consecutive controlled
+/// decisions, not the initial plan selection.
+fn count_plan_switches(decisions: &[PolicyDecision]) -> usize {
+    decisions
+        .windows(2)
+        .filter(|pair| pair[0].action != pair[1].action)
+        .count()
+}
+
+/// Per-episode mechanism counts derived only from the existing trace.
+#[derive(Clone, Debug, PartialEq)]
+struct TemperatureEpisode {
+    plan_switches: usize,
+    unforced: usize,
+    /// Unforced decisions whose sampled action is not the greedy (first
+    /// highest-logit enabled) action of the traced logits.
+    greedy_deviations: usize,
+    /// (sampled score - frozen initial reference score) / 1000 for the
+    /// episode in `initial_reference` mode; `None` otherwise.
+    reference_delta: Option<f64>,
+}
+
+fn greedy_action(decision: &PolicyDecision) -> usize {
+    let mut best: Option<usize> = None;
+    for (index, (&logit, &enabled)) in decision.logits.iter().zip(&decision.mask).enumerate() {
+        if enabled && best.is_none_or(|current| logit > decision.logits[current]) {
+            best = Some(index);
+        }
+    }
+    best.unwrap_or(decision.action)
+}
+
+fn temperature_episode(
+    decisions: &[PolicyDecision],
+    reference_delta: Option<f64>,
+) -> TemperatureEpisode {
+    let unforced: Vec<_> = decisions
+        .iter()
+        .filter(|decision| decision.mask.iter().filter(|enabled| **enabled).count() > 1)
+        .collect();
+    TemperatureEpisode {
+        plan_switches: count_plan_switches(decisions),
+        unforced: unforced.len(),
+        greedy_deviations: unforced
+            .iter()
+            .filter(|decision| decision.action != greedy_action(decision))
+            .count(),
+        reference_delta,
+    }
+}
+
+/// Counts of actor advantages before and after batch standardization; the
+/// zero-delta rows expose mean-centering turning exact ties into signal.
+fn actor_advantage_counts(raw: &[f32], standardized: &[f32]) -> serde_json::Value {
+    debug_assert_eq!(raw.len(), standardized.len());
+    let pairs = || raw.iter().zip(standardized);
+    serde_json::json!({
+        "eligible": raw.len(),
+        "raw_zero": raw.iter().filter(|v| **v == 0.0).count(),
+        "raw_nonzero": raw.iter().filter(|v| **v != 0.0).count(),
+        "raw_positive": raw.iter().filter(|v| **v > 0.0).count(),
+        "raw_negative": raw.iter().filter(|v| **v < 0.0).count(),
+        "standardized_positive": standardized.iter().filter(|v| **v > 0.0).count(),
+        "standardized_zero": standardized.iter().filter(|v| **v == 0.0).count(),
+        "standardized_negative": standardized.iter().filter(|v| **v < 0.0).count(),
+        "zero_raw_made_positive": pairs().filter(|(r, s)| **r == 0.0 && **s > 0.0).count(),
+        "zero_raw_made_negative": pairs().filter(|(r, s)| **r == 0.0 && **s < 0.0).count(),
+    })
+}
+
+/// Enabled-only history summary (`sampling_temperature != 1.0`).
+fn temperature_summary(
+    temperature: f32,
+    episodes: &[TemperatureEpisode],
+    actor_advantage: serde_json::Value,
+) -> serde_json::Value {
+    let mut sorted: Vec<usize> = episodes.iter().map(|e| e.plan_switches).collect();
+    sorted.sort_unstable();
+    let median = match sorted.len() {
+        0 => None,
+        n if n % 2 == 1 => Some(sorted[n / 2] as f64),
+        n => Some((sorted[n / 2 - 1] + sorted[n / 2]) as f64 / 2.0),
+    };
+    let mean =
+        (!sorted.is_empty()).then(|| sorted.iter().sum::<usize>() as f64 / sorted.len() as f64);
+    let deltas: Option<Vec<f64>> = episodes.iter().map(|e| e.reference_delta).collect();
+    let reference_delta = deltas.filter(|d| !d.is_empty()).map(|deltas| {
+        serde_json::json!({
+            "nonzero_episodes": deltas.iter().filter(|d| **d != 0.0).count(),
+            "zero_episodes": deltas.iter().filter(|d| **d == 0.0).count(),
+            "positive_episodes": deltas.iter().filter(|d| **d > 0.0).count(),
+            "negative_episodes": deltas.iter().filter(|d| **d < 0.0).count(),
+        })
+    });
+    serde_json::json!({
+        "schema_version": 1,
+        "temperature": temperature,
+        "episodes": episodes.len(),
+        "plan_switches": {
+            "per_episode": episodes.iter().map(|e| e.plan_switches).collect::<Vec<_>>(),
+            "median": median,
+            "mean": mean,
+            "max": sorted.last().copied(),
+        },
+        "unforced_decisions": episodes.iter().map(|e| e.unforced).collect::<Vec<_>>(),
+        "greedy_deviations": episodes.iter().map(|e| e.greedy_deviations).collect::<Vec<_>>(),
+        "reference_delta": reference_delta,
+        "actor_advantage": actor_advantage,
+    })
+}
+
+/// Outcome of one PPO update: the existing opt-in diagnostics plus the
+/// enabled-only advantage counts (`sampling_temperature != 1.0`).
+#[derive(Default)]
+struct PpoUpdate {
+    diagnostics: Option<serde_json::Value>,
+    actor_advantage: Option<serde_json::Value>,
+}
+
 #[derive(Clone)]
 struct PpoSample {
     decision: PolicyDecision,
@@ -1180,6 +1390,8 @@ struct RolloutBatch {
     ticks: u64,
     diagnostics: Vec<serde_json::Value>,
     reward_components: Option<RewardTotals>,
+    /// Filled only when `sampling_temperature != 1.0`.
+    temperature_episodes: Vec<TemperatureEpisode>,
 }
 
 fn gradient_train_loop(
@@ -1204,6 +1416,7 @@ fn gradient_train_loop(
         let rollout_behavior =
             RolloutBehavior::for_iteration(checkpoint.config.algorithm, iteration);
         let mut ppo_diagnostics = None;
+        let mut ppo_actor_advantage = None;
         let imitation_losses = match checkpoint.config.algorithm {
             GradientAlgorithm::Imitation => {
                 for example in rollout.imitation {
@@ -1221,7 +1434,9 @@ fn gradient_train_loop(
                 Some((before, after))
             }
             GradientAlgorithm::Ppo => {
-                ppo_diagnostics = train_ppo(checkpoint, rollout.ppo)?;
+                let update = train_ppo(checkpoint, rollout.ppo)?;
+                ppo_diagnostics = update.diagnostics;
+                ppo_actor_advantage = update.actor_advantage;
                 None
             }
         };
@@ -1291,6 +1506,13 @@ fn gradient_train_loop(
             row["initial_reference_episodes"] = reference.episodes.into();
             row["initial_reference_ticks"] = reference.native_ticks.into();
         }
+        if checkpoint.config.tempered() {
+            row["sampling_temperature"] = temperature_summary(
+                checkpoint.config.sampling_temperature,
+                &rollout.temperature_episodes,
+                ppo_actor_advantage.unwrap_or(serde_json::Value::Null),
+            );
+        }
         if checkpoint.config.diagnostics {
             row["diagnostics"] = serde_json::json!({
                 "schema_version": 1,
@@ -1338,6 +1560,7 @@ fn collect_training_rollouts(
         ticks: 0,
         diagnostics: Vec::new(),
         reward_components: None,
+        temperature_episodes: Vec::new(),
     };
     let teacher_rollout =
         checkpoint.config.algorithm == GradientAlgorithm::Imitation && iteration == 0;
@@ -1354,6 +1577,17 @@ fn collect_training_rollouts(
         .map(|job| (job, checkpoint.rng.next_u64()))
         .collect();
     let profile = checkpoint.config.reward_profile;
+    // Sampled PPO rollouts run the tempered actor, so the traced logits and
+    // old log-probabilities are tempered at the source. Everything else (and
+    // exactly 1.0) hands the rollout the base actor, as before.
+    let rollout_actor = actor_view(
+        &checkpoint.actor,
+        if checkpoint.config.algorithm == GradientAlgorithm::Ppo {
+            checkpoint.config.sampling_temperature
+        } else {
+            1.0
+        },
+    )?;
     let runs: Vec<Result<(usize, PolicyEpisode, RewardComponents), String>> = pool.install(|| {
         jobs.par_iter()
             .map(|(job, sample_seed)| {
@@ -1362,7 +1596,7 @@ fn collect_training_rollouts(
                 episode_config.seed = job.seed;
                 let bot = &mut episode_config.bots[checkpoint.config.side];
                 bot.platoon_policy = PlatoonPolicy::Learned;
-                bot.platoon_model = Some(checkpoint.actor.clone());
+                bot.platoon_model = Some(rollout_actor.as_ref().clone());
                 bot.policy_sampling = if checkpoint.config.algorithm == GradientAlgorithm::Ppo {
                     Some(PolicySamplingConfig { seed: *sample_seed })
                 } else {
@@ -1437,6 +1671,12 @@ fn collect_training_rollouts(
                 diagnostic["reference_actor_advantage"] = ((reward - reference) / 1000.0).into();
             }
             result.diagnostics.push(diagnostic);
+        }
+        if checkpoint.config.tempered() {
+            result.temperature_episodes.push(temperature_episode(
+                &decisions,
+                reference_score.map(|reference| reward - reference),
+            ));
         }
         match checkpoint.config.algorithm {
             GradientAlgorithm::Imitation => {
@@ -1618,10 +1858,7 @@ fn training_episode_diagnostics(
         }
     }
     // A switch is a change of chosen action, not the initial plan selection.
-    let switches = decisions
-        .windows(2)
-        .filter(|pair| pair[0].action != pair[1].action)
-        .count();
+    let switches = count_plan_switches(decisions);
     let profile = components.profile;
     let score = components.total;
     let mut row = serde_json::json!({
@@ -1750,9 +1987,14 @@ fn ppo_diagnostics_after_update(
 fn train_ppo(
     checkpoint: &mut GradientCheckpoint,
     mut samples: Vec<PpoSample>,
-) -> Result<Option<serde_json::Value>, String> {
+) -> Result<PpoUpdate, String> {
+    let tempered = checkpoint.config.tempered();
+    let temperature = checkpoint.config.sampling_temperature;
     if samples.is_empty() {
-        return Ok(None);
+        return Ok(PpoUpdate {
+            diagnostics: None,
+            actor_advantage: tempered.then(|| actor_advantage_counts(&[], &[])),
+        });
     }
     let mut diagnostics = if checkpoint.config.diagnostics {
         Some(ppo_diagnostics_before_update(&samples, &checkpoint.critic)?)
@@ -1764,6 +2006,13 @@ fn train_ppo(
         .filter(|sample| sample.actor_eligible)
         .map(|sample| f64::from(sample.advantage))
         .collect();
+    let raw_actor_advantages: Option<Vec<f32>> = tempered.then(|| {
+        samples
+            .iter()
+            .filter(|sample| sample.actor_eligible)
+            .map(|sample| sample.advantage)
+            .collect()
+    });
     if !actor_advantages.is_empty() {
         let mean = actor_advantages.iter().sum::<f64>() / actor_advantages.len() as f64;
         let variance = actor_advantages
@@ -1776,10 +2025,20 @@ fn train_ppo(
             sample.advantage = ((f64::from(sample.advantage) - mean) / stddev) as f32;
         }
     }
+    let actor_advantage = raw_actor_advantages.map(|raw| {
+        let standardized: Vec<f32> = samples
+            .iter()
+            .filter(|sample| sample.actor_eligible)
+            .map(|sample| sample.advantage)
+            .collect();
+        actor_advantage_counts(&raw, &standardized)
+    });
     for _ in 0..checkpoint.config.epochs {
         let mut indices: Vec<_> = (0..samples.len()).collect();
         checkpoint.rng.shuffle(&mut indices);
         for batch in indices.chunks(checkpoint.config.batch_size) {
+            // Re-derived per minibatch: the base actor changes after each step.
+            let sampled_actor = actor_view(&checkpoint.actor, temperature)?;
             let mut actor_gradient = vec![0.0_f64; checkpoint.actor.parameters.len()];
             let mut critic_gradient = vec![0.0_f64; checkpoint.critic.parameters.len()];
             let mut actor_examples = 0;
@@ -1788,7 +2047,7 @@ fn train_ppo(
                 let decision = &sample.decision;
                 if sample.actor_eligible {
                     let (_, actor) = ppo_loss_and_gradient(
-                        &checkpoint.actor,
+                        &sampled_actor,
                         &decision.inputs,
                         &decision.mask,
                         decision.action,
@@ -1811,9 +2070,16 @@ fn train_ppo(
                     *total += f64::from(value);
                 }
             }
+            let mut actor_gradient: Vec<f64> = actor_gradient
+                .into_iter()
+                .map(|value| value / actor_examples.max(1) as f64)
+                .collect();
+            if tempered {
+                pull_back_final_layer(&mut actor_gradient, &checkpoint.actor, temperature)?;
+            }
             let actor_gradient: Vec<f32> = actor_gradient
                 .into_iter()
-                .map(|value| (value / actor_examples.max(1) as f64) as f32)
+                .map(|value| value as f32)
                 .collect();
             let critic_gradient: Vec<f32> = critic_gradient
                 .into_iter()
@@ -1840,10 +2106,14 @@ fn train_ppo(
         }
     }
     if let Some(observer) = &mut diagnostics {
+        let sampled_actor = actor_view(&checkpoint.actor, temperature)?;
         observer["post_update"] =
-            ppo_diagnostics_after_update(&samples, &checkpoint.actor, checkpoint.config.clip)?;
+            ppo_diagnostics_after_update(&samples, &sampled_actor, checkpoint.config.clip)?;
     }
-    Ok(diagnostics)
+    Ok(PpoUpdate {
+        diagnostics,
+        actor_advantage,
+    })
 }
 
 fn append_gradient_history(output: &Path, row: &serde_json::Value) -> Result<(), String> {
@@ -2504,5 +2774,638 @@ mod tests {
             has_changed_nonbias,
             "conditional learning must change a non-bias weight"
         );
+    }
+
+    // ---- ACH-976: consistent sparse-deviation sampling temperature ----
+
+    fn temperature_policy(hidden: usize) -> DensePolicy {
+        let mut model = DensePolicy::zeroed(
+            "temperature-test",
+            vec!["x".into(), "y".into()],
+            vec!["a".into(), "b".into(), "c".into(), "d".into()],
+            hidden,
+        )
+        .unwrap();
+        for (index, parameter) in model.parameters.iter_mut().enumerate() {
+            *parameter = ((index as f32) * 0.37).sin() * 0.6;
+        }
+        model
+    }
+
+    #[test]
+    fn tempered_actor_divides_only_the_final_layer_and_scales_logits() {
+        let inputs = [0.4_f32, -0.2];
+        let mask = [true, false, true, true];
+        for hidden in [0, 2] {
+            let base = temperature_policy(hidden);
+            let tempered = tempered_actor(&base, 0.25).unwrap();
+            let start = hidden * (inputs.len() + 1);
+            assert_eq!(tempered.parameters[..start], base.parameters[..start]);
+            for (scaled, original) in tempered.parameters[start..]
+                .iter()
+                .zip(&base.parameters[start..])
+            {
+                assert_eq!(*scaled, original * 4.0, "final biases and weights / T");
+            }
+            assert_eq!(tempered.hidden, base.hidden);
+            assert_eq!(tempered.input_names, base.input_names);
+            let logits = base.logits(&inputs).unwrap();
+            let scaled = tempered.logits(&inputs).unwrap();
+            for (hot, original) in scaled.iter().zip(&logits) {
+                assert!(
+                    (hot - original * 4.0).abs() <= 1.0e-5 * (1.0 + original.abs() * 4.0),
+                    "hidden={hidden}: {hot} vs {original}/T"
+                );
+            }
+            // Masked probabilities are softmax(logits / T); argmax is invariant.
+            let probabilities = ach_core::platoon_policy::probabilities(&scaled, &mask).unwrap();
+            let enabled: Vec<usize> = (0..4).filter(|i| mask[*i]).collect();
+            let peak = enabled
+                .iter()
+                .map(|i| f64::from(logits[*i]) / 0.25)
+                .fold(f64::NEG_INFINITY, f64::max);
+            let total: f64 = enabled
+                .iter()
+                .map(|i| (f64::from(logits[*i]) / 0.25 - peak).exp())
+                .sum();
+            for i in enabled {
+                let expected = (f64::from(logits[i]) / 0.25 - peak).exp() / total;
+                assert!((f64::from(probabilities[i]) - expected).abs() < 1.0e-5);
+            }
+            assert_eq!(probabilities[1], 0.0);
+            assert_eq!(
+                base.choose(&inputs, &mask).unwrap(),
+                tempered.choose(&inputs, &mask).unwrap()
+            );
+        }
+        let base = temperature_policy(2);
+        assert!(matches!(
+            actor_view(&base, 1.0).unwrap(),
+            std::borrow::Cow::Borrowed(_)
+        ));
+        assert!(matches!(
+            actor_view(&base, 0.25).unwrap(),
+            std::borrow::Cow::Owned(_)
+        ));
+        assert_eq!(*actor_view(&base, 1.0).unwrap(), base);
+    }
+
+    #[test]
+    fn invalid_temperature_nonfinite_scaling_and_config_shape_are_refused() {
+        let base = temperature_policy(2);
+        for bad in [0.0, -1.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert!(tempered_actor(&base, bad).is_err(), "{bad}");
+            assert!(actor_view(&base, bad).is_err(), "{bad}");
+            let mut gradient = vec![0.0; base.parameters.len()];
+            assert!(pull_back_final_layer(&mut gradient, &base, bad).is_err());
+        }
+        let mut overflow = base.clone();
+        *overflow.parameters.last_mut().unwrap() = 3.0e38;
+        assert!(tempered_actor(&overflow, 0.25).is_err(), "f32 overflow");
+        let mut hidden_large = base.clone();
+        hidden_large.parameters[0] = 3.0e38;
+        assert!(
+            tempered_actor(&hidden_large, 0.25).is_ok(),
+            "hidden layers are never scaled"
+        );
+        let mut gradient = vec![0.0; base.parameters.len()];
+        *gradient.last_mut().unwrap() = 1.0e38;
+        assert!(pull_back_final_layer(&mut gradient, &base, 1.0e-3).is_err());
+        assert!(pull_back_final_layer(&mut [0.0; 3], &base, 0.5).is_err());
+
+        let ppo = |temperature| GradientTrainingConfig {
+            algorithm: GradientAlgorithm::Ppo,
+            train: vec!["train.json".into()],
+            development: vec!["dev.json".into()],
+            sampling_temperature: temperature,
+            ..GradientTrainingConfig::default()
+        };
+        for good in [0.25, 1.0, 4.0] {
+            ppo(good).validate_shape().unwrap();
+        }
+        for bad in [0.0, -0.5, f32::NAN, f32::INFINITY] {
+            assert!(ppo(bad).validate_shape().is_err(), "{bad}");
+        }
+        let mut imitation = ppo(0.5);
+        imitation.algorithm = GradientAlgorithm::Imitation;
+        assert!(imitation.validate_shape().is_err());
+        imitation.sampling_temperature = 1.0;
+        imitation.validate_shape().unwrap();
+    }
+
+    #[test]
+    fn pull_back_divides_only_final_layer_gradients() {
+        for hidden in [0, 2] {
+            let model = temperature_policy(hidden);
+            let start = hidden * 3;
+            let mut gradient = vec![1.0; model.parameters.len()];
+            pull_back_final_layer(&mut gradient, &model, 0.25).unwrap();
+            assert!(gradient[..start].iter().all(|g| *g == 1.0));
+            assert!(gradient[start..].iter().all(|g| *g == 4.0));
+        }
+    }
+
+    /// Loss and base-parameter gradient of the tempered PPO objective.
+    #[allow(clippy::too_many_arguments)]
+    fn tempered_ppo(
+        base: &DensePolicy,
+        temperature: f32,
+        inputs: &[f32],
+        mask: &[bool],
+        action: usize,
+        old_log_probability: f32,
+        advantage: f32,
+        entropy: f32,
+        pull_back: bool,
+    ) -> (f64, Vec<f64>) {
+        let tempered = tempered_actor(base, temperature).unwrap();
+        let (loss, gradient) = ppo_loss_and_gradient(
+            &tempered,
+            inputs,
+            mask,
+            action,
+            old_log_probability,
+            advantage,
+            0.2,
+            entropy,
+        )
+        .unwrap();
+        let mut gradient: Vec<f64> = gradient.iter().map(|g| f64::from(*g)).collect();
+        if pull_back {
+            pull_back_final_layer(&mut gradient, base, temperature).unwrap();
+        }
+        (loss, gradient)
+    }
+
+    #[test]
+    fn tempered_ppo_gradient_matches_finite_differences_through_hidden_and_output_parameters() {
+        let inputs = [0.4_f32, -0.2];
+        let mask = [true, false, true, true];
+        let action = 2;
+        let temperature = 0.25;
+        for hidden in [0, 2] {
+            let base = temperature_policy(hidden);
+            let tempered = tempered_actor(&base, temperature).unwrap();
+            let probability =
+                crate::gradient::action_distribution(&tempered, &inputs, &mask).unwrap()[action];
+            // (label, old-log-prob offset, advantage, policy branch is active)
+            let cases = [
+                ("unclipped positive", -0.05_f32, 0.7_f32, true),
+                ("unclipped negative", 0.05, -0.7, true),
+                ("clipped positive", -0.5, 0.7, false),
+                ("clipped negative", 0.5, -0.7, false),
+            ];
+            for (label, offset, advantage, active) in cases {
+                let old = probability.ln() + offset;
+                let entropy = 0.13;
+                let (_, analytic) = tempered_ppo(
+                    &base,
+                    temperature,
+                    &inputs,
+                    &mask,
+                    action,
+                    old,
+                    advantage,
+                    entropy,
+                    true,
+                );
+                let (_, policy_only) = tempered_ppo(
+                    &base,
+                    temperature,
+                    &inputs,
+                    &mask,
+                    action,
+                    old,
+                    advantage,
+                    0.0,
+                    true,
+                );
+                assert_eq!(
+                    policy_only.iter().any(|g| g.abs() > 1.0e-4),
+                    active,
+                    "{label}: policy branch activity"
+                );
+                let objective = |candidate: &DensePolicy| {
+                    tempered_ppo(
+                        candidate,
+                        temperature,
+                        &inputs,
+                        &mask,
+                        action,
+                        old,
+                        advantage,
+                        entropy,
+                        true,
+                    )
+                    .0
+                };
+                let mut worst_naive = 0.0_f64;
+                let (_, naive) = tempered_ppo(
+                    &base,
+                    temperature,
+                    &inputs,
+                    &mask,
+                    action,
+                    old,
+                    advantage,
+                    entropy,
+                    false,
+                );
+                let start = hidden * (inputs.len() + 1);
+                for index in 0..base.parameters.len() {
+                    let epsilon = 1.0e-3;
+                    let mut plus = base.clone();
+                    plus.parameters[index] += epsilon;
+                    let mut minus = base.clone();
+                    minus.parameters[index] -= epsilon;
+                    let numeric = (objective(&plus) - objective(&minus)) / f64::from(2.0 * epsilon);
+                    let tolerance = 5.0e-3_f64.max(numeric.abs() * 5.0e-3);
+                    assert!(
+                        (numeric - analytic[index]).abs() < tolerance,
+                        "{label} hidden={hidden} parameter {index} ({}): numeric {numeric} analytic {}",
+                        if index < start {
+                            "hidden layer"
+                        } else {
+                            "output layer"
+                        },
+                        analytic[index]
+                    );
+                    worst_naive = worst_naive.max((numeric - naive[index]).abs());
+                }
+                // Active policy branches differ by O(1); a clipped branch keeps
+                // only the small entropy term, which still must be detectable.
+                let floor = if active { 0.05 } else { 1.0e-3 };
+                assert!(
+                    worst_naive > floor,
+                    "{label} hidden={hidden}: omitting the 1/T pull-back must be detectable ({worst_naive})"
+                );
+            }
+        }
+    }
+
+    fn ppo_checkpoint(
+        actor: &DensePolicy,
+        critic: DensePolicy,
+        config: GradientTrainingConfig,
+    ) -> GradientCheckpoint {
+        let critic_parameters = critic.parameters.len();
+        GradientCheckpoint {
+            schema_version: GRADIENT_CHECKPOINT_VERSION,
+            build_identity: serde_json::Value::Null,
+            config,
+            input_fingerprint: String::new(),
+            bundle_inputs: Vec::new(),
+            actor: actor.clone(),
+            critic,
+            actor_optimizer: Adam::new(actor.parameters.len()),
+            critic_optimizer: Adam::new(critic_parameters),
+            rng: DeterministicRng::new(2),
+            completed_iterations: 0,
+            best_development_score: 0.0,
+            best_train_rollout_score_before_update: 0.0,
+            best_train_rollout_behavior: RolloutBehavior::Greedy,
+            best_iteration: 0,
+            best_actor: actor.clone(),
+            completed_episodes: 0,
+            native_ticks: 0,
+            imitation_examples: Vec::new(),
+            baselines: Vec::new(),
+            initial_reference: None,
+        }
+    }
+
+    fn single_input_actor(hidden: usize) -> DensePolicy {
+        let mut actor = DensePolicy::zeroed(
+            "test",
+            vec!["x".into()],
+            vec!["a".into(), "b".into(), "c".into(), "d".into()],
+            hidden,
+        )
+        .unwrap();
+        for (index, parameter) in actor.parameters.iter_mut().enumerate() {
+            *parameter = ((index as f32) * 0.53).sin() * 0.7;
+        }
+        actor
+    }
+
+    /// Two eligible samples whose old log-probabilities are (almost) the
+    /// tempered actor's, as a tempered rollout would have recorded them.
+    fn tempered_samples(base: &DensePolicy, temperature: f32, offset: f32) -> Vec<PpoSample> {
+        let tempered = tempered_actor(base, temperature).unwrap();
+        let mask = [true, true, false, true];
+        [(0_usize, 1.0_f32, 0.5_f32), (3, -0.5, -0.8)]
+            .into_iter()
+            .map(|(action, advantage, x)| {
+                let mut decision = policy_decision(0, 0, mask, PolicyBehavior::Sampled);
+                decision.inputs = vec![x];
+                decision.action = action;
+                decision.log_probability =
+                    crate::gradient::action_distribution(&tempered, &decision.inputs, &mask)
+                        .unwrap()[action]
+                        .ln()
+                        + offset;
+                PpoSample {
+                    decision,
+                    advantage,
+                    return_target: 0.4,
+                    actor_eligible: true,
+                }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn tempered_update_steps_the_base_actor_with_the_pulled_back_tempered_gradient() {
+        let temperature = 0.25_f32;
+        for hidden in [0, 2] {
+            let base = single_input_actor(hidden);
+            let critic =
+                DensePolicy::zeroed("test", vec!["x".into()], vec!["value".into()], 0).unwrap();
+            let config = |temperature| GradientTrainingConfig {
+                algorithm: GradientAlgorithm::Ppo,
+                epochs: 1,
+                batch_size: 8,
+                learning_rate: 0.05,
+                entropy: 0.01,
+                sampling_temperature: temperature,
+                ..GradientTrainingConfig::default()
+            };
+            let samples = tempered_samples(&base, temperature, 0.03);
+
+            let mut checkpoint = ppo_checkpoint(&base, critic.clone(), config(temperature));
+            train_ppo(&mut checkpoint, samples.clone()).unwrap();
+
+            // Independent re-derivation: standardize, differentiate the
+            // tempered actor, divide final-layer entries by T, step the base.
+            let raw: Vec<f64> = samples.iter().map(|s| f64::from(s.advantage)).collect();
+            let mean = raw.iter().sum::<f64>() / raw.len() as f64;
+            let deviation = (raw.iter().map(|v| (v - mean).powi(2)).sum::<f64>()
+                / raw.len() as f64)
+                .sqrt()
+                .max(1.0e-6);
+            let tempered = tempered_actor(&base, temperature).unwrap();
+            let mut total = vec![0.0_f64; base.parameters.len()];
+            for sample in &samples {
+                let advantage = ((f64::from(sample.advantage) - mean) / deviation) as f32;
+                let decision = &sample.decision;
+                let (_, gradient) = ppo_loss_and_gradient(
+                    &tempered,
+                    &decision.inputs,
+                    &decision.mask,
+                    decision.action,
+                    decision.log_probability,
+                    advantage,
+                    0.2,
+                    0.01,
+                )
+                .unwrap();
+                for (sum, value) in total.iter_mut().zip(gradient) {
+                    *sum += f64::from(value);
+                }
+            }
+            for value in &mut total {
+                *value /= samples.len() as f64;
+            }
+            pull_back_final_layer(&mut total, &base, temperature).unwrap();
+            let gradient: Vec<f32> = total.into_iter().map(|v| v as f32).collect();
+            let mut expected = base.parameters.clone();
+            Adam::new(expected.len())
+                .update(&mut expected, &gradient, 0.05, 1.0)
+                .unwrap();
+            assert_eq!(checkpoint.actor.parameters, expected, "hidden={hidden}");
+            assert_ne!(checkpoint.actor.parameters, base.parameters);
+            assert_eq!(checkpoint.actor.hidden, base.hidden);
+            assert_eq!(checkpoint.best_actor, base, "train_ppo never edits best");
+
+            // The same samples at T=1 (default path) give a different update.
+            let mut default = ppo_checkpoint(&base, critic, config(1.0));
+            train_ppo(&mut default, samples).unwrap();
+            assert_ne!(default.actor.parameters, checkpoint.actor.parameters);
+        }
+    }
+
+    #[test]
+    fn post_update_diagnostics_use_the_tempered_probabilities() {
+        let temperature = 0.25_f32;
+        let base = single_input_actor(2);
+        let critic =
+            DensePolicy::zeroed("test", vec!["x".into()], vec!["value".into()], 0).unwrap();
+        let mut samples = tempered_samples(&base, temperature, 0.0);
+        for sample in &mut samples {
+            sample.advantage = 0.0; // zero gradient: the actor stays at the base
+        }
+        let config = GradientTrainingConfig {
+            algorithm: GradientAlgorithm::Ppo,
+            epochs: 1,
+            batch_size: 8,
+            entropy: 0.0,
+            diagnostics: true,
+            sampling_temperature: temperature,
+            ..GradientTrainingConfig::default()
+        };
+        let mut checkpoint = ppo_checkpoint(&base, critic, config);
+        let update = train_ppo(&mut checkpoint, samples.clone()).unwrap();
+        assert_eq!(checkpoint.actor.parameters, base.parameters);
+        let diagnostics = update.diagnostics.unwrap();
+        let post = &diagnostics["post_update"];
+        assert_eq!(post["actor_sample_count"], 2);
+        let ratio = post["mean_probability_ratio"].as_f64().unwrap();
+        assert!((ratio - 1.0).abs() < 1.0e-5, "tempered ratio {ratio}");
+        assert!(post["approx_kl"].as_f64().unwrap().abs() < 1.0e-8);
+        // The untempered actor sees these old probabilities as a large shift,
+        // so a passing check above cannot come from default-temperature math.
+        let wrong = ppo_diagnostics_after_update(&samples, &base, 0.2).unwrap();
+        let wrong_ratio = wrong["mean_probability_ratio"].as_f64().unwrap();
+        assert!(
+            (wrong_ratio - 1.0).abs() > 0.02,
+            "control ratio {wrong_ratio}"
+        );
+    }
+
+    #[test]
+    fn advantage_counts_expose_zero_delta_samples_made_positive_by_centering() {
+        let counts = actor_advantage_counts(&[0.0, 0.0, 0.0, -1.0], &[0.577, 0.577, 0.577, -1.73]);
+        assert_eq!(counts["eligible"], 4);
+        assert_eq!(counts["raw_zero"], 3);
+        assert_eq!(counts["raw_nonzero"], 1);
+        assert_eq!(counts["raw_negative"], 1);
+        assert_eq!(counts["raw_positive"], 0);
+        assert_eq!(counts["standardized_positive"], 3);
+        assert_eq!(counts["standardized_negative"], 1);
+        assert_eq!(counts["standardized_zero"], 0);
+        assert_eq!(counts["zero_raw_made_positive"], 3);
+        assert_eq!(counts["zero_raw_made_negative"], 0);
+        let empty = actor_advantage_counts(&[], &[]);
+        assert_eq!(empty["eligible"], 0);
+    }
+
+    #[test]
+    fn episode_mechanism_counts_use_trace_data_and_the_existing_switch_definition() {
+        let all = [true; 4];
+        let mut decisions = Vec::new();
+        for (tick, mask, logits, action) in [
+            (0, all, [0.1, 0.9, 0.0, 0.0], 1),             // greedy
+            (1, all, [0.1, 0.9, 0.0, 0.0], 2),             // deviation, switch
+            (2, [false, true, false, false], [0.0; 4], 1), // forced, switch
+            (3, all, [0.5, 0.4, 0.0, 0.0], 0),             // greedy, switch
+            (4, all, [0.5, 0.4, 0.0, 0.0], 0),             // greedy
+            (5, all, [0.2, 0.2, 0.0, 0.0], 1),             // tie: first max is 0, deviation
+        ] {
+            let mut decision = policy_decision(0, tick, mask, PolicyBehavior::Sampled);
+            decision.logits = logits.to_vec();
+            decision.action = action;
+            decisions.push(decision);
+        }
+        assert_eq!(count_plan_switches(&decisions), 4);
+        let episode = temperature_episode(&decisions, Some(0.0));
+        assert_eq!(episode.plan_switches, 4);
+        assert_eq!(episode.unforced, 5);
+        assert_eq!(episode.greedy_deviations, 2);
+        assert_eq!(episode.reference_delta, Some(0.0));
+
+        let make = |switches: usize| TemperatureEpisode {
+            plan_switches: switches,
+            unforced: 10,
+            greedy_deviations: switches / 2,
+            reference_delta: Some(if switches == 7 { -0.5 } else { 0.0 }),
+        };
+        let summary = temperature_summary(
+            0.25,
+            &[make(3), make(1), make(7), make(5)],
+            serde_json::Value::Null,
+        );
+        assert_eq!(summary["schema_version"], 1);
+        assert_eq!(summary["temperature"], 0.25);
+        assert_eq!(summary["episodes"], 4);
+        assert_eq!(summary["plan_switches"]["median"], 4.0);
+        assert_eq!(summary["plan_switches"]["max"], 7);
+        assert_eq!(summary["plan_switches"]["mean"], 4.0);
+        assert_eq!(
+            summary["plan_switches"]["per_episode"],
+            serde_json::json!([3, 1, 7, 5])
+        );
+        assert_eq!(summary["reference_delta"]["nonzero_episodes"], 1);
+        assert_eq!(summary["reference_delta"]["negative_episodes"], 1);
+        let odd = temperature_summary(0.25, &[make(3), make(1), make(7)], serde_json::Value::Null);
+        assert_eq!(odd["plan_switches"]["median"], 3.0);
+        let no_reference = temperature_summary(
+            0.5,
+            &[TemperatureEpisode {
+                reference_delta: None,
+                ..make(2)
+            }],
+            serde_json::Value::Null,
+        );
+        assert!(no_reference["reference_delta"].is_null());
+    }
+
+    #[test]
+    fn rollout_trace_logits_and_old_log_probabilities_come_from_the_tempered_actor() {
+        let dir = std::env::temp_dir().join(format!(
+            "ach-976-rollout-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        // Hold keeps the full action mask, and the 60-tick plan dwell leaves
+        // several unforced decisions inside the horizon.
+        let mut episode = ach_minibar::EpisodeConfig {
+            max_ticks: 240,
+            ..Default::default()
+        };
+        for bot in &mut episode.bots {
+            bot.deadline = ach_core::Tick(240);
+            bot.expires = ach_core::Tick(300);
+        }
+        episode.bots[0].mission = ach_core::MissionKind::Hold;
+        let scenario = dir.join("train.json");
+        fs::write(&scenario, serde_json::to_vec(&episode).unwrap()).unwrap();
+        let cases = prepare_cases(&[scenario], 0).unwrap();
+        let mut base = platoon_policy::new_model(2).unwrap();
+        let output_start = base.hidden * (base.input_names.len() + 1);
+        for (index, parameter) in base.parameters.iter_mut().enumerate() {
+            *parameter = if index < output_start {
+                ((index as f32) * 0.37).sin() * 0.2
+            } else {
+                ((index as f32) * 0.91).cos() * 0.8
+            };
+        }
+        let critic = new_critic(&base, &mut DeterministicRng::new(5)).unwrap();
+        let pool = worker_pool(1).unwrap();
+        let mut rng_after = Vec::new();
+        for temperature in [1.0_f32, 0.25] {
+            let config = GradientTrainingConfig {
+                algorithm: GradientAlgorithm::Ppo,
+                seeds: vec![7, 19],
+                hidden: 2,
+                sampling_temperature: temperature,
+                ..GradientTrainingConfig::default()
+            };
+            let mut checkpoint = ppo_checkpoint(&base, critic.clone(), config);
+            let batch = collect_training_rollouts(&mut checkpoint, &cases, 0, &pool).unwrap();
+            rng_after.push(checkpoint.rng.clone());
+            assert_eq!(batch.episodes, 2);
+            let expected = tempered_actor(&base, temperature).unwrap();
+            let mut eligible = 0;
+            for sample in &batch.ppo {
+                let decision = &sample.decision;
+                assert_eq!(decision.behavior, PolicyBehavior::Sampled);
+                // Exactly the logits of the tempered model, not the base one.
+                assert_eq!(decision.logits, expected.logits(&decision.inputs).unwrap());
+                let base_logits = base.logits(&decision.inputs).unwrap();
+                for (stored, original) in decision.logits.iter().zip(&base_logits) {
+                    let target = original / temperature;
+                    assert!((stored - target).abs() <= 1.0e-4 * (1.0 + target.abs()));
+                }
+                let probabilities =
+                    ach_core::platoon_policy::probabilities(&decision.logits, &decision.mask)
+                        .unwrap();
+                assert_eq!(
+                    decision.log_probability,
+                    probabilities[decision.action].ln()
+                );
+                let analytic = crate::gradient::action_log_probability(
+                    &expected,
+                    &decision.inputs,
+                    &decision.mask,
+                    decision.action,
+                )
+                .unwrap();
+                assert!((f64::from(decision.log_probability) - analytic).abs() < 1.0e-5);
+                if sample.actor_eligible {
+                    eligible += 1;
+                }
+            }
+            assert!(
+                eligible > 0,
+                "scenario must contain unforced sampled decisions"
+            );
+            // On-policy start: ratio 1 for the tempered actor.
+            let diagnostics = ppo_diagnostics_after_update(&batch.ppo, &expected, 0.2).unwrap();
+            let ratio = diagnostics["mean_probability_ratio"].as_f64().unwrap();
+            assert!(
+                (ratio - 1.0).abs() < 1.0e-5,
+                "T={temperature} ratio {ratio}"
+            );
+            if temperature != 1.0 {
+                let control = ppo_diagnostics_after_update(&batch.ppo, &base, 0.2).unwrap();
+                let wrong = control["mean_probability_ratio"].as_f64().unwrap();
+                assert!(
+                    (wrong - 1.0).abs() > 0.01,
+                    "untempered control ratio {wrong}"
+                );
+                assert_eq!(batch.temperature_episodes.len(), 2);
+            } else {
+                assert!(batch.temperature_episodes.is_empty());
+            }
+        }
+        assert_eq!(
+            rng_after[0], rng_after[1],
+            "temperature must not change how the trainer RNG is consumed"
+        );
+        let _ = fs::remove_dir_all(dir);
     }
 }
