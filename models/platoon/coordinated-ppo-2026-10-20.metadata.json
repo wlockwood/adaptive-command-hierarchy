@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "status": "unpromoted",
+  "algorithm": "ppo",
+  "selection": "best development score, iteration 640, hidden8, optimization seed23",
+  "sha256": "c1f4d116a0cea56739afc9d24627b4fb72ef38cc1c82ae68b3be3c8001bff859",
+  "qualification": "design-docs/qualification/2026-10-20-coordinated-training-complete.json",
+  "build_identity": {
+    "ach": "5833893d3b4dd916",
+    "algorithm": "fnv1a64-path-and-content-v1",
+    "minibar": "69a7661a6a4faf5d",
+    "stage": "cargo-build"
+  },
+  "source_commit": "89a6ed98d9ebc9534e7df56537ac9e0b7ddb4699",
+  "minibar_revision": "12c6356013df8399c8c18c62e982b2d2e6486f43",
+  "execution": "coordinated",
+  "completed_iterations": 4096,
+  "completed_episodes": 73782,
+  "native_ticks": 123217380,
+  "development": {
+    "goals": 4,
+    "episodes": 6,
+    "raid_losses_initial": [
+      4,
+      4
+    ],
+    "raid_losses_selected": [
+      1,
+      1
+    ],
+    "withdraw_goals": 0,
+    "withdraw_episodes": 2,
+    "rejected": 0
+  },
+  "held_out_evaluated": false,
+  "note": "Default unchanged; Synchronized not enabled in training. Best checkpoint retained; final iteration development score regressed. Scores from earlier executor/opponent experiments are not matched learning gains."
+}

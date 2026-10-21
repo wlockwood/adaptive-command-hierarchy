@@ -1,0 +1,262 @@
+{
+  "schema_version": 1,
+  "status": "completed campaign; selected model unpromoted",
+  "selection": {
+    "completed_iterations": 4096,
+    "completed_episodes": 73782,
+    "native_ticks": 123217380,
+    "best_iteration": 640,
+    "best_development_score": 686.1905714285714,
+    "build_identity": {
+      "ach": "5833893d3b4dd916",
+      "algorithm": "fnv1a64-path-and-content-v1",
+      "minibar": "69a7661a6a4faf5d",
+      "stage": "cargo-build"
+    },
+    "input_fingerprint": "e54bf15e03f2a1bcd47d31b5bd2882e99e57110a2c22d3d7ddad61004e408854",
+    "snapshot_at_utc": "2026-10-21T00:31:19.705592+00:00",
+    "source_commit": "89a6ed98d9ebc9534e7df56537ac9e0b7ddb4699",
+    "partition": "development only; no held-out selection or promotion",
+    "model_sha256": "c1f4d116a0cea56739afc9d24627b4fb72ef38cc1c82ae68b3be3c8001bff859"
+  },
+  "model": "models/platoon/coordinated-ppo-2026-10-20.json",
+  "default_model_changed": false,
+  "training_execution": "coordinated",
+  "final_iteration_development_score": 345.91,
+  "selection_rule": "best recorded development score, not final iteration",
+  "ordinary_replay_executable": "f222adc source, Coordinated mode; retained executors independently match frozen controls byte for byte",
+  "ordinary_results": [
+    {
+      "scenario": "raid-ringed-nest",
+      "seed": 31,
+      "policy": "initial",
+      "success": true,
+      "losses": 4,
+      "survivors": 3,
+      "actor_reason": "evidence_unavailable",
+      "rejected": 0,
+      "run": "runs/coordinated-training-final-eval/raid-ringed-nest-31-initial"
+    },
+    {
+      "scenario": "raid-ringed-nest",
+      "seed": 31,
+      "policy": "candidate",
+      "success": true,
+      "losses": 1,
+      "survivors": 6,
+      "actor_reason": "evidence_unavailable",
+      "rejected": 0,
+      "run": "runs/coordinated-training-final-eval/raid-ringed-nest-31-candidate"
+    },
+    {
+      "scenario": "raid-ringed-nest",
+      "seed": 43,
+      "policy": "initial",
+      "success": true,
+      "losses": 4,
+      "survivors": 3,
+      "actor_reason": "evidence_unavailable",
+      "rejected": 0,
+      "run": "runs/coordinated-training-final-eval/raid-ringed-nest-43-initial"
+    },
+    {
+      "scenario": "raid-ringed-nest",
+      "seed": 43,
+      "policy": "candidate",
+      "success": true,
+      "losses": 1,
+      "survivors": 6,
+      "actor_reason": "evidence_unavailable",
+      "rejected": 0,
+      "run": "runs/coordinated-training-final-eval/raid-ringed-nest-43-candidate"
+    },
+    {
+      "scenario": "defend-eastern-factory",
+      "seed": 31,
+      "policy": "initial",
+      "success": true,
+      "losses": 0,
+      "survivors": 6,
+      "actor_reason": "objective_met",
+      "rejected": 0,
+      "run": "runs/coordinated-training-final-eval/defend-eastern-factory-31-initial"
+    },
+    {
+      "scenario": "defend-eastern-factory",
+      "seed": 31,
+      "policy": "candidate",
+      "success": true,
+      "losses": 0,
+      "survivors": 6,
+      "actor_reason": "objective_met",
+      "rejected": 0,
+      "run": "runs/coordinated-training-final-eval/defend-eastern-factory-31-candidate"
+    },
+    {
+      "scenario": "defend-eastern-factory",
+      "seed": 43,
+      "policy": "initial",
+      "success": true,
+      "losses": 0,
+      "survivors": 6,
+      "actor_reason": "objective_met",
+      "rejected": 0,
+      "run": "runs/coordinated-training-final-eval/defend-eastern-factory-43-initial"
+    },
+    {
+      "scenario": "defend-eastern-factory",
+      "seed": 43,
+      "policy": "candidate",
+      "success": true,
+      "losses": 0,
+      "survivors": 6,
+      "actor_reason": "objective_met",
+      "rejected": 0,
+      "run": "runs/coordinated-training-final-eval/defend-eastern-factory-43-candidate"
+    },
+    {
+      "scenario": "withdraw-southwest-column",
+      "seed": 31,
+      "policy": "initial",
+      "success": false,
+      "losses": 1,
+      "survivors": 5,
+      "actor_reason": "deadline_exceeded",
+      "rejected": 0,
+      "run": "runs/coordinated-training-final-eval/withdraw-southwest-column-31-initial"
+    },
+    {
+      "scenario": "withdraw-southwest-column",
+      "seed": 31,
+      "policy": "candidate",
+      "success": false,
+      "losses": 1,
+      "survivors": 5,
+      "actor_reason": "deadline_exceeded",
+      "rejected": 0,
+      "run": "runs/coordinated-training-final-eval/withdraw-southwest-column-31-candidate"
+    },
+    {
+      "scenario": "withdraw-southwest-column",
+      "seed": 43,
+      "policy": "initial",
+      "success": false,
+      "losses": 1,
+      "survivors": 5,
+      "actor_reason": "deadline_exceeded",
+      "rejected": 0,
+      "run": "runs/coordinated-training-final-eval/withdraw-southwest-column-43-initial"
+    },
+    {
+      "scenario": "withdraw-southwest-column",
+      "seed": 43,
+      "policy": "candidate",
+      "success": false,
+      "losses": 1,
+      "survivors": 5,
+      "actor_reason": "deadline_exceeded",
+      "rejected": 0,
+      "run": "runs/coordinated-training-final-eval/withdraw-southwest-column-43-candidate"
+    }
+  ],
+  "native_participation": [
+    {
+      "seed": 31,
+      "verified_native_ticks": 1980,
+      "all_six_main_members_survive": true,
+      "main_combat_shooters": 6,
+      "peak_distinct_combat_shooters_60ticks": 5,
+      "units": [
+        {
+          "id": "4294967296",
+          "definition": "armpw",
+          "first_combat_shot_tick": 1373,
+          "captured_combat_launches": 86
+        },
+        {
+          "id": "4294967297",
+          "definition": "armflash",
+          "first_combat_shot_tick": 1405,
+          "captured_combat_launches": 53
+        },
+        {
+          "id": "4294967298",
+          "definition": "armrock",
+          "first_combat_shot_tick": 1397,
+          "captured_combat_launches": 3
+        },
+        {
+          "id": "4294967299",
+          "definition": "armwar",
+          "first_combat_shot_tick": 1494,
+          "captured_combat_launches": 15
+        },
+        {
+          "id": "4294967300",
+          "definition": "armpw",
+          "first_combat_shot_tick": 1380,
+          "captured_combat_launches": 82
+        },
+        {
+          "id": "4294967301",
+          "definition": "armart",
+          "first_combat_shot_tick": 1587,
+          "captured_combat_launches": 2
+        }
+      ]
+    },
+    {
+      "seed": 43,
+      "verified_native_ticks": 1980,
+      "all_six_main_members_survive": true,
+      "main_combat_shooters": 6,
+      "peak_distinct_combat_shooters_60ticks": 6,
+      "units": [
+        {
+          "id": "4294967296",
+          "definition": "armpw",
+          "first_combat_shot_tick": 1368,
+          "captured_combat_launches": 86
+        },
+        {
+          "id": "4294967297",
+          "definition": "armflash",
+          "first_combat_shot_tick": 1405,
+          "captured_combat_launches": 55
+        },
+        {
+          "id": "4294967298",
+          "definition": "armrock",
+          "first_combat_shot_tick": 1393,
+          "captured_combat_launches": 5
+        },
+        {
+          "id": "4294967299",
+          "definition": "armwar",
+          "first_combat_shot_tick": 1494,
+          "captured_combat_launches": 9
+        },
+        {
+          "id": "4294967300",
+          "definition": "armpw",
+          "first_combat_shot_tick": 1380,
+          "captured_combat_launches": 82
+        },
+        {
+          "id": "4294967301",
+          "definition": "armart",
+          "first_combat_shot_tick": 1968,
+          "captured_combat_launches": 1
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "Development only, not held-out model qualification or promotion.",
+    "Same 4/6 development goal count as initial policy; both withdrawal cases fail.",
+    "Last iteration weaker than best; do not claim steady PPO convergence.",
+    "Shot launch counters do not establish attributed impact damage.",
+    "Synchronized approach not enabled in this campaign."
+  ],
+  "next": "agent-board/ACH-813-support-fire-lanes.md"
+}

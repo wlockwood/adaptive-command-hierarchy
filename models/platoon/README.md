@@ -1,5 +1,14 @@
 # Experimental platoon policy
 
+`coordinated-ppo-2026-10-20.json` is the latest **unpromoted** Coordinated-execution PPO candidate. The 4,096-iteration campaign completed 73,782 episodes; development selection retained iteration 640. Both development raids still win with losses 4 -> 1 on each seed; defenses win and withdrawals fail, retaining 4/6 goals. All six main-force members survive and record combat-target shots in the two raids. This is development evidence, not held-out qualification, steady convergence or promotion. The final iteration scored worse than the retained checkpoint. [Metadata](coordinated-ppo-2026-10-20.metadata.json), [completion receipt](../../design-docs/qualification/2026-10-20-coordinated-training-complete.json).
+
+```powershell
+cargo run --release -p ach-runner --locked -- --scenario examples/bar-platoon-curriculum/development/raid-ringed-nest.json --seed 31 --platoon-model models/platoon/coordinated-ppo-2026-10-20.json --combat-execution coordinated --out runs/my-coordinated-ppo
+Start-Process .\runs\my-coordinated-ppo\replay.html
+```
+
+Synchronized approach was not enabled in that campaign. Older scores below describe their original frozen executors and opponents; the former gradient model scores 17/24 assessment and 11/24 transfer under the current stronger combat/defense executors, as recorded in [combat results](../../design-docs/ACH-Coordinated-Combat-Results.md).
+
 `bar-gradient-imitation-2026-10-20.json` is the Direct-teacher gradient POC on the corrected native splash kernel. It achieves 20/24 assessment and 19/24 transfer goals, matching current Direct. PPO retained this warmstart because no update improved development score. It remains **unpromoted**; withdrawal failures and role-aware execution are open. See [gradient results](../../design-docs/ACH-Gradient-Training-Results.md) and [metadata](bar-gradient-imitation-2026-10-20.metadata.json). This is a different simulator experiment from the overnight and synthetic models below.
 
 `experimental-v4.json` is the development-selected hidden-8 network from optimization seed 1, generation 53. It uses `ach-platoon-features-v1` and the Direct/Screen/Pincer/Regroup action order. One shared policy serves the platoon; squads and units retain their own execution state.

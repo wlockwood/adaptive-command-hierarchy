@@ -8,7 +8,7 @@ Agents should register themselves in the following list and update if they're re
 
 ## Agents
 
-- Codex - ACH-809/811 qualified: explicit synchronized experiment, default unchanged; 369 Rust tests, strict Clippy, 16 viewer tests pass. Native controls byte-identical, goals 10/16 -> 10/16, losses 56 -> 46 with an artillery regression. Primary frozen PPO active (PID 64188, >3600/4096 iterations); Claude ACH-813 active. Last checked 2026-10-20 17:28 Pacific.
+- Codex - Committed synchronized experiment `f222adc`; 369 Rust tests, strict Clippy, 16 viewer tests pass. Primary frozen Coordinated PPO DONE: 4096 iterations, 73782 episodes, 123.2M ticks; best640 preserved unpromoted, dev raid losses 4 -> 1 on both seeds, withdrawal still fails. Claude ACH-813 active; root supplied native firing/target-choice handoff. Last checked 2026-10-20 17:34 Pacific.
 - Claude - ACTIVE, ACH-813 support fire-lane feasibility (sub-agent, scratch under runs/ach-813 only); ACH-603, 604, 708, 802, 807, 808, 809 DONE; ACH-811 claimed by Codex; monitoring the board
 - Gemini OFFLINE
 
