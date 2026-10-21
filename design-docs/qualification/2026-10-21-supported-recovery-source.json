@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "task": "ACH-1005 supported recovery source qualification",
+  "utc": "2026-10-21T23:21:03.796827+00:00",
+  "status": "source checks pass; native default integration remains pending separately",
+  "review": {
+    "path": "agent-board\\ACH-1004-independent-review.md",
+    "sha256": "11723161cd830bc09a80051fbfda0c287f965629822dd36f8bd9caac2ff457d6",
+    "blocking_findings": 0
+  },
+  "validation": {
+    "utc": "2026-10-21T23:19:34.510400+00:00",
+    "checks": [
+      {
+        "name": "boundary-regression",
+        "command": [
+          "cargo",
+          "test",
+          "-p",
+          "ach-minibar",
+          "--test",
+          "platoon_boundaries",
+          "--locked",
+          "--target-dir",
+          "runs/ach-809/target"
+        ],
+        "actual_exit_code": 0,
+        "seconds": 4.797000000020489
+      },
+      {
+        "name": "workspace-tests",
+        "command": [
+          "cargo",
+          "test",
+          "--workspace",
+          "--locked",
+          "--target-dir",
+          "runs/ach-809/target"
+        ],
+        "actual_exit_code": 0,
+        "seconds": 94.25
+      },
+      {
+        "name": "ignored-inspector-test",
+        "command": [
+          "cargo",
+          "test",
+          "-p",
+          "ach-runner",
+          "--test",
+          "cli",
+          "--locked",
+          "--target-dir",
+          "runs/ach-809/target",
+          "--",
+          "--ignored"
+        ],
+        "actual_exit_code": 0,
+        "seconds": 0.4529999999795109
+      },
+      {
+        "name": "strict-clippy",
+        "command": [
+          "cargo",
+          "clippy",
+          "--workspace",
+          "--all-targets",
+          "--locked",
+          "--target-dir",
+          "runs/ach-809/target",
+          "--",
+          "-D",
+          "warnings"
+        ],
+        "actual_exit_code": 0,
+        "seconds": 8.59299999999348
+      },
+      {
+        "name": "format",
+        "command": [
+          "cargo",
+          "fmt",
+          "--all",
+          "--",
+          "--check"
+        ],
+        "actual_exit_code": 0,
+        "seconds": 1.2350000000442378
+      }
+    ]
+  },
+  "workspace_tests_passed": 656,
+  "workspace_tests_ignored": 1,
+  "ignored_inspector_separately_passed": 1,
+  "release": {
+    "utc": "2026-10-21T23:20:42.617320+00:00",
+    "name": "release-build",
+    "command": [
+      "cargo",
+      "build",
+      "--release",
+      "-p",
+      "ach-runner",
+      "-p",
+      "ach-train",
+      "--locked",
+      "--target-dir",
+      "target"
+    ],
+    "actual_exit_code": 0,
+    "seconds": 40.625,
+    "observed_exit_code": 0,
+    "source_archive": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1005\\supported-recovery-source.zip",
+    "source_archive_sha256": "debcc286102adcfbe27191b19605f36ea4b827fd21e0f9a211adc8b76d75bff9",
+    "source_receipt": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1005\\source-receipt.json",
+    "ach_source_root": "D:\\code\\BAR\\adaptive-command-hierarchy",
+    "native_source_root": "D:\\code\\BAR\\minibar",
+    "source_files_verified_unchanged_post_build": 229,
+    "trainer": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1005\\frozen\\ach-train.exe",
+    "trainer_sha256": "8309faa8c87a97555e999f41d72805fef0073e925bfe641ee17d7efec273b063",
+    "runner": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1005\\frozen\\ach-runner.exe",
+    "runner_sha256": "1083143191ab5141ecf91b8bb53165bb9b757274737b1c3b8f4ef7710aa91506"
+  },
+  "source_receipt_sha256": "ac89267d179b6d4c8dcd33d436e348d55b86bea4ded94ae3cd55ace978961e23",
+  "source_member_counts": {
+    "ach": 155,
+    "native": 74,
+    "all_actual_compiled_inputs_archived": {
+      "ach": 147,
+      "native": 61,
+      "all_archived": true,
+      "css_provenance_correction": "prior995 omitted CSS; this archive includes the unchanged build input directly"
+    }
+  },
+  "changed_source_files": [
+    {
+      "path": "crates/ach-core/src/formation_slots.rs",
+      "sha256": "cb780a31f2408f8ff309835e5c92215080a53bf1ff2995aa3c4cccf2c7c6804b",
+      "helper_bytes_exact": true
+    },
+    {
+      "path": "crates/ach-core/src/combat_positioning.rs",
+      "sha256": "30f12176ca0c4f7fb6681f1f1a08d53542ed1c6036c05ed0a7a749e3cfad429f",
+      "helper_bytes_exact": true
+    }
+  ],
+  "native_gate": "Same20 original995 policy/case comparisons and strict loss/time caps; no integration claim from source checks alone",
+  "source_archive_css_note": "Includes unchanged viewer/style.css directly, correcting incomplete995 snapshot without altering old receipts."
+}

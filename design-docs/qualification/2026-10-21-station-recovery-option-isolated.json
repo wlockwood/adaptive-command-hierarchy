@@ -1,0 +1,66 @@
+{
+  "status": "isolated source-tested patch only; not integrated into main; native/default parity pending1009",
+  "patch": "design-docs\\experiments\\ACH-1008-station-recovery-option.patch",
+  "patch_sha256": "6422d6a6d97d518b40ec8e5ea8ae9325f13477e27d7acfa04e03cb79d90afba2",
+  "core_tests_passed": 394,
+  "boundary_tests_passed": 3,
+  "strict_clippy_and_rustfmt_pass": true,
+  "independent_review": "agent-board/ACH-1008-independent-review.md",
+  "source_receipt": {
+    "base_archive": "runs/ach-995/safe-tempo-source.zip",
+    "archive_raw": "811b0a85352d34da9623a3e612beb4ccb3dec95e6d5b1d6c671b2d315741597a",
+    "files": {
+      "crates/ach-core/src/formation_slots.rs": {
+        "before_raw": "ab399cd06cedf2f54708d313084f2881a00578c510f3ec8e79eb702b5f63b288",
+        "before_lf": "99f6cad6202e3fdb0906ba5415c5d7f923274ac4dd31cfe80aa059d5e0a60078",
+        "after_raw": "cb780a31f2408f8ff309835e5c92215080a53bf1ff2995aa3c4cccf2c7c6804b",
+        "after_lf": "489ad7459a7c8aca9a70886599f2d4fc5c3d7f9480f03a05e2918bf020422350",
+        "main_current_raw": "ab399cd06cedf2f54708d313084f2881a00578c510f3ec8e79eb702b5f63b288",
+        "main_still_995": true
+      },
+      "crates/ach-core/src/combat_positioning.rs": {
+        "before_raw": "a91c95fa35cd2a007d202f4a194ed6e1ed15c1a76d48410c0361d93bacbe8564",
+        "before_lf": "4a9de7c991fa910a8fc256109f21b5c4fd08c718168bd0caaca4cedd137f046d",
+        "after_raw": "65db57ad99664c2d0a38178cf497f8cf2582ef3aa576a24f1a0bf76a6a239796",
+        "after_lf": "65db57ad99664c2d0a38178cf497f8cf2582ef3aa576a24f1a0bf76a6a239796",
+        "main_current_raw": "a91c95fa35cd2a007d202f4a194ed6e1ed15c1a76d48410c0361d93bacbe8564",
+        "main_still_995": true
+      },
+      "crates/ach-core/src/runtime.rs": {
+        "before_raw": "57daa4f8f99f6cf7bf261126ce13ddd5bb29f8ab0b424a6fb8b18e4d91e9642c",
+        "before_lf": "57daa4f8f99f6cf7bf261126ce13ddd5bb29f8ab0b424a6fb8b18e4d91e9642c",
+        "after_raw": "6b0cfaf06f48520b51ec87724fb5bda9e96b24942625e293fc56b252a1448b0c",
+        "after_lf": "e88561dd8ba7aab7f01c7cd34ccb7dd35586a37511500b44df1ef757f7684e36",
+        "main_current_raw": "57daa4f8f99f6cf7bf261126ce13ddd5bb29f8ab0b424a6fb8b18e4d91e9642c",
+        "main_still_995": true
+      },
+      "crates/ach-minibar/tests/platoon_boundaries.rs": {
+        "before_raw": "9b324c187fc2cb87a0839101400e7c41e6be5b88a88dde808b632c1d57d6f338",
+        "before_lf": "9b324c187fc2cb87a0839101400e7c41e6be5b88a88dde808b632c1d57d6f338",
+        "after_raw": "6d1d40a6ff3c749f72cb08ef9ae1d0eb3ff548b507b9f693b21bf15e7e98deda",
+        "after_lf": "6d1d40a6ff3c749f72cb08ef9ae1d0eb3ff548b507b9f693b21bf15e7e98deda",
+        "main_current_raw": "9b324c187fc2cb87a0839101400e7c41e6be5b88a88dde808b632c1d57d6f338",
+        "main_still_995": true
+      }
+    },
+    "patch_sha256": "6422d6a6d97d518b40ec8e5ea8ae9325f13477e27d7acfa04e03cb79d90afba2",
+    "core_passed": 394,
+    "boundary_tests_passed": 3,
+    "logs": {
+      "legacy-default-bytes.log": "10db846ebc5319a19abf7f6fce9bf590e9ceb2792b04d16d516e66e8d2828498",
+      "red-default-json.log": "f4502d07c0b8d5c12bc795edde287a932b47fc231c6db4d49d8a2f939255b2e4",
+      "red-disabled-process.log": "c27f72fe17daeb35c6834cdb4b755fcc9b28450237306d12c4d946357e164922",
+      "radius-mutation-boundary-pass.log": "354048c7123a1bd86da980fdf15a04f3855e2fd45ae45f23baef5b19124cf374",
+      "green-core.log": "1276021dd474cdade6a581c00982b77fc53076b2595a9b4324527feba4f52b74",
+      "green-boundaries.log": "692d52e2a852462aad7216aa60a4321eef0faa1e9ad8d7aa7b8e482d6479c819",
+      "clippy.log": "c88c259a3ce2b265943866a28774cf465b05f62127e7beb53ea477bc9a401778",
+      "fmt.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "notes": [
+      "radius mutation native boundary test passed, not a valid behavioral RED",
+      "initial isolated boundary attempt failed NotFound before exact scenario and catalog were copied",
+      "runtime wiring test initial target100 was not a legal current target; corrected to99 before final checks",
+      "no main integration, release or native campaign; native qualification1009 pending"
+    ]
+  }
+}
