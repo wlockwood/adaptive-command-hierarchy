@@ -1,0 +1,73 @@
+{
+  "task": "ACH-978",
+  "status": "complete; ACH-979 final no-blocker accepted by root",
+  "promotion": false,
+  "extension": false,
+  "actual_trainer_exit_codes": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "actual_outer_exit_code": 0,
+  "training_episodes": 3276,
+  "native_training_ticks": 4828979,
+  "logical_qualification_cells": 160,
+  "new_compact_native_cells": 130,
+  "within_new_runner_reuse": 30,
+  "all_goals_and_actors_complete": true,
+  "rejects": 0,
+  "disagreements": 0,
+  "all64_default_history_and_raw_0_32_64_exact": true,
+  "initial_all10_physical_parity": true,
+  "source_members": 225,
+  "input_manifest_sha256": "0d47eb709614739b5b60a55b24af1c614abe1feb558cec37cedf4b3a4721d2c6",
+  "readiness_sha256": "c7186ee7d1ba90e498cce463d503bfb5bb1a5a1ad59402334e04a3df705ef224",
+  "evidence_sha256": {
+    "runs\\ach-978\\post-run-audit.json": "7dba69c4738282f4c8c267907bc762d9d167a36beb8399a5a939de522edb3d2c",
+    "runs\\ach-978\\decision-summary.json": "0332f50260bcd8d89d16c8e83c81c5965149c96b2abff189ff822bbb4c5f806c",
+    "runs\\ach-978\\qualification\\results.json": "9506e75ef7daa7836feceabae1f6c997b9217e735695628f02622d7a7a2e5bb0",
+    "runs\\ach-978\\qualification\\completion-receipt.json": "698eb938c5207b3558ff1cb7726c78d5f64b96e487a4085b51bb305e34dba8a4"
+  },
+  "sampled": [
+    {
+      "arm": "GAE",
+      "temperature": 0.25,
+      "chosen_action_switch_median": 12,
+      "qualified_failures": 7,
+      "episodes": 384,
+      "failure_fraction": 0.018229166666666668,
+      "prediction_pass": false
+    },
+    {
+      "arm": "InitialReference",
+      "temperature": 0.25,
+      "chosen_action_switch_median": 10,
+      "qualified_failures": 6,
+      "episodes": 384,
+      "failure_fraction": 0.015625,
+      "prediction_pass": false
+    }
+  ],
+  "changed_cooled_faster_safe_actor": false,
+  "cooled_reference_raw64": {
+    "all10_safe": true,
+    "raid_first_success_sum": 8998,
+    "initializer_sum": 7077
+  },
+  "centering_monitor": {
+    "cooled_reference_exact_zero_delta_episodes": 2,
+    "sampled_episodes": 384,
+    "raw_zero_actor_samples": 212,
+    "eligible_actor_samples": 46923,
+    "zero_raw_made_positive": 212,
+    "zero_raw_made_negative": 0,
+    "interpretation": "Observed but rare in this64-update window; not established as dominant bottleneck; no E2b change."
+  },
+  "limitations": [
+    "Exploratory development rehearsal, not held-out evaluation.",
+    "Switches count chosen actions, not accepted plans or physical stops.",
+    "Qualified sampled failure metric differs from greedy casualty safety.",
+    "No assessment/transfer/full replay/training extension/promotion."
+  ]
+}
