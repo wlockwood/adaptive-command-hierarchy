@@ -1,6 +1,7 @@
 //! MiniBAR host for the Adaptive Command Hierarchy.
 pub mod commands;
 mod evaluation;
+mod evidence;
 pub mod fixtures;
 pub mod observation;
 pub mod replay;
@@ -31,6 +32,7 @@ pub struct MiniBarStrategy {
     pub pending: commands::PendingActions,
     pub(crate) production_project: Option<(ach_core::JobId, minibar::construction::ProjectId)>,
     snapshot: Option<ach_core::ActorSnapshot>,
+    pub(crate) pre_step_los: Option<evidence::LegalContactFrame>,
     feedback: ach_core::AdapterFeedback,
     pub last: Option<ach_core::BotStep>,
     pub error: Option<AdapterError>,
@@ -42,15 +44,30 @@ impl MiniBarStrategy {
             pending: commands::PendingActions::default(),
             production_project: None,
             snapshot: None,
+            pre_step_los: None,
             feedback: ach_core::AdapterFeedback::default(),
             last: None,
             error: None,
         }
     }
     pub fn supply_snapshot(&mut self, s: ach_core::ActorSnapshot) {
+        self.pre_step_los = (self.bot.config.destruction_evidence
+            == ach_core::DestructionEvidence::Witnessed)
+            .then(|| evidence::LegalContactFrame::from_snapshot(&s));
         self.snapshot = Some(s);
     }
-    pub fn supply_feedback(&mut self, f: ach_core::AdapterFeedback) {
+    pub fn supply_feedback(&mut self, mut f: ach_core::AdapterFeedback) {
+        // Commands/production retain their current replacement semantics.
+        // Observation events survive delayed polls and final-observation delivery.
+        self.feedback.destructions.append(&mut f.destructions);
+        const MAX_PENDING_DESTRUCTIONS: usize = 1024;
+        let overflow = self
+            .feedback
+            .destructions
+            .len()
+            .saturating_sub(MAX_PENDING_DESTRUCTIONS);
+        self.feedback.destructions.drain(..overflow);
+        f.destructions = std::mem::take(&mut self.feedback.destructions);
         self.feedback = f;
     }
     /// Consume the last engine acknowledgments and a final legal observation.
@@ -98,5 +115,38 @@ impl minibar::Strategy for MiniBarStrategy {
             }
             Err(e) => self.error = Some(err(e)),
         }
+    }
+}
+
+#[cfg(test)]
+mod witnessed_host_tests {
+    use super::*;
+    use ach_core::*;
+
+    #[test]
+    fn pending_witnesses_accumulate_until_polled_and_remain_bounded() {
+        let mut host = MiniBarStrategy::new(HierarchyBot::new(BotConfig::default()).unwrap());
+        for victim in 1..=1040 {
+            host.supply_feedback(AdapterFeedback {
+                destructions: vec![WitnessedDestruction {
+                    victim: UnitId(victim),
+                    tick: Tick(victim),
+                    position: Point2::new(100.0, 100.0),
+                    pre_step_position: None,
+                    role: UnitRole::Combat,
+                }],
+                ..Default::default()
+            });
+        }
+        host.supply_feedback(AdapterFeedback::default());
+        assert_eq!(host.feedback.destructions.len(), 1024);
+        assert_eq!(
+            host.feedback.destructions.first().unwrap().victim,
+            UnitId(17)
+        );
+        assert_eq!(
+            host.feedback.destructions.last().unwrap().victim,
+            UnitId(1040)
+        );
     }
 }

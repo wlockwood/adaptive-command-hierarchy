@@ -1,0 +1,229 @@
+{
+  "schema_version": 1,
+  "task": "ACH-817",
+  "status": "qualified opt-in witnessed destruction P1; no model promotion",
+  "base_commit": "a7cf462",
+  "default_policy": "off",
+  "opt_in_policy": "witnessed",
+  "native_base": "12c6356013df8399c8c18c62e982b2d2e6486f43",
+  "native_patch": "patches/minibar-witnessed-destruction.patch",
+  "native_patch_sha256": "eeeb52bcb8e58833fd45c8462d6a60ef9ac79c836dbc3dbb3f5849d28c2dda4d",
+  "native_patch_application": "applied to pinned sibling by reviewed bootstrap after isolated verification; unrelated changes preserved",
+  "core_contract": "exact victim/event tick for Destroy; strict previous-step exact LOS position for regional Attrition; no referee actor input",
+  "model_sha256": "c1f4d116a0cea56739afc9d24627b4fb72ef38cc1c82ae68b3be3c8001bff859",
+  "validation": {
+    "rust_tests": 393,
+    "viewer_tests": 19,
+    "native_library_tests": 514,
+    "native_binary_tests": 2,
+    "focused_native_tests": 11,
+    "workspace_log": "runs/ach-817/workspace-qualified.log",
+    "clippy_log": "runs/ach-817/clippy-final.log",
+    "release_log": "runs/ach-817/release-final.log",
+    "browser": {
+      "tick": 1939,
+      "errors": [],
+      "outcome": "Side 0 \u00b7 raid \u00b7 referee objective met \u00b7 actor completed (objective met) \u00b7 survivors 6 \u00b7 losses 1\n\nSide 1 \u00b7 defend \u00b7 referee objective not met \u00b7 actor failed (target lost) \u00b7 survivors 1 \u00b7 losses 3",
+      "checks": [
+        "offline hash-verified ordinary replay",
+        "no target destruction event before receipt1937",
+        "actor Completed1938",
+        "other side does not see our witnessed feedback",
+        "referee summary hidden in actor view",
+        "referee and actor agree on raid success"
+      ]
+    },
+    "bootstrap_original_baseline_matches": {
+      "world.rs": true,
+      "engine.rs": true,
+      "routing.rs": true
+    }
+  },
+  "qualification": {
+    "runner_sha256": "85e9bd1bec1f407f62f49b0c2dc54f2501fa329c493b6607de460748681d0567",
+    "default_parity": [
+      {
+        "original": "runs/combat-final-control",
+        "current": "runs/ach-817/final/parity-combat-final-control",
+        "checks": {
+          "actions.jsonl": true,
+          "decisions.jsonl": true,
+          "referee.json": true,
+          "summary.json": true
+        }
+      },
+      {
+        "original": "runs/combat-final-engagement",
+        "current": "runs/ach-817/final/parity-combat-final-engagement",
+        "checks": {
+          "actions.jsonl": true,
+          "decisions.jsonl": true,
+          "referee.json": true,
+          "summary.json": true
+        }
+      },
+      {
+        "original": "runs/combat-final-contested",
+        "current": "runs/ach-817/final/parity-combat-final-contested",
+        "checks": {
+          "actions.jsonl": true,
+          "decisions.jsonl": true,
+          "referee.json": true,
+          "summary.json": true
+        }
+      },
+      {
+        "original": "runs/coordinated-training-final-eval/raid-ringed-nest-31-candidate",
+        "current": "runs/ach-817/final/parity-raid-ringed-nest-31-candidate",
+        "checks": {
+          "actions.jsonl": true,
+          "decisions.jsonl": true,
+          "referee.json": true,
+          "summary.json": true
+        }
+      },
+      {
+        "original": "runs/coordinated-training-final-eval/raid-ringed-nest-43-candidate",
+        "current": "runs/ach-817/final/parity-raid-ringed-nest-43-candidate",
+        "checks": {
+          "actions.jsonl": true,
+          "decisions.jsonl": true,
+          "referee.json": true,
+          "summary.json": true
+        }
+      },
+      {
+        "original": "runs/coordinated-training-final-eval/defend-eastern-factory-31-candidate",
+        "current": "runs/ach-817/final/parity-defend-eastern-factory-31-candidate",
+        "checks": {
+          "actions.jsonl": true,
+          "decisions.jsonl": true,
+          "referee.json": true,
+          "summary.json": true
+        }
+      },
+      {
+        "original": "runs/coordinated-training-final-eval/defend-eastern-factory-43-candidate",
+        "current": "runs/ach-817/final/parity-defend-eastern-factory-43-candidate",
+        "checks": {
+          "actions.jsonl": true,
+          "decisions.jsonl": true,
+          "referee.json": true,
+          "summary.json": true
+        }
+      },
+      {
+        "original": "runs/coordinated-training-final-eval/withdraw-southwest-column-31-candidate",
+        "current": "runs/ach-817/final/parity-withdraw-southwest-column-31-candidate",
+        "checks": {
+          "actions.jsonl": true,
+          "decisions.jsonl": true,
+          "referee.json": true,
+          "summary.json": true
+        }
+      },
+      {
+        "original": "runs/coordinated-training-final-eval/withdraw-southwest-column-43-candidate",
+        "current": "runs/ach-817/final/parity-withdraw-southwest-column-43-candidate",
+        "checks": {
+          "actions.jsonl": true,
+          "decisions.jsonl": true,
+          "referee.json": true,
+          "summary.json": true
+        }
+      }
+    ],
+    "witnessed": [
+      {
+        "original": "runs/coordinated-training-final-eval/raid-ringed-nest-31-candidate",
+        "run": "runs/ach-817/final/witnessed-raid-ringed-nest-31-candidate",
+        "target": 4294967306,
+        "target_kill_tick": 1937,
+        "delivered_tick": 1937,
+        "actor_completion_tick": 1938,
+        "verified_ticks": 1939,
+        "pre_kill_native_prefix_identical": true,
+        "pre_kill_actions_identical": true,
+        "blue": {
+          "side": 0,
+          "mission": "raid",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 6,
+          "losses": 1,
+          "delivered": false,
+          "delivered_on_time": false,
+          "raid_target_damage_fraction": 1.0
+        },
+        "red": {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "target_lost",
+          "surviving_units": 1,
+          "losses": 3,
+          "delivered": false,
+          "delivered_on_time": false,
+          "protected_target": 4294967306,
+          "protected_target_health_fraction": 0.0,
+          "protected_target_health_deficit": 1.0
+        },
+        "rejected": 0
+      },
+      {
+        "original": "runs/coordinated-training-final-eval/raid-ringed-nest-43-candidate",
+        "run": "runs/ach-817/final/witnessed-raid-ringed-nest-43-candidate",
+        "target": 4294967306,
+        "target_kill_tick": 1925,
+        "delivered_tick": 1925,
+        "actor_completion_tick": 1926,
+        "verified_ticks": 1927,
+        "pre_kill_native_prefix_identical": true,
+        "pre_kill_actions_identical": true,
+        "blue": {
+          "side": 0,
+          "mission": "raid",
+          "success": true,
+          "actor_completed": true,
+          "actor_status": "completed",
+          "actor_reason": "objective_met",
+          "surviving_units": 6,
+          "losses": 1,
+          "delivered": false,
+          "delivered_on_time": false,
+          "raid_target_damage_fraction": 1.0
+        },
+        "red": {
+          "side": 1,
+          "mission": "defend",
+          "success": false,
+          "actor_completed": false,
+          "actor_status": "failed",
+          "actor_reason": "target_lost",
+          "surviving_units": 1,
+          "losses": 3,
+          "delivered": false,
+          "delivered_on_time": false,
+          "protected_target": 4294967306,
+          "protected_target_health_fraction": 0.0,
+          "protected_target_health_deficit": 1.0
+        },
+        "rejected": 0
+      }
+    ]
+  },
+  "review": "agent-board/ACH-817-review.md",
+  "resolution": "agent-board/ACH-817-resolution.md",
+  "limitations": [
+    "Off remains the default; old records are not rewritten",
+    "Unseen/radar-only removal and missing contacts never count",
+    "No wreck association or full BAR adapter",
+    "First seen only at death cannot prove step-start regional membership",
+    "Partial attrition progress remains deferred",
+    "No physics or learned-input/model/action-mask change; changed sources require a new campaign identity"
+  ]
+}

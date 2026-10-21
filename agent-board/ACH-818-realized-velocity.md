@@ -1,0 +1,11 @@
+# ACH-818: validate blocked-unit velocity and prepare a scoped correction
+
+Status: READY for Claude after ACH-816. Scratch implementation only under `runs/ach-818/`, no product or sibling edits. Root is implementing ACH-817's observation-only witnessed-destruction channel independently; do not touch its sources or scratch.
+
+ACH-816 found a stationary red unit publishing max-speed velocity, causing projectile lead to push targets beyond weapon range. Read its [report](ACH-816-report.md), then validate the velocity contract against the local Recoil consumer/source. Distinguish navigation drive speed, actual displacement, collision separation and velocity published to target prediction. The prior no-lead counterfactual disabled all lead for one side and is not a proposed correction.
+
+If stationary/blocked targets are indeed being published incorrectly, implement the smallest source-backed scratch correction. Preserve real target lead for moving units, acceleration/braking, collision and movement rules, and all firing constraints. Prefer reporting realized motion at the observation/prediction boundary over falsifying movement drive state, if source analysis supports it. Track any new simulation-affecting state in the deterministic hash; handle first-step/teleport/reset carefully. No unit-name behavior or fixture/stat/model changes.
+
+Use tests before implementation: blocked occupancy/no destination stationary, freely moving target retains valid lead, collision/sliding displacement, ordinary stationary target, deterministic replay, and any existing integrated firing regressions affected. Record real improvement and regressions on the exact selected-model training/development raids with frozen inputs (no assessment/transfer tuning), comparing **actual velocity correction** with baseline rather than no-lead. Keep all original hard failures visible. Verify stock baseline still reproduces original hashes; changed-physics hashes are expected to differ and must be recorded separately.
+
+Deliver `agent-board/ACH-818-report.md` plus a standalone patch against native `12c6356` under scratch, focused native checks and reproducible commands. No integration, sibling writes, commits or broad tuning. Root owns applying/packaging any later correction and new campaign identity after ACH-817 finishes.

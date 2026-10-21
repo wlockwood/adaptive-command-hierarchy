@@ -93,6 +93,11 @@
         if (production.kind !== "progress") side.events.push({ tick, side: record.side, tier: "quartermaster", event: `production_${production.kind}`, category: "production", detail: JSON.stringify(production) });
       }
       for (const result of record.feedback?.commands || []) side.events.push({ tick, side: record.side, tier: "unit", event: result.accepted ? "command_accepted" : "command_rejected", category: "command", detail: JSON.stringify(result) });
+      for (const destruction of record.feedback?.destructions || []) side.events.push({
+        tick, side: record.side, tier: "platoon", event: "witnessed_destruction", category: "observation",
+        unit: id(destruction.victim),
+        detail: `LOS witnessed destruction of ${id(destruction.victim)} (${destruction.role}); event tick ${destruction.tick}`
+      });
     }
     return { data, frames: [...data.frames].sort((a, b) => a.tick - b.tick), sides };
   }

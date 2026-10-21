@@ -7,6 +7,8 @@ mod observation;
 pub use contracts::*;
 pub use missions::*;
 pub use observation::*;
+pub mod evidence;
+pub use evidence::*;
 mod budget;
 mod roster;
 mod scheduler;

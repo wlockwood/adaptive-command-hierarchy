@@ -157,12 +157,14 @@ impl Rig {
                 reason: (!accepted).then(|| "rejected".into()),
             }],
             production: vec![],
+            destructions: vec![],
         })
     }
     fn production(&mut self, events: Vec<ProductionEvent>) -> SupplyOutput {
         self.step(AdapterFeedback {
             commands: vec![],
             production: events,
+            destructions: vec![],
         })
     }
     fn run_to(&mut self, tick: u64) -> Vec<SupplyOutput> {
@@ -1012,6 +1014,7 @@ fn spending_reported_alongside_a_terminal_event_is_still_charged() {
             progress: 0.5,
             spent: half(),
         }],
+        destructions: vec![],
     });
     let job = rig.q.job.as_ref().unwrap();
     assert_eq!(job.stage, JobStage::Canceled);
@@ -1129,6 +1132,7 @@ fn an_accepted_cancel_and_a_release_in_one_feedback_still_record_the_orphan() {
             job: id,
             unit: PRODUCT,
         }],
+        destructions: vec![],
     });
     assert!(out.delivered.is_empty());
     let job = rig.q.job.as_ref().unwrap();

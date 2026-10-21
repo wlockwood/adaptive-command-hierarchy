@@ -1,3 +1,4 @@
+use crate::UnitRole;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -558,6 +559,24 @@ pub enum ProductionEvent {
 pub struct AdapterFeedback {
     pub commands: Vec<CommandResult>,
     pub production: Vec<ProductionEvent>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub destructions: Vec<WitnessedDestruction>,
+}
+
+/// Trusted adapter evidence that a hostile unit was destroyed while visible
+/// to the observing side. Missing or stale contacts are never destruction
+/// evidence.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WitnessedDestruction {
+    pub victim: UnitId,
+    pub tick: Tick,
+    pub position: Point2,
+    /// Exact LOS position from the immediately preceding native step, if the
+    /// adapter observed it. Regional goals retain their step-start membership.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pre_step_position: Option<Point2>,
+    pub role: UnitRole,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

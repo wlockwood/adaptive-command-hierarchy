@@ -562,6 +562,11 @@ fn build_world_with_prepared(
     let mut w =
         World::new_with_static_features(prepared.map.clone(), prepared.catalog.clone(), config)
             .map_err(err)?;
+    w.set_witnessed_destruction_enabled(
+        c.bots
+            .iter()
+            .any(|bot| bot.destruction_evidence == DestructionEvidence::Witnessed),
+    );
     let mut targets = [None, None];
     for spawn in &c.spawns {
         let def = w.catalog.id(&spawn.definition).expect("validated");
@@ -742,9 +747,16 @@ fn run_prepared(
                 host.bot.quartermaster.job.as_ref(),
                 &mut host.production_project,
             );
+            let destructions = crate::evidence::destruction_feedback(
+                &mut w,
+                side as u8,
+                c.bots[side].destruction_evidence,
+                host.pre_step_los.as_ref(),
+            );
             host.supply_feedback(AdapterFeedback {
                 commands,
                 production,
+                destructions,
             });
             if let Some(o) = host.bot.mission() {
                 if revisions[side] != o.revision {

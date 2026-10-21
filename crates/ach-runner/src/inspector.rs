@@ -55,6 +55,7 @@ fn stringify_identifiers(value: &mut Value) {
                 if [
                     "id",
                     "unit",
+                    "victim",
                     "factory",
                     "owner",
                     "seed",
@@ -96,6 +97,17 @@ fn stringify_identifiers(value: &mut Value) {
         Value::Array(values) => values.iter_mut().for_each(stringify_identifiers),
         _ => {}
     }
+}
+
+#[test]
+fn witnessed_victim_identifiers_remain_exact_in_inspector_payloads() {
+    let mut value = serde_json::json!({"feedback":{"destructions":[{"victim":18446744073709551614u64,"tick":5}]}});
+    stringify_identifiers(&mut value);
+    assert_eq!(
+        value["feedback"]["destructions"][0]["victim"],
+        "18446744073709551614"
+    );
+    assert_eq!(value["feedback"]["destructions"][0]["tick"], 5);
 }
 
 pub(crate) fn html(value: &Value) -> Result<String, Error> {

@@ -3,10 +3,20 @@ use crate::*;
 pub struct PlatoonController {
     reports: Vec<SquadReport>,
     occupation: std::collections::BTreeMap<MissionKey, bool>,
+    evidence: EvidenceBook,
 }
 impl PlatoonController {
     pub fn consume_reports(&mut self, reports: &[SquadReport]) {
         self.reports = reports.to_vec();
+    }
+    /// Ingest trusted witnessed destructions from the adapter. Runtime callers
+    /// control whether this opt-in evidence path is enabled.
+    pub fn consume_destructions(
+        &mut self,
+        events: &[WitnessedDestruction],
+        snapshot: &ActorSnapshot,
+    ) {
+        self.evidence.ingest(events, snapshot);
     }
     pub fn report(
         &mut self,
@@ -111,7 +121,49 @@ impl PlatoonController {
                 },
             );
         }
+        if let Some(progress) = self.evidence_progress(order, s) {
+            r.basis = Basis::Rule;
+            r.status = MissionStatus::Completed;
+            r.kind = ReportKind::Status;
+            r.feasibility = Feasibility::Feasible;
+            r.progress = progress;
+            r.blocker = None;
+            r.recommended = None;
+            r.terminal_reason = Some(TerminalReason::ObjectiveMet);
+        }
         r
+    }
+
+    fn evidence_progress(&self, order: &MissionOrder, snapshot: &ActorSnapshot) -> Option<f32> {
+        let in_window = |event: &&WitnessedDestruction| {
+            event.tick <= snapshot.tick
+                && order.issued <= event.tick
+                && event.tick <= order.deadline.min(order.expires)
+        };
+        match &order.success {
+            SuccessCondition::Destroy { target } => self
+                .evidence
+                .iter()
+                .filter(in_window)
+                .any(|event| event.victim == *target)
+                .then_some(1.0),
+            SuccessCondition::Attrition {
+                region,
+                min_enemy_losses,
+            } => {
+                let count = self
+                    .evidence
+                    .iter()
+                    .filter(in_window)
+                    .filter(|event| {
+                        event.role == UnitRole::Combat
+                            && event.pre_step_position.is_some_and(|p| region.contains(p))
+                    })
+                    .count();
+                (*min_enemy_losses > 0 && count >= *min_enemy_losses as usize).then_some(1.0)
+            }
+            _ => None,
+        }
     }
     /// Largest distance the defense anchor may leave the protected asset to
     /// reach an interception or firing position. This is the "do not chase"

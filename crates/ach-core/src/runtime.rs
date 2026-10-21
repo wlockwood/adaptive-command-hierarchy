@@ -99,6 +99,20 @@ impl CombatExecution {
         self != Self::Historical
     }
 }
+/// Observation evidence is opt-in so existing campaigns keep their original
+/// terminal behavior. Only event-time witnessed hostile destruction is supported.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DestructionEvidence {
+    #[default]
+    Off,
+    Witnessed,
+}
+impl DestructionEvidence {
+    pub fn is_off(&self) -> bool {
+        *self == Self::Off
+    }
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct BotConfig {
@@ -112,6 +126,8 @@ pub struct BotConfig {
     /// declared objective, not an automatically adjusted formation tolerance.
     #[serde(skip_serializing_if = "is_default_arrival_radius")]
     pub arrival_radius: f32,
+    #[serde(skip_serializing_if = "DestructionEvidence::is_off")]
+    pub destruction_evidence: DestructionEvidence,
     pub deadline: Tick,
     pub delivery_deadline: Option<Tick>,
     pub expires: Tick,
@@ -152,6 +168,7 @@ impl Default for BotConfig {
             },
             rally: Point2::new(100.0, 200.0),
             arrival_radius: 24.0,
+            destruction_evidence: DestructionEvidence::Off,
             deadline: Tick(240),
             delivery_deadline: None,
             expires: Tick(300),
@@ -348,6 +365,9 @@ impl HierarchyBot {
         for result in &feedback.commands {
             let _ = self.scheduler.acknowledge(result.clone());
         }
+        if self.config.destruction_evidence == DestructionEvidence::Witnessed {
+            self.platoon.consume_destructions(&feedback.destructions, s);
+        }
         self.reconcile_members(s);
         for u in &s.units {
             if self.roster.token(u.id).is_none() {
@@ -488,6 +508,9 @@ impl HierarchyBot {
         let mut navigation_events = BTreeMap::new();
         for result in &feedback.commands {
             let _ = self.scheduler.acknowledge(result.clone());
+        }
+        if self.config.destruction_evidence == DestructionEvidence::Witnessed {
+            self.platoon.consume_destructions(&feedback.destructions, s);
         }
         self.reconcile_members(s);
         self.book.set_legal_targets(s);

@@ -1,0 +1,515 @@
+diff --git a/src/world.rs b/src/world.rs
+--- a/src/world.rs
++++ b/src/world.rs
+@@ -452,6 +452,15 @@
+     last_position: Vec2,
+ }
+ 
++/// Observation-legal proof of a hostile completed unit's destruction.
++#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
++pub struct WitnessedDestruction {
++    pub victim: EntityId,
++    pub tick: u64,
++    pub position: Vec2,
++    pub definition: String,
++}
++
+ /// One deterministic strategic trial. Parallelism belongs around `World`, not
+ /// within `step`, so action and resource ordering remain reproducible.
+ pub struct World {
+@@ -480,6 +489,11 @@
+     observation_policy: ObservationPolicy,
+     observation_memory: RefCell<[BTreeMap<EntityId, ContactMemory>; 2]>,
+     observation_memory_policy: RefCell<[Option<ObservationPolicy>; 2]>,
++    // Evidence-only state: deliberately excluded from state_hash and memory.
++    witnessed_destruction_enabled: bool,
++    witnessed_destructions: [VecDeque<WitnessedDestruction>; 2],
++    witnessed_destruction_overflow: [u64; 2],
++    witnessed_observation_policy: RefCell<[Option<ObservationPolicy>; 2]>,
+     cloak_states: BTreeMap<EntityId, CloakState>,
+     sensor_seconds: f64,
+     next_project_id: ProjectId,
+@@ -491,6 +505,100 @@
+ }
+ 
+ impl World {
++    /// Enables collection of LOS destruction evidence. Disabled by default.
++    /// This observation-only channel never changes observation memory or physics.
++    pub fn set_witnessed_destruction_enabled(&mut self, enabled: bool) {
++        self.witnessed_destruction_enabled = enabled;
++    }
++
++    /// Drains this side's persistent event-time evidence in FIFO order.
++    /// Invalid sides have no evidence. Disabling collection retains pending events.
++    pub fn take_witnessed_destructions(&mut self, side: u8) -> Vec<WitnessedDestruction> {
++        self.witnessed_destructions
++            .get_mut(side as usize)
++            .map(|queue| queue.drain(..).collect())
++            .unwrap_or_default()
++    }
++
++    /// Number of oldest events discarded at the per-side 1024-event bound.
++    pub fn witnessed_destruction_overflow(&self, side: u8) -> u64 {
++        self.witnessed_destruction_overflow
++            .get(side as usize)
++            .copied()
++            .unwrap_or(0)
++    }
++
++    fn capture_witnessed_destructions(&mut self, victims: &[EntityId], event_tick: u64) {
++        if !self.witnessed_destruction_enabled || victims.is_empty() {
++            return;
++        }
++        let policies = *self.witnessed_observation_policy.borrow();
++        for side in 0..2 {
++            let Some(policy) = policies[side] else {
++                continue;
++            };
++            // One pre-removal sensor snapshot per observing side/policy. Dying
++            // observers still contribute to their entire simultaneous batch.
++            let units = match policy {
++                ObservationPolicy::Omniscient => Vec::new(),
++                ObservationPolicy::Filtered {
++                    line_of_sight_range,
++                    radar_range,
++                    ..
++                } => self.sensor_snapshots(line_of_sight_range, radar_range),
++            };
++            for &victim in victims {
++                let Some(target) = self.entities.get(victim) else {
++                    continue;
++                };
++                if target.owner >= 2
++                    || target.owner == side as u8
++                    || !target.is_active()
++                    || !matches!(
++                        target.role,
++                        EntityRole::Mobile | EntityRole::Structure | EntityRole::Factory
++                    )
++                {
++                    continue;
++                }
++                let visible = match policy {
++                    ObservationPolicy::Omniscient => true,
++                    ObservationPolicy::Filtered {
++                        line_of_sight_range,
++                        radar_range,
++                        ..
++                    } => {
++                        let snapshot =
++                            self.sensor_snapshot(victim, target, line_of_sight_range, radar_range);
++                        sensors::detect(side as u8, &snapshot, &units, |a, b, c, d| {
++                            self.sensor_terrain_clear(a, b, c, d)
++                        }) == Some(Detection::Los)
++                    }
++                };
++                if visible {
++                    let event = WitnessedDestruction {
++                        victim,
++                        tick: event_tick,
++                        position: target.position,
++                        definition: self
++                            .catalog
++                            .get(target.definition)
++                            .expect("catalog ID")
++                            .name
++                            .clone(),
++                    };
++                    let queue = &mut self.witnessed_destructions[side];
++                    if queue.len() == 1024 {
++                        queue.pop_front();
++                        self.witnessed_destruction_overflow[side] =
++                            self.witnessed_destruction_overflow[side].saturating_add(1);
++                    }
++                    queue.push_back(event);
++                }
++            }
++        }
++    }
++
+     pub fn new(
+         map: Arc<CompiledMap>,
+         catalog: Arc<WorldCatalog>,
+@@ -531,6 +639,10 @@
+             observation_policy: config.observation_policy,
+             observation_memory: RefCell::new(std::array::from_fn(|_| BTreeMap::new())),
+             observation_memory_policy: RefCell::new([None, None]),
++            witnessed_destruction_enabled: false,
++            witnessed_destructions: std::array::from_fn(|_| VecDeque::new()),
++            witnessed_destruction_overflow: [0, 0],
++            witnessed_observation_policy: RefCell::new([None, None]),
+             cloak_states: BTreeMap::new(),
+             sensor_seconds: 0.0,
+             next_project_id: 1,
+@@ -1242,6 +1354,11 @@
+     }
+ 
+     pub fn destroy_entity(&mut self, entity: EntityId) -> bool {
++        self.capture_witnessed_destructions(&[entity], self.tick);
++        self.destroy_entity_after_witness_capture(entity)
++    }
++
++    fn destroy_entity_after_witness_capture(&mut self, entity: EntityId) -> bool {
+         self.forget_observed_removal(entity);
+         let Some(removed) = self.entities.remove(entity) else {
+             return false;
+@@ -1552,6 +1669,7 @@
+                 .iter_mut()
+                 .for_each(BTreeMap::clear);
+             *self.observation_memory_policy.get_mut() = [None, None];
++            *self.witnessed_observation_policy.get_mut() = [None, None];
+         }
+         self.observation_policy = policy;
+     }
+@@ -1568,6 +1686,9 @@
+         policy: ObservationPolicy,
+     ) -> Result<StrategyObservation, WorldError> {
+         self.validate_team(side)?;
++        // Register the explicit observer policy without changing the existing
++        // contact-memory policy/timing (including explicit omniscient reads).
++        self.witnessed_observation_policy.borrow_mut()[side as usize] = Some(policy);
+         let team = &self.teams[side as usize];
+         let entities = match policy {
+             ObservationPolicy::Omniscient => self
+@@ -4238,13 +4359,27 @@
+             std::mem::take(&mut combat.scratch)
+         };
+ 
++        if self.witnessed_destruction_enabled {
++            let deaths: Vec<_> = resolved
++                .iter()
++                .copied()
++                .filter(|id| {
++                    self.entities
++                        .get(*id)
++                        .is_some_and(|entity| entity.health <= 0.0)
++                })
++                .collect();
++            // step_seconds increments tick after combat resolves. Combat deaths
++            // use that post-step clock; direct removals use the current tick.
++            self.capture_witnessed_destructions(&deaths, self.tick.wrapping_add(1));
++        }
+         for id in resolved.iter().copied() {
+             if self
+                 .entities
+                 .get(id)
+                 .is_some_and(|entity| entity.health <= 0.0)
+             {
+-                self.destroy_entity(id);
++                self.destroy_entity_after_witness_capture(id);
+             } else {
+                 let finished = self.movement_orders.get_mut(&id).is_some_and(|waypoints| {
+                     waypoints.pop_front();
+@@ -7471,4 +7606,312 @@
+         assert_eq!(radar2, 0.0);
+         assert_eq!(jammer2, 0.0);
+     }
++
++    mod witnessed_destruction_tests {
++        use super::*;
++
++        fn policy(los: f32, radar: f32) -> ObservationPolicy {
++            ObservationPolicy::Filtered {
++                line_of_sight_range: los,
++                radar_range: radar,
++                radar_position_resolution: 32.0,
++                remember_last_seen: true,
++            }
++        }
++        fn fixture() -> (World, EntityId, EntityId) {
++            let mut w =
++                World::new(visibility_map(false), catalog(), WorldConfig::default()).unwrap();
++            let observer = w
++                .spawn_active(0, UnitDefId(3), Vec2::new(32.0, 32.0), BuildFacing::East)
++                .unwrap();
++            let victim = w
++                .spawn_active(1, UnitDefId(3), Vec2::new(80.0, 32.0), BuildFacing::West)
++                .unwrap();
++            w.set_witnessed_destruction_enabled(true);
++            w.observation_with_policy(0, policy(64.0, 0.0)).unwrap();
++            w.observation_with_policy(1, policy(64.0, 0.0)).unwrap();
++            (w, observer, victim)
++        }
++        #[test]
++        fn witnessed_direct_removal_uses_current_world_tick_without_stepping() {
++            let (mut w, _, victim) = fixture();
++            w.step();
++            let removal_tick = w.tick;
++            assert!(w.destroy_entity(victim));
++            let events = w.take_witnessed_destructions(0);
++            assert_eq!(events.len(), 1);
++            assert_eq!(events[0].tick, removal_tick);
++            assert_eq!(events[0].tick, w.tick);
++        }
++        #[test]
++        fn witnessed_los_no_wreck_persists_and_is_side_scoped() {
++            let (mut w, _, victim) = fixture();
++            assert!(w.destroy_entity(victim));
++            assert!(
++                !w.events
++                    .iter()
++                    .any(|e| matches!(e, WorldEvent::WreckCreated { .. }))
++            );
++            for _ in 0..3 {
++                w.step();
++            }
++            let events = w.take_witnessed_destructions(0);
++            assert_eq!(events.len(), 1);
++            assert_eq!(
++                events[0],
++                WitnessedDestruction {
++                    victim,
++                    tick: 0,
++                    position: Vec2::new(80.0, 32.0),
++                    definition: "pawn".into()
++                }
++            );
++            assert!(w.take_witnessed_destructions(0).is_empty());
++            assert!(w.take_witnessed_destructions(1).is_empty());
++            assert!(w.take_witnessed_destructions(2).is_empty());
++            assert_eq!(w.witnessed_destruction_overflow(255), 0);
++        }
++        #[test]
++        fn witnessed_unseen_and_radar_only_never_queue_and_memory_is_unchanged() {
++            for radar in [0.0, 180.0] {
++                let (mut w, observer, victim) = fixture();
++                w.entities.get_mut(observer).unwrap().position = Vec2::new(224.0, 32.0);
++                w.observation_with_policy(0, policy(64.0, radar)).unwrap();
++                w.destroy_entity(victim);
++                assert!(w.take_witnessed_destructions(0).is_empty());
++                if radar == 0.0 {
++                    assert_eq!(
++                        w.observation_with_policy(0, policy(64.0, 0.0))
++                            .unwrap()
++                            .entity(victim)
++                            .unwrap()
++                            .visibility,
++                        ObservationVisibility::Remembered
++                    );
++                    w.entities.get_mut(observer).unwrap().position = Vec2::new(80.0, 32.0);
++                    assert!(
++                        w.observation_with_policy(0, policy(64.0, 0.0))
++                            .unwrap()
++                            .entity(victim)
++                            .is_none()
++                    );
++                }
++            }
++        }
++        #[test]
++        fn witnessed_sonar_only_does_not_prove_destruction() {
++            let mut pawn = unit("sonar");
++            pawn.strategic.is_mobile = true;
++            pawn.strategic.sonar_radius = Some(180.0);
++            pawn.strategic.sight_distance = Some(0.0);
++            let mut w = World::new(
++                visibility_map(false),
++                Arc::new(WorldCatalog::new(vec![pawn]).unwrap()),
++                WorldConfig::default(),
++            )
++            .unwrap();
++            w.spawn_active(0, UnitDefId(0), Vec2::new(32.0, 32.0), BuildFacing::East)
++                .unwrap();
++            let victim = w
++                .spawn_active(1, UnitDefId(0), Vec2::new(80.0, 32.0), BuildFacing::West)
++                .unwrap();
++            w.set_witnessed_destruction_enabled(true);
++            let p = policy(0.0, 0.0);
++            w.observation_with_policy(0, p).unwrap();
++            let units = w.sensor_snapshots(0.0, 0.0);
++            let target = w.sensor_snapshot(victim, w.entities.get(victim).unwrap(), 0.0, 0.0);
++            assert_eq!(
++                sensors::detect(0, &target, &units, |a, b, c, d| w
++                    .sensor_terrain_clear(a, b, c, d)),
++                Some(Detection::Sonar)
++            );
++            w.destroy_entity(victim);
++            assert!(w.take_witnessed_destructions(0).is_empty());
++        }
++        #[test]
++        fn witnessed_cancelled_project_never_queues_a_death() {
++            let mut w = world();
++            let builder = w
++                .spawn_active(1, UnitDefId(0), Vec2::new(24.0, 24.0), BuildFacing::South)
++                .unwrap();
++            let project = w
++                .issue_wall(
++                    builder,
++                    UnitDefId(1),
++                    Vec2::new(40.0, 24.0),
++                    BuildFacing::South,
++                    0,
++                )
++                .unwrap();
++            w.step_seconds(0.25);
++            let frame = w.projects[&project].entity.expect("wall frame placed");
++            assert!(matches!(
++                w.entities.get(frame).unwrap().role,
++                EntityRole::Nanoframe { .. }
++            ));
++            w.set_witnessed_destruction_enabled(true);
++            w.observation_with_policy(0, ObservationPolicy::Omniscient)
++                .unwrap();
++            assert!(w.cancel_project(project));
++            assert!(!w.entities.contains(frame));
++            assert!(w.take_witnessed_destructions(0).is_empty());
++        }
++        #[test]
++        fn witnessed_event_time_visibility_is_not_drain_time_visibility() {
++            let (mut w, observer, victim) = fixture();
++            w.destroy_entity(victim);
++            w.destroy_entity(observer);
++            assert_eq!(w.take_witnessed_destructions(0).len(), 1);
++            let (mut w, observer, victim) = fixture();
++            w.entities.get_mut(observer).unwrap().position = Vec2::new(224.0, 32.0);
++            w.destroy_entity(victim);
++            w.entities.get_mut(observer).unwrap().position = Vec2::new(80.0, 32.0);
++            assert!(w.take_witnessed_destructions(0).is_empty());
++        }
++        #[test]
++        fn witnessed_absent_policy_fails_closed_and_explicit_omniscience_works() {
++            let mut w = world();
++            w.set_witnessed_destruction_enabled(true);
++            let v = w
++                .spawn_active(1, UnitDefId(3), Vec2::new(80.0, 32.0), BuildFacing::West)
++                .unwrap();
++            w.destroy_entity(v);
++            assert!(w.take_witnessed_destructions(0).is_empty());
++            let v = w
++                .spawn_active(1, UnitDefId(3), Vec2::new(80.0, 32.0), BuildFacing::West)
++                .unwrap();
++            w.observation_with_policy(0, ObservationPolicy::Omniscient)
++                .unwrap();
++            w.destroy_entity(v);
++            assert_eq!(w.take_witnessed_destructions(0).len(), 1);
++        }
++        #[test]
++        fn witnessed_features_own_units_and_nanoframes_are_excluded() {
++            for role in [
++                EntityRole::Feature,
++                EntityRole::Nanoframe { project_id: 999 },
++            ] {
++                let (mut w, _, victim) = fixture();
++                w.entities.get_mut(victim).unwrap().role = role;
++                w.destroy_entity(victim);
++                assert!(w.take_witnessed_destructions(0).is_empty());
++            }
++            let (mut w, observer, victim) = fixture();
++            w.entities.get_mut(victim).unwrap().owner = 0;
++            w.destroy_entity(victim);
++            assert!(w.take_witnessed_destructions(0).is_empty());
++            assert!(w.entities.contains(observer));
++        }
++        fn combat_fixture(swapped: bool, enabled: bool) -> (World, EntityId) {
++            let mut gun = unit("gun");
++            gun.health = 100.0;
++            gun.strategic.is_mobile = true;
++            gun.weapons = vec![WeaponDef {
++                name: "instant".into(),
++                damage: 1000.0,
++                range: 200.0,
++                hitscan: true,
++                turret_yaw_speed: Some(10000.0),
++                ..Default::default()
++            }];
++            let mut w = World::new(
++                visibility_map(false),
++                Arc::new(WorldCatalog::new(vec![gun]).unwrap()),
++                WorldConfig::default(),
++            )
++            .unwrap();
++            let mut victim = None;
++            for side in if swapped { [1, 0] } else { [0, 1] } {
++                let id = w
++                    .spawn_active(
++                        side,
++                        UnitDefId(0),
++                        Vec2::new(if side == 0 { 32.0 } else { 80.0 }, 32.0),
++                        if side == 0 {
++                            BuildFacing::East
++                        } else {
++                            BuildFacing::West
++                        },
++                    )
++                    .unwrap();
++                if side == 1 {
++                    victim = Some(id);
++                }
++            }
++            w.set_observation_policy(policy(100.0, 0.0));
++            for side in 0..2 {
++                w.observation(side).unwrap();
++            }
++            w.set_witnessed_destruction_enabled(enabled);
++            w.enable_combat(7, "BOT", 16.0).unwrap();
++            (w, victim.unwrap())
++        }
++        #[test]
++        fn witnessed_simultaneous_observer_death_is_id_order_independent() {
++            for swapped in [false, true] {
++                let (mut w, victim) = combat_fixture(swapped, true);
++                w.step_seconds(0.5);
++                assert!(
++                    w.entities.is_empty(),
++                    "fixture must kill both units simultaneously"
++                );
++                for side in 0..2 {
++                    let events = w.take_witnessed_destructions(side);
++                    assert_eq!(events.len(), 1, "swapped={swapped} side={side}");
++                    assert_eq!(events[0].tick, w.tick);
++                    if side == 0 {
++                        assert_eq!(events[0].victim, victim);
++                    }
++                }
++            }
++        }
++        #[test]
++        fn witnessed_enabled_disabled_hashes_and_observations_are_identical() {
++            let (mut on, _) = combat_fixture(false, true);
++            let (mut off, _) = combat_fixture(false, false);
++            assert_eq!(on.state_hash(), off.state_hash());
++            for _ in 0..3 {
++                on.step_seconds(0.5);
++                off.step_seconds(0.5);
++                assert_eq!(on.state_hash(), off.state_hash());
++                for side in 0..2 {
++                    assert_eq!(
++                        serde_json::to_value(on.observation(side).unwrap()).unwrap(),
++                        serde_json::to_value(off.observation(side).unwrap()).unwrap()
++                    );
++                }
++            }
++            assert_eq!(on.take_witnessed_destructions(0).len(), 1);
++            assert!(off.take_witnessed_destructions(0).is_empty());
++            assert_eq!(on.state_hash(), off.state_hash());
++        }
++        #[test]
++        fn witnessed_queue_is_bounded_fifo_and_default_disabled() {
++            let (mut w, _, v) = fixture();
++            w.destroy_entity(v);
++            let first = v;
++            for _ in 0..1024 {
++                let v = w
++                    .spawn_active(1, UnitDefId(3), Vec2::new(80.0, 32.0), BuildFacing::West)
++                    .unwrap();
++                w.destroy_entity(v);
++            }
++            let events = w.take_witnessed_destructions(0);
++            assert_eq!(events.len(), 1024);
++            assert_ne!(events[0].victim, first);
++            assert!(
++                events
++                    .windows(2)
++                    .all(|p| p[0].victim.to_raw() < p[1].victim.to_raw())
++            );
++            assert_eq!(w.witnessed_destruction_overflow(0), 1);
++            let mut w = world();
++            w.observation(0).unwrap();
++            let v = w
++                .spawn_active(1, UnitDefId(3), Vec2::new(80.0, 32.0), BuildFacing::West)
++                .unwrap();
++            w.destroy_entity(v);
++            assert!(w.take_witnessed_destructions(0).is_empty());
++        }
++    }
+ }

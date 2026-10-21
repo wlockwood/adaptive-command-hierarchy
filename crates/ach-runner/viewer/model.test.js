@@ -3,6 +3,20 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const M = require("./model.js");
 
+test("witnessed kills appear only after this side receives the legal observation", () => {
+  const data = fixture();
+  data.decisions.find(d => d.side === 0 && d.tick === 12).feedback = {
+    destructions: [{ victim: "9007199254740993", tick: 5, role: "combat", position: { x: 30, z: 40 } }]
+  };
+  const prepared = M.prepare(data);
+  const observed = tick => M.snapshot(prepared, tick, "side0").events.filter(e => e.event === "witnessed_destruction");
+  assert.equal(observed(11).length, 0, "a delayed report must not backdate knowledge");
+  assert.equal(observed(12).length, 1);
+  assert.equal(observed(12)[0].unit, "9007199254740993");
+  assert.match(observed(12)[0].detail, /event tick 5/);
+  assert.equal(M.snapshot(prepared, 20, "side1").events.filter(e => e.event === "witnessed_destruction").length, 0);
+});
+
 test("a reached rally does not imply the withdrawal survival gate passed", () => {
   const reached = { mission: "withdraw", success: true, surviving_units: 1 };
   const failedSurvival = M.withdrawalSurvival(reached, 6);

@@ -1,0 +1,58 @@
+{
+  "bots": [
+    {
+      "rally": {
+        "x": 100,
+        "z": 200
+      },
+      "mission": "raid",
+      "expires": 70,
+      "destruction_evidence": "witnessed",
+      "deadline": 60,
+      "region": {
+        "radius": 156,
+        "center": {
+          "x": 100,
+          "z": 200
+        }
+      }
+    },
+    {
+      "mission": "withdraw",
+      "region": {
+        "radius": 1000,
+        "center": {
+          "x": 500,
+          "z": 250
+        }
+      },
+      "deadline": 60,
+      "expires": 70,
+      "rally": {
+        "x": 800,
+        "z": 200
+      }
+    }
+  ],
+  "spawns": [
+    {
+      "position": {
+        "x": 200,
+        "z": 200
+      },
+      "side": 0,
+      "definition": "fixture-ranger"
+    },
+    {
+      "position": {
+        "x": 250,
+        "z": 200
+      },
+      "health_fraction": 0.4,
+      "side": 1,
+      "definition": "fixture-foe"
+    }
+  ],
+  "max_ticks": 60,
+  "name": "review-attrition-edge"
+}
