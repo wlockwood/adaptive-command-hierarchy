@@ -1,0 +1,84 @@
+{
+  "task": "ACH-995",
+  "status": "constrained native ES integrated and qualified; pilot pending; no model promotion",
+  "reviewed_patch_sha256": "c0fb33c5807e15004026fbba583ad885d06bce3332a9b9d5c8a7f74a0941c117",
+  "integrated_source": {
+    "crates/ach-train/src/lib.rs": {
+      "raw_sha256": "bbd11a1ed46efbac0168cdca030c61634c063dbf38110b11f96d88e8c5044ee2",
+      "reviewed_normalized_sha256": "828865f57e4e3658e649af09c6669e728cae1deb80a7b34636d3e3e49da71d75"
+    },
+    "crates/ach-train/src/main.rs": {
+      "raw_sha256": "261e9660e6954e034b527b39351c92d160560df0acfe604b772d379a0a8ba1df",
+      "reviewed_normalized_sha256": "df48771fb49dc696d1ef0645c716bceb230d5c4a2325b12443b700905e58064e"
+    },
+    "crates/ach-train/src/safe_tempo.rs": {
+      "raw_sha256": "677853544bde427c2b4221e87c9ed30305f21a1dde171c1e7c351185fc01e210",
+      "reviewed_normalized_sha256": "2fd89df0198a659bf861d02786f4a153d9bf1c1d8d7165edf6cfb6af4c021dc6"
+    },
+    "crates/ach-train/tests/safe_tempo.rs": {
+      "raw_sha256": "247dcbb85436fe2a6073cf3588df22110802606bd0d00d49ea5d2bd9532698a6",
+      "reviewed_normalized_sha256": "5adc8c273c70f8ac8128c9e7ec13ca9882fd563b49bcc72a97a2bff0eca177b8"
+    }
+  },
+  "source_archive_sha256": "811b0a85352d34da9623a3e612beb4ccb3dec95e6d5b1d6c671b2d315741597a",
+  "source_members": 228,
+  "source_verified_unchanged_after_native_controls": true,
+  "trainer_sha256": "652e9cefee33a4000e116ee3186660aeb26e7c9b9b2864ba061d01becec7c906",
+  "runner_sha256": "87953e5a4ce9ed5ae3b28d43873046ac351cc74d3ba3dcb55a7bc9ff12c4d031",
+  "workspace_tests": {
+    "passed": 647,
+    "ignored": 1,
+    "actual_exit_code": 0
+  },
+  "separate_ignored_inspector_test": {
+    "passed": 1,
+    "actual_exit_code": 0
+  },
+  "strict_clippy_actual_exit": 0,
+  "format_actual_exit": 0,
+  "release_actual_exit": 0,
+  "native_controls": {
+    "actual_exit_codes": {
+      "default": 0,
+      "safe-smoke": 0
+    },
+    "legacy_native_default_complete_parity": true,
+    "default_episodes": 132,
+    "safe_smoke_episodes": 72,
+    "safe_reference_episodes": 12,
+    "native_build_identity": "c66ab00f98ca2d39",
+    "safe_incumbent_feasible": true,
+    "safe_model_quality_claim": false,
+    "parity_exclusions": [
+      "actual build_identity",
+      "dependent bundle_fingerprint",
+      "history episodes_per_second/eta_seconds"
+    ],
+    "evidence_sha256": {
+      "default\\checkpoint.json": "dacba5475d6fa08b739904f087aec8c34c279f7fcbda2193bfbe5ed74efec4aa",
+      "default\\training.jsonl": "185ae04d64848ff7867d18ea885388623a2151dc1584a8a86270e0a32ae7efc9",
+      "default-process\\final-process.json": "3681c6c19fbc9cabfde087e13d81a70bd1305b26fd2ceb2f0ae2458bca7c5e09",
+      "safe-smoke\\safe-tempo-checkpoint.json": "4117ede3707236853c6e87db067f5c77d6bf78db96ccdedf0c451547de842e6f",
+      "safe-smoke\\safe-tempo-reference.json": "b08a2c299041f044f21d50286cdeb71b6fc66258a47ea8890757a424125636c2",
+      "safe-smoke\\safe-tempo-safe-evidence.json": "badd3020bf271606ecfab53104a73e52b71005af9c2a33f7d39f0414a2066b16",
+      "safe-smoke-process\\final-process.json": "dd5f67966c0a1dfc550f46e09cabb82a86a43cee89ee95cac33e77bbd58a529a"
+    }
+  },
+  "review_corrections": [
+    "Invalid eligible clocks use worst sentinel and saturated aggregation; failure cannot improve timing rank.",
+    "Safe model/key/actual per-case evidence/reference identity are content-bound and verified before resume writes, with no uncounted episodes."
+  ],
+  "limits": [
+    "Both configured partitions are optimization/regression data, not held out.",
+    "Safe artifact guarantees apply only to configured cases/seed budgets and require unchanged frozen executor.",
+    "Evidence binding detects accidental artifact/checkpoint mismatch; it is not authentication against coordinated adversarial edits.",
+    "These checks establish correctness and legacy parity, not learned gain."
+  ],
+  "evidence_root": "runs/ach-995",
+  "evidence_sha256": {
+    "validation.json": "3a599a25676c96460d88cd8a41dc401933703699e2ed00a0bc2809f1065d4291",
+    "root-ready.json": "b0968266f29ea8594abc84beccbc4966f240cbe16aab55c8146073cf5913ee1e",
+    "source-receipt.json": "3562d3f265f0aae626b1d8745d44b1dde93628983d5c8f6c4f9ab24d633c8fef",
+    "native-validation.json": "fa2b1a639ca657252263db7c545451d63ed5799838d7f1bc6020f4c6786cb474"
+  }
+}

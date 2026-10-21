@@ -161,6 +161,26 @@ Copy-Item .\target\release\ach-train.exe .\runs\my-es-inputs\ach-train.exe
 
 The preparer names its configuration `ppo.json` for both algorithms; `--config` selects evolution, while `--gradient-config` selects gradient training. This example uses two positive Raid training families and the existing development cases,16 generations and16 candidates per generation. Its output still needs the original per-case qualification; scalar fitness can prefer casualty trades across cases. Preserve source/executable hashes as described above. [Implementation and verification](../../agent-board/ACH-991-es-warm-start-integration.md).
 
+## Experimental constrained tempo search
+
+Use the same prepared ES inputs with the separate `--safe-tempo-config` mode to rank per-case goal and casualty violations before completion time:
+
+```powershell
+.\runs\my-es-inputs\ach-train.exe --safe-tempo-config runs/my-es-inputs/ppo.json --out runs/my-safe-tempo
+```
+
+The explicit initializer must pass every configured goal and actor-completion check before an output directory is created. Its actual losses become separate budgets for each case and seed. Raid/Withdraw first-success ticks count only after those constraints; duration missions still need their requested duration. Both `train` and `development` participate in optimization in this mode. They are regression data, not held-out validation.
+
+`safe-policy.json` retains the fastest fully feasible policy seen, starting from the initializer. `raw-development-best-policy.json` is diagnostic and may violate the constraints. The immutable reference, safe-model evidence and exact optimizer state are bound into the checkpoint. Safe on these configured cases does not establish transfer robustness or full BAR compatibility. [Mode contract and review](../../agent-board/ACH-992-constrained-tempo-es.md).
+
+After the process actually exits, resume with the same frozen executable and unchanged inputs:
+
+```powershell
+.\runs\my-es-inputs\ach-train.exe --safe-tempo-resume runs/my-safe-tempo --generations 16
+```
+
+This adds16 generations without repeating the reference episodes. With `N` configured case/seed pairs and population `P`, counted episodes are `N * (1 + generations * (P + 1))`: one reference, every candidate, and one updated center. This differs from the legacy ES budget. A generation count or feasible saved artifact does not establish process exit0 or improvement over the initializer; inspect the supervisor exit receipt and compare the saved timing and per-case evidence.
+
 ## Historical turn-aware Assigned recipe
 
 The older initializer at selection520 passed ten ordinary cases under its reviewed controller but lost four units on one moderate Raid. It remains unpromoted. The former starting commands are retained below for reference; a new build does not recreate their archived controller or results. Use the original frozen executable/source for historical reproduction. The nominal separated workflow above is the current starting point.

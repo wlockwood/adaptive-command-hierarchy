@@ -8,12 +8,17 @@ USAGE:
   ach-train --resume RUN_DIR --generations ADDITIONAL
   ach-train --gradient-config FILE --out NEW_DIR [--iterations N]
   ach-train --gradient-resume RUN_DIR --iterations ADDITIONAL
+  ach-train --safe-tempo-config FILE --out NEW_DIR [--generations N]
+  ach-train --safe-tempo-resume RUN_DIR --generations ADDITIONAL
   ach-train --help
 
 Config JSON requires schema_version, train, development, seeds, development_seeds.
 Optional controls: side, generations, population (even), workers, seed, sigma,
 learning_rate, hidden (0..=32). Scenario paths are relative to the config file;
 scenario map/catalog paths are relative to each scenario file.
+Safe tempo requires initial_policy. Its train and development cases are both
+optimization/regression data. Use safe-policy.json as the feasible incumbent;
+raw-development-best-policy.json is diagnostic and may violate constraints.
 ";
 
 fn main() {
@@ -27,6 +32,12 @@ fn execute(args: Vec<String>) -> Result<(), String> {
     if args.is_empty() || args.iter().any(|arg| arg == "--help" || arg == "-h") {
         print!("{HELP}");
         return Ok(());
+    }
+    if args
+        .iter()
+        .any(|arg| arg == "--safe-tempo-config" || arg == "--safe-tempo-resume")
+    {
+        return execute_safe_tempo(args);
     }
     if args
         .iter()
@@ -69,6 +80,41 @@ fn execute(args: Vec<String>) -> Result<(), String> {
             resume_run(&run_dir, n)
         }
         _ => Err("use either --config FILE --out NEW_DIR or --resume RUN_DIR".into()),
+    }
+}
+
+fn execute_safe_tempo(args: Vec<String>) -> Result<(), String> {
+    let mut config = None;
+    let mut output = None;
+    let mut resume = None;
+    let mut generations = None;
+    for pair in args.chunks(2) {
+        let flag = &pair[0];
+        let value = pair
+            .get(1)
+            .ok_or_else(|| format!("{flag} requires a value"))?;
+        match flag.as_str() {
+            "--safe-tempo-config" if config.is_none() => config = Some(PathBuf::from(value)),
+            "--safe-tempo-resume" if resume.is_none() => resume = Some(PathBuf::from(value)),
+            "--out" if output.is_none() => output = Some(PathBuf::from(value)),
+            "--generations" if generations.is_none() => {
+                generations = Some(
+                    value
+                        .parse::<usize>()
+                        .map_err(|_| "--generations must be a positive integer")?,
+                )
+            }
+            _ => {
+                return Err(format!(
+                    "unknown, duplicate or incompatible safe tempo option {flag}"
+                ));
+            }
+        }
+    }
+    match (config, output, resume) {
+        (Some(config), Some(output), None) => ach_train::safe_tempo::run_new(&config, &output, generations),
+        (None, None, Some(output)) => ach_train::safe_tempo::resume_run(&output, generations.ok_or("--safe-tempo-resume requires --generations ADDITIONAL")?),
+        _ => Err("use --safe-tempo-config FILE --out NEW_DIR or --safe-tempo-resume RUN_DIR --generations ADDITIONAL".into()),
     }
 }
 

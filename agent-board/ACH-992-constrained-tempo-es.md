@@ -1,5 +1,7 @@
 # ACH-992: native ES with per-case constraints and a safe incumbent
 
+Implementation DONE and merged/native qualified in [ACH-995](ACH-995-constrained-tempo-integration.md); [implementation, tests and review corrections](ACH-992-implementation-report.md). The bounded pilot is separate; no learned gain or promotion is claimed by source qualification. The original implementation brief follows.
+
 ACTIVE, Codex coding helper implements isolated; root reviews/integrates/qualifies. Bounded experimental optimizer mode within the approved training workflow. The existing scalar objective permits cross-case casualty trades that external gates reject (actual984 Ringed43/M7 example).990 found16 faster local mutants, all unsafe;3 safe mutants were slower. These do not prove the cause of PPO drift or impossibility of safe speed. Test aligned direct greedy optimization instead of another PPO hyperparameter sweep.
 
 Use a SEPARATE CLI mode (`--safe-tempo-config FILE --out NEW_DIR [--generations N]`, `--safe-tempo-resume DIR --generations ADDITIONAL`), taking the existing ES TrainingConfig including985's required explicit initial_policy. Keep existing --config/--resume/gradient modes, rewards, schemas, actor observations, engine, masks and algorithms unchanged by default. New private implementation module with narrowly exported entrypoints is preferable to modifying legacy loops. Own new `crates/ach-train/src/safe_tempo.rs`, minimal lib.rs module export/main.rs dispatch/help, and focused tests. No native/source edits outside isolated copy.

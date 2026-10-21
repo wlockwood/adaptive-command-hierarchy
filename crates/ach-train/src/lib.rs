@@ -1246,3 +1246,4 @@ mod tests {
         assert_eq!(EvolutionStrategy::from_state(state).unwrap().ask(), next);
     }
 }
+pub mod safe_tempo;
