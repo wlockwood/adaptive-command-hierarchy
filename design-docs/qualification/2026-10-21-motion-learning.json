@@ -1524,8 +1524,8 @@
     "viewer_tests_passed": 23,
     "strict_workspace_clippy": true,
     "release_build": true,
-    "fresh_review": "agent-board/ACH-845-review.md",
-    "playback_review": "agent-board/ACH-845-playback-review.md"
+    "fresh_review": "agent-board/completed/ACH-845-review.md",
+    "playback_review": "agent-board/completed/ACH-845-playback-review.md"
   },
   "evidence_sha256": {
     "runs/ach-845/workspace-tests.log": "316791d26a5a863e3e88e819d19f309458f334ee3645b1014dd8ff5a8a8191a8",

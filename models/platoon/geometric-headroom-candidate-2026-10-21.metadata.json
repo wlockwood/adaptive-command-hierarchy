@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "status": "unpromoted experimental comparison initializer; rejected for general recommendation",
+  "model_sha256": "8b744f4629313b99ff34705e6c55b9a6f1260edbcf6ae3176348cada46591995",
+  "source_run": "runs/geometric-flanks-headroom-ppo-2026-10-20",
+  "selected_iteration": 6479,
+  "ordinary_development_goals": "6/6 Assigned",
+  "retained_positive_training_raid_goals": "2/4: moderate succeeds, favorable seeds7/19 fail under Assigned and Line",
+  "evidence": "runs/ach-855/bounded-line/matrix.json",
+  "limits": [
+    "No promotion or unchanged production model claim",
+    "Use only explicit recipe/model override; later Line source has distinct qualification"
+  ]
+}

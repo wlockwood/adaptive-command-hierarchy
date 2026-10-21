@@ -1,0 +1,21 @@
+# ACH-849: successful completion time reward
+
+Status: READY for Claude implementation. User explicitly asked to reward faster wins when they do not cost more. Codex owns formation geometry and native qualification; this task owns training reward plumbing only. Claim in index before edits. No extra user approval is pending.
+
+Current score_outcome in ach-train/src/lib.rs never reads time. Gamma=lambda1 in current PPO campaigns removes incidental discounting. Issued-action penalty can make waiting cheap. Preserve existing frozen runs and the Legacy default contract.
+
+## Owned files
+
+Claude owns crates/ach-train/src/lib.rs, gradient_training.rs, a new reward module if useful, and relevant ach-train tests. Do not modify ach-core, ach-minibar, runner, examples, model defaults, native MiniBAR or board entries belonging to other agents. Root handles config examples, docs and final qualification. No whole-workspace/release builds; use focused tests with CARGO_INCREMENTAL=0, CARGO_PROFILE_TEST_DEBUG=0, CARGO_PROFILE_DEV_DEBUG=0 and log evidence under runs/ach-849.
+
+## Required implementation
+
+Add explicit reward profile enum `legacy` (default, omitted when default) versus `success_time_v1` to both ES TrainingConfig and GradientTrainingConfig; propagate to parent config, sampled PPO rewards, greedy train/dev evaluation, baselines, report and checkpoint identity/resume. Legacy score_outcome and bytes/config defaults remain unchanged. New profile must have named/documented components visible in diagnostics/report.
+
+A separate helper is adding `objective_success_ticks: [Option<u64>; 2]` to native EpisodeResult, EpisodeMetrics and PolicyEpisode (typed only, never persisted summary/referee shape), capturing first referee objective success with the existing latch. Use side-specific first objective success, not total episode length, and require final retained goal qualification + matching mission + actor/referee agreement before time bonus. Only Raid and Withdraw are eligible. Hold/Defend/Delay duration missions get no early bonus. Denominator is requested effective deadline min(expires), relative to issue tick0 in current EpisodeConfig; invalid/missing/reversed/out-of-deadline clocks earn zero. Clamp and test tick0/deadline edge. No per-step survival or waiting penalty and no mission/physics/mask changes.
+
+Use a bounded positive time bonus that strictly prefers earlier success at identical retained outcomes, is large enough to exceed the new profile's action-count tie breaker for a useful time saving, and cannot outweigh a single extra combat loss at equal remaining outcomes. Recommended conservative math: retain primary1000, survival12*fraction, asset8*health and raid20*damage; time budget = 3 / max(initial_combat,1), bonus=budget*(1-completion/effective_deadline). For the new profile reduce action-count penalty maximum to budget/4 so commands do not dominate elapsed-time preference (e.g existing normalized action cost /12 * budget). Consider explicit loss accounting for reinforcement/clamped survivor-count edge: existing outcome.losses is authoritative combat losses and reinforcement must never erase casualty penalty. Do not silently claim strict casualty ordering for a branch that violates it; choose a documented minimal correction and test it. Report exact formula and tradeoffs to root.
+
+Tests first: faster successful Raid/Withdraw wins at equal other outcomes (including a representative nonzero action-count difference); faster failure gets no time bonus; Hold/Defend/Delay none; wrong mission/actor disagreement/no clock/out-of-deadline none; fastest extra-casualty result cannot beat slowest lower-casualty case at equal remaining facts, including reinforcement/clamped survivors; Legacy exact formula/config roundtrip unchanged; both ES/PPO train+development same contract; exact checkpoint/resume with new profile and rejection if profile differs. Preserve optimizer/RNG behavior when default Legacy selected. Include diagnostics component math tests and update report reward_contract string.
+
+Root will create fresh config/campaign; never resume old runs with changed sources/reward. Do not tune any assessment/transfer fixtures. Finish a sibling report ACH-849-report.md with RED/GREEN commands and owned paths, then update your task status.

@@ -83,6 +83,6 @@
     "training.jsonl": "851967abbe5396e6e47cf7824f24e285f9d24a2eeb6e8c7f3003ec7d55eeaec8",
     "best-policy.json": "c1f4d116a0cea56739afc9d24627b4fb72ef38cc1c82ae68b3be3c8001bff859"
   },
-  "report": "agent-board/ACH-821-report.md",
+  "report": "agent-board/completed/ACH-821-report.md",
   "next_task": "ACH-820 retained-goal raid feasibility and execution diagnosis"
 }

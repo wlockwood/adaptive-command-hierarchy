@@ -497,7 +497,7 @@
     "release": "pass",
     "new_native_headroom_controls": 8,
     "exact_two_update_model_adam_rng_observer_parity": "pass",
-    "fresh_review": "agent-board/ACH-836-review.md"
+    "fresh_review": "agent-board/completed/ACH-836-review.md"
   },
   "artifacts": {
     "runs/formation-diagnostics-control128-2026-10-20/launch.json": {

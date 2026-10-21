@@ -74,3 +74,21 @@ fn unknown_motion_option_names_are_rejected() {
         assert!(error.to_string().contains("unknown variant"));
     }
 }
+
+#[test]
+fn line_is_explicit_legacy_bytes_omit_it_and_historical_rejects_it() {
+    let legacy = serde_json::to_value(BotConfig::default()).unwrap();
+    assert!(legacy.get("travel_formation").is_none());
+    let mut value = legacy.clone();
+    value["travel_formation"] = json!("assigned");
+    assert_eq!(
+        serde_json::to_value(serde_json::from_value::<BotConfig>(value).unwrap()).unwrap(),
+        legacy
+    );
+    let mut value = legacy;
+    value["travel_formation"] = json!("line");
+    let mut line = serde_json::from_value::<BotConfig>(value).unwrap();
+    assert!(HierarchyBot::new(line.clone()).is_ok());
+    line.combat_execution = CombatExecution::Historical;
+    assert!(HierarchyBot::new(line).is_err());
+}

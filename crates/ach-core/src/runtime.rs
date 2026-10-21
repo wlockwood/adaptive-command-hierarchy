@@ -127,6 +127,19 @@ impl StationOrdering {
         *self == Self::Stable
     }
 }
+/// Preserve observed lateral lanes during a pre-combat Raid advance.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TravelFormation {
+    #[default]
+    Assigned,
+    Line,
+}
+impl TravelFormation {
+    pub fn is_assigned(&self) -> bool {
+        *self == Self::Assigned
+    }
+}
 /// Observation evidence is opt-in so existing campaigns keep their original
 /// terminal behavior. Only event-time witnessed hostile destruction is supported.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -173,6 +186,8 @@ pub struct BotConfig {
     pub travel_prediction: TravelPrediction,
     #[serde(skip_serializing_if = "StationOrdering::is_stable")]
     pub station_ordering: StationOrdering,
+    #[serde(skip_serializing_if = "TravelFormation::is_assigned")]
+    pub travel_formation: TravelFormation,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub platoon_model: Option<crate::policy::DensePolicy>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -213,6 +228,7 @@ impl Default for BotConfig {
             combat_execution: CombatExecution::Coordinated,
             travel_prediction: TravelPrediction::Nominal,
             station_ordering: StationOrdering::Stable,
+            travel_formation: TravelFormation::Assigned,
             platoon_model: None,
             policy_sampling: None,
             policy_teacher: Default::default(),
@@ -271,7 +287,9 @@ pub struct HierarchyBot {
 impl HierarchyBot {
     pub fn new(config: BotConfig) -> Result<Self, CoreError> {
         if config.combat_execution == CombatExecution::Historical
-            && (!config.travel_prediction.is_nominal() || !config.station_ordering.is_stable())
+            && (!config.travel_prediction.is_nominal()
+                || !config.station_ordering.is_stable()
+                || !config.travel_formation.is_assigned())
         {
             return Err(CoreError::InvalidInput);
         }
@@ -1102,6 +1120,10 @@ impl HierarchyBot {
                     self.combat_positioner.configure(
                         self.config.travel_prediction == TravelPrediction::TurnAware,
                         self.config.station_ordering == StationOrdering::Approach,
+                        // Pincer owns distinct flank staging destinations;
+                        // Regroup owns assembly. Preserve both parent jobs.
+                        self.config.travel_formation == TravelFormation::Line
+                            && !matches!(self.plan_context.plan, Some(2 | 3)),
                     );
                     let (commands, report) = self.combat_positioner.process(
                         order,

@@ -1,5 +1,6 @@
 pub mod gradient;
 pub mod gradient_training;
+pub mod reward;
 use ach_core::{MissionKind, PlatoonPolicy, platoon_policy};
 use ach_minibar::{EpisodeConfig, EpisodeMetrics, PreparedEpisode, SideOutcome};
 use minibar::learn::{
@@ -7,6 +8,7 @@ use minibar::learn::{
     es::{EsConfig, EsState, EvolutionStrategy},
 };
 use rayon::prelude::*;
+pub use reward::{RewardComponents, RewardProfile, RewardTotals, SuccessClock, TimeBonusStatus};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeSet,
@@ -38,6 +40,10 @@ pub struct TrainingConfig {
     pub sigma: f32,
     pub learning_rate: f32,
     pub hidden: usize,
+    /// Reward contract; `legacy` is the frozen default and is omitted from
+    /// serialized configs so existing fingerprints and checkpoints are stable.
+    #[serde(skip_serializing_if = "RewardProfile::is_legacy")]
+    pub reward_profile: RewardProfile,
 }
 
 impl Default for TrainingConfig {
@@ -56,6 +62,7 @@ impl Default for TrainingConfig {
             sigma: 0.1,
             learning_rate: 0.03,
             hidden: 0,
+            reward_profile: RewardProfile::Legacy,
         }
     }
 }
@@ -170,6 +177,9 @@ pub struct EvaluationStats {
     pub raid_target_observations: usize,
     pub requested_missions: std::collections::BTreeMap<String, usize>,
     pub final_missions: std::collections::BTreeMap<String, usize>,
+    /// Named reward component sums; present only for non-Legacy profiles.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reward_components: Option<RewardTotals>,
 }
 
 pub fn score_outcome(
@@ -235,6 +245,37 @@ struct ScenarioCase {
     initial_combat: usize,
 }
 
+impl ScenarioCase {
+    /// The single reward function for every consumer: ES and PPO training
+    /// episodes, greedy train/development evaluation and scripted baselines.
+    fn reward(
+        &self,
+        profile: RewardProfile,
+        side: usize,
+        outcome: &SideOutcome,
+        actions: usize,
+        objective_success_ticks: &[Option<u64>; 2],
+        episode_ticks: u64,
+    ) -> RewardComponents {
+        let bot = &self.config.bots[side];
+        let clock = SuccessClock {
+            success_tick: objective_success_ticks[side],
+            issue_tick: reward::ISSUE_TICK,
+            deadline: bot.deadline.0,
+            expires: bot.expires.0,
+            episode_ticks,
+        };
+        reward::score_components(
+            profile,
+            outcome,
+            bot.mission,
+            self.initial_combat,
+            actions,
+            Some(&clock),
+        )
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct BaselineResult {
     policy: String,
@@ -280,6 +321,8 @@ struct GenerationRecord {
     train_success_rate: f64,
     center_development_score: f64,
     center_development_success_rate: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    center_development_reward_components: Option<serde_json::Value>,
     best_candidate_development_score: f64,
     best_candidate_development_success_rate: f64,
     best_baseline_score: f64,
@@ -562,6 +605,10 @@ fn train_loop(
             center_development_score: center_dev.score,
             center_development_success_rate: center_dev.successes as f64
                 / center_dev.episodes.max(1) as f64,
+            center_development_reward_components: center_dev
+                .reward_components
+                .as_ref()
+                .map(RewardTotals::means),
             best_candidate_development_score: winner_dev.score,
             best_candidate_development_success_rate: winner_dev.successes as f64
                 / winner_dev.episodes.max(1) as f64,
@@ -633,8 +680,8 @@ fn evaluate_cases(
                 &mut stats,
                 &metrics,
                 config.side,
-                case.config.bots[config.side].mission,
-                case.initial_combat,
+                case,
+                config.reward_profile,
             );
         }
     }
@@ -646,9 +693,11 @@ fn accumulate(
     stats: &mut EvaluationStats,
     metrics: &EpisodeMetrics,
     side: usize,
-    requested_mission: MissionKind,
-    initial_combat: usize,
+    case: &ScenarioCase,
+    profile: RewardProfile,
 ) {
+    let requested_mission = case.config.bots[side].mission;
+    let initial_combat = case.initial_combat;
     stats.episodes += 1;
     stats.native_ticks += metrics.summary.ticks;
     stats.actions += metrics.summary.issued_actions as u64;
@@ -671,7 +720,12 @@ fn accumulate(
             .entry(format!("{:?}", outcome.mission).to_lowercase())
             .or_default() += 1;
         stats.raw_final_successes += usize::from(outcome.success);
-        stats.successes += usize::from(goal_qualified(outcome, requested_mission, initial_combat));
+        stats.successes += usize::from(reward::goal_qualified_for(
+            profile,
+            outcome,
+            requested_mission,
+            initial_combat,
+        ));
         stats.losses += outcome.losses as u64;
         if let Some(health) = outcome.protected_target_health_fraction {
             stats.protected_target_health_sum += health as f64;
@@ -681,12 +735,21 @@ fn accumulate(
             stats.raid_target_damage_sum += f64::from(damage);
             stats.raid_target_observations += 1;
         }
-        stats.score += score_outcome(
+        let components = case.reward(
+            profile,
+            side,
             outcome,
-            requested_mission,
-            initial_combat,
             metrics.summary.issued_actions,
+            &metrics.objective_success_ticks,
+            metrics.summary.ticks,
         );
+        stats.score += components.total;
+        if !profile.is_legacy() {
+            stats
+                .reward_components
+                .get_or_insert_with(RewardTotals::default)
+                .add(&components);
+        }
     }
 }
 
@@ -724,8 +787,8 @@ fn evaluate_baselines(
                     &mut stats,
                     &metrics,
                     config.side,
-                    case.config.bots[config.side].mission,
-                    case.initial_combat,
+                    case,
+                    config.reward_profile,
                 );
             }
         }
@@ -954,15 +1017,7 @@ fn write_report(output: &Path, checkpoint: &Checkpoint) -> Result<(), String> {
     object.insert("promotion_status".into(), serde_json::json!("unpromoted"));
     object.insert(
         "reward_contract".into(),
-        serde_json::json!({
-            "schema": "ach-mission-effect-v2",
-            "qualified_requested_goal": 1000,
-            "survival_cap": 12,
-            "protected_asset_health_cap": 8,
-            "retained_named_raid_damage_cap": 20,
-            "action_penalty_cap": 3,
-            "engine_rejection": "hard invalid"
-        }),
+        reward::es_contract(checkpoint.config.reward_profile),
     );
     object.insert(
         "withdrawal_primary_gate".into(),

@@ -32,7 +32,7 @@ def resolve(reference, parent):
     return (path if path.is_absolute() else parent / path).resolve(strict=True)
 
 
-def prepare(base_path, policy_path, output, mode):
+def prepare(base_path, policy_path, output, mode, travel_formation=None):
     """Read and validate all inputs before creating the exclusive output directory."""
     if output.exists():
         raise ValueError(f"refusing to overwrite existing output: {output}")
@@ -88,8 +88,12 @@ def prepare(base_path, policy_path, output, mode):
             for key in ["travel_prediction", "station_ordering"]:
                 learner.pop(key, None)
             learner.update(MODES[mode])
+            if travel_formation == "assigned":
+                learner.pop("travel_formation", None)
+            elif travel_formation == "line":
+                learner["travel_formation"] = "line"
             if (learner.get("combat_execution", "coordinated") == "historical"
-                    and MODES[mode]):
+                    and (MODES[mode] or learner.get("travel_formation", "assigned") != "assigned")):
                 raise ValueError(f"motion experiments require coordinated/synchronized execution: {source}")
             for key in ["catalog_path", "map_path"]:
                 if scenario.get(key) is not None:
@@ -103,7 +107,8 @@ def prepare(base_path, policy_path, output, mode):
             relative = f"{partition}/{index:02d}-{source.name}"
             files[relative] = encode(scenario)
             local_paths.append(relative)
-            scenario_records.append({"source": str(source), "output": relative})
+            scenario_records.append({"source": str(source), "output": relative,
+                                     "travel_formation": learner.get("travel_formation", "assigned")})
         config[partition] = local_paths
     config["initial_policy"] = "initial-policy.json"
     files["ppo.json"] = encode(config)
@@ -113,6 +118,7 @@ def prepare(base_path, policy_path, output, mode):
         "schema_version": 1,
         "mode": mode,
         "side": side,
+        "travel_formation_override": travel_formation,
         "chosen_flags": MODES[mode],
         "effective_flags": {"travel_prediction": "nominal", "station_ordering": "stable", **MODES[mode]},
         "source_head": head,
@@ -135,6 +141,8 @@ def prepare(base_path, policy_path, output, mode):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=MODES, required=True)
+    parser.add_argument("--travel-formation", choices=["assigned", "line"],
+                        help="override only the learner advance formation; omitted preserves each scenario")
     parser.add_argument("--out", type=Path, required=True, help="new, nonexisting output directory")
     parser.add_argument("--base-config", type=Path, default=DEFAULT_BASE,
                         help="PPO config; default is repository ppo-headroom.json")
@@ -142,7 +150,7 @@ def main():
                         help="initial policy; default is the repository geometric-headroom candidate")
     args = parser.parse_args()
     try:
-        receipt = prepare(args.base_config, args.initial_policy, args.out, args.mode)
+        receipt = prepare(args.base_config, args.initial_policy, args.out, args.mode, args.travel_formation)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"error: {error}\n")
     print(f"Prepared {len(receipt['scenarios'])} scenarios for learner side {receipt['side']} "

@@ -1048,7 +1048,7 @@
     "Flat authored encounters and side0 only; not full BAR qualification"
   ],
   "review": {
-    "report": "agent-board/ACH-708-report.md",
+    "report": "agent-board/completed/ACH-708-report.md",
     "medium_or_higher_findings": 0,
     "resolved": [
       "L2 evaluation flags",

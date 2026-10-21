@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "status": "unpromoted development candidate; experimental efficiency initializer",
+  "model_sha256": "bf5d63e032f07581a2a041488eb27292d8da9780ebe9a80e383c5001e6be37a1",
+  "source_run": "runs/turn-aware-headroom-ppo-2026-10-21",
+  "selected_iteration": 520,
+  "qualified_executor": "side0 turn-aware, Assigned; frozen v14; later source requires verification",
+  "ordinary_qualification": "agent-board/ACH-862-continuation-selection.md",
+  "ordinary_goals": "10/10 on development and two positive training Raid families",
+  "limitations": [
+    "No independent assessment/transfer promotion",
+    "moderate seed19 loses4; no broad competence claim",
+    "Line combination independently unsafe in earlier pilots; do not imply Line is enabled"
+  ]
+}

@@ -786,5 +786,5 @@
     "Direction changes describe issued command intent, not actual motion reversals.",
     "No ablation attributes survival or command frequency to plan switching."
   ],
-  "report": "agent-board/ACH-810-early-training-report.md"
+  "report": "agent-board/completed/ACH-810-early-training-report.md"
 }

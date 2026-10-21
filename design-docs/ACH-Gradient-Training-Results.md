@@ -6,7 +6,7 @@ The approved gradient milestone is implemented. Supervised learning removes the 
 
 The old "short-range cover standoff" was scripted enemy weapon-range avoidance, not terrain cover. Runtime now gives movement an explicit Assault, Regroup, Withdraw, Hold or Support intent. Only Assault enters that helper. Emitted redirects record the threat identifier and weapon range, original and actual destinations, reason and intent. Regression tests cover the actual HierarchyBot path, including suppression of an equivalent in-flight proposal. On-demand `policy_trace` events expose the legal inputs, logits, mask and action used by the network.
 
-MiniBAR now measures positive-radius splash from the modeled collision surface and applies the source falloff formula. Native dependency commit: `12c6356013df8399c8c18c62e982b2d2e6486f43`; portable patch and bootstrap are included. Controlled Pawn and Blitz probes now measure 88.8 and 85.8 DPS versus source 90, previously 23.3 and 21.3. The BAR catalog, source damage and source AoE are unchanged. MiniBAR's cylinder remains an approximation of Recoil's arbitrary collision volumes. See [mechanics report](../agent-board/ACH-701-splash-report.md).
+MiniBAR now measures positive-radius splash from the modeled collision surface and applies the source falloff formula. Native dependency commit: `12c6356013df8399c8c18c62e982b2d2e6486f43`; portable patch and bootstrap are included. Controlled Pawn and Blitz probes now measure 88.8 and 85.8 DPS versus source 90, previously 23.3 and 21.3. The BAR catalog, source damage and source AoE are unchanged. MiniBAR's cylinder remains an approximation of Recoil's arbitrary collision volumes. See [mechanics report](../agent-board/completed/ACH-701-splash-report.md).
 
 ## Training and selection
 

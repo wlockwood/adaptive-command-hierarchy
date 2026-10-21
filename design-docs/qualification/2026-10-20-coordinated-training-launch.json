@@ -23,5 +23,5 @@
     "stage": "cargo-build"
   },
   "control_run": "runs/engagement-baseline-2026-10-20",
-  "continuation_task": "agent-board/ACH-809-synchronized-approach.md"
+  "continuation_task": "agent-board/completed/ACH-809-synchronized-approach.md"
 }

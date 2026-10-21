@@ -76,6 +76,6 @@
     }
   ],
   "source_catalog": "../bar-formation-curriculum/inputs/catalog.json",
-  "qualification_report": "../../agent-board/ACH-835-training-headroom.md",
+  "qualification_report": "../../agent-board/completed/ACH-835-training-headroom.md",
   "qualification_note": "30 scratch controls on all three proposed cases; only the two positive cases are integrated. Frozen input source hashes refer to normalized ../inputs paths; runtime values unchanged."
 }

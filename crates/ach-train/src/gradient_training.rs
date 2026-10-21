@@ -69,6 +69,10 @@ pub struct GradientTrainingConfig {
     /// Observe sampled training episodes and PPO updates without changing them.
     #[serde(skip_serializing_if = "diagnostics_disabled")]
     pub diagnostics: bool,
+    /// Reward contract for sampled PPO rewards, greedy train/development
+    /// evaluation and baselines. `legacy` is omitted from serialized configs.
+    #[serde(skip_serializing_if = "RewardProfile::is_legacy")]
+    pub reward_profile: RewardProfile,
 }
 
 fn diagnostics_disabled(enabled: &bool) -> bool {
@@ -100,6 +104,7 @@ impl Default for GradientTrainingConfig {
             initial_policy: None,
             teacher: PolicyTeacher::Coordinated,
             diagnostics: false,
+            reward_profile: RewardProfile::Legacy,
         }
     }
 }
@@ -185,6 +190,7 @@ impl GradientTrainingConfig {
             sigma: 0.1,
             learning_rate: self.learning_rate,
             hidden: self.hidden,
+            reward_profile: self.reward_profile,
         }
     }
 }
@@ -586,6 +592,7 @@ struct RolloutBatch {
     episodes: u64,
     ticks: u64,
     diagnostics: Vec<serde_json::Value>,
+    reward_components: Option<RewardTotals>,
 }
 
 fn gradient_train_loop(
@@ -603,6 +610,10 @@ fn gradient_train_loop(
         checkpoint.completed_episodes += rollout.episodes;
         checkpoint.native_ticks += rollout.ticks;
         let train_rollout_score_before_update = rollout.score;
+        let rollout_reward_means = rollout
+            .reward_components
+            .as_ref()
+            .map_or(serde_json::Value::Null, RewardTotals::means);
         let rollout_behavior =
             RolloutBehavior::for_iteration(checkpoint.config.algorithm, iteration);
         let mut ppo_diagnostics = None;
@@ -678,6 +689,14 @@ fn gradient_train_loop(
             "imitation_loss_before": imitation_losses.map(|x| x.0),
             "imitation_loss_after": imitation_losses.map(|x| x.1),
         });
+        if !checkpoint.config.reward_profile.is_legacy() {
+            row["reward_profile"] = serde_json::json!(checkpoint.config.reward_profile.name());
+            row["train_reward_components"] = rollout_reward_means;
+            row["development_reward_components"] = dev
+                .reward_components
+                .as_ref()
+                .map_or(serde_json::Value::Null, RewardTotals::means);
+        }
         if checkpoint.config.diagnostics {
             row["diagnostics"] = serde_json::json!({
                 "schema_version": 1,
@@ -720,6 +739,7 @@ fn collect_training_rollouts(
         episodes: 0,
         ticks: 0,
         diagnostics: Vec::new(),
+        reward_components: None,
     };
     let teacher_rollout =
         checkpoint.config.algorithm == GradientAlgorithm::Imitation && iteration == 0;
@@ -735,7 +755,8 @@ fn collect_training_rollouts(
         })
         .map(|job| (job, checkpoint.rng.next_u64()))
         .collect();
-    let runs: Vec<Result<(usize, PolicyEpisode, f64), String>> = pool.install(|| {
+    let profile = checkpoint.config.reward_profile;
+    let runs: Vec<Result<(usize, PolicyEpisode, RewardComponents), String>> = pool.install(|| {
         jobs.par_iter()
             .map(|(job, sample_seed)| {
                 let case = &cases[job.case_index];
@@ -770,22 +791,31 @@ fn collect_training_rollouts(
                     .iter()
                     .find(|outcome| outcome.side as usize == checkpoint.config.side)
                     .ok_or("native training rollout omitted the controlled side outcome")?;
-                let reward = score_outcome(
+                let components = case.reward(
+                    profile,
+                    checkpoint.config.side,
                     outcome,
-                    case.config.bots[checkpoint.config.side].mission,
-                    case.initial_combat,
                     episode.summary.issued_actions,
+                    &episode.objective_success_ticks,
+                    episode.summary.ticks,
                 );
-                if !reward.is_finite() {
+                if !components.total.is_finite() {
                     return Err("native rollout reward is non-finite".into());
                 }
-                Ok((job.case_index, episode, reward))
+                Ok((job.case_index, episode, components))
             })
             .collect()
     });
     for run in runs {
-        let (case_index, episode, reward) = run?;
+        let (case_index, episode, components) = run?;
+        let reward = components.total;
         result.score += reward;
+        if !profile.is_legacy() {
+            result
+                .reward_components
+                .get_or_insert_with(RewardTotals::default)
+                .add(&components);
+        }
         result.episodes += 1;
         result.ticks += episode.summary.ticks;
         let decisions =
@@ -796,7 +826,7 @@ fn collect_training_rollouts(
                 &episode.summary,
                 &decisions,
                 checkpoint.config.side,
-                reward,
+                &components,
             )?);
         }
         match checkpoint.config.algorithm {
@@ -949,7 +979,7 @@ fn training_episode_diagnostics(
     summary: &ach_minibar::EpisodeSummary,
     decisions: &[PolicyDecision],
     side: usize,
-    score: f64,
+    components: &RewardComponents,
 ) -> Result<serde_json::Value, String> {
     let outcome = summary
         .outcomes
@@ -979,13 +1009,20 @@ fn training_episode_diagnostics(
         .windows(2)
         .filter(|pair| pair[0].action != pair[1].action)
         .count();
-    Ok(serde_json::json!({
+    let profile = components.profile;
+    let score = components.total;
+    let mut row = serde_json::json!({
         "scenario": case.source,
         "seed": summary.seed,
         "requested_mission": requested,
         "final_mission": outcome.mission,
         "raw_success": outcome.success,
-        "qualified_success": goal_qualified(outcome, requested, case.initial_combat),
+        "qualified_success": reward::goal_qualified_for(
+            profile,
+            outcome,
+            requested,
+            case.initial_combat,
+        ),
         "actor_completed": outcome.actor_completed,
         "score": score,
         "losses": outcome.losses,
@@ -997,7 +1034,12 @@ fn training_episode_diagnostics(
         "unforced_action_counts": action_counts,
         "mean_unforced_entropy": (unforced > 0).then(|| entropy_sum / unforced as f64),
         "plan_switch_count": switches,
-    }))
+    });
+    if !profile.is_legacy() {
+        row["reward_profile"] = serde_json::json!(profile.name());
+        row["reward_components"] = serde_json::to_value(components).map_err(display_err)?;
+    }
+    Ok(row)
 }
 
 fn diagnostic_statistics(values: impl IntoIterator<Item = f64>) -> serde_json::Value {
@@ -1324,7 +1366,7 @@ fn save_gradient_artifacts(output: &Path, checkpoint: &GradientCheckpoint) -> Re
         "best_model": checkpoint.best_actor,
         "baselines": checkpoint.baselines,
         "promotion_status": "unpromoted",
-        "reward_contract": "existing retained-goal score_outcome; training terminal reward is score / 1000",
+        "reward_contract": reward::gradient_contract(checkpoint.config.reward_profile),
         "imitation_examples": checkpoint.imitation_examples.len(),
         "teacher_label_origin": checkpoint.config.teacher,
     });

@@ -36,16 +36,39 @@ pub(crate) fn execution_identity(config: &EpisodeConfig) -> (&'static str, &'sta
         bot.combat_execution.coordinates_engagement()
             && bot.station_ordering == ach_core::StationOrdering::Approach
     });
-    let executor = match (synchronized, turn_aware, approach) {
-        (false, false, false) => "deterministic-five-modes-geometric-flanks-v10",
-        (true, false, false) => "deterministic-five-modes-synchronized-geometric-flanks-v11",
-        (false, true, false) => "deterministic-five-modes-turn-aware-ground-v14",
-        (true, true, false) => "deterministic-five-modes-synchronized-turn-aware-ground-v15",
-        (false, false, true) => "deterministic-five-modes-approach-slots-v16",
-        (true, false, true) => "deterministic-five-modes-synchronized-approach-slots-v17",
-        (false, true, true) => "deterministic-five-modes-turn-aware-ground-approach-slots-v18",
-        (true, true, true) => {
-            "deterministic-five-modes-synchronized-turn-aware-ground-approach-slots-v19"
+    let line = config.bots.iter().any(|bot| {
+        bot.combat_execution.coordinates_engagement()
+            && bot.travel_formation == ach_core::TravelFormation::Line
+    });
+    let executor = if line {
+        match (synchronized, turn_aware, approach) {
+            (false, false, false) => "deterministic-five-modes-advance-line-v20",
+            (true, false, false) => "deterministic-five-modes-synchronized-advance-line-v21",
+            (false, true, false) => "deterministic-five-modes-turn-aware-advance-line-v22",
+            (true, true, false) => {
+                "deterministic-five-modes-synchronized-turn-aware-advance-line-v23"
+            }
+            (false, false, true) => "deterministic-five-modes-approach-advance-line-v24",
+            (true, false, true) => {
+                "deterministic-five-modes-synchronized-approach-advance-line-v25"
+            }
+            (false, true, true) => "deterministic-five-modes-turn-aware-approach-advance-line-v26",
+            (true, true, true) => {
+                "deterministic-five-modes-synchronized-turn-aware-approach-advance-line-v27"
+            }
+        }
+    } else {
+        match (synchronized, turn_aware, approach) {
+            (false, false, false) => "deterministic-five-modes-geometric-flanks-v10",
+            (true, false, false) => "deterministic-five-modes-synchronized-geometric-flanks-v11",
+            (false, true, false) => "deterministic-five-modes-turn-aware-ground-v14",
+            (true, true, false) => "deterministic-five-modes-synchronized-turn-aware-ground-v15",
+            (false, false, true) => "deterministic-five-modes-approach-slots-v16",
+            (true, false, true) => "deterministic-five-modes-synchronized-approach-slots-v17",
+            (false, true, true) => "deterministic-five-modes-turn-aware-ground-approach-slots-v18",
+            (true, true, true) => {
+                "deterministic-five-modes-synchronized-turn-aware-ground-approach-slots-v19"
+            }
         }
     };
     match (planned, coordinated, synchronized) {
@@ -263,6 +286,7 @@ pub fn write_artifacts(output: &Path, c: &EpisodeConfig, r: &EpisodeResult) -> R
         value["combat_execution"] = serde_json::to_value(bot.combat_execution)?;
         value["travel_prediction"] = serde_json::to_value(bot.travel_prediction)?;
         value["station_ordering"] = serde_json::to_value(bot.station_ordering)?;
+        value["travel_formation"] = serde_json::to_value(bot.travel_formation)?;
     }
     let external_hash = |p: &Option<std::path::PathBuf>| -> Result<Option<String>, Error> {
         p.as_ref()

@@ -36,7 +36,7 @@ In the paired `raid-two-lane-breach`, seed 53, replay, the selected policy repea
 
 ## Unit-data and simulator findings
 
-[Claude's independent role audit](../agent-board/ACH-604-report.md) verified that the seven imported unit definitions faithfully retain their BAR data. It found a separate material native combat issue: MiniBAR attenuates splash using distance to the target centre, while Recoil measures distance to the collision surface. Tiny-splash Pawn/Blitz projectiles therefore lose most of their nominal direct-hit damage in the tested encounter.
+[Claude's independent role audit](../agent-board/completed/ACH-604-report.md) verified that the seven imported unit definitions faithfully retain their BAR data. It found a separate material native combat issue: MiniBAR attenuates splash using distance to the target centre, while Recoil measures distance to the collision surface. Tiny-splash Pawn/Blitz projectiles therefore lose most of their nominal direct-hit damage in the tested encounter.
 
 The coordinator reproduced the probes with the exact frozen overnight runner:
 
@@ -53,4 +53,4 @@ The audit also finds that existing squad assignment follows spawn order and the 
 
 The [qualification receipt](qualification/2026-10-20-bar-overnight-results.json) records checkpoint totals, selection, all controls/per-case outcomes, damage probes, source identities and model SHA-256. The [rejected weights](../models/platoon/bar-overnight-2026-10-20-rejected.json) are retained only to reproduce the failure. No model is promoted and the default remains scripted.
 
-The next useful intervention is to qualify/fix the native direct-hit and splash semantics, then establish role-aware squad execution and features with the source-backed units. Recheck scripted controls and mission feasibility before starting a new training campaign. Visible destruction evidence remains a separate [completed design investigation](../agent-board/ACH-603-report.md). A progress watchdog and sleep-aware supervisor logging are also needed before another unattended run; the present logs establish a gap but not its cause.
+The next useful intervention is to qualify/fix the native direct-hit and splash semantics, then establish role-aware squad execution and features with the source-backed units. Recheck scripted controls and mission feasibility before starting a new training campaign. Visible destruction evidence remains a separate [completed design investigation](../agent-board/completed/ACH-603-report.md). A progress watchdog and sleep-aware supervisor logging are also needed before another unattended run; the present logs establish a gap but not its cause.

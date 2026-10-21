@@ -8,6 +8,9 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) struct CombatPositioner {
     physical_travel_prediction: bool,
     approach_stations: bool,
+    advance_line: bool,
+    line_engaged: bool,
+    lanes: BTreeMap<UnitId, (f32, ControllerId, u64)>,
     stations: BTreeMap<UnitId, Station>,
     mission: Option<MissionKey>,
     focus: Option<UnitId>,
@@ -32,10 +35,16 @@ pub(crate) struct PositioningReport {
     pub travel_waypoints: Vec<(UnitId, Point2)>,
 }
 impl CombatPositioner {
-    pub(crate) fn configure(&mut self, physical: bool, approach: bool) {
-        if self.physical_travel_prediction != physical || self.approach_stations != approach {
+    pub(crate) fn configure(&mut self, physical: bool, approach: bool, line: bool) {
+        if self.physical_travel_prediction != physical
+            || self.approach_stations != approach
+            || self.advance_line != line
+        {
             self.stations.clear();
+            self.lanes.clear();
+            self.line_engaged = false;
         }
+        self.advance_line = line;
         self.physical_travel_prediction = physical;
         self.approach_stations = approach;
     }
@@ -55,6 +64,8 @@ impl CombatPositioner {
         }
         if self.mission != Some(order.key()) {
             self.stations.clear();
+            self.lanes.clear();
+            self.line_engaged = false;
             self.flanks.clear();
             self.focus = None;
             self.mission = Some(order.key());
@@ -79,6 +90,8 @@ impl CombatPositioner {
         self.stations
             .retain(|id, _| movers.iter().any(|(u, _, _)| u.id == *id));
         self.flanks
+            .retain(|id, _| movers.iter().any(|(u, _, _)| u.id == *id));
+        self.lanes
             .retain(|id, _| movers.iter().any(|(u, _, _)| u.id == *id));
         let mut xs: Vec<_> = movers.iter().map(|(u, _, _)| u.position.x).collect();
         let mut zs: Vec<_> = movers.iter().map(|(u, _, _)| u.position.z).collect();
@@ -211,6 +224,93 @@ impl CombatPositioner {
                 .collect();
             self.prepare_flanks(cohort, f.position, axis);
         }
+        // Screen jobs deliberately have no assault membership, so focus=None
+        // alone does not prove that staging is outside combat. Hand over on
+        // any legal nearby armed/unknown contact or the mission target.
+        let nearby_combat = self.advance_line
+            && allowed
+            && order.kind == MissionKind::Raid
+            && snapshot.current_contacts().any(|contact| {
+                contact.position_error <= 64.0
+                    && order.region.contains(contact.position)
+                    && (order.target == Some(contact.id)
+                        || snapshot
+                            .profile_for_contact(contact)
+                            .is_none_or(|p| p.role == UnitRole::Combat))
+                    && movers.iter().any(|(u, _, _)| {
+                        u.position.distance(center) <= longest.max(1000.0)
+                            && u.position.distance(contact.position)
+                                <= u.range.max(
+                                    snapshot
+                                        .profile_for_contact(contact)
+                                        .map_or(0.0, |p| p.range),
+                                ) + 48.0
+                                    + contact.position_error
+                    })
+            });
+        if self.advance_line
+            && allowed
+            && order.kind == MissionKind::Raid
+            && (focus.is_some() || nearby_combat)
+        {
+            self.line_engaged = true;
+        }
+        let line_staging =
+            self.advance_line && allowed && order.kind == MissionKind::Raid && !self.line_engaged;
+        if line_staging {
+            // Outward bias keeps diagonal f32 projections on the legal side
+            // of the allocator's strict f64 spacing predicate.
+            let line_spacing = spacing + 0.02;
+            let axis = direction(order.rally, order.region.center);
+            let project = |p: Point2| {
+                -(p.x - order.region.center.x) * axis.1 + (p.z - order.region.center.z) * axis.0
+            };
+            let mut cohort: Vec<_> = movers
+                .iter()
+                .filter(|(u, _, _)| {
+                    u.role == UnitRole::Combat
+                        && u.speed > 0.0
+                        && !held_units.contains(&u.id)
+                        && u.position.distance(center) <= longest.max(1000.0)
+                })
+                .map(|(u, _, p)| (u.id, project(u.position), p.owner, p.epoch))
+                .collect();
+            cohort.sort_by(|a, b| a.1.total_cmp(&b.1).then_with(|| a.0.cmp(&b.0)));
+            self.lanes.retain(|id, (_, owner, epoch)| {
+                cohort
+                    .iter()
+                    .any(|(u, _, o, e)| u == id && o == owner && e == epoch)
+            });
+            if self.lanes.is_empty() && !cohort.is_empty() {
+                // A useful line is one reserved AoE spacing per member, not
+                // the full width of a scattered deployment. Preserve order.
+                let midpoint =
+                    cohort.iter().map(|(_, v, _, _)| *v).sum::<f32>() / cohort.len() as f32;
+                for (i, (id, _, owner, epoch)) in cohort.iter().enumerate() {
+                    let lane =
+                        midpoint + (i as f32 - (cohort.len() - 1) as f32 * 0.5) * line_spacing;
+                    self.lanes.insert(*id, (lane, *owner, *epoch));
+                }
+            } else {
+                for (id, observed, owner, epoch) in cohort {
+                    if self.lanes.contains_key(&id) {
+                        continue;
+                    }
+                    let mut candidates = vec![observed];
+                    for i in 1..=self.lanes.len() + 1 {
+                        candidates.push(observed + i as f32 * line_spacing);
+                        candidates.push(observed - i as f32 * line_spacing);
+                    }
+                    if let Some(lane) = candidates.into_iter().find(|v| {
+                        self.lanes
+                            .values()
+                            .all(|(old, _, _)| (*v - *old).abs() + 0.001 >= line_spacing)
+                    }) {
+                        self.lanes.insert(id, (lane, owner, epoch));
+                    }
+                }
+            }
+        }
         let mut requests = Vec::new();
         let mut requested = BTreeMap::new();
         for (u, raw, p) in &movers {
@@ -311,6 +411,46 @@ impl CombatPositioner {
                         f.position.z + (axis.0 * sin + axis.1 * cos) * reach,
                     );
                     firing_limit = Some((f.position, u.range * 0.98));
+                }
+            }
+            // Squad anchors are small rally shapes. On an advancing line,
+            // retain each own member's observed lateral lane across plan
+            // changes instead of crossing the force to form that shape.
+            // Raw forward progress, combat geometry and all allocator guards
+            // remain authoritative; detached/held units keep their jobs.
+            if line_staging
+                && allowed
+                && order.kind == MissionKind::Raid
+                && focus.is_none()
+                && !held_units.contains(&u.id)
+                && u.role == UnitRole::Combat
+                && u.speed > 0.0
+                && u.position.distance(center) <= longest.max(1000.0)
+            {
+                let forward = direction(order.rally, order.region.center);
+                let lateral = (-forward.1, forward.0);
+                let project = |p: Point2| {
+                    (p.x - order.region.center.x) * lateral.0
+                        + (p.z - order.region.center.z) * lateral.1
+                };
+                let lane =
+                    self.lanes
+                        .entry(u.id)
+                        .or_insert((project(u.position), p.owner, p.epoch));
+                if lane.1 != p.owner || lane.2 != p.epoch {
+                    *lane = (project(u.position), p.owner, p.epoch);
+                }
+                let shift = lane.0 - project(preferred);
+                // A line is a bounded adjustment to a staging anchor. Do not
+                // erase a distinct off-axis job: reaching its forward plane
+                // while retaining this lane would park short of the goal.
+                let maximum_shift = spacing * self.lanes.len().max(1) as f32;
+                let candidate = Point2::new(
+                    preferred.x + lateral.0 * shift,
+                    preferred.z + lateral.1 * shift,
+                );
+                if shift.abs() <= maximum_shift && candidate.finite() {
+                    preferred = candidate;
                 }
             }
             requested.insert(u.id, preferred);
@@ -696,6 +836,321 @@ mod tests {
             })
             .collect()
     }
+    #[test]
+    fn advancing_line_preserves_explicit_pincer_flank_jobs() {
+        let (_, mut snapshot, _) = setup(4);
+        for unit in &mut snapshot.units {
+            unit.position.z = 1000.0;
+        }
+        let config = BotConfig {
+            mission: MissionKind::Raid,
+            platoon_policy: PlatoonPolicy::Pincer,
+            deadline: Tick(600),
+            expires: Tick(700),
+            region: Region {
+                center: Point2::new(1000.0, 1000.0),
+                radius: 950.0,
+            },
+            rally: Point2::new(200.0, 1000.0),
+            ..Default::default()
+        };
+        let mut assigned = HierarchyBot::new(config.clone()).unwrap();
+        let mut line = HierarchyBot::new(BotConfig {
+            travel_formation: TravelFormation::Line,
+            ..config
+        })
+        .unwrap();
+        let expected = assigned
+            .step(&snapshot, &AdapterFeedback::default())
+            .unwrap();
+        let actual = line.step(&snapshot, &AdapterFeedback::default()).unwrap();
+        let plan = actual
+            .decision
+            .events
+            .iter()
+            .find(|e| e.event == "platoon_plan")
+            .unwrap();
+        assert!(
+            plan.detail.contains("pincer"),
+            "must exercise actual Pincer parent jobs"
+        );
+        assert_eq!(
+            actual.commands, expected.commands,
+            "line travel must not flatten the parent's distinct flank staging jobs"
+        );
+    }
+
+    #[test]
+    fn advance_line_keeps_lateral_order_and_aoe_frontage_through_screen_staging() {
+        let (_, mut snapshot, _) = setup(6);
+        for (i, unit) in snapshot.units.iter_mut().enumerate() {
+            unit.position.z = 500.0 + i as f32 * 165.0;
+        }
+        let config: BotConfig = serde_json::from_value(serde_json::json!({
+            "travel_formation": "line",
+            "mission": "raid",
+            "platoon_policy": "screen",
+            "region": {"center":{"x":1000.0,"z":1000.0},"radius":950.0},
+            "rally": {"x":200.0,"z":1000.0}
+        }))
+        .unwrap();
+        let mut bot = HierarchyBot::new(config).unwrap();
+        let out = bot.step(&snapshot, &AdapterFeedback::default()).unwrap();
+        let event = out
+            .decision
+            .events
+            .iter()
+            .find(|e| e.event == "combat_positioning")
+            .unwrap();
+        let detail: serde_json::Value = serde_json::from_str(&event.detail).unwrap();
+        let stations = detail["stations"].as_array().unwrap();
+        let positions: BTreeMap<u64, Point2> = stations
+            .iter()
+            .map(|row| {
+                (
+                    row[0].as_u64().unwrap(),
+                    serde_json::from_value(row[1].clone()).unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(positions.len(), 6);
+        for unit in &snapshot.units {
+            let point = positions[&unit.id.0];
+            let rank = (unit.id.0 - 1) as f32;
+            let expected = 912.5 + (rank - 2.5) * 96.02;
+            assert!(
+                (point.z - expected).abs() < 0.01,
+                "ordered AoE line {point:?}, expected {expected}"
+            );
+        }
+        assert!((positions[&6].z - positions[&1].z - 480.1).abs() < 0.01);
+    }
+
+    #[test]
+    fn advance_lanes_survive_anchor_drift_and_release_on_owner_epoch_or_revision() {
+        let (mut order, mut snapshot, mut proposals) = setup(4);
+        for (i, u) in snapshot.units.iter_mut().enumerate() {
+            u.position.z = 600.0 + i as f32 * 165.0;
+        }
+        let mut positioner = CombatPositioner::default();
+        positioner.configure(false, false, true);
+        let run = |p: &mut CombatPositioner,
+                   o: &MissionOrder,
+                   s: &ActorSnapshot,
+                   c: Vec<CommandProposal>| {
+            p.process(o, s, c, false, &BTreeSet::new(), &BTreeSet::new())
+                .1
+                .unwrap()
+                .stations
+        };
+        let first = run(&mut positioner, &order, &snapshot, proposals.clone());
+        for u in &mut snapshot.units {
+            u.position.z += 20.0;
+        }
+        for p in &mut proposals {
+            if let CoreCommand::CombatIntent { destination, .. } = &mut p.command {
+                *destination = Some(Point2::new(1200.0, 1000.0));
+            }
+        }
+        snapshot.tick = Tick(15);
+        let second = run(&mut positioner, &order, &snapshot, proposals.clone());
+        assert_eq!(
+            first.iter().map(|(id, p)| (*id, p.z)).collect::<Vec<_>>(),
+            second.iter().map(|(id, p)| (*id, p.z)).collect::<Vec<_>>()
+        );
+        proposals[0].epoch += 1;
+        let third = run(&mut positioner, &order, &snapshot, proposals.clone());
+        assert!((third.iter().find(|(id, _)| *id == UnitId(1)).unwrap().1.z - 620.0).abs() < 0.01);
+        order.revision += 1;
+        let fourth = run(&mut positioner, &order, &snapshot, proposals);
+        for (id, p) in fourth {
+            let expected = 867.5 + (id.0 as f32 - 2.5) * 96.02;
+            assert!((p.z - expected).abs() < 0.01);
+        }
+    }
+    #[test]
+    fn advance_line_releases_a_distant_off_axis_destination_instead_of_parking() {
+        let (order, mut snapshot, mut proposals) = setup(4);
+        for (i, u) in snapshot.units.iter_mut().enumerate() {
+            u.position = Point2::new(900.0, 600.0 + i as f32 * 165.0);
+        }
+        for proposal in &mut proposals {
+            if let CoreCommand::CombatIntent { destination, .. } = &mut proposal.command {
+                *destination = Some(Point2::new(900.0, 1700.0));
+            }
+        }
+        let mut line = CombatPositioner::default();
+        line.configure(false, false, true);
+        let a = line.process(
+            &order,
+            &snapshot,
+            proposals.clone(),
+            false,
+            &BTreeSet::new(),
+            &BTreeSet::new(),
+        );
+        let b = CombatPositioner::default().process(
+            &order,
+            &snapshot,
+            proposals,
+            false,
+            &BTreeSet::new(),
+            &BTreeSet::new(),
+        );
+        assert_eq!(
+            a.0, b.0,
+            "an off-axis job beyond the frontage must remain reachable"
+        );
+        for (_, point) in a.1.unwrap().stations {
+            assert!(
+                point.z > 1400.0,
+                "must travel toward the requested destination: {point:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn advance_line_is_relative_to_the_mission_axis_and_respects_non_raid_jobs() {
+        let (mut order, mut snapshot, proposals) = setup(4);
+        order.rally = Point2::new(200.0, 200.0);
+        for (i, u) in snapshot.units.iter_mut().enumerate() {
+            u.position = Point2::new(400.0, 400.0 + i as f32 * 200.0);
+        }
+        let mut positioner = CombatPositioner::default();
+        positioner.configure(false, false, true);
+        let (_, report) = positioner.process(
+            &order,
+            &snapshot,
+            proposals.clone(),
+            false,
+            &BTreeSet::new(),
+            &BTreeSet::new(),
+        );
+        for (id, p) in report.unwrap().stations {
+            let u = snapshot.own(id).unwrap();
+            let expected = 300.0 + (id.0 as f32 - 2.5) * 96.02 * 2.0_f32.sqrt();
+            assert!(
+                ((p.z - p.x) - expected).abs() < 0.01,
+                "diagonal line {id:?} {p:?}"
+            );
+            let _ = u;
+        }
+        for kind in [
+            MissionKind::Hold,
+            MissionKind::Defend,
+            MissionKind::Withdraw,
+        ] {
+            order.kind = kind;
+            let mut line = CombatPositioner::default();
+            line.configure(false, false, true);
+            let a = line.process(
+                &order,
+                &snapshot,
+                proposals.clone(),
+                false,
+                &BTreeSet::new(),
+                &BTreeSet::new(),
+            );
+            let b = CombatPositioner::default().process(
+                &order,
+                &snapshot,
+                proposals.clone(),
+                false,
+                &BTreeSet::new(),
+                &BTreeSet::new(),
+            );
+            assert_eq!(a.0, b.0, "line must not override {kind:?}");
+        }
+    }
+
+    #[test]
+    fn screen_line_does_not_override_in_range_combat_with_empty_engagement_members() {
+        let (order, mut snapshot, proposals) = setup(4);
+        for (i, u) in snapshot.units.iter_mut().enumerate() {
+            u.position.z = 600.0 + i as f32 * 165.0;
+        }
+        snapshot.contacts.push(Contact {
+            id: UnitId(99),
+            position: Point2::new(560.0, 930.0),
+            identity: Some("line".into()),
+            health_fraction: Some(1.0),
+            visibility: Visibility::LineOfSight,
+            age_seconds: 0.0,
+            position_error: 0.0,
+        });
+        let mut line = CombatPositioner::default();
+        line.configure(false, false, true);
+        let a = line.process(
+            &order,
+            &snapshot,
+            proposals.clone(),
+            false,
+            &BTreeSet::new(),
+            &BTreeSet::new(),
+        );
+        let b = CombatPositioner::default().process(
+            &order,
+            &snapshot,
+            proposals,
+            false,
+            &BTreeSet::new(),
+            &BTreeSet::new(),
+        );
+        assert_eq!(
+            a.0, b.0,
+            "Screen can be in combat even with no assault members"
+        );
+    }
+
+    #[test]
+    fn advance_line_does_not_reassemble_between_contact_glimpses_after_combat() {
+        let (order, mut snapshot, proposals) = setup(4);
+        for (i, u) in snapshot.units.iter_mut().enumerate() {
+            u.position.z = 600.0 + i as f32 * 165.0;
+        }
+        snapshot.contacts.push(Contact {
+            id: UnitId(99),
+            position: Point2::new(560.0, 930.0),
+            identity: Some("line".into()),
+            health_fraction: Some(1.0),
+            visibility: Visibility::LineOfSight,
+            age_seconds: 0.0,
+            position_error: 0.0,
+        });
+        let mut line = CombatPositioner::default();
+        line.configure(false, false, true);
+        line.process(
+            &order,
+            &snapshot,
+            proposals.clone(),
+            false,
+            &BTreeSet::new(),
+            &BTreeSet::new(),
+        );
+        snapshot.contacts.clear();
+        snapshot.tick = Tick(15);
+        let a = line.process(
+            &order,
+            &snapshot,
+            proposals.clone(),
+            false,
+            &BTreeSet::new(),
+            &BTreeSet::new(),
+        );
+        let b = CombatPositioner::default().process(
+            &order,
+            &snapshot,
+            proposals,
+            false,
+            &BTreeSet::new(),
+            &BTreeSet::new(),
+        );
+        assert_eq!(
+            a.0, b.0,
+            "loss of sight must not reactivate the precombat line"
+        );
+    }
+
     #[test]
     fn waiting_platoon_has_distinct_globally_spaced_destinations() {
         let (mut order, mut s, p) = setup(6);

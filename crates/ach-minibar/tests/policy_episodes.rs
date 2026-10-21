@@ -24,6 +24,7 @@ fn compact_policy_trace_matches_full_native_episode_and_records_legal_inputs() {
     let full = p.run(&c).unwrap();
     let traced = p.run_policy_episode(&c).unwrap();
     assert_eq!(traced.summary, full.summary);
+    assert_eq!(traced.objective_success_ticks, full.objective_success_ticks);
     assert_eq!(
         Some(traced.final_state_hash),
         full.state_hashes.last().map(|h| h.1)
@@ -50,6 +51,7 @@ fn stochastic_policy_is_seeded_and_never_samples_a_masked_action() {
     let b = p.run_policy_episode(&c).unwrap();
     assert_eq!(a.decisions, b.decisions);
     assert_eq!(a.final_state_hash, b.final_state_hash);
+    assert_eq!(a.objective_success_ticks, b.objective_success_ticks);
     assert!(
         a.decisions
             .iter()
@@ -86,5 +88,6 @@ fn teacher_rollouts_and_json_diagnostics_are_explicit_and_do_not_use_referee_inp
                 && e.detail.contains("logits"))
     );
     assert_eq!(trace.final_state_hash, full.state_hashes.last().unwrap().1);
+    assert_eq!(trace.objective_success_ticks, full.objective_success_ticks);
     assert_eq!(trace.summary.rejected, 0);
 }

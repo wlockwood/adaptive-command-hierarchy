@@ -1098,8 +1098,8 @@
     "all_four_patch_reconstruction": true,
     "source_byte_equal": true
   },
-  "review": "agent-board/ACH-819-review.md",
-  "resolution": "agent-board/ACH-819-resolution.md",
+  "review": "agent-board/completed/ACH-819-review.md",
+  "resolution": "agent-board/completed/ACH-819-resolution.md",
   "limitations": [
     "No new mission or casualty gain on the paired matrix.",
     "Global prediction correction applies to opponents too; diagnostic raid blue HP loss increases.",

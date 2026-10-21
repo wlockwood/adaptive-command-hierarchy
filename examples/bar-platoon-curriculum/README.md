@@ -36,4 +36,4 @@ python -B tools/build-bar-curriculum.py --out runs/my-new-bar-curriculum
 
 The generator refuses to overwrite existing outputs, queries the MCP server over stdio, checks freshness, calls MiniBAR's canonical exporter, and cross-checks core values against MCP records. Runtime training needs only the frozen JSON files, not the live DB or BAR source checkout. Validate the integration with `cargo test -p ach-minibar --test bar_curriculum --locked`.
 
-For an unattended deadline-bound campaign, see [supervisor usage](../../agent-board/ACH-602-overnight-supervisor.md). It preserves per-generation checkpoints and stops only its own trainer at the explicit cutoff.
+For an unattended deadline-bound campaign, see [supervisor usage](../../agent-board/completed/ACH-602-overnight-supervisor.md). It preserves per-generation checkpoints and stops only its own trainer at the explicit cutoff.

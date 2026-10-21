@@ -175,6 +175,8 @@ pub struct ProfileTimes {
 }
 pub struct EpisodeResult {
     pub summary: EpisodeSummary,
+    /// First referee success tick for each retained mission revision, if any.
+    pub objective_success_ticks: [Option<u64>; 2],
     pub decisions: Vec<DecisionRecord>,
     pub state_hashes: Vec<(u64, u64)>,
     pub actions: Vec<minibar::QueuedAction>,
@@ -184,6 +186,8 @@ pub struct EpisodeResult {
 #[derive(Clone, Debug, PartialEq)]
 pub struct EpisodeMetrics {
     pub summary: EpisodeSummary,
+    /// First referee success tick for each retained mission revision, if any.
+    pub objective_success_ticks: [Option<u64>; 2],
     pub final_state_hash: u64,
     pub profile: ProfileTimes,
 }
@@ -192,6 +196,8 @@ pub struct EpisodeMetrics {
 #[derive(Clone, Debug, PartialEq)]
 pub struct PolicyEpisode {
     pub summary: EpisodeSummary,
+    /// First referee success tick for each retained mission revision, if any.
+    pub objective_success_ticks: [Option<u64>; 2],
     pub final_state_hash: u64,
     pub decisions: Vec<ach_core::platoon_policy::PolicyDecision>,
 }
@@ -304,6 +310,7 @@ impl PreparedEpisode {
         let run = run_prepared(c, self, false, false)?;
         Ok(EpisodeMetrics {
             summary: run.summary,
+            objective_success_ticks: run.objective_success_ticks,
             final_state_hash: run.final_state_hash,
             profile: run.profile,
         })
@@ -314,6 +321,7 @@ impl PreparedEpisode {
         let run = run_prepared(c, self, false, true)?;
         Ok(PolicyEpisode {
             summary: run.summary,
+            objective_success_ticks: run.objective_success_ticks,
             final_state_hash: run.final_state_hash,
             decisions: run.policy_decisions,
         })
@@ -363,11 +371,36 @@ mod initial_combat_count_tests {
 
 struct PreparedRun {
     summary: EpisodeSummary,
+    objective_success_ticks: [Option<u64>; 2],
     final_state_hash: u64,
     profile: ProfileTimes,
     full: Option<EpisodeResult>,
     policy_decisions: Vec<ach_core::platoon_policy::PolicyDecision>,
 }
+
+fn record_success_tick(success: bool, tick: u64, first_tick: &mut Option<u64>) {
+    if success {
+        first_tick.get_or_insert(tick);
+    }
+}
+
+#[cfg(test)]
+mod success_clock_tests {
+    use super::*;
+
+    #[test]
+    fn success_clock_preserves_zero_and_first_tick_and_ignores_failure() {
+        let mut clock = None;
+        record_success_tick(false, 0, &mut clock);
+        assert_eq!(clock, None);
+        record_success_tick(true, 0, &mut clock);
+        assert_eq!(clock, Some(0));
+        record_success_tick(true, 8, &mut clock);
+        record_success_tick(false, 12, &mut clock);
+        assert_eq!(clock, Some(0));
+    }
+}
+
 /// Replays actual engine orders from the initial scenario, without any bot.
 pub fn replay_actions(
     config: &EpisodeConfig,
@@ -658,6 +691,7 @@ fn run_prepared(
     let mut violations = [0usize; 2];
     let mut revisions = [0u32; 2];
     let mut objective_success = [false; 2];
+    let mut objective_success_ticks = [None; 2];
     let mission_horizon = c
         .bots
         .iter()
@@ -762,6 +796,7 @@ fn run_prepared(
                 if revisions[side] != o.revision {
                     violations[side] = 0;
                     objective_success[side] = false;
+                    objective_success_ticks[side] = None;
                     revisions[side] = o.revision;
                 }
                 if let SuccessCondition::OccupyUntil { region, .. } = o.success
@@ -771,6 +806,11 @@ fn run_prepared(
                 }
                 objective_success[side] |=
                     crate::evaluation::objective_met(&w, side as u8, o, &losses, violations[side]);
+                record_success_tick(
+                    objective_success[side],
+                    w.tick,
+                    &mut objective_success_ticks[side],
+                );
             }
         }
         if let Some(hashes) = &mut state_hashes {
@@ -812,6 +852,7 @@ fn run_prepared(
         let own = crate::evaluation::combat_count(&w, side as u8);
         let success = objective_success[side]
             || crate::evaluation::objective_met(&w, side as u8, order, &losses, violations[side]);
+        record_success_tick(success, w.tick, &mut objective_success_ticks[side]);
         let actor_status = bot.status();
         let actor_reason = bot.status_reason();
         let actor_completed = actor_status == MissionStatus::Completed;
@@ -897,6 +938,7 @@ fn run_prepared(
     };
     let full = retain_evidence.then(|| EpisodeResult {
         summary: summary.clone(),
+        objective_success_ticks,
         decisions: decisions.expect("retained decisions"),
         state_hashes: state_hashes.expect("retained hashes"),
         actions: actions.expect("retained actions"),
@@ -905,6 +947,7 @@ fn run_prepared(
     });
     Ok(PreparedRun {
         summary,
+        objective_success_ticks,
         final_state_hash,
         profile: times,
         full,

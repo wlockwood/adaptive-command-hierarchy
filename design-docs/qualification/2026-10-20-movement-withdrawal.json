@@ -1856,7 +1856,7 @@
     "errors": []
   },
   "review": {
-    "report": "agent-board/ACH-803-stability-review.md",
+    "report": "agent-board/completed/ACH-803-stability-review.md",
     "resolved": [
       "intent invalidation without proposals",
       "action generation identity"

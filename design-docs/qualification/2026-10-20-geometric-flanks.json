@@ -2305,7 +2305,7 @@
     "format": "pass",
     "release": "pass",
     "native_dependency": "unchangedall7patches; prior547tests",
-    "fresh_lens_diff_review": "agent-board/ACH-838-geometry-aware-flanks.md"
+    "fresh_lens_diff_review": "agent-board/completed/ACH-838-geometry-aware-flanks.md"
   },
   "regression_control_correction": {
     "test": "observed_legacy_defender_contests_the_asset_and_stays_near_it",

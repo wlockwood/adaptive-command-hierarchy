@@ -1007,8 +1007,8 @@
     }
   },
   "review": {
-    "report": "agent-board/ACH-808-report.md",
-    "resolutions": "agent-board/ACH-808-resolution.md",
+    "report": "agent-board/completed/ACH-808-report.md",
+    "resolutions": "agent-board/completed/ACH-808-resolution.md",
     "historical_equivalence_episodes": 108
   },
   "final_release_replay_parity": {

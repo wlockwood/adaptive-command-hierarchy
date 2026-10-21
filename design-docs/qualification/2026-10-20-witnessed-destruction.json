@@ -216,8 +216,8 @@
       }
     ]
   },
-  "review": "agent-board/ACH-817-review.md",
-  "resolution": "agent-board/ACH-817-resolution.md",
+  "review": "agent-board/completed/ACH-817-review.md",
+  "resolution": "agent-board/completed/ACH-817-resolution.md",
   "limitations": [
     "Off remains the default; old records are not rewritten",
     "Unseen/radar-only removal and missing contacts never count",

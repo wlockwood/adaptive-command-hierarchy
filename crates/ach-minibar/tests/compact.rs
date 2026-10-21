@@ -55,6 +55,10 @@ fn compact_matches_full_across_missions_and_seeds() {
             let compact = prepared.run_metrics(&input).unwrap();
             assert_eq!(compact.summary, full.summary, "{} seed {seed}", input.name);
             assert_eq!(
+                compact.objective_success_ticks,
+                full.objective_success_ticks
+            );
+            assert_eq!(
                 compact.final_state_hash,
                 full.state_hashes.last().unwrap().1
             );
@@ -69,6 +73,10 @@ fn prepared_episode_preserves_replay_and_rejects_changed_frozen_inputs() {
     let run = prepared.run(&config).unwrap();
     let unprepared = run_episode(&config).unwrap();
     assert_eq!(run.summary, unprepared.summary);
+    assert_eq!(
+        run.objective_success_ticks,
+        unprepared.objective_success_ticks
+    );
     assert_eq!(run.decisions, unprepared.decisions);
     assert_eq!(run.state_hashes, unprepared.state_hashes);
     assert_eq!(run.actions, unprepared.actions);
@@ -100,6 +108,10 @@ fn prepared_episode_is_send_and_sync_and_metrics_convenience_matches() {
     let prepared_metrics = prepared.run_metrics(&config).unwrap();
     let one_shot_metrics = ach_minibar::run_episode_metrics(&config).unwrap();
     assert_eq!(prepared_metrics.summary, one_shot_metrics.summary);
+    assert_eq!(
+        prepared_metrics.objective_success_ticks,
+        one_shot_metrics.objective_success_ticks
+    );
     assert_eq!(
         prepared_metrics.final_state_hash,
         one_shot_metrics.final_state_hash

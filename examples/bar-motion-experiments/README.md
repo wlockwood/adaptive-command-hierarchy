@@ -21,3 +21,5 @@ Only the learner bot selected by the base config's `side` (default 0) receives t
 The output contains `ppo.json`, `initial-policy.json`, indexed scenarios under `train/` and `development/`, and byte-identical catalog/map files under `inputs/`, deduplicated by content hash. Runtime input paths are relative, so the whole directory can be moved. Use `ppo.json` as the training config and the copied development scenarios for ordinary evaluation.
 
 `receipt.json` records the mode, learner side, flags, source HEAD, source paths/hashes, and hashes of every generated input file. Its absolute source paths are provenance; running the prepared inputs does not require those originals. Freeze the intended executables separately. Preparation does not build or launch training, and experimental modes have mixed native evidence; the qualified runtime defaults remain nominal/stable.
+
+The preparer also supports an independent learner-only `--travel-formation assigned|line` override; see [efficiency experiments](../bar-efficiency/README.md). Line remains experimental and failed native safety gates.

@@ -1,0 +1,60 @@
+# Completion efficiency and advancing-line experiments
+
+2026-10-21. Continuation of the functional-platoon plan, ACH-848 through ACH-863. No production model or controller promotion.
+
+## Delivered behavior
+
+Legacy rewards mission success, retained survivors, protected-asset health, Raid damage and action count. It has no elapsed-time term. The active recipes use gamma=1 and lambda=1, so waiting does not acquire a discount penalty either.
+
+New opt-in `reward_profile: "success_time_v1"` rewards earlier **first objective success for the learner side**, independently of when the opponent or episode finishes. It applies to successful requested Raid/Withdraw missions with actor/referee agreement and a valid first-success clock. Hold, Defend and Delay still require their requested duration and earn no early-finish bonus. The exact first-success tick is carried through full, metrics and policy results but never enters actor observations or persisted summary/referee schemas.
+
+For initial combat roster N=max(initial,1), the maximum time bonus is B=3/N, multiplied by the unused fraction of the mission deadline/expiry window. One extra loss costs 12/N, exceeding the entire time bonus plus the maximum action-cost difference B/4. Reinforcements cannot restore casualty credit; losses past the initial roster continue to incur debt. The new Withdraw profile additionally applies its retention gate to that credited count. This is a new scoring contract, not an isolated time-only ablation. Legacy is the default, omitted in old configuration serialization, and remains bit-identical. Unbounded artificial casualty counts and inactive/ownership-transfer fixtures are outside the native roster-ordering qualification.
+
+Focused tests cover formula bounds, casualty ordering including reinforced losses past the initial roster, missing/bad/zero clocks, duration missions, resume fingerprinting, and native witnessed Raid/Withdraw success. The native Raid test proves the actual kill clock earns a bonus while the same referee kill without legal actor confirmation earns none. Full/compact/policy rewards match.
+
+## Formation diagnosis and disposition
+
+The earlier replay's long stop is a learned Screen choice responding to actual station readiness. It is not an engine pause. Small squad staging anchors can also pull a wide deployment inward. Removing all waiting or forcing short-range units forward is unsafe: the tested cooperative Screen override made nominal development wins faster but increased losses from one to four. The two non-firing Pawns in the inspected Line replay never entered their own 180-unit range of any current team contact; turret direction alone did not establish ignored in-range opportunities. The forcing override was reverted.
+
+`travel_formation: "line"` is a new **default-off experimental** Raid advance option. It retains natural lateral order at AoE spacing, keeps survivors' lanes, excludes detached/held units, hands off on nearby combat even when Screen has no assault membership, and latches that handoff across contact flicker. All authority, mission, map, threat and spacing constraints remain. Assigned configs and old executor identities remain unchanged; Line has distinct per-bot identities v20-v27 and manifest settings.
+
+Independent review found and root fixed two further errors with RED/GREEN regressions:
+
+- An off-axis job could be erased by an unlimited lane correction, parking a unit at the goal's forward coordinate. Line corrections are now bounded to the cohort frontage; distinct distant lateral jobs retain their destination.
+- Pincer flank staging was flattened into the common line, leaving squads outside their parent's arrival area until timeout/urgency. Line now preserves Pincer and Regroup parent jobs.
+
+The opt-in remains unsuitable for promotion. Final corrected-controller nominal geometric6479 qualification retains Assigned 6/6 development goals but Line falls to 5/6; favorable training raids fail under both. A separate corrected-Line turn520 pilot wins 5/6 versus Assigned 6/6 and doubles losses from nine to eighteen across the six Raid cases. These failures are preserved, not hidden behind the earlier prettier/faster seed31 replay. Training must use the executor it was frozen against.
+
+## Training and model selection
+
+Three earlier 8,192 campaigns completed 180,282 episodes each. Their selected checkpoints have ordinary matching controls in [ACH-848](../agent-board/ACH-848-campaign-results.md). Geometric6479 wins 6/6 development but fails the retained favorable training Raid seeds7/19; its new model metadata explicitly rejects a general recommendation. Turn520 wins all ten development/positive-training cases, with four casualties on moderate seed19. Both remain unpromoted.
+
+A matched 512-iteration comparison of Legacy and success_time_v1 used identical old frozen Line source, models, scenarios, seed47 and hyperparameters. Each ran 11,322 episodes at approximately19.6-19.8 episodes/s while concurrent. Both selected unchanged iteration0 weights: **no learned improvement yet**. Native telemetry contains2,002 sampled Raid time awards in the new-profile arm. The profile also changes casualty credit/action cost, so these results cannot isolate the time term alone. Full [analysis](../agent-board/ACH-858-matched-reward-results.md) and milestone512 artifacts are preserved.
+
+Both arms were extended from512 to8192 with the exact original frozen binaries/optimizer/input bundles. These runs intentionally predate the later off-axis/Pincer fixes. Their results cannot be attributed to the corrected controller. A separate fresh `runs/turn-aware-success-time-ppo-2026-10-21` uses the current corrected source, new time profile, **Assigned** travel, side0-only turn-aware prediction and the qualified turn520 initializer. It is not a matched arm of the nominal-Line comparison. Every launch preserves source zip, executable/input hashes, optimizer and process receipt.
+
+An older turn-aware Legacy continuation stopped at persisted iteration937 after disk exhaustion; its truncated log remains untouched. Iteration54 selection was independently qualified10/10, but it is5.72% slower overall than turn520 and adds a casualty on moderate seed7. It remains evidence rather than a promoted replacement. [Results](../agent-board/ACH-862-continuation-selection.md). Generated build symbols were reclaimed; source, frozen executables, models, checkpoints and replays were retained.
+
+## Run and inspect
+
+See [experiment usage](../examples/bar-efficiency/README.md) for Line preparation and the score contract. For the stronger Assigned initializer:
+
+```powershell
+python tools/prepare-motion-experiment.py --mode turn-aware --travel-formation assigned --base-config examples/bar-efficiency/ppo-success-time-turn-aware.json --initial-policy models/platoon/turn-aware-headroom-candidate-2026-10-21.json --out runs/my-efficiency-inputs
+cargo run --release -p ach-train -- --gradient-config runs/my-efficiency-inputs/ppo.json --out runs/my-efficiency-training --iterations 8192
+```
+
+Do not overwrite/resume a run with changed source or changed reward profile. Resume with its own frozen executable and recorded configuration. Preserve zero action rejection, actor/referee agreement, mission deadlines and original opposition.
+
+Key local evidence: `runs/ach-855/parent-intent/matrix.json` (28 final nominal controls), `runs/ach-863/matrix.json` (corrected Line turn pilot), `runs/ach-823`/ACH-856 report (earlier continuous visual review), and the three frozen efficiency campaigns. Earlier snapshots/rejected experiments have separate executables and outputs.
+
+## Next competency gates
+
+1. Diagnose retained favorable-Raid stalling with legal contact, range, plan/readiness, launch and objective-health evidence; compare matched Direct controls (Claude ACH-861).
+2. Qualify any bounded planner/executor fix on all development and retained positive training cases before another candidate recommendation. A more attractive advance alone does not offset increased casualties or a lost goal.
+3. Evaluate new reward-selected policies in ordinary replays using their own frozen source, comparing time only among retained-goal, casualty-safe outcomes. Maintain negative controls and existing untouched assessment/transfer separation.
+4. Keep the established next hierarchy steps behind lower-level competence, rather than train Operations/Strategy on unreliable platoon execution.
+
+## Final verification
+
+508 Rust tests,23 viewer model tests and10 preparer tests pass. Workspace strict Clippy, formatting and release runner/trainer build pass. Latest native matrices preserve original goals/opponents and record zero rejected commands or completion disagreements; Line performance failures remain explicit. Native physics unchanged this continuation (prior547-test qualification).

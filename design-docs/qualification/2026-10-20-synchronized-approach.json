@@ -887,8 +887,8 @@
     "Geometric range is not the full firing gate; launched shots are not impact damage.",
     "No learned-policy interaction qualification, default change or model promotion."
   ],
-  "review": "agent-board/ACH-812-report.md",
-  "resolutions": "agent-board/ACH-812-resolution.md",
-  "claude_probe": "agent-board/ACH-809-report.md",
-  "next": "agent-board/ACH-813-support-fire-lanes.md"
+  "review": "agent-board/completed/ACH-812-report.md",
+  "resolutions": "agent-board/completed/ACH-812-resolution.md",
+  "claude_probe": "agent-board/completed/ACH-809-report.md",
+  "next": "agent-board/completed/ACH-813-support-fire-lanes.md"
 }
