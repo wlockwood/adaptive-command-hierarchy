@@ -40,6 +40,9 @@ pub struct TrainingConfig {
     pub sigma: f32,
     pub learning_rate: f32,
     pub hidden: usize,
+    /// Optional actor used as the initial ES center; relative to the config file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub initial_policy: Option<PathBuf>,
     /// Reward contract; `legacy` is the frozen default and is omitted from
     /// serialized configs so existing fingerprints and checkpoints are stable.
     #[serde(skip_serializing_if = "RewardProfile::is_legacy")]
@@ -62,6 +65,7 @@ impl Default for TrainingConfig {
             sigma: 0.1,
             learning_rate: 0.03,
             hidden: 0,
+            initial_policy: None,
             reward_profile: RewardProfile::Legacy,
         }
     }
@@ -360,8 +364,7 @@ pub fn run_new(
     let train = prepare_cases(&config.train, config.side)?;
     let development = prepare_cases(&config.development, config.side)?;
     validate_resolved_partitions(&train, &development)?;
-    let model = platoon_policy::new_model(config.hidden).map_err(display_err)?;
-    platoon_policy::validate_model(&model).map_err(display_err)?;
+    let model = initial_model(&config)?;
     let es = EvolutionStrategy::new(model.parameters.clone(), config.es_config())
         .map_err(display_err)?;
     fs::create_dir(output).map_err(display_err)?;
@@ -468,6 +471,20 @@ pub fn resume_run(run_dir: &Path, additional_generations: usize) -> Result<(), S
         pool,
         target as usize,
     )
+}
+
+fn initial_model(config: &TrainingConfig) -> Result<ach_core::policy::DensePolicy, String> {
+    let model = if let Some(path) = &config.initial_policy {
+        ach_core::policy::DensePolicy::from_json(&fs::read_to_string(path).map_err(display_err)?)
+            .map_err(display_err)?
+    } else {
+        platoon_policy::new_model(config.hidden).map_err(display_err)?
+    };
+    platoon_policy::validate_model(&model).map_err(display_err)?;
+    if model.hidden != config.hidden {
+        return Err("initial policy architecture does not match configured hidden size".into());
+    }
+    Ok(model)
 }
 
 fn worker_pool(workers: usize) -> Result<rayon::ThreadPool, String> {
@@ -867,7 +884,12 @@ fn validate_resolved_partitions(
 }
 
 fn resolve_config_paths(config: &mut TrainingConfig, base: &Path) {
-    for path in config.train.iter_mut().chain(&mut config.development) {
+    for path in config
+        .train
+        .iter_mut()
+        .chain(&mut config.development)
+        .chain(config.initial_policy.iter_mut())
+    {
         resolve_path(path, base);
     }
 }
@@ -917,6 +939,11 @@ fn bundle_fingerprint(config: &TrainingConfig) -> Result<String, String> {
             );
         }
     }
+    if let Some(path) = &config.initial_policy {
+        let canonical = path.canonicalize().map_err(display_err)?;
+        push_blob(&mut input, canonical.to_string_lossy().as_bytes());
+        push_blob(&mut input, &fs::read(&canonical).map_err(display_err)?);
+    }
     Ok(sha256(&input))
 }
 
@@ -927,6 +954,14 @@ fn bundle_inputs(config: &TrainingConfig) -> Result<Vec<BundleInput>, String> {
     }
     for path in &config.development {
         add_bundle_inputs(&mut inputs, path, "development")?;
+    }
+    if let Some(path) = &config.initial_policy {
+        let canonical = path.canonicalize().map_err(display_err)?;
+        inputs.push(BundleInput {
+            role: "initial_policy".into(),
+            sha256: sha256(&fs::read(&canonical).map_err(display_err)?),
+            path: canonical,
+        });
     }
     Ok(inputs)
 }

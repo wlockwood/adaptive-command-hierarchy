@@ -256,6 +256,7 @@ impl GradientTrainingConfig {
             sigma: 0.1,
             learning_rate: self.learning_rate,
             hidden: self.hidden,
+            initial_policy: None,
             reward_profile: self.reward_profile,
         }
     }

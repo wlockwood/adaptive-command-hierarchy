@@ -1,0 +1,85 @@
+{
+  "task": "ACH-991",
+  "status": "merged ES warm-start qualification complete; no policy promotion",
+  "utc": "2026-10-21T22:18:17.749524+00:00",
+  "source_patch_sha256": "0df00f85d9d5ccb61b3e6ec58474f949fb2b0b0fe6c9b2a9a5266d16b68b800a",
+  "source_archive_sha256": "82368539c3b36298b46ece9a2f9e547e10db3fb435b2991f385f6b3860c7d03a",
+  "source_files_verified_unchanged_post_build": 226,
+  "trainer_sha256": "973e002ac7e0fbf5743dafebfdc040a1b80eeef5a60daf2ce26ed9e319a5ab08",
+  "runner_sha256": "1b8251d025fb6107397b18a948815ded927378edd6bfb72d6e8bd3832004c21c",
+  "native_build_identity": "c66ab00f98ca2d39",
+  "workspace_tests": {
+    "passed": 636,
+    "ignored": 1,
+    "actual_exit_code": 0
+  },
+  "separate_ignored_inspector_test": {
+    "passed": 1,
+    "actual_exit_code": 0
+  },
+  "strict_clippy_actual_exit": 0,
+  "format_actual_exit": 0,
+  "release_actual_exit": 0,
+  "native_default_and_warm_controls": {
+    "actual_exit_codes": {
+      "before": 0,
+      "after": 0,
+      "warm": 0
+    },
+    "episodes_per_job": 132,
+    "default_policy_bytes_exact": true,
+    "default_checkpoint_report_ES_RNG_config_outcomes_exact": true,
+    "default_history_all_learning_fields_exact": true,
+    "history_exclusions": [
+      "episodes_per_second",
+      "eta_seconds"
+    ],
+    "identity_exclusions": [
+      "actual build_identity",
+      "dependent bundle_fingerprint"
+    ],
+    "native_build_identity_exact": true,
+    "warm_policy_content_bound": true,
+    "warm_real_two_generation_updates_finite_and_different_from_default": true,
+    "policy_quality_or_promotion_claim": false,
+    "evidence_sha256": {
+      "before\\checkpoint.json": "59d6292fc0476d55b47a37b9e02faa91dbfe627ca664a7a83b6cbf126354359e",
+      "before\\report.json": "398693cf715ba31cf52d83f63d1a226eb16b48cd56e110bd1df4cfce51106a42",
+      "before\\training.jsonl": "2dce0d4b5ff568b08cd14fe9c03fd8e70e32450d94af75b7bc19459ecb261e5a",
+      "before\\best-policy.json": "98c0166cd4d59d557ac3b707252a8cf20dee7a99a0b21054bde4f717f2e78c53",
+      "after\\checkpoint.json": "ef4a61c0fe3095b74866f7b00159c55da548d4c4b976bddc41c0b671039834d2",
+      "after\\report.json": "b3e7fe690e064989ef34bdadd5d796fda7c42a58f02336a98b7ea39b7960e57a",
+      "after\\training.jsonl": "305360085a9fc9fa105c304b55396f8ff3dc754a39f26fb2714fa86fd3b31662",
+      "after\\best-policy.json": "98c0166cd4d59d557ac3b707252a8cf20dee7a99a0b21054bde4f717f2e78c53",
+      "warm\\checkpoint.json": "d800dca9e91553318d343fc00a12f11c462c74c27398917ef15a02891378a95b",
+      "warm\\report.json": "a49b68e007e352103cb3143ed77aaf0456ca2cde482ea120d26994f04c4ab567",
+      "warm\\training.jsonl": "46d8bbd53c7ad09bed447690140ca88352689aad0f91de13243b4c8855851729",
+      "warm\\best-policy.json": "efb2a44e5884b30a2aedbfed08436aab0046616f98def3ea2ccb184338164b51",
+      "before-process\\final-process.json": "882aed932263867f189a19341e8b81b473d3f1003ba6a694e42659a52f496719",
+      "after-process\\final-process.json": "46a34b24fd89a2846332486c3bf29ef1ceee0b175989b187bc0c6ac03efe8cba",
+      "warm-process\\final-process.json": "392889dea1916142a49e3453ec36566374aa98d10017b70877cf4d29a674151d"
+    }
+  },
+  "public_example_smoke": {
+    "actual_exit_code": 0,
+    "generations": 1,
+    "episodes": 126,
+    "native_ticks": 169294,
+    "quality_claim": false
+  },
+  "evidence_root": "runs/ach-991",
+  "evidence_sha256": {
+    "root-ready.json": "efc783f7f5e952b7cc166b505f78925e96c4c7bdcaa81c6967a7008551aa1e70",
+    "source-receipt.json": "6dab43d0a386e0dd16457515788dcbb11a7e80e2d9cb6db6d408b7314663e6a0",
+    "validation.json": "6bc5ab613dee7353f52dd6e2254c6a291c19e022f36f23bb90c14dc65017b11c",
+    "integrated-source.json": "6e42e5117d484aa93fba9ddb2f4966413ceaccf5b258943ac7ce0aa9b5395c87",
+    "example-process\\final-process.json": "5374d1570e8b3852a776e7ec379d0ac2533cadc441a15dcdd068f4417d62f0a0",
+    "example-training\\checkpoint.json": "a6514fdbe3de651b2551907a0e488306da7901bcabca9c3f60a4e21ca5b94195",
+    "example-training\\training.jsonl": "bd6900976332db22e8606c0e4ad01d5f4599f3a2845614574785623d81adaf95"
+  },
+  "limits": [
+    "Warm-start support enables comparable experiments; these smokes establish no learned gain.",
+    "Only actual changed build identity, dependent fingerprint and history timing are excluded from default parity.",
+    "Raw and normalized source hashes are separate; the archive binds actual integrated source bytes."
+  ]
+}

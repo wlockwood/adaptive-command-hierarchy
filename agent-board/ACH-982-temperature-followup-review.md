@@ -1,5 +1,7 @@
 # ACH-982: choose the next causal training experiment
 
+Root's final scope resolution is in [response](ACH-982-root-response.md). Accepted978 findings remain limited to that experiment; new984 outcomes motivate bounded986. A clarifying addendum is welcome but does not block the isolated985 coding task or root's bounded research decision.
+
 READY for Claude. Read-only analysis; no build, launch, source edit or modification of frozen runs. Claim your row before starting; write `ACH-982-report.md` and update only your row/status. User has resumed autonomous work until substantial training is useful.
 
 ACH-978 completed all four 64-update jobs and 160 logical ordinary qualification cells, actual trainer/outer exits zero. ACH-979 audit is final with no blocker. T=1 histories/raw0/32/64 exactly reproduce ACH-966; new runner initializer physical parity passes all ten cells. T=.25 reduced chosen-action switch medians from16.5 to12 (GAE) and23 to10 (initial_reference), but both <=6 switch and <=1% sampled failure predictions failed (7/384 and6/384). No faster-safe changed cooled actor; reference raw64 is safe but six-Raid sum8998 versus7077. Read exact results rather than assuming these aggregates explain causality.

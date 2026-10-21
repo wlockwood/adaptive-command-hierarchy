@@ -1,5 +1,7 @@
 # Train for earlier successful completion
 
+Current learning status: the512-update sparse-PPO pilot and fixed local parameter probe found no faster policy that passes every casualty cap. [Pilot results](../../agent-board/ACH-986-sparse-learning-headroom.md), [local probe](../../agent-board/ACH-990-greedy-local-headroom.md). The qualified starting controller below remains the reference. Larger training needs evidence of safe headroom and an objective that respects per-case constraints.
+
 Start with **nominal prediction, Assigned formation, All Raid plans, separated surround transit, and formation232**. This qualified v3 review configuration wins all ten ordinary cases with eight versus production C1's ten losses and9.05% fewer total episode ticks. Its two diagnosed favorable crossings clear97–99 units. One favorable case is24ticks slower; earlier no-focus spacing remains open. This combines existing weights with a repaired executor; **no new time-reward learned improvement has qualified**. It does not change production defaults. [Native evidence](../../agent-board/ACH-905-report.md).
 
 Run from the repository root after the [native build setup](../../README.md). The following commands freeze a fresh reference-baseline experiment from the included model. The recipe uses entropy zero, `success_time_v1` and512 updates; it is an experiment, not a proven learning fix.
@@ -143,6 +145,21 @@ These are repeatedly evaluated development/regression cases, not untouched trans
 Set `"actor_archive_interval": 32` in a fresh gradient configuration to save the initial model, every32updates and the final update under `actor-archive/`. Each model has metadata binding its iteration, SHA-256, inputs and build. These are raw policies requiring ordinary qualification; `best-policy.json` remains the independent development selection.
 
 The trainer writes these files directly. No external snapshot monitor is required. Resume verifies existing files and can repair the latest partial pair from checkpoint state; corrupt or missing earlier archives are reported. Zero or omitted disables archiving and preserves existing learning and artifacts. Use the frozen executable belonging to the run when resuming. [Implementation and checks](../../agent-board/ACH-908-report.md).
+
+## Warm-start native evolution
+
+The ES trainer now accepts `initial_policy`, resolved relative to its configuration file. The model's ordered inputs/actions and hidden size must match the configuration. Its actual bytes are bound into the experiment; resume continues stored ES state and rejects changed model inputs. Omitting the field preserves the original default initialization. This capability does not establish a learned improvement.
+
+After building the release trainer as above, prepare a fresh small ES experiment with the same starting controller:
+
+```powershell
+python tools/prepare-motion-experiment.py --mode nominal --travel-formation assigned --raid-plan-mask all --surround-transit separated --base-config examples/bar-efficiency/es-warm-start.json --initial-policy models/platoon/formation-headroom-candidate-2026-10-21.json --out runs/my-es-inputs
+if ($LASTEXITCODE -ne 0) { throw 'Preparation failed.' }
+Copy-Item .\target\release\ach-train.exe .\runs\my-es-inputs\ach-train.exe
+.\runs\my-es-inputs\ach-train.exe --config runs/my-es-inputs/ppo.json --out runs/my-es-training
+```
+
+The preparer names its configuration `ppo.json` for both algorithms; `--config` selects evolution, while `--gradient-config` selects gradient training. This example uses two positive Raid training families and the existing development cases,16 generations and16 candidates per generation. Its output still needs the original per-case qualification; scalar fitness can prefer casualty trades across cases. Preserve source/executable hashes as described above. [Implementation and verification](../../agent-board/ACH-991-es-warm-start-integration.md).
 
 ## Historical turn-aware Assigned recipe
 
