@@ -23,4 +23,4 @@ The observer-only audit, `runs/ach-845/default/raid-ringed-nest-31/ach845-playba
 | Observed native launch events |185 |
 | Shellshocker launch events |3 |
 
-All six main-force members survive and fire; the seventh observed shooter is the earlier scout. The center-disk metric ignores collision radius, damage and terrain and does not imply zero exposure. Launch counters establish participation, not hit quality or target attribution. Both bots' manifest settings are `travel_prediction=nominal`, `station_ordering=stable`; these observations do not qualify the rejected experimental predictors/orderings or establish broader model strength.
+All six main-force members survive and fire; the seventh observed shooter is the earlier scout. The center-disk metric ignores collision radius, damage and terrain and does not imply zero exposure. Launch counters establish participation, not hit quality or target attribution. Both bots' manifest settings are `travel_prediction=nominal`, `station_ordering=stable`; these observations do not qualify the opt-in experimental predictors/orderings or establish broader model strength.

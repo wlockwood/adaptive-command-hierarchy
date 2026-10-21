@@ -4,6 +4,7 @@ Prepare a self-contained input directory for one motion experiment:
 
 ```powershell
 python tools/prepare-motion-experiment.py --mode turn-aware --out runs/my-motion-inputs
+cargo run --release -p ach-train --locked -- --gradient-config runs/my-motion-inputs/ppo.json --out runs/my-motion-training
 ```
 
 `--out` must name a new directory. The default PPO config is `examples/bar-formation-combat/ppo-headroom.json`; the initial policy is `models/platoon/geometric-headroom-candidate-2026-10-20.json`. These defaults resolve from the tool's repository even when invoked from another working directory. Optional `--base-config` and `--initial-policy` paths resolve from your working directory.

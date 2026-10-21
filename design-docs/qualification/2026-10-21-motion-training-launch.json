@@ -1,0 +1,301 @@
+{
+  "observed_utc": "2026-10-21T08:37:06.478288+00:00",
+  "new_campaign_launch": {
+    "created_utc": "2026-10-21T08:34:07.867747+00:00",
+    "purpose": "Separate side0-only turn-aware PPO campaign starting from unpromoted geometric candidate. Opposition nominal/stable; original objectives/stats; no default promotion.",
+    "source_head": "64056949e36ae0937c89f646ab99647b42b949c9",
+    "source_archive_sha256": "22cf0ebc5a050c99003220459b52a5697f76d0ccbcb0b6bd176e321b6e8b10d6",
+    "native_base": "12c6356013df8399c8c18c62e982b2d2e6486f43",
+    "native_patch_sha256": {
+      "patches\\minibar-blocked-velocity.patch": "d7afdee94c4b8acbe7b17af55a8ca700b4e3b981c788f3025ff33c2c7e9dd2e6",
+      "patches\\minibar-ground-arrival.patch": "0f4abaae4960c46151a3ed6ad8153b85d77382d960491c7f1852791a0122408e",
+      "patches\\minibar-route-start.patch": "26f2426d185dcb53d22048ffda59f4b7b92cf2bbbccdd189470592715aacc1ca",
+      "patches\\minibar-shot-telemetry.patch": "1ae586a24300864dd3e108ad25387141efee082911f3e04472178e06caa2f352",
+      "patches\\minibar-splash-surface.patch": "a9e72f1a1909bc027e0ac25ec9a55f8056b830efb7b54b5b317587f4f8c01ca5",
+      "patches\\minibar-turret-state.patch": "bf463bac0888b001f9636ec422aa92bf41ef364577086c51a085f3d083880fd1",
+      "patches\\minibar-witnessed-destruction.patch": "eeeb52bcb8e58833fd45c8462d6a60ef9ac79c836dbc3dbb3f5849d28c2dda4d"
+    },
+    "qualification": "design-docs/qualification/2026-10-21-motion-learning.json",
+    "files_sha256": {
+      "frozen\\ach-runner.exe": "af07c9d10daa1f0efa2af2037cecd84ba3c31023675cd5cee7d1be6a0e0baebc",
+      "frozen\\ach-train.exe": "0f738013d116e22fbdb01dc21fc8d78806eb968cbac3293c749da521d4fabf32",
+      "frozen\\development\\00-defend-eastern-factory.json": "08c2e5241050bc5d610b76f822c3b5578507dd4e25c19e2608c853dbba320a1f",
+      "frozen\\development\\01-raid-ringed-nest.json": "7aa573a815a0e263c94ed883284f2a5f1d318db4c16dfaa53368a2896859d8d7",
+      "frozen\\development\\02-withdraw-southwest-column.json": "2256ea0e8400592354cf63c928fecd9edc7d34f21b25bf38ca4099bf366edee5",
+      "frozen\\initial-policy.json": "fa41e63c6059ce75f621e6804f4e63afd346c91d0b61d7933babe0d005259b2a",
+      "frozen\\inputs\\catalog-7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc.json": "7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc",
+      "frozen\\inputs\\map-a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12.json": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+      "frozen\\ppo.json": "ab0c3ffd972fcc9100e447379ea7bc95eb41c2902667d14d94535b88e1c6b501",
+      "frozen\\receipt.json": "2f39828cb0f22bf384cc32e1fc11a389664387437b320eeb9e02e120068edfec",
+      "frozen\\train\\00-defend-central-factory.json": "1fc68735139ff9841dceecba1fbb2e6ac368fc1751516b3804b114c453a90ce5",
+      "frozen\\train\\01-defend-split-approaches.json": "44a64907f49b518a2355a35723ea8397039d52163eebce082e583489f9dcf1d9",
+      "frozen\\train\\02-raid-crossfire.json": "df76f89b96cd4203bf4091cd5c89518f7bfef3d8158bb770c43eee44efb8143c",
+      "frozen\\train\\03-raid-open-road.json": "09205d1b65af4e338f58af3d5232911d11489aae44475245512835e33cedaa5e",
+      "frozen\\train\\04-withdraw-west-rally.json": "850f3c3ba285abb3259c34c824cb20ae9721f5aa99d6f8d0509e8216c2af6902",
+      "frozen\\train\\05-withdraw-north-flank.json": "7b995e9ede91268b4909d7fde78c5bcf85804e5e46b7d4ac33642a9e51665c09",
+      "frozen\\train\\06-raid-open-road-favorable-two-defenders.json": "cc2a2084e9cc71c013c75fc1dc1e3c77ec3e5dee76c73b302f277c9901ee98be",
+      "frozen\\train\\07-raid-crossfire-moderate-three-defenders.json": "9cd6d6b860c4ec12bb0ad7f34c8464b157a7612645d71bd23ad792588699055d"
+    }
+  },
+  "campaigns": [
+    {
+      "run": "formation-headroom-ppo-2026-10-20",
+      "pid": 72000,
+      "iteration": 4550,
+      "best_iteration": 232,
+      "development_success_rate": 1.0,
+      "native_ticks": 157862567,
+      "eta_seconds": 4566.525706199999
+    },
+    {
+      "run": "geometric-flanks-headroom-ppo-2026-10-20",
+      "pid": 79068,
+      "iteration": 3777,
+      "best_iteration": 24,
+      "development_success_rate": 1.0,
+      "native_ticks": 132833361,
+      "eta_seconds": 5155.316913
+    },
+    {
+      "run": "turn-aware-headroom-ppo-2026-10-21",
+      "pid": 84580,
+      "iteration": 127,
+      "best_iteration": 0,
+      "development_success_rate": 1.0,
+      "native_ticks": 4584388,
+      "eta_seconds": 11663.336855
+    }
+  ],
+  "model_defaults_unchanged": true,
+  "staging_trace": {
+    "schema_version": 1,
+    "task": "ACH-846",
+    "candidate_model": "models/platoon/geometric-headroom-candidate-2026-10-20.json",
+    "seed": 31,
+    "trace_run": "runs/ach-846/replay",
+    "policy_trace": true,
+    "outcome": {
+      "ticks": 1327,
+      "success": true,
+      "surviving_units": 6,
+      "losses": 1,
+      "engine_rejections": 0
+    },
+    "replay_equivalence": {
+      "actions_jsonl_byte_equal": true,
+      "actions_sha256": "7c5c2fae33bcc0b5aada48b88040136dbfbaad708eb6e5fe3ae7ff1362b3e431",
+      "referee_json_byte_equal": true,
+      "referee_sha256": "9fa1ea9cef442ff7f997f28d794bf63516733a1cfb77cf4f16c885558c584d62",
+      "all_referee_state_hashes_equal": true,
+      "all_referee_views_equal": true,
+      "summary_except_platoon_tier_byte_difference": {
+        "all_other_fields_equal": true,
+        "baseline_platoon_tier_events": 1775,
+        "traced_platoon_tier_events": 1997,
+        "delta": 222,
+        "reason": "policy_trace adds one platoon_policy event for each of the 222 learned decisions; all other summary fields match"
+      }
+    },
+    "screen_interval": {
+      "first_screen_tick": 198,
+      "direct_selected_tick": 858,
+      "policy_evaluations_inclusive": 111,
+      "eligible_evaluations": 102,
+      "eligible_action_counts": {
+        "direct": 1,
+        "screen": 101,
+        "pincer": 0,
+        "regroup": 0
+      },
+      "forced_evaluations": 9,
+      "forced_ticks": [
+        204,
+        210,
+        216,
+        222,
+        228,
+        234,
+        240,
+        246,
+        252
+      ],
+      "forced_mask": [
+        false,
+        true,
+        false,
+        false
+      ],
+      "forced_reason": "60-tick minimum plan dwell after Screen starts at tick 198; mask becomes all true at tick 258",
+      "screen_stage_end_condition": "in-scope contact; current contact count stays zero during this interval",
+      "all_four_actions_enabled_from_tick": 258,
+      "all_four_actions_enabled_through_tick": 858
+    },
+    "logit_checkpoints": [
+      {
+        "tick": 198,
+        "action": "screen",
+        "mask": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "logits": {
+          "direct": 1.8528612852,
+          "screen": 2.1441948414,
+          "pincer": 0.6777730584,
+          "regroup": -1.3215721846
+        },
+        "screen_minus_direct": 0.2913335562
+      },
+      {
+        "tick": 258,
+        "action": "screen",
+        "mask": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "logits": {
+          "direct": 0.0815713629,
+          "screen": 3.1339333057,
+          "pincer": 1.6498332024,
+          "regroup": 0.0820881724
+        },
+        "screen_minus_direct": 3.0523619428
+      },
+      {
+        "tick": 852,
+        "action": "screen",
+        "mask": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "logits": {
+          "direct": 2.6441218853,
+          "screen": 2.81962442398,
+          "pincer": 0.2127518952,
+          "regroup": -1.2534236908
+        },
+        "screen_minus_direct": 0.1755025387
+      },
+      {
+        "tick": 858,
+        "action": "direct",
+        "mask": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "logits": {
+          "direct": 2.8282949924,
+          "screen": 2.7351140976,
+          "pincer": 0.0740940273,
+          "regroup": -1.3445587158
+        },
+        "screen_minus_direct": -0.0931808949
+      }
+    ],
+    "features_changed_852_to_858": {
+      "centroid_to_objective_map_fraction": {
+        "852": 0.030715545639395714,
+        "858": 0.030723784118890762,
+        "delta": 8.238479495048523e-06
+      },
+      "centroid_to_rally_map_fraction": {
+        "852": 0.3905777335166931,
+        "858": 0.3905862271785736,
+        "delta": 8.493661880493164e-06
+      },
+      "remaining_deadline_fraction": {
+        "852": 0.5696969628334045,
+        "858": 0.5666666626930237,
+        "delta": -0.0030303001403808594
+      },
+      "mean_squad_quality": {
+        "852": 0.625,
+        "858": 0.75,
+        "delta": 0.125
+      }
+    },
+    "feature_interpretation_limits": {
+      "plan_age_ticks": {
+        "852": 654,
+        "858": 660
+      },
+      "stage_age_ticks": {
+        "852": 654,
+        "858": 660
+      },
+      "age_feature_note": "Screen plan and stage start at tick 198. The normalized 300-tick age inputs saturate at 1.0; exact ages derive from plan and stage start in platoon_plan events.",
+      "input_schema_definitions": {
+        "centroid_to_objective_map_fraction": "Distance from own combat centroid to mission objective, normalized by map fraction.",
+        "centroid_to_rally_map_fraction": "Distance from own combat centroid to rally point, normalized by map fraction.",
+        "remaining_deadline_fraction": "Remaining mission deadline fraction.",
+        "mean_squad_quality": "Mean of squad execution reports from the preceding cycle. Runtime sets each squad quality to settled units within 8 map units of issued stations divided by station count plus blocked units."
+      },
+      "feature_changes_852_to_858": {
+        "centroid_to_objective_map_fraction": {
+          "852": 0.030715545639395714,
+          "858": 0.030723784118890762
+        },
+        "centroid_to_rally_map_fraction": {
+          "852": 0.3905777335166931,
+          "858": 0.3905862271785736
+        },
+        "remaining_deadline_fraction": {
+          "852": 0.5696969628334045,
+          "858": 0.5666666626930237
+        },
+        "mean_squad_quality": {
+          "852": 0.625,
+          "858": 0.75
+        }
+      },
+      "offline_one_feature_counterfactual": {
+        "method": "Run the candidate MLP on each recorded feature vector, changing only mean_squad_quality to the value observed at the other checkpoint; evaluator uses f32 accumulation and reproduces recorded logits within 1e-5.",
+        "tick_852_observed": {
+          "quality": 0.625,
+          "logits_direct_screen": [
+            2.6441218853,
+            2.819624424
+          ],
+          "argmax": "screen"
+        },
+        "tick_852_quality_set_to_0_75": {
+          "logits_direct_screen": [
+            2.8265225887,
+            2.7372882366
+          ],
+          "argmax": "direct"
+        },
+        "tick_858_observed": {
+          "quality": 0.75,
+          "logits_direct_screen": [
+            2.828294754,
+            2.7351140976
+          ],
+          "argmax": "direct"
+        },
+        "tick_858_quality_restored_to_0_625": {
+          "logits_direct_screen": [
+            2.6459290981,
+            2.8175218105
+          ],
+          "argmax": "screen"
+        },
+        "other_tick_858_feature_restorations": "Restoring each of the three other changed features alone leaves Direct as the argmax.",
+        "interpretation": "Changing only the quality input is sufficient to reverse the MLP argmax at both recorded vectors. This isolates model-input sensitivity and does not establish an outcome effect in a new episode."
+      }
+    },
+    "hashes": {
+      "runner_sha256": "af07c9d10daa1f0efa2af2037cecd84ba3c31023675cd5cee7d1be6a0e0baebc",
+      "candidate_model_sha256": "fa41e63c6059ce75f621e6804f4e63afd346c91d0b61d7933babe0d005259b2a",
+      "traced_decisions_sha256": "9b144c54e045a7ba0519a923d1895b635806adda2e45e838c1bbd69201f99528"
+    }
+  }
+}

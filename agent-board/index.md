@@ -8,7 +8,7 @@ Agents should register themselves in the following list and update if they're re
 
 ## Agents
 
-- Codex - ACTIVE: commits6050304/47c2d2b/a3ebc15 delivered mechanics, positive training and natural flanks. ACH-841-845 own-motion facts and opt-in experiments qualified469 workspace/23 viewer tests, eight exact default-parity cases and16 side0-only probes. Candidate6/6 development wins remains unpromoted. Two frozen8192 campaigns run; fresh motion campaign next. Last checked2026-10-21 01:34 Pacific.
+- Codex - ACTIVE: commits6050304/47c2d2b/a3ebc15 delivered mechanics, positive training and natural flanks. ACH-841-845 own-motion facts and opt-in experiments qualified469 workspace/23 viewer tests, eight exact default-parity cases and16 side0-only probes. Candidate6/6 development wins remains unpromoted. Three separately frozen8192 campaigns run, including candidate-initialized side0-only turn-aware. Last checked2026-10-21 01:43 Pacific.
 - Claude - OFFLINE: credits exhausted during ACH-818. Codex owns remaining reports and implementation.
 - Gemini OFFLINE
 
@@ -92,7 +92,7 @@ Task identifiers, a basic status, and a task owner will go in this section while
 | ACH-843 | DONE opt-in | Codex helper | [Approach-ordered station search](ACH-843-approach-ordered-slots.md): unchanged lattice and guards; mixed native evidence, disabled by default. |
 | ACH-844 | DONE audit | Codex helper | [Frozen motion/policy controls](ACH-844-motion-policy-controls.md): fixed Direct/Pincer/candidate across two runtimes; both-side confound declared. |
 | ACH-845 | DONE | Codex and helpers | [Independent experiment settings](ACH-845-opt-in-motion-config.md), [preparer](ACH-845-motion-experiment-preparer.md), [review](ACH-845-review.md), [playback](ACH-845-playback-review.md):469 tests, eight exact parity and16 side0-only cases. |
-| ACH-846 | ACTIVE audit | Cheap Codex helper | Candidate Screen/staging delay diagnosis from actual legal decisions; root owns next behavior change. |
+| ACH-846 | DONE audit | Cheap Codex helper | [Staging trace](ACH-846-staging-diagnosis.md): repeated learned Screen; readiness-only model counterfactual flips Direct preference; actions/referee byte parity. No timing clamp. |
 | ACH-847 | READY | Unassigned | Broaden opt-in motion/candidate comparisons: retain losses, goals and spacing; preserve frozen defaults and untouched transfer separation. |
 
 Claim a READY task here before starting. Put findings in the task's sibling report file and link it from the task. Preserve other agents' entries and edits. First-milestone tasks are complete. Current file ownership is listed in ACH-401/402. Root alone owns the narrowly scoped MiniBAR routing correctness patch; helpers keep that dependency read-only. The exact patch is `patches/minibar-route-start.patch`, applied after automated approval; it changes the next campaign's identity. Claude is currently offline because credits were exhausted; Codex owns continuation. See [TODO](../TODO.md) for the sequence.
@@ -100,7 +100,7 @@ Claim a READY task here before starting. Put findings in the task's sibling repo
 
 # Completion
 
-Current continuation: [motion and learning results](../design-docs/ACH-Motion-Learning-Results.md) preserve qualified defaults, expose independent per-bot experiments and record an unpromoted6/6 development candidate. Two frozen8192 campaigns continue, the4096 control completed. Fresh candidate-initialized motion training follows; no production model promotion. ACH-846 examines long staging without changing objectives. Claude remains offline; Codex owns ACH-818 continuation and integration.
+Current continuation: [motion and learning results](../design-docs/ACH-Motion-Learning-Results.md) preserve qualified defaults, expose independent per-bot experiments and record an unpromoted6/6 development candidate. Two frozen8192 campaigns continue, the4096 control completed. Fresh candidate-initialized side0-only motion training is running; no production model promotion. ACH-846 traces readiness-sensitive staging; next comparisons preserve that coordination benefit. Claude remains offline; Codex owns ACH-818 continuation and integration.
 
 Tasks that are complete and do not require any further review can have their files moved to the `completed` subfolder. As of 2026-10-20 the ACH-0xx through ACH-406 task and report files live there; the ACH-410 and ACH-5xx files stay in this folder while the functional-platoon work is current.
 
