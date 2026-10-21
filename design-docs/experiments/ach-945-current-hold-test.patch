@@ -1,0 +1,26 @@
+diff --git a/crates/ach-core/src/runtime_screen_pacing_tests.rs b/crates/ach-core/src/runtime_screen_pacing_tests.rs
+--- a/crates/ach-core/src/runtime_screen_pacing_tests.rs
++++ b/crates/ach-core/src/runtime_screen_pacing_tests.rs
+@@ -73,9 +73,12 @@
+ #[test]
+ fn paced_screen_holds_an_actual_hold_intent_before_contact_without_changing_authority() {
+     let (mut bot, mut s) = screen_pair(RaidScreenSearch::Paced);
+-    let initial = bot.step(&s, &Default::default()).unwrap();
++    bot.step(&s, &Default::default()).unwrap();
+     s.tick = Tick(60);
+     s.contacts.clear();
++    // Displacement since the initial hold requires a current correction,
++    // rather than accepting a command cached from tick zero.
++    s.units[0].position.x = 660.;
+     let first = bot.step(&s, &Default::default()).unwrap();
+     assert_eq!(report(&first, "platoon_plan")["stage"], "screen");
+     assert!(
+@@ -84,7 +87,7 @@
+             .all(|i| *i == ExecutionIntent::Hold)
+     );
+     assert_eq!(bot.approach_pacer.held_units(), vec![UnitId(1)]);
+-    let p = initial
++    let p = first
+         .commands
+         .iter()
+         .find(|p| p.command.unit() == UnitId(1))

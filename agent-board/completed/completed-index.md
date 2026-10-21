@@ -182,3 +182,10 @@ Latest milestone: [formation comparison results](../../design-docs/ACH-Formation
 | ACH-938 | DONE | Codex helper | [Independent Screen search source review](../ACH-938-screen-search-review.md); no source blocker, native risks explicit |
 | ACH-939 | DONE | Codex helper | [Short-range losses before support arrival](../ACH-939-screen-search-casualty-diagnosis.md); legal source/native causal diagnosis |
 | ACH-940 | DONE | Codex helper | [Existing pacing composition review](../ACH-940-search-cohesion-review.md); continuous Screen eligibility required, release-latch risk retained |
+| ACH-941 | REJECTED | Codex helper | [Paced Screen source prototype](../ACH-941-report.md);164 focused checks, native casualty gate fails |
+| ACH-942 | DONE | Codex helper | [Fixed-Screen paced native pair](../ACH-942-paced-screen-native.md); support participation earlier, four losses and344 extra objective ticks |
+| ACH-943 | DONE | Codex helper | [Current training guide](../ACH-943-training-guide-refresh.md); concrete frozen inputs and hidden supervisor workflow |
+| ACH-944 | DONE | Codex helper | [Independent pacing review](../ACH-944-paced-screen-source-review.md); current-output test gap closed under945 |
+| ACH-945 | DONE | Codex root | [Corrected hold command assertion](../ACH-945-current-hold-regression.md); runtime unchanged, separate source freeze |
+| ACH-946 | DONE | Codex helper | [Real-C1 compact interaction](../ACH-946-native-results.md); both faster options add a casualty, no full captures |
+| ACH-948 | DONE | Codex helper | [Nonpursuing target capability design](../ACH-948-nonpursuing-fire-target-design.md); current Attack/Append chase gap and separate fire/locomotion contract |

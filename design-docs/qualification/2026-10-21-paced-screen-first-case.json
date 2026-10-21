@@ -1,0 +1,40 @@
+{
+  "phase": 1,
+  "manifest_sha256": "82e28ecfd7aa50b6f6423e9597f92a6ee7e294663905e6a5b9d8e2573ce3cdbf",
+  "pilot_sha256": "b3dec2c757994ecad6f1c44c93a9577b70503fb6367cd00cb82ae55786c1092c",
+  "runner_sha256": "375a6d3d91dd41e281231f0a857193fcb24eeb00bf3b74bc69aad520981b02b3",
+  "root_source_archive_sha256": "d26ffb9050b150a3d9e4b2a18ef418b0d0c0e98a80967991602c51d58ee79033",
+  "analysis_sha256": "d8aeae5d14d954d404266a20937de6f2fdfa03dbb5e1645cf9fd6a466b08f5d8",
+  "hold_motion_sha256": "c5836a7483ee5cb6bc82a5127f516676f71638573ebd0d2699a76efcbd2b57f1",
+  "physical_reversals_sha256": "03e922093dbd1b9fffddb061b6c4f93ad2fa320b33f6fd9fea1da60f9fa1d5d8",
+  "native_return_codes": [
+    0,
+    0
+  ],
+  "all_bound_inputs_unchanged": true,
+  "prefix1_through60_equal905C1": {
+    "coordinated": true,
+    "paced": true
+  },
+  "every_tick_control_parity": {
+    "every_native_tick_equal": true,
+    "summary_equal": true,
+    "objective_clock_equal": true
+  },
+  "gates": {
+    "control_exact": true,
+    "retained_goal_actor_agreement": true,
+    "original1980deadline": true,
+    "losses_at_most3": false,
+    "all_six_main_launch": true,
+    "no_rejects": true,
+    "physical_reversal_and_spacing": "Review all native pair minima/exposures, axis motion windows, pacing events and actual commands; no automatic permission for phase2"
+  },
+  "first_objective_cost_vs_coordinated": 344,
+  "episode_cost_vs_coordinated": 348,
+  "qualification": "rejected,loss4>3;no phase2",
+  "phase2_launched": false,
+  "free_bytes": 1240428544,
+  "range_exposure_sha256": "e3563bec101882f085b4f1896a6349d31a0c57aaf610b5a5e23b8cb98b0e8147",
+  "supplement": "Read-only observed armed-range geometry appended after initial causal receipt; no additional native runs"
+}

@@ -1,0 +1,213 @@
+{
+  "native_runs": 3,
+  "native_return_codes": [
+    0,
+    0,
+    0
+  ],
+  "runner_sha256": "ac5a5b506c75aa12b571945a02f74eb0a9d24e3624f9fc001bd4cfc6b6f8ea3f",
+  "manifest_sha256": "4efd164e1a779e9a6935456a09e2c837bf011b5cee3b020ac69889fe45fd00d1",
+  "pilot_sha256": "f26cf6c9a1d23b1dbfc7718ded82d55f0fc4eed0898860e0b38b01047775e85b",
+  "result_sha256": "5e27831a57a2ac8c27b39d970c0cf7550dd7183dbe7317ef1ceabb97fc9d79af",
+  "screening_sha256": "e58d5819868bdc2d3f0873ef66eace7071cd1433f6afede7f1980c9416e93dfa",
+  "all_frozen_and_original_inputs_unchanged": true,
+  "resolved_configuration_only_mode_differs": true,
+  "native_build": {
+    "ach": {
+      "content_fingerprint": "a0709777bcb25912",
+      "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+      "source_files": 136
+    },
+    "minibar": {
+      "content_fingerprint": "6425aad742f1fb46",
+      "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+      "source_files": 61
+    },
+    "source_identity_stage": "cargo-build"
+  },
+  "rows": [
+    {
+      "mode": "off",
+      "metrics_sha256": "2c58d6b342c778859c9f703befc5da9caeb8348c02eb44419fa0c0f71695e0ab",
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 370,
+        "name": "raid-ringed-nest",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 3,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 4
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 2,
+            "mission": "defend",
+            "protected_target": 4294967306,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 2
+          }
+        ],
+        "proposed": 969,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 43,
+        "suppressed": 599,
+        "terminated": true,
+        "ticks": 1513,
+        "tiers": {
+          "operations": 2,
+          "platoon": 2031,
+          "quartermaster": 2,
+          "squad": 202,
+          "strategy": 22,
+          "unit": 406
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        1508,
+        null
+      ],
+      "final_state_hash": 4794621229949901549
+    },
+    {
+      "mode": "coordinated",
+      "metrics_sha256": "28cecfff3b05c678ae6a013ddb8a3b603177b3765fa94fe17cce4f14420256db",
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 240,
+        "name": "raid-ringed-nest",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 4,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 3
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 1,
+            "mission": "defend",
+            "protected_target": 4294967306,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 3
+          }
+        ],
+        "proposed": 699,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 43,
+        "suppressed": 459,
+        "terminated": true,
+        "ticks": 1219,
+        "tiers": {
+          "operations": 2,
+          "platoon": 1642,
+          "quartermaster": 2,
+          "squad": 164,
+          "strategy": 18,
+          "unit": 330
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        1218,
+        null
+      ],
+      "final_state_hash": 8200912408594247971
+    },
+    {
+      "mode": "paced",
+      "metrics_sha256": "91c23b302eb409234d3a2ae046a4e124461f444a016637ead8f75fd189ad5e2e",
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 221,
+        "name": "raid-ringed-nest",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 4,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 3
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 3,
+            "mission": "defend",
+            "protected_target": 4294967306,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 1
+          }
+        ],
+        "proposed": 690,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 43,
+        "suppressed": 469,
+        "terminated": true,
+        "ticks": 1297,
+        "tiers": {
+          "operations": 2,
+          "platoon": 1753,
+          "quartermaster": 2,
+          "squad": 174,
+          "strategy": 18,
+          "unit": 356
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        1294,
+        null
+      ],
+      "final_state_hash": 15893927606138147012
+    }
+  ],
+  "eligible_full_modes": [],
+  "full_captures": 0,
+  "free_bytes": 1401073664
+}

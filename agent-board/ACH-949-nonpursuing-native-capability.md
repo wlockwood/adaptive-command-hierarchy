@@ -1,0 +1,11 @@
+# ACH-949: isolated native fire-target preference
+
+Root approves the bounded capability described in [ACH-948](ACH-948-nonpursuing-fire-target-design.md). This is a prerequisite for controlled shooting, not a presumed casualty fix. MiniBAR's current Attack command intentionally pursues; changing ACH's adapter rejection alone cannot supply the requested formation-preserving behavior.
+
+Implement `StrategyAction::SetFireTarget { entities, target: Option<EntityId> }` in a real isolated MiniBAR source copy under `runs/ach-949/minibar`. The sibling checkout remains read-only. Preserve source hashes/before bytes and package a portable patch after the qualified native layers. The initial product surface is Strategy/World; report necessary exhaustive-match changes. CombatStepper and weapon/movement physics remain unchanged.
+
+Use an independent World preference map and the recommended soft current-contact/range/category preference. Keep old explicit Attack precedence and automatic fallback. Change only the fire target supplied to CombatStepper after ordinary locomotion is derived; never supply a destination, throttle, chase, hull-turn instruction or queue edit from the preference. Move replacement preserves it, explicit clear affects only the preference, and Cancel/Orders clears it. Prune on each tactical tick for contact/source/target/team invalidation. Hash nonempty preference state immediately with a domain marker; the unused capability must preserve old default hashes.
+
+Verify actual selected target/launch/fallback, multi-waypoint exhaustion without chase, stationary/braking/limited-mount behavior, filtered observations and clearing, validation/sequence/precedence, deterministic replay and old default controls. Use inert targets for direct movement comparisons so changed combat effects cannot masquerade as changed locomotion. Do not bypass native firing gates or add a new focus-allocation policy.
+
+The source helper owns this isolated source and809 debug cache until handoff. Root owns release qualification, any subsequent bootstrap/dependency application and product integration. No sibling write, ACH core/adapter modification, campaign or model/default promotion belongs to this task. Record exact focused and broader checks, limitations and source/patch hashes in `ACH-949-nonpursuing-target-report.md`.

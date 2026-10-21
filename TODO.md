@@ -5,7 +5,7 @@
 
 ## Implementation sequence
 
-Current next step: test existing approach pacing with Screen search under ACH-941/942. ACH-935 restores all six main shooters and wins the original goal, but loses four units against the fixed limit of three; short-range units engage before support arrives. The conditional CurrentScreen mask also failed and remains isolated. Matched GAE4096 training and full archive screening completed without a faster-safe update. Shooting-yield v3 and native raw actor archives remain qualified at619163c. Preserve all original goals, casualty budgets and default controls. [Current results](design-docs/ACH-Efficiency-Results.md).
+Current next step: investigate a shared fire target that preserves formation movement, and run a bounded independent-seed learning replication on the qualified executor. Unpaced and paced Screen search restore participation and finish sooner with real C1, but both lose four units versus the original three, so neither qualifies. Both matched4096 archive screens find no faster-safe learned update. Shooting-yield v3 and native raw actor archives remain qualified at619163c. Preserve original goals, casualty budgets and default controls. [Current results](design-docs/ACH-Efficiency-Results.md).
 
 Plan position: [functional platoon campaign](design-docs/ACH-Functional-Platoons-Plan.md), following the user's direction to continue through useful platoons. The v4 learned policy passed the original 24-case functional assessment, but its separately authored transfer suite exposed an 8/8 withdrawal failure. Keep the model unpromoted; transfer robustness and ambush withdrawal remain open.
 
