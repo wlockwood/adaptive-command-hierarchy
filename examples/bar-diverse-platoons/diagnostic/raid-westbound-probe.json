@@ -1,0 +1,150 @@
+{
+  "bots": [
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "combat_execution": "coordinated",
+      "deadline": 1800,
+      "destruction_evidence": "witnessed",
+      "expires": 1830,
+      "mission": "raid",
+      "platoon_policy": "coordinated",
+      "product": "armpw",
+      "rally": {
+        "x": 2712,
+        "z": 698
+      },
+      "region": {
+        "center": {
+          "x": 1536,
+          "z": 698
+        },
+        "radius": 2100
+      },
+      "station_recovery": "supported",
+      "surround_transit": "separated"
+    },
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "combat_execution": "coordinated",
+      "deadline": 1800,
+      "destruction_evidence": "witnessed",
+      "expires": 1830,
+      "mission": "defend",
+      "platoon_policy": "legacy",
+      "product": "armpw",
+      "rally": {
+        "x": 372,
+        "z": 698
+      },
+      "region": {
+        "center": {
+          "x": 1536,
+          "z": 698
+        },
+        "radius": 2100
+      }
+    }
+  ],
+  "catalog_path": "../inputs/catalog.json",
+  "map_path": "../inputs/map.json",
+  "map_size": {
+    "x": 3072,
+    "z": 1536
+  },
+  "max_ticks": 1830,
+  "mission_targets": [
+    "enemy-asset",
+    "enemy-asset"
+  ],
+  "name": "raid-westbound-probe",
+  "schema_version": 1,
+  "seed": 101,
+  "sensors": [
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    },
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    }
+  ],
+  "spawns": [
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 2382,
+        "z": 500
+      },
+      "side": 0
+    },
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 2382,
+        "z": 680
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflash",
+      "position": {
+        "x": 2547,
+        "z": 590
+      },
+      "side": 0
+    },
+    {
+      "definition": "armrock",
+      "position": {
+        "x": 2547,
+        "z": 770
+      },
+      "side": 0
+    },
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 1242,
+        "z": 785
+      },
+      "side": 1
+    },
+    {
+      "definition": "armflash",
+      "position": {
+        "x": 972,
+        "z": 500
+      },
+      "side": 1
+    },
+    {
+      "definition": "armlab",
+      "name": "enemy-asset",
+      "position": {
+        "x": 702,
+        "z": 698
+      },
+      "side": 1
+    },
+    {
+      "definition": "armflea",
+      "name": "recon-side-0",
+      "position": {
+        "x": 242,
+        "z": 788
+      },
+      "side": 0
+    }
+  ],
+  "starting_resources": {
+    "energy": 10000,
+    "metal": 2000
+  }
+}

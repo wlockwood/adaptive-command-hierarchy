@@ -2,3 +2,7 @@
 patches/*.patch text eol=lf whitespace=-blank-at-eol
 # Rejected experiments keep their frozen receipt bytes, including patch context.
 design-docs/experiments/*.patch -text whitespace=-blank-at-eol
+# Frozen scenario receipts bind exact JSON bytes across Windows checkouts.
+examples/bar-diverse-platoon-sources/**/*.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+examples/bar-diverse-platoons/**/*.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+models/platoon/diverse-review-2026-10-22.json -text

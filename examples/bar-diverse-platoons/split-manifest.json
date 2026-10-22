@@ -1,0 +1,983 @@
+{
+  "counts": {
+    "diagnostic_cells": 8,
+    "existing_guard_cells": 12,
+    "new_regression_cells": 8,
+    "new_training_cells": 8,
+    "optimization_cells_per_model": 28,
+    "untouched_evaluation_cells": 8
+  },
+  "dedup": "All 16 name/seed/path-independent scenario identities are unique and differ from six existing guards. Evaluation has separately declared geometry and roster edits, not seeds alone.",
+  "diagnostic_rule": "Exposed fresh diagnostics, not heldout evaluation and not part of optimization config.",
+  "evaluation_rule": "Never include evaluation in TrainerConfig train/development; execute only after final model selection. No retuning from evaluation outcomes.",
+  "existing_guards": [
+    {
+      "original_partition": "train",
+      "path": "../../runs/ach-1007/frozen/train/00-raid-open-road-favorable-two-defenders.json",
+      "seeds": [
+        7,
+        19
+      ],
+      "sha256": "1d7077e6896371b32b4de8241fc998ec7b344f51a13f1f7c1d25bc096a42e93a",
+      "status": "exposed optimization regression; preserve physical goals and caps"
+    },
+    {
+      "original_partition": "train",
+      "path": "../../runs/ach-1007/frozen/train/01-raid-crossfire-moderate-three-defenders.json",
+      "seeds": [
+        7,
+        19
+      ],
+      "sha256": "8b505c90be2b8901e8f5b2b323e1b5a85a15b1d8a84a00a6a68426e2d75d6443",
+      "status": "exposed optimization regression; preserve physical goals and caps"
+    },
+    {
+      "original_partition": "train",
+      "path": "../../runs/ach-1007/frozen/train/02-raid-ringed-nest-zplus128.json",
+      "seeds": [
+        7,
+        19
+      ],
+      "sha256": "98b976eeb64ca7424fcb1a9ee04f76d92f57e20e6ddfc07b9066a208f4830ad9",
+      "status": "exposed optimization regression; preserve physical goals and caps"
+    },
+    {
+      "original_partition": "development",
+      "path": "../../runs/ach-1007/frozen/development/00-defend-eastern-factory.json",
+      "seeds": [
+        31,
+        43
+      ],
+      "sha256": "be358f2a5b5436e703b6ac923831f491d847aa7fd95dc4e0d64bb6ca3192ded5",
+      "status": "exposed optimization regression; preserve physical goals and caps"
+    },
+    {
+      "original_partition": "development",
+      "path": "../../runs/ach-1007/frozen/development/01-raid-ringed-nest.json",
+      "seeds": [
+        31,
+        43
+      ],
+      "sha256": "2f9afea9447205ebd72370fb0d8a311790ee22c2f83cb127c5fd9dda912067a2",
+      "status": "exposed optimization regression; preserve physical goals and caps"
+    },
+    {
+      "original_partition": "development",
+      "path": "../../runs/ach-1007/frozen/development/02-withdraw-southwest-column.json",
+      "seeds": [
+        31,
+        43
+      ],
+      "sha256": "380e9b155d7a2c38614d79c5546e9ec4186d08813d9c6ed4f93c5300c7816c6d",
+      "status": "exposed optimization regression; preserve physical goals and caps"
+    }
+  ],
+  "failure_rule": "Do not filter or change cases after outcomes. Initializer actor and referee success on every new optimization cell is a training prerequisite; report failure and stop training if unmet.",
+  "output_sha256": {
+    "diagnostic/raid-rocket-pair-probe.json": "3d8764e50bc0eff2988d32072d95684ed2b841f94bb9f4283306c99842fca3a5",
+    "diagnostic/raid-south-flank-probe.json": "8af2c552531f3dc69019f777ebb1a522e1128dac175e2714c048248ff86474a2",
+    "diagnostic/raid-westbound-probe.json": "cb41a8dd965dee74a09f8dd1fb8d0645398f87521cafe849dd9dce764d1398a7",
+    "diagnostic/withdraw-northeast-probe.json": "04dd503d54bd305e0d469be4ac7efb20edd2aac7fa37ea8712ed808f365eb5a7",
+    "evaluation/defend-rocket-reserve-yard.json": "a10d2c37afd2eef2933c25cb27f02c48f294b1f25705c0ba33113abd965dbe08",
+    "evaluation/raid-flank-artillery-support.json": "f23d426f2ed17d4e782f24953991288886b5dcf30e3e98a4533ead0b7437b3b6",
+    "evaluation/raid-oblique-twin-rockets.json": "9b294ddcff00673172dbdca5d32b3b37f4d9a443cda7aaa480917bc2c3e3fbda",
+    "evaluation/raid-westbound-twin-guards.json": "4c46953d2a5bd4152b61d6f727dcef8edc4302fbd061c14c4fe519576ea3ba07",
+    "inputs/catalog.json": "7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc",
+    "inputs/map.json": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+    "regression/raid-oblique-infantry.json": "7d2263bbbadaef01d1a83b88834145bd5556e10059ef7580d7abccd36e6515ad",
+    "regression/raid-south-flank-guard.json": "457eeb5593a23a9b618072d79039bcfcf8a6909b8610a189bac4704984834103",
+    "regression/raid-westbound-rocket-screen.json": "37dbc92c59547d500d67f219f3a840605a70bfedf75c2fdf6b235d854cc5991c",
+    "regression/withdraw-east-column.json": "192a1c4894cd9bb57bcf2cde74a403015db8e2072fc7ec3c6f126ff63e34ea53",
+    "training/defend-reflected-yard.json": "bd7d9f7f86492cd836702bccdd3426485f593fb9abe04b1ce388ce7ed0e39248",
+    "training/raid-guard-led-oblique.json": "9a333590895659dc5c7f89fb113dc2aca489fe17aa5960599a7974dce2a0081c",
+    "training/raid-north-flank-contact.json": "47310e48c7a8107e779a90df3d34a831f1dabfa83d0ad9dd73c7cc43b36184c5",
+    "training/raid-westbound-stagger.json": "686713e663370058ec2726daec4b4cd2e0d0871620585e180572ebb2e7f1d62a"
+  },
+  "scenarios": [
+    {
+      "identity_sha256": "dfedb5854a7495f8da7895161d102f55aa5220c256d2cfb334f90e64ee53f301",
+      "max_ticks": 1830,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "diagnostic",
+      "path": "diagnostic/raid-westbound-probe.json",
+      "roster": {
+        "0": {
+          "definitions": {
+            "armflash": 1,
+            "armflea": 1,
+            "armpw": 2,
+            "armrock": 1
+          },
+          "energy": 4000.0,
+          "metal": 359.0,
+          "units": 5
+        },
+        "1": {
+          "definitions": {
+            "armflash": 1,
+            "armlab": 1,
+            "armpw": 1
+          },
+          "energy": 2750.0,
+          "metal": 664.0,
+          "units": 3
+        }
+      },
+      "seeds": [
+        101,
+        103
+      ],
+      "source": "train/00-raid-open-road-favorable-two-defenders.json",
+      "source_sha256": "1d7077e6896371b32b4de8241fc998ec7b344f51a13f1f7c1d25bc096a42e93a",
+      "transform": {
+        "hidden_flank_reposition": false,
+        "learner_definition_replacements": {},
+        "reflect_x": true,
+        "reflect_z": false,
+        "scout_asset_offset": "outward x 460, z +90",
+        "z_shear_per_x": 0,
+        "z_translation": -70
+      }
+    },
+    {
+      "identity_sha256": "96e35024e711f10e5fbb7043268c0c07cd5c6f276da91b0bd84ee3f4601891e1",
+      "max_ticks": 1830,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "diagnostic",
+      "path": "diagnostic/raid-rocket-pair-probe.json",
+      "roster": {
+        "0": {
+          "definitions": {
+            "armflash": 1,
+            "armflea": 1,
+            "armpw": 1,
+            "armrock": 2
+          },
+          "energy": 4100.0,
+          "metal": 425.0,
+          "units": 5
+        },
+        "1": {
+          "definitions": {
+            "armflash": 1,
+            "armlab": 1,
+            "armpw": 1
+          },
+          "energy": 2750.0,
+          "metal": 664.0,
+          "units": 3
+        }
+      },
+      "seeds": [
+        101,
+        103
+      ],
+      "source": "train/00-raid-open-road-favorable-two-defenders.json",
+      "source_sha256": "1d7077e6896371b32b4de8241fc998ec7b344f51a13f1f7c1d25bc096a42e93a",
+      "transform": {
+        "hidden_flank_reposition": false,
+        "learner_definition_replacements": {
+          "0": "armrock"
+        },
+        "reflect_x": false,
+        "reflect_z": true,
+        "scout_asset_offset": "outward x 460, z +90",
+        "z_shear_per_x": 0.04,
+        "z_translation": 20
+      }
+    },
+    {
+      "identity_sha256": "bb3f02c49fdbea408e57708cf18fbbd9ec49b44aa0607884bd617be079489a39",
+      "max_ticks": 1830,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "diagnostic",
+      "path": "diagnostic/raid-south-flank-probe.json",
+      "roster": {
+        "0": {
+          "definitions": {
+            "armflash": 1,
+            "armflea": 1,
+            "armpw": 2,
+            "armrock": 1
+          },
+          "energy": 4000.0,
+          "metal": 359.0,
+          "units": 5
+        },
+        "1": {
+          "definitions": {
+            "armflash": 1,
+            "armlab": 1,
+            "armpw": 1
+          },
+          "energy": 2750.0,
+          "metal": 664.0,
+          "units": 3
+        }
+      },
+      "seeds": [
+        101,
+        103
+      ],
+      "source": "train/00-raid-open-road-favorable-two-defenders.json",
+      "source_sha256": "1d7077e6896371b32b4de8241fc998ec7b344f51a13f1f7c1d25bc096a42e93a",
+      "transform": {
+        "hidden_flank_reposition": true,
+        "learner_definition_replacements": {},
+        "reflect_x": false,
+        "reflect_z": false,
+        "scout_asset_offset": "outward x 460, z +90",
+        "z_shear_per_x": -0.05,
+        "z_translation": -30
+      }
+    },
+    {
+      "identity_sha256": "16007e868fa6d6378b9e308af60259fa7e23a4b424fad36bc3c8afdcf0321b8b",
+      "max_ticks": 1380,
+      "mission_pair": [
+        "withdraw",
+        "raid"
+      ],
+      "partition": "diagnostic",
+      "path": "diagnostic/withdraw-northeast-probe.json",
+      "roster": {
+        "0": {
+          "definitions": {
+            "armart": 1,
+            "armflash": 2,
+            "armpw": 1,
+            "armrock": 1,
+            "armwar": 1
+          },
+          "energy": 9000.0,
+          "metal": 799.0,
+          "units": 6
+        },
+        "1": {
+          "definitions": {
+            "armart": 1,
+            "armflash": 1,
+            "armflea": 1,
+            "armpw": 1,
+            "armrock": 1,
+            "armwar": 1
+          },
+          "energy": 8400.0,
+          "metal": 710.0,
+          "units": 6
+        }
+      },
+      "seeds": [
+        101,
+        103
+      ],
+      "source": "development/02-withdraw-southwest-column.json",
+      "source_sha256": "380e9b155d7a2c38614d79c5546e9ec4186d08813d9c6ed4f93c5300c7816c6d",
+      "transform": {
+        "hidden_flank_reposition": false,
+        "learner_definition_replacements": {
+          "0": "armflash"
+        },
+        "reflect_x": true,
+        "reflect_z": true,
+        "scout_asset_offset": "outward x 460, z +90",
+        "z_shear_per_x": 0,
+        "z_translation": 35
+      }
+    },
+    {
+      "identity_sha256": "184e4a99d5fbab6d7dbf8c3ab1b80ac0fb6e86ae38d9b5d659162a7bf1416db4",
+      "max_ticks": 1830,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "training",
+      "path": "training/raid-westbound-stagger.json",
+      "roster": {
+        "0": {
+          "definitions": {
+            "armflash": 1,
+            "armflea": 1,
+            "armpw": 2,
+            "armrock": 1
+          },
+          "energy": 4000.0,
+          "metal": 359.0,
+          "units": 5
+        },
+        "1": {
+          "definitions": {
+            "armflash": 1,
+            "armlab": 1,
+            "armpw": 1
+          },
+          "energy": 2750.0,
+          "metal": 664.0,
+          "units": 3
+        }
+      },
+      "seeds": [
+        7,
+        19
+      ],
+      "source": "train/00-raid-open-road-favorable-two-defenders.json",
+      "source_sha256": "1d7077e6896371b32b4de8241fc998ec7b344f51a13f1f7c1d25bc096a42e93a",
+      "transform": {
+        "hidden_flank_reposition": false,
+        "learner_definition_replacements": {},
+        "reflect_x": true,
+        "reflect_z": false,
+        "scout_asset_offset": "outward x 460, z +90",
+        "z_shear_per_x": 0.07,
+        "z_translation": 55
+      }
+    },
+    {
+      "identity_sha256": "67f969678f7c7c6e35788be29e05010b739ff44becc98923d14a5a9c9df65075",
+      "max_ticks": 1830,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "training",
+      "path": "training/raid-guard-led-oblique.json",
+      "roster": {
+        "0": {
+          "definitions": {
+            "armflash": 1,
+            "armflea": 1,
+            "armpw": 1,
+            "armrock": 1,
+            "armwar": 1
+          },
+          "energy": 6200.0,
+          "metal": 575.0,
+          "units": 5
+        },
+        "1": {
+          "definitions": {
+            "armflash": 1,
+            "armlab": 1,
+            "armpw": 1
+          },
+          "energy": 2750.0,
+          "metal": 664.0,
+          "units": 3
+        }
+      },
+      "seeds": [
+        7,
+        19
+      ],
+      "source": "train/00-raid-open-road-favorable-two-defenders.json",
+      "source_sha256": "1d7077e6896371b32b4de8241fc998ec7b344f51a13f1f7c1d25bc096a42e93a",
+      "transform": {
+        "hidden_flank_reposition": false,
+        "learner_definition_replacements": {
+          "0": "armwar"
+        },
+        "reflect_x": false,
+        "reflect_z": false,
+        "scout_asset_offset": "outward x 460, z +90",
+        "z_shear_per_x": -0.09,
+        "z_translation": 60
+      }
+    },
+    {
+      "identity_sha256": "34e7843485137fdb36d8176a6f239d888ddb79cfbf842809e5234a926f224072",
+      "max_ticks": 1830,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "training",
+      "path": "training/raid-north-flank-contact.json",
+      "roster": {
+        "0": {
+          "definitions": {
+            "armflash": 2,
+            "armflea": 1,
+            "armpw": 1,
+            "armrock": 1
+          },
+          "energy": 4000.0,
+          "metal": 415.0,
+          "units": 5
+        },
+        "1": {
+          "definitions": {
+            "armflash": 1,
+            "armlab": 1,
+            "armpw": 1
+          },
+          "energy": 2750.0,
+          "metal": 664.0,
+          "units": 3
+        }
+      },
+      "seeds": [
+        7,
+        19
+      ],
+      "source": "train/00-raid-open-road-favorable-two-defenders.json",
+      "source_sha256": "1d7077e6896371b32b4de8241fc998ec7b344f51a13f1f7c1d25bc096a42e93a",
+      "transform": {
+        "hidden_flank_reposition": true,
+        "learner_definition_replacements": {
+          "1": "armflash"
+        },
+        "reflect_x": true,
+        "reflect_z": true,
+        "scout_asset_offset": "outward x 460, z +90",
+        "z_shear_per_x": 0.035,
+        "z_translation": -45
+      }
+    },
+    {
+      "identity_sha256": "47b2d16d013b102d577c68678f3d5518dfae6da58bace988e8c834545ad3cea0",
+      "max_ticks": 1830,
+      "mission_pair": [
+        "defend",
+        "raid"
+      ],
+      "partition": "training",
+      "path": "training/defend-reflected-yard.json",
+      "roster": {
+        "0": {
+          "definitions": {
+            "armart": 1,
+            "armflash": 1,
+            "armlab": 1,
+            "armpw": 2,
+            "armrock": 1,
+            "armwar": 1
+          },
+          "energy": 9950.0,
+          "metal": 1243.0,
+          "units": 7
+        },
+        "1": {
+          "definitions": {
+            "armart": 1,
+            "armflash": 1,
+            "armflea": 1,
+            "armpw": 1,
+            "armwar": 1
+          },
+          "energy": 7400.0,
+          "metal": 590.0,
+          "units": 5
+        }
+      },
+      "seeds": [
+        7,
+        19
+      ],
+      "source": "development/00-defend-eastern-factory.json",
+      "source_sha256": "be358f2a5b5436e703b6ac923831f491d847aa7fd95dc4e0d64bb6ca3192ded5",
+      "transform": {
+        "hidden_flank_reposition": false,
+        "learner_definition_replacements": {},
+        "reflect_x": true,
+        "reflect_z": false,
+        "scout_asset_offset": "outward x 460, z +90",
+        "z_shear_per_x": -0.025,
+        "z_translation": -35
+      }
+    },
+    {
+      "identity_sha256": "831add972e60a95c4e087e4d219455dac1d8cf5e3ae29910f1ce78913d0cdda1",
+      "max_ticks": 1830,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "regression",
+      "path": "regression/raid-westbound-rocket-screen.json",
+      "roster": {
+        "0": {
+          "definitions": {
+            "armflea": 1,
+            "armpw": 2,
+            "armrock": 2
+          },
+          "energy": 4100.0,
+          "metal": 369.0,
+          "units": 5
+        },
+        "1": {
+          "definitions": {
+            "armflash": 1,
+            "armlab": 1,
+            "armpw": 1
+          },
+          "energy": 2750.0,
+          "metal": 664.0,
+          "units": 3
+        }
+      },
+      "seeds": [
+        31,
+        43
+      ],
+      "source": "train/00-raid-open-road-favorable-two-defenders.json",
+      "source_sha256": "1d7077e6896371b32b4de8241fc998ec7b344f51a13f1f7c1d25bc096a42e93a",
+      "transform": {
+        "hidden_flank_reposition": false,
+        "learner_definition_replacements": {
+          "2": "armrock"
+        },
+        "reflect_x": true,
+        "reflect_z": true,
+        "scout_asset_offset": "outward x 460, z +90",
+        "z_shear_per_x": -0.045,
+        "z_translation": 40
+      }
+    },
+    {
+      "identity_sha256": "8ad48719326f22bc55462040801421291cb8f079b5364f3ca424b39d62308c91",
+      "max_ticks": 2010,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "regression",
+      "path": "regression/raid-oblique-infantry.json",
+      "roster": {
+        "0": {
+          "definitions": {
+            "armart": 1,
+            "armflea": 1,
+            "armpw": 3,
+            "armrock": 1,
+            "armwar": 1
+          },
+          "energy": 9300.0,
+          "metal": 708.0,
+          "units": 7
+        },
+        "1": {
+          "definitions": {
+            "armart": 1,
+            "armflash": 1,
+            "armlab": 1,
+            "armpw": 1
+          },
+          "energy": 4950.0,
+          "metal": 799.0,
+          "units": 4
+        }
+      },
+      "seeds": [
+        31,
+        43
+      ],
+      "source": "train/01-raid-crossfire-moderate-three-defenders.json",
+      "source_sha256": "8b505c90be2b8901e8f5b2b323e1b5a85a15b1d8a84a00a6a68426e2d75d6443",
+      "transform": {
+        "hidden_flank_reposition": false,
+        "learner_definition_replacements": {
+          "0": "armpw"
+        },
+        "reflect_x": false,
+        "reflect_z": true,
+        "scout_asset_offset": "outward x 460, z +90",
+        "z_shear_per_x": 0.045,
+        "z_translation": -40
+      }
+    },
+    {
+      "identity_sha256": "1e94dc6d12e32249f3335c12bf898563b5ecd73188f6743864a2a8743c315426",
+      "max_ticks": 1830,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "regression",
+      "path": "regression/raid-south-flank-guard.json",
+      "roster": {
+        "0": {
+          "definitions": {
+            "armflash": 1,
+            "armflea": 1,
+            "armpw": 1,
+            "armrock": 1,
+            "armwar": 1
+          },
+          "energy": 6200.0,
+          "metal": 575.0,
+          "units": 5
+        },
+        "1": {
+          "definitions": {
+            "armflash": 1,
+            "armlab": 1,
+            "armpw": 1
+          },
+          "energy": 2750.0,
+          "metal": 664.0,
+          "units": 3
+        }
+      },
+      "seeds": [
+        31,
+        43
+      ],
+      "source": "train/00-raid-open-road-favorable-two-defenders.json",
+      "source_sha256": "1d7077e6896371b32b4de8241fc998ec7b344f51a13f1f7c1d25bc096a42e93a",
+      "transform": {
+        "hidden_flank_reposition": true,
+        "learner_definition_replacements": {
+          "1": "armwar"
+        },
+        "reflect_x": false,
+        "reflect_z": true,
+        "scout_asset_offset": "outward x 460, z +90",
+        "z_shear_per_x": -0.07,
+        "z_translation": 30
+      }
+    },
+    {
+      "identity_sha256": "3565884555c3dcc5ef7222ab5bd652655df24eeba301d911901612cf23c59087",
+      "max_ticks": 1380,
+      "mission_pair": [
+        "withdraw",
+        "raid"
+      ],
+      "partition": "regression",
+      "path": "regression/withdraw-east-column.json",
+      "roster": {
+        "0": {
+          "definitions": {
+            "armart": 1,
+            "armflash": 1,
+            "armpw": 2,
+            "armrock": 1,
+            "armwar": 1
+          },
+          "energy": 9000.0,
+          "metal": 743.0,
+          "units": 6
+        },
+        "1": {
+          "definitions": {
+            "armart": 1,
+            "armflash": 1,
+            "armflea": 1,
+            "armpw": 1,
+            "armrock": 1,
+            "armwar": 1
+          },
+          "energy": 8400.0,
+          "metal": 710.0,
+          "units": 6
+        }
+      },
+      "seeds": [
+        31,
+        43
+      ],
+      "source": "development/02-withdraw-southwest-column.json",
+      "source_sha256": "380e9b155d7a2c38614d79c5546e9ec4186d08813d9c6ed4f93c5300c7816c6d",
+      "transform": {
+        "hidden_flank_reposition": false,
+        "learner_definition_replacements": {},
+        "reflect_x": true,
+        "reflect_z": false,
+        "scout_asset_offset": "outward x 460, z +90",
+        "z_shear_per_x": 0.025,
+        "z_translation": 20
+      }
+    },
+    {
+      "identity_sha256": "7ea5ca1d15284ab9e22adb5000673cb393f5f9ab63e7a6aefd124a69d5ba2239",
+      "max_ticks": 1830,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "evaluation",
+      "path": "evaluation/raid-westbound-twin-guards.json",
+      "roster": {
+        "0": {
+          "definitions": {
+            "armflash": 1,
+            "armflea": 1,
+            "armrock": 1,
+            "armwar": 2
+          },
+          "energy": 8400.0,
+          "metal": 791.0,
+          "units": 5
+        },
+        "1": {
+          "definitions": {
+            "armflash": 1,
+            "armlab": 1,
+            "armpw": 1
+          },
+          "energy": 2750.0,
+          "metal": 664.0,
+          "units": 3
+        }
+      },
+      "seeds": [
+        211,
+        223
+      ],
+      "source": "train/00-raid-open-road-favorable-two-defenders.json",
+      "source_sha256": "1d7077e6896371b32b4de8241fc998ec7b344f51a13f1f7c1d25bc096a42e93a",
+      "transform": {
+        "hidden_flank_reposition": false,
+        "learner_definition_replacements": {
+          "0": "armwar",
+          "1": "armwar"
+        },
+        "reflect_x": true,
+        "reflect_z": true,
+        "scout_asset_offset": "outward x 460, z +90",
+        "z_shear_per_x": 0.11,
+        "z_translation": -80
+      }
+    },
+    {
+      "identity_sha256": "776357f2b2add66f4789e8a1ebd574f1b8ab4b7eddeb269c053bcc13d6c2f229",
+      "max_ticks": 2010,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "evaluation",
+      "path": "evaluation/raid-oblique-twin-rockets.json",
+      "roster": {
+        "0": {
+          "definitions": {
+            "armart": 1,
+            "armflea": 1,
+            "armpw": 1,
+            "armrock": 3,
+            "armwar": 1
+          },
+          "energy": 9500.0,
+          "metal": 840.0,
+          "units": 7
+        },
+        "1": {
+          "definitions": {
+            "armart": 1,
+            "armflash": 1,
+            "armlab": 1,
+            "armpw": 1
+          },
+          "energy": 4950.0,
+          "metal": 799.0,
+          "units": 4
+        }
+      },
+      "seeds": [
+        211,
+        223
+      ],
+      "source": "train/01-raid-crossfire-moderate-three-defenders.json",
+      "source_sha256": "8b505c90be2b8901e8f5b2b323e1b5a85a15b1d8a84a00a6a68426e2d75d6443",
+      "transform": {
+        "hidden_flank_reposition": false,
+        "learner_definition_replacements": {
+          "0": "armrock",
+          "1": "armrock"
+        },
+        "reflect_x": true,
+        "reflect_z": false,
+        "scout_asset_offset": "outward x 460, z +90",
+        "z_shear_per_x": -0.055,
+        "z_translation": 45
+      }
+    },
+    {
+      "identity_sha256": "fd0c4d513102d0ee57898918bfd52bb7b106ad4618bd94beca82efae14afcf21",
+      "max_ticks": 1830,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "evaluation",
+      "path": "evaluation/raid-flank-artillery-support.json",
+      "roster": {
+        "0": {
+          "definitions": {
+            "armart": 1,
+            "armflash": 2,
+            "armflea": 1,
+            "armrock": 1
+          },
+          "energy": 5300.0,
+          "metal": 496.0,
+          "units": 5
+        },
+        "1": {
+          "definitions": {
+            "armflash": 1,
+            "armlab": 1,
+            "armpw": 1
+          },
+          "energy": 2750.0,
+          "metal": 664.0,
+          "units": 3
+        }
+      },
+      "seeds": [
+        211,
+        223
+      ],
+      "source": "train/00-raid-open-road-favorable-two-defenders.json",
+      "source_sha256": "1d7077e6896371b32b4de8241fc998ec7b344f51a13f1f7c1d25bc096a42e93a",
+      "transform": {
+        "hidden_flank_reposition": true,
+        "learner_definition_replacements": {
+          "0": "armart",
+          "1": "armflash"
+        },
+        "reflect_x": false,
+        "reflect_z": false,
+        "scout_asset_offset": "outward x 460, z +90",
+        "z_shear_per_x": 0.13,
+        "z_translation": -65
+      }
+    },
+    {
+      "identity_sha256": "a30aaf204ea3b7161824d94b50f2b730ebe106d419228f8b9f38866cda5f83e9",
+      "max_ticks": 1830,
+      "mission_pair": [
+        "defend",
+        "raid"
+      ],
+      "partition": "evaluation",
+      "path": "evaluation/defend-rocket-reserve-yard.json",
+      "roster": {
+        "0": {
+          "definitions": {
+            "armart": 1,
+            "armflash": 1,
+            "armlab": 1,
+            "armpw": 1,
+            "armrock": 2,
+            "armwar": 1
+          },
+          "energy": 10050.0,
+          "metal": 1309.0,
+          "units": 7
+        },
+        "1": {
+          "definitions": {
+            "armart": 1,
+            "armflash": 1,
+            "armflea": 1,
+            "armpw": 1,
+            "armwar": 1
+          },
+          "energy": 7400.0,
+          "metal": 590.0,
+          "units": 5
+        }
+      },
+      "seeds": [
+        211,
+        223
+      ],
+      "source": "development/00-defend-eastern-factory.json",
+      "source_sha256": "be358f2a5b5436e703b6ac923831f491d847aa7fd95dc4e0d64bb6ca3192ded5",
+      "transform": {
+        "hidden_flank_reposition": false,
+        "learner_definition_replacements": {
+          "0": "armrock",
+          "1": "armwar"
+        },
+        "reflect_x": false,
+        "reflect_z": true,
+        "scout_asset_offset": "outward x 460, z +90",
+        "z_shear_per_x": -0.065,
+        "z_translation": 60
+      }
+    }
+  ],
+  "schema_version": 1,
+  "seeds": {
+    "diagnostic": [
+      101,
+      103
+    ],
+    "evaluation": [
+      211,
+      223
+    ],
+    "regression": [
+      31,
+      43
+    ],
+    "training": [
+      7,
+      19
+    ]
+  },
+  "status": "predeclared before episode execution",
+  "unit_reference": {
+    "armart": {
+      "role": "artillery",
+      "sight": 364.0,
+      "speed": 54,
+      "weapon_ranges": [
+        710.0
+      ]
+    },
+    "armflash": {
+      "role": "raider",
+      "sight": 350.0,
+      "speed": 101,
+      "weapon_ranges": [
+        180.0
+      ]
+    },
+    "armflea": {
+      "role": "scout",
+      "sight": 600.0,
+      "speed": 132,
+      "weapon_ranges": [
+        140.0
+      ]
+    },
+    "armpw": {
+      "role": "line infantry",
+      "sight": 429.0,
+      "speed": 87,
+      "weapon_ranges": [
+        180.0
+      ]
+    },
+    "armrock": {
+      "role": "skirmisher",
+      "sight": 380.0,
+      "speed": 50.7,
+      "weapon_ranges": [
+        475.0
+      ]
+    },
+    "armwar": {
+      "role": "guard",
+      "sight": 380.0,
+      "speed": 45,
+      "weapon_ranges": [
+        325.0
+      ]
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "train": [
+    "train/00-raid-open-road-favorable-two-defenders.json",
+    "train/01-raid-crossfire-moderate-three-defenders.json",
+    "train/02-raid-ringed-nest-zplus128.json"
+  ],
+  "development": [
+    "development/00-defend-eastern-factory.json",
+    "development/01-raid-ringed-nest.json",
+    "development/02-withdraw-southwest-column.json"
+  ],
+  "seeds": [
+    7,
+    19
+  ],
+  "development_seeds": [
+    31,
+    43
+  ]
+}

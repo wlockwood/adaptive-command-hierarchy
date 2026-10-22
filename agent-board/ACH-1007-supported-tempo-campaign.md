@@ -1,4 +1,13 @@
-# ACH-1007 finite supported-tempo campaign: prepared, unbound
+# Finite supported-tempo campaign: completed
+
+**Result October 22:** both optimizer seeds completed 64 generations, with all four owned trainer and outer exits zero and all qualification boundaries passing. Total optimization work: 26,136 episodes. Seed 67's saved best appeared at generation 10: original six-Raid time 6,676 ticks, versus the 6,777-tick common warm start; seed 73's best appeared at generation 7: 6,698 ticks. Both retain six losses, all ten original goals, and the four exposed stress cases. There is no automatic extension beyond 64. Fresh [diagnostics](ACH-1014-fresh-diagnostics.md) subsequently found a westbound regression in the fastest policy, so familiar-case gains alone do not justify a day-long extension. The [broader study](ACH-1015-diverse-training.md) owns the next work.
+
+The earlier launch command was `./runs/ach-1007/start-training.ps1`. It is for first launch; do not rerun it against this completed campaign. Final receipts are under runs/ach-1007/chunk-finals; immutable models/checkpoints are under snapshots/seed67-g064 and seed73-g064. The read-only watcher can keep polling after completion; generation 64 with no trainer process means the bounded run ended, not that optimization is still working.
+
+Running these commands in the user's own PowerShell terminal does not require a Claude Bash tool permission rule.
+
+The original preparation brief below records the earlier unbound state; the update above supersedes that launch status. Existing budgets, scenario/model identities and qualification gates remain unchanged.
+
 
 Prepared only in `runs/ach-1007`; **no training, compact readiness/qualification, full replay, build or source/cache edit was launched**. New1009 prerequisites are pending, so no campaign binding/authorization exists. The old1005 initializer timing failure remains preserved and unwaived; Supported initializer is not qualified.
 
