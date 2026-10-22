@@ -11,6 +11,7 @@ pub(crate) struct CombatPositioner {
     advance_line: bool,
     line_engaged: bool,
     surround_transit: bool,
+    supported_station_recovery: bool,
     execution_cadence: u64,
     lanes: BTreeMap<UnitId, (f32, ControllerId, u64)>,
     stations: BTreeMap<UnitId, Station>,
@@ -38,6 +39,37 @@ pub(crate) struct PositioningReport {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub travel_holds: Vec<UnitId>,
 }
+
+fn supported_annulus_recovery(
+    unit: UnitId,
+    focus: Option<UnitId>,
+    snapshot: &ActorSnapshot,
+    engagement: &BTreeSet<UnitId>,
+    held: &BTreeSet<UnitId>,
+    authorized: &BTreeSet<UnitId>,
+) -> bool {
+    if !engagement.contains(&unit) || held.contains(&unit) || !authorized.contains(&unit) {
+        return false;
+    }
+    let Some(contact) = focus.and_then(|id| {
+        snapshot
+            .current_contacts()
+            .find(|contact| contact.id == id && contact.position_error <= 64.0)
+    }) else {
+        return false;
+    };
+    crate::shared_fire_target::eligible_shooters(snapshot, engagement, held, contact.id)
+        .into_iter()
+        .any(|peer| {
+            peer != unit
+                && authorized.contains(&peer)
+                && snapshot.own(peer).is_some_and(|own| {
+                    own.position.distance(contact.position) + contact.position_error
+                        <= own.range * 0.98
+                })
+        })
+}
+
 impl CombatPositioner {
     pub(crate) fn configure(&mut self, physical: bool, approach: bool, line: bool) {
         if self.physical_travel_prediction != physical
@@ -51,6 +83,14 @@ impl CombatPositioner {
         self.advance_line = line;
         self.physical_travel_prediction = physical;
         self.approach_stations = approach;
+    }
+
+    pub(crate) fn configure_station_recovery(&mut self, mode: StationRecovery) {
+        let enabled = mode == StationRecovery::Supported;
+        if enabled != self.supported_station_recovery {
+            self.stations.clear();
+        }
+        self.supported_station_recovery = enabled;
     }
 
     /// Opt into separated surround transit. It never changes station state, so
@@ -328,6 +368,15 @@ impl CombatPositioner {
         }
         let mut requests = Vec::new();
         let mut requested = BTreeMap::new();
+        // UnitExecutor already checked roster ownership. Keep the extra
+        // recovery permission within current mission-bearing mover proposals.
+        let authorized: BTreeSet<_> = movers
+            .iter()
+            .filter_map(|(unit, _, proposal)| {
+                (proposal.mission == Some(order.key()) && snapshot.tick <= proposal.valid_until)
+                    .then_some(unit.id)
+            })
+            .collect();
         for (u, raw, p) in &movers {
             let facts = snapshot.profiles.get(&u.definition).map(|p| &p.combat);
             let radius = facts.map_or(16.0, |p| p.radius.max(8.0));
@@ -497,6 +546,15 @@ impl CombatPositioner {
                 forward_limit: held_units
                     .contains(&u.id)
                     .then_some((u.position, order.region.center)),
+                allow_annulus_recovery: self.supported_station_recovery
+                    && supported_annulus_recovery(
+                        u.id,
+                        focus.map(|contact| contact.id),
+                        snapshot,
+                        engagement_units,
+                        held_units,
+                        &authorized,
+                    ),
             });
         }
         // Cancels from navigation/arrival are stationary reservations. Never
@@ -523,6 +581,7 @@ impl CombatPositioner {
                 path_start: None,
                 fixed: true,
                 forward_limit: None,
+                allow_annulus_recovery: false,
             });
         }
         let allocate = if self.approach_stations {
@@ -743,12 +802,17 @@ impl CombatPositioner {
                 .find(|r| r.unit == *id)
                 .expect("travel request");
             let u = snapshot.own(*id).expect("own travel unit");
+            let margin = if self.supported_station_recovery {
+                r.boundary_margin
+            } else {
+                r.radius
+            };
             let valid = |p: Point2| {
                 order.region.contains(p)
-                    && p.x >= r.radius
-                    && p.z >= r.radius
-                    && p.x <= snapshot.map_size.x - r.radius
-                    && p.z <= snapshot.map_size.z - r.radius
+                    && p.x >= margin
+                    && p.z >= margin
+                    && p.x <= snapshot.map_size.x - margin
+                    && p.z <= snapshot.map_size.z - margin
                     && r.movement_limit.is_none_or(|(c, d)| p.distance(c) <= d)
                     && r.forward_limit.is_none_or(|(a, b)| {
                         (p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z) <= 0.001
@@ -997,6 +1061,385 @@ mod tests {
             })
             .collect();
         (order, s, commands)
+    }
+
+    fn captured_recovery_state(tick: u64) -> (ActorSnapshot, BTreeSet<UnitId>, UnitId) {
+        let (_, mut snapshot, _) = setup(6);
+        snapshot.map_size = Point2::new(3072.0, 1536.0);
+        snapshot.tick = Tick(tick);
+        let (positions, focus, target) = match tick {
+            345 => (
+                [
+                    (1636.4291_f32, 590.5159_f32, 180.0_f32),
+                    (1813.7194_f32, 693.3727_f32, 180.0_f32),
+                    (1187.3984_f32, 685.54266_f32, 475.0_f32),
+                    (1282.008_f32, 822.77936_f32, 325.0_f32),
+                    (1593.9331_f32, 880.83136_f32, 180.0_f32),
+                    (1330.8439_f32, 1059.9823_f32, 710.0_f32),
+                ],
+                UnitId(4294967302),
+                Point2::new(2138.7456, 594.4181),
+            ),
+            960 => (
+                [
+                    (2175.109_f32, 978.52795_f32, 180.0_f32),
+                    (2315.0544_f32, 801.24_f32, 180.0_f32),
+                    (1996.4049_f32, 731.7148_f32, 475.0_f32),
+                    (2101.883_f32, 773.89545_f32, 325.0_f32),
+                    (2082.1272_f32, 911.34125_f32, 180.0_f32),
+                    (1907.5636_f32, 648.3934_f32, 710.0_f32),
+                ],
+                UnitId(4294967304),
+                Point2::new(2426.904, 879.0968),
+            ),
+            _ => panic!("captured decision"),
+        };
+        for (index, (unit, (x, z, range))) in snapshot.units.iter_mut().zip(positions).enumerate() {
+            unit.id = UnitId(4294967296 + index as u64);
+            unit.position = Point2::new(x, z);
+            unit.range = range;
+        }
+        snapshot.contacts.push(Contact {
+            id: focus,
+            position: target,
+            identity: Some("line".into()),
+            health_fraction: Some(1.0),
+            visibility: Visibility::LineOfSight,
+            age_seconds: 0.0,
+            position_error: 0.0,
+        });
+        let engagement = snapshot.units.iter().map(|u| u.id).collect();
+        (snapshot, engagement, focus)
+    }
+
+    #[test]
+    fn recovery_captured_345_stays_blocked_and_960_recovers() {
+        for (tick, unit, fixed_id, preferred, fixed_point, expected_recovery) in [
+            (
+                345,
+                4294967297,
+                4294967296,
+                Point2::new(2010.4172, 521.4963),
+                Point2::new(2064.0708, 467.10178),
+                false,
+            ),
+            (
+                960,
+                4294967300,
+                4294967296,
+                Point2::new(2301.7456, 957.3346),
+                Point2::new(2357.6326, 1009.4319),
+                true,
+            ),
+        ] {
+            let (snapshot, engagement, focus) = captured_recovery_state(tick);
+            let allow = supported_annulus_recovery(
+                UnitId(unit),
+                Some(focus),
+                &snapshot,
+                &engagement,
+                &BTreeSet::new(),
+                &engagement,
+            );
+            assert_eq!(allow, expected_recovery, "captured support at {tick}");
+            let target = snapshot.contacts[0].position;
+            let fixed = SlotRequest {
+                unit: UnitId(fixed_id),
+                preferred: fixed_point,
+                radius: 11.0,
+                boundary_margin: 32.0,
+                firing_limit: None,
+                minimum_firing_distance: 0.0,
+                exclusion_zones: vec![],
+                movement_limit: None,
+                path_start: None,
+                fixed: true,
+                forward_limit: None,
+                allow_annulus_recovery: false,
+            };
+            let pawn = SlotRequest {
+                unit: UnitId(unit),
+                preferred,
+                radius: 11.0,
+                boundary_margin: 32.0,
+                firing_limit: Some((target, 176.4)),
+                minimum_firing_distance: 135.0,
+                exclusion_zones: vec![],
+                movement_limit: None,
+                path_start: snapshot.own(UnitId(unit)).map(|u| u.position),
+                fixed: false,
+                forward_limit: None,
+                allow_annulus_recovery: allow,
+            };
+            let result = allocate_slots(
+                &[fixed, pawn],
+                Region {
+                    center: Point2::new(1536.0, 768.0),
+                    radius: 2100.0,
+                },
+                snapshot.map_size,
+                111.0,
+            );
+            assert_eq!(
+                result.positions.contains_key(&UnitId(unit)),
+                expected_recovery,
+                "station at {tick}: {result:?}"
+            );
+            assert_eq!(result.unplaced.contains(&UnitId(unit)), !expected_recovery);
+        }
+    }
+
+    #[test]
+    fn recovery_process_wires_current_support_and_mission_authority() {
+        for (tick, pawn_id, peer_id, fixed_point, side) in [
+            (
+                345,
+                4294967297,
+                4294967301,
+                Point2::new(2064.0708, 467.10178),
+                1.0,
+            ),
+            (
+                960,
+                4294967300,
+                4294967297,
+                Point2::new(2357.6326, 1009.4319),
+                -1.0,
+            ),
+        ] {
+            for (mode, authority) in [
+                (StationRecovery::Disabled, "current"),
+                (StationRecovery::Supported, "current"),
+                (StationRecovery::Supported, "expired"),
+                (StationRecovery::Supported, "other mission"),
+            ] {
+                let (mut snapshot, _, focus) = captured_recovery_state(tick);
+                snapshot
+                    .units
+                    .retain(|u| [pawn_id, peer_id, 4294967296].contains(&u.id.0));
+                snapshot
+                    .units
+                    .iter_mut()
+                    .find(|u| u.id == UnitId(4294967296))
+                    .unwrap()
+                    .position = fixed_point;
+                snapshot
+                    .profiles
+                    .get_mut("line")
+                    .unwrap()
+                    .combat
+                    .splash_radius = 37.5;
+                let mut enemy_profile = snapshot.profiles["line"].clone();
+                enemy_profile.range = if tick == 345 { 710.0 } else { 180.0 };
+                snapshot.profiles.insert("enemy".into(), enemy_profile);
+                snapshot.contacts[0].identity = Some("enemy".into());
+                let (mut order, _, mut proposals) = setup(2);
+                order.region = Region {
+                    center: Point2::new(1536.0, 768.0),
+                    radius: 2100.0,
+                };
+                order.rally = Point2::new(300.0, 768.0);
+                order.deadline = Tick(1980);
+                order.expires = Tick(2010);
+                order.target = Some(UnitId(4294967306));
+                order.success = SuccessCondition::Destroy {
+                    target: UnitId(4294967306),
+                };
+                for (proposal, id) in proposals.iter_mut().zip([pawn_id, peer_id]) {
+                    proposal.mission = Some(order.key());
+                    proposal.valid_until = Tick(2010);
+                    proposal.command = CoreCommand::CombatIntent {
+                        unit: UnitId(id),
+                        destination: Some(Point2::new(2400.0, 768.0)),
+                        target: None,
+                        pursuit: false,
+                    };
+                }
+                match authority {
+                    "expired" => proposals[1].valid_until = Tick(tick - 1),
+                    "other mission" => proposals[1].mission = None,
+                    _ => {}
+                }
+                let engagement = [UnitId(pawn_id), UnitId(peer_id)].into();
+                let mut positioner = CombatPositioner {
+                    mission: Some(order.key()),
+                    focus: Some(focus),
+                    ..Default::default()
+                };
+                positioner.configure_station_recovery(mode);
+                positioner.flanks.insert(UnitId(pawn_id), (side, 0));
+                positioner.flanks.insert(UnitId(peer_id), (-side, 0));
+                let (commands, report) = positioner.process(
+                    &order,
+                    &snapshot,
+                    proposals,
+                    false,
+                    &engagement,
+                    &BTreeSet::new(),
+                );
+                let report = report.unwrap();
+                let should_recover =
+                    tick == 960 && authority == "current" && mode == StationRecovery::Supported;
+                assert_eq!(report.focus, Some(focus));
+                assert_eq!(
+                    !report.blocked_units.contains(&UnitId(pawn_id)),
+                    should_recover,
+                    "{tick} {authority}: {report:?}"
+                );
+                let command = &commands
+                    .iter()
+                    .find(|p| p.command.unit() == UnitId(pawn_id))
+                    .unwrap()
+                    .command;
+                assert_eq!(
+                    matches!(command, CoreCommand::CancelOrders { .. }),
+                    !should_recover
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn recovery_mode_change_invalidates_stations_only_when_changed() {
+        let (order, snapshot, proposals) = setup(1);
+        let mut positioner = CombatPositioner::default();
+        positioner.process(
+            &order,
+            &snapshot,
+            proposals.clone(),
+            false,
+            &BTreeSet::new(),
+            &BTreeSet::new(),
+        );
+        assert!(!positioner.stations.is_empty());
+        positioner.configure_station_recovery(StationRecovery::Disabled);
+        assert!(
+            !positioner.stations.is_empty(),
+            "default first configuration preserves old state"
+        );
+        positioner.configure_station_recovery(StationRecovery::Supported);
+        assert!(positioner.stations.is_empty());
+        positioner.process(
+            &order,
+            &snapshot,
+            proposals,
+            false,
+            &BTreeSet::new(),
+            &BTreeSet::new(),
+        );
+        assert!(!positioner.stations.is_empty());
+        positioner.configure_station_recovery(StationRecovery::Supported);
+        assert!(
+            !positioner.stations.is_empty(),
+            "same mode preserves stations"
+        );
+        positioner.configure_station_recovery(StationRecovery::Disabled);
+        assert!(
+            positioner.stations.is_empty(),
+            "recovered preferences cannot leak to disabled mode"
+        );
+    }
+
+    #[test]
+    fn recovery_requires_distinct_current_eligible_support() {
+        let (base, _, focus) = captured_recovery_state(960);
+        let pawn = UnitId(4294967300);
+        let peer = UnitId(4294967297);
+        for invalid in [
+            "none",
+            "self only",
+            "dead",
+            "inactive",
+            "held",
+            "nonengagement",
+            "unauthorized",
+            "out of range",
+            "front limited",
+            "unknown profile",
+            "no damage",
+            "remembered",
+            "contact error",
+            "held pawn",
+        ] {
+            let mut snapshot = base.clone();
+            let mut engagement: BTreeSet<_> = [pawn, peer].into();
+            let mut authorized: BTreeSet<_> = [pawn, peer].into();
+            let mut held = BTreeSet::new();
+            match invalid {
+                "self only" => {
+                    engagement.remove(&peer);
+                    snapshot
+                        .units
+                        .iter_mut()
+                        .find(|u| u.id == pawn)
+                        .unwrap()
+                        .position = snapshot.contacts[0].position;
+                }
+                "dead" => {
+                    snapshot
+                        .units
+                        .iter_mut()
+                        .find(|u| u.id == peer)
+                        .unwrap()
+                        .health = 0.0
+                }
+                "inactive" => {
+                    snapshot
+                        .units
+                        .iter_mut()
+                        .find(|u| u.id == peer)
+                        .unwrap()
+                        .active = false
+                }
+                "held" => {
+                    held.insert(peer);
+                }
+                "nonengagement" => {
+                    engagement.remove(&peer);
+                }
+                "unauthorized" => {
+                    authorized.remove(&peer);
+                }
+                "out of range" => {
+                    snapshot
+                        .units
+                        .iter_mut()
+                        .find(|u| u.id == peer)
+                        .unwrap()
+                        .range = 100.0
+                }
+                "front limited" => {
+                    snapshot
+                        .profiles
+                        .get_mut("line")
+                        .unwrap()
+                        .combat
+                        .front_limited = true
+                }
+                "unknown profile" => {
+                    snapshot.profiles.clear();
+                }
+                "no damage" => snapshot.profiles.get_mut("line").unwrap().damage = 0.0,
+                "remembered" => snapshot.contacts[0].visibility = Visibility::Remembered,
+                "contact error" => snapshot.contacts[0].position_error = 50.0,
+                "held pawn" => {
+                    held.insert(pawn);
+                }
+                _ => {}
+            }
+            assert_eq!(
+                supported_annulus_recovery(
+                    pawn,
+                    Some(focus),
+                    &snapshot,
+                    &engagement,
+                    &held,
+                    &authorized
+                ),
+                invalid == "none",
+                "{invalid}"
+            );
+        }
     }
     fn points(commands: &[CommandProposal]) -> Vec<Point2> {
         commands

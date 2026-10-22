@@ -1,7 +1,7 @@
 use ach_core::{
     ActorSnapshot, Blocker, CoreCommand, FormationExecutor, FormationMode, MissionId, MissionKey,
-    MissionKind, OwnUnit, PlatoonPolicy, Point2, Region, SquadAssignment, SquadId, Tick, UnitId,
-    UnitRole,
+    MissionKind, OwnUnit, PlatoonPolicy, Point2, Region, SquadAssignment, SquadId, StationRecovery,
+    Tick, UnitId, UnitRole,
 };
 use ach_minibar::{EpisodeConfig, run_episode};
 use minibar::Vec2;
@@ -26,38 +26,43 @@ fn pincer_formation_does_not_emit_map_edge_destinations() {
     config.seed = 53;
     config.bots[0].platoon_policy = PlatoonPolicy::Pincer;
 
-    let run = run_episode(&config).unwrap();
-    let invalid_positions: Vec<_> = run
-        .decisions
-        .iter()
-        .filter(|decision| decision.side == 0)
-        .flat_map(|decision| &decision.feedback.commands)
-        .filter(|result| !result.accepted && result.reason.as_deref() == Some("InvalidPosition"))
-        .collect();
+    for mode in [StationRecovery::Disabled, StationRecovery::Supported] {
+        config.bots[0].station_recovery = mode;
+        let run = run_episode(&config).unwrap();
+        let invalid_positions: Vec<_> = run
+            .decisions
+            .iter()
+            .filter(|decision| decision.side == 0)
+            .flat_map(|decision| &decision.feedback.commands)
+            .filter(|result| {
+                !result.accepted && result.reason.as_deref() == Some("InvalidPosition")
+            })
+            .collect();
 
-    assert_eq!(
-        run.summary.rejected, 0,
-        "native actions rejected: {invalid_positions:?}"
-    );
-    assert!(invalid_positions.is_empty());
-    let destinations: Vec<_> = run
-        .decisions
-        .iter()
-        .filter(|decision| decision.side == 0)
-        .flat_map(|decision| &decision.issued)
-        .filter_map(|proposal| match proposal.command {
-            CoreCommand::CombatIntent {
-                destination: Some(destination),
-                ..
-            } => Some(destination),
-            _ => None,
-        })
-        .collect();
-    assert!(!destinations.is_empty());
-    assert!(
-        destinations.iter().all(|point| point.z <= 480.0),
-        "formation destinations must retain the mover margin: {destinations:?}"
-    );
+        assert_eq!(
+            run.summary.rejected, 0,
+            "native actions rejected: {invalid_positions:?}"
+        );
+        assert!(invalid_positions.is_empty());
+        let destinations: Vec<_> = run
+            .decisions
+            .iter()
+            .filter(|decision| decision.side == 0)
+            .flat_map(|decision| &decision.issued)
+            .filter_map(|proposal| match proposal.command {
+                CoreCommand::CombatIntent {
+                    destination: Some(destination),
+                    ..
+                } => Some(destination),
+                _ => None,
+            })
+            .collect();
+        assert!(!destinations.is_empty());
+        assert!(
+            destinations.iter().all(|point| point.z <= 480.0),
+            "formation destinations must retain the mover margin: {destinations:?}"
+        );
+    }
 }
 
 fn route_to(goal: Vec2) -> (Vec<Vec2>, Vec2, bool) {

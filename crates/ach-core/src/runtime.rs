@@ -172,6 +172,19 @@ impl SurroundTransit {
         *self == Self::Off
     }
 }
+/// Experimental firing-station recovery. Disabled preserves original allocation.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StationRecovery {
+    #[default]
+    Disabled,
+    Supported,
+}
+impl StationRecovery {
+    pub fn is_disabled(&self) -> bool {
+        *self == Self::Disabled
+    }
+}
 /// Observation evidence is opt-in so existing campaigns keep their original
 /// terminal behavior. Only event-time witnessed hostile destruction is supported.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -255,6 +268,8 @@ pub struct BotConfig {
     pub surround_transit: SurroundTransit,
     #[serde(skip_serializing_if = "SharedFireTarget::is_off")]
     pub shared_fire_target: SharedFireTarget,
+    #[serde(skip_serializing_if = "StationRecovery::is_disabled")]
+    pub station_recovery: StationRecovery,
 }
 impl Default for BotConfig {
     fn default() -> Self {
@@ -291,6 +306,7 @@ impl Default for BotConfig {
             raid_plan_mask: RaidPlanMask::All,
             surround_transit: SurroundTransit::Off,
             shared_fire_target: SharedFireTarget::Off,
+            station_recovery: StationRecovery::Disabled,
         }
     }
 }
@@ -1341,6 +1357,8 @@ impl HierarchyBot {
                         self.config.travel_formation == TravelFormation::Line
                             && !matches!(self.plan_context.plan, Some(2 | 3)),
                     );
+                    self.combat_positioner
+                        .configure_station_recovery(self.config.station_recovery);
                     self.combat_positioner.configure_surround_transit(
                         self.config.surround_transit,
                         self.config.cadences.execution,
@@ -1586,3 +1604,126 @@ mod fire_target_tests;
 #[cfg(test)]
 #[path = "runtime_shared_fire_target_tests.rs"]
 mod shared_fire_target_tests;
+
+#[cfg(test)]
+#[test]
+fn station_recovery_default_config_keeps_legacy_bytes_and_roundtrips() {
+    let config = BotConfig::default();
+    assert_eq!(config.station_recovery, StationRecovery::Disabled);
+    assert_eq!(
+        serde_json::to_string(&config).unwrap(),
+        r#"{"doctrine":"preserve","mission":"hold","region":{"center":{"x":250.0,"z":200.0},"radius":230.0},"rally":{"x":100.0,"z":200.0},"deadline":240,"delivery_deadline":null,"expires":300,"budget":{"metal":200.0,"energy":200.0},"request_reinforcement":false,"product":"fixture-ranger","cadences":{"strategy":150,"operations":30,"quartermaster":15,"platoon":6,"squad":15,"execution":3}}"#
+    );
+    let omitted: BotConfig = serde_json::from_str(r#"{}"#).unwrap();
+    assert_eq!(omitted.station_recovery, StationRecovery::Disabled);
+    let supported: BotConfig = serde_json::from_str(r#"{"station_recovery":"supported"}"#).unwrap();
+    assert_eq!(supported.station_recovery, StationRecovery::Supported);
+    assert_eq!(
+        serde_json::to_value(supported).unwrap()["station_recovery"],
+        "supported"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn station_recovery_runtime_forwards_mode_to_actual_positioner() {
+    for mode in [StationRecovery::Disabled, StationRecovery::Supported] {
+        let config = BotConfig {
+            mission: MissionKind::Raid,
+            target: Some(UnitId(99)),
+            platoon_policy: PlatoonPolicy::Direct,
+            station_recovery: mode,
+            region: Region {
+                center: Point2::new(1536.0, 768.0),
+                radius: 2100.0,
+            },
+            rally: Point2::new(300.0, 768.0),
+            deadline: Tick(1980),
+            expires: Tick(2010),
+            ..Default::default()
+        };
+        let mut bot = HierarchyBot::new(config).unwrap();
+        let empty = ActorSnapshot::empty(0, Tick(0), Point2::new(3072.0, 1536.0));
+        let mut snapshot = empty;
+        let mut profile = UnitProfile {
+            name: "line".into(),
+            health: 500.0,
+            cost: ResourceAmount::default(),
+            build_time: 0.0,
+            build_power: 0.0,
+            speed: 50.0,
+            range: 180.0,
+            damage: 50.0,
+            role: UnitRole::Combat,
+            build_options: vec![],
+            combat: CombatProfile {
+                radius: 11.0,
+                nominal_dps: 50.0,
+                splash_radius: 37.5,
+                ..Default::default()
+            },
+        };
+        snapshot.profiles.insert("line".into(), profile.clone());
+        profile.name = "enemy".into();
+        snapshot.profiles.insert("enemy".into(), profile);
+        for (id, x, z) in [
+            (1, 2082.1272, 911.34125),
+            (2, 2315.0544, 801.24),
+            (3, 2357.6326, 1009.4319),
+        ] {
+            snapshot.units.push(OwnUnit {
+                id: UnitId(id),
+                definition: "line".into(),
+                position: Point2::new(x, z),
+                health: 500.0,
+                max_health: 500.0,
+                active: true,
+                role: UnitRole::Combat,
+                range: 180.0,
+                speed: 50.0,
+            });
+        }
+        snapshot.contacts.push(Contact {
+            id: UnitId(99),
+            position: Point2::new(2426.904, 879.0968),
+            identity: Some("enemy".into()),
+            health_fraction: Some(1.0),
+            visibility: Visibility::LineOfSight,
+            age_seconds: 0.0,
+            position_error: 0.0,
+        });
+        bot.step(&snapshot, &Default::default()).unwrap();
+        snapshot.tick = Tick(960);
+        let mut order = bot.book.active().unwrap().clone();
+        order.revision += 1;
+        let proposals = [1, 2]
+            .into_iter()
+            .map(|id| CommandProposal {
+                id: ProposalId(id),
+                owner: ControllerId(11),
+                epoch: 1,
+                mission: Some(order.key()),
+                valid_until: Tick(2010),
+                command: CoreCommand::CombatIntent {
+                    unit: UnitId(id),
+                    destination: Some(Point2::new(2400.0, 768.0)),
+                    target: None,
+                    pursuit: false,
+                },
+            })
+            .collect();
+        let (_, report) = bot.combat_positioner.process(
+            &order,
+            &snapshot,
+            proposals,
+            false,
+            &[UnitId(1), UnitId(2)].into(),
+            &BTreeSet::new(),
+        );
+        assert_eq!(
+            report.unwrap().blocked_units.contains(&UnitId(1)),
+            mode == StationRecovery::Disabled,
+            "runtime mode {mode:?}"
+        );
+    }
+}

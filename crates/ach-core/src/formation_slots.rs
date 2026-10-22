@@ -15,6 +15,7 @@ pub(crate) struct SlotRequest {
     pub path_start: Option<Point2>,
     pub fixed: bool,
     pub forward_limit: Option<(Point2, Point2)>,
+    pub allow_annulus_recovery: bool,
 }
 
 #[derive(Debug, PartialEq)]
@@ -147,7 +148,7 @@ fn allocate_slots_ordered(
             placed_radii.insert(r.unit, r.radius);
         }
     }
-    for r in valid {
+    for r in &valid {
         if r.fixed || result.positions.contains_key(&r.unit) {
             continue;
         }
@@ -251,6 +252,53 @@ fn allocate_slots_ordered(
             placed_radii.insert(r.unit, r.radius);
         }
     }
+    // Complete the original allocator first so newly recovered stations
+    // cannot displace a later unit that the original search already placed.
+    for r in valid {
+        if r.fixed || result.positions.contains_key(&r.unit) {
+            continue;
+        }
+        // A sparse lattice can miss an otherwise roomy firing annulus.
+        // Only after every existing search fails, try 108 interior probes;
+        // legality and strict pair clearance remain unchanged.
+        if let Some((target, reach)) = r.firing_limit
+            && r.allow_annulus_recovery
+            && r.minimum_firing_distance > 0.0
+            && reach > r.minimum_firing_distance
+        {
+            let bearing = (f64::from(r.preferred.z) - f64::from(target.z))
+                .atan2(f64::from(r.preferred.x) - f64::from(target.x));
+            let mut probes = Vec::with_capacity(108);
+            for offset in 0..36 {
+                // Preferred bearing, then alternating nearby bearings.
+                let spoke = if offset % 2 == 0 {
+                    -offset / 2
+                } else {
+                    (offset + 1) / 2
+                };
+                let angle = bearing + std::f64::consts::TAU * f64::from(spoke) / 36.0;
+                for fraction in [0.25, 0.5, 0.75] {
+                    let radius = f64::from(r.minimum_firing_distance)
+                        + f64::from(reach - r.minimum_firing_distance) * fraction;
+                    probes.push(Point2::new(
+                        (f64::from(target.x) + angle.cos() * radius) as f32,
+                        (f64::from(target.z) + angle.sin() * radius) as f32,
+                    ));
+                }
+            }
+            if let Some(start) = r.path_start {
+                // Stable sorting preserves bearing/radius order for ties.
+                probes.sort_by(|a, b| distance(start, *a).total_cmp(&distance(start, *b)));
+            }
+            let selected = probes.into_iter().find(|&p| {
+                legal(r, p) && separated(r, p, &result.positions, &placed_radii, minimum_separation)
+            });
+            if let Some(p) = selected {
+                result.positions.insert(r.unit, p);
+                placed_radii.insert(r.unit, r.radius);
+            }
+        }
+    }
     result.unplaced.extend(
         ordered
             .keys()
@@ -325,6 +373,153 @@ fn project_circle(p: Point2, center: Point2, radius: f32) -> Point2 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn annulus_998() -> (Vec<SlotRequest>, Region, Point2) {
+        let mut fixed = request(4294967296, 2357.6326, 1009.4319, 11.0);
+        fixed.fixed = true;
+        fixed.boundary_margin = 32.0;
+        let mut pawn = request(4294967300, 2301.7456, 957.3346, 11.0);
+        pawn.boundary_margin = 32.0;
+        pawn.firing_limit = Some((Point2::new(2426.904, 879.0968), 176.4));
+        pawn.minimum_firing_distance = 135.0;
+        pawn.allow_annulus_recovery = true;
+        pawn.path_start = Some(Point2::new(2082.1272, 911.34125));
+        (
+            vec![fixed, pawn],
+            Region {
+                center: Point2::new(1536.0, 768.0),
+                radius: 2100.0,
+            },
+            Point2::new(3072.0, 1536.0),
+        )
+    }
+
+    #[test]
+    fn unsupported_annulus_keeps_original_blocker() {
+        let (mut requests, authority, size) = annulus_998();
+        requests[1].allow_annulus_recovery = false;
+        let result = allocate_slots(&requests, authority, size, 111.0);
+        assert_eq!(result.unplaced, vec![UnitId(4294967300)]);
+    }
+
+    #[test]
+    fn annulus_recovery_keeps_zero_minimum_disk_behavior_unchanged() {
+        let mut fixed = request(1, 170.0, 100.0, 11.0);
+        fixed.fixed = true;
+        let mut disk = request(2, 100.0, 100.0, 11.0);
+        disk.firing_limit = Some((Point2::new(100.0, 100.0), 80.0));
+        disk.allow_annulus_recovery = true;
+        // (40,100) is feasible, but original111-step lattice misses this disk.
+        // Recovery is deliberately scoped to positive inner-radius annuli.
+        let result = allocate_slots(&[fixed, disk], region(), Point2::new(400.0, 400.0), 111.0);
+        assert_eq!(result.unplaced, vec![UnitId(2)]);
+        assert_eq!(result.positions[&UnitId(1)], Point2::new(170.0, 100.0));
+    }
+
+    #[test]
+    fn annulus_existing_lattice_success_keeps_exact_station() {
+        let mut fixed = request(1, 100.0, 100.0, 8.0);
+        fixed.fixed = true;
+        let mut mover = request(2, 100.0, 100.0, 8.0);
+        mover.firing_limit = Some((Point2::new(100.0, 100.0), 100.0));
+        mover.minimum_firing_distance = 10.0;
+        mover.allow_annulus_recovery = true;
+        let result = allocate(&[fixed, mover]);
+        assert!(result.unplaced.is_empty());
+        // Original east-first first ring: strict outward-biased spacing24.
+        assert_eq!(
+            result.positions[&UnitId(2)],
+            Point2::new(124.002_594, 100.0)
+        );
+    }
+
+    #[test]
+    fn annulus_998_captured_pair_finds_same_side_station() {
+        let (requests, authority, size) = annulus_998();
+        let result = allocate_slots(&requests, authority, size, 111.0);
+        assert!(
+            result.unplaced.is_empty(),
+            "legal captured annulus must be searched: {result:?}"
+        );
+        let point = result.positions[&UnitId(4294967300)];
+        assert!(point.x < 2426.904, "prefer the nearby approach side");
+        assert!((135.0..=176.4).contains(&distance(point, Point2::new(2426.904, 879.0968))));
+        assert!(distance(point, requests[0].preferred) >= 111.0);
+        assert_eq!(result.positions[&requests[0].unit], requests[0].preferred);
+    }
+
+    #[test]
+    fn annulus_998_captured_reservations_and_input_order_are_preserved() {
+        let (mut requests, authority, size) = annulus_998();
+        for (id, x, z, radius) in [
+            (4294967297, 2310.578, 788.2453, 15.5),
+            (4294967298, 2481.0452, 493.37802, 12.0),
+            (4294967299, 2327.0286, 632.01965, 15.0),
+            (4294967301, 1893.383, 642.6486, 17.5),
+        ] {
+            let mut reserved = request(id, x, z, radius);
+            reserved.fixed = true;
+            requests.push(reserved);
+        }
+        let result = allocate_slots(&requests, authority, size, 111.0);
+        assert!(result.unplaced.is_empty());
+        let point = result.positions[&UnitId(4294967300)];
+        assert!(point.x < 2426.904);
+        for r in requests.iter().filter(|r| r.fixed) {
+            assert_eq!(result.positions[&r.unit], r.preferred);
+            assert!(distance(point, r.preferred) >= 111.0);
+        }
+        requests.reverse();
+        assert_eq!(allocate_slots(&requests, authority, size, 111.0), result);
+        assert_eq!(
+            allocate_slots_approach(&requests, authority, size, 111.0),
+            result
+        );
+    }
+
+    #[test]
+    fn annulus_998_probes_respect_every_guard_and_fixed_requests() {
+        let (requests, authority, size) = annulus_998();
+        let pawn = &requests[1];
+        let target = pawn.firing_limit.unwrap().0;
+        let mut variants = Vec::new();
+        let mut r = pawn.clone();
+        r.exclusion_zones = vec![(target, 180.0)];
+        variants.push(("exclusion", r, authority, size));
+        let mut r = pawn.clone();
+        r.exclusion_zones = vec![(Point2::new(2160.0, 911.0), 50.0)];
+        r.movement_limit = Some((Point2::new(2260.0, 895.0), 25.0));
+        variants.push(("path clearance", r, authority, size));
+        let mut r = pawn.clone();
+        r.movement_limit = Some((pawn.path_start.unwrap(), 30.0));
+        variants.push(("movement", r, authority, size));
+        let mut r = pawn.clone();
+        r.forward_limit = Some((Point2::new(2100.0, 900.0), Point2::new(2400.0, 900.0)));
+        variants.push(("forward", r, authority, size));
+        variants.push((
+            "authority",
+            pawn.clone(),
+            Region {
+                center: target,
+                radius: 100.0,
+            },
+            size,
+        ));
+        variants.push(("map", pawn.clone(), authority, Point2::new(2200.0, 1536.0)));
+        let mut r = pawn.clone();
+        r.fixed = true;
+        variants.push(("fixed", r, authority, size));
+        let mut r = pawn.clone();
+        r.minimum_firing_distance = 177.0;
+        variants.push(("empty annulus", r, authority, size));
+        for (name, r, region, map) in variants {
+            let result = allocate_slots(&[requests[0].clone(), r], region, map, 111.0);
+            assert!(result.unplaced.contains(&pawn.unit), "{name}: {result:?}");
+        }
+        let mut central = request(1, target.x, target.z, 11.0);
+        central.fixed = true;
+        let packed = allocate_slots(&[central, pawn.clone()], authority, size, 200.0);
+        assert_eq!(packed.unplaced, vec![pawn.unit]);
+    }
     fn request(id: u64, x: f32, z: f32, radius: f32) -> SlotRequest {
         SlotRequest {
             unit: UnitId(id),
@@ -338,6 +533,7 @@ mod tests {
             path_start: None,
             fixed: false,
             forward_limit: None,
+            allow_annulus_recovery: false,
         }
     }
     fn region() -> Region {
