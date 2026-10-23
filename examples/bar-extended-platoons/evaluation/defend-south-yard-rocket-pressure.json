@@ -1,0 +1,182 @@
+{
+  "bots": [
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "combat_execution": "coordinated",
+      "deadline": 1800,
+      "destruction_evidence": "witnessed",
+      "expires": 1830,
+      "mission": "defend",
+      "platoon_policy": "coordinated",
+      "product": "armpw",
+      "rally": {
+        "x": 300,
+        "z": 768
+      },
+      "region": {
+        "center": {
+          "x": 1536,
+          "z": 768
+        },
+        "radius": 2100
+      },
+      "station_recovery": "supported",
+      "surround_transit": "separated"
+    },
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "combat_execution": "coordinated",
+      "deadline": 1800,
+      "destruction_evidence": "witnessed",
+      "expires": 1830,
+      "mission": "raid",
+      "platoon_policy": "legacy",
+      "product": "armpw",
+      "rally": {
+        "x": 2760,
+        "z": 768
+      },
+      "region": {
+        "center": {
+          "x": 1536,
+          "z": 768
+        },
+        "radius": 2100
+      }
+    }
+  ],
+  "catalog_path": "../inputs/catalog.json",
+  "map_path": "../inputs/map.json",
+  "map_size": {
+    "x": 3072,
+    "z": 1536
+  },
+  "max_ticks": 1830,
+  "mission_targets": [
+    "home-asset",
+    "home-asset"
+  ],
+  "name": "defend-south-yard-rocket-pressure",
+  "schema_version": 1,
+  "seed": 401,
+  "sensors": [
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    },
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    }
+  ],
+  "spawns": [
+    {
+      "definition": "armwar",
+      "position": {
+        "x": 940,
+        "z": 800
+      },
+      "side": 0
+    },
+    {
+      "definition": "armrock",
+      "position": {
+        "x": 1110,
+        "z": 1120
+      },
+      "side": 0
+    },
+    {
+      "definition": "armrock",
+      "position": {
+        "x": 1080,
+        "z": 580
+      },
+      "side": 0
+    },
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 1240,
+        "z": 950
+      },
+      "side": 0
+    },
+    {
+      "definition": "armart",
+      "position": {
+        "x": 790,
+        "z": 610
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflash",
+      "position": {
+        "x": 2130,
+        "z": 350
+      },
+      "side": 1
+    },
+    {
+      "definition": "armrock",
+      "position": {
+        "x": 2240,
+        "z": 650
+      },
+      "side": 1
+    },
+    {
+      "definition": "armwar",
+      "position": {
+        "x": 2370,
+        "z": 1100
+      },
+      "side": 1
+    },
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 2190,
+        "z": 960
+      },
+      "side": 1
+    },
+    {
+      "definition": "armart",
+      "position": {
+        "x": 2400,
+        "z": 440
+      },
+      "side": 1
+    },
+    {
+      "definition": "armlab",
+      "name": "home-asset",
+      "position": {
+        "x": 710,
+        "z": 1060
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflea",
+      "name": "recon-side-1",
+      "position": {
+        "x": 290,
+        "z": 880
+      },
+      "side": 1
+    }
+  ],
+  "starting_resources": {
+    "energy": 10000,
+    "metal": 2000
+  }
+}

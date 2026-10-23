@@ -258,6 +258,10 @@ impl GradientTrainingConfig {
             hidden: self.hidden,
             initial_policy: None,
             reward_profile: self.reward_profile,
+            allow_infeasible_reference: false,
+            aggregate_loss_cap: None,
+            safe_search: None,
+            scenario_seed_overrides: Default::default(),
         }
     }
 }
@@ -1113,19 +1117,16 @@ fn initial_actor(
     config: &GradientTrainingConfig,
     rng: &mut DeterministicRng,
 ) -> Result<DensePolicy, String> {
-    let mut template = platoon_policy::new_model(config.hidden).map_err(display_err)?;
     if let Some(path) = &config.initial_policy {
         let model = DensePolicy::from_json(&fs::read_to_string(path).map_err(display_err)?)
             .map_err(display_err)?;
         platoon_policy::validate_model(&model).map_err(display_err)?;
-        if model.hidden != config.hidden
-            || model.input_names != template.input_names
-            || model.action_names != template.action_names
-        {
+        if model.hidden != config.hidden {
             return Err("initial policy schema or dimensions do not match configured actor".into());
         }
         return Ok(model);
     }
+    let mut template = platoon_policy::new_model(config.hidden).map_err(display_err)?;
     xavier_initialize(&mut template, rng);
     platoon_policy::validate_model(&template).map_err(display_err)?;
     Ok(template)
@@ -2309,6 +2310,31 @@ fn save_gradient_report(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn initial_actor_accepts_exact_v2_schema_and_critic_inherits_it() {
+        let path = std::env::temp_dir().join(format!(
+            "ach-gradient-v2-{}-{}.json",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let model = platoon_policy::new_model_v2(8).unwrap();
+        fs::write(&path, model.to_json().unwrap()).unwrap();
+        let config = GradientTrainingConfig {
+            hidden: 8,
+            initial_policy: Some(path.clone()),
+            ..Default::default()
+        };
+        let loaded = initial_actor(&config, &mut DeterministicRng::new(5)).unwrap();
+        fs::remove_file(path).unwrap();
+        assert_eq!(loaded, model);
+        let critic = new_critic(&loaded, &mut DeterministicRng::new(7)).unwrap();
+        assert_eq!(critic.feature_schema, loaded.feature_schema);
+        assert_eq!(critic.input_names, loaded.input_names);
+    }
 
     fn history_row(iteration: u64, behavior: &str) -> String {
         serde_json::json!({

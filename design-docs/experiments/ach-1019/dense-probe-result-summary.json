@@ -1,0 +1,357 @@
+{
+  "arms": [
+    {
+      "arm": "adaptive-127",
+      "generation": 32,
+      "episodes": 20520,
+      "key": {
+        "case_violations": 7,
+        "excess_loss_units": 10,
+        "casualty_violating_cases": 10,
+        "timing_ticks": 18446744073709551615
+      },
+      "last_adoption_generation": 26,
+      "bootstrap_reward_sum": 33844.39335567088,
+      "failed_cases": [
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\train\\raid-lagging-guard-wide-column.json",
+          "seed": 307,
+          "losses": 5,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\train\\raid-lagging-guard-wide-column.json",
+          "seed": 311,
+          "losses": 5,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\train\\raid-rockets-low-sight-oblique.json",
+          "seed": 307,
+          "losses": 3,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\train\\raid-rockets-low-sight-oblique.json",
+          "seed": 311,
+          "losses": 3,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\train\\raid-visible-south-raider-crossing.json",
+          "seed": 311,
+          "losses": 3,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\development\\raid-artillery-rocket-offset-asset.json",
+          "seed": 313,
+          "losses": 3,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\development\\raid-artillery-rocket-offset-asset.json",
+          "seed": 317,
+          "losses": 4,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "adaptive-131",
+      "generation": 32,
+      "episodes": 20520,
+      "key": {
+        "case_violations": 6,
+        "excess_loss_units": 4,
+        "casualty_violating_cases": 4,
+        "timing_ticks": 18446744073709551615
+      },
+      "last_adoption_generation": 12,
+      "bootstrap_reward_sum": 34884.09937708851,
+      "failed_cases": [
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\train\\raid-rockets-low-sight-oblique.json",
+          "seed": 307,
+          "losses": 3,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\train\\raid-rockets-low-sight-oblique.json",
+          "seed": 311,
+          "losses": 3,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\train\\raid-visible-south-raider-crossing.json",
+          "seed": 307,
+          "losses": 4,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\train\\raid-visible-south-raider-crossing.json",
+          "seed": 311,
+          "losses": 3,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\development\\raid-artillery-rocket-offset-asset.json",
+          "seed": 313,
+          "losses": 3,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\development\\raid-artillery-rocket-offset-asset.json",
+          "seed": 317,
+          "losses": 3,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "fixed_center-127",
+      "generation": 32,
+      "episodes": 20520,
+      "key": {
+        "case_violations": 8,
+        "excess_loss_units": 5,
+        "casualty_violating_cases": 5,
+        "timing_ticks": 18446744073709551615
+      },
+      "last_adoption_generation": 24,
+      "bootstrap_reward_sum": 32870.15309412508,
+      "failed_cases": [
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\train\\raid-rockets-low-sight-oblique.json",
+          "seed": 307,
+          "losses": 4,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\train\\raid-rockets-low-sight-oblique.json",
+          "seed": 311,
+          "losses": 4,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\train\\raid-tight-start-lateral-guard.json",
+          "seed": 307,
+          "losses": 5,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\train\\raid-tight-start-lateral-guard.json",
+          "seed": 311,
+          "losses": 5,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\train\\raid-visible-south-raider-crossing.json",
+          "seed": 307,
+          "losses": 4,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\train\\raid-visible-south-raider-crossing.json",
+          "seed": 311,
+          "losses": 4,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\development\\raid-artillery-rocket-offset-asset.json",
+          "seed": 313,
+          "losses": 3,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\development\\raid-artillery-rocket-offset-asset.json",
+          "seed": 317,
+          "losses": 3,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "fixed_center-131",
+      "generation": 32,
+      "episodes": 20520,
+      "key": {
+        "case_violations": 8,
+        "excess_loss_units": 5,
+        "casualty_violating_cases": 5,
+        "timing_ticks": 18446744073709551615
+      },
+      "last_adoption_generation": 9,
+      "bootstrap_reward_sum": 32877.176569432806,
+      "failed_cases": [
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\train\\raid-lagging-guard-wide-column.json",
+          "seed": 307,
+          "losses": 5,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\train\\raid-lagging-guard-wide-column.json",
+          "seed": 311,
+          "losses": 5,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\train\\raid-rockets-head-on-picket.json",
+          "seed": 307,
+          "losses": 3,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\train\\raid-rockets-low-sight-oblique.json",
+          "seed": 307,
+          "losses": 3,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\train\\raid-rockets-low-sight-oblique.json",
+          "seed": 311,
+          "losses": 3,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\train\\raid-visible-south-raider-crossing.json",
+          "seed": 311,
+          "losses": 3,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\development\\raid-artillery-rocket-offset-asset.json",
+          "seed": 313,
+          "losses": 3,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        },
+        {
+          "source": "\\\\?\\D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-extended-platoons\\development\\raid-artillery-rocket-offset-asset.json",
+          "seed": 317,
+          "losses": 3,
+          "violations": [
+            "requested_goal_failed",
+            "actor_not_completed",
+            "missing_or_invalid_first_success_clock"
+          ]
+        }
+      ]
+    }
+  ],
+  "total_episodes": 82080,
+  "feasible_arms": 0,
+  "E3_executed": false
+}

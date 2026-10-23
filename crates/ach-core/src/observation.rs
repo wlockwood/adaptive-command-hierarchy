@@ -142,6 +142,10 @@ pub struct ActorSnapshot {
     pub profiles: BTreeMap<String, UnitProfile>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub own_kinematics: BTreeMap<UnitId, OwnKinematics>,
+    /// Effective ground sight radii disclosed by the adapter for owned units.
+    /// Missing is unknown; a present zero is a known zero radius.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub own_sight_ranges: BTreeMap<UnitId, f32>,
 }
 impl ActorSnapshot {
     pub fn empty(side: u8, tick: Tick, map_size: Point2) -> Self {
@@ -155,6 +159,7 @@ impl ActorSnapshot {
             contacts: vec![],
             profiles: BTreeMap::new(),
             own_kinematics: BTreeMap::new(),
+            own_sight_ranges: BTreeMap::new(),
         }
     }
     pub fn current_contacts(&self) -> impl Iterator<Item = &Contact> {
@@ -199,6 +204,11 @@ impl ActorSnapshot {
                 || !u.speed.is_finite()
                 || u.speed < 0.0
             {
+                return Err(CoreError::InvalidInput);
+            }
+        }
+        for (id, sight) in &self.own_sight_ranges {
+            if !ids.contains(id) || !sight.is_finite() || *sight < 0.0 {
                 return Err(CoreError::InvalidInput);
             }
         }

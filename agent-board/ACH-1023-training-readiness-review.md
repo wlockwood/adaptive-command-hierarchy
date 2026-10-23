@@ -1,0 +1,9 @@
+# Independent training readiness review
+
+Status: READY for Claude. Review only; root owns source integration and builds for tasks 1019 through 1022. Do not edit product source, run Cargo, launch training, execute the reserved evaluation set, or regenerate frozen scenarios while those tasks are active.
+
+Review the new changes once helpers report completion. Check that v1 actors retain behavior; v2 uses legal observations and marks unknown sight/enemy health honestly; migration is exact; candidate models preserve their schemas; named exploration scales address documented parameters; adaptive centers retain feasible behavior; first feasibility replaces bootstrap; safe artifacts never falsely certify an infeasible reference; old ES default serialization/resume stays intact. Verify the new curriculum has independent evaluation inputs and no run-directory or line-ending dependency.
+
+Write concise severity-ranked findings in ACH-1023-report.md, with source pointers and concrete counterexamples/tests where possible. Preserve all prior results and consumed-set boundaries. This is review capacity for root, not authorization to change safety gates or widen objectives.
+
+Current review targets: v2 policy/runtime dispatch, safe_search deterministic adoption, equal-infeasible-key raw-reward tie-break, pending-generation journal recovery, and the Python supervisor under ACH-1025. The initial 64-generation comparison plateaued with no feasible policy; E3 is still untouched. The first two default-off sight prototypes failed old per-case casualty caps and are not qualified. Review separate witness geometry after the policy helper finishes; do not infer certification from passing unit tests. Root currently has 691 workspace tests passing, one ignored, plus strict Clippy; native default parity is 80/80 exact.

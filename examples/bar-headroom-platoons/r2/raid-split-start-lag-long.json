@@ -1,0 +1,198 @@
+{
+  "bots": [
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "combat_execution": "coordinated",
+      "deadline": 1980,
+      "destruction_evidence": "witnessed",
+      "expires": 2010,
+      "mission": "raid",
+      "platoon_policy": "coordinated",
+      "product": "armpw",
+      "rally": {
+        "x": 2712,
+        "z": 768
+      },
+      "region": {
+        "center": {
+          "x": 1536,
+          "z": 768
+        },
+        "radius": 2100
+      },
+      "station_recovery": "supported",
+      "surround_transit": "separated"
+    },
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "combat_execution": "coordinated",
+      "deadline": 1980,
+      "destruction_evidence": "witnessed",
+      "expires": 2010,
+      "mission": "defend",
+      "platoon_policy": "legacy",
+      "product": "armpw",
+      "rally": {
+        "x": 372,
+        "z": 768
+      },
+      "region": {
+        "center": {
+          "x": 1536,
+          "z": 768
+        },
+        "radius": 2100
+      }
+    }
+  ],
+  "catalog_path": "../inputs/catalog.json",
+  "map_path": "../inputs/map.json",
+  "map_size": {
+    "x": 3072,
+    "z": 1536
+  },
+  "max_ticks": 2010,
+  "mission_targets": [
+    "enemy-asset",
+    "enemy-asset"
+  ],
+  "name": "raid-split-start-lag-long",
+  "schema_version": 1,
+  "seed": 401,
+  "sensors": [
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    },
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    }
+  ],
+  "spawns": [
+    {
+      "definition": "armart",
+      "position": {
+        "x": 2662,
+        "z": 700
+      },
+      "side": 0
+    },
+    {
+      "definition": "armwar",
+      "position": {
+        "x": 2692,
+        "z": 840
+      },
+      "side": 0
+    },
+    {
+      "definition": "armrock",
+      "position": {
+        "x": 2622,
+        "z": 560
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflash",
+      "position": {
+        "x": 1992,
+        "z": 640
+      },
+      "side": 0
+    },
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 2032,
+        "z": 900
+      },
+      "side": 0
+    },
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 2072,
+        "z": 770
+      },
+      "side": 0
+    },
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 2012,
+        "z": 540
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflash",
+      "position": {
+        "x": 972,
+        "z": 700
+      },
+      "side": 1
+    },
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 1172,
+        "z": 600
+      },
+      "side": 1
+    },
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 1172,
+        "z": 940
+      },
+      "side": 1
+    },
+    {
+      "definition": "armflash",
+      "position": {
+        "x": 872,
+        "z": 820
+      },
+      "side": 1
+    },
+    {
+      "definition": "armrock",
+      "position": {
+        "x": 1052,
+        "z": 770
+      },
+      "side": 1
+    },
+    {
+      "definition": "armlab",
+      "name": "enemy-asset",
+      "position": {
+        "x": 612,
+        "z": 768
+      },
+      "side": 1
+    },
+    {
+      "definition": "armflea",
+      "name": "recon-side-0",
+      "position": {
+        "x": 152,
+        "z": 858
+      },
+      "side": 0
+    }
+  ],
+  "starting_resources": {
+    "energy": 10000,
+    "metal": 2000
+  }
+}

@@ -1,0 +1,52 @@
+{
+ "frozen_utc": "2026-10-23T05:51:19.538389+00:00",
+ "manifest_sha256": "052eafc44b7f5b381f0ab270f7d84a830e7efe0b21f030ccf2a5b99ac8dada4d",
+ "runner_sha256": "b7a009f719d558428cf41f0742d315ec5b6d8754261a99cebfa4ad7de5485889",
+ "arms": {
+  "W": {
+   "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\safe-tempo-review-2026-10-21.json",
+   "sha256": "9ac634f50863079c268c8f2794f207036b6a61e23f1163e320b8d556b6341b17"
+  },
+  "S": {
+   "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\diverse-review-2026-10-22.json",
+   "sha256": "e450bec6ed780cdf2248d9f21cdb3a0f760cd09031e7ae583d1ee72c4e0c12c1"
+  },
+  "Nrule0": {
+   "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1024\\N_draw212.json",
+   "sha256": "f151b9b62a3129fad75fdc2b01c5cb80862f5c73fd2c40fa3c018c442a106f93"
+  },
+  "Nrule2": {
+   "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1024\\N_draw066.json",
+   "sha256": "4495fe710e16a6272a8e5e2adc0bfaa60e517acc6e05ec35f229b9a210f9b2b7"
+  },
+  "A0s83": {
+   "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1024\\es\\A0s83\\safe-policy.json",
+   "sha256": "bb91bd7cb8efb9e70913f33072972d99096173cf9865f7801e5b46def1e42374"
+  },
+  "A0s89": {
+   "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1024\\es\\A0s89\\safe-policy.json",
+   "sha256": "9ac634f50863079c268c8f2794f207036b6a61e23f1163e320b8d556b6341b17"
+  },
+  "A1s83": {
+   "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1024\\es\\A1s83\\safe-policy.json",
+   "sha256": "48b08f92183e24781fd1f37b336052ebb79987a3cd3f5936c140c8f28bdbba95"
+  },
+  "A1s89": {
+   "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1024\\es\\A1s89\\safe-policy.json",
+   "sha256": "91a3712e350341c8113565d543e0905d30a9c7df8877672e92e0d380e73bac62"
+  },
+  "A2s83": {
+   "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1024\\es\\A2s83\\safe-policy.json",
+   "sha256": "48b08f92183e24781fd1f37b336052ebb79987a3cd3f5936c140c8f28bdbba95"
+  },
+  "A2s89": {
+   "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1024\\es\\A2s89\\safe-policy.json",
+   "sha256": "65d9c92769dc2dc077f44d4de94eebb60c844ac3d93aa330c9e264bb0a7854db"
+  }
+ },
+ "scripted": [
+  "coordinated",
+  "direct",
+  "pincer"
+ ]
+}

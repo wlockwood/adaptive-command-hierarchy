@@ -1,5 +1,7 @@
+pub mod feasible_search;
 pub mod gradient;
 pub mod gradient_training;
+pub use feasible_search::{FeasibleSearchConfig, SearchMode};
 pub mod reward;
 use ach_core::{MissionKind, PlatoonPolicy, platoon_policy};
 use ach_minibar::{EpisodeConfig, EpisodeMetrics, PreparedEpisode, SideOutcome};
@@ -11,7 +13,7 @@ use rayon::prelude::*;
 pub use reward::{RewardComponents, RewardProfile, RewardTotals, SuccessClock, TimeBonusStatus};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
     sync::Arc,
@@ -47,6 +49,27 @@ pub struct TrainingConfig {
     /// serialized configs so existing fingerprints and checkpoints are stable.
     #[serde(skip_serializing_if = "RewardProfile::is_legacy")]
     pub reward_profile: RewardProfile,
+    /// Safe-tempo only. Start from an initial policy that fails some case gates; the
+    /// lexicographic key then ranks violation reduction first and the safe incumbent
+    /// stays the reference until a fully feasible candidate appears. Default false and
+    /// omitted when false, so existing configs and fingerprints are unchanged.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub allow_infeasible_reference: bool,
+    /// Safe-tempo only. Omitted to retain legacy config fingerprints and ES behavior.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub safe_search: Option<FeasibleSearchConfig>,
+    /// Safe-tempo only. `None` keeps the frozen per-case loss caps. `Some(tolerance)`
+    /// replaces them with one aggregate cap: total losses may exceed the reference
+    /// total by at most `tolerance` units. Goal, actor, clock and error gates stay
+    /// per-case. Omitted when `None` so existing configs and fingerprints are unchanged.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub aggregate_loss_cap: Option<u64>,
+    /// Safe-tempo only. Per-scenario seeds replace the partition's seed list.
+    #[serde(
+        skip_serializing_if = "BTreeMap::is_empty",
+        deserialize_with = "unique_seed_overrides"
+    )]
+    pub scenario_seed_overrides: BTreeMap<PathBuf, Vec<u64>>,
 }
 
 impl Default for TrainingConfig {
@@ -67,12 +90,19 @@ impl Default for TrainingConfig {
             hidden: 0,
             initial_policy: None,
             reward_profile: RewardProfile::Legacy,
+            allow_infeasible_reference: false,
+            safe_search: None,
+            aggregate_loss_cap: None,
+            scenario_seed_overrides: BTreeMap::new(),
         }
     }
 }
 
 impl TrainingConfig {
     pub fn validate_shape(&self) -> Result<(), String> {
+        if let Some(search) = &self.safe_search {
+            search.validate()?;
+        }
         if self.schema_version != CONFIG_VERSION {
             return Err(format!(
                 "unsupported training config schema {}",
@@ -129,6 +159,22 @@ impl TrainingConfig {
         if has_duplicates(&self.seeds) || has_duplicates(&self.development_seeds) {
             return Err("seed lists must not contain duplicates".into());
         }
+        let mut override_paths = BTreeSet::new();
+        for (path, seeds) in &self.scenario_seed_overrides {
+            let normalized = normalize_lexical(path);
+            if !override_paths.insert(normalized.clone()) {
+                return Err("duplicate normalized scenario seed override path".into());
+            }
+            if !train.contains(&normalized) && !development.contains(&normalized) {
+                return Err(format!(
+                    "scenario seed override is outside configured partitions: {}",
+                    path.display()
+                ));
+            }
+            if seeds.is_empty() || has_duplicates(seeds) {
+                return Err("scenario seed override lists must be nonempty and unique".into());
+            }
+        }
         Ok(())
     }
 
@@ -145,6 +191,33 @@ impl TrainingConfig {
 
 fn has_duplicates<T: Ord + Copy>(values: &[T]) -> bool {
     values.iter().copied().collect::<BTreeSet<_>>().len() != values.len()
+}
+
+fn unique_seed_overrides<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<BTreeMap<PathBuf, Vec<u64>>, D::Error> {
+    struct Overrides;
+    impl<'de> serde::de::Visitor<'de> for Overrides {
+        type Value = BTreeMap<PathBuf, Vec<u64>>;
+        fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            f.write_str("unique scenario seed override paths")
+        }
+        fn visit_map<M: serde::de::MapAccess<'de>>(
+            self,
+            mut map: M,
+        ) -> Result<Self::Value, M::Error> {
+            let mut entries = BTreeMap::new();
+            while let Some((path, seeds)) = map.next_entry::<PathBuf, Vec<u64>>()? {
+                if entries.insert(path, seeds).is_some() {
+                    return Err(serde::de::Error::custom(
+                        "duplicate scenario seed override path",
+                    ));
+                }
+            }
+            Ok(entries)
+        }
+    }
+    deserializer.deserialize_map(Overrides)
 }
 
 fn normalize_lexical(path: &Path) -> PathBuf {
@@ -352,13 +425,19 @@ pub fn run_new(
         config.generations = n;
     }
     config.validate_shape()?;
+    if config.safe_search.is_some() {
+        return Err("safe_search requires --safe-tempo-config".into());
+    }
+    if !config.scenario_seed_overrides.is_empty() {
+        return Err("scenario_seed_overrides requires --safe-tempo-config".into());
+    }
     let config_dir = config_path
         .canonicalize()
         .map_err(display_err)?
         .parent()
         .ok_or("config has no parent directory")?
         .to_owned();
-    resolve_config_paths(&mut config, &config_dir);
+    resolve_config_paths(&mut config, &config_dir)?;
     let fingerprint = bundle_fingerprint(&config)?;
     let bundle_inputs = bundle_inputs(&config)?;
     let train = prepare_cases(&config.train, config.side)?;
@@ -385,7 +464,7 @@ pub fn run_new(
         baselines: Vec::new(),
     };
     checkpoint.baselines = evaluate_baselines(&development, &checkpoint.config)?;
-    let center = model_with_weights(checkpoint.config.hidden, &checkpoint.es.theta)?;
+    let center = model_with_weights(&checkpoint.best_model, &checkpoint.es.theta)?;
     let center_train = evaluate_cases(
         &train,
         &checkpoint.config,
@@ -525,7 +604,7 @@ fn train_loop(
             candidates
                 .par_iter()
                 .map(|weights| {
-                    let model = model_with_weights(checkpoint.config.hidden, weights)?;
+                    let model = model_with_weights(&checkpoint.best_model, weights)?;
                     evaluate_cases(&train, &checkpoint.config, &model, &checkpoint.config.seeds)
                 })
                 .collect()
@@ -542,14 +621,14 @@ fn train_loop(
             .ok_or("empty ES population")?;
         let generation_train = candidate_stats[train_winner].clone();
         es.tell(&scores).map_err(display_err)?;
-        let center_model = model_with_weights(checkpoint.config.hidden, es.theta())?;
+        let center_model = model_with_weights(&checkpoint.best_model, es.theta())?;
         let center_dev = evaluate_cases(
             &development,
             &checkpoint.config,
             &center_model,
             &checkpoint.config.development_seeds,
         )?;
-        let winner_model = model_with_weights(checkpoint.config.hidden, &candidates[train_winner])?;
+        let winner_model = model_with_weights(&checkpoint.best_model, &candidates[train_winner])?;
         let winner_dev = evaluate_cases(
             &development,
             &checkpoint.config,
@@ -667,10 +746,11 @@ fn train_loop(
 }
 
 fn model_with_weights(
-    hidden: usize,
+    template: &ach_core::policy::DensePolicy,
     weights: &[f32],
 ) -> Result<ach_core::policy::DensePolicy, String> {
-    let mut model = platoon_policy::new_model(hidden).map_err(display_err)?;
+    platoon_policy::validate_model(template).map_err(display_err)?;
+    let mut model = template.clone();
     if weights.len() != model.parameters.len() || weights.iter().any(|x| !x.is_finite()) {
         return Err("candidate parameter dimensions or values are invalid".into());
     }
@@ -883,7 +963,7 @@ fn validate_resolved_partitions(
     Ok(())
 }
 
-fn resolve_config_paths(config: &mut TrainingConfig, base: &Path) {
+fn resolve_config_paths(config: &mut TrainingConfig, base: &Path) -> Result<(), String> {
     for path in config
         .train
         .iter_mut()
@@ -892,6 +972,30 @@ fn resolve_config_paths(config: &mut TrainingConfig, base: &Path) {
     {
         resolve_path(path, base);
     }
+    if !config.scenario_seed_overrides.is_empty() {
+        // Existing runs keep their original path serialization. Override runs
+        // use the exact same canonical identities as prepared ScenarioCase rows.
+        for path in config.train.iter_mut().chain(&mut config.development) {
+            *path = normalize_lexical(path)
+                .canonicalize()
+                .map_err(display_err)?;
+        }
+        let mut overrides = BTreeMap::new();
+        let mut canonical_paths = BTreeSet::new();
+        for (mut path, seeds) in std::mem::take(&mut config.scenario_seed_overrides) {
+            resolve_path(&mut path, base);
+            let canonical = normalize_lexical(&path)
+                .canonicalize()
+                .map_err(display_err)?;
+            if !canonical_paths.insert(canonical.to_string_lossy().to_lowercase()) {
+                return Err("duplicate canonical scenario seed override path".into());
+            }
+            overrides.insert(canonical, seeds);
+        }
+        config.scenario_seed_overrides = overrides;
+        config.validate_shape()?;
+    }
+    Ok(())
 }
 
 fn resolve_path(path: &mut PathBuf, base: &Path) {
@@ -1214,6 +1318,37 @@ mod tests {
         config.development.clear();
         config.population = 3;
         assert!(config.validate_shape().is_err());
+    }
+
+    #[test]
+    fn scenario_seed_overrides_reject_invalid_seeds_and_path_aliases() {
+        let mut config = TrainingConfig {
+            train: vec!["train.json".into()],
+            development: vec!["dev.json".into()],
+            ..Default::default()
+        };
+        assert!(
+            serde_json::to_value(&config)
+                .unwrap()
+                .get("scenario_seed_overrides")
+                .is_none()
+        );
+        for entries in [
+            vec![("train.json", vec![])],
+            vec![("train.json", vec![7, 7])],
+            vec![("unknown.json", vec![7])],
+            vec![("train.json", vec![7]), ("./train.json", vec![9])],
+        ] {
+            config.scenario_seed_overrides = entries
+                .into_iter()
+                .map(|(path, seeds)| (path.into(), seeds))
+                .collect();
+            assert!(config.validate_shape().is_err());
+        }
+        config.scenario_seed_overrides = [("folder/../train.json".into(), vec![17, 19, 23])].into();
+        assert!(config.validate_shape().is_ok());
+        let duplicate = r#"{"scenario_seed_overrides":{"train.json":[7],"train.json":[9]}}"#;
+        assert!(serde_json::from_str::<TrainingConfig>(duplicate).is_err());
     }
 
     #[test]

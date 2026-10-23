@@ -98,6 +98,30 @@ pub(crate) fn sample_action(probabilities: &[f32], random: &mut u64) -> usize {
 }
 
 pub const FEATURE_SCHEMA: &str = "ach-platoon-features-v1";
+pub const FEATURE_SCHEMA_V2: &str = "ach-platoon-features-v2";
+pub const EXTRA_INPUT_NAMES_V2: [&str; 21] = [
+    "target_position_known",
+    "target_current_los",
+    "target_dx_map_fraction",
+    "target_dz_map_fraction",
+    "target_distance_map_fraction",
+    "target_health_known",
+    "target_health_fraction",
+    "own_sight_known_fraction",
+    "best_geometric_witness_slack_512",
+    "own_geometric_witness_fraction",
+    "own_in_contact_weapon_range_fraction",
+    "arrival_eta_spread_60_seconds",
+    "arrival_lag_fraction",
+    "min_pair_surface_clearance_256",
+    "close_pair_surface_fraction",
+    "local_known_enemy_health_share",
+    "local_known_enemy_dps_share",
+    "own_short_range_fraction",
+    "own_long_range_fraction",
+    "remembered_contact_fraction",
+    "nearest_current_contact_map_fraction",
+];
 pub const ACTION_NAMES: [&str; 4] = ["direct", "screen", "pincer", "regroup"];
 pub const INPUT_NAMES: [&str; 43] = [
     "mission_hold",
@@ -175,13 +199,271 @@ pub fn new_model(hidden: usize) -> Result<DensePolicy, CoreError> {
 }
 pub fn validate_model(model: &DensePolicy) -> Result<(), CoreError> {
     model.validate()?;
-    if model.feature_schema != FEATURE_SCHEMA
-        || model.input_names != INPUT_NAMES
-        || model.action_names != ACTION_NAMES
-    {
+    let compatible = match model.feature_schema.as_str() {
+        FEATURE_SCHEMA => model.input_names == INPUT_NAMES,
+        FEATURE_SCHEMA_V2 => model.input_names.iter().map(String::as_str).eq(INPUT_NAMES
+            .iter()
+            .chain(EXTRA_INPUT_NAMES_V2.iter())
+            .copied()),
+        _ => false,
+    };
+    if !compatible || model.action_names != ACTION_NAMES {
         return Err(CoreError::UnsupportedSchema);
     }
     Ok(())
+}
+
+pub fn new_model_v2(hidden: usize) -> Result<DensePolicy, CoreError> {
+    DensePolicy::zeroed(
+        FEATURE_SCHEMA_V2,
+        INPUT_NAMES
+            .iter()
+            .chain(EXTRA_INPUT_NAMES_V2.iter())
+            .map(|s| (*s).into())
+            .collect(),
+        ACTION_NAMES.iter().map(|s| (*s).into()).collect(),
+        hidden,
+    )
+}
+
+/// Expand input rows without changing any legacy coefficient or output row.
+/// Newly exposed facts initially have zero weight, preserving legacy logits.
+pub fn upgrade_model_v2(model: &DensePolicy) -> Result<DensePolicy, CoreError> {
+    validate_model(model)?;
+    if model.feature_schema == FEATURE_SCHEMA_V2 {
+        return Ok(model.clone());
+    }
+    let mut upgraded = new_model_v2(model.hidden)?;
+    let rows = if model.hidden == 0 {
+        ACTION_NAMES.len()
+    } else {
+        model.hidden
+    };
+    let old_stride = INPUT_NAMES.len() + 1;
+    let new_stride = upgraded.input_names.len() + 1;
+    for row in 0..rows {
+        upgraded.parameters[row * new_stride..row * new_stride + old_stride]
+            .copy_from_slice(&model.parameters[row * old_stride..(row + 1) * old_stride]);
+    }
+    if model.hidden > 0 {
+        upgraded.parameters[rows * new_stride..]
+            .copy_from_slice(&model.parameters[rows * old_stride..]);
+    }
+    Ok(upgraded)
+}
+
+/// The checkpoint owns its feature schema; legacy checkpoints keep exactly
+/// their original 43 inputs and all action masks/executors remain unchanged.
+pub fn model_features(
+    model: &DensePolicy,
+    order: &MissionOrder,
+    s: &ActorSnapshot,
+    members: &BTreeMap<SquadId, Vec<UnitId>>,
+    context: PlatoonPolicyContext,
+) -> Result<Vec<f32>, CoreError> {
+    validate_model(model)?;
+    let mut x = features(order, s, members, context).to_vec();
+    if model.feature_schema == FEATURE_SCHEMA_V2 {
+        x.extend(features_v2_extra(order, s, members));
+    }
+    Ok(x)
+}
+
+fn features_v2_extra(
+    order: &MissionOrder,
+    s: &ActorSnapshot,
+    members: &BTreeMap<SquadId, Vec<UnitId>>,
+) -> [f32; 21] {
+    let mut x = [0.0; 21];
+    let fraction = |n: usize, d: usize| n as f32 / d.max(1) as f32;
+    let live = |u: &&OwnUnit| u.active && u.health > 0.0;
+    // Stable set order also prevents accidental duplicate roster IDs from
+    // counting the same unit twice in physical geometry or force strength.
+    let ids: std::collections::BTreeSet<_> = members.values().flatten().copied().collect();
+    let own: Vec<_> = ids
+        .iter()
+        .filter_map(|id| s.own(*id))
+        .filter(live)
+        .filter(|u| u.role == UnitRole::Combat)
+        .collect();
+    let observers: Vec<_> = s.units.iter().filter(live).collect();
+    let current: Vec<_> = s.current_contacts().collect();
+    let diagonal = s.map_size.x.hypot(s.map_size.z).max(1.0);
+    let centroid = if own.is_empty() {
+        None
+    } else {
+        Some(Point2::new(
+            own.iter().map(|u| u.position.x).sum::<f32>() / own.len() as f32,
+            own.iter().map(|u| u.position.z).sum::<f32>() / own.len() as f32,
+        ))
+    };
+    let target_id = order.target.or(match order.success {
+        SuccessCondition::ProtectUntil { target, .. } | SuccessCondition::Destroy { target } => {
+            Some(target)
+        }
+        _ => None,
+    });
+    let asset = target_id
+        .and_then(|id| s.own(id))
+        .filter(|u| u.active && u.health > 0.0);
+    let contact = target_id.and_then(|id| s.contacts.iter().find(|c| c.id == id));
+    // Remembered positions remain explicitly observed memory, never hidden
+    // current positions or a substitute for live target/health evidence.
+    let target_position = asset
+        .map(|u| u.position)
+        .or_else(|| contact.map(|c| c.position));
+    x[0] = f32::from(target_position.is_some());
+    x[1] = f32::from(contact.is_some_and(|c| c.visibility == Visibility::LineOfSight));
+    if let (Some(target), Some(center)) = (target_position, centroid) {
+        x[2] = ((target.x - center.x) / diagonal).clamp(-1.0, 1.0);
+        x[3] = ((target.z - center.z) / diagonal).clamp(-1.0, 1.0);
+        x[4] = (target.distance(center) / diagonal).clamp(0.0, 1.0);
+    }
+    let health = asset.map(|u| u.health / u.max_health).or_else(|| {
+        contact
+            .filter(|c| c.current())
+            .and_then(|c| c.health_fraction)
+    });
+    x[5] = f32::from(health.is_some());
+    x[6] = health.unwrap_or(0.0).clamp(0.0, 1.0);
+    x[7] = fraction(
+        observers
+            .iter()
+            .filter(|u| s.own_sight_ranges.contains_key(&u.id))
+            .count(),
+        observers.len(),
+    );
+    if let Some(target) = target_position {
+        let slacks: Vec<_> = observers
+            .iter()
+            .filter_map(|u| {
+                s.own_sight_ranges
+                    .get(&u.id)
+                    .map(|sight| sight - u.position.distance(target))
+            })
+            .collect();
+        // A geometric range margin is not terrain/cloak visibility evidence.
+        x[8] = slacks
+            .iter()
+            .copied()
+            .reduce(f32::max)
+            .map_or(0.0, |v| (v / 512.0).clamp(-1.0, 1.0));
+        x[9] = fraction(
+            slacks.iter().filter(|v| **v >= 0.0).count(),
+            observers.len(),
+        );
+        let etas: Vec<_> = own
+            .iter()
+            .map(|u| {
+                let distance = (u.position.distance(target) - u.range).max(0.0);
+                if distance == 0.0 {
+                    0.0
+                } else if u.speed > 0.0 {
+                    (distance / u.speed).min(3600.0)
+                } else {
+                    3600.0
+                }
+            })
+            .collect();
+        if let Some(best) = etas.iter().copied().reduce(f32::min) {
+            let last = etas.iter().copied().fold(best, f32::max);
+            x[11] = ((last - best) / 60.0).clamp(0.0, 1.0);
+            x[12] = fraction(
+                etas.iter().filter(|eta| **eta > best + 5.0).count(),
+                etas.len(),
+            );
+        }
+    }
+    x[10] = fraction(
+        own.iter()
+            .filter(|u| {
+                u.range > 0.0
+                    && current
+                        .iter()
+                        .any(|c| u.position.distance(c.position) <= u.range)
+            })
+            .count(),
+        own.len(),
+    );
+    let radius = |u: &OwnUnit| {
+        s.profiles
+            .get(&u.definition)
+            .map(|p| p.combat.radius)
+            .filter(|r| *r > 0.0)
+    };
+    let mut clearances = Vec::new();
+    for (i, a) in own.iter().enumerate() {
+        for b in &own[i + 1..] {
+            if let (Some(ar), Some(br)) = (radius(a), radius(b)) {
+                clearances.push(a.position.distance(b.position) - ar - br);
+            }
+        }
+    }
+    x[13] = clearances
+        .iter()
+        .copied()
+        .reduce(f32::min)
+        .map_or(0.0, |v| (v / 256.0).clamp(-1.0, 1.0));
+    x[14] = fraction(
+        clearances.iter().filter(|v| **v < 96.0).count(),
+        clearances.len(),
+    );
+    // Local means a current contact within a 512-unit margin of an exchange
+    // range of a member. Identified factories never inflate combat strength.
+    let enemies: Vec<_> = current
+        .iter()
+        .filter_map(|c| {
+            let p = s.profile_for_contact(c)?;
+            (p.role == UnitRole::Combat
+                && own
+                    .iter()
+                    .any(|u| u.position.distance(c.position) <= u.range.max(p.range) + 512.0))
+            .then_some((*c, p))
+        })
+        .collect();
+    let own_hp: f64 = own.iter().map(|u| f64::from(u.health)).sum();
+    let enemy_hp: f64 = enemies
+        .iter()
+        .filter_map(|(c, p)| {
+            c.health_fraction
+                .map(|h| f64::from(h) * f64::from(p.health))
+        })
+        .sum();
+    let own_dps: f64 = own
+        .iter()
+        .filter_map(|u| s.profiles.get(&u.definition))
+        .map(|p| f64::from(p.combat.nominal_dps))
+        .sum();
+    let enemy_dps: f64 = enemies
+        .iter()
+        .map(|(_, p)| f64::from(p.combat.nominal_dps))
+        .sum();
+    let share = |enemy: f64, friendly: f64| {
+        if enemy + friendly > 0.0 {
+            (enemy / (enemy + friendly)) as f32
+        } else {
+            0.0
+        }
+    };
+    x[15] = share(enemy_hp, own_hp);
+    x[16] = share(enemy_dps, own_dps);
+    x[17] = fraction(own.iter().filter(|u| u.range < 256.0).count(), own.len());
+    x[18] = fraction(own.iter().filter(|u| u.range >= 600.0).count(), own.len());
+    x[19] = fraction(
+        s.contacts
+            .iter()
+            .filter(|c| matches!(c.visibility, Visibility::Remembered | Visibility::Ghost))
+            .count(),
+        s.contacts.len(),
+    );
+    if let Some(center) = centroid {
+        x[20] = current
+            .iter()
+            .map(|c| center.distance(c.position))
+            .reduce(f32::min)
+            .map_or(0.0, |d| (d / diagonal).clamp(0.0, 1.0));
+    }
+    x
 }
 
 pub fn action_mask(

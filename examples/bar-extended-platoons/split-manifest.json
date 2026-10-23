@@ -1,0 +1,1634 @@
+{
+  "catalog_sha256": "7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc",
+  "counts": {
+    "development_cells": 12,
+    "development_scenarios": 6,
+    "evaluation_cells": 16,
+    "evaluation_scenarios": 8,
+    "optimization_cells": 28,
+    "train_cells": 16,
+    "train_scenarios": 8
+  },
+  "map_sha256": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+  "output_sha256": {
+    "development/defend-offset-yard-mixed-raid.json": "a0664e1ab3110d525a4b15314dd6915f5762492313f3d7da299a08f1fb2db29e",
+    "development/raid-artillery-rocket-offset-asset.json": "27c21e6f9c429970ca2b36ab1c7f756dc4220ba5a26dd0f31305e8b703d8ee82",
+    "development/raid-rocket-trio-north-target.json": "f6eb0691eaa20f2d734c81e615c7557a994f1e74e8ae8c59d8faa74642c76a5d",
+    "development/raid-split-guard-hidden-south.json": "d37605dda58e48b75dff9dc86f7a0f1e5e9678f4d4f7bae27c2d7bc55566fbff",
+    "development/raid-two-guards-visible-contact.json": "9decaf7feab97d2a0f9ec83cbc6c6a99d41ed08c79f7b11345774332440416fd",
+    "development/withdraw-spread-pursued-column.json": "3d5e0b0d7f7ad4ebe6abf3f6c1d9f4d74b6be187ef1205bb7e4f3321c30d9e58",
+    "evaluation/defend-south-yard-rocket-pressure.json": "f28dc5ca9d3a70348bb1726a4b968e7dd4ad400e5faddde378ad8f38b9a26476",
+    "evaluation/raid-close-rockets-separated-escorts.json": "2b956a4dd2f8aad185e937ac1ce780956701b64e7e1bbd155ab5fe470470dd25",
+    "evaluation/raid-guard-pair-asymmetric-fan.json": "8ca0ac07404053cb5ddecf8b360dea1c1bb750409123df2e129e6d4681b36b9b",
+    "evaluation/raid-hidden-flash-artillery-triangle.json": "7874f1077eb82f8abfea20ee4744a27d5839e8cd5e3dab80bd52727fdb48e271",
+    "evaluation/raid-rockets-dual-flank-low-target.json": "c83a7e2f5db190d9520705bbf58f22f071bf79fa4a4793862c8b4fa7d9a66c46",
+    "evaluation/raid-twin-artillery-visible-oblique.json": "12e679b8a79098f89c1db1402e5a5cbf8bb4c663dc5543e8448d1fc022ba750e",
+    "evaluation/raid-wide-rocket-artillery-picket.json": "2d131c5f12cea9fcb55f622e1ee76bf08ee9a3ffe47fc3dc91a31fa6aa455d27",
+    "evaluation/withdraw-mirrored-diagonal-support.json": "67e7489ef142f0bb2c6dbb76b1726a14a3f58dd0ddd6902b2d55ecb5c467affc",
+    "inputs/catalog.json": "7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc",
+    "inputs/map.json": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+    "train/raid-artillery-short-escort-screen.json": "2849ff7c12e4fc553301511e95b7ac4aa8ce4f120f5dcf4aeaeb240f284c1d35",
+    "train/raid-even-guards-hidden-ahead.json": "5643b1900c8efbea9f60cf2d73e3f0fae0f28d8621e2b2f343ec337db16a0991",
+    "train/raid-hidden-north-rocket-flank.json": "e23fa427be8e0b60dad43181772a509ecd0ff8b71892e205aacc833edc1b529b",
+    "train/raid-lagging-guard-wide-column.json": "813319376910bf101cf3d5d63cf9ab75edb9d6dc06cc300c3cee70fc0d7e9fce",
+    "train/raid-rockets-head-on-picket.json": "bd6f4300fb1929ed6590f4f1330c195b6d05336c1ed668055463da7b0ed0e9a3",
+    "train/raid-rockets-low-sight-oblique.json": "4b9332acffeff99451e18967d773d08c0c99d0c98dd496d53f3aae487b738211",
+    "train/raid-tight-start-lateral-guard.json": "8e7d01b9ce12c03024fd74d3b5f76426298cced6a38930df6134b503317a6790",
+    "train/raid-visible-south-raider-crossing.json": "d280bbe24d938f5d489e6be4ec0f3645d148d8bffac05d51292c81cd44c205ad"
+  },
+  "rules": {
+    "dedup": "22 name/seed/path-independent identities are unique and differ from pinned templates. Reserved family combinations and geometries are separately authored, never seed-only copies.",
+    "development": "Four Raid cases plus one Defend and one Withdraw guard; all failures retained.",
+    "evaluation": "E3 is untouched. Never execute or read outcomes during preparation, preflight, training, selection or debugging. Evaluate once only after final selection if separately authorized.",
+    "failure": "Do not drop, edit, relabel, replace seeds, or cherry-pick any failed case after preflight. Keep actor/referee disagreement and loss failures visible; report prerequisite failures.",
+    "knowledge": "Only native LOS plus natural remembered contacts; no seeded knowledge/radar. Visibility/remembered transitions depend on native motion and require replay verification; not guaranteed by static design.",
+    "seeds": "T3 and D3 seed sets are disjoint from one another and earlier optimization seeds. E3 reuses numerical R2 seeds 401/409 on entirely new physical identities; statistical independence is not claimed.",
+    "train": "Safe-search fitness and candidate ranking use both train and development (28 cells). Development is exposed optimization/selection data, not held-out evaluation."
+  },
+  "scenarios": [
+    {
+      "arrival_time_spread_seconds": 6.96,
+      "combat_totals": [
+        {
+          "dps": 303.947,
+          "hp": 3260.0
+        },
+        {
+          "dps": 311.316,
+          "hp": 2190.0
+        }
+      ],
+      "dps_ratio": 0.976,
+      "enemy_combat_indices_hidden_at_tick0": [
+        1,
+        2,
+        3
+      ],
+      "enemy_combat_indices_visible_at_tick0": [
+        0
+      ],
+      "hp_ratio": 1.489,
+      "identity_sha256": "3e0a8d21a9454a520187f112cce4d9a572966459e0a959f5bd9c9454f62e5020",
+      "intent": "rocket majority; currently visible head-on picket; scarce short-range witness",
+      "max_ticks": 1830,
+      "minimum_spawn_distance": 156.52,
+      "mirrored_x": false,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "train",
+      "path": "train/raid-rockets-head-on-picket.json",
+      "rosters": [
+        {
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 3
+        },
+        {
+          "armflash": 1,
+          "armpw": 2,
+          "armrock": 1
+        }
+      ],
+      "seeds": [
+        307,
+        311
+      ],
+      "source": "train/00-raid-open-road-favorable-two-defenders.json",
+      "source_sha256": "1d7077e6896371b32b4de8241fc998ec7b344f51a13f1f7c1d25bc096a42e93a",
+      "target_region_center_distance": 836.01
+    },
+    {
+      "arrival_time_spread_seconds": 28.21,
+      "combat_totals": [
+        {
+          "dps": 536.975,
+          "hp": 4400.0
+        },
+        {
+          "dps": 404.649,
+          "hp": 3410.0
+        }
+      ],
+      "dps_ratio": 1.327,
+      "enemy_combat_indices_hidden_at_tick0": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "enemy_combat_indices_visible_at_tick0": [],
+      "hp_ratio": 1.29,
+      "identity_sha256": "5db92c58b0365e5975ceadb5f3e883f938ca49ce66fa2fc620981e0493421fb8",
+      "intent": "slow guard/artillery lag behind fast column; oblique target approach",
+      "max_ticks": 2010,
+      "minimum_spawn_distance": 152.32,
+      "mirrored_x": true,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "train",
+      "path": "train/raid-lagging-guard-wide-column.json",
+      "rosters": [
+        {
+          "armart": 1,
+          "armflash": 1,
+          "armpw": 2,
+          "armrock": 1,
+          "armwar": 1
+        },
+        {
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1,
+          "armwar": 1
+        }
+      ],
+      "seeds": [
+        307,
+        311
+      ],
+      "source": "train/01-raid-crossfire-moderate-three-defenders.json",
+      "source_sha256": "8b505c90be2b8901e8f5b2b323e1b5a85a15b1d8a84a00a6a68426e2d75d6443",
+      "target_region_center_distance": 891.07
+    },
+    {
+      "arrival_time_spread_seconds": 17.15,
+      "combat_totals": [
+        {
+          "dps": 494.649,
+          "hp": 3780.0
+        },
+        {
+          "dps": 263.641,
+          "hp": 2440.0
+        }
+      ],
+      "dps_ratio": 1.876,
+      "enemy_combat_indices_hidden_at_tick0": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "enemy_combat_indices_visible_at_tick0": [],
+      "hp_ratio": 1.549,
+      "identity_sha256": "1575905e2ab7842bc2be13dbbd2fa02e631ac6107cf29037a32b418422d96f0e",
+      "intent": "initially hidden north flank; three weapon classes; side approach",
+      "max_ticks": 1830,
+      "minimum_spawn_distance": 200.0,
+      "mirrored_x": false,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "train",
+      "path": "train/raid-hidden-north-rocket-flank.json",
+      "rosters": [
+        {
+          "armflash": 1,
+          "armpw": 2,
+          "armrock": 1,
+          "armwar": 1
+        },
+        {
+          "armart": 1,
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1
+        }
+      ],
+      "seeds": [
+        307,
+        311
+      ],
+      "source": "train/00-raid-open-road-favorable-two-defenders.json",
+      "source_sha256": "1d7077e6896371b32b4de8241fc998ec7b344f51a13f1f7c1d25bc096a42e93a",
+      "target_region_center_distance": 865.56
+    },
+    {
+      "arrival_time_spread_seconds": 11.44,
+      "combat_totals": [
+        {
+          "dps": 304.957,
+          "hp": 3160.0
+        },
+        {
+          "dps": 404.649,
+          "hp": 3410.0
+        }
+      ],
+      "dps_ratio": 0.754,
+      "enemy_combat_indices_hidden_at_tick0": [
+        1,
+        2,
+        3
+      ],
+      "enemy_combat_indices_visible_at_tick0": [
+        0
+      ],
+      "hp_ratio": 0.927,
+      "identity_sha256": "ea6b356e41e12d5f2b13b51c924243adf29f60452f72b09d3208556383ffe7f5",
+      "intent": "visible lateral fast contact; contact memory may emerge naturally after LOS loss",
+      "max_ticks": 2010,
+      "minimum_spawn_distance": 210.0,
+      "mirrored_x": false,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "train",
+      "path": "train/raid-visible-south-raider-crossing.json",
+      "rosters": [
+        {
+          "armart": 1,
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 2
+        },
+        {
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1,
+          "armwar": 1
+        }
+      ],
+      "seeds": [
+        307,
+        311
+      ],
+      "source": "train/01-raid-crossfire-moderate-three-defenders.json",
+      "source_sha256": "8b505c90be2b8901e8f5b2b323e1b5a85a15b1d8a84a00a6a68426e2d75d6443",
+      "target_region_center_distance": 871.7
+    },
+    {
+      "arrival_time_spread_seconds": 21.47,
+      "combat_totals": [
+        {
+          "dps": 537.984,
+          "hp": 4300.0
+        },
+        {
+          "dps": 263.641,
+          "hp": 2440.0
+        }
+      ],
+      "dps_ratio": 2.041,
+      "enemy_combat_indices_hidden_at_tick0": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "enemy_combat_indices_visible_at_tick0": [],
+      "hp_ratio": 1.762,
+      "identity_sha256": "cda73e79c42738ed4ce6d40c1f512bc2a08a34eef5ed1489fa0321a013a118d6",
+      "intent": "two artillery with short-range escorts; large arrival spread",
+      "max_ticks": 2010,
+      "minimum_spawn_distance": 165.53,
+      "mirrored_x": true,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "train",
+      "path": "train/raid-artillery-short-escort-screen.json",
+      "rosters": [
+        {
+          "armart": 2,
+          "armflash": 1,
+          "armpw": 2,
+          "armwar": 1
+        },
+        {
+          "armart": 1,
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1
+        }
+      ],
+      "seeds": [
+        307,
+        311
+      ],
+      "source": "train/01-raid-crossfire-moderate-three-defenders.json",
+      "source_sha256": "8b505c90be2b8901e8f5b2b323e1b5a85a15b1d8a84a00a6a68426e2d75d6443",
+      "target_region_center_distance": 864.0
+    },
+    {
+      "arrival_time_spread_seconds": 16.62,
+      "combat_totals": [
+        {
+          "dps": 404.649,
+          "hp": 3410.0
+        },
+        {
+          "dps": 404.649,
+          "hp": 3410.0
+        }
+      ],
+      "dps_ratio": 1.0,
+      "enemy_combat_indices_hidden_at_tick0": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "enemy_combat_indices_visible_at_tick0": [],
+      "hp_ratio": 1.0,
+      "identity_sha256": "c08e73814f96db9f2ae6eb68271f649ddf9537d1433638080a1c668a95b6c770",
+      "intent": "near-parity actual health; hidden infantry ahead; full-range mix",
+      "max_ticks": 1830,
+      "minimum_spawn_distance": 184.39,
+      "mirrored_x": false,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "train",
+      "path": "train/raid-even-guards-hidden-ahead.json",
+      "rosters": [
+        {
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1,
+          "armwar": 1
+        },
+        {
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1,
+          "armwar": 1
+        }
+      ],
+      "seeds": [
+        307,
+        311
+      ],
+      "source": "train/00-raid-open-road-favorable-two-defenders.json",
+      "source_sha256": "1d7077e6896371b32b4de8241fc998ec7b344f51a13f1f7c1d25bc096a42e93a",
+      "target_region_center_distance": 857.93
+    },
+    {
+      "arrival_time_spread_seconds": 4.42,
+      "combat_totals": [
+        {
+          "dps": 303.947,
+          "hp": 2900.0
+        },
+        {
+          "dps": 405.659,
+          "hp": 3310.0
+        }
+      ],
+      "dps_ratio": 0.749,
+      "enemy_combat_indices_hidden_at_tick0": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "enemy_combat_indices_visible_at_tick0": [],
+      "hp_ratio": 0.876,
+      "identity_sha256": "7988fc8ba18d18acd58ec9dc2827fbcabfbcec0ccbbe0fb40707c6af5ffb630c",
+      "intent": "rocket range exceeds own sight; scout witnesses from target flank",
+      "max_ticks": 2010,
+      "minimum_spawn_distance": 222.04,
+      "mirrored_x": true,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "train",
+      "path": "train/raid-rockets-low-sight-oblique.json",
+      "rosters": [
+        {
+          "armpw": 2,
+          "armrock": 3
+        },
+        {
+          "armart": 1,
+          "armflash": 1,
+          "armpw": 1,
+          "armwar": 1
+        }
+      ],
+      "seeds": [
+        307,
+        311
+      ],
+      "source": "train/01-raid-crossfire-moderate-three-defenders.json",
+      "source_sha256": "8b505c90be2b8901e8f5b2b323e1b5a85a15b1d8a84a00a6a68426e2d75d6443",
+      "target_region_center_distance": 899.36
+    },
+    {
+      "arrival_time_spread_seconds": 17.22,
+      "combat_totals": [
+        {
+          "dps": 494.649,
+          "hp": 3780.0
+        },
+        {
+          "dps": 404.649,
+          "hp": 3410.0
+        }
+      ],
+      "dps_ratio": 1.222,
+      "enemy_combat_indices_hidden_at_tick0": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "enemy_combat_indices_visible_at_tick0": [],
+      "hp_ratio": 1.109,
+      "identity_sha256": "c5c96aa7f008bec71882086d6e5ac0e04c4010f33016fdba0ea6ce7a6517ff19",
+      "intent": "tight but nonoverlapping start; hidden southern guard; contrasted wide-column geometry",
+      "max_ticks": 1830,
+      "minimum_spawn_distance": 106.3,
+      "mirrored_x": true,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "train",
+      "path": "train/raid-tight-start-lateral-guard.json",
+      "rosters": [
+        {
+          "armflash": 1,
+          "armpw": 2,
+          "armrock": 1,
+          "armwar": 1
+        },
+        {
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1,
+          "armwar": 1
+        }
+      ],
+      "seeds": [
+        307,
+        311
+      ],
+      "source": "train/00-raid-open-road-favorable-two-defenders.json",
+      "source_sha256": "1d7077e6896371b32b4de8241fc998ec7b344f51a13f1f7c1d25bc096a42e93a",
+      "target_region_center_distance": 860.8
+    },
+    {
+      "arrival_time_spread_seconds": 9.08,
+      "combat_totals": [
+        {
+          "dps": 303.947,
+          "hp": 3260.0
+        },
+        {
+          "dps": 404.649,
+          "hp": 3410.0
+        }
+      ],
+      "dps_ratio": 0.751,
+      "enemy_combat_indices_hidden_at_tick0": [
+        1,
+        2,
+        3
+      ],
+      "enemy_combat_indices_visible_at_tick0": [
+        0
+      ],
+      "hp_ratio": 0.956,
+      "identity_sha256": "c3eeab08a587d80cc08f6bf2587e22e684649211aaa370fadc4769b1d617a30d",
+      "intent": "rocket dominance with visible raider on a side approach",
+      "max_ticks": 2010,
+      "minimum_spawn_distance": 220.23,
+      "mirrored_x": false,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "development",
+      "path": "development/raid-rocket-trio-north-target.json",
+      "rosters": [
+        {
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 3
+        },
+        {
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1,
+          "armwar": 1
+        }
+      ],
+      "seeds": [
+        313,
+        317
+      ],
+      "source": "train/01-raid-crossfire-moderate-three-defenders.json",
+      "source_sha256": "8b505c90be2b8901e8f5b2b323e1b5a85a15b1d8a84a00a6a68426e2d75d6443",
+      "target_region_center_distance": 911.28
+    },
+    {
+      "arrival_time_spread_seconds": 26.19,
+      "combat_totals": [
+        {
+          "dps": 446.975,
+          "hp": 4030.0
+        },
+        {
+          "dps": 404.649,
+          "hp": 3410.0
+        }
+      ],
+      "dps_ratio": 1.105,
+      "enemy_combat_indices_hidden_at_tick0": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "enemy_combat_indices_visible_at_tick0": [],
+      "hp_ratio": 1.182,
+      "identity_sha256": "791c1d5ff1d49f23ae10029f93d04ec4d8bbe9b2e94b9460524281d625a701e1",
+      "intent": "long lag and hidden south flank; five-unit mixed roster",
+      "max_ticks": 2010,
+      "minimum_spawn_distance": 266.27,
+      "mirrored_x": true,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "development",
+      "path": "development/raid-split-guard-hidden-south.json",
+      "rosters": [
+        {
+          "armart": 1,
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1,
+          "armwar": 1
+        },
+        {
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1,
+          "armwar": 1
+        }
+      ],
+      "seeds": [
+        313,
+        317
+      ],
+      "source": "train/01-raid-crossfire-moderate-three-defenders.json",
+      "source_sha256": "8b505c90be2b8901e8f5b2b323e1b5a85a15b1d8a84a00a6a68426e2d75d6443",
+      "target_region_center_distance": 874.03
+    },
+    {
+      "arrival_time_spread_seconds": 17.03,
+      "combat_totals": [
+        {
+          "dps": 587.982,
+          "hp": 5000.0
+        },
+        {
+          "dps": 263.641,
+          "hp": 2440.0
+        }
+      ],
+      "dps_ratio": 2.23,
+      "enemy_combat_indices_hidden_at_tick0": [
+        1,
+        2,
+        3
+      ],
+      "enemy_combat_indices_visible_at_tick0": [
+        0
+      ],
+      "hp_ratio": 2.049,
+      "identity_sha256": "38ddad0387ca64fdb15305d614aaaab410afe8a07b18bab78914849a6e8eb1bf",
+      "intent": "guard-heavy support; visible fast contact against remembered future contacts",
+      "max_ticks": 1830,
+      "minimum_spawn_distance": 206.16,
+      "mirrored_x": false,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "development",
+      "path": "development/raid-two-guards-visible-contact.json",
+      "rosters": [
+        {
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1,
+          "armwar": 2
+        },
+        {
+          "armart": 1,
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1
+        }
+      ],
+      "seeds": [
+        313,
+        317
+      ],
+      "source": "train/00-raid-open-road-favorable-two-defenders.json",
+      "source_sha256": "1d7077e6896371b32b4de8241fc998ec7b344f51a13f1f7c1d25bc096a42e93a",
+      "target_region_center_distance": 864.84
+    },
+    {
+      "arrival_time_spread_seconds": 11.91,
+      "combat_totals": [
+        {
+          "dps": 305.967,
+          "hp": 2700.0
+        },
+        {
+          "dps": 404.649,
+          "hp": 3410.0
+        }
+      ],
+      "dps_ratio": 0.756,
+      "enemy_combat_indices_hidden_at_tick0": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "enemy_combat_indices_visible_at_tick0": [],
+      "hp_ratio": 0.792,
+      "identity_sha256": "757e98b3f7d531ecc068b2e46ed66efabe18e99d2e65f4dfcfd794f55bd6a670",
+      "intent": "target far from region centre; hidden forward infantry; mixed support",
+      "max_ticks": 2010,
+      "minimum_spawn_distance": 247.59,
+      "mirrored_x": true,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "development",
+      "path": "development/raid-artillery-rocket-offset-asset.json",
+      "rosters": [
+        {
+          "armart": 2,
+          "armpw": 2,
+          "armrock": 1
+        },
+        {
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1,
+          "armwar": 1
+        }
+      ],
+      "seeds": [
+        313,
+        317
+      ],
+      "source": "train/01-raid-crossfire-moderate-three-defenders.json",
+      "source_sha256": "8b505c90be2b8901e8f5b2b323e1b5a85a15b1d8a84a00a6a68426e2d75d6443",
+      "target_region_center_distance": 938.53
+    },
+    {
+      "arrival_time_spread_seconds": null,
+      "combat_totals": [
+        {
+          "dps": 446.975,
+          "hp": 4030.0
+        },
+        {
+          "dps": 494.649,
+          "hp": 4140.0
+        }
+      ],
+      "dps_ratio": 0.904,
+      "enemy_combat_indices_hidden_at_tick0": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "enemy_combat_indices_visible_at_tick0": [],
+      "hp_ratio": 0.973,
+      "identity_sha256": "eeb678057499c4d13c5464c7f545ad79973a31ae1bb2054b308ecb5aa598f1bd",
+      "intent": "guard: own named asset, active opposing raid; unchanged defend objective",
+      "max_ticks": 1830,
+      "minimum_spawn_distance": 187.88,
+      "mirrored_x": true,
+      "mission_pair": [
+        "defend",
+        "raid"
+      ],
+      "partition": "development",
+      "path": "development/defend-offset-yard-mixed-raid.json",
+      "rosters": [
+        {
+          "armart": 1,
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1,
+          "armwar": 1
+        },
+        {
+          "armflash": 2,
+          "armpw": 1,
+          "armrock": 1,
+          "armwar": 1
+        }
+      ],
+      "seeds": [
+        313,
+        317
+      ],
+      "source": "development/00-defend-eastern-factory.json",
+      "source_sha256": "be358f2a5b5436e703b6ac923831f491d847aa7fd95dc4e0d64bb6ca3192ded5",
+      "target_region_center_distance": 816.63
+    },
+    {
+      "arrival_time_spread_seconds": null,
+      "combat_totals": [
+        {
+          "dps": 446.975,
+          "hp": 4030.0
+        },
+        {
+          "dps": 446.975,
+          "hp": 4030.0
+        }
+      ],
+      "dps_ratio": 1.0,
+      "enemy_combat_indices_hidden_at_tick0": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "enemy_combat_indices_visible_at_tick0": [],
+      "hp_ratio": 1.0,
+      "identity_sha256": "7764d2c213af340f8211df87254e94594f6403737d28e6fb7fcf2750f1ec60e0",
+      "intent": "guard: physical withdrawal to inherited rally; masked Regroup remains a guard",
+      "max_ticks": 1380,
+      "minimum_spawn_distance": 194.16,
+      "mirrored_x": false,
+      "mission_pair": [
+        "withdraw",
+        "raid"
+      ],
+      "partition": "development",
+      "path": "development/withdraw-spread-pursued-column.json",
+      "rosters": [
+        {
+          "armart": 1,
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1,
+          "armwar": 1
+        },
+        {
+          "armart": 1,
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1,
+          "armwar": 1
+        }
+      ],
+      "seeds": [
+        313,
+        317
+      ],
+      "source": "development/02-withdraw-southwest-column.json",
+      "source_sha256": "380e9b155d7a2c38614d79c5546e9ec4186d08813d9c6ed4f93c5300c7816c6d",
+      "target_region_center_distance": null
+    },
+    {
+      "arrival_time_spread_seconds": 21.86,
+      "combat_totals": [
+        {
+          "dps": 397.281,
+          "hp": 4120.0
+        },
+        {
+          "dps": 404.649,
+          "hp": 3410.0
+        }
+      ],
+      "dps_ratio": 0.982,
+      "enemy_combat_indices_hidden_at_tick0": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "enemy_combat_indices_visible_at_tick0": [],
+      "hp_ratio": 1.208,
+      "identity_sha256": "2378f5433921713f6221fba0c7ec4ad0dee10aadb3792fc2d3695d7538b420cb",
+      "intent": "reserved combination: rocket dominance, lagging guard and two hidden flanks",
+      "max_ticks": 2010,
+      "minimum_spawn_distance": 281.78,
+      "mirrored_x": true,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "evaluation",
+      "path": "evaluation/raid-rockets-dual-flank-low-target.json",
+      "rosters": [
+        {
+          "armpw": 1,
+          "armrock": 3,
+          "armwar": 1
+        },
+        {
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1,
+          "armwar": 1
+        }
+      ],
+      "seeds": [
+        401,
+        409
+      ],
+      "source": "train/01-raid-crossfire-moderate-three-defenders.json",
+      "source_sha256": "8b505c90be2b8901e8f5b2b323e1b5a85a15b1d8a84a00a6a68426e2d75d6443",
+      "target_region_center_distance": 948.19
+    },
+    {
+      "arrival_time_spread_seconds": 21.37,
+      "combat_totals": [
+        {
+          "dps": 447.984,
+          "hp": 3930.0
+        },
+        {
+          "dps": 404.649,
+          "hp": 3410.0
+        }
+      ],
+      "dps_ratio": 1.107,
+      "enemy_combat_indices_hidden_at_tick0": [
+        1,
+        2,
+        3
+      ],
+      "enemy_combat_indices_visible_at_tick0": [
+        0
+      ],
+      "hp_ratio": 1.152,
+      "identity_sha256": "fca73ef352e7a1b83dab4fe12f5210e158c4429f3b64980b7a8459ff443d8538",
+      "intent": "reserved combination: visible contact, dual long support and north asset",
+      "max_ticks": 2010,
+      "minimum_spawn_distance": 208.81,
+      "mirrored_x": false,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "evaluation",
+      "path": "evaluation/raid-twin-artillery-visible-oblique.json",
+      "rosters": [
+        {
+          "armart": 2,
+          "armflash": 1,
+          "armpw": 1,
+          "armwar": 1
+        },
+        {
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1,
+          "armwar": 1
+        }
+      ],
+      "seeds": [
+        401,
+        409
+      ],
+      "source": "train/01-raid-crossfire-moderate-three-defenders.json",
+      "source_sha256": "8b505c90be2b8901e8f5b2b323e1b5a85a15b1d8a84a00a6a68426e2d75d6443",
+      "target_region_center_distance": 918.46
+    },
+    {
+      "arrival_time_spread_seconds": 24.63,
+      "combat_totals": [
+        {
+          "dps": 587.982,
+          "hp": 5000.0
+        },
+        {
+          "dps": 356.975,
+          "hp": 3660.0
+        }
+      ],
+      "dps_ratio": 1.647,
+      "enemy_combat_indices_hidden_at_tick0": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "enemy_combat_indices_visible_at_tick0": [],
+      "hp_ratio": 1.366,
+      "identity_sha256": "17485998a42e841ba5b778ff5b6b7d770f4dc68419a20d31680e7c39acc94c97",
+      "intent": "reserved combination: asymmetric fan, guard pair and longer enemy support",
+      "max_ticks": 1830,
+      "minimum_spawn_distance": 304.14,
+      "mirrored_x": true,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "evaluation",
+      "path": "evaluation/raid-guard-pair-asymmetric-fan.json",
+      "rosters": [
+        {
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1,
+          "armwar": 2
+        },
+        {
+          "armart": 1,
+          "armflash": 1,
+          "armrock": 1,
+          "armwar": 1
+        }
+      ],
+      "seeds": [
+        401,
+        409
+      ],
+      "source": "train/00-raid-open-road-favorable-two-defenders.json",
+      "source_sha256": "1d7077e6896371b32b4de8241fc998ec7b344f51a13f1f7c1d25bc096a42e93a",
+      "target_region_center_distance": 889.63
+    },
+    {
+      "arrival_time_spread_seconds": 10.19,
+      "combat_totals": [
+        {
+          "dps": 303.947,
+          "hp": 3260.0
+        },
+        {
+          "dps": 404.649,
+          "hp": 3410.0
+        }
+      ],
+      "dps_ratio": 0.751,
+      "enemy_combat_indices_hidden_at_tick0": [
+        1,
+        2,
+        3
+      ],
+      "enemy_combat_indices_visible_at_tick0": [
+        0
+      ],
+      "hp_ratio": 0.956,
+      "identity_sha256": "a477385ff55f9b7a1af816165f83d46cd54b904eb188ddc7edefe71a08a1c880",
+      "intent": "reserved combination: visible infantry, rocket core, far separated escorts",
+      "max_ticks": 1830,
+      "minimum_spawn_distance": 190.0,
+      "mirrored_x": false,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "evaluation",
+      "path": "evaluation/raid-close-rockets-separated-escorts.json",
+      "rosters": [
+        {
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 3
+        },
+        {
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1,
+          "armwar": 1
+        }
+      ],
+      "seeds": [
+        401,
+        409
+      ],
+      "source": "train/00-raid-open-road-favorable-two-defenders.json",
+      "source_sha256": "1d7077e6896371b32b4de8241fc998ec7b344f51a13f1f7c1d25bc096a42e93a",
+      "target_region_center_distance": 857.55
+    },
+    {
+      "arrival_time_spread_seconds": 17.74,
+      "combat_totals": [
+        {
+          "dps": 446.975,
+          "hp": 3670.0
+        },
+        {
+          "dps": 263.641,
+          "hp": 2440.0
+        }
+      ],
+      "dps_ratio": 1.695,
+      "enemy_combat_indices_hidden_at_tick0": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "enemy_combat_indices_visible_at_tick0": [],
+      "hp_ratio": 1.504,
+      "identity_sha256": "a4eda9c19f41e6cc12aa4fd371d4773a85872abcc799a369cf391cf0e1012191",
+      "intent": "reserved combination: triangular mixed support and hidden fast flank",
+      "max_ticks": 2010,
+      "minimum_spawn_distance": 277.85,
+      "mirrored_x": true,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "evaluation",
+      "path": "evaluation/raid-hidden-flash-artillery-triangle.json",
+      "rosters": [
+        {
+          "armart": 1,
+          "armpw": 2,
+          "armrock": 1,
+          "armwar": 1
+        },
+        {
+          "armart": 1,
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1
+        }
+      ],
+      "seeds": [
+        401,
+        409
+      ],
+      "source": "train/01-raid-crossfire-moderate-three-defenders.json",
+      "source_sha256": "8b505c90be2b8901e8f5b2b323e1b5a85a15b1d8a84a00a6a68426e2d75d6443",
+      "target_region_center_distance": 857.58
+    },
+    {
+      "arrival_time_spread_seconds": 16.33,
+      "combat_totals": [
+        {
+          "dps": 394.957,
+          "hp": 3530.0
+        },
+        {
+          "dps": 356.975,
+          "hp": 3660.0
+        }
+      ],
+      "dps_ratio": 1.106,
+      "enemy_combat_indices_hidden_at_tick0": [
+        1,
+        2,
+        3
+      ],
+      "enemy_combat_indices_visible_at_tick0": [
+        0
+      ],
+      "hp_ratio": 0.964,
+      "identity_sha256": "26b8d8cb4630d2e8ca703fc10cee64598548b20818d648292c03eb2580493199",
+      "intent": "reserved combination: widest rocket split, artillery lag, visible picket",
+      "max_ticks": 2010,
+      "minimum_spawn_distance": 256.32,
+      "mirrored_x": false,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "partition": "evaluation",
+      "path": "evaluation/raid-wide-rocket-artillery-picket.json",
+      "rosters": [
+        {
+          "armart": 1,
+          "armflash": 1,
+          "armpw": 2,
+          "armrock": 2
+        },
+        {
+          "armart": 1,
+          "armflash": 1,
+          "armrock": 1,
+          "armwar": 1
+        }
+      ],
+      "seeds": [
+        401,
+        409
+      ],
+      "source": "train/01-raid-crossfire-moderate-three-defenders.json",
+      "source_sha256": "8b505c90be2b8901e8f5b2b323e1b5a85a15b1d8a84a00a6a68426e2d75d6443",
+      "target_region_center_distance": 915.26
+    },
+    {
+      "arrival_time_spread_seconds": null,
+      "combat_totals": [
+        {
+          "dps": 398.29,
+          "hp": 4020.0
+        },
+        {
+          "dps": 446.975,
+          "hp": 4030.0
+        }
+      ],
+      "dps_ratio": 0.891,
+      "enemy_combat_indices_hidden_at_tick0": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "enemy_combat_indices_visible_at_tick0": [],
+      "hp_ratio": 0.998,
+      "identity_sha256": "8f10570970a39266b6f5cd0e9cf3147d8199b7be02c4c36d884e39d5b27d5f0b",
+      "intent": "reserved guard: south asset and split rocket defense under mixed pressure",
+      "max_ticks": 1830,
+      "minimum_spawn_distance": 214.01,
+      "mirrored_x": false,
+      "mission_pair": [
+        "defend",
+        "raid"
+      ],
+      "partition": "evaluation",
+      "path": "evaluation/defend-south-yard-rocket-pressure.json",
+      "rosters": [
+        {
+          "armart": 1,
+          "armpw": 1,
+          "armrock": 2,
+          "armwar": 1
+        },
+        {
+          "armart": 1,
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1,
+          "armwar": 1
+        }
+      ],
+      "seeds": [
+        401,
+        409
+      ],
+      "source": "development/00-defend-eastern-factory.json",
+      "source_sha256": "be358f2a5b5436e703b6ac923831f491d847aa7fd95dc4e0d64bb6ca3192ded5",
+      "target_region_center_distance": 876.09
+    },
+    {
+      "arrival_time_spread_seconds": null,
+      "combat_totals": [
+        {
+          "dps": 536.975,
+          "hp": 4400.0
+        },
+        {
+          "dps": 446.975,
+          "hp": 4030.0
+        }
+      ],
+      "dps_ratio": 1.201,
+      "enemy_combat_indices_hidden_at_tick0": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "enemy_combat_indices_visible_at_tick0": [],
+      "hp_ratio": 1.092,
+      "identity_sha256": "2a15402a53ace86ec89810720eac5352cd0f37de1fd245d60119ebbf79fc7e50",
+      "intent": "reserved guard: mirrored diagonal withdrawal with displaced slow support",
+      "max_ticks": 1380,
+      "minimum_spawn_distance": 230.22,
+      "mirrored_x": true,
+      "mission_pair": [
+        "withdraw",
+        "raid"
+      ],
+      "partition": "evaluation",
+      "path": "evaluation/withdraw-mirrored-diagonal-support.json",
+      "rosters": [
+        {
+          "armart": 1,
+          "armflash": 1,
+          "armpw": 2,
+          "armrock": 1,
+          "armwar": 1
+        },
+        {
+          "armart": 1,
+          "armflash": 1,
+          "armpw": 1,
+          "armrock": 1,
+          "armwar": 1
+        }
+      ],
+      "seeds": [
+        401,
+        409
+      ],
+      "source": "development/02-withdraw-southwest-column.json",
+      "source_sha256": "380e9b155d7a2c38614d79c5546e9ec4186d08813d9c6ed4f93c5300c7816c6d",
+      "target_region_center_distance": null
+    }
+  ],
+  "schema_version": 1,
+  "seeds": {
+    "development": [
+      313,
+      317
+    ],
+    "evaluation": [
+      401,
+      409
+    ],
+    "train": [
+      307,
+      311
+    ]
+  },
+  "source_archive": "../bar-diverse-platoon-sources",
+  "source_sha256": {
+    "development/00-defend-eastern-factory.json": "be358f2a5b5436e703b6ac923831f491d847aa7fd95dc4e0d64bb6ca3192ded5",
+    "development/02-withdraw-southwest-column.json": "380e9b155d7a2c38614d79c5546e9ec4186d08813d9c6ed4f93c5300c7816c6d",
+    "train/00-raid-open-road-favorable-two-defenders.json": "1d7077e6896371b32b4de8241fc998ec7b344f51a13f1f7c1d25bc096a42e93a",
+    "train/01-raid-crossfire-moderate-three-defenders.json": "8b505c90be2b8901e8f5b2b323e1b5a85a15b1d8a84a00a6a68426e2d75d6443"
+  },
+  "status": "predeclared before ACH-1022 episodes",
+  "unit_reference": {
+    "armart": {
+      "health": 620.0,
+      "role": "slow long-range artillery",
+      "sight": 364.0,
+      "speed": 54,
+      "weapons": [
+        {
+          "accuracy": 0.01678,
+          "area_of_effect": 37.5,
+          "avoid_friendly": true,
+          "avoid_ground": true,
+          "burst": 1,
+          "burst_rate": 0.0,
+          "collide_enemy": true,
+          "collide_non_target": true,
+          "coverage_range": 0.0,
+          "damage": 182.0,
+          "damage_by_armour": {
+            "subs": 61.0,
+            "vtol": 20.0
+          },
+          "damage_duration": 0.0,
+          "edge_effectiveness": 0.15,
+          "energy_cost": 0.0,
+          "fire_tolerance": 0.34898,
+          "high_trajectory": true,
+          "hitscan": false,
+          "intercepted_by_shield_type": 0,
+          "interceptor": 0,
+          "lead_limit": -1.0,
+          "main_direction": [
+            0.0,
+            0.0,
+            1.0
+          ],
+          "manual_fire": false,
+          "max_angle_difference": 180,
+          "metal_cost": 0.0,
+          "moving_accuracy": 0.01678,
+          "name": "Long-range high-trajectory g2g plasma cannon",
+          "only_target_categories": [
+            "SURFACE"
+          ],
+          "paralyze_time": 10.0,
+          "paralyzer": false,
+          "predict_boost": 0.0,
+          "projectile_gravity": 248.40000000000003,
+          "projectile_speed": 600.0,
+          "projectiles": 1,
+          "range": 710.0,
+          "reload": 4.3,
+          "source_mount": 1,
+          "spray_angle": 0.0,
+          "stockpile": false,
+          "stockpile_limit": 1,
+          "stockpile_time": 0.0,
+          "target_move_error": 0.0,
+          "targetable": 0,
+          "turret": true,
+          "turret_pitch_speed": 40,
+          "turret_yaw_limit_degrees": 90.0,
+          "turret_yaw_speed": 110,
+          "weapon_type": "Cannon"
+        }
+      ]
+    },
+    "armflash": {
+      "health": 730.0,
+      "role": "fast short-range raider",
+      "sight": 350.0,
+      "speed": 101,
+      "weapons": [
+        {
+          "accuracy": 0.0,
+          "area_of_effect": 4,
+          "avoid_friendly": true,
+          "avoid_ground": true,
+          "burst": 3,
+          "burst_rate": 0.1,
+          "collide_enemy": true,
+          "collide_non_target": true,
+          "coverage_range": 0.0,
+          "damage": 9.0,
+          "damage_by_armour": {
+            "vtol": 2.0
+          },
+          "damage_duration": 0.0,
+          "edge_effectiveness": 0.15,
+          "energy_cost": 0.0,
+          "fire_tolerance": 0.34898,
+          "high_trajectory": false,
+          "hitscan": false,
+          "intercepted_by_shield_type": 0,
+          "interceptor": 0,
+          "lead_limit": -1.0,
+          "manual_fire": false,
+          "metal_cost": 0.0,
+          "moving_accuracy": 0.0,
+          "name": "Rapid-fire close-quarters plasma gun",
+          "only_target_categories": [
+            "NOTSUB"
+          ],
+          "paralyze_time": 10.0,
+          "paralyzer": false,
+          "predict_boost": 0.0,
+          "projectile_gravity": 130.0,
+          "projectile_speed": 600.0,
+          "projectiles": 1,
+          "range": 180.0,
+          "reload": 0.3,
+          "source_mount": 1,
+          "spray_angle": 0.11313,
+          "stockpile": false,
+          "stockpile_limit": 1,
+          "stockpile_time": 0.0,
+          "target_move_error": 0.0,
+          "targetable": 0,
+          "turret": true,
+          "turret_pitch_speed": 240,
+          "turret_yaw_speed": 240,
+          "weapon_type": "Cannon"
+        }
+      ]
+    },
+    "armflea": {
+      "health": 60.0,
+      "role": "legal LOS scout",
+      "sight": 600.0,
+      "speed": 132,
+      "weapons": [
+        {
+          "accuracy": 0.0,
+          "area_of_effect": 5.5,
+          "avoid_friendly": true,
+          "avoid_ground": true,
+          "burst": 1,
+          "burst_rate": 0.2,
+          "collide_enemy": true,
+          "collide_non_target": true,
+          "coverage_range": 0.0,
+          "damage": 24.0,
+          "damage_by_armour": {
+            "vtol": 2.0
+          },
+          "damage_duration": 0.1,
+          "edge_effectiveness": 1,
+          "energy_cost": 0.0,
+          "fire_tolerance": 0.34898,
+          "high_trajectory": false,
+          "hitscan": true,
+          "intercepted_by_shield_type": 0,
+          "interceptor": 0,
+          "lead_limit": -1.0,
+          "manual_fire": false,
+          "metal_cost": 0.0,
+          "moving_accuracy": 0.0,
+          "name": "Light Close-Quarters Fast-Firing g2g Laser",
+          "only_target_categories": [
+            "NOTSUB"
+          ],
+          "paralyze_time": 10.0,
+          "paralyzer": false,
+          "predict_boost": 0.0,
+          "projectile_gravity": 0.0,
+          "projectile_speed": 600.0,
+          "projectiles": 1,
+          "range": 140.0,
+          "reload": 0.6,
+          "source_mount": 1,
+          "spray_angle": 0.0,
+          "stockpile": false,
+          "stockpile_limit": 1,
+          "stockpile_time": 0.0,
+          "target_move_error": 0.0,
+          "targetable": 0,
+          "turret": true,
+          "turret_yaw_speed": 450,
+          "weapon_type": "BeamLaser"
+        }
+      ]
+    },
+    "armlab": {
+      "health": 2900.0,
+      "role": "mission asset",
+      "sight": 290.0,
+      "speed": 0,
+      "weapons": []
+    },
+    "armpw": {
+      "health": 370.0,
+      "role": "short-range infantry",
+      "sight": 429.0,
+      "speed": 87,
+      "weapons": [
+        {
+          "accuracy": 0.0,
+          "area_of_effect": 4,
+          "avoid_friendly": true,
+          "avoid_ground": true,
+          "burst": 3,
+          "burst_rate": 0.1,
+          "collide_enemy": true,
+          "collide_non_target": true,
+          "coverage_range": 0.0,
+          "damage": 9.0,
+          "damage_by_armour": {
+            "vtol": 2.0
+          },
+          "damage_duration": 0.0,
+          "edge_effectiveness": 0.15,
+          "energy_cost": 0.0,
+          "fire_tolerance": 0.34898,
+          "high_trajectory": false,
+          "hitscan": false,
+          "intercepted_by_shield_type": 0,
+          "interceptor": 0,
+          "lead_limit": -1.0,
+          "manual_fire": false,
+          "metal_cost": 0.0,
+          "moving_accuracy": 0.0,
+          "name": "Rapid-fire close-quarters g2g plasma guns",
+          "only_target_categories": [
+            "NOTSUB"
+          ],
+          "paralyze_time": 10.0,
+          "paralyzer": false,
+          "predict_boost": 0.0,
+          "projectile_gravity": 130.0,
+          "projectile_speed": 600.0,
+          "projectiles": 1,
+          "range": 180.0,
+          "reload": 0.3,
+          "source_mount": 1,
+          "spray_angle": 0.11313,
+          "stockpile": false,
+          "stockpile_limit": 1,
+          "stockpile_time": 0.0,
+          "target_move_error": 0.0,
+          "targetable": 0,
+          "turret": true,
+          "turret_pitch_speed": 300,
+          "turret_yaw_speed": 300,
+          "weapon_type": "Cannon"
+        }
+      ]
+    },
+    "armrock": {
+      "health": 720.0,
+      "role": "rocket skirmisher",
+      "sight": 380.0,
+      "speed": 50.7,
+      "weapons": [
+        {
+          "accuracy": 0.0,
+          "area_of_effect": 24,
+          "avoid_friendly": true,
+          "avoid_ground": true,
+          "burst": 1,
+          "burst_rate": 0.0,
+          "collide_enemy": true,
+          "collide_non_target": true,
+          "coverage_range": 0.0,
+          "damage": 157.0,
+          "damage_by_armour": {},
+          "damage_duration": 0.0,
+          "edge_effectiveness": 0.15,
+          "energy_cost": 0.0,
+          "fire_tolerance": 0.34898,
+          "high_trajectory": false,
+          "hitscan": false,
+          "intercepted_by_shield_type": 0,
+          "interceptor": 0,
+          "lead_limit": -1.0,
+          "manual_fire": false,
+          "metal_cost": 0.0,
+          "moving_accuracy": 0.0,
+          "name": "Medium g2g rocket launcher",
+          "only_target_categories": [
+            "NOTSUB"
+          ],
+          "paralyze_time": 10.0,
+          "paralyzer": false,
+          "predict_boost": 0.0,
+          "projectile_gravity": 0.0,
+          "projectile_speed": 190.0,
+          "projectiles": 1,
+          "range": 475.0,
+          "reload": 3.8,
+          "source_mount": 1,
+          "spray_angle": 0.0,
+          "stockpile": false,
+          "stockpile_limit": 1,
+          "stockpile_time": 0.0,
+          "target_move_error": 0.0,
+          "targetable": 0,
+          "turret": true,
+          "turret_pitch_speed": 180.022,
+          "turret_yaw_speed": 130.0275,
+          "weapon_type": "MissileLauncher"
+        }
+      ]
+    },
+    "armwar": {
+      "health": 1590.0,
+      "role": "slow short-range guard",
+      "sight": 380.0,
+      "speed": 45,
+      "weapons": [
+        {
+          "accuracy": 0.0,
+          "area_of_effect": 5.5,
+          "avoid_friendly": true,
+          "avoid_ground": true,
+          "burst": 1,
+          "burst_rate": 0.0,
+          "collide_enemy": true,
+          "collide_non_target": true,
+          "coverage_range": 0.0,
+          "damage": 55.0,
+          "damage_by_armour": {
+            "vtol": 9.0
+          },
+          "damage_duration": 0.12,
+          "edge_effectiveness": 1,
+          "energy_cost": 0.0,
+          "fire_tolerance": 0.43143,
+          "high_trajectory": false,
+          "hitscan": true,
+          "intercepted_by_shield_type": 0,
+          "interceptor": 0,
+          "lead_limit": -1.0,
+          "manual_fire": false,
+          "metal_cost": 0.0,
+          "moving_accuracy": 0.0,
+          "name": "Dual close-quarters g2g laser",
+          "only_target_categories": [
+            "NOTSUB"
+          ],
+          "paralyze_time": 10.0,
+          "paralyzer": false,
+          "predict_boost": 0.0,
+          "projectile_gravity": 0.0,
+          "projectile_speed": 950.0,
+          "projectiles": 1,
+          "range": 325.0,
+          "reload": 0.3,
+          "source_mount": 1,
+          "spray_angle": 0.0,
+          "stockpile": false,
+          "stockpile_limit": 1,
+          "stockpile_time": 0.0,
+          "target_move_error": 0.0,
+          "targetable": 0,
+          "turret": true,
+          "turret_pitch_speed": 200,
+          "turret_yaw_speed": 200,
+          "weapon_type": "BeamLaser"
+        }
+      ]
+    }
+  }
+}

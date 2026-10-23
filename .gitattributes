@@ -6,3 +6,9 @@ design-docs/experiments/*.patch -text whitespace=-blank-at-eol
 examples/bar-diverse-platoon-sources/**/*.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 examples/bar-diverse-platoons/**/*.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 models/platoon/diverse-review-2026-10-22.json -text
+examples/bar-headroom-platoons/**/*.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+examples/bar-extended-platoons/**/*.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+examples/bar-headroom-platoons-r3/**/*.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+design-docs/experiments/ach-1018/**/*.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+design-docs/experiments/ach-1018-headroom-2026-10-22.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+design-docs/experiments/ach-1019/**/*.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

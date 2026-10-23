@@ -18,6 +18,30 @@ fn fixture() -> EpisodeConfig {
 }
 
 #[test]
+fn migrated_v2_runtime_keeps_legacy_episode_behavior_and_records_64_inputs() {
+    let legacy = fixture();
+    let prepared = PreparedEpisode::new(&legacy).unwrap();
+    let old = prepared.run_policy_episode(&legacy).unwrap();
+    let mut v2 = legacy.clone();
+    v2.bots[0].platoon_model =
+        Some(upgrade_model_v2(legacy.bots[0].platoon_model.as_ref().unwrap()).unwrap());
+    let upgraded = prepared.run_policy_episode(&v2).unwrap();
+    assert_eq!(old.summary, upgraded.summary);
+    assert_eq!(old.final_state_hash, upgraded.final_state_hash);
+    assert_eq!(
+        old.objective_success_ticks,
+        upgraded.objective_success_ticks
+    );
+    assert_eq!(old.decisions.len(), upgraded.decisions.len());
+    for (a, b) in old.decisions.iter().zip(upgraded.decisions) {
+        assert_eq!(b.inputs.len(), 64);
+        assert_eq!(a.inputs, b.inputs[..43]);
+        assert_eq!(a.logits, b.logits);
+        assert_eq!(a.action, b.action);
+    }
+}
+
+#[test]
 fn compact_policy_trace_matches_full_native_episode_and_records_legal_inputs() {
     let c = fixture();
     let p = PreparedEpisode::new(&c).unwrap();

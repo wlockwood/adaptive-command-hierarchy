@@ -10,6 +10,7 @@ USAGE:
   ach-train --gradient-resume RUN_DIR --iterations ADDITIONAL
   ach-train --safe-tempo-config FILE --out NEW_DIR [--generations N]
   ach-train --safe-tempo-resume RUN_DIR --generations ADDITIONAL
+  ach-train --upgrade-platoon-policy FILE --out NEW_FILE
   ach-train --help
 
 Config JSON requires schema_version, train, development, seeds, development_seeds.
@@ -32,6 +33,9 @@ fn execute(args: Vec<String>) -> Result<(), String> {
     if args.is_empty() || args.iter().any(|arg| arg == "--help" || arg == "-h") {
         print!("{HELP}");
         return Ok(());
+    }
+    if args.iter().any(|arg| arg == "--upgrade-platoon-policy") {
+        return execute_policy_upgrade(args);
     }
     if args
         .iter()
@@ -81,6 +85,41 @@ fn execute(args: Vec<String>) -> Result<(), String> {
         }
         _ => Err("use either --config FILE --out NEW_DIR or --resume RUN_DIR".into()),
     }
+}
+
+fn execute_policy_upgrade(args: Vec<String>) -> Result<(), String> {
+    let mut input = None;
+    let mut output = None;
+    for pair in args.chunks(2) {
+        let value = pair.get(1).ok_or("policy upgrade options require values")?;
+        match pair[0].as_str() {
+            "--upgrade-platoon-policy" if input.is_none() => input = Some(PathBuf::from(value)),
+            "--out" if output.is_none() => output = Some(PathBuf::from(value)),
+            _ => return Err("use --upgrade-platoon-policy FILE --out NEW_FILE".into()),
+        }
+    }
+    let input = input.ok_or("policy upgrade requires an input file")?;
+    let output = output.ok_or("policy upgrade requires --out NEW_FILE")?;
+    let model = ach_core::policy::DensePolicy::from_json(
+        &std::fs::read_to_string(&input).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    let upgraded = ach_core::platoon_policy::upgrade_model_v2(&model).map_err(|e| e.to_string())?;
+    let json = upgraded.to_json().map_err(|e| e.to_string())?;
+    use std::io::Write;
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&output)
+        .map_err(|e| e.to_string())?;
+    file.write_all(json.as_bytes()).map_err(|e| e.to_string())?;
+    println!(
+        "Upgraded {} to {} ({} inputs; inherited weights preserved).",
+        input.display(),
+        output.display(),
+        upgraded.input_names.len()
+    );
+    Ok(())
 }
 
 fn execute_safe_tempo(args: Vec<String>) -> Result<(), String> {
@@ -173,5 +212,32 @@ mod tests {
             ])
             .is_err()
         );
+    }
+
+    #[test]
+    fn policy_upgrade_preserves_input_and_refuses_existing_output() {
+        let root = std::env::temp_dir().join(format!("ach-upgrade-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let input = root.join("old.json");
+        let output = root.join("new.json");
+        let original = ach_core::platoon_policy::new_model(8)
+            .unwrap()
+            .to_json()
+            .unwrap();
+        std::fs::write(&input, &original).unwrap();
+        let args = vec![
+            "--upgrade-platoon-policy".into(),
+            input.to_string_lossy().into_owned(),
+            "--out".into(),
+            output.to_string_lossy().into_owned(),
+        ];
+        assert!(execute(args.clone()).is_ok());
+        let upgraded =
+            ach_core::policy::DensePolicy::from_json(&std::fs::read_to_string(&output).unwrap())
+                .unwrap();
+        assert_eq!(upgraded.input_names.len(), 64);
+        assert_eq!(std::fs::read_to_string(&input).unwrap(), original);
+        assert!(execute(args).is_err());
+        std::fs::remove_dir_all(root).unwrap();
     }
 }

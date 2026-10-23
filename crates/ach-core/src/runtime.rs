@@ -270,6 +270,10 @@ pub struct BotConfig {
     pub shared_fire_target: SharedFireTarget,
     #[serde(skip_serializing_if = "StationRecovery::is_disabled")]
     pub station_recovery: StationRecovery,
+    /// Keep one authorized observer inside the named factory's known sight
+    /// annulus. Geometry is not destruction evidence or a terrain LOS claim.
+    #[serde(skip_serializing_if = "is_false")]
+    pub maintain_target_sight: bool,
 }
 impl Default for BotConfig {
     fn default() -> Self {
@@ -307,6 +311,7 @@ impl Default for BotConfig {
             surround_transit: SurroundTransit::Off,
             shared_fire_target: SharedFireTarget::Off,
             station_recovery: StationRecovery::Disabled,
+            maintain_target_sight: false,
         }
     }
 }
@@ -1010,12 +1015,13 @@ impl HierarchyBot {
                                 .platoon_model
                                 .as_ref()
                                 .ok_or(CoreError::Missing)?;
-                            let input = crate::platoon_policy::features(
+                            let input = crate::platoon_policy::model_features(
+                                model,
                                 order,
                                 s,
                                 &self.members,
                                 self.plan_context,
-                            );
+                            )?;
                             // One mask governs greedy, sampled, teacher, trace and PPO.
                             let mask = crate::platoon_policy::action_mask_with_raid_plan_mask(
                                 order,
@@ -1359,6 +1365,8 @@ impl HierarchyBot {
                     );
                     self.combat_positioner
                         .configure_station_recovery(self.config.station_recovery);
+                    self.combat_positioner
+                        .configure_target_sight(self.config.maintain_target_sight);
                     self.combat_positioner.configure_surround_transit(
                         self.config.surround_transit,
                         self.config.cadences.execution,
@@ -1610,18 +1618,133 @@ mod shared_fire_target_tests;
 fn station_recovery_default_config_keeps_legacy_bytes_and_roundtrips() {
     let config = BotConfig::default();
     assert_eq!(config.station_recovery, StationRecovery::Disabled);
+    assert!(!config.maintain_target_sight);
     assert_eq!(
         serde_json::to_string(&config).unwrap(),
         r#"{"doctrine":"preserve","mission":"hold","region":{"center":{"x":250.0,"z":200.0},"radius":230.0},"rally":{"x":100.0,"z":200.0},"deadline":240,"delivery_deadline":null,"expires":300,"budget":{"metal":200.0,"energy":200.0},"request_reinforcement":false,"product":"fixture-ranger","cadences":{"strategy":150,"operations":30,"quartermaster":15,"platoon":6,"squad":15,"execution":3}}"#
     );
     let omitted: BotConfig = serde_json::from_str(r#"{}"#).unwrap();
     assert_eq!(omitted.station_recovery, StationRecovery::Disabled);
+    assert!(!omitted.maintain_target_sight);
+    let sight: BotConfig = serde_json::from_str(r#"{"maintain_target_sight":true}"#).unwrap();
+    assert!(sight.maintain_target_sight);
+    assert_eq!(
+        serde_json::to_value(sight).unwrap()["maintain_target_sight"],
+        true
+    );
     let supported: BotConfig = serde_json::from_str(r#"{"station_recovery":"supported"}"#).unwrap();
     assert_eq!(supported.station_recovery, StationRecovery::Supported);
     assert_eq!(
         serde_json::to_value(supported).unwrap()["station_recovery"],
         "supported"
     );
+}
+
+#[cfg(test)]
+#[test]
+fn target_sight_runtime_forwards_option_to_actual_positioner() {
+    for enabled in [false, true] {
+        let mut bot = HierarchyBot::new(BotConfig {
+            mission: MissionKind::Raid,
+            target: Some(UnitId(99)),
+            platoon_policy: PlatoonPolicy::Direct,
+            maintain_target_sight: enabled,
+            region: Region {
+                center: Point2::new(1000.0, 1000.0),
+                radius: 950.0,
+            },
+            rally: Point2::new(200.0, 1000.0),
+            ..Default::default()
+        })
+        .unwrap();
+        let mut s = ActorSnapshot::empty(0, Tick(0), Point2::new(2000.0, 2000.0));
+        let rocket = UnitProfile {
+            name: "rocket".into(),
+            health: 500.0,
+            cost: Default::default(),
+            build_time: 0.0,
+            build_power: 0.0,
+            speed: 50.0,
+            range: 475.0,
+            damage: 50.0,
+            role: UnitRole::Combat,
+            build_options: vec![],
+            combat: CombatProfile {
+                radius: 12.0,
+                nominal_dps: 50.0,
+                ..Default::default()
+            },
+        };
+        s.profiles.insert("rocket".into(), rocket.clone());
+        let mut factory = rocket;
+        factory.name = "factory".into();
+        factory.role = UnitRole::Factory;
+        factory.speed = 0.0;
+        factory.range = 0.0;
+        factory.damage = 0.0;
+        factory.combat.nominal_dps = 0.0;
+        s.profiles.insert("factory".into(), factory);
+        for id in 1..=3 {
+            s.units.push(OwnUnit {
+                id: UnitId(id),
+                definition: "rocket".into(),
+                position: Point2::new(600.0, 700.0 + id as f32 * 150.0),
+                health: 500.0,
+                max_health: 500.0,
+                active: true,
+                role: UnitRole::Combat,
+                range: 475.0,
+                speed: 50.0,
+            });
+            s.own_sight_ranges.insert(UnitId(id), 380.0);
+        }
+        let target = Point2::new(1000.0, 1000.0);
+        s.contacts.push(Contact {
+            id: UnitId(99),
+            position: target,
+            identity: Some("factory".into()),
+            health_fraction: Some(1.0),
+            visibility: Visibility::LineOfSight,
+            age_seconds: 0.0,
+            position_error: 0.0,
+        });
+        bot.step(&s, &Default::default()).unwrap();
+        let mut order = bot.book.active().unwrap().clone();
+        order.revision += 1;
+        order.kind = MissionKind::Raid;
+        order.target = Some(UnitId(99));
+        order.success = SuccessCondition::Destroy { target: UnitId(99) };
+        let proposals = (1..=3)
+            .map(|id| CommandProposal {
+                id: ProposalId(id),
+                owner: ControllerId(11),
+                epoch: 1,
+                mission: Some(order.key()),
+                valid_until: Tick(1000),
+                command: CoreCommand::CombatIntent {
+                    unit: UnitId(id),
+                    destination: Some(Point2::new(900.0, 1000.0)),
+                    target: None,
+                    pursuit: false,
+                },
+            })
+            .collect();
+        let (_, report) = bot.combat_positioner.process(
+            &order,
+            &s,
+            proposals,
+            false,
+            &[UnitId(1), UnitId(2), UnitId(3)].into(),
+            &BTreeSet::new(),
+        );
+        let witnesses = report
+            .unwrap()
+            .stations
+            .iter()
+            .filter(|(_, point)| point.distance(target) <= 364.0)
+            .count();
+        assert_eq!(witnesses, usize::from(enabled), "runtime option {enabled}");
+    }
 }
 
 #[cfg(test)]

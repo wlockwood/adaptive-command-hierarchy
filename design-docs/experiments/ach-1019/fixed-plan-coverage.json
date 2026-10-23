@@ -1,0 +1,734 @@
+{
+  "cases": [
+    {
+      "scenario": "raid-artillery-short-escort-screen.json",
+      "seed": 307,
+      "actions": {
+        "direct": [
+          true,
+          3,
+          1.0
+        ],
+        "pincer": [
+          true,
+          4,
+          1.0
+        ],
+        "screen": [
+          false,
+          1,
+          0.031033724546432495
+        ],
+        "regroup": [
+          false,
+          1,
+          0.04637064039707184
+        ]
+      }
+    },
+    {
+      "scenario": "raid-artillery-short-escort-screen.json",
+      "seed": 311,
+      "actions": {
+        "direct": [
+          true,
+          4,
+          1.0
+        ],
+        "pincer": [
+          true,
+          3,
+          1.0
+        ],
+        "screen": [
+          false,
+          2,
+          0.031033724546432495
+        ],
+        "regroup": [
+          false,
+          0,
+          0.04637064039707184
+        ]
+      }
+    },
+    {
+      "scenario": "raid-even-guards-hidden-ahead.json",
+      "seed": 307,
+      "actions": {
+        "direct": [
+          true,
+          3,
+          1.0
+        ],
+        "pincer": [
+          false,
+          4,
+          1.0
+        ],
+        "screen": [
+          false,
+          1,
+          0.01761154644191265
+        ],
+        "regroup": [
+          false,
+          1,
+          0.008279481902718544
+        ]
+      }
+    },
+    {
+      "scenario": "raid-even-guards-hidden-ahead.json",
+      "seed": 311,
+      "actions": {
+        "direct": [
+          true,
+          4,
+          1.0
+        ],
+        "pincer": [
+          false,
+          4,
+          0.3136945962905884
+        ],
+        "screen": [
+          false,
+          1,
+          0.01761154644191265
+        ],
+        "regroup": [
+          false,
+          1,
+          0.008279481902718544
+        ]
+      }
+    },
+    {
+      "scenario": "raid-hidden-north-rocket-flank.json",
+      "seed": 307,
+      "actions": {
+        "direct": [
+          true,
+          1,
+          1.0
+        ],
+        "pincer": [
+          true,
+          3,
+          1.0
+        ],
+        "screen": [
+          false,
+          2,
+          0.5436660647392273
+        ],
+        "regroup": [
+          false,
+          0,
+          0.029127996414899826
+        ]
+      }
+    },
+    {
+      "scenario": "raid-hidden-north-rocket-flank.json",
+      "seed": 311,
+      "actions": {
+        "direct": [
+          true,
+          4,
+          1.0
+        ],
+        "pincer": [
+          true,
+          2,
+          1.0
+        ],
+        "screen": [
+          false,
+          2,
+          0.5436660647392273
+        ],
+        "regroup": [
+          false,
+          1,
+          0.029127996414899826
+        ]
+      }
+    },
+    {
+      "scenario": "raid-lagging-guard-wide-column.json",
+      "seed": 307,
+      "actions": {
+        "direct": [
+          false,
+          5,
+          0.03656485676765442
+        ],
+        "pincer": [
+          false,
+          5,
+          0.0
+        ],
+        "screen": [
+          false,
+          1,
+          0.0
+        ],
+        "regroup": [
+          false,
+          1,
+          0.0
+        ]
+      }
+    },
+    {
+      "scenario": "raid-lagging-guard-wide-column.json",
+      "seed": 311,
+      "actions": {
+        "direct": [
+          false,
+          4,
+          0.22400794923305511
+        ],
+        "pincer": [
+          true,
+          5,
+          1.0
+        ],
+        "screen": [
+          false,
+          1,
+          0.0
+        ],
+        "regroup": [
+          false,
+          1,
+          0.0
+        ]
+      }
+    },
+    {
+      "scenario": "raid-rockets-head-on-picket.json",
+      "seed": 307,
+      "actions": {
+        "direct": [
+          false,
+          3,
+          0.3436718285083771
+        ],
+        "pincer": [
+          false,
+          3,
+          1.0
+        ],
+        "screen": [
+          false,
+          1,
+          0.04603919759392738
+        ],
+        "regroup": [
+          false,
+          1,
+          0.017020052298903465
+        ]
+      }
+    },
+    {
+      "scenario": "raid-rockets-head-on-picket.json",
+      "seed": 311,
+      "actions": {
+        "direct": [
+          false,
+          3,
+          0.26555418968200684
+        ],
+        "pincer": [
+          false,
+          3,
+          1.0
+        ],
+        "screen": [
+          true,
+          0,
+          1.0
+        ],
+        "regroup": [
+          false,
+          1,
+          0.017020052298903465
+        ]
+      }
+    },
+    {
+      "scenario": "raid-rockets-low-sight-oblique.json",
+      "seed": 307,
+      "actions": {
+        "direct": [
+          false,
+          3,
+          0.07579707354307175
+        ],
+        "pincer": [
+          false,
+          4,
+          0.008282344788312912
+        ],
+        "screen": [
+          false,
+          4,
+          0.00828327052295208
+        ],
+        "regroup": [
+          false,
+          1,
+          0.0
+        ]
+      }
+    },
+    {
+      "scenario": "raid-rockets-low-sight-oblique.json",
+      "seed": 311,
+      "actions": {
+        "direct": [
+          false,
+          3,
+          0.07579707354307175
+        ],
+        "pincer": [
+          false,
+          3,
+          0.008282344788312912
+        ],
+        "screen": [
+          false,
+          4,
+          0.00828327052295208
+        ],
+        "regroup": [
+          false,
+          1,
+          0.0
+        ]
+      }
+    },
+    {
+      "scenario": "raid-tight-start-lateral-guard.json",
+      "seed": 307,
+      "actions": {
+        "direct": [
+          false,
+          5,
+          0.0
+        ],
+        "pincer": [
+          true,
+          4,
+          1.0
+        ],
+        "screen": [
+          false,
+          3,
+          0.03102673776447773
+        ],
+        "regroup": [
+          false,
+          0,
+          0.03043036162853241
+        ]
+      }
+    },
+    {
+      "scenario": "raid-tight-start-lateral-guard.json",
+      "seed": 311,
+      "actions": {
+        "direct": [
+          false,
+          5,
+          0.0
+        ],
+        "pincer": [
+          true,
+          4,
+          1.0
+        ],
+        "screen": [
+          false,
+          6,
+          0.046542126685380936
+        ],
+        "regroup": [
+          false,
+          0,
+          0.03043036162853241
+        ]
+      }
+    },
+    {
+      "scenario": "raid-visible-south-raider-crossing.json",
+      "seed": 307,
+      "actions": {
+        "direct": [
+          false,
+          3,
+          0.20470374822616577
+        ],
+        "pincer": [
+          false,
+          3,
+          0.3293530344963074
+        ],
+        "screen": [
+          false,
+          1,
+          0.017610032111406326
+        ],
+        "regroup": [
+          false,
+          1,
+          0.017422296106815338
+        ]
+      }
+    },
+    {
+      "scenario": "raid-visible-south-raider-crossing.json",
+      "seed": 311,
+      "actions": {
+        "direct": [
+          false,
+          5,
+          0.4378963112831116
+        ],
+        "pincer": [
+          false,
+          4,
+          0.3276110291481018
+        ],
+        "screen": [
+          false,
+          1,
+          0.017610032111406326
+        ],
+        "regroup": [
+          false,
+          1,
+          0.017422296106815338
+        ]
+      }
+    },
+    {
+      "scenario": "defend-offset-yard-mixed-raid.json",
+      "seed": 313,
+      "actions": {
+        "direct": [
+          true,
+          0,
+          null
+        ],
+        "pincer": [
+          true,
+          0,
+          null
+        ],
+        "screen": [
+          true,
+          0,
+          null
+        ],
+        "regroup": [
+          true,
+          0,
+          null
+        ]
+      }
+    },
+    {
+      "scenario": "defend-offset-yard-mixed-raid.json",
+      "seed": 317,
+      "actions": {
+        "direct": [
+          true,
+          0,
+          null
+        ],
+        "pincer": [
+          true,
+          0,
+          null
+        ],
+        "screen": [
+          true,
+          0,
+          null
+        ],
+        "regroup": [
+          true,
+          0,
+          null
+        ]
+      }
+    },
+    {
+      "scenario": "raid-artillery-rocket-offset-asset.json",
+      "seed": 313,
+      "actions": {
+        "direct": [
+          false,
+          3,
+          0.04489796608686447
+        ],
+        "pincer": [
+          false,
+          3,
+          0.02691069431602955
+        ],
+        "screen": [
+          false,
+          0,
+          0.0704525038599968
+        ],
+        "regroup": [
+          false,
+          0,
+          0.044709473848342896
+        ]
+      }
+    },
+    {
+      "scenario": "raid-artillery-rocket-offset-asset.json",
+      "seed": 317,
+      "actions": {
+        "direct": [
+          false,
+          3,
+          0.04489796608686447
+        ],
+        "pincer": [
+          false,
+          3,
+          0.02691069431602955
+        ],
+        "screen": [
+          false,
+          0,
+          0.0704525038599968
+        ],
+        "regroup": [
+          false,
+          0,
+          0.044709473848342896
+        ]
+      }
+    },
+    {
+      "scenario": "raid-rocket-trio-north-target.json",
+      "seed": 313,
+      "actions": {
+        "direct": [
+          false,
+          3,
+          0.766340970993042
+        ],
+        "pincer": [
+          false,
+          4,
+          0.15915998816490173
+        ],
+        "screen": [
+          false,
+          1,
+          0.030611613765358925
+        ],
+        "regroup": [
+          false,
+          1,
+          0.030232354998588562
+        ]
+      }
+    },
+    {
+      "scenario": "raid-rocket-trio-north-target.json",
+      "seed": 317,
+      "actions": {
+        "direct": [
+          false,
+          4,
+          0.16814646124839783
+        ],
+        "pincer": [
+          false,
+          4,
+          0.15918095409870148
+        ],
+        "screen": [
+          false,
+          1,
+          0.030611613765358925
+        ],
+        "regroup": [
+          false,
+          1,
+          0.030232354998588562
+        ]
+      }
+    },
+    {
+      "scenario": "raid-split-guard-hidden-south.json",
+      "seed": 313,
+      "actions": {
+        "direct": [
+          true,
+          3,
+          1.0
+        ],
+        "pincer": [
+          true,
+          3,
+          1.0
+        ],
+        "screen": [
+          false,
+          2,
+          0.017334742471575737
+        ],
+        "regroup": [
+          false,
+          1,
+          0.0
+        ]
+      }
+    },
+    {
+      "scenario": "raid-split-guard-hidden-south.json",
+      "seed": 317,
+      "actions": {
+        "direct": [
+          true,
+          3,
+          1.0
+        ],
+        "pincer": [
+          true,
+          3,
+          1.0
+        ],
+        "screen": [
+          false,
+          2,
+          0.017334742471575737
+        ],
+        "regroup": [
+          false,
+          1,
+          0.0
+        ]
+      }
+    },
+    {
+      "scenario": "raid-two-guards-visible-contact.json",
+      "seed": 313,
+      "actions": {
+        "direct": [
+          true,
+          1,
+          1.0
+        ],
+        "pincer": [
+          true,
+          2,
+          1.0
+        ],
+        "screen": [
+          true,
+          2,
+          1.0
+        ],
+        "regroup": [
+          false,
+          0,
+          0.0
+        ]
+      }
+    },
+    {
+      "scenario": "raid-two-guards-visible-contact.json",
+      "seed": 317,
+      "actions": {
+        "direct": [
+          true,
+          2,
+          1.0
+        ],
+        "pincer": [
+          true,
+          2,
+          1.0
+        ],
+        "screen": [
+          true,
+          2,
+          1.0
+        ],
+        "regroup": [
+          false,
+          0,
+          0.0
+        ]
+      }
+    },
+    {
+      "scenario": "withdraw-spread-pursued-column.json",
+      "seed": 313,
+      "actions": {
+        "direct": [
+          true,
+          0,
+          null
+        ],
+        "pincer": [
+          true,
+          0,
+          null
+        ],
+        "screen": [
+          true,
+          0,
+          null
+        ],
+        "regroup": [
+          true,
+          0,
+          null
+        ]
+      }
+    },
+    {
+      "scenario": "withdraw-spread-pursued-column.json",
+      "seed": 317,
+      "actions": {
+        "direct": [
+          true,
+          0,
+          null
+        ],
+        "pincer": [
+          true,
+          0,
+          null
+        ],
+        "screen": [
+          true,
+          0,
+          null
+        ],
+        "regroup": [
+          true,
+          0,
+          null
+        ]
+      }
+    }
+  ],
+  "no_plan_wins": 10,
+  "scope": "Four static plan selectors only, not oracle over dynamic plan schedules; T3/D3 exposed; no E3"
+}

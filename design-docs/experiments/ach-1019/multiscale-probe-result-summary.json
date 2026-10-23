@@ -1,0 +1,59 @@
+{
+  "arms": [
+    {
+      "arm": "adaptive-127",
+      "generation": 32,
+      "episodes": 20520,
+      "key": {
+        "case_violations": 8,
+        "excess_loss_units": 13,
+        "casualty_violating_cases": 6,
+        "timing_ticks": 18446744073709551615
+      },
+      "last_adoption_generation": 21,
+      "bootstrap_reward_sum": 32863.554625438046
+    },
+    {
+      "arm": "adaptive-131",
+      "generation": 32,
+      "episodes": 20520,
+      "key": {
+        "case_violations": 8,
+        "excess_loss_units": 17,
+        "casualty_violating_cases": 7,
+        "timing_ticks": 18446744073709551615
+      },
+      "last_adoption_generation": 30,
+      "bootstrap_reward_sum": 32864.59321186839
+    },
+    {
+      "arm": "fixed_center-127",
+      "generation": 32,
+      "episodes": 20520,
+      "key": {
+        "case_violations": 9,
+        "excess_loss_units": 7,
+        "casualty_violating_cases": 7,
+        "timing_ticks": 18446744073709551615
+      },
+      "last_adoption_generation": 22,
+      "bootstrap_reward_sum": 31858.97753636511
+    },
+    {
+      "arm": "fixed_center-131",
+      "generation": 32,
+      "episodes": 20520,
+      "key": {
+        "case_violations": 9,
+        "excess_loss_units": 8,
+        "casualty_violating_cases": 8,
+        "timing_ticks": 18446744073709551615
+      },
+      "last_adoption_generation": 27,
+      "bootstrap_reward_sum": 31872.384321339912
+    }
+  ],
+  "total_episodes": 82080,
+  "E3_executed": false,
+  "decision": "No extension: no feasible model or advantage over the prior broad-scale adaptive search. Broad exploration was reduced by75percent in this declared variant. Preserve failures."
+}

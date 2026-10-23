@@ -115,25 +115,9 @@ Use the comparison's seed and learner side when reproducing a row. `heuristic`, 
 
 For opt-in training that rewards earlier successful Raid/Withdraw completion below casualty cost, use the [completion-efficiency guide](examples/bar-efficiency/README.md). It includes portable inputs, a saved executable and exact-resume commands.
 
-Use the [current formation training guide](examples/bar-formation-combat/README.md):
+Use the [bounded native training guide](docs/BOUNDED-TRAINING.md) for the current 64-input policy experiments. It provides model migration, frozen executable/inputs, finite campaign limits, useful progress and exact resume. The newest recipe is still under qualification; completed plateaued recipes do not justify a day-long extension.
 
-```powershell
-cargo run --release -p ach-train --locked -- --gradient-config examples/bar-formation-combat/ppo-headroom.json --out runs/my-platoon-training
-```
-
-This runs 256 native PPO iterations with two workers, a shared eight-hidden-unit platoon policy, eight training families and three development families. Two new contested raids provide demonstrated positive training examples alongside the original hard raids. The withdrawal cases request separate radius128 arrival areas that can contain a spaced platoon. Per-family outcomes and PPO diagnostics are enabled. Original compact objectives and old campaign identities remain preserved; smaller control configs are described in the guide.
-
-Progress includes episode/tick counts, throughput and ETA. The run writes `best-policy.json`, `checkpoint.json`, `training.jsonl` and `report.json`; the development-selected best is retained even if the current actor regresses. Add iterations only with unchanged sources, configuration and inputs:
-
-```powershell
-cargo run --release -p ach-train --locked -- --gradient-resume runs/my-platoon-training --iterations 256
-cargo run --release -p ach-runner --locked -- --scenario examples/bar-formation-combat/development/raid-ringed-nest.json --seed 31 --platoon-model runs/my-platoon-training/best-policy.json --out runs/my-platoon-review
-Start-Process .\runs\my-platoon-review\replay.html
-```
-
-Start a new experiment after implementation changes. Long campaigns should freeze executables and inputs before launch. The [training guide](examples/bar-formation-combat/README.md) explains splits, terminal credit, limits and explicit weight selection. Current weights remain experimental and unpromoted. Inspect spacing, actual weapon launches, target damage and losses; a green mission panel alone does not establish good tactics.
-
-The [advanced gradient reference](docs/GRADIENT-TRAINING.md), [earlier BAR curriculum](examples/bar-platoon-curriculum/README.md), [gradient results](design-docs/ACH-Gradient-Training-Results.md) and [original synthetic qualification](design-docs/ACH-Functional-Platoons-Results.md) retain historical controls and experiment boundaries. Their old physics/executor results do not qualify the current build.
+The [formation experiments](examples/bar-formation-combat/README.md), [gradient reference](docs/GRADIENT-TRAINING.md) and [earlier results](design-docs/ACH-Gradient-Training-Results.md) retain the historical PPO workflows and their limits. Current weights remain experimental. Review spacing, actual weapon launches, target damage and losses alongside mission success.
 
 ## Code and checks
 

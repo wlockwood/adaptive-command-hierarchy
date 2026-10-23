@@ -1,4 +1,4 @@
-"""Read-only progress reader for ACH-992 safe-tempo (constrained native ES) runs.
+"""Read-only progress reader for constrained ES or feasible-incumbent search.
 
 Usage:
   python -I tools/watch-safe-tempo.py RUN_DIR [--supervisor-dir DIR]
@@ -14,6 +14,7 @@ Files read (written by crates/ach-train/src/safe_tempo.rs): safe-tempo-
 progress.json (primary), safe-tempo-checkpoint.json (cross-check/fallback) and
 append-only safe-tempo-history.jsonl. Optional supervisor directory: its
 final-process.json (tools/supervise-training.py) is the only exit evidence.
+Watch ends at that receipt or the current chunk target; neither qualifies a policy.
 
 Honesty rules enforced here: a process exit, a reached generation or a zero
 ETA is never reported as success; the target in the files is the CURRENT run or
@@ -25,6 +26,7 @@ import argparse
 import collections
 import datetime
 import json
+import ntpath
 from pathlib import Path
 import sys
 import time
@@ -124,6 +126,44 @@ def parse_stamp(row):
 
 
 # --------------------------------------------------------------- snapshot
+def scenario_identity(path):
+    """Match Windows canonical receipts, extended prefixes and path aliases."""
+    text = str(path).replace("/", "\\")
+    if text.startswith("\\\\?\\UNC\\"):
+        text = "\\\\" + text[8:]
+    elif text.startswith("\\\\?\\"):
+        text = text[4:]
+    # resolve existing native files to account for filesystem aliases too.
+    try:
+        native = Path(text)
+        if native.exists():
+            text = str(native.resolve())
+    except (OSError, ValueError):
+        pass
+    return ntpath.normcase(ntpath.abspath(ntpath.normpath(text)))
+
+
+def configured_case_count(config):
+    train, dev = config.get("train"), config.get("development")
+    seeds, dev_seeds = config.get("seeds"), config.get("development_seeds")
+    if not all(isinstance(v, list) for v in (train, dev, seeds, dev_seeds)):
+        return None
+    overrides = config.get("scenario_seed_overrides") or {}
+    if not isinstance(overrides, dict) or not all(isinstance(v, list) for v in overrides.values()):
+        return None
+    overrides = {scenario_identity(path): values for path, values in overrides.items()}
+    return sum(len(overrides.get(scenario_identity(path), defaults))
+               for paths, defaults in ((train, seeds), (dev, dev_seeds)) for path in paths)
+
+
+def checkpoint_generation(checkpoint):
+    search = checkpoint.get("search_state")
+    if isinstance(search, dict):
+        return as_int(search.get("generation"))
+    es = checkpoint.get("es")
+    return as_int(es.get("generation")) if isinstance(es, dict) else None
+
+
 def load_snapshot(directory):
     """Build a plain dict describing the run; never raises for bad input."""
     snap = {"dir": str(directory) if directory else None, "problems": [],
@@ -144,8 +184,7 @@ def load_snapshot(directory):
         record, source = progress, PROGRESS
     elif checkpoint is not None:
         record, source = dict(checkpoint), CHECKPOINT
-        es = checkpoint.get("es")
-        record["generation"] = es.get("generation") if isinstance(es, dict) else None
+        record["generation"] = checkpoint_generation(checkpoint)
     elif history:
         record, source = history[-1], HISTORY + " (last line)"
     if progress is None:
@@ -185,6 +224,8 @@ def load_snapshot(directory):
         "raw_score": record.get("raw_development_best_score"),
         "raw_generation": as_int(record.get("raw_development_best_generation")),
         "data_usage": record.get("data_usage"),
+        "search": config.get("safe_search") if isinstance(config.get("safe_search"), dict) else None,
+        "has_feasible_incumbent": key_feasible(safe_key) and record.get("has_feasible_incumbent") is not False,
     })
     required = {"generation": "generation", "target": "config.generations",
                 "population": "config.population",
@@ -204,16 +245,15 @@ def load_snapshot(directory):
 
     # Work derived from the real counts, never fixed assumptions.
     cases = snap["reference_episodes"]
-    per_generation = (snap["population"] + 1) * cases
+    snap["centers_per_generation"] = 0 if snap["search"] is not None else 1
+    per_generation = (snap["population"] + snap["centers_per_generation"]) * cases
     snap["cases"] = cases
     snap["per_generation_episodes"] = per_generation
     snap["expected_episodes"] = cases + snap["generation"] * per_generation
     snap["remaining_generations"] = max(snap["target"] - snap["generation"], 0)
     snap["remaining_episodes"] = snap["remaining_generations"] * per_generation
-    train, dev = config.get("train"), config.get("development")
-    seeds, dev_seeds = config.get("seeds"), config.get("development_seeds")
-    if all(isinstance(v, list) for v in (train, dev, seeds, dev_seeds)):
-        configured = len(train) * len(seeds) + len(dev) * len(dev_seeds)
+    configured = configured_case_count(config)
+    if configured is not None:
         if configured != cases:
             snap["notes"].append(
                 "WARNING: config implies %d cases but reference_episodes is %d" % (configured, cases))
@@ -223,25 +263,25 @@ def load_snapshot(directory):
             "WARNING: safe_rows has %d rows but reference_episodes is %d" % (len(rows), cases))
     if snap["episodes"] != snap["expected_episodes"]:
         snap["notes"].append(
-            "WARNING: counted episodes %d != expected %d (reference once + generation x (population+1) x cases)"
-            % (snap["episodes"], snap["expected_episodes"]))
+            "WARNING: counted episodes %d != expected %d (reference once + generation x (population+%d) x cases)"
+            % (snap["episodes"], snap["expected_episodes"], snap["centers_per_generation"]))
     expected_candidates = snap["generation"] * snap["population"]
     if snap["candidate_evaluations"] is not None and snap["candidate_evaluations"] != expected_candidates:
         snap["notes"].append("WARNING: candidate evaluations %d != expected %d"
                              % (snap["candidate_evaluations"], expected_candidates))
-    if snap["center_evaluations"] is not None and snap["center_evaluations"] != snap["generation"]:
-        snap["notes"].append("WARNING: center evaluations %d != generation %d"
-                             % (snap["center_evaluations"], snap["generation"]))
+    expected_centers = snap["generation"] * snap["centers_per_generation"]
+    if snap["center_evaluations"] is not None and snap["center_evaluations"] != expected_centers:
+        snap["notes"].append("WARNING: center evaluations %d != expected %d"
+                             % (snap["center_evaluations"], expected_centers))
     if snap["safe_generation"] is not None and snap["safe_generation"] > snap["generation"]:
         snap["notes"].append("WARNING: safe incumbent generation exceeds current generation")
-    if not key_feasible(safe_key):
+    if not key_feasible(safe_key) and not config.get("allow_infeasible_reference"):
         snap["notes"].append("WARNING: safe incumbent key reports violations; the artifact contract is violated")
 
     # Cross-file skew is normal for a moment: checkpoint is written before
     # progress, and history is appended after progress.
     if checkpoint is not None and source == PROGRESS:
-        es = checkpoint.get("es")
-        ck_gen = as_int(es.get("generation")) if isinstance(es, dict) else None
+        ck_gen = checkpoint_generation(checkpoint)
         if ck_gen is not None and ck_gen != snap["generation"]:
             snap["notes"].append(
                 "files momentarily differ: checkpoint generation %d vs progress %d (update in flight, or inconsistent if it persists)"
@@ -301,6 +341,7 @@ def read_supervisor(directory):
             info["state"] = "error"
             info["lines"].append("final-process.json: %s (retry; exit unknown)" % err)
         return info
+    info["final_recorded"] = True
     code = final.get("actual_exit_code")
     status = final.get("status")
     pid, when = final.get("pid"), final.get("finished_utc")
@@ -408,9 +449,11 @@ def render(snap, supervisor=None, tracker=None, now=None, campaign=None, chunk_s
     config = snap["config"]
     gen, target = snap["generation"], snap["target"]
     out.append("State: OK (source: %s; history entries: %d)" % (snap["source"], snap["history_entries"]))
-    out.append("Optimizer: native ES with constraint-ranked ordinal fitness, mode %s; population %s, sigma %s, "
+    optimizer = ("feasible incumbent search (%s)" % snap["search"].get("mode", "adaptive")
+                 if snap["search"] is not None else "native ES with constraint-ranked ordinal fitness")
+    out.append("Optimizer: %s, mode %s; population %s, sigma %s, "
                "learning rate %s, hidden %s, seed %s, workers %s"
-               % (snap["mode"], snap["population"], fmt_num(config.get("sigma")),
+               % (optimizer, snap["mode"], snap["population"], fmt_num(config.get("sigma")),
                   fmt_num(config.get("learning_rate")), config.get("hidden"),
                   config.get("seed"), config.get("workers")))
     if snap.get("data_usage"):
@@ -437,23 +480,29 @@ def render(snap, supervisor=None, tracker=None, now=None, campaign=None, chunk_s
     safe = snap["safe_key"]
     best, base = safe.get("timing_ticks"), snap["base_ticks"]
     improvement = ""
-    if base and best is not None and best < U64_MAX:
+    if base and base < U64_MAX and best is not None and best < U64_MAX:
         saved = base - best
         improvement = " (%s ticks %s, %.2f%% %s)" % (
             fmt_int(abs(saved)), "fewer" if saved >= 0 else "MORE", abs(100.0 * saved / base),
             "faster" if saved >= 0 else "slower")
-    out.append("Safe incumbent: generation %s, %s; eligible (Raid/Withdraw) first-success ticks: baseline %s -> best eligible %s%s"
-               % (fmt_int(snap["safe_generation"]), "feasible" if key_feasible(safe) else "NOT FEASIBLE",
-                  fmt_ticks(base), fmt_ticks(best), improvement))
-    if snap["safe_generation"] is not None:
+    if snap["has_feasible_incumbent"]:
+        out.append("Safe incumbent: generation %s, feasible; eligible (Raid/Withdraw) first-success ticks: baseline %s -> best eligible %s%s"
+                   % (fmt_int(snap["safe_generation"]), fmt_ticks(base), fmt_ticks(best), improvement))
+    else:
+        out.append("No feasible policy yet / bootstrap: generation %s; case violations %s, excess loss units %s, casualty-violating cases %s; eligible ticks %s"
+                   % (fmt_int(snap["safe_generation"]), safe.get("case_violations", "n/a"),
+                      safe.get("excess_loss_units", "n/a"), safe.get("casualty_violating_cases", "n/a"), fmt_ticks(best)))
+    if snap["has_feasible_incumbent"] and snap["safe_generation"] is not None:
         out.append("  generations since last safe improvement: %d" % (gen - snap["safe_generation"]))
     center = snap["center_key"]
     pop_keys = snap["population_keys"]
-    center_line = "Current center constraint violations: case violations %s, excess loss units %s, casualty-violating cases %s (%s); eligible ticks %s" % (
+    center_label = ("Search center constraints (cached; no extra center evaluation)" if snap["search"] is not None
+                    else "Current center constraint violations")
+    center_line = center_label + ": case violations %s, excess loss units %s, casualty-violating cases %s (%s); eligible ticks %s" % (
         center.get("case_violations", "n/a"), center.get("excess_loss_units", "n/a"),
         center.get("casualty_violating_cases", "n/a"),
         "feasible" if key_feasible(center) else "NOT feasible", fmt_ticks(center.get("timing_ticks")))
-    if base and as_int(center.get("timing_ticks")) is not None and center["timing_ticks"] < U64_MAX:
+    if base and base < U64_MAX and as_int(center.get("timing_ticks")) is not None and center["timing_ticks"] < U64_MAX:
         center_line += " (%+d vs baseline)" % (center["timing_ticks"] - base)
     out.append(center_line)
     if pop_keys:
@@ -463,8 +512,8 @@ def render(snap, supervisor=None, tracker=None, now=None, campaign=None, chunk_s
     out.append("Counted work: %s episodes, %s native ticks; candidate evaluations %s, center evaluations %s"
                % (fmt_int(snap["episodes"]), fmt_int(snap["native_ticks"]),
                   fmt_int(snap["candidate_evaluations"]), fmt_int(snap["center_evaluations"])))
-    out.append("  derived: %d reference episode(s) once + %d generation(s) x (%d population + 1 center) x %d cases = %s expected; %s"
-               % (snap["reference_episodes"], gen, snap["population"], snap["cases"],
+    out.append("  derived: %d reference episode(s) once + %d generation(s) x (%d population + %d center) x %d cases = %s expected; %s"
+               % (snap["reference_episodes"], gen, snap["population"], snap["centers_per_generation"], snap["cases"],
                   fmt_int(snap["expected_episodes"]),
                   "counted matches" if snap["episodes"] == snap["expected_episodes"] else "COUNTED DIFFERS"))
     if snap["recent_ticks_per_generation"] is not None:
@@ -507,9 +556,11 @@ def render(snap, supervisor=None, tracker=None, now=None, campaign=None, chunk_s
         out.append("  last observed change %s ago" % fmt_duration(tracker.idle(now)))
 
     score = snap["raw_score"]
+    artifact = ("Use safe-policy.json, never this, as the feasible incumbent." if snap["has_feasible_incumbent"] else
+                "No feasible artifact is available; search-policy.json is a bootstrap diagnostic only.")
     out.append("Raw development best: DIAGNOSTIC ONLY, possibly UNSAFE (may violate constraints; not the safe policy): "
-               "score %s at generation %s. Use safe-policy.json, never this, as the feasible incumbent."
-               % ("n/a" if not isinstance(score, (int, float)) else "%.6f" % score, fmt_int(snap["raw_generation"])))
+               "score %s at generation %s. %s"
+               % ("n/a" if not isinstance(score, (int, float)) else "%.6f" % score, fmt_int(snap["raw_generation"]), artifact))
     out.extend(render_supervisor(supervisor, snap))
     out.append("Policy qualification: NOT ASSESSED by this tool. Tick gains here are training-data (optimization) numbers, "
                "not held-out qualification.")
@@ -555,7 +606,7 @@ def build_parser():
     parser.add_argument("--campaign-generations", type=positive_int,
                         help="declared total campaign generations (not recorded in files)")
     parser.add_argument("--chunk-size", type=positive_int, help="declared generations per chunk (for labeling, e.g. 32)")
-    parser.add_argument("--watch", action="store_true", help="poll until Ctrl-C (or --max-polls)")
+    parser.add_argument("--watch", action="store_true", help="poll until chunk target, supervisor final record, Ctrl-C or --max-polls")
     parser.add_argument("--interval", type=poll_interval, default=10.0, help="watch poll seconds, 1..3600 (default 10)")
     parser.add_argument("--max-polls", type=positive_int, help="stop watching after N polls")
     return parser
@@ -577,9 +628,11 @@ def watch(args, out=sys.stdout, sleep=time.sleep, clock=time.monotonic):
             now = clock()
             snap = load_snapshot(locate(args.run_dir))
             tracker.add(now, snap)
-            marker = (snap["status"], snap.get("generation"), snap.get("episodes"))
+            supervisor = read_supervisor(args.supervisor_dir) if args.supervisor_dir else None
+            marker = (snap["status"], snap.get("generation"), snap.get("episodes"),
+                      supervisor.get("state") if supervisor else None)
             if marker != previous:
-                _, text = snapshot_once(args, tracker, now)
+                text = render(snap, supervisor, tracker, now, args.campaign_generations, args.chunk_size)
                 print(text, file=out)
                 print("-" * 60, file=out)
             else:
@@ -590,6 +643,13 @@ def watch(args, out=sys.stdout, sleep=time.sleep, clock=time.monotonic):
             previous = marker
             out.flush()
             polls += 1
+            if supervisor and supervisor.get("final_recorded"):
+                print("watch ended: supervisor final process record; not policy qualification", file=out, flush=True)
+                return supervisor.get("code", 1)
+            if snap["status"] == "ok" and snap["generation"] >= snap["target"]:
+                print("watch ended: chunk completed in files; process exit and campaign completion are not inferred; not policy qualification",
+                      file=out, flush=True)
+                return 0
             if args.max_polls and polls >= args.max_polls:
                 return 0
             sleep(args.interval)

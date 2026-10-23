@@ -1,0 +1,53 @@
+{
+ "frozen_utc": "2026-10-22T21:02:33.408166+00:00",
+ "manifest_sha256": "a9c3ff655506b20b3e0990145c55649f7fcc3254dc3539566129bf87d529b699",
+ "runner_sha256": "b7a009f719d558428cf41f0742d315ec5b6d8754261a99cebfa4ad7de5485889",
+ "arms": {
+  "W": {
+   "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\safe-tempo-review-2026-10-21.json",
+   "sha256": "9ac634f50863079c268c8f2794f207036b6a61e23f1163e320b8d556b6341b17"
+  },
+  "S": {
+   "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\diverse-review-2026-10-22.json",
+   "sha256": "e450bec6ed780cdf2248d9f21cdb3a0f760cd09031e7ae583d1ee72c4e0c12c1"
+  },
+  "N": {
+   "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1018\\N.json",
+   "sha256": "928a3e287b791f438ba753d20ad63a38dbedc734e2276c84223d60ebbc1e8df4"
+  },
+  "E83raw": {
+   "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1018\\es\\E83\\raw-development-best-policy.json",
+   "sha256": "2df0a7ecc19de278d901fde5fccc0bd86d79490378ef398e255a946b7ec7f161"
+  },
+  "E89raw": {
+   "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1018\\es\\E89\\raw-development-best-policy.json",
+   "sha256": "7cfe73066bba72894bd52b9c66cffafe2ce3744efd564723842ca793b93474a4"
+  },
+  "P": {
+   "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1018\\P.json",
+   "sha256": "672d4eba3997e3e1da901ed0d0c09740237b04b4febe6b1d5e9d00b292eee124"
+  },
+  "PE83": {
+   "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1018\\es\\PE83\\safe-policy.json",
+   "sha256": "4f5703abc9decdcaa27d17699e4633bac69381934eae08dd3555b4987831a874"
+  },
+  "PE89": {
+   "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1018\\es\\PE89\\safe-policy.json",
+   "sha256": "29ae1da2228da68bfa10a46698a72d929657564536be0f8b08713ae2d5cff82d"
+  },
+  "PE83raw": {
+   "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1018\\es\\PE83\\raw-development-best-policy.json",
+   "sha256": "3506af8167be049d3c670f72e9155e1a134e0a421a443fab4b0ca418ce20ac21"
+  },
+  "PE89raw": {
+   "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1018\\es\\PE89\\raw-development-best-policy.json",
+   "sha256": "95f3917c17e5c66d09e6ca3f89ca7349a11444405ce392063f229ae515289b04"
+  }
+ },
+ "scripted": [
+  "coordinated",
+  "direct",
+  "pincer"
+ ],
+ "rule": "every arm above is evaluated on R2 exactly once; no selection or retuning after results"
+}

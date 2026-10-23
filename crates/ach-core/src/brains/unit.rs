@@ -124,6 +124,7 @@ mod waypoint_settler_tests {
         ActorSnapshot {
             schema_version: 1,
             own_kinematics: Default::default(),
+            own_sight_ranges: Default::default(),
             tick: Tick(tick),
             side: 0,
             map_size: Point2::new(200.0, 200.0),

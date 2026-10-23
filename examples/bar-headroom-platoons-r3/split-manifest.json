@@ -1,0 +1,260 @@
+{
+  "output_sha256": {
+    "inputs/catalog.json": "7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc",
+    "inputs/map.json": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+    "r3/defend-guard-rocket-yard.json": "d110ef7f0e15f4ecabf0fd193d9d92abdfacf39509251e02d7b1586218881f81",
+    "r3/raid-hidden-ahead-rockets.json": "809de9fc0505832d8d8975cb913d5692b393a685475ddcc77b849981a1590ba0",
+    "r3/raid-lateral-south-rockets.json": "b72dd6624887da5c10b9d665a0a1ef63624f5e3a31fae4e7f6117643d24bae71",
+    "r3/raid-mirror-split-start.json": "74f1f9b00f75e7d84251c2efc05e88cd5e997f5e06b7260b1b8ef0758dc79ad8",
+    "r3/raid-three-range-moderate.json": "45fb1436806feff1db926c01186ae7f6890b90e1858d04c47616209d69f419a5",
+    "r3/raid-visible-start-guards-lag.json": "20a8daee98d14371368b0b5dee8a666fc8e4472a474c80fd00870236fbf93915"
+  },
+  "rules": {
+    "feasibility": "Scripted controls may be run for feasibility only.",
+    "r3": "Reserved: execute once, after every arm's policy is frozen; never train or select on it."
+  },
+  "scenarios": [
+    {
+      "arrival_time_spread_seconds": 6.2,
+      "enemy_visible_at_tick0": [],
+      "identity_sha256": "b892aaf42e2dc1bf206e880750ef60c9876e90f1aeba86a6c0d47477cf65c3a7",
+      "intent": "lateral hidden rocket on the south flank; rocket pair with infantry",
+      "max_ticks": 1830,
+      "mirrored_x": false,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "nominal_strength": {
+        "dps_ratio": 1.51,
+        "hp_ratio": 1.15
+      },
+      "partition": "r3",
+      "path": "r3/raid-lateral-south-rockets.json",
+      "roster": {
+        "0": {
+          "armflash": 1,
+          "armflea": 1,
+          "armpw": 4,
+          "armrock": 2
+        },
+        "1": {
+          "armart": 1,
+          "armflash": 2,
+          "armlab": 1,
+          "armpw": 1,
+          "armrock": 1
+        }
+      },
+      "seeds": [
+        701,
+        709
+      ],
+      "source": "train/00-raid-open-road-favorable-two-defenders.json",
+      "source_sha256": "1d7077e6896371b32b4de8241fc998ec7b344f51a13f1f7c1d25bc096a42e93a"
+    },
+    {
+      "arrival_time_spread_seconds": 25.9,
+      "enemy_visible_at_tick0": [
+        "armflash"
+      ],
+      "identity_sha256": "de59e72090654e1e946b8d75563e55899d36b47edd9cee754d16b266900890f5",
+      "intent": "two guards far behind; an enemy raider visible at tick 0",
+      "max_ticks": 2010,
+      "mirrored_x": false,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "nominal_strength": {
+        "dps_ratio": 1.8,
+        "hp_ratio": 1.65
+      },
+      "partition": "r3",
+      "path": "r3/raid-visible-start-guards-lag.json",
+      "roster": {
+        "0": {
+          "armflash": 1,
+          "armflea": 1,
+          "armpw": 2,
+          "armwar": 2
+        },
+        "1": {
+          "armart": 1,
+          "armflash": 1,
+          "armlab": 1,
+          "armpw": 2,
+          "armrock": 1
+        }
+      },
+      "seeds": [
+        701,
+        709
+      ],
+      "source": "train/01-raid-crossfire-moderate-three-defenders.json",
+      "source_sha256": "8b505c90be2b8901e8f5b2b323e1b5a85a15b1d8a84a00a6a68426e2d75d6443"
+    },
+    {
+      "arrival_time_spread_seconds": 17.5,
+      "enemy_visible_at_tick0": [],
+      "identity_sha256": "ef6d562c1dc37e4bea45a07b93f3e8d87d901856e9a2246e12e48e9317a6d68a",
+      "intent": "moderate strength; artillery, rocket and guard ranges",
+      "max_ticks": 2010,
+      "mirrored_x": true,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "nominal_strength": {
+        "dps_ratio": 1.48,
+        "hp_ratio": 1.5
+      },
+      "partition": "r3",
+      "path": "r3/raid-three-range-moderate.json",
+      "roster": {
+        "0": {
+          "armart": 1,
+          "armflea": 1,
+          "armpw": 3,
+          "armrock": 1,
+          "armwar": 1
+        },
+        "1": {
+          "armflash": 1,
+          "armlab": 1,
+          "armpw": 1,
+          "armwar": 1
+        }
+      },
+      "seeds": [
+        701,
+        709
+      ],
+      "source": "train/01-raid-crossfire-moderate-three-defenders.json",
+      "source_sha256": "8b505c90be2b8901e8f5b2b323e1b5a85a15b1d8a84a00a6a68426e2d75d6443"
+    },
+    {
+      "arrival_time_spread_seconds": 7.0,
+      "enemy_visible_at_tick0": [],
+      "identity_sha256": "24bf4a4faa89b911fb57a9a2601c8175bcc16cb372de29a162ab0b44071360e3",
+      "intent": "hidden picket directly ahead of a rocket-dominant roster",
+      "max_ticks": 1830,
+      "mirrored_x": false,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "nominal_strength": {
+        "dps_ratio": 1.09,
+        "hp_ratio": 1.65
+      },
+      "partition": "r3",
+      "path": "r3/raid-hidden-ahead-rockets.json",
+      "roster": {
+        "0": {
+          "armflash": 1,
+          "armflea": 1,
+          "armpw": 2,
+          "armrock": 3
+        },
+        "1": {
+          "armflash": 2,
+          "armlab": 1,
+          "armpw": 2
+        }
+      },
+      "seeds": [
+        701,
+        709
+      ],
+      "source": "train/00-raid-open-road-favorable-two-defenders.json",
+      "source_sha256": "1d7077e6896371b32b4de8241fc998ec7b344f51a13f1f7c1d25bc096a42e93a"
+    },
+    {
+      "arrival_time_spread_seconds": 26.4,
+      "enemy_visible_at_tick0": [],
+      "identity_sha256": "417faef61a4a3d6669e6981471482a121e0deb7b4aa255bcc9b14d1e04d30fd1",
+      "intent": "mirrored; slow units start far behind fast ones",
+      "max_ticks": 2010,
+      "mirrored_x": true,
+      "mission_pair": [
+        "raid",
+        "defend"
+      ],
+      "nominal_strength": {
+        "dps_ratio": 1.19,
+        "hp_ratio": 1.85
+      },
+      "partition": "r3",
+      "path": "r3/raid-mirror-split-start.json",
+      "roster": {
+        "0": {
+          "armart": 1,
+          "armflash": 2,
+          "armflea": 1,
+          "armpw": 1,
+          "armrock": 1,
+          "armwar": 1
+        },
+        "1": {
+          "armflash": 2,
+          "armlab": 1,
+          "armpw": 3
+        }
+      },
+      "seeds": [
+        701,
+        709
+      ],
+      "source": "train/01-raid-crossfire-moderate-three-defenders.json",
+      "source_sha256": "8b505c90be2b8901e8f5b2b323e1b5a85a15b1d8a84a00a6a68426e2d75d6443"
+    },
+    {
+      "arrival_time_spread_seconds": null,
+      "enemy_visible_at_tick0": [],
+      "identity_sha256": "0065b30b512fde85ada95fe9626df86eaea8a68eba11490b8dae6c154b561076",
+      "intent": "defend a factory against a mixed raid with a rocket reserve",
+      "max_ticks": 1830,
+      "mirrored_x": false,
+      "mission_pair": [
+        "defend",
+        "raid"
+      ],
+      "nominal_strength": {
+        "dps_ratio": 0.99,
+        "hp_ratio": 1.38
+      },
+      "partition": "r3",
+      "path": "r3/defend-guard-rocket-yard.json",
+      "roster": {
+        "0": {
+          "armart": 1,
+          "armlab": 1,
+          "armpw": 1,
+          "armrock": 2,
+          "armwar": 1
+        },
+        "1": {
+          "armflash": 2,
+          "armflea": 1,
+          "armpw": 2,
+          "armrock": 1
+        }
+      },
+      "seeds": [
+        701,
+        709
+      ],
+      "source": "development/00-defend-eastern-factory.json",
+      "source_sha256": "be358f2a5b5436e703b6ac923831f491d847aa7fd95dc4e0d64bb6ca3192ded5"
+    }
+  ],
+  "schema_version": 1,
+  "seeds": {
+    "r3": [
+      701,
+      709
+    ]
+  },
+  "status": "predeclared before any ACH-1019 learned-policy episode"
+}

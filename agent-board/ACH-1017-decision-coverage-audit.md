@@ -1,6 +1,6 @@
 # Decision coverage before extended training
 
-Status: READY for Claude. Analysis only; no native episodes, builds, training, source edits, or evaluation-set execution. Claim this row in the agent index before starting. Write findings in ACH-1017-report.md; leave integration and any later experiment to Codex/user review.
+Status: DONE (see [report](ACH-1017-report.md)). Analysis only; no native episodes, builds, training, source edits, or evaluation-set execution. Claim this row in the agent index before starting. Write findings in ACH-1017-report.md; leave integration and any later experiment to Codex/user review.
 
 The [completed broader study](../design-docs/ACH-Diverse-Training-Results-2026-10-22.md) ran 30,520 optimization episodes. The selected policy improves five exposed clocks in total, retains all 40 exposed/stress gates, and saves one unit. All eight held-out final native states are identical to the warm start. More wall-clock training on the same recipe has not demonstrated more useful behavior.
 

@@ -1,0 +1,145 @@
+{
+  "models": [
+    {
+      "model_sha256": "12d7b790279413bc4756541afd322d0d0c91a28d54cc710c1aaff665d90ce02b",
+      "labels": [
+        "157-raw0",
+        "163-raw0"
+      ],
+      "fresh": {
+        "passed": 10,
+        "total": 28,
+        "losses": 88,
+        "excess_cases": 0,
+        "excess_loss_units": 0
+      },
+      "old": {
+        "passed": 40,
+        "total": 40,
+        "losses": 51,
+        "excess_cases": 0,
+        "excess_loss_units": 0
+      }
+    },
+    {
+      "model_sha256": "61f62abef6bb9168d0c38c385acefb1e7200d663f8021ae628eefdf6e19e62e1",
+      "labels": [
+        "157-raw8"
+      ],
+      "fresh": {
+        "passed": 12,
+        "total": 28,
+        "losses": 86,
+        "excess_cases": 2,
+        "excess_loss_units": 2
+      },
+      "old": {
+        "passed": 39,
+        "total": 40,
+        "losses": 83,
+        "excess_cases": 16,
+        "excess_loss_units": 37
+      }
+    },
+    {
+      "model_sha256": "bcbbf618e6d380ac1693bd839004a434686af884bf88d0f015257ea24b56e187",
+      "labels": [
+        "157-raw16"
+      ],
+      "fresh": {
+        "passed": 14,
+        "total": 28,
+        "losses": 82,
+        "excess_cases": 1,
+        "excess_loss_units": 1
+      },
+      "old": {
+        "passed": 36,
+        "total": 40,
+        "losses": 83,
+        "excess_cases": 22,
+        "excess_loss_units": 40
+      }
+    },
+    {
+      "model_sha256": "ee2119e03cb416e12f4a338c25bf0d26f1d960f68548b2297343bd7974471477",
+      "labels": [
+        "157-devbest"
+      ],
+      "fresh": {
+        "passed": 14,
+        "total": 28,
+        "losses": 81,
+        "excess_cases": 1,
+        "excess_loss_units": 1
+      },
+      "old": {
+        "passed": 36,
+        "total": 40,
+        "losses": 83,
+        "excess_cases": 21,
+        "excess_loss_units": 39
+      }
+    },
+    {
+      "model_sha256": "86cf808143e02c9355b8d65ce19884a210a4c777caafca878f94689e0757bc21",
+      "labels": [
+        "163-raw8"
+      ],
+      "fresh": {
+        "passed": 12,
+        "total": 28,
+        "losses": 83,
+        "excess_cases": 2,
+        "excess_loss_units": 2
+      },
+      "old": {
+        "passed": 38,
+        "total": 40,
+        "losses": 78,
+        "excess_cases": 13,
+        "excess_loss_units": 31
+      }
+    },
+    {
+      "model_sha256": "ec52d9d2361fc1aa3e72efa7f2a88d09d1c20911a9b16f9a5b721f1628146cdd",
+      "labels": [
+        "163-raw16"
+      ],
+      "fresh": {
+        "passed": 14,
+        "total": 28,
+        "losses": 80,
+        "excess_cases": 2,
+        "excess_loss_units": 2
+      },
+      "old": {
+        "passed": 35,
+        "total": 40,
+        "losses": 85,
+        "excess_cases": 20,
+        "excess_loss_units": 39
+      }
+    },
+    {
+      "model_sha256": "db55bf3d9f660fef719837d3a80b1097e33f1c0eb84ce4d48ff6aebb588e90af",
+      "labels": [
+        "163-devbest"
+      ],
+      "fresh": {
+        "passed": 14,
+        "total": 28,
+        "losses": 80,
+        "excess_cases": 2,
+        "excess_loss_units": 2
+      },
+      "old": {
+        "passed": 38,
+        "total": 40,
+        "losses": 81,
+        "excess_cases": 18,
+        "excess_loss_units": 35
+      }
+    }
+  ]
+}

@@ -1,0 +1,1514 @@
+{
+ "schema_version": 1,
+ "date": "2026-10-22",
+ "task": "ACH-1018",
+ "curriculum": {
+  "path": "examples/bar-headroom-platoons",
+  "manifest_sha256": "a9c3ff655506b20b3e0990145c55649f7fcc3254dc3539566129bf87d529b699",
+  "frozen_utc": "2026-10-22T20:44:30Z"
+ },
+ "runner_sha256": "b7a009f719d558428cf41f0742d315ec5b6d8754261a99cebfa4ad7de5485889",
+ "trainer_sha256": "557cc2c604f56e9c362444f31ffdc2be529debc2624324ed3ac5e9fa841d5a1d",
+ "freeze": {
+  "frozen_utc": "2026-10-22T21:02:33.408166+00:00",
+  "manifest_sha256": "a9c3ff655506b20b3e0990145c55649f7fcc3254dc3539566129bf87d529b699",
+  "runner_sha256": "b7a009f719d558428cf41f0742d315ec5b6d8754261a99cebfa4ad7de5485889",
+  "arms": {
+   "W": {
+    "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\safe-tempo-review-2026-10-21.json",
+    "sha256": "9ac634f50863079c268c8f2794f207036b6a61e23f1163e320b8d556b6341b17"
+   },
+   "S": {
+    "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\models\\platoon\\diverse-review-2026-10-22.json",
+    "sha256": "e450bec6ed780cdf2248d9f21cdb3a0f760cd09031e7ae583d1ee72c4e0c12c1"
+   },
+   "N": {
+    "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1018\\N.json",
+    "sha256": "928a3e287b791f438ba753d20ad63a38dbedc734e2276c84223d60ebbc1e8df4"
+   },
+   "E83raw": {
+    "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1018\\es\\E83\\raw-development-best-policy.json",
+    "sha256": "2df0a7ecc19de278d901fde5fccc0bd86d79490378ef398e255a946b7ec7f161"
+   },
+   "E89raw": {
+    "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1018\\es\\E89\\raw-development-best-policy.json",
+    "sha256": "7cfe73066bba72894bd52b9c66cffafe2ce3744efd564723842ca793b93474a4"
+   },
+   "P": {
+    "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1018\\P.json",
+    "sha256": "672d4eba3997e3e1da901ed0d0c09740237b04b4febe6b1d5e9d00b292eee124"
+   },
+   "PE83": {
+    "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1018\\es\\PE83\\safe-policy.json",
+    "sha256": "4f5703abc9decdcaa27d17699e4633bac69381934eae08dd3555b4987831a874"
+   },
+   "PE89": {
+    "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1018\\es\\PE89\\safe-policy.json",
+    "sha256": "29ae1da2228da68bfa10a46698a72d929657564536be0f8b08713ae2d5cff82d"
+   },
+   "PE83raw": {
+    "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1018\\es\\PE83\\raw-development-best-policy.json",
+    "sha256": "3506af8167be049d3c670f72e9155e1a134e0a421a443fab4b0ca418ce20ac21"
+   },
+   "PE89raw": {
+    "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1018\\es\\PE89\\raw-development-best-policy.json",
+    "sha256": "95f3917c17e5c66d09e6ca3f89ca7349a11444405ce392063f229ae515289b04"
+   }
+  },
+  "scripted": [
+   "coordinated",
+   "direct",
+   "pincer"
+  ],
+  "rule": "every arm above is evaluated on R2 exactly once; no selection or retuning after results"
+ },
+ "r2_arm_summary": {
+  "W": {
+   "raid_cells_passing": 10,
+   "tick_sum": 14012,
+   "w_tick_sum_same_cells": 14012,
+   "tick_delta_pct": 0.0,
+   "raid_losses": 33,
+   "w_raid_losses": 33,
+   "gate_failures": 0
+  },
+  "S": {
+   "raid_cells_passing": 10,
+   "tick_sum": 13434,
+   "w_tick_sum_same_cells": 14012,
+   "tick_delta_pct": -4.13,
+   "raid_losses": 29,
+   "w_raid_losses": 33,
+   "gate_failures": 0,
+   "random_draws_at_least_as_good_both": 0.0
+  },
+  "N": {
+   "raid_cells_passing": 9,
+   "tick_sum": 12653,
+   "w_tick_sum_same_cells": 12853,
+   "tick_delta_pct": -1.56,
+   "raid_losses": 32,
+   "w_raid_losses": 33,
+   "gate_failures": 1,
+   "random_draws_at_least_as_good_both": 0.0742
+  },
+  "E83raw": {
+   "raid_cells_passing": 9,
+   "tick_sum": 12760,
+   "w_tick_sum_same_cells": 12853,
+   "tick_delta_pct": -0.72,
+   "raid_losses": 33,
+   "w_raid_losses": 33,
+   "gate_failures": 1,
+   "random_draws_at_least_as_good_both": 0.2266
+  },
+  "E89raw": {
+   "raid_cells_passing": 8,
+   "tick_sum": 12172,
+   "w_tick_sum_same_cells": 11362,
+   "tick_delta_pct": 7.13,
+   "raid_losses": 33,
+   "w_raid_losses": 33,
+   "gate_failures": 2,
+   "random_draws_at_least_as_good_both": 0.4727
+  },
+  "P": {
+   "raid_cells_passing": 7,
+   "tick_sum": 10480,
+   "w_tick_sum_same_cells": 10177,
+   "tick_delta_pct": 2.98,
+   "raid_losses": 43,
+   "w_raid_losses": 33,
+   "gate_failures": 3,
+   "random_draws_at_least_as_good_both": 0.8086
+  },
+  "PE83": {
+   "raid_cells_passing": 8,
+   "tick_sum": 11513,
+   "w_tick_sum_same_cells": 11668,
+   "tick_delta_pct": -1.33,
+   "raid_losses": 42,
+   "w_raid_losses": 33,
+   "gate_failures": 2,
+   "random_draws_at_least_as_good_both": 0.2773
+  },
+  "PE89": {
+   "raid_cells_passing": 9,
+   "tick_sum": 13601,
+   "w_tick_sum_same_cells": 12859,
+   "tick_delta_pct": 5.77,
+   "raid_losses": 41,
+   "w_raid_losses": 33,
+   "gate_failures": 1,
+   "random_draws_at_least_as_good_both": 0.9492
+  },
+  "PE83raw": {
+   "raid_cells_passing": 8,
+   "tick_sum": 12537,
+   "w_tick_sum_same_cells": 11700,
+   "tick_delta_pct": 7.15,
+   "raid_losses": 43,
+   "w_raid_losses": 33,
+   "gate_failures": 2,
+   "random_draws_at_least_as_good_both": 0.9961
+  },
+  "PE89raw": {
+   "raid_cells_passing": 9,
+   "tick_sum": 13517,
+   "w_tick_sum_same_cells": 12859,
+   "tick_delta_pct": 5.12,
+   "raid_losses": 43,
+   "w_raid_losses": 33,
+   "gate_failures": 1,
+   "random_draws_at_least_as_good_both": 0.9492
+  },
+  "coordinated": {
+   "raid_cells_passing": 10,
+   "tick_sum": 14657,
+   "w_tick_sum_same_cells": 14012,
+   "tick_delta_pct": 4.6,
+   "raid_losses": 40,
+   "w_raid_losses": 33,
+   "gate_failures": 0,
+   "random_draws_at_least_as_good_both": 0.8438
+  },
+  "direct": {
+   "raid_cells_passing": 8,
+   "tick_sum": 11830,
+   "w_tick_sum_same_cells": 11668,
+   "tick_delta_pct": 1.39,
+   "raid_losses": 42,
+   "w_raid_losses": 33,
+   "gate_failures": 2,
+   "random_draws_at_least_as_good_both": 0.625
+  },
+  "pincer": {
+   "raid_cells_passing": 7,
+   "tick_sum": 10345,
+   "w_tick_sum_same_cells": 10177,
+   "tick_delta_pct": 1.65,
+   "raid_losses": 41,
+   "w_raid_losses": 33,
+   "gate_failures": 3,
+   "random_draws_at_least_as_good_both": 0.6641
+  }
+ },
+ "r2_cells": {
+  "W": {
+   "raid-twin-rocket-lateral-north-401": {
+    "tick": 1436,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-twin-rocket-lateral-north-409": {
+    "tick": 1486,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-401": {
+    "tick": 1690,
+    "losses": 3,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-409": {
+    "tick": 1561,
+    "losses": 3,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-401": {
+    "tick": 1340,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-409": {
+    "tick": 1505,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-401": {
+    "tick": 1191,
+    "losses": 2,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-409": {
+    "tick": 1153,
+    "losses": 1,
+    "gates_ok": true
+   },
+   "raid-artillery-visible-start-401": {
+    "tick": 1159,
+    "losses": 3,
+    "gates_ok": true
+   },
+   "raid-artillery-visible-start-409": {
+    "tick": 1491,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-401": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-409": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   }
+  },
+  "S": {
+   "raid-twin-rocket-lateral-north-401": {
+    "tick": 1284,
+    "losses": 3,
+    "gates_ok": true
+   },
+   "raid-twin-rocket-lateral-north-409": {
+    "tick": 1379,
+    "losses": 3,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-401": {
+    "tick": 1683,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-409": {
+    "tick": 1524,
+    "losses": 3,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-401": {
+    "tick": 1358,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-409": {
+    "tick": 1515,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-401": {
+    "tick": 1191,
+    "losses": 2,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-409": {
+    "tick": 1153,
+    "losses": 1,
+    "gates_ok": true
+   },
+   "raid-artillery-visible-start-401": {
+    "tick": 1169,
+    "losses": 2,
+    "gates_ok": true
+   },
+   "raid-artillery-visible-start-409": {
+    "tick": 1178,
+    "losses": 2,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-401": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-409": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   }
+  },
+  "N": {
+   "raid-twin-rocket-lateral-north-401": {
+    "tick": 1436,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-twin-rocket-lateral-north-409": {
+    "tick": 1342,
+    "losses": 3,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-401": {
+    "tick": 1595,
+    "losses": 3,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-409": {
+    "tick": 1561,
+    "losses": 3,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-401": {
+    "tick": 1358,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-409": {
+    "tick": 1515,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-401": {
+    "tick": 1191,
+    "losses": 2,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-409": {
+    "tick": 1153,
+    "losses": 1,
+    "gates_ok": true
+   },
+   "raid-artillery-visible-start-401": {
+    "tick": 1551,
+    "losses": 4,
+    "gates_ok": false
+   },
+   "raid-artillery-visible-start-409": {
+    "tick": 1502,
+    "losses": 3,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-401": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-409": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   }
+  },
+  "E83raw": {
+   "raid-twin-rocket-lateral-north-401": {
+    "tick": 1351,
+    "losses": 3,
+    "gates_ok": true
+   },
+   "raid-twin-rocket-lateral-north-409": {
+    "tick": 1267,
+    "losses": 3,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-401": {
+    "tick": 1543,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-409": {
+    "tick": 1591,
+    "losses": 2,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-401": {
+    "tick": 1538,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-409": {
+    "tick": 1482,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-401": {
+    "tick": 1462,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-409": {
+    "tick": 1201,
+    "losses": 2,
+    "gates_ok": true
+   },
+   "raid-artillery-visible-start-401": {
+    "tick": 1586,
+    "losses": 4,
+    "gates_ok": false
+   },
+   "raid-artillery-visible-start-409": {
+    "tick": 1325,
+    "losses": 2,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-401": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-409": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   }
+  },
+  "E89raw": {
+   "raid-twin-rocket-lateral-north-401": {
+    "tick": 1491,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-twin-rocket-lateral-north-409": {
+    "tick": 1437,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-401": {
+    "tick": 1515,
+    "losses": 3,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-409": {
+    "tick": 1792,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-401": {
+    "tick": 1420,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-409": {
+    "tick": 1380,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-401": {
+    "tick": 1561,
+    "losses": 1,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-409": {
+    "tick": 1576,
+    "losses": 1,
+    "gates_ok": true
+   },
+   "raid-artillery-visible-start-401": {
+    "tick": null,
+    "losses": 4,
+    "gates_ok": false
+   },
+   "raid-artillery-visible-start-409": {
+    "tick": null,
+    "losses": 4,
+    "gates_ok": false
+   },
+   "defend-mixed-reserve-yard-401": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-409": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   }
+  },
+  "P": {
+   "raid-twin-rocket-lateral-north-401": {
+    "tick": 1423,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-twin-rocket-lateral-north-409": {
+    "tick": 1299,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-401": {
+    "tick": 1688,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-409": {
+    "tick": 1596,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-401": {
+    "tick": 1359,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-409": {
+    "tick": 1541,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-401": {
+    "tick": null,
+    "losses": 4,
+    "gates_ok": false
+   },
+   "raid-rocket-light-escort-picket-409": {
+    "tick": 1753,
+    "losses": 4,
+    "gates_ok": false
+   },
+   "raid-artillery-visible-start-401": {
+    "tick": 1574,
+    "losses": 3,
+    "gates_ok": true
+   },
+   "raid-artillery-visible-start-409": {
+    "tick": 1399,
+    "losses": 5,
+    "gates_ok": false
+   },
+   "defend-mixed-reserve-yard-401": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-409": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   }
+  },
+  "PE83": {
+   "raid-twin-rocket-lateral-north-401": {
+    "tick": 1379,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-twin-rocket-lateral-north-409": {
+    "tick": 1299,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-401": {
+    "tick": 1688,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-409": {
+    "tick": 1596,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-401": {
+    "tick": 1359,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-409": {
+    "tick": 1541,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-401": {
+    "tick": null,
+    "losses": 4,
+    "gates_ok": false
+   },
+   "raid-rocket-light-escort-picket-409": {
+    "tick": 1753,
+    "losses": 4,
+    "gates_ok": false
+   },
+   "raid-artillery-visible-start-401": {
+    "tick": 1587,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-artillery-visible-start-409": {
+    "tick": 1064,
+    "losses": 3,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-401": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-409": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   }
+  },
+  "PE89": {
+   "raid-twin-rocket-lateral-north-401": {
+    "tick": 1427,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-twin-rocket-lateral-north-409": {
+    "tick": 1299,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-401": {
+    "tick": 1700,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-409": {
+    "tick": 1596,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-401": {
+    "tick": 1359,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-409": {
+    "tick": 1541,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-401": {
+    "tick": 1718,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-409": {
+    "tick": 1753,
+    "losses": 4,
+    "gates_ok": false
+   },
+   "raid-artillery-visible-start-401": {
+    "tick": 1482,
+    "losses": 3,
+    "gates_ok": true
+   },
+   "raid-artillery-visible-start-409": {
+    "tick": 1479,
+    "losses": 3,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-401": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-409": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   }
+  },
+  "PE83raw": {
+   "raid-twin-rocket-lateral-north-401": {
+    "tick": 1425,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-twin-rocket-lateral-north-409": {
+    "tick": 1299,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-401": {
+    "tick": 1688,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-409": {
+    "tick": 1596,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-401": {
+    "tick": 1359,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-409": {
+    "tick": 1541,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-401": {
+    "tick": 1724,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-409": {
+    "tick": 1753,
+    "losses": 4,
+    "gates_ok": false
+   },
+   "raid-artillery-visible-start-401": {
+    "tick": 1439,
+    "losses": 4,
+    "gates_ok": false
+   },
+   "raid-artillery-visible-start-409": {
+    "tick": 1905,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-401": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-409": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   }
+  },
+  "PE89raw": {
+   "raid-twin-rocket-lateral-north-401": {
+    "tick": 1423,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-twin-rocket-lateral-north-409": {
+    "tick": 1299,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-401": {
+    "tick": 1688,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-409": {
+    "tick": 1596,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-401": {
+    "tick": 1359,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-409": {
+    "tick": 1541,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-401": {
+    "tick": 1718,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-409": {
+    "tick": 1753,
+    "losses": 4,
+    "gates_ok": false
+   },
+   "raid-artillery-visible-start-401": {
+    "tick": 1305,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-artillery-visible-start-409": {
+    "tick": 1588,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-401": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-409": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   }
+  },
+  "coordinated": {
+   "raid-twin-rocket-lateral-north-401": {
+    "tick": 1633,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-twin-rocket-lateral-north-409": {
+    "tick": 1614,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-401": {
+    "tick": 1594,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-409": {
+    "tick": 1061,
+    "losses": 3,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-401": {
+    "tick": 1510,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-409": {
+    "tick": 1553,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-401": {
+    "tick": 1243,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-409": {
+    "tick": 1224,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-artillery-visible-start-401": {
+    "tick": 1665,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-artillery-visible-start-409": {
+    "tick": 1560,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-401": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-409": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   }
+  },
+  "direct": {
+   "raid-twin-rocket-lateral-north-401": {
+    "tick": 1429,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-twin-rocket-lateral-north-409": {
+    "tick": 1299,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-401": {
+    "tick": 1535,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-409": {
+    "tick": 1563,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-401": {
+    "tick": 1437,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-409": {
+    "tick": 1464,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-401": {
+    "tick": null,
+    "losses": 4,
+    "gates_ok": false
+   },
+   "raid-rocket-light-escort-picket-409": {
+    "tick": null,
+    "losses": 4,
+    "gates_ok": false
+   },
+   "raid-artillery-visible-start-401": {
+    "tick": 1384,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-artillery-visible-start-409": {
+    "tick": 1719,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-401": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-409": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   }
+  },
+  "pincer": {
+   "raid-twin-rocket-lateral-north-401": {
+    "tick": 1503,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-twin-rocket-lateral-north-409": {
+    "tick": 1559,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-401": {
+    "tick": 1457,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-split-start-lag-long-409": {
+    "tick": 1093,
+    "losses": 2,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-401": {
+    "tick": 1579,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-dual-guard-moderate-409": {
+    "tick": 1567,
+    "losses": 5,
+    "gates_ok": true
+   },
+   "raid-rocket-light-escort-picket-401": {
+    "tick": 1564,
+    "losses": 4,
+    "gates_ok": false
+   },
+   "raid-rocket-light-escort-picket-409": {
+    "tick": 1645,
+    "losses": 4,
+    "gates_ok": false
+   },
+   "raid-artillery-visible-start-401": {
+    "tick": 1587,
+    "losses": 4,
+    "gates_ok": true
+   },
+   "raid-artillery-visible-start-409": {
+    "tick": 1966,
+    "losses": 4,
+    "gates_ok": false
+   },
+   "defend-mixed-reserve-yard-401": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   },
+   "defend-mixed-reserve-yard-409": {
+    "tick": 1800,
+    "losses": 0,
+    "gates_ok": true
+   }
+  }
+ },
+ "r2_noise_unselected_w_perturbations": {
+  "n": 256,
+  "tick_delta_pct_mean": 0.54,
+  "tick_delta_pct_sd": 2.6,
+  "raid_loss_delta_mean": 1.62,
+  "raid_loss_delta_sd": 3.32
+ },
+ "jitter_s": {
+  "Sj0": {
+   "tick_pct": -2.58,
+   "raid_loss_delta": -2,
+   "gate_fails": 0
+  },
+  "Sj1": {
+   "tick_pct": 2.83,
+   "raid_loss_delta": -1,
+   "gate_fails": 0
+  },
+  "Sj2": {
+   "tick_pct": -4.13,
+   "raid_loss_delta": -4,
+   "gate_fails": 0
+  },
+  "Sj3": {
+   "tick_pct": -4.02,
+   "raid_loss_delta": -3,
+   "gate_fails": 0
+  },
+  "Sj4": {
+   "tick_pct": -2.03,
+   "raid_loss_delta": -1,
+   "gate_fails": 1
+  },
+  "Sj5": {
+   "tick_pct": -3.0,
+   "raid_loss_delta": -2,
+   "gate_fails": 0
+  },
+  "Sj6": {
+   "tick_pct": -4.12,
+   "raid_loss_delta": -3,
+   "gate_fails": 0
+  },
+  "Sj7": {
+   "tick_pct": -3.59,
+   "raid_loss_delta": -3,
+   "gate_fails": 0
+  }
+ },
+ "checks_full_captures": {
+  "W|raid-twin-rocket-lateral-north-409": {
+   "final_tick": 1489,
+   "min_spacing": [
+    96.8,
+    190
+   ],
+   "pair_frames_below_48": 0,
+   "pair_frames_below_96": 0,
+   "zero_shot_units_with_opportunity": [],
+   "witness": {
+    "tick": 1486,
+    "any_in_sight": true,
+    "units": [
+     [
+      "armrock",
+      402.5,
+      380.0
+     ],
+     [
+      "armrock",
+      337.1,
+      380.0
+     ],
+     [
+      "armwar",
+      254.6,
+      380.0
+     ]
+    ]
+   },
+   "units_total": 7,
+   "units_never_in_range": 0,
+   "goal": true,
+   "actor": "completed",
+   "losses": 4,
+   "ticks": 1489
+  },
+  "S|raid-twin-rocket-lateral-north-409": {
+   "final_tick": 1381,
+   "min_spacing": [
+    95.5,
+    682
+   ],
+   "pair_frames_below_48": 0,
+   "pair_frames_below_96": 6,
+   "zero_shot_units_with_opportunity": [],
+   "witness": {
+    "tick": 1379,
+    "any_in_sight": true,
+    "units": [
+     [
+      "armrock",
+      346.0,
+      380.0
+     ],
+     [
+      "armrock",
+      370.7,
+      380.0
+     ],
+     [
+      "armpw",
+      195.6,
+      429.0
+     ],
+     [
+      "armwar",
+      160.9,
+      380.0
+     ]
+    ]
+   },
+   "units_total": 7,
+   "units_never_in_range": 0,
+   "goal": true,
+   "actor": "completed",
+   "losses": 3,
+   "ticks": 1381
+  },
+  "P|raid-twin-rocket-lateral-north-409": {
+   "final_tick": 1303,
+   "min_spacing": [
+    92.6,
+    731
+   ],
+   "pair_frames_below_48": 0,
+   "pair_frames_below_96": 28,
+   "zero_shot_units_with_opportunity": [],
+   "witness": {
+    "tick": 1299,
+    "any_in_sight": true,
+    "units": [
+     [
+      "armrock",
+      305.2,
+      380.0
+     ],
+     [
+      "armrock",
+      422.0,
+      380.0
+     ],
+     [
+      "armwar",
+      205.0,
+      380.0
+     ]
+    ]
+   },
+   "units_total": 7,
+   "units_never_in_range": 0,
+   "goal": true,
+   "actor": "completed",
+   "losses": 4,
+   "ticks": 1303
+  },
+  "W|raid-artillery-visible-start-409": {
+   "final_tick": 1495,
+   "min_spacing": [
+    92.9,
+    287
+   ],
+   "pair_frames_below_48": 0,
+   "pair_frames_below_96": 6,
+   "zero_shot_units_with_opportunity": [],
+   "witness": {
+    "tick": 1491,
+    "any_in_sight": true,
+    "units": [
+     [
+      "armart",
+      506.8,
+      364.0
+     ],
+     [
+      "armart",
+      516.3,
+      364.0
+     ],
+     [
+      "armrock",
+      379.2,
+      380.0
+     ]
+    ]
+   },
+   "units_total": 7,
+   "units_never_in_range": 0,
+   "goal": true,
+   "actor": "completed",
+   "losses": 4,
+   "ticks": 1495
+  },
+  "S|raid-artillery-visible-start-409": {
+   "final_tick": 1183,
+   "min_spacing": [
+    51.7,
+    279
+   ],
+   "pair_frames_below_48": 0,
+   "pair_frames_below_96": 81,
+   "zero_shot_units_with_opportunity": [],
+   "witness": {
+    "tick": 1178,
+    "any_in_sight": true,
+    "units": [
+     [
+      "armart",
+      602.5,
+      364.0
+     ],
+     [
+      "armart",
+      608.2,
+      364.0
+     ],
+     [
+      "armrock",
+      397.4,
+      380.0
+     ],
+     [
+      "armpw",
+      128.0,
+      429.0
+     ],
+     [
+      "armpw",
+      95.7,
+      429.0
+     ]
+    ]
+   },
+   "units_total": 7,
+   "units_never_in_range": 0,
+   "goal": true,
+   "actor": "completed",
+   "losses": 2,
+   "ticks": 1183
+  },
+  "P|raid-artillery-visible-start-409": {
+   "final_tick": 1980,
+   "min_spacing": [
+    82.4,
+    171
+   ],
+   "pair_frames_below_48": 0,
+   "pair_frames_below_96": 115,
+   "zero_shot_units_with_opportunity": [],
+   "witness": {
+    "tick": 1399,
+    "any_in_sight": false,
+    "units": [
+     [
+      "armart",
+      504.4,
+      364.0
+     ],
+     [
+      "armart",
+      445.4,
+      364.0
+     ],
+     [
+      "armrock",
+      382.4,
+      380.0
+     ]
+    ]
+   },
+   "units_total": 7,
+   "units_never_in_range": 0,
+   "goal": true,
+   "actor": "failed",
+   "losses": 5,
+   "ticks": 1980
+  },
+  "W|raid-dual-guard-moderate-409": {
+   "final_tick": 1507,
+   "min_spacing": [
+    96.7,
+    610
+   ],
+   "pair_frames_below_48": 0,
+   "pair_frames_below_96": 0,
+   "zero_shot_units_with_opportunity": [],
+   "witness": {
+    "tick": 1505,
+    "any_in_sight": true,
+    "units": [
+     [
+      "armwar",
+      97.4,
+      380.0
+     ],
+     [
+      "armrock",
+      351.9,
+      380.0
+     ]
+    ]
+   },
+   "units_total": 7,
+   "units_never_in_range": 0,
+   "goal": true,
+   "actor": "completed",
+   "losses": 5,
+   "ticks": 1507
+  },
+  "S|raid-dual-guard-moderate-409": {
+   "final_tick": 1519,
+   "min_spacing": [
+    96.7,
+    610
+   ],
+   "pair_frames_below_48": 0,
+   "pair_frames_below_96": 0,
+   "zero_shot_units_with_opportunity": [],
+   "witness": {
+    "tick": 1515,
+    "any_in_sight": true,
+    "units": [
+     [
+      "armwar",
+      157.4,
+      380.0
+     ],
+     [
+      "armrock",
+      480.1,
+      380.0
+     ]
+    ]
+   },
+   "units_total": 7,
+   "units_never_in_range": 0,
+   "goal": true,
+   "actor": "completed",
+   "losses": 5,
+   "ticks": 1519
+  },
+  "P|raid-dual-guard-moderate-409": {
+   "final_tick": 1543,
+   "min_spacing": [
+    96.7,
+    967
+   ],
+   "pair_frames_below_48": 0,
+   "pair_frames_below_96": 0,
+   "zero_shot_units_with_opportunity": [],
+   "witness": {
+    "tick": 1541,
+    "any_in_sight": true,
+    "units": [
+     [
+      "armwar",
+      255.8,
+      380.0
+     ],
+     [
+      "armrock",
+      380.3,
+      380.0
+     ]
+    ]
+   },
+   "units_total": 7,
+   "units_never_in_range": 0,
+   "goal": true,
+   "actor": "completed",
+   "losses": 5,
+   "ticks": 1543
+  },
+  "W|raid-split-start-lag-long-401": {
+   "final_tick": 1693,
+   "min_spacing": [
+    47.4,
+    338
+   ],
+   "pair_frames_below_48": 4,
+   "pair_frames_below_96": 380,
+   "zero_shot_units_with_opportunity": [],
+   "witness": {
+    "tick": 1690,
+    "any_in_sight": true,
+    "units": [
+     [
+      "armart",
+      481.4,
+      364.0
+     ],
+     [
+      "armwar",
+      270.1,
+      380.0
+     ],
+     [
+      "armrock",
+      305.1,
+      380.0
+     ],
+     [
+      "armflash",
+      239.2,
+      350.0
+     ],
+     [
+      "armpw",
+      146.5,
+      429.0
+     ]
+    ]
+   },
+   "units_total": 8,
+   "units_never_in_range": 0,
+   "goal": true,
+   "actor": "completed",
+   "losses": 3,
+   "ticks": 1693
+  },
+  "S|raid-split-start-lag-long-401": {
+   "final_tick": 1687,
+   "min_spacing": [
+    47.4,
+    338
+   ],
+   "pair_frames_below_48": 4,
+   "pair_frames_below_96": 363,
+   "zero_shot_units_with_opportunity": [],
+   "witness": {
+    "tick": 1683,
+    "any_in_sight": true,
+    "units": [
+     [
+      "armart",
+      441.3,
+      364.0
+     ],
+     [
+      "armwar",
+      296.3,
+      380.0
+     ],
+     [
+      "armrock",
+      288.1,
+      380.0
+     ],
+     [
+      "armflash",
+      119.5,
+      350.0
+     ]
+    ]
+   },
+   "units_total": 8,
+   "units_never_in_range": 0,
+   "goal": true,
+   "actor": "completed",
+   "losses": 4,
+   "ticks": 1687
+  },
+  "P|raid-split-start-lag-long-401": {
+   "final_tick": 1693,
+   "min_spacing": [
+    47.4,
+    338
+   ],
+   "pair_frames_below_48": 4,
+   "pair_frames_below_96": 323,
+   "zero_shot_units_with_opportunity": [],
+   "witness": {
+    "tick": 1688,
+    "any_in_sight": true,
+    "units": [
+     [
+      "armart",
+      432.4,
+      364.0
+     ],
+     [
+      "armwar",
+      86.5,
+      380.0
+     ],
+     [
+      "armrock",
+      423.0,
+      380.0
+     ]
+    ]
+   },
+   "units_total": 8,
+   "units_never_in_range": 0,
+   "goal": true,
+   "actor": "completed",
+   "losses": 5,
+   "ticks": 1693
+  }
+ }
+}

@@ -12,12 +12,20 @@ pub(crate) struct CombatPositioner {
     line_engaged: bool,
     surround_transit: bool,
     supported_station_recovery: bool,
+    maintain_target_sight: bool,
+    sight_witness: Option<SightWitness>,
     execution_cadence: u64,
     lanes: BTreeMap<UnitId, (f32, ControllerId, u64)>,
     stations: BTreeMap<UnitId, Station>,
     mission: Option<MissionKey>,
     focus: Option<UnitId>,
     flanks: BTreeMap<UnitId, (f32, usize)>,
+}
+struct SightWitness {
+    unit: UnitId,
+    target: UnitId,
+    owner: ControllerId,
+    epoch: u64,
 }
 struct Station {
     point: Point2,
@@ -71,6 +79,14 @@ fn supported_annulus_recovery(
 }
 
 impl CombatPositioner {
+    pub(crate) fn configure_target_sight(&mut self, enabled: bool) {
+        if self.maintain_target_sight != enabled {
+            self.stations.clear();
+            self.sight_witness = None;
+        }
+        self.maintain_target_sight = enabled;
+    }
+
     pub(crate) fn configure(&mut self, physical: bool, approach: bool, line: bool) {
         if self.physical_travel_prediction != physical
             || self.approach_stations != approach
@@ -115,6 +131,7 @@ impl CombatPositioner {
     ) -> (Vec<CommandProposal>, Option<PositioningReport>) {
         if !order.deviations.contains(&PermittedDeviation::Reposition) {
             self.stations.clear();
+            self.sight_witness = None;
             return (proposals, None);
         }
         if self.mission != Some(order.key()) {
@@ -123,6 +140,7 @@ impl CombatPositioner {
             self.line_engaged = false;
             self.flanks.clear();
             self.focus = None;
+            self.sight_witness = None;
             self.mission = Some(order.key());
         }
         let movers: Vec<_> = proposals
@@ -140,6 +158,7 @@ impl CombatPositioner {
             })
             .collect();
         if movers.is_empty() {
+            self.sight_witness = None;
             return (proposals, None);
         }
         self.stations
@@ -377,6 +396,225 @@ impl CombatPositioner {
                     .then_some(unit.id)
             })
             .collect();
+        let mut sight_conflict = None;
+        let observer_cap = |u: &OwnUnit, f: &Contact| {
+            if u.role != UnitRole::Combat
+                || u.speed <= 0.0
+                || u.range <= 0.0
+                || !engagement_units.contains(&u.id)
+                || held_units.contains(&u.id)
+                || !authorized.contains(&u.id)
+            {
+                return None;
+            }
+            let sight = *snapshot.own_sight_ranges.get(&u.id)?;
+            if !sight.is_finite() || sight <= 16.0 + f.position_error {
+                return None;
+            }
+            let maximum = (sight - 16.0 - f.position_error).min(u.range * 0.98);
+            let radius = snapshot
+                .profiles
+                .get(&u.definition)
+                .map_or(16.0, |p| p.combat.radius.max(8.0));
+            let minimum = (u.range * 0.75).max(radius + 24.0);
+            (maximum.is_finite() && maximum >= minimum + 0.02).then_some(maximum)
+        };
+
+        // Search geometry never becomes the platoon's current combat focus:
+        // it must not alter axes, flank state, line staging, or travel modes.
+        let retained_sight_focus = self.sight_witness.as_ref().and_then(|job| {
+            snapshot.contacts.iter().find(|contact| {
+                order.target == Some(job.target)
+                    && contact.id == job.target
+                    && (contact.current()
+                        || matches!(
+                            contact.visibility,
+                            Visibility::Ghost | Visibility::Remembered
+                        ))
+                    && contact.position_error <= 64.0
+                    && order.region.contains(contact.position)
+                    && exchanging(contact)
+                    && movers.iter().any(|(unit, _, _)| {
+                        unit.id == job.unit && observer_cap(unit, contact).is_some()
+                    })
+            })
+        });
+        let sight_focus = retained_sight_focus.or(focus).or_else(|| {
+            if !self.maintain_target_sight || !allowed || order.kind != MissionKind::Raid {
+                return None;
+            }
+            order.target.and_then(|id| snapshot.contacts.iter().find(|c| {
+                c.id == id && matches!(c.visibility, Visibility::Ghost | Visibility::Remembered)
+                    && c.position_error <= 64.0 && order.region.contains(c.position) && exchanging(c)
+            }))
+        }).filter(|f| {
+            self.maintain_target_sight
+                && allowed
+                && !superior
+                && order.kind == MissionKind::Raid
+                && order.target == Some(f.id)
+                && matches!(order.success, SuccessCondition::Destroy { target } if target == f.id)
+                && f.health_fraction != Some(0.0)
+                && snapshot.profile_for_contact(f).is_some_and(|p| {
+                    p.role == UnitRole::Factory
+                        && p.speed == 0.0
+                        && p.range == 0.0
+                        && p.damage == 0.0
+                })
+                // Keep the existing superiority guard local to a remembered
+                // search location; global focus and its report stay current.
+                && (focus.is_some_and(|current| current.id == f.id) || own_power > 0.0 && snapshot.current_contacts()
+                    .filter(|c| c.position.distance(f.position) <= longest.max(600.0))
+                    .filter_map(|c| snapshot.profile_for_contact(c).filter(|p| p.role == UnitRole::Combat)
+                        .map(|p| (p.health * c.health_fraction.unwrap_or(1.0) * p.combat.nominal_dps).sqrt()))
+                    .sum::<f32>() <= own_power * 2.0)
+        });
+        let witness_limit = if let Some(f) = sight_focus {
+            let cap = |u: &OwnUnit| observer_cap(u, f);
+            let current_permission = |p: &CommandProposal| {
+                p.mission == Some(order.key()) && snapshot.tick <= p.valid_until
+            };
+            let latched = self
+                .sight_witness
+                .as_ref()
+                .filter(|w| w.target == f.id)
+                .and_then(|w| {
+                    movers
+                        .iter()
+                        .find(|(u, _, p)| {
+                            u.id == w.unit
+                                && p.owner == w.owner
+                                && p.epoch == w.epoch
+                                && current_permission(p)
+                                && cap(u).is_some()
+                        })
+                        // A fresh valid proposal may renew the same physical job.
+                        // Validate its current mission/engagement permission; an
+                        // obsolete token never supplies that permission itself.
+                        .or_else(|| {
+                            movers.iter().find(|(u, _, p)| {
+                                u.id == w.unit && current_permission(p) && cap(u).is_some()
+                            })
+                        })
+                });
+            let independent_observer = snapshot.units.iter().any(|u| {
+                u.active
+                    && u.health > 0.0
+                    && snapshot.own_sight_ranges.get(&u.id).is_some_and(|sight| {
+                        *sight > 16.0 + f.position_error
+                            && u.position.distance(f.position) + f.position_error <= *sight - 16.0
+                    })
+            });
+            // Do not send an extra long-range unit forward while an existing
+            // authorized member is already approaching its ordinary firing
+            // station inside sight. The intervention is only needed when the
+            // unchanged station geometry would leave every observer outside.
+            // Only current-focus execution actually assigns the ordinary
+            // firing ring. A ghost can count only a real prior assignment
+            // that still matches this proposal's ordinary goal.
+            let planned_observer = if f.current() {
+                movers.iter().any(|(u, _, p)| {
+                    if u.role != UnitRole::Combat
+                        || u.speed <= 0.0
+                        || u.range <= 0.0
+                        || !current_permission(p)
+                        || !engagement_units.contains(&u.id)
+                        || held_units.contains(&u.id)
+                    {
+                        return false;
+                    }
+                    let Some(sight) = snapshot
+                        .own_sight_ranges
+                        .get(&u.id)
+                        .filter(|s| s.is_finite())
+                    else {
+                        return false;
+                    };
+                    let facts = snapshot.profiles.get(&u.definition).map(|p| &p.combat);
+                    let radius = facts.map_or(16.0, |p| p.radius.max(8.0));
+                    let distance = u.position.distance(f.position);
+                    let ordinary_radius = if facts.is_some_and(|p| p.front_limited)
+                        && distance >= u.range * 0.55
+                        && distance <= u.range * 0.94
+                    {
+                        self.stations
+                            .get(&u.id)
+                            .filter(|old| old.point.distance(u.position) <= 24.0)
+                            .map_or(distance, |old| old.point.distance(f.position))
+                    } else {
+                        (u.range * 0.82).max(radius + 24.0)
+                    };
+                    ordinary_radius + f.position_error <= *sight - 16.0
+                })
+            } else {
+                let latched_witness = self
+                    .sight_witness
+                    .as_ref()
+                    .filter(|w| w.target == f.id)
+                    .map(|w| w.unit);
+                movers.iter().any(|(u, raw, p)| {
+                    if u.role != UnitRole::Combat
+                        || u.speed <= 0.0
+                        || u.range <= 0.0
+                        || !current_permission(p)
+                        || !engagement_units.contains(&u.id)
+                        || held_units.contains(&u.id)
+                        || latched_witness == Some(u.id)
+                    {
+                        return false;
+                    }
+                    let Some(sight) = snapshot
+                        .own_sight_ranges
+                        .get(&u.id)
+                        .filter(|s| s.is_finite())
+                    else {
+                        return false;
+                    };
+                    let Some(old) = self.stations.get(&u.id).filter(|old| {
+                        old.owner == p.owner
+                            && old.epoch == p.epoch
+                            && old.requested.distance(*raw) < 12.0
+                    }) else {
+                        return false;
+                    };
+                    old.point.distance(f.position) + f.position_error <= *sight - 16.0
+                })
+            };
+            let chosen = latched.or_else(|| {
+                if independent_observer || planned_observer {
+                    return None;
+                }
+                movers
+                    .iter()
+                    .filter(|(u, _, p)| current_permission(p) && cap(u).is_some())
+                    .min_by(|(a, _, _), (b, _, _)| {
+                        (a.position.distance(f.position) - cap(a).unwrap())
+                            .max(0.0)
+                            .total_cmp(
+                                &(b.position.distance(f.position) - cap(b).unwrap()).max(0.0),
+                            )
+                            .then_with(|| a.id.cmp(&b.id))
+                    })
+            });
+            if let Some((u, _, p)) = chosen {
+                self.sight_witness = Some(SightWitness {
+                    unit: u.id,
+                    target: f.id,
+                    owner: p.owner,
+                    epoch: p.epoch,
+                });
+                Some((u.id, f.position, cap(u).expect("eligible witness")))
+            } else {
+                self.sight_witness = None;
+                if !independent_observer && !planned_observer {
+                    sight_conflict = Some("target_sight_no_legal_observer_annulus");
+                }
+                None
+            }
+        } else {
+            self.sight_witness = None;
+            None
+        };
         for (u, raw, p) in &movers {
             let facts = snapshot.profiles.get(&u.definition).map(|p| &p.combat);
             let radius = facts.map_or(16.0, |p| p.radius.max(8.0));
@@ -517,6 +755,50 @@ impl CombatPositioner {
                     preferred = candidate;
                 }
             }
+            if let Some((_, target, maximum)) = witness_limit.filter(|(id, _, _)| *id == u.id) {
+                minimum_firing_distance = minimum_firing_distance
+                    .max(u.range * 0.75)
+                    .max(radius + 24.0);
+                let search_only = sight_focus.is_some_and(|f| {
+                    !f.current() || focus.is_none_or(|current| current.id != f.id)
+                });
+                if focus
+                    .is_some_and(|current| sight_focus.is_some_and(|asset| current.id != asset.id))
+                {
+                    // Retaining an observer does not permit a closer approach
+                    // to the current combat focus than its ordinary standoff.
+                    if let Some(current) = focus {
+                        exclusion_zones.push((
+                            current.position,
+                            minimum_firing_distance.min(u.position.distance(current.position)),
+                        ));
+                    }
+                }
+                let (bearing, reach) = if search_only {
+                    // Reuse a legal physical station when LOS drops; otherwise
+                    // approach radially from this unit, without allocating a
+                    // platoon flank or changing any peer's parent destination.
+                    let previous = self.stations.get(&u.id).map(|s| s.point).filter(|p| {
+                        p.distance(target) >= minimum_firing_distance
+                            && p.distance(target) <= maximum
+                    });
+                    let point = previous.unwrap_or(u.position);
+                    exclusion_zones.push((target, minimum_firing_distance));
+                    (
+                        direction(target, point),
+                        previous.map_or(maximum - 0.02, |p| p.distance(target)),
+                    )
+                } else {
+                    (
+                        direction(target, preferred),
+                        preferred
+                            .distance(target)
+                            .clamp(minimum_firing_distance, maximum - 0.02),
+                    )
+                };
+                preferred = Point2::new(target.x + bearing.0 * reach, target.z + bearing.1 * reach);
+                firing_limit = Some((target, maximum));
+            }
             requested.insert(u.id, preferred);
             if let Some(old) = self.stations.get(&u.id).filter(|old| {
                 old.owner == p.owner
@@ -590,6 +872,9 @@ impl CombatPositioner {
             allocate_slots
         };
         let allocation = allocate(&requests, order.region, snapshot.map_size, spacing);
+        if witness_limit.is_some_and(|(id, _, _)| !allocation.positions.contains_key(&id)) {
+            sight_conflict = Some("target_sight_station_blocked_by_existing_constraints");
+        }
         // Opt-in separated surround transit. Protected moving units reserve
         // their outgoing station Move; fixed means an actual cancel/settled
         // command. Armed focuses permit outside-envelope detours; an unarmed
@@ -620,6 +905,7 @@ impl CombatPositioner {
                     continue;
                 };
                 if (armed_focus || factory_peer_mode)
+                    && witness_limit.is_none_or(|(id, _, _)| id != u.id)
                     && engagement_units.contains(&u.id)
                     && !held_units.contains(&u.id)
                     && u.speed > 0.0
@@ -640,17 +926,21 @@ impl CombatPositioner {
                 snapshot.own(r.unit).map(|unit| {
                     let goal = allocation.positions.get(&r.unit).copied();
                     let stopped = goal.is_none_or(|point| {
-                        unit.position.distance(point) <= 8.0
-                            || (transit_mode
-                                && self.stations.get(&r.unit).is_some_and(|old| {
-                                    movers.iter().any(|(own, _, p)| {
-                                        own.id == r.unit
-                                            && old.owner == p.owner
-                                            && old.epoch == p.epoch
-                                    }) && old.point.distance(point) < 12.0
-                                        && old.stopped
-                                        && unit.position.distance(point) <= 20.0
-                                }))
+                        let in_witness_range = witness_limit.is_none_or(|(id, target, reach)| {
+                            id != unit.id || unit.position.distance(target) <= reach
+                        });
+                        in_witness_range
+                            && (unit.position.distance(point) <= 8.0
+                                || (transit_mode
+                                    && self.stations.get(&r.unit).is_some_and(|old| {
+                                        movers.iter().any(|(own, _, p)| {
+                                            own.id == r.unit
+                                                && old.owner == p.owner
+                                                && old.epoch == p.epoch
+                                        }) && old.point.distance(point) < 12.0
+                                            && old.stopped
+                                            && unit.position.distance(point) <= 20.0
+                                    })))
                     });
                     crate::travel_separation::TravelRequest {
                         unit,
@@ -809,6 +1099,15 @@ impl CombatPositioner {
             };
             let valid = |p: Point2| {
                 order.region.contains(p)
+                    && witness_limit.is_none_or(|(unit, target, reach)| {
+                        unit != *id
+                            || (p.distance(target) <= reach.max(u.position.distance(target))
+                                && crate::formation_slots::segment_distance(u.position, p, target)
+                                    + 0.001
+                                    >= f64::from(
+                                        r.minimum_firing_distance.min(u.position.distance(target)),
+                                    ))
+                    })
                     && p.x >= margin
                     && p.z >= margin
                     && p.x <= snapshot.map_size.x - margin
@@ -851,6 +1150,8 @@ impl CombatPositioner {
         let report = PositioningReport {
             phase: if superior {
                 "screen_superior"
+            } else if witness_limit.is_some() && sight_focus.is_some_and(|f| !f.current()) {
+                "reacquire_target_sight"
             } else if focus.is_some() {
                 "surround"
             } else {
@@ -862,14 +1163,14 @@ impl CombatPositioner {
             minimum_spacing: spacing,
             enemy_to_own_power: ratio,
             blocked_units: allocation.unplaced.clone(),
-            objective_conflict: match order.success {
+            objective_conflict: sight_conflict.or(match order.success {
                 SuccessCondition::Reach { region }
                     if !terminal && movers.len() > 1 && region.radius * 2.0 < spacing =>
                 {
                     Some("arrival_area_smaller_than_required_pair_spacing")
                 }
                 _ => None,
-            },
+            }),
             stations: allocation
                 .positions
                 .iter()
@@ -897,8 +1198,13 @@ impl CombatPositioner {
                 old.owner == p.owner && old.epoch == p.epoch && old.point.distance(point) < 12.0
             });
             let requested = previous.map_or(requested[&unit], |old| old.requested);
-            let stopped = u.position.distance(point) <= 8.0
-                || previous.is_some_and(|old| old.stopped && u.position.distance(point) <= 20.0);
+            let in_witness_range = witness_limit.is_none_or(|(id, target, reach)| {
+                id != unit || u.position.distance(target) <= reach
+            });
+            let stopped = in_witness_range
+                && (u.position.distance(point) <= 8.0
+                    || previous
+                        .is_some_and(|old| old.stopped && u.position.distance(point) <= 20.0));
             self.stations.insert(
                 unit,
                 Station {
@@ -913,6 +1219,15 @@ impl CombatPositioner {
                 p.command = CoreCommand::CancelOrders { unit };
             } else if let CoreCommand::CombatIntent { destination, .. } = &mut p.command {
                 *destination = Some(travel_waypoints.get(&unit).copied().unwrap_or(point));
+            }
+            if sight_focus.is_some_and(|f| !f.current())
+                && witness_limit.is_some_and(|(id, _, _)| id == unit)
+                && let CoreCommand::CombatIntent {
+                    target, pursuit, ..
+                } = &mut p.command
+            {
+                *target = None;
+                *pursuit = false;
             }
         }
         (proposals, Some(report))
@@ -998,6 +1313,770 @@ fn direction(from: Point2, to: Point2) -> (f32, f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn target_sight_setup() -> (
+        MissionOrder,
+        ActorSnapshot,
+        Vec<CommandProposal>,
+        BTreeSet<UnitId>,
+    ) {
+        let (mut order, mut s, proposals) = setup(3);
+        order.target = Some(UnitId(99));
+        order.success = SuccessCondition::Destroy { target: UnitId(99) };
+        for (i, u) in s.units.iter_mut().enumerate() {
+            u.range = 475.0;
+            u.position = Point2::new(600.0, 850.0 + i as f32 * 150.0);
+            s.own_sight_ranges.insert(u.id, 380.0);
+        }
+        s.profiles.get_mut("line").unwrap().range = 475.0;
+        let mut factory = s.profiles["line"].clone();
+        factory.name = "factory".into();
+        factory.role = UnitRole::Factory;
+        factory.range = 0.0;
+        factory.damage = 0.0;
+        factory.speed = 0.0;
+        factory.combat.nominal_dps = 0.0;
+        s.profiles.insert("factory".into(), factory);
+        s.contacts.push(Contact {
+            id: UnitId(99),
+            position: Point2::new(1000.0, 1000.0),
+            identity: Some("factory".into()),
+            health_fraction: Some(1.0),
+            visibility: Visibility::LineOfSight,
+            age_seconds: 0.0,
+            position_error: 0.0,
+        });
+        (
+            order,
+            s,
+            proposals,
+            [UnitId(1), UnitId(2), UnitId(3)].into(),
+        )
+    }
+
+    #[test]
+    fn target_sight_existing_observer_job_survives_competing_contact() {
+        for visibility in [Visibility::Ghost, Visibility::LineOfSight] {
+            let (order, mut s, proposals, engaged) = target_sight_setup();
+            s.contacts[0].visibility = Visibility::Ghost;
+            s.contacts[0].health_fraction = None;
+            let target = s.contacts[0].position;
+            let mut positioner = CombatPositioner::default();
+            positioner.configure_target_sight(true);
+            positioner.process(
+                &order,
+                &s,
+                proposals.clone(),
+                false,
+                &engaged,
+                &BTreeSet::new(),
+            );
+            let observer = positioner.sight_witness.as_ref().unwrap().unit;
+            s.contacts[0].visibility = visibility;
+            s.contacts.push(Contact {
+                id: UnitId(100),
+                position: Point2::new(500.0, 1000.0),
+                identity: Some("line".into()),
+                health_fraction: Some(1.0),
+                visibility: Visibility::LineOfSight,
+                age_seconds: 0.0,
+                position_error: 0.0,
+            });
+            let (_, report) =
+                positioner.process(&order, &s, proposals, false, &engaged, &BTreeSet::new());
+            let report = report.unwrap();
+            assert_eq!(
+                report.focus,
+                Some(UnitId(100)),
+                "peers keep their combat focus"
+            );
+            assert_eq!(
+                positioner.sight_witness.as_ref().map(|w| w.unit),
+                Some(observer),
+                "a competing contact must not repeatedly erase the observer's authorized job",
+            );
+            let point = report
+                .stations
+                .iter()
+                .find(|(id, _)| *id == observer)
+                .unwrap()
+                .1;
+            assert!(point.distance(target) <= 364.0 && point.distance(target) >= 356.25);
+        }
+    }
+
+    #[test]
+    fn target_sight_retained_job_yields_to_authority_and_superior_threats() {
+        for release in ["held", "revoked", "superior"] {
+            let (order, mut s, mut proposals, engaged) = target_sight_setup();
+            s.contacts[0].visibility = Visibility::Ghost;
+            s.contacts[0].health_fraction = None;
+            let mut positioner = CombatPositioner::default();
+            positioner.configure_target_sight(true);
+            positioner.process(
+                &order,
+                &s,
+                proposals.clone(),
+                false,
+                &engaged,
+                &BTreeSet::new(),
+            );
+            let observer = positioner.sight_witness.as_ref().unwrap().unit;
+            let mut held = BTreeSet::new();
+            let identity = if release == "superior" {
+                let mut wall = s.profiles["line"].clone();
+                wall.name = "wall".into();
+                wall.health = 100_000.0;
+                wall.combat.nominal_dps = 10_000.0;
+                s.profiles.insert("wall".into(), wall);
+                "wall"
+            } else {
+                "line"
+            };
+            s.contacts.push(Contact {
+                id: UnitId(100),
+                position: Point2::new(500.0, 1000.0),
+                identity: Some(identity.into()),
+                health_fraction: Some(1.0),
+                visibility: Visibility::LineOfSight,
+                age_seconds: 0.0,
+                position_error: 0.0,
+            });
+            match release {
+                "held" => {
+                    held.insert(observer);
+                }
+                "revoked" => {
+                    proposals
+                        .iter_mut()
+                        .find(|p| p.command.unit() == observer)
+                        .unwrap()
+                        .mission = None;
+                }
+                "superior" => {}
+                _ => unreachable!(),
+            }
+            let (_, report) = positioner.process(&order, &s, proposals, false, &engaged, &held);
+            assert!(positioner.sight_witness.is_none(), "{release}");
+            if release == "superior" {
+                assert_eq!(report.unwrap().phase, "screen_superior");
+            }
+        }
+    }
+
+    #[test]
+    fn target_sight_moves_only_one_rocket_into_legal_narrow_annulus_and_latches_it() {
+        let (order, mut s, proposals, engaged) = target_sight_setup();
+        let target = s.contacts[0].position;
+        let mut positioner = CombatPositioner::default();
+        positioner.configure_target_sight(true);
+        let (_, first) = positioner.process(
+            &order,
+            &s,
+            proposals.clone(),
+            false,
+            &engaged,
+            &BTreeSet::new(),
+        );
+        let first = first.unwrap();
+        assert_eq!(
+            positioner.sight_witness.as_ref().unwrap().unit,
+            UnitId(2),
+            "least inward travel"
+        );
+        assert!(first.objective_conflict.is_none());
+        assert_eq!(
+            first
+                .stations
+                .iter()
+                .filter(|(_, p)| p.distance(target) <= 364.0)
+                .count(),
+            1
+        );
+        for (id, p) in &first.stations {
+            let distance = p.distance(target);
+            assert!(distance >= 356.25 - 0.01);
+            assert!((distance - if *id == UnitId(2) { 363.98 } else { 389.5 }).abs() < 0.1);
+            for (other, q) in &first.stations {
+                if other != id {
+                    assert!(p.distance(*q) >= 96.0);
+                }
+            }
+            s.units.iter_mut().find(|u| u.id == *id).unwrap().position = *p;
+        }
+        let mut renewed = proposals;
+        for proposal in &mut renewed {
+            proposal.epoch += 1;
+        }
+        let (_, again) = positioner.process(&order, &s, renewed, false, &engaged, &BTreeSet::new());
+        assert_eq!(positioner.sight_witness.as_ref().unwrap().unit, UnitId(2));
+        assert_eq!(positioner.sight_witness.as_ref().unwrap().epoch, 2);
+        assert_eq!(
+            first.stations,
+            again.unwrap().stations,
+            "arrival must not release and recreate the witness"
+        );
+        positioner.configure_target_sight(true);
+        assert!(!positioner.stations.is_empty());
+        positioner.configure_target_sight(false);
+        assert!(positioner.sight_witness.is_none() && positioner.stations.is_empty());
+    }
+
+    #[test]
+    fn target_sight_keeps_default_outputs_and_existing_independent_observer_unchanged() {
+        let (order, mut s, proposals, engaged) = target_sight_setup();
+        let run = |enabled, snapshot: &ActorSnapshot| {
+            let mut p = CombatPositioner::default();
+            p.configure_target_sight(enabled);
+            let (commands, report) = p.process(
+                &order,
+                snapshot,
+                proposals.clone(),
+                false,
+                &engaged,
+                &BTreeSet::new(),
+            );
+            (commands, serde_json::to_value(report).unwrap())
+        };
+        let baseline = run(false, &s);
+        let mut default_positioner = CombatPositioner::default();
+        let (commands, report) = default_positioner.process(
+            &order,
+            &s,
+            proposals.clone(),
+            false,
+            &engaged,
+            &BTreeSet::new(),
+        );
+        assert!(
+            report.as_ref().unwrap().stations.iter().all(|(_, p)| (p
+                .distance(s.contacts[0].position)
+                - 389.5)
+                .abs()
+                < 0.1)
+        );
+        assert_eq!(baseline, (commands, serde_json::to_value(report).unwrap()));
+        let mut pawn = s.units[0].clone();
+        pawn.id = UnitId(77);
+        pawn.position = Point2::new(1000.0, 1200.0);
+        s.units.push(pawn);
+        s.own_sight_ranges.insert(UnitId(77), 300.0);
+        assert_eq!(
+            run(false, &s),
+            run(true, &s),
+            "an independent observer already covers the target"
+        );
+    }
+
+    #[test]
+    fn target_sight_missing_zero_or_incompatible_sight_never_relaxes_standoff() {
+        for (range, sight) in [
+            (475.0, None),
+            (475.0, Some(0.0)),
+            (475.0, Some(350.0)),
+            (710.0, Some(380.0)),
+        ] {
+            let (order, mut s, proposals, engaged) = target_sight_setup();
+            for u in &mut s.units {
+                u.range = range;
+            }
+            s.own_sight_ranges.clear();
+            if let Some(sight) = sight {
+                for u in &s.units {
+                    s.own_sight_ranges.insert(u.id, sight);
+                }
+            }
+            let mut p = CombatPositioner::default();
+            p.configure_target_sight(true);
+            let (_, report) = p.process(&order, &s, proposals, false, &engaged, &BTreeSet::new());
+            assert!(p.sight_witness.is_none());
+            assert_eq!(
+                report.unwrap().objective_conflict,
+                Some("target_sight_no_legal_observer_annulus")
+            );
+        }
+    }
+
+    #[test]
+    fn target_sight_memory_stays_a_search_location_until_main_force_is_exchanging() {
+        for visibility in [Visibility::Ghost, Visibility::Remembered] {
+            let (order, mut s, proposals, engaged) = target_sight_setup();
+            s.contacts[0].visibility = visibility;
+            s.contacts[0].health_fraction = None;
+            s.contacts[0].position = Point2::new(1800.0, 1000.0);
+            let mut off = CombatPositioner::default();
+            let baseline = off.process(
+                &order,
+                &s,
+                proposals.clone(),
+                false,
+                &engaged,
+                &BTreeSet::new(),
+            );
+            let mut on = CombatPositioner::default();
+            on.configure_target_sight(true);
+            let guarded = on.process(
+                &order,
+                &s,
+                proposals.clone(),
+                false,
+                &engaged,
+                &BTreeSet::new(),
+            );
+            assert!(on.sight_witness.is_none());
+            assert_eq!(baseline.0, guarded.0);
+            assert_eq!(
+                serde_json::to_value(baseline.1).unwrap(),
+                serde_json::to_value(guarded.1).unwrap()
+            );
+            s.contacts[0].position = Point2::new(1000.0, 1000.0);
+            // Isolate the exchange-distance gate from real ordinary goals
+            // already assigned by the preceding far-contact control.
+            let mut near_positioner = CombatPositioner::default();
+            near_positioner.configure_target_sight(true);
+            let (_, near) =
+                near_positioner.process(&order, &s, proposals, false, &engaged, &BTreeSet::new());
+            assert!(near_positioner.sight_witness.is_some());
+            assert_eq!(near.unwrap().phase, "reacquire_target_sight");
+        }
+    }
+
+    #[test]
+    fn target_sight_does_not_replace_a_pawn_approaching_its_normal_inside_sight_station() {
+        let (order, mut s, mut proposals, mut engaged) = target_sight_setup();
+        let mut pawn = s.units[0].clone();
+        pawn.id = UnitId(77);
+        pawn.definition = "pawn".into();
+        pawn.range = 180.0;
+        pawn.position = Point2::new(600.0, 1200.0);
+        let mut profile = s.profiles["line"].clone();
+        profile.name = "pawn".into();
+        profile.range = 180.0;
+        s.profiles.insert("pawn".into(), profile);
+        s.units.push(pawn);
+        s.own_sight_ranges.insert(UnitId(77), 350.0);
+        engaged.insert(UnitId(77));
+        let mut proposal = proposals[0].clone();
+        proposal.id = ProposalId(77);
+        if let CoreCommand::CombatIntent { unit, .. } = &mut proposal.command {
+            *unit = UnitId(77);
+        }
+        proposals.push(proposal);
+        let mut off = CombatPositioner::default();
+        let baseline = off.process(
+            &order,
+            &s,
+            proposals.clone(),
+            false,
+            &engaged,
+            &BTreeSet::new(),
+        );
+        let mut on = CombatPositioner::default();
+        on.configure_target_sight(true);
+        let guarded = on.process(
+            &order,
+            &s,
+            proposals.clone(),
+            false,
+            &engaged,
+            &BTreeSet::new(),
+        );
+        assert!(on.sight_witness.is_none());
+        assert_eq!(baseline.0, guarded.0);
+        assert_eq!(
+            serde_json::to_value(baseline.1).unwrap(),
+            serde_json::to_value(guarded.1).unwrap()
+        );
+    }
+
+    #[test]
+    fn target_sight_ghost_without_witness_keeps_global_geometry_and_travel() {
+        for sight in [None, Some(0.0), Some(350.0)] {
+            let (order, mut s, mut proposals, engaged) = target_sight_setup();
+            s.contacts[0].visibility = Visibility::Ghost;
+            s.contacts[0].health_fraction = None;
+            s.units[0].position = Point2::new(400.0, 600.0);
+            s.units[1].position = Point2::new(600.0, 600.0);
+            s.units[2].position = Point2::new(600.0, 1000.0);
+            for u in &mut s.units {
+                u.speed = 100.0;
+            }
+            for (p, goal) in proposals.iter_mut().zip([
+                Point2::new(800.0, 600.0),
+                Point2::new(200.0, 600.0),
+                Point2::new(900.0, 1000.0),
+            ]) {
+                if let CoreCommand::CombatIntent { destination, .. } = &mut p.command {
+                    *destination = Some(goal);
+                }
+            }
+            s.own_sight_ranges.clear();
+            if let Some(sight) = sight {
+                for u in &s.units {
+                    s.own_sight_ranges.insert(u.id, sight);
+                }
+            }
+            let mut off = CombatPositioner::default();
+            let baseline = off.process(
+                &order,
+                &s,
+                proposals.clone(),
+                false,
+                &engaged,
+                &BTreeSet::new(),
+            );
+            let mut on = CombatPositioner::default();
+            on.configure_target_sight(true);
+            let guarded = on.process(&order, &s, proposals, false, &engaged, &BTreeSet::new());
+            assert!(on.sight_witness.is_none());
+            assert_eq!(off.focus, on.focus);
+            assert_eq!(off.flanks, on.flanks);
+            assert_eq!(baseline.0, guarded.0);
+            let base_report = baseline.1.unwrap();
+            let mut guarded_report = guarded.1.unwrap();
+            assert!(
+                !base_report.travel_waypoints.is_empty(),
+                "positive travel-avoidance control"
+            );
+            assert_eq!(
+                guarded_report.objective_conflict,
+                Some("target_sight_no_legal_observer_annulus")
+            );
+            // The requested diagnostic is the only difference when a legal
+            // witness cannot fit; all existing motion decisions stay intact.
+            guarded_report.objective_conflict = None;
+            assert_eq!(
+                serde_json::to_value(base_report).unwrap(),
+                serde_json::to_value(guarded_report).unwrap()
+            );
+        }
+    }
+
+    #[test]
+    fn target_sight_redundant_ghost_observer_preserves_all_outputs_and_flanks() {
+        let (order, mut s, proposals, engaged) = target_sight_setup();
+        s.contacts[0].visibility = Visibility::Ghost;
+        s.contacts[0].health_fraction = None;
+        let mut observer = s.units[0].clone();
+        observer.id = UnitId(77);
+        observer.position = Point2::new(1000.0, 1200.0);
+        s.units.push(observer);
+        s.own_sight_ranges.insert(UnitId(77), 300.0);
+        let mut off = CombatPositioner::default();
+        let baseline = off.process(
+            &order,
+            &s,
+            proposals.clone(),
+            false,
+            &engaged,
+            &BTreeSet::new(),
+        );
+        let mut on = CombatPositioner::default();
+        on.configure_target_sight(true);
+        let guarded = on.process(&order, &s, proposals, false, &engaged, &BTreeSet::new());
+        assert!(on.sight_witness.is_none());
+        assert_eq!(off.focus, on.focus);
+        assert_eq!(off.flanks, on.flanks);
+        assert_eq!(baseline.0, guarded.0);
+        assert_eq!(
+            serde_json::to_value(baseline.1).unwrap(),
+            serde_json::to_value(guarded.1).unwrap()
+        );
+    }
+
+    #[test]
+    fn target_sight_ghost_preserves_a_matching_ordinary_station_inside_sight() {
+        let (order, mut s, mut proposals, engaged) = target_sight_setup();
+        s.contacts[0].visibility = Visibility::Ghost;
+        s.contacts[0].health_fraction = None;
+        let raw = Point2::new(1000.0, 885.0);
+        if let CoreCommand::CombatIntent { destination, .. } = &mut proposals[0].command {
+            *destination = Some(raw);
+        }
+        let mut off = CombatPositioner {
+            mission: Some(order.key()),
+            ..Default::default()
+        };
+        off.stations.insert(
+            UnitId(1),
+            Station {
+                point: raw,
+                requested: raw,
+                stopped: false,
+                owner: proposals[0].owner,
+                epoch: proposals[0].epoch,
+            },
+        );
+        let baseline = off.process(
+            &order,
+            &s,
+            proposals.clone(),
+            false,
+            &engaged,
+            &BTreeSet::new(),
+        );
+        let mut on = CombatPositioner::default();
+        on.configure_target_sight(true);
+        on.mission = Some(order.key());
+        on.stations.insert(
+            UnitId(1),
+            Station {
+                point: raw,
+                requested: raw,
+                stopped: false,
+                owner: proposals[0].owner,
+                epoch: proposals[0].epoch,
+            },
+        );
+
+        let guarded = on.process(&order, &s, proposals, false, &engaged, &BTreeSet::new());
+        assert!(on.sight_witness.is_none());
+        assert_eq!(baseline.0, guarded.0);
+        assert_eq!(
+            serde_json::to_value(baseline.1).unwrap(),
+            serde_json::to_value(guarded.1).unwrap()
+        );
+    }
+
+    #[test]
+    fn target_sight_ghost_requires_the_prior_station_to_match_request_owner_and_epoch() {
+        for mismatch in ["request", "owner", "epoch"] {
+            let (order, mut s, mut proposals, engaged) = target_sight_setup();
+            s.contacts[0].visibility = Visibility::Ghost;
+            s.contacts[0].health_fraction = None;
+            let raw = Point2::new(1000.0, 885.0);
+            if let CoreCommand::CombatIntent { destination, .. } = &mut proposals[0].command {
+                *destination = Some(raw);
+            }
+            let mut old = Station {
+                point: raw,
+                requested: raw,
+                stopped: false,
+                owner: proposals[0].owner,
+                epoch: proposals[0].epoch,
+            };
+            match mismatch {
+                "request" => old.requested = Point2::new(900.0, 1000.0),
+                "owner" => old.owner = ControllerId(old.owner.0 + 1),
+                "epoch" => old.epoch += 1,
+                _ => unreachable!(),
+            }
+            let mut on = CombatPositioner::default();
+            on.configure_target_sight(true);
+            on.mission = Some(order.key());
+            on.stations.insert(UnitId(1), old);
+
+            let (_, report) = on.process(&order, &s, proposals, false, &engaged, &BTreeSet::new());
+            assert!(on.sight_witness.is_some(), "{mismatch}");
+            assert_eq!(
+                report.unwrap().phase,
+                "reacquire_target_sight",
+                "{mismatch}"
+            );
+        }
+    }
+
+    #[test]
+    fn target_sight_ghost_probe_does_not_disable_peer_travel_or_allocate_peer_flanks() {
+        let (order, mut s, mut proposals, engaged) = target_sight_setup();
+        s.contacts[0].visibility = Visibility::Ghost;
+        s.contacts[0].health_fraction = None;
+        for (u, point) in s.units.iter_mut().zip([
+            Point2::new(400.0, 600.0),
+            Point2::new(600.0, 600.0),
+            Point2::new(600.0, 1000.0),
+        ]) {
+            u.position = point;
+            u.speed = 100.0;
+        }
+        for (p, goal) in proposals.iter_mut().zip([
+            Point2::new(800.0, 600.0),
+            Point2::new(200.0, 600.0),
+            Point2::new(900.0, 1000.0),
+        ]) {
+            if let CoreCommand::CombatIntent { destination, .. } = &mut p.command {
+                *destination = Some(goal);
+            }
+        }
+        s.own_sight_ranges.retain(|id, _| *id == UnitId(3));
+        let mut off = CombatPositioner::default();
+        let baseline = off.process(
+            &order,
+            &s,
+            proposals.clone(),
+            false,
+            &engaged,
+            &BTreeSet::new(),
+        );
+        let mut on = CombatPositioner::default();
+        on.configure_target_sight(true);
+        let guarded = on.process(&order, &s, proposals, false, &engaged, &BTreeSet::new());
+        assert_eq!(on.sight_witness.as_ref().unwrap().unit, UnitId(3));
+        assert_eq!(on.focus, None);
+        assert!(on.flanks.is_empty());
+        let base_report = baseline.1.unwrap();
+        let guarded_report = guarded.1.unwrap();
+        assert_eq!(
+            guarded_report.focus, None,
+            "search never becomes firing focus"
+        );
+        let peers = |items: &Vec<(UnitId, Point2)>| {
+            items
+                .iter()
+                .copied()
+                .filter(|(id, _)| *id != UnitId(3))
+                .collect::<Vec<_>>()
+        };
+        assert!(
+            !peers(&base_report.travel_waypoints).is_empty(),
+            "positive peer avoidance control"
+        );
+        assert_eq!(
+            peers(&base_report.stations),
+            peers(&guarded_report.stations)
+        );
+        assert_eq!(
+            peers(&base_report.travel_waypoints),
+            peers(&guarded_report.travel_waypoints)
+        );
+        for id in [UnitId(1), UnitId(2)] {
+            assert_eq!(
+                baseline.0.iter().find(|p| p.command.unit() == id),
+                guarded.0.iter().find(|p| p.command.unit() == id)
+            );
+        }
+    }
+
+    #[test]
+    fn target_sight_ghost_does_not_invent_a_pawn_station_to_suppress_reacquisition() {
+        let (order, mut s, mut proposals, mut engaged) = target_sight_setup();
+        s.contacts[0].visibility = Visibility::Ghost;
+        s.contacts[0].health_fraction = None;
+        let mut pawn = s.units[0].clone();
+        pawn.id = UnitId(77);
+        pawn.definition = "pawn".into();
+        pawn.range = 180.0;
+        pawn.position = Point2::new(600.0, 1200.0);
+        let mut profile = s.profiles["line"].clone();
+        profile.name = "pawn".into();
+        profile.range = 180.0;
+        s.profiles.insert("pawn".into(), profile);
+        s.own_sight_ranges.insert(pawn.id, 350.0);
+        engaged.insert(pawn.id);
+        let mut proposal = proposals[0].clone();
+        proposal.id = ProposalId(77);
+        if let CoreCommand::CombatIntent {
+            unit, destination, ..
+        } = &mut proposal.command
+        {
+            *unit = pawn.id;
+            *destination = Some(pawn.position);
+        }
+        proposals.push(proposal);
+        s.units.push(pawn);
+        let mut on = CombatPositioner::default();
+        on.configure_target_sight(true);
+        let (_, report) = on.process(&order, &s, proposals, false, &engaged, &BTreeSet::new());
+        assert_eq!(on.sight_witness.as_ref().unwrap().unit, UnitId(2));
+        let report = report.unwrap();
+        let pawn_station = report
+            .stations
+            .iter()
+            .find(|(id, _)| *id == UnitId(77))
+            .unwrap()
+            .1;
+        assert!(pawn_station.distance(s.contacts[0].position) > 350.0);
+        assert_eq!(report.focus, None);
+        assert_eq!(report.phase, "reacquire_target_sight");
+    }
+
+    #[test]
+    fn target_sight_reacquires_only_disclosed_stationary_named_factory_without_fire() {
+        for (identity, speed, expected) in
+            [(true, 0.0, true), (false, 0.0, false), (true, 1.0, false)]
+        {
+            let (order, mut s, mut proposals, engaged) = target_sight_setup();
+            s.contacts[0].visibility = Visibility::Ghost;
+            s.contacts[0].health_fraction = None;
+            if !identity {
+                s.contacts[0].identity = None;
+            }
+            s.profiles.get_mut("factory").unwrap().speed = speed;
+            for proposal in &mut proposals {
+                if let CoreCommand::CombatIntent {
+                    target, pursuit, ..
+                } = &mut proposal.command
+                {
+                    *target = Some(Target::Entity { unit: UnitId(99) });
+                    *pursuit = true;
+                }
+            }
+            let mut p = CombatPositioner::default();
+            p.configure_target_sight(true);
+            let (commands, report) =
+                p.process(&order, &s, proposals, false, &engaged, &BTreeSet::new());
+            assert_eq!(p.sight_witness.is_some(), expected);
+            if expected {
+                assert_eq!(report.unwrap().phase, "reacquire_target_sight");
+                let id = p.sight_witness.as_ref().unwrap().unit;
+                assert!(commands.iter().any(|p| matches!(p.command, CoreCommand::CombatIntent { unit, target: None, pursuit: false, .. } if unit == id)));
+            }
+        }
+    }
+
+    #[test]
+    fn target_sight_respects_terminal_held_revoked_and_superior_jobs() {
+        for kind in [
+            "terminal",
+            "expired",
+            "dead",
+            "held",
+            "revoked",
+            "not_engaged",
+            "superior",
+        ] {
+            let (mut order, mut s, mut proposals, mut engaged) = target_sight_setup();
+            if kind == "expired" {
+                order.expires = Tick(0);
+            }
+            if kind == "dead" {
+                s.contacts[0].health_fraction = Some(0.0);
+            }
+            if kind == "not_engaged" {
+                engaged.clear();
+            }
+            let held = if kind == "held" {
+                engaged.clone()
+            } else {
+                BTreeSet::new()
+            };
+            if kind == "revoked" {
+                for proposal in &mut proposals {
+                    proposal.mission = None;
+                }
+            }
+            if kind == "superior" {
+                let mut enemy = s.profiles["line"].clone();
+                enemy.name = "wall".into();
+                enemy.health = 100000.0;
+                enemy.combat.nominal_dps = 100000.0;
+                s.profiles.insert("wall".into(), enemy);
+                s.contacts.push(Contact {
+                    id: UnitId(100),
+                    position: Point2::new(1500.0, 1000.0),
+                    identity: Some("wall".into()),
+                    health_fraction: Some(1.0),
+                    visibility: Visibility::LineOfSight,
+                    age_seconds: 0.0,
+                    position_error: 0.0,
+                });
+            }
+            let mut p = CombatPositioner::default();
+            p.configure_target_sight(true);
+            p.process(&order, &s, proposals, kind == "terminal", &engaged, &held);
+            assert!(p.sight_witness.is_none(), "{kind}");
+        }
+    }
     fn setup(n: u64) -> (MissionOrder, ActorSnapshot, Vec<CommandProposal>) {
         let config = BotConfig {
             mission: MissionKind::Raid,

@@ -63,6 +63,65 @@ def snapshot(folder, **kwargs):
 
 
 class SnapshotTests(unittest.TestCase):
+    def test_safe_search_work_has_no_extra_center_evaluation(self):
+        for mode in ("adaptive", "fixed_center"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                row = progress(3, completed_episodes=CASES + 3 * POP * CASES, center_evaluations=0)
+                row["config"]["safe_search"] = {"mode": mode}
+                write_run(tmp, 3)
+                Path(tmp, watcher.PROGRESS).write_text(json.dumps(row))
+                snap, text = snapshot(tmp)
+                self.assertEqual(snap["per_generation_episodes"], POP * CASES)
+                self.assertEqual(snap["expected_episodes"], 40)
+                self.assertIn("feasible incumbent search (%s)" % mode, text)
+                self.assertIn("3 population + 0 center", text)
+                self.assertNotIn("WARNING:", text)
+
+    def test_seed_overrides_match_canonical_windows_paths_without_false_warning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            row = progress(1, reference_episodes=6, completed_episodes=30)
+            row["config"]["train"] = [r"\\?\D:\ACH\train\a.json", r"D:\ACH\train\b.json"]
+            row["config"]["scenario_seed_overrides"] = {"d:/ach/train/../train/a.json": [7, 9, 11]}
+            write_run(tmp, 1)
+            Path(tmp, watcher.PROGRESS).write_text(json.dumps(row))
+            snap, text = snapshot(tmp)
+            self.assertEqual(snap["cases"], 6)
+            self.assertNotIn("config implies", text)
+
+    def test_bootstrap_reports_violations_without_feasible_artifact_claim(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            row = progress(2, safe_key=key(930, violations=2, excess=3, casualty=1), has_feasible_incumbent=False)
+            row["config"]["allow_infeasible_reference"] = True
+            write_run(tmp, 2)
+            Path(tmp, watcher.PROGRESS).write_text(json.dumps(row))
+            snap, text = snapshot(tmp)
+            self.assertFalse(snap["has_feasible_incumbent"])
+            self.assertIn("No feasible policy yet / bootstrap", text)
+            self.assertIn("case violations 2, excess loss units 3, casualty-violating cases 1", text)
+            self.assertNotIn("artifact contract is violated", text)
+            self.assertNotIn("Use safe-policy.json", text)
+            self.assertIn("NOT ASSESSED", text)
+
+    def test_search_checkpoint_fallback_reads_search_generation_not_stale_es(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            row = progress(3, completed_episodes=40, center_evaluations=0)
+            row["config"]["safe_search"] = {"mode": "adaptive"}
+            row["es"] = {"generation": 0}
+            row["search_state"] = {"generation": 3}
+            Path(tmp, watcher.CHECKPOINT).write_text(json.dumps(row))
+            snap, text = snapshot(tmp)
+            self.assertEqual(snap["generation"], 3)
+            self.assertEqual(snap["expected_episodes"], 40)
+            self.assertNotIn("WARNING:", text)
+
+    def test_unbounded_baseline_does_not_invent_speed_improvement(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_run(tmp, 1, base_tick_sum=watcher.U64_MAX)
+            _, text = snapshot(tmp)
+            self.assertIn("unbounded (invalid clock sentinel)", text)
+            self.assertNotIn("% faster", text)
+            self.assertNotIn("vs baseline)", text)
+
     def test_completed_chunk_snapshot_is_not_campaign_or_success(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = write_run(Path(tmp) / "training" / "safe_tempo", 4)
@@ -171,6 +230,31 @@ class PartialInputTests(unittest.TestCase):
 
 
 class RateAndEtaTests(unittest.TestCase):
+    def test_watch_stops_at_current_chunk_without_claiming_campaign_completion(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_run(tmp, 4)
+            args = watcher.build_parser().parse_args([tmp, "--watch", "--campaign-generations", "128", "--max-polls", "2"])
+            out, sleeps = io.StringIO(), []
+            self.assertEqual(watcher.watch(args, out, sleeps.append, lambda: 0.0), 0)
+            self.assertEqual(sleeps, [])
+            self.assertIn("chunk completed", out.getvalue())
+            self.assertIn("124 generation(s) remain", out.getvalue())
+            self.assertIn("not policy qualification", out.getvalue())
+
+    def test_watch_stops_when_supervisor_exits_even_without_generation_change(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_run(tmp, 1)
+            sup = Path(tmp, "supervisor")
+            sup.mkdir()
+            args = watcher.build_parser().parse_args([tmp, "--watch", "--supervisor-dir", str(sup), "--max-polls", "2"])
+            def finish(_interval):
+                Path(sup, "final-process.json").write_text(json.dumps({"actual_exit_code": 7, "status": "exited"}))
+            out = io.StringIO()
+            ticks = iter([0.0, 1.0])
+            self.assertEqual(watcher.watch(args, out, finish, lambda: next(ticks)), 7)
+            self.assertIn("NONZERO, code 7", out.getvalue())
+            self.assertIn("watch ended: supervisor final process record", out.getvalue())
+
     def test_single_snapshot_has_no_eta_or_throughput(self):
         with tempfile.TemporaryDirectory() as tmp:
             write_run(tmp, 2)

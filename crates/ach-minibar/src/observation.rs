@@ -52,6 +52,12 @@ pub fn from_observation(
                     realized_velocity: None,
                 },
             );
+            // Only supplement an owned entity already disclosed by the legal
+            // observation. This uses effective native fallback/override rules.
+            s.own_sight_ranges.insert(
+                UnitId(entity.id.to_raw()),
+                world.entity_sensor_ranges(entity.id, own).0,
+            );
         } else if entity.side < 2 && entity.side != o.side {
             if let Some(name) = &entity.definition {
                 known.insert(name.clone());
