@@ -396,6 +396,10 @@ fn write_metrics(
     if !fire_target_overrides.is_empty() {
         metrics["fire_target_overrides"] = fire_target_overrides.into();
     }
+    let scouting_overrides = artifacts::scouting_overrides(config);
+    if !scouting_overrides.is_empty() {
+        metrics["scouting_overrides"] = scouting_overrides.into();
+    }
     // Resolve and serialize before creating the output directory so ordinary
     // load/identity failures cannot leave a misleading partial metrics run.
     let bytes = serde_json::to_vec_pretty(&metrics)?;

@@ -1,0 +1,25 @@
+{
+  "models": [
+    {
+      "arm": "adaptive-127",
+      "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1019\\guarded-v2-probe\\snapshots\\adaptive-127\\search-policy.json",
+      "sha256": "b4ff6234dec86e0e744e99b73650a67864cd31ebc6cd15f6d47945c90a0e3b09"
+    },
+    {
+      "arm": "adaptive-131",
+      "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1019\\guarded-v2-probe\\snapshots\\adaptive-131\\search-policy.json",
+      "sha256": "afc9748102f0109522d60002d4ad90824829684c199c497ef8e1955a959d033e"
+    },
+    {
+      "arm": "fixed_center-127",
+      "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1019\\guarded-v2-probe\\snapshots\\fixed_center-127\\search-policy.json",
+      "sha256": "faa5b6284bedef441f47cb1acfed6ecbd5e1b7cd58ad6f088f4c0be9785c4d47"
+    },
+    {
+      "arm": "fixed_center-131",
+      "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1019\\guarded-v2-probe\\snapshots\\fixed_center-131\\search-policy.json",
+      "sha256": "111f78e1feabe10c91450a75459714e02fd79e95f48a5d6f3427ff80d4b9e344"
+    }
+  ],
+  "selection": "All four predeclared G32 incumbents; no best-only selection, no E3."
+}

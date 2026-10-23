@@ -27,4 +27,9 @@ mod shared_fire_target;
 pub use runtime::*;
 
 mod ground_forecast;
+pub mod scouting;
 mod travel_separation;
+pub use scouting::{
+    ScoutAssignmentView, ScoutController, ScoutJitter, ScoutJob, ScoutJobKind, ScoutMode,
+    ScoutStepOut, ScoutingConfig, ScoutingPolicy,
+};

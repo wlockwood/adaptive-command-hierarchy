@@ -80,6 +80,10 @@ pub struct CombatProfile {
     pub turn_in_place_angle_limit: f32,
     /// Primary damaging weapon has a fixed mount, restricted firing cone or physical yaw limit.
     pub front_limited: bool,
+    /// Fastest damaging shot's launch-to-impact seconds at maximum range;
+    /// zero means hitscan or unknown, never a safe slow shot.
+    #[serde(skip_serializing_if = "zero_fact")]
+    pub shot_flight_seconds: f32,
 }
 impl CombatProfile {
     fn is_default(&self) -> bool {
@@ -95,6 +99,7 @@ impl CombatProfile {
             self.acceleration,
             self.braking,
             self.turn_in_place_angle_limit,
+            self.shot_flight_seconds,
         ]
         .into_iter()
         .all(|v| v.is_finite() && v >= 0.0)

@@ -122,6 +122,56 @@ pub(crate) fn motion_overrides(config: &EpisodeConfig) -> Vec<serde_json::Value>
         .collect()
 }
 
+/// Contract name of the opt-in evasive reconnaissance behavior. The option and
+/// its assignments are part of the serialized configuration, so they are bound
+/// by the configuration fingerprint; executor and bundle identities are
+/// intentionally unchanged.
+pub(crate) const SCOUTING_CONTRACT: &str = "evasive-scouting-v1";
+
+/// Disclose evasive reconnaissance per side. Empty (and omitted from the
+/// manifest) for every default configuration.
+pub(crate) fn scouting_overrides(config: &EpisodeConfig) -> Vec<serde_json::Value> {
+    use ach_core::scouting as s;
+    config
+        .bots
+        .iter()
+        .enumerate()
+        .filter(|(side, bot)| !bot.scouting.is_off() || !config.scout_assignments[*side].is_empty())
+        .map(|(side, bot)| {
+            serde_json::json!({
+                "side": side,
+                "scouting": bot.scouting.policy,
+                "seed": bot.scouting.seed,
+                "jitter": bot.scouting.jitter,
+                "jobs": bot.scouting.jobs,
+                "scenario_assignments": config.scout_assignments[side],
+                "contract": SCOUTING_CONTRACT,
+                "scope": "only units with an explicit active Reconnaissance job are scouts: they leave their squad and platoon plan, receive no platoon, shared-fire or formation orders, and are not formation peers or stationary reservations for the platoon; Chaff is a separate explicit job under which the unit stays an ordinary platoon member; a unit with no job is never inferred to be either",
+                "release": "a job ends at its until tick, when a later job for the unit starts, or when the mission is terminal, past deadline/expiry, withdrawing or lacks Reposition; the unit then returns to its home squad",
+                "legal_inputs": "own pose/health/sight/profile, hostile contacts with age and position error, known profiles, map bounds and the mission region; no referee state",
+                "tactic": "keep-out = reach + both radii + position error + margin + threat motion; orbit/lateral legs on a ring inside own sight and outside every keep-out with a clear straight route; seeded irregular radius, leg length and rare dwell-gated reversal; escape, bounded peek-then-withdraw only against identified slow unguided shots, alternate target, search, then hold",
+                "tuning": {
+                    "sight_fraction": s::SIGHT_FRACTION,
+                    "margin_min": s::MARGIN_MIN,
+                    "margin_fraction": s::MARGIN_FRACTION,
+                    "wary_factor": s::WARY_FACTOR,
+                    "damaged_fraction": s::DAMAGED_FRACTION,
+                    "slow_shot_seconds": s::SLOW_SHOT_SECONDS,
+                    "stale_forget_seconds": s::STALE_FORGET_SECONDS,
+                    "leg_ticks": [s::LEG_TICKS.0, s::LEG_TICKS.1],
+                    "min_issue_ticks": s::MIN_ISSUE_TICKS,
+                    "reverse_dwell_ticks": s::REVERSE_DWELL_TICKS,
+                    "dwell_budget_ticks": s::DWELL_BUDGET_TICKS,
+                    "peek_dwell_ticks": s::PEEK_DWELL_TICKS,
+                    "peek_cooldown_ticks": s::PEEK_COOLDOWN_TICKS,
+                },
+                "limits": "no terrain or passability facts reach the controller: legality is map bounds plus mission region, native pathing resolves terrain; MiniBAR accepts positional Move only, so speed variation is approximated by leg length; jitter is a proposed tactic, not a proven counter to any weapon; incidental native fire is not suppressed",
+                "identity": "bound by configuration_fingerprint through the serialized scouting and scout_assignments settings; executor_version and bundle are unchanged"
+            })
+        })
+        .collect()
+}
+
 /// Disclose the opt-in shared current-focus preference only for sides that
 /// enable it. The serialized BotConfig setting is already part of identity.
 pub(crate) const SHARED_FIRE_TARGET_CONTRACT: &str = "shared-combat-focus-v1";
@@ -236,6 +286,88 @@ mod motion_identity_tests {
         }
     }
 }
+#[cfg(test)]
+mod scouting_identity_tests {
+    use super::*;
+    use ach_core::{ScoutJob, ScoutJobKind, ScoutingPolicy};
+    use ach_minibar::ScoutAssignmentSpec;
+
+    fn enabled() -> EpisodeConfig {
+        let mut config = EpisodeConfig::default();
+        config.bots[0].scouting.policy = ScoutingPolicy::Evasive;
+        config.bots[0].scouting.seed = 5;
+        config
+    }
+
+    #[test]
+    fn default_has_no_scouting_disclosure_and_unchanged_identity_bytes() {
+        let plain = EpisodeConfig::default();
+        assert!(scouting_overrides(&plain).is_empty());
+        let (bundle, executor) = execution_identity(&plain);
+        let bytes =
+            String::from_utf8(configuration_identity_bytes(&plain, 2, executor).unwrap()).unwrap();
+        assert!(!bytes.contains("scouting") && !bytes.contains("scout_assignments"));
+        assert!(!bytes.contains("sight_range") && !bytes.contains("shot_flight_seconds"));
+        let _ = bundle;
+    }
+
+    #[test]
+    fn scouting_is_disclosed_and_bound_without_changing_executor_ids() {
+        let plain = EpisodeConfig::default();
+        let mut on = enabled();
+        let (bundle, executor) = execution_identity(&plain);
+        assert_eq!((bundle, executor), execution_identity(&on));
+        let a = configuration_identity_bytes(&plain, 2, executor).unwrap();
+        let b = configuration_identity_bytes(&on, 2, executor).unwrap();
+        assert_ne!(fingerprint(&a), fingerprint(&b));
+        assert!(
+            String::from_utf8(b.clone())
+                .unwrap()
+                .contains("\"scouting\"")
+        );
+        // Jobs and scenario assignments change the identity too.
+        on.bots[0].scouting.jobs.push(ScoutJob {
+            unit: ach_core::UnitId(1),
+            kind: ScoutJobKind::Chaff,
+            from: ach_core::Tick(0),
+            until: None,
+            area: None,
+        });
+        let c = configuration_identity_bytes(&on, 2, executor).unwrap();
+        assert_ne!(fingerprint(&b), fingerprint(&c));
+        on.scout_assignments[0].push(ScoutAssignmentSpec {
+            name: "scout".into(),
+            job: ScoutJobKind::Reconnaissance,
+            from: ach_core::Tick(0),
+            until: None,
+            area: None,
+        });
+        let d = configuration_identity_bytes(&on, 2, executor).unwrap();
+        assert_ne!(fingerprint(&c), fingerprint(&d));
+        let disclosed = scouting_overrides(&on);
+        assert_eq!(disclosed.len(), 1);
+        assert_eq!(disclosed[0]["side"], 0);
+        assert_eq!(disclosed[0]["scouting"], "evasive");
+        assert_eq!(disclosed[0]["contract"], SCOUTING_CONTRACT);
+        assert_eq!(SCOUTING_CONTRACT, "evasive-scouting-v1");
+        assert_eq!(disclosed[0]["scenario_assignments"][0]["name"], "scout");
+        assert_eq!(disclosed[0]["tuning"]["slow_shot_seconds"], 1.0);
+        assert_eq!(disclosed[0]["jitter"], "on");
+        // The fixed-orbit control is a different, separately bound configuration.
+        let mut control = on.clone();
+        control.bots[0].scouting.jitter = ach_core::ScoutJitter::Off;
+        assert_ne!(
+            fingerprint(&configuration_identity_bytes(&on, 2, executor).unwrap()),
+            fingerprint(&configuration_identity_bytes(&control, 2, executor).unwrap())
+        );
+        assert_eq!(scouting_overrides(&control)[0]["jitter"], "off");
+        // Side selection moves only that side.
+        let mut other = EpisodeConfig::default();
+        other.bots[1].scouting.policy = ScoutingPolicy::Evasive;
+        assert_eq!(scouting_overrides(&other)[0]["side"], 1);
+    }
+}
+
 #[cfg(test)]
 mod surround_transit_identity_tests {
     use super::*;
@@ -464,6 +596,10 @@ pub fn write_artifacts(output: &Path, c: &EpisodeConfig, r: &EpisodeResult) -> R
     let motion_overrides = motion_overrides(c);
     if !motion_overrides.is_empty() {
         manifest["motion_overrides"] = motion_overrides.into();
+    }
+    let scouting_overrides = scouting_overrides(c);
+    if !scouting_overrides.is_empty() {
+        manifest["scouting_overrides"] = scouting_overrides.into();
     }
     if let Some(parent) = output.parent() {
         fs::create_dir_all(parent)?;

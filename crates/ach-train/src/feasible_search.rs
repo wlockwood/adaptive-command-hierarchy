@@ -23,6 +23,10 @@ pub struct FeasibleSearchConfig {
     /// Infeasible equal-key proposals only: prefer higher existing reward sum.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub bootstrap_reward_tiebreak: bool,
+    /// During bootstrap, adopt only proposals that preserve each reference
+    /// row's losses and do not regress previously qualified goals.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub bootstrap_preserve_reference: bool,
     /// Cycle these factors over global antithetic pair indices. Order and
     /// repeated entries intentionally determine the exploration allocation.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -228,6 +232,16 @@ mod tests {
         );
         let decoded: FeasibleSearchConfig = serde_json::from_str("{}").unwrap();
         assert_eq!(decoded.pair_scale_multipliers, None);
+        assert!(!decoded.bootstrap_preserve_reference);
+        assert!(
+            serde_json::to_value(&config)
+                .unwrap()
+                .get("bootstrap_preserve_reference")
+                .is_none()
+        );
+        let guarded: FeasibleSearchConfig =
+            serde_json::from_str(r#"{"bootstrap_preserve_reference":true}"#).unwrap();
+        assert!(guarded.bootstrap_preserve_reference);
         let ones = FeasibleSearchConfig {
             pair_scale_multipliers: Some(vec![1.0, 1.0]),
             ..config.clone()

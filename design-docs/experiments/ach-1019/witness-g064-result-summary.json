@@ -1,0 +1,348 @@
+{
+  "schema_version": 1,
+  "experiment": "ACH-1019 witness-probe G64 continuation",
+  "source_snapshot": "runs/ach-1019/witness-probe/snapshots/*-g032",
+  "final_checkpoints": "runs/ach-1019/witness-probe/training/*",
+  "target_generation": 64,
+  "population_per_generation": 16,
+  "aggregate": {
+    "arms": 4,
+    "reference_episodes_per_arm": 40,
+    "reference_episodes_total": 160,
+    "g032_candidate_evaluations_per_arm": 512,
+    "g032_candidate_episodes_total": 81920,
+    "g032_completed_episodes_total": 82080,
+    "g064_candidate_evaluations_per_arm": 1024,
+    "g064_candidate_episodes_per_arm": 40960,
+    "g064_candidate_episodes_total": 163840,
+    "g064_completed_episodes_total": 164000,
+    "continuation_generations_per_arm": 32,
+    "continuation_candidate_evaluations_total": 2048,
+    "continuation_candidate_episodes_total": 81920
+  },
+  "arms": [
+    {
+      "arm": "adaptive-127",
+      "mode": "adaptive",
+      "seed": 127,
+      "generations": {
+        "g032": 32,
+        "g064": 64
+      },
+      "references": {
+        "g032": 40,
+        "g064": 40
+      },
+      "candidate_evaluations": {
+        "g032": 512,
+        "g064": 1024
+      },
+      "candidate_episodes": {
+        "g032": 20480,
+        "g064": 40960
+      },
+      "completed_episodes": {
+        "g032": 20520,
+        "g064": 41000
+      },
+      "internal_key": {
+        "g032": {
+          "case_violations": 7,
+          "excess_loss_units": 18,
+          "casualty_violating_cases": 9,
+          "timing_ticks": 18446744073709551615
+        },
+        "g064": {
+          "case_violations": 6,
+          "excess_loss_units": 19,
+          "casualty_violating_cases": 10,
+          "timing_ticks": 18446744073709551615
+        },
+        "delta_g064_minus_g032": {
+          "case_violations": -1,
+          "excess_loss_units": 1,
+          "casualty_violating_cases": 1
+        }
+      },
+      "internal_incumbent_generation": {
+        "g032": 14,
+        "g064": 48
+      },
+      "g064_internal_feasible": false,
+      "g064_artifacts": {
+        "safe_policy": false,
+        "search_policy": true,
+        "progress_has_feasible_incumbent": false
+      },
+      "reference_sha256": "02730ff72de09e617fc1e1b98a0e24c6d189c137609589dd5d05ba334f820fe0",
+      "continuation_inputs_unchanged_except_generation_target": true,
+      "child_process": {
+        "status": "exited",
+        "pid": 14760,
+        "actual_exit_code": 0,
+        "exit_observation": "owned Popen.wait() return value",
+        "image_matches": true,
+        "executable_sha256": "a74ec4ae03ec77e67db177688abce5521ee7234cc8839152470ecce9b0a993ab",
+        "errors_before_exit_commit": 0,
+        "child_stderr_bytes": 0,
+        "final_stdout_line": "safe search gen 64/64 feasible incumbent false; key ConstraintKey { case_violations: 6, excess_loss_units: 19, casualty_violating_cases: 10, timing_ticks: 18446744073709551615 }; 1024 proposals, 41000 episodes"
+      },
+      "reference_bytes_match_g032_snapshot": true,
+      "reference_file_sha256": "02730ff72de09e617fc1e1b98a0e24c6d189c137609589dd5d05ba334f820fe0"
+    },
+    {
+      "arm": "adaptive-131",
+      "mode": "adaptive",
+      "seed": 131,
+      "generations": {
+        "g032": 32,
+        "g064": 64
+      },
+      "references": {
+        "g032": 40,
+        "g064": 40
+      },
+      "candidate_evaluations": {
+        "g032": 512,
+        "g064": 1024
+      },
+      "candidate_episodes": {
+        "g032": 20480,
+        "g064": 40960
+      },
+      "completed_episodes": {
+        "g032": 20520,
+        "g064": 41000
+      },
+      "internal_key": {
+        "g032": {
+          "case_violations": 5,
+          "excess_loss_units": 14,
+          "casualty_violating_cases": 8,
+          "timing_ticks": 18446744073709551615
+        },
+        "g064": {
+          "case_violations": 5,
+          "excess_loss_units": 9,
+          "casualty_violating_cases": 8,
+          "timing_ticks": 18446744073709551615
+        },
+        "delta_g064_minus_g032": {
+          "case_violations": 0,
+          "excess_loss_units": -5,
+          "casualty_violating_cases": 0
+        }
+      },
+      "internal_incumbent_generation": {
+        "g032": 18,
+        "g064": 45
+      },
+      "g064_internal_feasible": false,
+      "g064_artifacts": {
+        "safe_policy": false,
+        "search_policy": true,
+        "progress_has_feasible_incumbent": false
+      },
+      "reference_sha256": "83146814b463d816e85e386de903e9a30296a7006a98675765a16bd8c1cb41a5",
+      "continuation_inputs_unchanged_except_generation_target": true,
+      "child_process": {
+        "status": "exited",
+        "pid": 68112,
+        "actual_exit_code": 0,
+        "exit_observation": "owned Popen.wait() return value",
+        "image_matches": true,
+        "executable_sha256": "a74ec4ae03ec77e67db177688abce5521ee7234cc8839152470ecce9b0a993ab",
+        "errors_before_exit_commit": 0,
+        "child_stderr_bytes": 0,
+        "final_stdout_line": "safe search gen 64/64 feasible incumbent false; key ConstraintKey { case_violations: 5, excess_loss_units: 9, casualty_violating_cases: 8, timing_ticks: 18446744073709551615 }; 1024 proposals, 41000 episodes"
+      },
+      "reference_bytes_match_g032_snapshot": true,
+      "reference_file_sha256": "83146814b463d816e85e386de903e9a30296a7006a98675765a16bd8c1cb41a5"
+    },
+    {
+      "arm": "fixed_center-127",
+      "mode": "fixed_center",
+      "seed": 127,
+      "generations": {
+        "g032": 32,
+        "g064": 64
+      },
+      "references": {
+        "g032": 40,
+        "g064": 40
+      },
+      "candidate_evaluations": {
+        "g032": 512,
+        "g064": 1024
+      },
+      "candidate_episodes": {
+        "g032": 20480,
+        "g064": 40960
+      },
+      "completed_episodes": {
+        "g032": 20520,
+        "g064": 41000
+      },
+      "internal_key": {
+        "g032": {
+          "case_violations": 7,
+          "excess_loss_units": 13,
+          "casualty_violating_cases": 8,
+          "timing_ticks": 18446744073709551615
+        },
+        "g064": {
+          "case_violations": 7,
+          "excess_loss_units": 13,
+          "casualty_violating_cases": 8,
+          "timing_ticks": 18446744073709551615
+        },
+        "delta_g064_minus_g032": {
+          "case_violations": 0,
+          "excess_loss_units": 0,
+          "casualty_violating_cases": 0
+        }
+      },
+      "internal_incumbent_generation": {
+        "g032": 31,
+        "g064": 31
+      },
+      "g064_internal_feasible": false,
+      "g064_artifacts": {
+        "safe_policy": false,
+        "search_policy": true,
+        "progress_has_feasible_incumbent": false
+      },
+      "reference_sha256": "59c297d8bfec991427aa43e12f15dc63b0e425f67f99a09d4089fce747b31b40",
+      "continuation_inputs_unchanged_except_generation_target": true,
+      "child_process": {
+        "status": "exited",
+        "pid": 38644,
+        "actual_exit_code": 0,
+        "exit_observation": "owned Popen.wait() return value",
+        "image_matches": true,
+        "executable_sha256": "a74ec4ae03ec77e67db177688abce5521ee7234cc8839152470ecce9b0a993ab",
+        "errors_before_exit_commit": 0,
+        "child_stderr_bytes": 0,
+        "final_stdout_line": "safe search gen 64/64 feasible incumbent false; key ConstraintKey { case_violations: 7, excess_loss_units: 13, casualty_violating_cases: 8, timing_ticks: 18446744073709551615 }; 1024 proposals, 41000 episodes"
+      },
+      "reference_bytes_match_g032_snapshot": true,
+      "reference_file_sha256": "59c297d8bfec991427aa43e12f15dc63b0e425f67f99a09d4089fce747b31b40"
+    },
+    {
+      "arm": "fixed_center-131",
+      "mode": "fixed_center",
+      "seed": 131,
+      "generations": {
+        "g032": 32,
+        "g064": 64
+      },
+      "references": {
+        "g032": 40,
+        "g064": 40
+      },
+      "candidate_evaluations": {
+        "g032": 512,
+        "g064": 1024
+      },
+      "candidate_episodes": {
+        "g032": 20480,
+        "g064": 40960
+      },
+      "completed_episodes": {
+        "g032": 20520,
+        "g064": 41000
+      },
+      "internal_key": {
+        "g032": {
+          "case_violations": 8,
+          "excess_loss_units": 8,
+          "casualty_violating_cases": 7,
+          "timing_ticks": 18446744073709551615
+        },
+        "g064": {
+          "case_violations": 7,
+          "excess_loss_units": 20,
+          "casualty_violating_cases": 11,
+          "timing_ticks": 18446744073709551615
+        },
+        "delta_g064_minus_g032": {
+          "case_violations": -1,
+          "excess_loss_units": 12,
+          "casualty_violating_cases": 4
+        }
+      },
+      "internal_incumbent_generation": {
+        "g032": 22,
+        "g064": 42
+      },
+      "g064_internal_feasible": false,
+      "g064_artifacts": {
+        "safe_policy": false,
+        "search_policy": true,
+        "progress_has_feasible_incumbent": false
+      },
+      "reference_sha256": "713e3cb333dc37d43c3f54df9661edc6d33a404dd7e6b53aec06c2d5e8363c55",
+      "continuation_inputs_unchanged_except_generation_target": true,
+      "child_process": {
+        "status": "exited",
+        "pid": 76920,
+        "actual_exit_code": 0,
+        "exit_observation": "owned Popen.wait() return value",
+        "image_matches": true,
+        "executable_sha256": "a74ec4ae03ec77e67db177688abce5521ee7234cc8839152470ecce9b0a993ab",
+        "errors_before_exit_commit": 0,
+        "child_stderr_bytes": 0,
+        "final_stdout_line": "safe search gen 64/64 feasible incumbent false; key ConstraintKey { case_violations: 7, excess_loss_units: 20, casualty_violating_cases: 11, timing_ticks: 18446744073709551615 }; 1024 proposals, 41000 episodes"
+      },
+      "reference_bytes_match_g032_snapshot": true,
+      "reference_file_sha256": "713e3cb333dc37d43c3f54df9661edc6d33a404dd7e6b53aec06c2d5e8363c55"
+    }
+  ],
+  "process_receipts": {
+    "all_four_actual_child_exits_zero": true,
+    "exit_source": "final-process.json actual_exit_code from owned Popen.wait()",
+    "all_executable_images_matched": true,
+    "common_executable_sha256": "a74ec4ae03ec77e67db177688abce5521ee7234cc8839152470ecce9b0a993ab"
+  },
+  "prior_g032_external_context": {
+    "source": "runs/ach-1019/witness-probe/g032-external-summary.json (used as archived evidence; not recomputed)",
+    "scope": "originalmode S individualcaps, notnewmode reference",
+    "old40_extra_loss_cases": [
+      {
+        "candidate": "adaptive-127",
+        "cases": 17,
+        "units": 35
+      },
+      {
+        "candidate": "adaptive-131",
+        "cases": 16,
+        "units": 28
+      },
+      {
+        "candidate": "fixed_center-127",
+        "cases": 9,
+        "units": 13
+      },
+      {
+        "candidate": "fixed_center-131",
+        "cases": 14,
+        "units": 21
+      }
+    ]
+  },
+  "qualification": {
+    "g064_safe_incumbent_feasible_under_internal_caps": false,
+    "g064_arms_with_safe_policy": [],
+    "g064_arms_with_search_policy": [
+      "adaptive-127",
+      "adaptive-131",
+      "fixed_center-127",
+      "fixed_center-131"
+    ],
+    "internal_caps_are_original_old40_safety": false,
+    "g064_original_old40_external_qualification_run": false,
+    "promotion": false,
+    "E3_executed": false,
+    "note": "G64 keys use each run internal 40-row reference. They are not original external old40 safety scores. No G64 external old40 requalification was run; the archived G32 external summary records prior casualty regressions."
+  }
+}

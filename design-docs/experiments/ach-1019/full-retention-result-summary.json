@@ -1,0 +1,85 @@
+{
+  "arms": [
+    {
+      "arm": "adaptive-127",
+      "generation": 32,
+      "reference_episodes": 68,
+      "candidate_evaluations": 512,
+      "completed_episodes": 34884,
+      "key": {
+        "case_violations": 16,
+        "excess_loss_units": 0,
+        "casualty_violating_cases": 0,
+        "timing_ticks": 18446744073709551615
+      },
+      "last_adoption": 25,
+      "last_reference_guarded_proposals": 4,
+      "checkpoint_sha256": "d9cd8fca48d11e2c39d6a405b40cf9b2f2e31989bd429e0b0f6dde0aa18b00c8",
+      "actual_exit_code": 0,
+      "executable_sha256": "ac1077978c2ed1d42f3cfa8b5771c9ddbf51c5c08db6c3c52e4c40a83bf7739a",
+      "reference_preservation_verified": true
+    },
+    {
+      "arm": "adaptive-131",
+      "generation": 32,
+      "reference_episodes": 68,
+      "candidate_evaluations": 512,
+      "completed_episodes": 34884,
+      "key": {
+        "case_violations": 16,
+        "excess_loss_units": 0,
+        "casualty_violating_cases": 0,
+        "timing_ticks": 18446744073709551615
+      },
+      "last_adoption": 28,
+      "last_reference_guarded_proposals": 4,
+      "checkpoint_sha256": "6956100735782ebdffb9c26e0d602e1085c761c8111d0aa272390fdda1218bc3",
+      "actual_exit_code": 0,
+      "executable_sha256": "ac1077978c2ed1d42f3cfa8b5771c9ddbf51c5c08db6c3c52e4c40a83bf7739a",
+      "reference_preservation_verified": true
+    },
+    {
+      "arm": "fixed_center-127",
+      "generation": 32,
+      "reference_episodes": 68,
+      "candidate_evaluations": 512,
+      "completed_episodes": 34884,
+      "key": {
+        "case_violations": 16,
+        "excess_loss_units": 0,
+        "casualty_violating_cases": 0,
+        "timing_ticks": 18446744073709551615
+      },
+      "last_adoption": 18,
+      "last_reference_guarded_proposals": 1,
+      "checkpoint_sha256": "2399177b513b41a2aca49c2dabdc64dfbc937a95334ba6682071774cfa136315",
+      "actual_exit_code": 0,
+      "executable_sha256": "ac1077978c2ed1d42f3cfa8b5771c9ddbf51c5c08db6c3c52e4c40a83bf7739a",
+      "reference_preservation_verified": true
+    },
+    {
+      "arm": "fixed_center-131",
+      "generation": 32,
+      "reference_episodes": 68,
+      "candidate_evaluations": 512,
+      "completed_episodes": 34884,
+      "key": {
+        "case_violations": 16,
+        "excess_loss_units": 0,
+        "casualty_violating_cases": 0,
+        "timing_ticks": 18446744073709551615
+      },
+      "last_adoption": 27,
+      "last_reference_guarded_proposals": 2,
+      "checkpoint_sha256": "7735cab04d0ae4aec60cfb65885de481c4195cbfe970601edf05ab842b3b9400",
+      "actual_exit_code": 0,
+      "executable_sha256": "ac1077978c2ed1d42f3cfa8b5771c9ddbf51c5c08db6c3c52e4c40a83bf7739a",
+      "reference_preservation_verified": true
+    }
+  ],
+  "total_episodes": 139536,
+  "plan_sha256": "3ba52f769f270d7b53529af54ca1ffaee9de388b61b5f2dbe8b574a604630e8a",
+  "initial_model_sha256": "b4ff6234dec86e0e744e99b73650a67864cd31ebc6cd15f6d47945c90a0e3b09",
+  "result": "All four arms preserve reference competence but remain at16 unresolved cases. Dense equal-key rewards change; no additional mission gain beyond initializer or paired null. No extension, E3 use or production promotion.",
+  "evaluation_unexecuted": true
+}

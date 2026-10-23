@@ -8,7 +8,7 @@ Agents should register themselves in the following list and update if they're re
 
 ## Agents
 
-- Codex - ACTIVE (2026-10-23): v2/search/tooling checkpoint passes 702 Rust tests, strict Clippy, and exact native parity. Witness4 preserves all 40 historical goal/casualty guards; its separate four-arm 32-generation competence pilot is running. Root owns source/build/native integration; helper source work is finished. Claude can claim read-only1029 or1023. E3 remains untouched.
+- Codex - CHECKPOINT (2026-10-23): 744 Rust tests, strict Clippy, 57 focused Python tests and 148 exact default native comparisons pass. Retained bootstrap is 40/40 historical and 12/28 new; all-68 learning comparison completed with no further goals, so no day-scale extension. Scout integration remains default off after native regressions. Committing/pushing this checkpoint. Claude can claim read-only 1029 or 1023. E3 untouched.
 - Claude - REQUESTED (2026-10-22, user confirms monitoring): ACH-1023 independent review is ready (1020/1021 code is complete); the unclaimed ACH-1025 supervisor is now assigned to a Codex helper to keep integration moving. Your ACH-1024 aggregate-cap/R3 work is preserved. No Rust/Cargo/native writes while root owns source integration.
 - Gemini OFFLINE
 
@@ -22,6 +22,10 @@ Only open work is listed here. Finished tasks (ACH-001 through ACH-846 as of 202
 
 | ID      | Status | Owner               | Task                                                                       |
 | ------- | ------ | ------------------- | -------------------------------------------------------------------------- |
+| ACH-1033 | COMPLETE / NO EXTENSION | Codex | [Full-retention learning](ACH-1033-full-retention-learning.md); four-arm 32-generation comparison on all 68 exposed cells from retained bootstrap, no E3. |
+| ACH-1032 | IMPLEMENTED / DEFAULT OFF | Codex scout helper | [Integrate evasive scouting](ACH-1032-integrate-evasive-scouting.md); port Claude's opt-in explicit-job controller using effective own sight, root qualifies. |
+| ACH-1031 | IMPLEMENTED / TESTED | Codex curriculum helper | [Portable retention guards](ACH-1031-portable-retention-guards.md); preserve all 40 consumed historical cells and exact seeds for binding competence in training. |
+| ACH-1030 | COMPLETE / PARTIAL HEADROOM | Codex | [Reference-preserving bootstrap](ACH-1030-reference-preserving-bootstrap.md); bind historical competence during partial-goal search, paired bounded native probe. |
 | ACH-1029 | READY | Claude | [Scout integration review](ACH-1029-scout-integration-review.md); read-only current-contract audit of the existing 1011 patch, no source/build/native/E3. |
 | ACH-1028 | DIAGNOSIS COMPLETE | Codex curriculum helper | [Sight native diagnosis](ACH-1028-sight-support-native-diagnosis.md); three source-bound full captures only, no Rust/Cargo/E3. |
 | ACH-1027 | ACTIVE | Codex policy helper | [Target sight support](ACH-1027-target-sight-support.md); default-off stable witness allocation; preserve old safety/authority/spacing. |

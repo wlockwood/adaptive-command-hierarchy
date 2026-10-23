@@ -98,6 +98,39 @@ pub fn role(d: &minibar::UnitDef) -> UnitRole {
         UnitRole::Combat
     }
 }
+/// Launch-to-impact seconds of the unit's fastest damaging shot at its maximum
+/// range. Hitscan, guided, speedless and unknown shots are 0 (never "slow");
+/// an unguided high-trajectory shell uses its ballistic high arc.
+pub fn shot_flight_seconds(d: &minibar::UnitDef) -> f32 {
+    let flight = |w: &minibar::WeaponDef| -> f32 {
+        if w.hitscan
+            || w.tracks
+            || !w.projectile_speed.is_finite()
+            || w.projectile_speed <= 0.0
+            || !w.range.is_finite()
+            || w.range <= 0.0
+        {
+            return 0.0;
+        }
+        let (v, g, r) = (w.projectile_speed, w.projectile_gravity, w.range);
+        if w.high_trajectory && g > 0.0 {
+            let x = g * r / (v * v);
+            if x < 1.0 {
+                let angle = 0.5 * (std::f32::consts::PI - x.asin());
+                return 2.0 * v * angle.sin() / g;
+            }
+        }
+        r / v
+    };
+    d.weapons
+        .iter()
+        .filter(|w| w.damage > 0.0)
+        .map(flight)
+        .fold(None, |best: Option<f32>, t| {
+            Some(best.map_or(t, |b| b.min(t)))
+        })
+        .unwrap_or(0.0)
+}
 pub fn profile(d: &minibar::UnitDef) -> UnitProfile {
     UnitProfile {
         name: d.name.clone(),
@@ -127,6 +160,7 @@ pub fn profile(d: &minibar::UnitDef) -> UnitProfile {
             braking: d.movement.braking,
             turn_in_place: d.movement.turn_in_place,
             turn_in_place_angle_limit: d.movement.turn_in_place_angle_limit,
+            shot_flight_seconds: shot_flight_seconds(d),
             // Use the strongest damaging mount; a restricted auxiliary weapon
             // must not classify an otherwise freely aiming primary weapon.
             front_limited: d

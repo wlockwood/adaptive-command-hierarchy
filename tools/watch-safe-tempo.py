@@ -239,6 +239,14 @@ def load_snapshot(directory):
         snap["problems"].append("required field(s) missing/invalid: " + ", ".join(missing))
         return snap
     snap["status"] = "ok"
+    guarded = record.get("last_reference_guarded_proposals")
+    if guarded is not None:
+        guarded = as_int(guarded)
+        if guarded is None or guarded > snap["population"]:
+            snap["notes"].append(
+                "WARNING: invalid last_reference_guarded_proposals; expected an integer within the population")
+        else:
+            snap["last_reference_guarded_proposals"] = guarded
     if snap["mode"] != MODE:
         snap["notes"].append("unexpected mode %r (expected %r); fields may not apply"
                              % (snap["mode"], MODE))
@@ -508,6 +516,10 @@ def render(snap, supervisor=None, tracker=None, now=None, campaign=None, chunk_s
     if pop_keys:
         out.append("  last population: %d/%d candidates fully feasible"
                    % (sum(1 for k in pop_keys if key_feasible(k)), len(pop_keys)))
+    if "last_reference_guarded_proposals" in snap:
+        out.append("  last population under reference guard: %d/%d reference-preserving proposals; "
+                   "existing per-case casualty caps and already-qualified cases retained; unresolved goals may remain"
+                   % (snap["last_reference_guarded_proposals"], snap["population"]))
 
     out.append("Counted work: %s episodes, %s native ticks; candidate evaluations %s, center evaluations %s"
                % (fmt_int(snap["episodes"]), fmt_int(snap["native_ticks"]),

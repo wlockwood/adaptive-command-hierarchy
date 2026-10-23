@@ -178,13 +178,14 @@ fn infeasible_initial_policy_is_refused_unless_explicitly_allowed() {
 
 #[test]
 fn opt_in_v2_search_resume_is_exact_and_charges_only_proposals() {
-    for (mode, reward_tiebreak, multiscale) in [
-        ("adaptive", false, false),
-        ("fixed_center", false, false),
-        ("adaptive", true, false),
-        ("fixed_center", true, false),
-        ("adaptive", true, true),
-        ("fixed_center", true, true),
+    for (mode, reward_tiebreak, multiscale, preserve_reference) in [
+        ("adaptive", false, false, false),
+        ("fixed_center", false, false, false),
+        ("adaptive", true, false, false),
+        ("fixed_center", true, false, false),
+        ("adaptive", true, true, false),
+        ("fixed_center", true, true, false),
+        ("adaptive", false, false, true),
     ] {
         let (root, config) = fixture();
         let model = platoon_policy::new_model_v2(8).unwrap();
@@ -194,6 +195,9 @@ fn opt_in_v2_search_resume_is_exact_and_charges_only_proposals() {
         controls["safe_search"] = serde_json::json!({"mode":mode,"output_bias_sigma":{"pincer":1.5},"input_weight_sigma":{"mission_raid":0.1}});
         if reward_tiebreak {
             controls["safe_search"]["bootstrap_reward_tiebreak"] = true.into();
+        }
+        if preserve_reference {
+            controls["safe_search"]["bootstrap_preserve_reference"] = true.into();
         }
         if multiscale {
             controls["safe_search"]["pair_scale_multipliers"] =
@@ -218,11 +222,31 @@ fn opt_in_v2_search_resume_is_exact_and_charges_only_proposals() {
         assert_eq!(state["search_state"]["generation"], 2);
         assert_eq!(state["es"]["generation"], 0);
         assert_eq!(state["safe_model"]["feature_schema"], model.feature_schema);
-        assert_eq!(
-            state["search_state"]["center"],
-            serde_json::to_value(&model.parameters).unwrap()
-        );
-        assert_eq!(state["search_state"]["adoptions"], 0);
+        if preserve_reference {
+            assert_eq!(
+                state["search_state"]["center"],
+                state["safe_model"]["parameters"]
+            );
+            assert!(state["search_state"]["adoptions"].as_u64().unwrap() <= 2);
+            assert!(state["last_reference_guarded_proposals"].as_u64().unwrap() <= 2);
+            assert_eq!(
+                read(split.join("safe-tempo-progress.json"))["last_reference_guarded_proposals"],
+                state["last_reference_guarded_proposals"]
+            );
+            let evidence = read(split.join("safe-tempo-safe-evidence.json"));
+            assert_eq!(evidence["rows"], state["safe_rows"]);
+            assert_eq!(
+                read(split.join("safe-policy.json"))["parameters"],
+                state["safe_model"]["parameters"]
+            );
+        } else {
+            assert_eq!(
+                state["search_state"]["center"],
+                serde_json::to_value(&model.parameters).unwrap()
+            );
+            assert_eq!(state["search_state"]["adoptions"], 0);
+            assert!(state.get("last_reference_guarded_proposals").is_none());
+        }
         if multiscale {
             assert_eq!(
                 state["config"]["safe_search"]["pair_scale_multipliers"],
@@ -270,6 +294,49 @@ fn opt_in_v2_search_resume_is_exact_and_charges_only_proposals() {
             assert_eq!(fs::read(&path).unwrap(), before);
         }
     }
+}
+
+#[test]
+fn reference_guard_resume_rejects_internally_consistent_regression_evidence() {
+    use minibar::learn::content_hash::sha256;
+    let (root, config) = fixture();
+    let mut controls = read(config.clone());
+    controls["allow_infeasible_reference"] = true.into();
+    controls["safe_search"] =
+        serde_json::json!({"mode":"adaptive","bootstrap_preserve_reference":true});
+    fs::write(&config, serde_json::to_vec(&controls).unwrap()).unwrap();
+    let output = root.join("guarded-resume");
+    launch(&config, &output, "1");
+    let path = output.join("safe-tempo-checkpoint.json");
+    let mut checkpoint = read(path.clone());
+    assert_eq!(checkpoint["safe_key"]["case_violations"], 0);
+    checkpoint["safe_rows"][0]["violations"] = serde_json::json!(["requested_goal_failed"]);
+    checkpoint["safe_key"]["case_violations"] = 1.into();
+    checkpoint["last_center_key"] = checkpoint["safe_key"].clone();
+    let evidence_path = output.join("safe-tempo-safe-evidence.json");
+    let mut evidence = read(evidence_path.clone());
+    evidence["key"] = checkpoint["safe_key"].clone();
+    evidence["rows"] = checkpoint["safe_rows"].clone();
+    let evidence_bytes = serde_json::to_vec(&evidence).unwrap();
+    checkpoint["safe_evidence_sha256"] = sha256(&evidence_bytes).into();
+    fs::write(&evidence_path, &evidence_bytes).unwrap();
+    fs::copy(
+        output.join("safe-policy.json"),
+        output.join("search-policy.json"),
+    )
+    .unwrap();
+    let before = serde_json::to_vec(&checkpoint).unwrap();
+    fs::write(&path, &before).unwrap();
+    let result = resume(&output);
+    assert!(!result.status.success());
+    assert!(
+        String::from_utf8_lossy(&result.stderr)
+            .contains("bootstrap incumbent violates reference preservation"),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(fs::read(&path).unwrap(), before);
+    assert_eq!(fs::read(&evidence_path).unwrap(), evidence_bytes);
 }
 
 #[test]

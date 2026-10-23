@@ -1,0 +1,11 @@
+{
+  "runtime_sha256": "74310ea2ad1283705d1216392d8a1d7420d6bb20083756ec03afe2e04d7428f5",
+  "optimization_cases": 40,
+  "population": 16,
+  "generations_each": 32,
+  "reference_episodes_each": 40,
+  "total_episodes": 82080,
+  "workers_total": 16,
+  "intervention": "Reference-preserving bootstrap gate and pair factors [1,.1,.01,.001]; original default executor, dense equal-key tiebreak, same frozen cases/exact seeds/zero-extended S/scales as dense probe. Combined recipe, no isolated attribution.",
+  "gate": "Accepted models must preserve every reference casualty count and every reference-qualified case; unresolved goals are still unresolved. Require adaptive competence progress beyond paired fixed-center and external historical safety before recommending extended research. No production promotion or E3 execution. Reassess at32."
+}

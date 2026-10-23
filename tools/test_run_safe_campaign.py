@@ -19,8 +19,10 @@ class Clock:
 
 
 class FakeChild:
-    def __init__(self, clock, exit_code=0, delay=1, improve=False):
+    def __init__(self, clock, exit_code=0, delay=1, improve=False, reference_guarded=None, keys=None):
         self.clock, self.exit_code, self.delay, self.improve = clock, exit_code, delay, improve
+        self.reference_guarded = reference_guarded
+        self.keys = keys
         self.calls = []
 
     def __call__(self, job, folder):
@@ -36,7 +38,13 @@ class FakeChild:
         run.mkdir(parents=True, exist_ok=True)
         generation = before + count
         key = {"case_violations": 1, "excess_loss_units": 0, "casualty_violating_cases": 0, "timing_ticks": 2**64-1}
-        row = {"mode": "safe_tempo_v1", "search_state": {"generation": generation}, "config": {"safe_search": {"bootstrap_reward_tiebreak": True}}, "safe_key": key, "safe_generation": generation if self.improve else 0, "completed_episodes": generation * 8 + 4, "candidate_evaluations": generation * 2, "native_ticks": generation * 80, "safe_rows": [{"raw_score": generation if self.improve else 0}]}
+        if self.keys is not None:
+            key = dict(zip(campaign.KEY_FIELDS, self.keys[generation]))
+        row = {"mode": "safe_tempo_v1", "search_state": {"generation": generation}, "config": {"population": 2, "safe_search": {"bootstrap_reward_tiebreak": True}}, "safe_key": key, "safe_generation": generation if self.improve else 0, "completed_episodes": generation * 8 + 4, "candidate_evaluations": generation * 2, "native_ticks": generation * 80, "safe_rows": [{"raw_score": generation if self.improve else 0}]}
+        if self.keys is not None:
+            row["safe_generation"] = generation if old is None or old["safe_key"] != key else old["safe_generation"]
+        if self.reference_guarded is not None:
+            row["last_reference_guarded_proposals"] = self.reference_guarded
         campaign.atomic_json(run / campaign.CHECKPOINT, row)
         campaign.atomic_json(run / campaign.PROGRESS, {**row, "generation": generation, "has_feasible_incumbent": False, "search_progress_generation": row["safe_generation"], "bootstrap_reward_sum": row["safe_rows"][0]["raw_score"]})
         self.calls.append((job, folder))
@@ -80,11 +88,27 @@ class CampaignTests(unittest.TestCase):
         self.assertEqual(sum("--safe-tempo-config" in j["command"] for j, _ in fake.calls), 2)
         state = campaign.read_json(self.root / "out/state.json")
         self.assertEqual([s["generation"] for s in state["seeds"]], [5, 5])
+        self.assertTrue(all("last_reference_guarded_proposals" not in s for s in state["seeds"]))
+        self.assertNotIn("reference_guard_semantics", campaign.read_json(self.root / "out/status.json"))
         self.assertEqual(sum(s["completed_episodes"] for s in state["seeds"]), 88)
         self.assertEqual(state["stop_reason"], "generation_limit")
         resumed, fake2 = self.controller(resume=True)
         self.assertEqual(resumed.run(), 0)
         self.assertFalse(fake2.calls)
+
+    def test_reference_guard_count_reaches_campaign_status_and_console_cautiously(self):
+        lines = []
+        fake = FakeChild(self.clock, reference_guarded=1)
+        controller = campaign.Campaign(self.root / "guarded-out", plan_path=self.plan, clock=self.clock,
+                                       sleep=self.clock.sleep, disk_free=lambda _: 10000, launch=fake,
+                                       poll_seconds=0.1, console=lines.append)
+        self.assertEqual(controller.run(), 0)
+        status = campaign.read_json(self.root / "guarded-out/status.json")
+        self.assertTrue(all(seed["last_reference_guarded_proposals"] == 1 for seed in status["seeds"]))
+        self.assertTrue(all(seed["reference_guard_population"] == 2 for seed in status["seeds"]))
+        self.assertIn("Counts reference-preserving proposals: existing per-case casualty caps and already-qualified reference cases are retained; unresolved goals may remain",
+                      status["reference_guard_semantics"])
+        self.assertTrue(any("reference-preserving proposals 1/2" in line for line in lines))
 
     def test_wall_disk_and_patience_stops(self):
         original = campaign.read_json(self.plan)
@@ -100,12 +124,90 @@ class CampaignTests(unittest.TestCase):
                 self.assertEqual(controller.run(), 0)
                 self.assertEqual(controller.state["stop_reason"], expected)
 
-    def test_dense_equal_key_progress_prevents_false_patience(self):
+    def test_dense_equal_key_adoptions_do_not_extend_key_patience(self):
         plan = campaign.read_json(self.plan); plan["patience_generations"] = 2; campaign.atomic_json(self.plan, plan)
+        lines = []
+        controller, fake = self.controller(FakeChild(self.clock, improve=True))
+        controller.console = lines.append
+        self.assertEqual(controller.run(), 0)
+        self.assertEqual(controller.state["stop_reason"], "patience")
+        self.assertEqual(len(fake.calls), 4)
+        for seed in controller.state["seeds"]:
+            self.assertEqual(seed["generation"], 4)
+            self.assertEqual(seed["last_progress_generation"], 4)
+            self.assertEqual(seed["last_key_progress_generation"], 2)
+        self.assertTrue(any("adopt+g4 key+g2" in line for line in lines))
+        status = campaign.read_json(self.root / "out/status.json")
+        self.assertIn("completed chunk boundaries", status["patience_semantics"])
+        resumed, second = self.controller(resume=True)
+        self.assertEqual(resumed.run(), 0)
+        self.assertFalse(second.calls)
+        self.assertEqual(resumed.state["seeds"][0]["last_key_progress_generation"], 2)
+
+    def test_strict_key_improvements_and_faster_feasible_clocks_reset_patience(self):
+        plan = campaign.read_json(self.plan)
+        plan.update(patience_generations=2, max_generations=10)
+        campaign.atomic_json(self.plan, plan)
+        keys = {2: (1, 0, 0, 2**64-1), 4: (0, 0, 0, 100),
+                6: (0, 0, 0, 90), 8: (0, 0, 0, 90)}
+        controller, _ = self.controller(FakeChild(self.clock, keys=keys))
+        self.assertEqual(controller.run(), 0)
+        self.assertEqual(controller.state["stop_reason"], "patience")
+        for seed in controller.state["seeds"]:
+            self.assertEqual(seed["generation"], 8)
+            self.assertEqual(seed["last_key_progress_generation"], 6)
+            self.assertEqual(seed["last_progress_generation"], 6)
+
+    def test_legacy_resume_grants_one_bounded_key_patience_window(self):
+        plan = campaign.read_json(self.plan)
+        plan.update(patience_generations=2, max_generations=9)
+        campaign.atomic_json(self.plan, plan)
         controller, _ = self.controller(FakeChild(self.clock, improve=True))
         self.assertEqual(controller.run(), 0)
-        self.assertEqual(controller.state["stop_reason"], "generation_limit")
-        self.assertEqual(controller.state["seeds"][0]["last_progress_generation"], 5)
+        state_path = self.root / "out/state.json"
+        state = campaign.read_json(state_path)
+        for seed in state["seeds"]:
+            self.assertEqual(seed["generation"], 4)
+            del seed["last_key_progress_generation"]
+        campaign.atomic_json(state_path, state)
+        checkpoints = {seed["id"]: (self.root / "out/runs" / seed["id"] / campaign.CHECKPOINT).read_bytes()
+                       for seed in state["seeds"]}
+        resumed, fake = self.controller(FakeChild(self.clock, improve=True), resume=True)
+        for seed in resumed.state["seeds"]:
+            self.assertEqual(seed["last_key_progress_generation"], 4)
+            self.assertEqual((self.root / "out/runs" / seed["id"] / campaign.CHECKPOINT).read_bytes(),
+                             checkpoints[seed["id"]])
+        self.assertEqual(resumed.run(), 0)
+        self.assertEqual(len(fake.calls), 2)
+        self.assertEqual(resumed.state["stop_reason"], "patience")
+        self.assertTrue(all(s["generation"] == 6 and s["last_key_progress_generation"] == 4
+                            for s in resumed.state["seeds"]))
+        again, second = self.controller(resume=True)
+        self.assertEqual(again.run(), 0)
+        self.assertFalse(second.calls)
+
+    def test_pending_strict_key_improvement_is_reconciled_once_on_resume(self):
+        plan = campaign.read_json(self.plan)
+        plan.update(patience_generations=2, max_generations=10)
+        campaign.atomic_json(self.plan, plan)
+        keys = {2: (1, 0, 0, 2**64-1), 4: (0, 0, 0, 100),
+                6: (0, 0, 0, 90), 8: (0, 0, 0, 90)}
+        first = FakeChild(self.clock, keys=keys)
+        def interrupted(job, folder):
+            first(job, folder)
+            if len(first.calls) == 3:
+                raise KeyboardInterrupt
+        controller, _ = self.controller(interrupted)
+        self.assertEqual(controller.run(), 130)
+        self.assertEqual(controller.state["seeds"][0]["last_key_progress_generation"], 2)
+        resumed, second = self.controller(FakeChild(self.clock, keys=keys), resume=True)
+        receipt = resumed.receipt(resumed.state["pending"])
+        self.assertIsNone(resumed.finish_pending(receipt))
+        self.assertEqual(resumed.state["seeds"][0]["last_key_progress_generation"], 4)
+        self.assertEqual(resumed.run(), 0)
+        self.assertEqual(resumed.state["stop_reason"], "patience")
+        self.assertEqual(len(first.calls) + len(second.calls), 8)
+        self.assertTrue(all(s["last_key_progress_generation"] == 6 for s in resumed.state["seeds"]))
 
     def test_nonzero_actual_exit_is_durable_and_stops(self):
         controller, fake = self.controller(FakeChild(self.clock, exit_code=7))

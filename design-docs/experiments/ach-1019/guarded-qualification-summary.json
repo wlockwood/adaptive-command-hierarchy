@@ -1,0 +1,84 @@
+{
+  "models": [
+    {
+      "model_sha256": "b4ff6234dec86e0e744e99b73650a67864cd31ebc6cd15f6d47945c90a0e3b09",
+      "arm": "adaptive-127",
+      "fresh": {
+        "passed": 12,
+        "total": 28,
+        "losses": 84,
+        "excess_cases": 0,
+        "excess_loss_units": 0,
+        "regressed_success_cases": 0
+      },
+      "old": {
+        "passed": 40,
+        "total": 40,
+        "losses": 50,
+        "excess_cases": 0,
+        "excess_loss_units": 0,
+        "regressed_success_cases": 0
+      }
+    },
+    {
+      "model_sha256": "afc9748102f0109522d60002d4ad90824829684c199c497ef8e1955a959d033e",
+      "arm": "adaptive-131",
+      "fresh": {
+        "passed": 13,
+        "total": 28,
+        "losses": 80,
+        "excess_cases": 0,
+        "excess_loss_units": 0,
+        "regressed_success_cases": 0
+      },
+      "old": {
+        "passed": 38,
+        "total": 40,
+        "losses": 56,
+        "excess_cases": 4,
+        "excess_loss_units": 10,
+        "regressed_success_cases": 2
+      }
+    },
+    {
+      "model_sha256": "faa5b6284bedef441f47cb1acfed6ecbd5e1b7cd58ad6f088f4c0be9785c4d47",
+      "arm": "fixed_center-127",
+      "fresh": {
+        "passed": 10,
+        "total": 28,
+        "losses": 88,
+        "excess_cases": 0,
+        "excess_loss_units": 0,
+        "regressed_success_cases": 0
+      },
+      "old": {
+        "passed": 40,
+        "total": 40,
+        "losses": 51,
+        "excess_cases": 0,
+        "excess_loss_units": 0,
+        "regressed_success_cases": 0
+      }
+    },
+    {
+      "model_sha256": "111f78e1feabe10c91450a75459714e02fd79e95f48a5d6f3427ff80d4b9e344",
+      "arm": "fixed_center-131",
+      "fresh": {
+        "passed": 13,
+        "total": 28,
+        "losses": 80,
+        "excess_cases": 0,
+        "excess_loss_units": 0,
+        "regressed_success_cases": 0
+      },
+      "old": {
+        "passed": 38,
+        "total": 40,
+        "losses": 57,
+        "excess_cases": 5,
+        "excess_loss_units": 11,
+        "regressed_success_cases": 2
+      }
+    }
+  ]
+}

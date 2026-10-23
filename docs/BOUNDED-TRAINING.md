@@ -2,7 +2,7 @@
 
 The campaign tools freeze a trainer, model and inputs, run finite chunks, and stop when the generation, time, disk or progress limit is reached. They resume the same optimizer and preserve the child's actual exit code.
 
-The new 64-input platoon policy and search are still being qualified. The best current bootstrap completes 22 of 28 fresh cases, but fails six goals and several casualty limits. A day-long extension of the completed recipe is not recommended. See [current readiness](../agent-board/ACH-1019-extended-training-readiness.md) for the active experiment and retained failures.
+The retained 64-input research initializer passes all 40 historical goal/casualty checks and 12 of 28 new cases, versus 10 for the old initializer. Its paired fixed-center seed reaches 10; the improvement covers two combat seeds in one geometry. Sixteen new cases remain unresolved. The completed 32-generation comparison binding all 68 cases retained competence but added no further mission successes. A day-long extension of that recipe is not recommended. See [current readiness](../agent-board/ACH-1019-extended-training-readiness.md).
 
 ## Run a bounded competence experiment
 
@@ -12,16 +12,15 @@ From this repository in PowerShell, choose unused output names:
 $repoPath = (Get-Location).Path
 New-Item -ItemType Directory -Force runs | Out-Null
 cargo build --release -p ach-train --locked
-.\target\release\ach-train.exe --upgrade-platoon-policy models/platoon/diverse-review-2026-10-22.json --out runs/extended-initial-v2.json
-python tools/prepare-safe-campaign.py --trainer "$repoPath/target/release/ach-train.exe" --initial-policy "$repoPath/runs/extended-initial-v2.json" --out runs/extended-inputs --hours 1 --max-generations 64 --patience-generations 16 --allow-infeasible-reference
+python tools/prepare-safe-campaign.py --trainer "$repoPath/target/release/ach-train.exe" --initial-policy "$repoPath/models/platoon/competence-bootstrap-v2-2026-10-23.json" --out runs/extended-inputs --hours 1 --max-generations 64 --patience-generations 32 --allow-infeasible-reference --all-retention --reference-guard
 python tools/run-safe-campaign.py --plan "$repoPath/runs/extended-inputs/plan.json" --out runs/extended-campaign
 ```
 
-Migration appends zero weights for the new observations and preserves the old model's decisions. Preparation copies the executable, model, 20 exposed scenarios and their unchanged map/catalog resources. It creates two optimizer seeds, each evaluating 40 scenario/seed cases per proposal. The original six guard families keep their exact historical combat seeds; the new cases use their frozen seed pairs. Train and development are both used by this search. The separate E3 evaluation scenarios are not copied or executed.
+The checked-in initializer already uses v2. Preparation copies the executable, model, 34 exposed scenarios and their unchanged map/catalog resources. It creates two optimizer seeds, each evaluating 68 scenario/seed cases per proposal: 28 new optimization cells plus all 40 consumed historical retention cells. Every historical family keeps its exact combat seeds. Train and development are both used by this search. The separate E3 evaluation scenarios are not copied or executed.
 
 The initializer already fails some new cases. `--allow-infeasible-reference` explicitly permits competence training from that baseline. Until every current optimization case passes its goals, actor evidence, timing and casualty limits, the trainer writes `search-policy.json` and reports bootstrap state. It publishes `safe-policy.json` only after current-case feasibility. That artifact still needs the separate original guard qualification and final evaluation before promotion.
 
-Preparation defaults to at most 16 native workers in one active seed, population 16, broad named perturbation scales, and the measured raw-reward tie-break for exactly equal infeasible constraint keys. The experimental multiscale schedule did worse in the bounded comparison and is not selected by this recipe. `--target-sight` enables the separately tested observer experiment; leave it off when reproducing the ordinary executor. Its fresh failures remain under investigation.
+`--reference-guard` permits adoption only when every existing reference casualty cap and already-qualified reference case is retained. It uses the declared proposal factors 1, 0.1, 0.01 and 0.001 with named parameter scales and a reward tie-break for exactly equal infeasible keys. `--all-retention` includes the complete portable historical guard archive; omitting it reproduces the earlier 40-cell recipe with only 12 internal historical guards. Preparation uses at most 16 native workers in one active seed and population 16. Keep the separate `--target-sight` observer experiment off for this comparison.
 
 ## Monitor and resume
 
@@ -41,7 +40,7 @@ A read-only snapshot of an individual seed is also available:
 python tools/watch-safe-tempo.py runs/extended-campaign/runs/seed127
 ```
 
-A plateau stops a seed once its accepted incumbent has not improved for the configured patience. Wall time includes controller downtime; a running bounded chunk can finish after the deadline. Default disk reserve is 10 GiB. Completed campaigns stop polling. Generation completion and clean process exits do not establish stronger tactics.
+A plateau stops a seed when its constraint key has not improved for the configured patience. Accepted equal-key reward gains remain visible but do not reset patience. Constraint progress is observed at completed chunk boundaries; the first completed chunk initializes it, and an older controller state receives one persisted patience window on migration. Wall time includes controller downtime; a running bounded chunk can finish after the deadline. Default disk reserve is 10 GiB. Completed campaigns stop polling. Generation completion and clean process exits do not establish stronger tactics.
 
 Once a recipe demonstrates continued useful improvement and passes the readiness gates, prepare a new campaign with the qualified initializer, `--hours 24`, a suitable generation ceiling and a longer patience limit. Do not merely extend a failed frozen recipe or reuse an output name. Training stores compact metrics/checkpoints rather than a replay per episode; request ordinary full replays only for selected review cases.
 

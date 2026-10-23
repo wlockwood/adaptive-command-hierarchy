@@ -1,6 +1,7 @@
 """Static fixture tests; the trainer is inert bytes and is never executed."""
 import importlib.util
 import json
+import shutil
 from pathlib import Path
 import tempfile
 import unittest
@@ -41,6 +42,7 @@ class PreparationTests(unittest.TestCase):
         manifest = {"scenarios":entries,"output_sha256":hashes, **{f"{field}_sha256": prepare.digest((self.extended / "inputs" / f"{field}.json").read_bytes()) for field in ("map","catalog")}}
         (self.extended / "split-manifest.json").write_bytes(prepare.json_bytes(manifest))
         self.trainer = self.root / "trainer.exe"; self.trainer.write_bytes(b"inert trainer")
+        shutil.copytree(ROOT / "examples/bar-retention-guards", self.repo / "examples/bar-retention-guards")
         self.model = self.root / "model.json"
         self.model.write_bytes(prepare.json_bytes({"schema_version":1,"feature_schema":"ach-platoon-features-v2","input_names":prepare.INPUT_NAMES,"action_names":prepare.ACTION_NAMES,"hidden":8,"parameters":[0.0] * (8 * 65 + 4 * 9)}))
 
@@ -88,6 +90,39 @@ class PreparationTests(unittest.TestCase):
             self.assertIn("bots[0].maintain_target_sight", row["declared_changes"])
         config = json.loads(Path(json.loads(plan.read_bytes())["configs"][0]["config"]).read_bytes())
         self.assertTrue(config["allow_infeasible_reference"])
+
+    def test_all_retention_binds_68_exact_cells_and_guarded_recipe(self):
+        path = self.generate(all_retention=True, reference_guard=True, allow_infeasible_reference=True)
+        plan = json.loads(path.read_bytes())
+        receipt = json.loads((path.parent / "preparation.json").read_bytes())
+        self.assertEqual(receipt["optimization_cells"], 68)
+        self.assertEqual(len(receipt["scenarios"]), 34)
+        guards = [row for row in receipt["scenarios"] if "/scenarios/guards/" in row["copy"].replace("\\", "/")]
+        index = json.loads((self.repo / "examples/bar-retention-guards/source-index.json").read_bytes())
+        self.assertEqual(len(guards), 20)
+        self.assertEqual({(row["source_sha256"], tuple(row["seeds"])) for row in guards},
+                         {(row["portable_sha256"], tuple(row["seeds"])) for row in index["scenarios"]})
+        for item in plan["configs"]:
+            config = json.loads(Path(item["config"]).read_bytes())
+            self.assertEqual((len(config["train"]), len(config["development"])), (15, 19))
+            self.assertEqual(len(config["scenario_seed_overrides"]), 20)
+            self.assertTrue(config["safe_search"]["bootstrap_preserve_reference"])
+            self.assertEqual(config["safe_search"]["pair_scale_multipliers"], [1, .1, .01, .001])
+        controller.validate_plan(plan)
+        self.assertFalse(any("evaluation" in str(p.relative_to(path.parent)) for p in path.parent.rglob("*")))
+
+    def test_all_retention_rejects_changed_index_or_scenario_before_writes(self):
+        root = self.repo / "examples/bar-retention-guards"
+        index = root / "source-index.json"
+        original = index.read_bytes()
+        index.write_bytes(original + b" ")
+        with self.assertRaises(ValueError): self.generate("bad-index", all_retention=True)
+        self.assertFalse((self.root / "bad-index").exists())
+        index.write_bytes(original)
+        source = root / json.loads(original)["scenarios"][0]["scenario"]
+        source.write_bytes(source.read_bytes() + b" ")
+        with self.assertRaises(ValueError): self.generate("bad-case", all_retention=True)
+        self.assertFalse((self.root / "bad-case").exists())
 
     def test_invalid_options_model_hashes_and_existing_output_are_refused_before_writes(self):
         for options in [{"population":3},{"workers":0},{"hours":float("inf")},{"max_generations":0},{"minimum_free_gib":-1},{"patience_generations":0}]:

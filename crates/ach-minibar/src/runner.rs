@@ -16,6 +16,23 @@ pub struct SpawnConfig {
 fn one() -> f32 {
     1.0
 }
+/// Scenario-level scout job by stable spawn name; resolved to the unit's
+/// native identifier after world construction. Never inferred from a definition.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScoutAssignmentSpec {
+    pub name: String,
+    pub job: ScoutJobKind,
+    #[serde(default)]
+    pub from: Tick,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<Tick>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub area: Option<Region>,
+}
+fn no_scout_assignments(jobs: &[Vec<ScoutAssignmentSpec>; 2]) -> bool {
+    jobs.iter().all(Vec::is_empty)
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct SensorConfig {
@@ -47,6 +64,9 @@ pub struct EpisodeConfig {
     pub spawns: Vec<SpawnConfig>,
     #[serde(skip_serializing_if = "no_mission_targets")]
     pub mission_targets: [Option<String>; 2],
+    /// Opt-in per-side scout assignments by spawn name (see `BotConfig::scouting`).
+    #[serde(skip_serializing_if = "no_scout_assignments")]
+    pub scout_assignments: [Vec<ScoutAssignmentSpec>; 2],
     pub bots: [BotConfig; 2],
     pub sensors: [SensorConfig; 2],
 }
@@ -76,6 +96,7 @@ impl Default for EpisodeConfig {
             catalog_path: None,
             map_path: None,
             mission_targets: [None, None],
+            scout_assignments: [vec![], vec![]],
             spawns: vec![
                 SpawnConfig {
                     name: None,
@@ -489,6 +510,24 @@ impl EpisodeConfig {
             return Err(err("invalid scenario size, name or tick limit"));
         }
         validate_fire_target_backend(self, SUPPORTS_NONPURSUING_FIRE_TARGET)?;
+        for (side, jobs) in self.scout_assignments.iter().enumerate() {
+            for job in jobs {
+                let known = self.spawns.iter().any(|spawn| {
+                    spawn.side as usize == side && spawn.name.as_deref() == Some(job.name.as_str())
+                });
+                if !known {
+                    return Err(err(format!(
+                        "scout assignment names no side {side} spawn: {}",
+                        job.name
+                    )));
+                }
+                if self.bots[side].scouting.policy != ScoutingPolicy::Evasive {
+                    return Err(err(
+                        "scout assignments require the evasive scouting policy on that side",
+                    ));
+                }
+            }
+        }
         for b in &self.bots {
             // Scenario files use stable spawn names; core IDs are resolved only
             // after world construction. Legacy action-only replays may have an
@@ -553,9 +592,10 @@ impl EpisodeConfig {
 pub fn build_world(c: &EpisodeConfig) -> Result<World, AdapterError> {
     Ok(build_world_with_targets(c)?.0)
 }
+type NamedJobs = [Vec<ScoutJob>; 2];
 fn build_world_with_targets(
     c: &EpisodeConfig,
-) -> Result<(World, [Option<UnitId>; 2]), AdapterError> {
+) -> Result<(World, [Option<UnitId>; 2], NamedJobs), AdapterError> {
     let prepared = PreparedEpisode::new(c)?;
     build_world_with_prepared(c, &prepared)
 }
@@ -610,7 +650,7 @@ fn validate_catalog_inputs(c: &EpisodeConfig, catalog: &WorldCatalog) -> Result<
 fn build_world_with_prepared(
     c: &EpisodeConfig,
     prepared: &PreparedEpisode,
-) -> Result<(World, [Option<UnitId>; 2]), AdapterError> {
+) -> Result<(World, [Option<UnitId>; 2], NamedJobs), AdapterError> {
     prepared.validate_frozen_inputs(c)?;
     let config = WorldConfig {
         starting_resources: minibar::economy::Resources::new(
@@ -637,6 +677,7 @@ fn build_world_with_prepared(
             .any(|bot| bot.destruction_evidence == DestructionEvidence::Witnessed),
     );
     let mut targets = [None, None];
+    let mut named = std::collections::BTreeMap::new();
     for spawn in &c.spawns {
         let def = w.catalog.id(&spawn.definition).expect("validated");
         let id = w
@@ -653,6 +694,9 @@ fn build_world_with_prepared(
             .map_err(err)?;
         let u = w.entities.get_mut(id).expect("spawned");
         u.health *= spawn.health_fraction as f64;
+        if let Some(name) = &spawn.name {
+            named.insert((spawn.side, name.clone()), UnitId(id.to_raw()));
+        }
         for (side, name) in c.mission_targets.iter().enumerate() {
             if name.is_some() && name == &spawn.name {
                 targets[side] = Some(UnitId(id.to_raw()));
@@ -671,7 +715,22 @@ fn build_world_with_prepared(
         }
     }
     w.enable_combat(c.seed, "BOT", 16.0).map_err(err)?;
-    Ok((w, targets))
+    let mut jobs: NamedJobs = [vec![], vec![]];
+    for (side, specs) in c.scout_assignments.iter().enumerate() {
+        for spec in specs {
+            let unit = *named
+                .get(&(side as u8, spec.name.clone()))
+                .ok_or_else(|| err(format!("scout assignment names no spawn {}", spec.name)))?;
+            jobs[side].push(ScoutJob {
+                unit,
+                kind: spec.job,
+                from: spec.from,
+                until: spec.until,
+                area: spec.area,
+            });
+        }
+    }
+    Ok((w, targets, jobs))
 }
 pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
     PreparedEpisode::new(c)?.run(c)
@@ -687,11 +746,15 @@ fn run_prepared(
     retain_evidence: bool,
     retain_policy: bool,
 ) -> Result<PreparedRun, AdapterError> {
-    let (mut w, targets) = build_world_with_prepared(c, prepared)?;
+    let (mut w, targets, scout_jobs) = build_world_with_prepared(c, prepared)?;
     let mut controllers = vec![];
     for side in 0..2 {
         let mut config = c.bots[side as usize].clone();
         config.target = targets[side as usize];
+        config
+            .scouting
+            .jobs
+            .extend(scout_jobs[side as usize].iter().cloned());
         if config.mission == MissionKind::Defend && config.target.is_none() {
             return Err(err("DEFEND requires an explicit named protected target"));
         }

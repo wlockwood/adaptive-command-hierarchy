@@ -102,9 +102,38 @@ class SnapshotTests(unittest.TestCase):
             self.assertNotIn("Use safe-policy.json", text)
             self.assertIn("NOT ASSESSED", text)
 
+    def test_reference_guard_count_uses_reference_preserving_wording(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            row = progress(2, last_reference_guarded_proposals=1)
+            row["config"]["safe_search"] = {"mode": "adaptive", "bootstrap_preserve_reference": True}
+            write_run(tmp, 2)
+            Path(tmp, watcher.PROGRESS).write_text(json.dumps(row))
+            snap, text = snapshot(tmp)
+        self.assertEqual(snap["last_reference_guarded_proposals"], 1)
+        self.assertIn("last population under reference guard: 1/3 reference-preserving proposals", text)
+        self.assertIn("existing per-case casualty caps and already-qualified cases retained; unresolved goals may remain", text)
+        self.assertIn("last population: 2/3 candidates fully feasible", text)
+
+    def test_legacy_progress_keeps_reference_guard_display_absent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_run(tmp, 2)
+            snap, text = snapshot(tmp)
+        self.assertNotIn("last_reference_guarded_proposals", snap)
+        self.assertNotIn("reference-preserving proposals", text)
+
+    def test_invalid_reference_guard_count_is_warned_and_omitted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            row = progress(2, last_reference_guarded_proposals=POP + 1)
+            write_run(tmp, 2)
+            Path(tmp, watcher.PROGRESS).write_text(json.dumps(row))
+            snap, text = snapshot(tmp)
+        self.assertNotIn("last_reference_guarded_proposals", snap)
+        self.assertIn("WARNING: invalid last_reference_guarded_proposals", text)
+
     def test_search_checkpoint_fallback_reads_search_generation_not_stale_es(self):
         with tempfile.TemporaryDirectory() as tmp:
-            row = progress(3, completed_episodes=40, center_evaluations=0)
+            row = progress(3, completed_episodes=40, center_evaluations=0,
+                           last_reference_guarded_proposals=2)
             row["config"]["safe_search"] = {"mode": "adaptive"}
             row["es"] = {"generation": 0}
             row["search_state"] = {"generation": 3}
@@ -112,6 +141,8 @@ class SnapshotTests(unittest.TestCase):
             snap, text = snapshot(tmp)
             self.assertEqual(snap["generation"], 3)
             self.assertEqual(snap["expected_episodes"], 40)
+            self.assertEqual(snap["last_reference_guarded_proposals"], 2)
+            self.assertIn("2/3 reference-preserving proposals", text)
             self.assertNotIn("WARNING:", text)
 
     def test_unbounded_baseline_does_not_invent_speed_improvement(self):

@@ -55,6 +55,7 @@ fn catalog(s: &mut ActorSnapshot) {
         turn_in_place: true,
         turn_in_place_angle_limit: 90.0,
         front_limited: false,
+        ..Default::default()
     };
     s.profiles.insert(
         "armpw".into(),

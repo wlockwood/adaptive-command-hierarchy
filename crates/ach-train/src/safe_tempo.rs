@@ -100,6 +100,8 @@ struct SafeCheckpoint {
     last_center_key: ConstraintKey,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     search_state: Option<SearchState>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    last_reference_guarded_proposals: Option<u64>,
 }
 impl SafeCheckpoint {
     fn generation(&self) -> u64 {
@@ -258,6 +260,44 @@ fn improves_search_score(
             && !candidate.feasible()
             && candidate == incumbent
             && candidate_reward > incumbent_reward)
+}
+
+fn bootstrap_preserves_reference(rows: &[CaseObservation], reference: &[CaseObservation]) -> bool {
+    rows.len() == reference.len()
+        && rows.iter().zip(reference).all(|(row, baseline)| {
+            row.partition == baseline.partition
+                && row.source == baseline.source
+                && row.seed == baseline.seed
+                && row.side == baseline.side
+                && row.mission == baseline.mission
+                && row.losses <= baseline.losses
+                && (!baseline.violations.is_empty() || row.violations.is_empty())
+                && !row.violations.iter().any(|violation| {
+                    matches!(
+                        violation.as_str(),
+                        "missing_outcome" | "rejected_actions" | "actor_referee_disagreements"
+                    )
+                })
+        })
+}
+
+fn bootstrap_candidate_eligible(
+    rows: &[CaseObservation],
+    reference: &[CaseObservation],
+    preserve_reference: bool,
+) -> bool {
+    !preserve_reference || bootstrap_preserves_reference(rows, reference)
+}
+
+fn bootstrap_guarded_count<'a>(
+    proposals: impl IntoIterator<Item = &'a [CaseObservation]>,
+    reference: &[CaseObservation],
+    preserve_reference: bool,
+) -> usize {
+    proposals
+        .into_iter()
+        .filter(|rows| bootstrap_candidate_eligible(rows, reference, preserve_reference))
+        .count()
 }
 
 fn prepare(config: &TrainingConfig) -> Result<(Vec<ScenarioCase>, Vec<ScenarioCase>), String> {
@@ -430,6 +470,10 @@ pub fn run_new(
         .safe_search
         .as_ref()
         .map(|_| SearchState::new(&model));
+    let reference_guard_enabled = config
+        .safe_search
+        .as_ref()
+        .is_some_and(|search| search.bootstrap_preserve_reference);
     let mut checkpoint = SafeCheckpoint {
         schema_version: 1,
         mode: MODE.into(),
@@ -458,6 +502,7 @@ pub fn run_new(
         last_population_keys: Vec::new(),
         last_center_key: baseline.key,
         search_state,
+        last_reference_guarded_proposals: reference_guard_enabled.then_some(0),
     };
     bind_safe_evidence(&mut checkpoint)?;
     let pool = worker_pool(checkpoint.config.workers)?;
@@ -576,6 +621,15 @@ fn validate_checkpoint(
     {
         return Err("safe incumbent model/key/evidence/reference mismatch".into());
     }
+    if checkpoint
+        .config
+        .safe_search
+        .as_ref()
+        .is_some_and(|search| search.bootstrap_preserve_reference)
+        && !bootstrap_preserves_reference(&checkpoint.safe_rows, &reference.rows)
+    {
+        return Err("bootstrap incumbent violates reference preservation".into());
+    }
     // Old opt-in checkpoints wrote the bootstrap under the safe filename. Read
     // that exact bound model once; the next persist corrects its artifact name.
     let policy_artifact = if checkpoint.safe_key.feasible()
@@ -611,7 +665,8 @@ fn validate_checkpoint(
     }
     model_with_weights(&checkpoint.safe_model, &checkpoint.es.theta)?;
     match (&checkpoint.config.safe_search, &checkpoint.search_state) {
-        (None, None) => {}
+        (None, None) if checkpoint.last_reference_guarded_proposals.is_none() => {}
+        (None, None) => return Err("reference guard count requires safe_search".into()),
         (Some(search), Some(state)) => {
             if checkpoint.config.aggregate_loss_cap.is_some() {
                 return Err("safe_search requires unchanged per-case loss caps".into());
@@ -641,6 +696,15 @@ fn validate_checkpoint(
                 || checkpoint.candidate_evaluations
                     != state.generation * checkpoint.config.population as u64
                 || checkpoint.center_evaluations != 0
+                || (search.bootstrap_preserve_reference
+                    && checkpoint
+                        .last_reference_guarded_proposals
+                        .is_none_or(|count| {
+                            count > checkpoint.config.population as u64
+                                || state.generation == 0 && count != 0
+                        }))
+                || (!search.bootstrap_preserve_reference
+                    && checkpoint.last_reference_guarded_proposals.is_some())
             {
                 return Err("feasible search center/state/evidence mismatch".into());
             }
@@ -798,8 +862,22 @@ fn search_loop(
                 .collect()
         });
         let evaluations = evaluations.into_iter().collect::<Result<Vec<_>, _>>()?;
+        let guarded = bootstrap_guarded_count(
+            evaluations
+                .iter()
+                .map(|evaluation| evaluation.rows.as_slice()),
+            &reference.rows,
+            config.bootstrap_preserve_reference,
+        );
         let mut winner: Option<usize> = None;
         for (index, evaluation) in evaluations.iter().enumerate() {
+            if !bootstrap_candidate_eligible(
+                &evaluation.rows,
+                &reference.rows,
+                config.bootstrap_preserve_reference,
+            ) {
+                continue;
+            }
             let (best_key, best_reward) = winner.map_or_else(
                 || {
                     (
@@ -862,6 +940,9 @@ fn search_loop(
             checkpoint.last_center_key = checkpoint.safe_key.clone();
         }
         checkpoint.last_population_keys = evaluations.iter().map(|e| e.key.clone()).collect();
+        checkpoint.last_reference_guarded_proposals = config
+            .bootstrap_preserve_reference
+            .then_some(guarded as u64);
         checkpoint.search_state = Some(state);
         persist(output, checkpoint)?;
         let progress = progress(checkpoint)?;
@@ -1260,6 +1341,76 @@ mod tests {
             raw_score: 1000.0,
         }
     }
+    #[test]
+    fn bootstrap_reference_guard_preserves_each_case_without_certifying_partial_goals() {
+        let mut reference = vec![row(1, 100), row(4, 100), row(6, 100)];
+        reference[1].violations = vec!["requested_goal_failed".into()];
+        reference[2].violations = vec!["requested_goal_failed".into()];
+
+        let mut extra_casualty = reference.clone();
+        extra_casualty[1].losses += 1;
+        extra_casualty[1].violations.clear();
+        assert!(!bootstrap_preserves_reference(&extra_casualty, &reference));
+        assert!(bootstrap_candidate_eligible(
+            &extra_casualty,
+            &reference,
+            false
+        ));
+
+        let mut regresses_qualified_goal = reference.clone();
+        regresses_qualified_goal[0].violations =
+            vec!["missing_or_invalid_first_success_clock".into()];
+        regresses_qualified_goal[1].violations.clear();
+        regresses_qualified_goal[2].violations.clear();
+        assert_eq!(
+            regresses_qualified_goal
+                .iter()
+                .filter(|row| !row.violations.is_empty())
+                .count(),
+            1
+        );
+        assert!(!bootstrap_preserves_reference(
+            &regresses_qualified_goal,
+            &reference
+        ));
+
+        let mut partial_improvement = reference.clone();
+        partial_improvement[1].losses = 2;
+        partial_improvement[1].violations = vec!["requested_goal_failed".into()];
+        assert!(bootstrap_preserves_reference(
+            &partial_improvement,
+            &reference
+        ));
+
+        let mut unqualified_stays_failed = reference.clone();
+        unqualified_stays_failed[1].violations = vec!["missing_outcome".into()];
+        assert!(!bootstrap_preserves_reference(
+            &unqualified_stays_failed,
+            &reference
+        ));
+
+        for forbidden in ["rejected_actions", "actor_referee_disagreements"] {
+            let mut candidate = reference.clone();
+            candidate[1].violations.push(forbidden.into());
+            assert!(!bootstrap_preserves_reference(&candidate, &reference));
+        }
+
+        assert!(bootstrap_preserves_reference(&[], &[]));
+        let feasible = vec![row(0, 40), row(0, 50), row(0, 60)];
+        let feasible_reference = vec![row(1, 100), row(2, 100), row(3, 100)];
+        assert!(bootstrap_preserves_reference(
+            &feasible,
+            &feasible_reference
+        ));
+        let no_proposals: [&[CaseObservation]; 0] = [];
+        assert_eq!(bootstrap_guarded_count(no_proposals, &reference, true), 0);
+        let eligible_population = [feasible.as_slice(), feasible.as_slice()];
+        assert_eq!(
+            bootstrap_guarded_count(eligible_population, &reference, true),
+            2
+        );
+    }
+
     fn outcome() -> SideOutcome {
         serde_json::from_value(serde_json::json!({"side":0,"mission":"hold","success":true,"actor_completed":true,"actor_status":"completed","actor_reason":null,"surviving_units":4,"losses":0,"delivered":true,"delivered_on_time":true})).unwrap()
     }
@@ -1520,6 +1671,7 @@ mod tests {
             last_population_keys: vec![],
             last_center_key: key.clone(),
             search_state: None,
+            last_reference_guarded_proposals: None,
         };
         let mut unsafe_model = model.clone();
         unsafe_model.parameters[0] = 0.25;

@@ -274,6 +274,9 @@ pub struct BotConfig {
     /// annulus. Geometry is not destruction evidence or a terrain LOS claim.
     #[serde(skip_serializing_if = "is_false")]
     pub maintain_target_sight: bool,
+    /// Opt-in evasive reconnaissance and explicit unit job assignments.
+    #[serde(skip_serializing_if = "crate::scouting::ScoutingConfig::is_off")]
+    pub scouting: crate::scouting::ScoutingConfig,
 }
 impl Default for BotConfig {
     fn default() -> Self {
@@ -312,6 +315,7 @@ impl Default for BotConfig {
             shared_fire_target: SharedFireTarget::Off,
             station_recovery: StationRecovery::Disabled,
             maintain_target_sight: false,
+            scouting: Default::default(),
         }
     }
 }
@@ -365,6 +369,21 @@ pub struct HierarchyBot {
     next_proposal: u64,
     started: bool,
     last_tick: Option<Tick>,
+    scout: crate::scouting::ScoutController,
+    scout_home: BTreeMap<UnitId, SquadId>,
+    scout_labels: BTreeMap<UnitId, &'static str>,
+}
+/// Controller identity that owns units while a reconnaissance job is active.
+const SCOUT_OWNER: ControllerId = ControllerId(4);
+fn platoon_snapshot_without_scouts(
+    snapshot: &ActorSnapshot,
+    detached: &BTreeSet<UnitId>,
+) -> ActorSnapshot {
+    let mut view = snapshot.clone();
+    view.units.retain(|unit| !detached.contains(&unit.id));
+    view.own_kinematics.retain(|id, _| !detached.contains(id));
+    view.own_sight_ranges.retain(|id, _| !detached.contains(id));
+    view
 }
 impl HierarchyBot {
     pub fn new(config: BotConfig) -> Result<Self, CoreError> {
@@ -399,6 +418,11 @@ impl HierarchyBot {
         {
             return Err(CoreError::InvalidInput);
         }
+        config.scouting.validate()?;
+        let scout = crate::scouting::ScoutController::with_jitter(
+            config.scouting.seed,
+            config.scouting.jitter,
+        );
         let policy_random = config.policy_sampling.as_ref().map_or(0, |s| s.seed);
         let c = &config.cadences;
         if [
@@ -461,7 +485,147 @@ impl HierarchyBot {
             next_proposal: 0,
             started: false,
             last_tick: None,
+            scout,
+            scout_home: BTreeMap::new(),
+            scout_labels: BTreeMap::new(),
         })
+    }
+    /// Parent-issued job change. The latest active job for a unit wins.
+    pub fn assign_scout_job(&mut self, job: crate::scouting::ScoutJob) -> Result<(), CoreError> {
+        if self.config.scouting.policy != crate::scouting::ScoutingPolicy::Evasive {
+            return Err(CoreError::UnsupportedConstraint);
+        }
+        let mut candidate = self.config.scouting.clone();
+        candidate.jobs.push(job);
+        candidate.validate()?;
+        self.config.scouting = candidate;
+        Ok(())
+    }
+    /// End every active job of `unit` at `at`, returning it to squad control.
+    pub fn release_scout_job(&mut self, unit: UnitId, at: Tick) -> Result<(), CoreError> {
+        let mut released = false;
+        for job in &mut self.config.scouting.jobs {
+            if job.unit == unit && job.active_at(at) && job.from < at {
+                job.until = Some(at);
+                released = true;
+            }
+        }
+        if released {
+            Ok(())
+        } else {
+            Err(CoreError::Missing)
+        }
+    }
+    /// Synchronize ownership with the active jobs and return recon assignments.
+    fn sync_scouts(
+        &mut self,
+        order: &MissionOrder,
+        terminal: bool,
+        s: &ActorSnapshot,
+        events: &mut Vec<DecisionEvent>,
+    ) -> Vec<crate::scouting::ScoutAssignmentView> {
+        use crate::scouting::{ScoutAssignmentView, ScoutJobKind, ScoutingPolicy};
+        if self.config.scouting.policy != ScoutingPolicy::Evasive {
+            return vec![];
+        }
+        let authority = !terminal
+            && s.tick < order.deadline.min(order.expires)
+            && order.kind != MissionKind::Withdraw
+            && order.deviations.contains(&PermittedDeviation::Reposition);
+        let assigned: BTreeSet<UnitId> = self.config.scouting.jobs.iter().map(|j| j.unit).collect();
+        let mut views = vec![];
+        for u in s
+            .units
+            .iter()
+            .filter(|u| u.active && u.health > 0.0 && u.role == UnitRole::Combat)
+        {
+            let job = self.config.scouting.active_job(u.id, s.tick).cloned();
+            let wants = authority
+                && job
+                    .as_ref()
+                    .is_some_and(|j| j.kind == ScoutJobKind::Reconnaissance);
+            let owned = self
+                .roster
+                .token(u.id)
+                .is_some_and(|t| t.owner == SCOUT_OWNER);
+            let mut reason = None;
+            if wants && !owned {
+                if let Some(token) = self.roster.token(u.id)
+                    && self
+                        .roster
+                        .transfer(u.id, token, SCOUT_OWNER, s.tick)
+                        .is_ok()
+                {
+                    let mut home = SquadId(1);
+                    for (squad, units) in &mut self.members {
+                        if let Some(index) = units.iter().position(|id| *id == u.id) {
+                            units.remove(index);
+                            home = *squad;
+                        }
+                    }
+                    self.scout_home.insert(u.id, home);
+                    reason = Some("detached from squad for reconnaissance");
+                }
+            } else if !wants && owned {
+                let home = self.scout_home.remove(&u.id).unwrap_or(SquadId(1));
+                if let Some(token) = self.roster.token(u.id)
+                    && self
+                        .roster
+                        .transfer(u.id, token, ControllerId(10 + home.0), s.tick)
+                        .is_ok()
+                {
+                    self.scout.release(u.id);
+                    self.members.entry(home).or_default().push(u.id);
+                    self.squads.entry(home).or_default();
+                    reason = Some("returned to squad control");
+                }
+            }
+            if wants
+                && self
+                    .roster
+                    .token(u.id)
+                    .is_some_and(|t| t.owner == SCOUT_OWNER)
+            {
+                views.push(ScoutAssignmentView {
+                    unit: u.id,
+                    area: job.as_ref().and_then(|j| j.area),
+                });
+            }
+            if assigned.contains(&u.id) {
+                let label = match (&job, authority) {
+                    (Some(j), true) if j.kind == ScoutJobKind::Reconnaissance => "reconnaissance",
+                    (Some(j), false) if j.kind == ScoutJobKind::Reconnaissance => {
+                        "reconnaissance_suspended"
+                    }
+                    (Some(_), _) => "chaff",
+                    (None, _) => "none",
+                };
+                let previous = self.scout_labels.insert(u.id, label);
+                if previous.unwrap_or("none") != label || (reason.is_some() && previous.is_none()) {
+                    events.push(DecisionEvent {
+                        tier: Tier::Platoon,
+                        event: "scout_assignment".into(),
+                        mission: Some(order.key()),
+                        unit: Some(u.id),
+                        detail: plan_detail(&serde_json::json!({
+                            "job": label,
+                            "previous": previous.unwrap_or("none"),
+                            "from": job.as_ref().map(|j| j.from.0),
+                            "until": job.as_ref().and_then(|j| j.until).map(|t| t.0),
+                            "area": job.as_ref().and_then(|j| j.area),
+                            "authority": authority,
+                            "detail": reason,
+                            "inferred_from_definition": false,
+                        }))
+                        .unwrap_or_default(),
+                    });
+                }
+            }
+        }
+        let alive: BTreeSet<UnitId> = s.units.iter().map(|u| u.id).collect();
+        self.scout_home.retain(|id, _| alive.contains(id));
+        self.scout_labels.retain(|id, _| alive.contains(id));
+        views
     }
     pub fn mission(&self) -> Option<&MissionOrder> {
         self.book.active()
@@ -808,7 +972,18 @@ impl HierarchyBot {
         let initial = !self.started;
         for u in &s.units {
             if self.roster.token(u.id).is_none() {
-                let owner = if initial && u.role == UnitRole::Combat {
+                let owner = if initial
+                    && u.role == UnitRole::Combat
+                    && self.config.scouting.policy == crate::scouting::ScoutingPolicy::Evasive
+                    && self
+                        .config
+                        .scouting
+                        .active_job(u.id, s.tick)
+                        .is_some_and(|j| j.kind == crate::scouting::ScoutJobKind::Reconnaissance)
+                {
+                    self.scout_home.insert(u.id, SquadId(1));
+                    SCOUT_OWNER
+                } else if initial && u.role == UnitRole::Combat {
                     let squad =
                         SquadId(self.members.values().map(Vec::len).sum::<usize>() as u64 / 2 + 1);
                     self.members.entry(squad).or_default().push(u.id);
@@ -973,6 +1148,16 @@ impl HierarchyBot {
         let active = self.book.active().cloned();
         if let Some(order) = &active {
             let terminal = self.book.state().terminal();
+            let full = s;
+            let scouts = self.sync_scouts(order, terminal, full, &mut events);
+            let platoon_view;
+            let s = if scouts.is_empty() {
+                full
+            } else {
+                let detached: BTreeSet<UnitId> = scouts.iter().map(|v| v.unit).collect();
+                platoon_view = platoon_snapshot_without_scouts(full, &detached);
+                &platoon_view
+            };
             if self.config.platoon_policy != PlatoonPolicy::Legacy && !terminal {
                 let live_members: BTreeMap<_, Vec<_>> = self
                     .members
@@ -1018,7 +1203,7 @@ impl HierarchyBot {
                             let input = crate::platoon_policy::model_features(
                                 model,
                                 order,
-                                s,
+                                full,
                                 &self.members,
                                 self.plan_context,
                             )?;
@@ -1168,6 +1353,7 @@ impl HierarchyBot {
             self.scheduler
                 .set_mission(if terminal { None } else { Some(order.key()) });
             if initial || s.tick.0.is_multiple_of(self.config.cadences.execution) {
+                // Detached scouts are neither formation peers nor stationary reservations.
                 let mut staged = Vec::new();
                 let mut approach_goals = BTreeMap::new();
                 for (&id, units) in &self.members {
@@ -1425,6 +1611,35 @@ impl HierarchyBot {
                 } else {
                     staged
                 };
+                if !scouts.is_empty() && !terminal {
+                    let planned =
+                        self.scout
+                            .step(order, full, &scouts, self.config.cadences.execution);
+                    events.extend(planned.events);
+                    for command in planned.commands {
+                        let Some(token) = self.roster.token(command.unit) else {
+                            continue;
+                        };
+                        self.next_proposal += 1;
+                        self.scheduler.submit(CommandProposal {
+                            id: ProposalId(self.next_proposal),
+                            owner: token.owner,
+                            epoch: token.epoch,
+                            mission: Some(order.key()),
+                            valid_until: order.expires,
+                            command: match command.destination {
+                                Some(destination) => CoreCommand::CombatIntent {
+                                    unit: command.unit,
+                                    destination: Some(destination),
+                                    target: None,
+                                    pursuit: false,
+                                },
+                                None => CoreCommand::CancelOrders { unit: command.unit },
+                            },
+                        });
+                        proposed += 1;
+                    }
+                }
                 for command in staged {
                     self.scheduler.submit(command);
                 }
@@ -1848,5 +2063,42 @@ fn station_recovery_runtime_forwards_mode_to_actual_positioner() {
             mode == StationRecovery::Disabled,
             "runtime mode {mode:?}"
         );
+    }
+}
+
+#[cfg(test)]
+mod scout_snapshot_tests {
+    use super::*;
+
+    #[test]
+    fn detached_scout_filter_keeps_remaining_effective_sight_facts_valid() {
+        let mut snapshot = ActorSnapshot::empty(0, Tick(0), Point2::new(256.0, 256.0));
+        for (id, sight) in [(UnitId(1), 600.0), (UnitId(2), 429.0)] {
+            snapshot.units.push(OwnUnit {
+                id,
+                definition: format!("unit-{}", id.0),
+                position: Point2::new(64.0 + id.0 as f32, 64.0),
+                health: 60.0,
+                max_health: 60.0,
+                active: true,
+                role: UnitRole::Combat,
+                range: 140.0,
+                speed: 100.0,
+            });
+            snapshot.own_kinematics.insert(
+                id,
+                OwnKinematics {
+                    heading: 0.0,
+                    realized_velocity: None,
+                },
+            );
+            snapshot.own_sight_ranges.insert(id, sight);
+        }
+        let view = platoon_snapshot_without_scouts(&snapshot, &[UnitId(1)].into());
+        assert!(view.validate().is_ok());
+        assert_eq!(view.units.len(), 1);
+        assert!(!view.own_kinematics.contains_key(&UnitId(1)));
+        assert!(!view.own_sight_ranges.contains_key(&UnitId(1)));
+        assert_eq!(view.own_sight_ranges.get(&UnitId(2)), Some(&429.0));
     }
 }

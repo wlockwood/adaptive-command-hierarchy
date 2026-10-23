@@ -5,6 +5,12 @@ python tools/run-safe-campaign.py --resume OUT_ROOT
 
 Limits apply per seed (generations/patience) and across the campaign (wall/disk).
 Only the standard library is used. No policy is qualified by this controller.
+Patience measures strict incumbent-key improvements at completed chunk boundaries;
+equal-key reward adoptions remain diagnostic only. The first completed chunk is
+the initial key boundary. Legacy controller states without that boundary use
+their current completed generation once, conservatively granting one new patience
+window. Boundary sampling can date progress up to chunk_generations-1 late, and
+the final chunk can overshoot the patience threshold by that same bound.
 """
 import argparse
 import datetime
@@ -207,8 +213,18 @@ def snapshot(run):
     reward = sum(item["raw_score"] for item in row["safe_rows"]) if "safe_rows" in row else row.get("bootstrap_reward_sum")
     if reward is not None and not math.isfinite(reward):
         raise ValueError("nonfinite bootstrap reward")
-    return {"generation": generation, "key": list(key), "feasible": key[:3] == (0, 0, 0), "last_progress_generation": last, "bootstrap_reward_sum": reward,
-            **{name: integer(row[name], name) for name in ("completed_episodes", "candidate_evaluations", "native_ticks")}}
+    result = {"generation": generation, "key": list(key), "feasible": key[:3] == (0, 0, 0), "last_progress_generation": last, "bootstrap_reward_sum": reward,
+              **{name: integer(row[name], name) for name in ("completed_episodes", "candidate_evaluations", "native_ticks")}}
+    guarded = row.get("last_reference_guarded_proposals")
+    if guarded is not None:
+        config = row.get("config")
+        if not isinstance(config, dict):
+            raise ValueError("reference-guard count requires config.population")
+        population = integer(config.get("population"), "config.population", 1)
+        result["last_reference_guarded_proposals"] = integer(
+            guarded, "last_reference_guarded_proposals", 0, population)
+        result["reference_guard_population"] = population
+    return result
 
 
 class Campaign:
@@ -243,7 +259,7 @@ class Campaign:
             self._lock = acquire_output_lock(self.root)
             (self.root / "plan.json").write_bytes(plan_bytes)
             self.state = {"schema_version": 1, "plan_sha256": plan_sha, "inputs": inputs, "input_resolutions": resolutions, "started_epoch": self.clock(), "next_index": 0, "pending": None, "stage": "ready", "stop_reason": None, "last_child_exit": None, "observed_child_seconds": 0.0,
-                          "seeds": [{"id": item["id"], "config": item["config"], "generation": 0, "completed_episodes": 0, "candidate_evaluations": 0, "native_ticks": 0, "last_progress_generation": 0, "key": None, "feasible": None, "bootstrap_reward_sum": None, "chunks": 0} for item in self.plan["configs"]]}
+                          "seeds": [{"id": item["id"], "config": item["config"], "generation": 0, "completed_episodes": 0, "candidate_evaluations": 0, "native_ticks": 0, "last_progress_generation": 0, "last_key_progress_generation": 0, "key": None, "feasible": None, "bootstrap_reward_sum": None, "chunks": 0} for item in self.plan["configs"]]}
             self.save()
             self.event("campaign_created", plan_sha256=self.state["plan_sha256"])
         else:
@@ -258,6 +274,18 @@ class Campaign:
             expected = [(v["id"], v["config"]) for v in self.plan["configs"]]
             if [(v["id"], v["config"]) for v in self.state["seeds"]] != expected:
                 raise ValueError("campaign seed state differs from plan")
+            migrated = False
+            for seed in self.state["seeds"]:
+                generation = integer(seed["generation"], "completed seed generation")
+                if "last_key_progress_generation" not in seed:
+                    # Old adoption timestamps cannot distinguish dense reward
+                    # from key progress. Grant one window, persist once, and
+                    # never reinterpret the trainer's optimizer/checkpoint.
+                    seed["last_key_progress_generation"] = generation
+                    migrated = True
+                integer(seed["last_key_progress_generation"], "last key progress generation", 0, generation)
+            if migrated:
+                self.save()
 
     def inside(self, path):
         result = Path(path).resolve()
@@ -285,10 +313,19 @@ class Campaign:
         observed = self.state["observed_child_seconds"]
         if pending:
             observed += max(0, self.clock() - pending["started_epoch"])
-        value = {"schema_version": 1, "stage": self.state["stage"], "stop_reason": self.state["stop_reason"], "updated_utc": datetime.datetime.fromtimestamp(self.clock(), datetime.timezone.utc).isoformat(), "elapsed_seconds": elapsed, "limits": {name: self.plan[name] for name in ("chunk_generations", "max_generations", "max_hours", "patience_generations", "minimum_free_bytes")}, "current_chunk": pending, "seeds": seeds, "completed_episodes": episodes, "native_ticks": sum(s["native_ticks"] for s in seeds), "candidate_evaluations": sum(s["candidate_evaluations"] for s in seeds), "episodes_per_observed_child_second": episodes / observed if observed > 0 else None, "last_child_exit": self.state["last_child_exit"], "qualification": "No policy qualification is inferred; infeasible incumbents are bootstrap search artifacts."}
+        value = {"schema_version": 1, "stage": self.state["stage"], "stop_reason": self.state["stop_reason"], "updated_utc": datetime.datetime.fromtimestamp(self.clock(), datetime.timezone.utc).isoformat(), "elapsed_seconds": elapsed, "limits": {name: self.plan[name] for name in ("chunk_generations", "max_generations", "max_hours", "patience_generations", "minimum_free_bytes")}, "current_chunk": pending, "seeds": seeds, "completed_episodes": episodes, "native_ticks": sum(s["native_ticks"] for s in seeds), "candidate_evaluations": sum(s["candidate_evaluations"] for s in seeds), "episodes_per_observed_child_second": episodes / observed if observed > 0 else None, "last_child_exit": self.state["last_child_exit"], "qualification": "No policy qualification is inferred; infeasible incumbents are bootstrap search artifacts.",
+                 "patience_semantics": "Strict constraint-key improvements at completed chunk boundaries; equal-key reward adoptions do not reset patience. First completed chunk initializes key progress; legacy states use their completed generation once."}
+        if any("last_reference_guarded_proposals" in seed for seed in seeds):
+            value["reference_guard_semantics"] = (
+                "Counts reference-preserving proposals: existing per-case casualty caps and already-qualified "
+                "reference cases are retained; unresolved goals may remain.")
         atomic_json(self.root / "status.json", value)
         if self.clock() - self.last_console >= 15 or self.state["stage"] in ("stopped", "failed", "interrupted"):
-            label = ", ".join(f'{s["id"]}:g{s["generation"]} {"feasible" if s["feasible"] else "bootstrap" if s["feasible"] is False else "not started"} last+g{s["last_progress_generation"]}' for s in seeds)
+            label = ", ".join(
+                f'{s["id"]}:g{s["generation"]} {"feasible" if s["feasible"] else "bootstrap" if s["feasible"] is False else "not started"} adopt+g{s["last_progress_generation"]} key+g{s["last_key_progress_generation"]}'
+                + (f' reference-preserving proposals {s["last_reference_guarded_proposals"]}/{s["reference_guard_population"]}'
+                   if "last_reference_guarded_proposals" in s else "")
+                for s in seeds)
             rate = value["episodes_per_observed_child_second"]
             chunk = f'{pending["seed"]} to g{pending["target_generation"]}' if pending else "none"
             exit_code = (self.state["last_child_exit"] or {}).get("actual_exit_code", "unobserved")
@@ -360,6 +397,8 @@ class Campaign:
                 config = read_json(seed["config"])
                 if current["feasible"] or not (config.get("safe_search") or {}).get("bootstrap_reward_tiebreak") or current["bootstrap_reward_sum"] <= seed["bootstrap_reward_sum"]:
                     raise ValueError("equal-key progress lacks accepted bootstrap reward improvement")
+        if seed["key"] is None or tuple(current["key"]) < tuple(seed["key"]):
+            seed["last_key_progress_generation"] = current["generation"]
         seed.update(current)
         self.state["observed_child_seconds"] += max(0, self.clock() - pending["started_epoch"])
         self.state.update(pending=None, next_index=(pending["index"] + 1) % len(self.state["seeds"]), stage="ready")
@@ -404,7 +443,7 @@ class Campaign:
                 seeds = self.state["seeds"]
                 if all(s["generation"] >= self.plan["max_generations"] for s in seeds):
                     return self.stop("generation_limit")
-                eligible = [i for i in range(len(seeds)) if seeds[i]["generation"] < self.plan["max_generations"] and seeds[i]["generation"] - seeds[i]["last_progress_generation"] < self.plan["patience_generations"]]
+                eligible = [i for i in range(len(seeds)) if seeds[i]["generation"] < self.plan["max_generations"] and seeds[i]["generation"] - seeds[i]["last_key_progress_generation"] < self.plan["patience_generations"]]
                 if not eligible:
                     return self.stop("patience")
                 index = next(i for offset in range(len(seeds)) if (i := (self.state["next_index"] + offset) % len(seeds)) in eligible)

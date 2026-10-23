@@ -1,0 +1,76 @@
+{
+  "rows": [
+    {
+      "id": "even-off",
+      "exit": 0,
+      "passed": true,
+      "losses": 3,
+      "success_tick": 1632,
+      "transport": true
+    },
+    {
+      "id": "even-jitter",
+      "exit": 0,
+      "passed": false,
+      "losses": 3,
+      "success_tick": null,
+      "transport": true
+    },
+    {
+      "id": "even-fixed_orbit",
+      "exit": 0,
+      "passed": true,
+      "losses": 3,
+      "success_tick": 1448,
+      "transport": true
+    },
+    {
+      "id": "low-off",
+      "exit": 0,
+      "passed": false,
+      "losses": 3,
+      "success_tick": null,
+      "transport": true
+    },
+    {
+      "id": "low-jitter",
+      "exit": 0,
+      "passed": false,
+      "losses": 3,
+      "success_tick": null,
+      "transport": true
+    },
+    {
+      "id": "low-fixed_orbit",
+      "exit": 0,
+      "passed": false,
+      "losses": 2,
+      "success_tick": null,
+      "transport": true
+    },
+    {
+      "id": "ringed-off",
+      "exit": 0,
+      "passed": true,
+      "losses": 1,
+      "success_tick": 1096,
+      "transport": true
+    },
+    {
+      "id": "ringed-jitter",
+      "exit": 0,
+      "passed": true,
+      "losses": 3,
+      "success_tick": 1351,
+      "transport": true
+    },
+    {
+      "id": "ringed-fixed_orbit",
+      "exit": 0,
+      "passed": false,
+      "losses": 4,
+      "success_tick": null,
+      "transport": true
+    }
+  ]
+}
