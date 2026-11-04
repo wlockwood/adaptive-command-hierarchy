@@ -1,0 +1,491 @@
+{
+  "approximations": [
+    {
+      "field": "max_slope",
+      "note": "tan(source degrees); native footprint-height-span check approximates BAR placement and does not level terrain",
+      "source_degrees": 30.0,
+      "unit": "armmex",
+      "value": 0.5773502691896257
+    },
+    {
+      "field": "max_slope",
+      "note": "tan(source degrees); native footprint-height-span check approximates BAR placement and does not level terrain",
+      "source_degrees": 14.0,
+      "unit": "armllt",
+      "value": 0.24932800284318068
+    },
+    {
+      "field": "max_slope",
+      "note": "tan(source degrees); native footprint-height-span check approximates BAR placement and does not level terrain",
+      "source_degrees": 10.0,
+      "unit": "armbeamer",
+      "value": 0.17632698070846498
+    },
+    {
+      "field": "max_slope",
+      "note": "tan(source degrees); native footprint-height-span check approximates BAR placement and does not level terrain",
+      "source_degrees": 10.0,
+      "unit": "armhlt",
+      "value": 0.17632698070846498
+    },
+    {
+      "field": "max_slope",
+      "note": "tan(source degrees); native footprint-height-span check approximates BAR placement and does not level terrain",
+      "source_degrees": 64.0,
+      "unit": "armdrag",
+      "value": 2.050303841579296
+    },
+    {
+      "field": "*.weapons",
+      "note": "projectile gravity 130 for unset gravity-affected weapons, missile speed averaged over range, and unresolved unit scripts aiming instantly (make_catalog.py assumptions)"
+    },
+    {
+      "field": "*.level_ground",
+      "note": "exported false: BAR levelground requests terrain levelling, which MiniBAR does not simulate and would read as an exactly-flat constraint"
+    },
+    {
+      "field": "*.human_name",
+      "note": "unit files carry no display names; the codename is used"
+    },
+    {
+      "field": "*.target_categories",
+      "note": "alldefs_post categories are specialised to the supported non-air land subset (prepare_from_replays.categories_for), not produced by running alldefs_post.lua"
+    },
+    {
+      "field": "*.weapons.range_model",
+      "note": "Recoil height-aware envelope; one native firing origin rather than distinct BAR aim/muzzle origins"
+    }
+  ],
+  "bar": {
+    "commit": "df5240b19a739b36184cd9e402d21d0d074dabed",
+    "relevant_paths_dirty": [],
+    "root": "D:\\code\\BAR\\Beyond-All-Reason"
+  },
+  "catalog_sha256": "096121f024d84af9066d87bd27c1f85c0909a8f8367cf7bf6d44f099c63069c6",
+  "elevation_range": {
+    "cannon_gravity_defaulted": [],
+    "unresolved_sources": []
+  },
+  "exporter_sha256": {
+    "D:\\code\\BAR\\adaptive-command-hierarchy\\tools\\defense_template_sources.py": "3ca39f18ef57f110f369c42962c78780e04dffde32e713a223d2ececd088c020",
+    "D:\\code\\BAR\\adaptive-command-hierarchy\\tools\\prepare-opening.py": "7800a40e36069a97060e5755a7144e9e5cc8e56c76d3b3bf59864678c318bf7c",
+    "D:\\code\\BAR\\minibar\\scripts\\bar_lua.py": "64fc6de5e893f5e693d39f263b0ccb8e153653fa0974fd5cd19276d5aa92512a",
+    "D:\\code\\BAR\\minibar\\scripts\\make_catalog.py": "c02fde1133fa60e2615bf5aa1069ddecc5689cf7cadc1bdd9b2a6adaf271e7df",
+    "D:\\code\\BAR\\minibar\\scripts\\prepare_from_replays.py": "82297bd6e060f82a0fda2f95f0b239fcd349367ea63c745c1e63e7f8c4be72dc",
+    "D:\\code\\BAR\\minibar\\scripts\\unit_db.py": "d2534d51e6d0f04fef2d3d51d46690e0edf3779fa8ec6a1d5f812e699f6c211f"
+  },
+  "extractor_radius": 64.0,
+  "format": "ach.defense_template_sources",
+  "modoption_defaults": {
+    "air_rework": false,
+    "comrespawn": "evocom",
+    "emprework": false,
+    "evocom": false,
+    "experimental_defend_firestate": false,
+    "experimentalextraunits": false,
+    "experimentalshields": "unchanged",
+    "factory_costs": false,
+    "junorework": false,
+    "map_waterislava": false,
+    "multiplier_builddistance": 1,
+    "multiplier_buildpower": 1,
+    "multiplier_energyconversion": 1,
+    "multiplier_energyproduction": 1,
+    "multiplier_losrange": 1,
+    "multiplier_maxvelocity": 1,
+    "multiplier_metalextraction": 1,
+    "multiplier_radarrange": 1,
+    "multiplier_resourceincome": 1,
+    "multiplier_shieldpower": 1,
+    "multiplier_turnrate": 1,
+    "multiplier_weapondamage": 1,
+    "multiplier_weaponrange": 1,
+    "naval_balance_tweaks": false,
+    "proposed_unit_reworks": false,
+    "releasecandidates": false,
+    "scavunitsforplayers": false,
+    "skyshift": false,
+    "techsplit": false,
+    "techsplit_balance": false,
+    "unit_restrictions_noair": false,
+    "unit_restrictions_noextractors": false,
+    "unit_restrictions_nonukes": false,
+    "unit_restrictions_notech15": false,
+    "unit_restrictions_notech2": false,
+    "unit_restrictions_notech3": false
+  },
+  "radius_provenance": "Explicit synthetic fixture radius, 64 elmos; not a real map default",
+  "scope": "completed defenses; no constructor, special mex behavior, or construction learning",
+  "source_dependencies": [
+    {
+      "path": "modoptions.lua",
+      "sha256": "bce0b6ceb0c35dcc0758a57c75ae3cfe47260a5ee430866cbd3ee70f1f8e5218"
+    },
+    {
+      "path": "gamedata/armordefs.lua",
+      "sha256": "ab1c21a46643130e8551ecccf76f76b430a210eed1abd9a827b247d8e72f8935"
+    },
+    {
+      "path": "gamedata/alldefs_post.lua",
+      "sha256": "ddf0d47ffc642e2aa755058755156d6d4fe2430369b57e914a2c57ba8c044e27"
+    },
+    {
+      "path": "gamedata/unitdefs.lua",
+      "sha256": "00285c39bbbee6651d19c5b5d42d11507c9c2a5cf60d8913bc4c4629da8cc0f4"
+    }
+  ],
+  "unit_database": {
+    "mode": "fresh selected source records in memory",
+    "note": "unit_db.build_db(only=selected); temporary load_db override restored in finally; sibling DB untouched",
+    "record_hash": "80a3f0cf3a7105d42c528d7f7edb5693fd9dcbb85eea258ed4ff808250ae15d0"
+  },
+  "units": {
+    "armart": {
+      "catalog_entry_sha256": "1f717e059907626b863c2b73a3840d6f835112b14d6020fc30daa68e4b82475c",
+      "dependency_files": [
+        {
+          "path": "units/ArmVehicles/armart.lua",
+          "sha256": "e6d245ebde2980cb5abd3091a634d78869cebf09d6f2b9b0f545528b6c6d4eac"
+        },
+        {
+          "path": "scripts/Units/armart.bos",
+          "sha256": "7a3a6daf19efc7fccd3a740ba73d151b86e5663eee1b77afe4861c93e06dc7ab"
+        },
+        {
+          "path": "objects3d/Units/armart_dead.s3o",
+          "sha256": "21f70ef99f6ab8b979955c26374281cea26f24864abf122e755b50c8dfa1e793"
+        },
+        {
+          "path": "objects3d/Units/arm3X3A.s3o",
+          "sha256": "b65d33f16bec19c04d0644a26b10a61fae212ec0b29548bec4ee75e197307f4e"
+        }
+      ],
+      "source_file": "units/ArmVehicles/armart.lua",
+      "source_sha256": "e6d245ebde2980cb5abd3091a634d78869cebf09d6f2b9b0f545528b6c6d4eac"
+    },
+    "armbeamer": {
+      "catalog_entry_sha256": "a2594495e0629edbedafc74ae8531ff245aa9572d8b9e3645a0ec47d0946165c",
+      "dependency_files": [
+        {
+          "path": "units/ArmBuildings/LandDefenceOffence/armbeamer.lua",
+          "sha256": "1014807181f79568de0c22097206262bf391a8d5cf8dcaa2dc3c87605e700db5"
+        },
+        {
+          "path": "scripts/Units/armbeamer.bos",
+          "sha256": "adf5e2af6f661c943536bd80f812745b926f3b789d21111cf3d950e0b39a45be"
+        },
+        {
+          "path": "objects3d/Units/armbeamer_dead.s3o",
+          "sha256": "08fbab6307ff72719650aea1e941ded8d791830da52d4ff6e295f3dfd3d8e4b0"
+        },
+        {
+          "path": "objects3d/Units/arm2X2A.s3o",
+          "sha256": "637c4ae0dbff35e7bc825c4ac43675d6b139747d052306271672dc16b04bdc9f"
+        }
+      ],
+      "source_file": "units/ArmBuildings/LandDefenceOffence/armbeamer.lua",
+      "source_sha256": "1014807181f79568de0c22097206262bf391a8d5cf8dcaa2dc3c87605e700db5"
+    },
+    "armdrag": {
+      "catalog_entry_sha256": "c5b9e47323bb5eed9b2f9097d97724f922eace551164d4374d8300d2ff69a793",
+      "dependency_files": [
+        {
+          "path": "units/ArmBuildings/LandUtil/armdrag.lua",
+          "sha256": "eded21ffeeddbefa0b4d30c82f0fd2d40d338efe1c9e22283c1c989aa0020cc3"
+        },
+        {
+          "path": "scripts/Units/armdrag.bos",
+          "sha256": "848e54fd08aa45f30f4b8efd7f98683f84df4afd047ab2578d1f2dc9d4052f20"
+        },
+        {
+          "path": "objects3d/Units/arm1X1B.s3o",
+          "sha256": "7e04d7aa7457f00ec7205cc1a648bbf3045fe2d6f498da756dff6e2654d5e8e3"
+        }
+      ],
+      "source_file": "units/ArmBuildings/LandUtil/armdrag.lua",
+      "source_sha256": "eded21ffeeddbefa0b4d30c82f0fd2d40d338efe1c9e22283c1c989aa0020cc3"
+    },
+    "armhlt": {
+      "catalog_entry_sha256": "0dcf45a5bffc019b19bae88bf7f84b92d828712f738f186fa55ebf033d4dbd29",
+      "dependency_files": [
+        {
+          "path": "units/ArmBuildings/LandDefenceOffence/armhlt.lua",
+          "sha256": "5cd9ce4e4932d17f38297b186e4a501c6c12314be89b785353dbf6d8c6818bf4"
+        },
+        {
+          "path": "scripts/Units/armhlt.bos",
+          "sha256": "40409c0faf8b33818c5c9899091fedb1fc0308d73a5d9a27158d0c1d3b3201c1"
+        },
+        {
+          "path": "objects3d/Units/armhlt_dead.s3o",
+          "sha256": "9fb0a21b0dc2442872b26fbd781a4aab023a73b0690466bece94920bafeed840"
+        },
+        {
+          "path": "objects3d/Units/arm2X2A.s3o",
+          "sha256": "637c4ae0dbff35e7bc825c4ac43675d6b139747d052306271672dc16b04bdc9f"
+        }
+      ],
+      "source_file": "units/ArmBuildings/LandDefenceOffence/armhlt.lua",
+      "source_sha256": "5cd9ce4e4932d17f38297b186e4a501c6c12314be89b785353dbf6d8c6818bf4"
+    },
+    "armllt": {
+      "catalog_entry_sha256": "1dc51e2f5f558cb104742b30ecebfe4d2bc9a1dcafd074bd1efb4049af4df886",
+      "dependency_files": [
+        {
+          "path": "units/ArmBuildings/LandDefenceOffence/armllt.lua",
+          "sha256": "17433d8006a794b6fba7901e287b5ba2510570fe4525eaa7c7c2b8a63c780fca"
+        },
+        {
+          "path": "scripts/Units/armllt.bos",
+          "sha256": "1eee2b3fc31013b6253a56f6f473a67196353aace5e7a40d9f3d447779f69d2a"
+        },
+        {
+          "path": "objects3d/Units/armllt_dead.s3o",
+          "sha256": "b876517f355a6cbe0e98d9a0d09e098230595ebfd23979fe929d33a819c67c44"
+        },
+        {
+          "path": "objects3d/Units/arm2X2B.s3o",
+          "sha256": "812b752d93ac31c5ee6375d5c30e3088c91d6bb9d89e02f9a0f5fe379d343810"
+        }
+      ],
+      "source_file": "units/ArmBuildings/LandDefenceOffence/armllt.lua",
+      "source_sha256": "17433d8006a794b6fba7901e287b5ba2510570fe4525eaa7c7c2b8a63c780fca"
+    },
+    "armmex": {
+      "catalog_entry_sha256": "d169855ecbea3f42915f19768f9007b701781dde4771507e108bda3b63449584",
+      "dependency_files": [
+        {
+          "path": "units/ArmBuildings/LandEconomy/armmex.lua",
+          "sha256": "675d2ebf0704b734aca4701c22bc61999535929dedab9c4a0e073013b5dbe948"
+        },
+        {
+          "path": "scripts/Units/armmex.bos",
+          "sha256": "777a057afc3b3ecd3f1eeb25d4e188edd67fc606cf4f839fe55d0f189d817b87"
+        },
+        {
+          "path": "objects3d/Units/armmex_dead.s3o",
+          "sha256": "1e1bf80f9800769bccf4dcba1379b71b51f80bdb07e7103828653eab89eb1ab7"
+        },
+        {
+          "path": "objects3d/Units/arm3X3B.s3o",
+          "sha256": "d42a12e2446f272e2a2d3c18ed5f92cc1565ec1048b09cdf0ab5802adc6000a7"
+        }
+      ],
+      "source_file": "units/ArmBuildings/LandEconomy/armmex.lua",
+      "source_sha256": "675d2ebf0704b734aca4701c22bc61999535929dedab9c4a0e073013b5dbe948"
+    },
+    "armpw": {
+      "catalog_entry_sha256": "ba87cf7b36a408052a53d7234817eb8db345a89d13a29a403120fbf12f75008c",
+      "dependency_files": [
+        {
+          "path": "units/ArmBots/armpw.lua",
+          "sha256": "ab65b353d87966f83296430725a671d463534c16ff67f3df0c20b0c9da061456"
+        },
+        {
+          "path": "scripts/Units/armpw.bos",
+          "sha256": "90786cc5265dda52e88e65db03512f6ff1aa80026b9633ba7f7be9e583d2be84"
+        },
+        {
+          "path": "objects3d/Units/armpw_dead.s3o",
+          "sha256": "df8f5622984557fa114e03e2e5503fe748839946c556c9104269006013645d6c"
+        },
+        {
+          "path": "objects3d/Units/arm2X2F.s3o",
+          "sha256": "91d82c38419b29aa63299c8367d164d58596d908cf44e0576ff8f3af0ca2e4df"
+        }
+      ],
+      "source_file": "units/ArmBots/armpw.lua",
+      "source_sha256": "ab65b353d87966f83296430725a671d463534c16ff67f3df0c20b0c9da061456"
+    },
+    "armrock": {
+      "catalog_entry_sha256": "d42c3b7131c51e7c578d5332d89bb6f397a3a779d72688cd32ba27d250fd212f",
+      "dependency_files": [
+        {
+          "path": "units/ArmBots/armrock.lua",
+          "sha256": "0802183b5553a7dac650b2e465e5b03355142ee131446e9b82ee97a191db13be"
+        },
+        {
+          "path": "scripts/Units/armrock.bos",
+          "sha256": "46b0fa129117a85c17da607b0f5a89fe27e5adccabbf03f1c10a2d09b76ce57f"
+        },
+        {
+          "path": "objects3d/Units/armrock_dead.s3o",
+          "sha256": "df768f0307f538088ad5d280bc55e2772221107fb8cd2b749b41c65c62a4bf68"
+        },
+        {
+          "path": "objects3d/Units/arm2X2B.s3o",
+          "sha256": "812b752d93ac31c5ee6375d5c30e3088c91d6bb9d89e02f9a0f5fe379d343810"
+        }
+      ],
+      "source_file": "units/ArmBots/armrock.lua",
+      "source_sha256": "0802183b5553a7dac650b2e465e5b03355142ee131446e9b82ee97a191db13be"
+    },
+    "armstump": {
+      "catalog_entry_sha256": "ca17dba6b93a872adb217fe2ae88577f411f87fa902fa17e29038606a2373b8a",
+      "dependency_files": [
+        {
+          "path": "units/ArmVehicles/armstump.lua",
+          "sha256": "02bba6a9bf65951764f5cb3136559b07064585601b2c07c3613f80ba5c17b5c9"
+        },
+        {
+          "path": "scripts/Units/armstump.bos",
+          "sha256": "6dd69de6055624280bc2701a476b0fe09bb7868761194fa2f7046619239557eb"
+        },
+        {
+          "path": "objects3d/Units/armstump_dead.s3o",
+          "sha256": "d4b4d1b6677046a20d4fcf75257772245b4d0fbbbb1edd0abb7ebe1391ac2b66"
+        },
+        {
+          "path": "objects3d/Units/arm2X2D.s3o",
+          "sha256": "2f3050e95a5a2304f8c998ec2dd36f59887cbe3f64170893fd29ff1d136f2a8c"
+        }
+      ],
+      "source_file": "units/ArmVehicles/armstump.lua",
+      "source_sha256": "02bba6a9bf65951764f5cb3136559b07064585601b2c07c3613f80ba5c17b5c9"
+    }
+  },
+  "unsupported_mechanics": [
+    {
+      "action": "omitted",
+      "field": "explodeas",
+      "reason": "death explosion weapon is not exported (native death_explosion_* stay 0): a destroyed unit does not damage its neighbours",
+      "unit": "armmex",
+      "value": "smallBuildingExplosionGeneric"
+    },
+    {
+      "action": "omitted",
+      "field": "selfdestructas",
+      "reason": "self-destruct explosion weapon is not exported",
+      "unit": "armmex",
+      "value": "smallMex"
+    },
+    {
+      "action": "omitted",
+      "field": "selfdestructcountdown",
+      "reason": "self-destruct countdown is not exported",
+      "unit": "armmex",
+      "value": 1.0
+    },
+    {
+      "action": "omitted",
+      "field": "explodeas",
+      "reason": "death explosion weapon is not exported (native death_explosion_* stay 0): a destroyed unit does not damage its neighbours",
+      "unit": "armllt",
+      "value": "mediumBuildingExplosionGeneric"
+    },
+    {
+      "action": "omitted",
+      "field": "selfdestructas",
+      "reason": "self-destruct explosion weapon is not exported",
+      "unit": "armllt",
+      "value": "mediumBuildingExplosionGenericSelfd"
+    },
+    {
+      "action": "omitted",
+      "field": "explodeas",
+      "reason": "death explosion weapon is not exported (native death_explosion_* stay 0): a destroyed unit does not damage its neighbours",
+      "unit": "armbeamer",
+      "value": "mediumBuildingexplosiongeneric"
+    },
+    {
+      "action": "omitted",
+      "field": "selfdestructas",
+      "reason": "self-destruct explosion weapon is not exported",
+      "unit": "armbeamer",
+      "value": "mediumBuildingExplosionGenericSelfd"
+    },
+    {
+      "action": "omitted",
+      "field": "explodeas",
+      "reason": "death explosion weapon is not exported (native death_explosion_* stay 0): a destroyed unit does not damage its neighbours",
+      "unit": "armhlt",
+      "value": "mediumBuildingExplosionGeneric"
+    },
+    {
+      "action": "omitted",
+      "field": "selfdestructas",
+      "reason": "self-destruct explosion weapon is not exported",
+      "unit": "armhlt",
+      "value": "mediumBuildingExplosionGenericSelfd"
+    },
+    {
+      "action": "omitted",
+      "field": "explodeas",
+      "reason": "death explosion weapon is not exported (native death_explosion_* stay 0): a destroyed unit does not damage its neighbours",
+      "unit": "armdrag",
+      "value": "WallExplosionMetal"
+    },
+    {
+      "action": "omitted",
+      "field": "selfdestructas",
+      "reason": "self-destruct explosion weapon is not exported",
+      "unit": "armdrag",
+      "value": "WallExplosionMetal"
+    },
+    {
+      "action": "omitted",
+      "field": "selfdestructcountdown",
+      "reason": "self-destruct countdown is not exported",
+      "unit": "armdrag",
+      "value": 1.0
+    },
+    {
+      "action": "omitted",
+      "field": "explodeas",
+      "reason": "death explosion weapon is not exported (native death_explosion_* stay 0): a destroyed unit does not damage its neighbours",
+      "unit": "armpw",
+      "value": "smallExplosionGeneric"
+    },
+    {
+      "action": "omitted",
+      "field": "selfdestructas",
+      "reason": "self-destruct explosion weapon is not exported",
+      "unit": "armpw",
+      "value": "smallExplosionGenericSelfd"
+    },
+    {
+      "action": "omitted",
+      "field": "explodeas",
+      "reason": "death explosion weapon is not exported (native death_explosion_* stay 0): a destroyed unit does not damage its neighbours",
+      "unit": "armrock",
+      "value": "smallExplosionGeneric"
+    },
+    {
+      "action": "omitted",
+      "field": "selfdestructas",
+      "reason": "self-destruct explosion weapon is not exported",
+      "unit": "armrock",
+      "value": "smallExplosionGenericSelfd"
+    },
+    {
+      "action": "omitted",
+      "field": "explodeas",
+      "reason": "death explosion weapon is not exported (native death_explosion_* stay 0): a destroyed unit does not damage its neighbours",
+      "unit": "armart",
+      "value": "smallexplosiongeneric"
+    },
+    {
+      "action": "omitted",
+      "field": "selfdestructas",
+      "reason": "self-destruct explosion weapon is not exported",
+      "unit": "armart",
+      "value": "smallExplosionGenericSelfd"
+    },
+    {
+      "action": "omitted",
+      "field": "explodeas",
+      "reason": "death explosion weapon is not exported (native death_explosion_* stay 0): a destroyed unit does not damage its neighbours",
+      "unit": "armstump",
+      "value": "smallExplosionGeneric"
+    },
+    {
+      "action": "omitted",
+      "field": "selfdestructas",
+      "reason": "self-destruct explosion weapon is not exported",
+      "unit": "armstump",
+      "value": "smallExplosionGenericSelfd"
+    }
+  ],
+  "version": 1,
+  "wall_rule": "explicit armdrag dragon's-teeth barrier role; require stationary weaponless source -> is_wall=true (source unitgroup=util)"
+}

@@ -1,0 +1,31 @@
+# Defense workshop
+
+User authorized implementation November 2, 2026 after the proposed challenge / place / test / save workflow.
+
+Build a local browser workshop backed by the existing native defense evaluator. Reuse the source terrain and metal nodes for Supreme Isthmus and All That Glitters, with extractor-protection and region-denial challenges. Show a clear scenario prompt, income/richness, approach marker, a zoomable terrain canvas, faction palette, placement/range previews, selection/move/rotate/delete/undo, visible resource/work budgets, a saved-example library, and sampled battle replay. Save examples as portable JSON for subsequent search/training; saving is not model promotion.
+
+The user specified attacks starting at **50% of the installed defense's M+E/60**, increasing **10 percentage points** at each fresh-world wave. Build work stays independent. Installed cost includes barriers and counter-battery units, excludes protected extractors. Display both target and actual affordable force cost; integer unit packets are floored, never silently rounded above budget. Unaffordable waves are skipped explicitly. Default ceiling 300%, configurable 50..500% in increments of 10. Stop at the first qualified mission break by default, preserve unknowns and allow continuing to the ceiling. Every evaluated wave has a matching no-defense control and a finite preregistered native budget. A qualified defense mission loss remains broken even if its control is unqualified; resistance requires a qualified failing control. Paired qualification remains separate.
+
+Armada Shellshocker `armart` and Cortex Wolverine `corwolv` must be available in the defensive palette as stationary emplacements. Preserve source weapons, health and costs; derived workshop catalogs explicitly record the stationary conversion. Armada/Cortex normal static defenses, teeth and walls are faction-correct. Artillery remains an explicit attack family, labelled as a counter to defenses; QRF/bomber support is outside this completed-layout workshop. Do not modify frozen campaigns, BAR sources, sibling simulator source, or their catalogs/executables.
+
+Use standard-library Python HTTP on loopback and buildless HTML/CSS/JS. Existing dirty dependencies require working in this checkout with new files and disjoint ownership. No commits, publication, cloud services, or automatic training campaigns. Bounded native acceptance tests and local preview are authorized implementation checks.
+
+## Shared data and API contract
+
+Prepared `bundle.json`: schema_version=1, `cases` array; each case includes id,title,map_id,mission,anchor,region,attack_goal,attackers,protected_nodes,extractor_radius,max_ticks,budget={resource_value,build_work}; `maps` object keyed map_id -> {path,catalog_path}; `units` array described below; `recipes` object faction -> threat -> list of definition IDs; `extractors` faction -> extractor definition. Absolute native paths stay server-side. `provenance` includes source/derived hashes and declared approximations.
+
+Bootstrap GET `/api/bootstrap`: schema_version, public cases (without paths), units, defaults={start_percent:50,step_percent:10,max_percent:300,seed:31,max_ticks:3600}, examples. Unit: id,name,faction (armada/cortex),role (llt/mlt/hlt/mrpc/teeth/wall/artillery),cost={metal,energy,build_work,resource_value},footprint=[x,z] in source 16-elmo squares,range,radius,max_slope,max_water_depth,is_static_artillery. Optional fields allowed. Units contain defense palette only; native catalogs also retain attack/extractor definitions.
+
+GET `/api/maps/<map_id>` returns full map with heights, metal_nodes, passability, provenance. IDs are looked up, never filesystem paths from requests.
+
+Layout: {schema_version:1,case_id,faction,name,notes,defenders:[{definition,position:[x,z],facing:west/east/north/south}], protected_nodes?:[indices],region?:{min:[x,z],max:[x,z]},budget?:{resource_value,build_work}}. Layout edits invalidate displayed evaluation. Server validates costs, faction, finite positions, map boundaries, snapped footprints, overlap with other defenses/extractors, slope/depth and legal protected nodes/region. Native placement remains authoritative. Empty layouts may be saved drafts but cannot be evaluated.
+
+POST `/api/validate` {layout} -> {valid,layout,cost,errors,warnings}; invalid user input is HTTP 400 or valid=false, never a successful save. POST `/api/examples` {layout,evaluation_id?:id} -> saved example including id,layout,provenance,evaluation summary when the layout fingerprint matches. GET `/api/examples` -> {examples:[...]}; GET `/api/examples/<id>` -> saved portable object. Never overwrite an example; immutable IDs.
+
+POST `/api/evaluate` {layout,settings:{threat:raiders/assault/mixed/artillery,max_percent,seed,max_ticks,stop_on_break}} -> {id,status}. Poll GET `/api/jobs/<id>` -> {id,status,progress,waves,error?}. Only one active native evaluation; conflicting request is HTTP 409. POST `/api/jobs/<id>/cancel` cancels owned children. Wave: {index,percent,target_cost,actual_cost,attackers:[{definition,count}],outcome:resisted/broken/unknown/unaffordable,qualified,reason?,...metrics}. GET `/api/jobs/<id>/replay?wave=N` -> {request,result,map_id}; request/result follow existing evaluator schema, result.frames includes tick/units. Cancelled/interrupted jobs retain consumed slots and recorded evidence. Jobs snapshot the layout and inputs before execution, never read mutable UI state.
+
+The domain module provides `resource_cost(defenders, units)`, `wave_percentages(max_percent)`, `validate_layout(layout,bundle)`, `run_evaluation(layout,settings,bundle,executable,output,cancel,on_wave)` and a replay loader or recorded request/result files. Root server adapts signatures where needed; agents report exact interfaces before integration.
+
+## Acceptance
+
+Exercise both maps/missions and both factions, place/move/delete/save/reload/import layouts, show correct budget arithmetic, produce native wave evidence and replay, and demonstrate stationary mobile-artillery firing. Browser-visible validation is required where local tools permit. Tests must prove 50/60/70 progression, full installed cost, no packet overshoot, immutable save/evaluation binding, unknown routing, input/path validation and cancellation.

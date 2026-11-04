@@ -1,0 +1,17 @@
+# Workshop documentation and first-use improvements
+
+User authorized clear usage documentation, a visual tour, and UI improvements driven by writing/testing it on November3,2026.
+
+Deliver a task-first guide: open/start, choose a challenge, place/edit/check, run a small first test, read outcomes/replay/outpost frontiers, save/reopen/export/compare. Define resource value, work, simulation time, bare controls and observed frontiers before relying on them. Separate advanced source preparation/storage details into a reference. Explain that examples seed later learning; no model is automatically trained.
+
+Use real browser screenshots of the implemented workshop, with numbered DOM callouts captured before screenshotting (not invented results). Keep guide images in `examples/bar-defense-templates/images/workshop-tour/`. Captions identify the exact controls and action to take. Use recorded QA data for result/replay images, labelled demonstration evidence, not a recommended defense. No new native battles are needed to document recorded outcomes.
+
+Serve the same Markdown guide through `/guide`, with `/guide/outpost` and `/guide/reference` supporting pages. Add a discoverable header Guide link opening separately so a user's layout is retained. Fixed guide/asset routes may read only the specified source documents and PNG filenames. No arbitrary filesystem serving, HTML injection or external hosting. Existing repository Markdown/image links must work locally too.
+
+Use walkthrough observations to improve the UI, initially: a non-destructive step tour/first-use help, human-readable duration, explicit test workload, a small-first-test settings preset, and saved/unsaved state feedback. Preserve backend settings (`max_ticks`), evaluation provenance, existing layout controls, source/qualification semantics and all user examples. Do not introduce automatic simulation, discard drafts or change scoring. Feature-gate new server guide links until `bootstrap.guide_url` is available.
+
+Suggested UI contract: header `guide-link` -> /guide (new tab), `tour-button` for an accessible step tour, `quick-test-button` applies ceiling50/duration60seconds/registered approach only to the currently selected mode without starting evaluation; duration input `duration-seconds` maps to max_ticks at30ticks/second, with existing `ticks-input` kept compatible for existing probes. `test-plan` summarizes levels x approaches x paired battles; `save-status` distinguishes draft/edited/saved. The implementer may refine these exact UI names if announced to the doc/QA owners.
+
+Images: `01-overview.png`, `02-place-and-edit.png`, `03-test-and-replay.png`, `04-outpost-results.png`, `05-save-and-compare.png`. Source docs: WORKSHOP.md (main guide and visual tour), OUTPOST-ASSESSMENT.md (advanced interpretation), WORKSHOP-REFERENCE.md (setup/storage/troubleshooting). Keep screenshot callout numbering synchronized with the prose.
+
+Root owns guide rendering/service/routes, coordination and integration. UI helper owns workshop HTML/CSS/JS/helper/browser tests and screenshots. Documentation helper owns the three user Markdown documents. Newcomer reviewers may read only specifically permitted artifacts; their confusion is evidence to verify against the actual UI. No changes to native/Rust/frozen/source-input files, no commits/push/publication/training. Use separate QA data/service (port8882), preserve the existing port8877 workshop/examples, and update only while idle.

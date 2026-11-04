@@ -22,6 +22,10 @@ The current demo uses BAR-backed units, separated destinations, bounded travel a
 
 The runner prints mission outcomes and writes an evidence directory. Choose a new output path for each run; existing paths are refused. `--seed`, `--max-ticks`, and `--doctrine preserve|raid|sacrifice` override the scenario; doctrine applies to side 0. Run `cargo run -p ach-runner -- --help` for the command syntax.
 
+## Build a defense example
+
+The [defense workshop guide and visual tour](examples/bar-defense-templates/WORKSHOP.md) walk through placing Armada/Cortex defenses on real source terrain, testing fresh 50%, 60%, 70% attack waves, inspecting replays and saving demonstrations. Open http://127.0.0.1:8877; if needed, start it with `python -B tools/serve-defense-workshop.py`. The workshop's **Guide** link opens the instructions beside your layout, and **Quick first test** prepares a small test without starting it.
+
 ## Watch and inspect a recording
 
 Every new run writes an offline `replay.html`. Open it directly in a browser; it needs no server, frontend install, or network connection. Play/pause, step, change speed, or jump to a tick. Select a unit on the map or in the hierarchy to inspect its owner, ownership epoch and latest command. The timeline links recorded events to exact decision ticks.

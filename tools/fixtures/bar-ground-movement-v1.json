@@ -1,0 +1,284 @@
+{
+  "schema_version": 1,
+  "contract": "Binary local slope only. Water, footprints, blockers and slope speed modifiers are outside this helper. Unit-level max_slope is not used.",
+  "provenance": {
+    "bar": {
+      "repository": "Beyond-All-Reason",
+      "commit": "138018b6b2005cac07b4389d750c9d1f0273c0a4",
+      "path": "gamedata/movedefs.lua",
+      "sha256": "71ce662653cd8ea109be3c490e9d094a023b30ffd5d58172182d067cd44cafe5",
+      "lines": "47-65, 238-277, 285-320, 354-361, 546-554"
+    },
+    "engine": {
+      "repository": "RecoilEngine-vanilla",
+      "commit": "92efda5e60fb6df54a8f17a87e4f4cdb4aa2de31",
+      "path": "rts/Sim/MoveTypes/MoveDefHandler.cpp",
+      "sha256": "b5ebe19e2ed89c4a7cd24a9d0087d8ad7ee809deb4b513aff0e6dea9f28866f6",
+      "lines": "84-95, 222-238, 273-284"
+    }
+  },
+  "profiles": {
+    "TANK2": {
+      "movement_class": "TANK2",
+      "declared_maxslope_degrees": 27,
+      "raw_maxslope_degrees": 18.0,
+      "effective_maxslope_degrees": 27.0,
+      "maxslope_scalar": 0.1089934758116321,
+      "slope_mod": 18,
+      "maxslope_origin": "Lua setMaxSlope divides declared maxslope by 1.5",
+      "slope_mod_origin": "Explicit moveDatas slopeMod",
+      "source_files": {
+        "bar": {
+          "repository": "Beyond-All-Reason",
+          "commit": "138018b6b2005cac07b4389d750c9d1f0273c0a4",
+          "path": "gamedata/movedefs.lua",
+          "sha256": "71ce662653cd8ea109be3c490e9d094a023b30ffd5d58172182d067cd44cafe5",
+          "lines": "47-65, 238-277, 285-320, 354-361, 546-554"
+        },
+        "engine": {
+          "repository": "RecoilEngine-vanilla",
+          "commit": "92efda5e60fb6df54a8f17a87e4f4cdb4aa2de31",
+          "path": "rts/Sim/MoveTypes/MoveDefHandler.cpp",
+          "sha256": "b5ebe19e2ed89c4a7cd24a9d0087d8ad7ee809deb4b513aff0e6dea9f28866f6",
+          "lines": "84-95, 222-238, 273-284"
+        }
+      }
+    },
+    "TANK3": {
+      "movement_class": "TANK3",
+      "declared_maxslope_degrees": 27,
+      "raw_maxslope_degrees": 18.0,
+      "effective_maxslope_degrees": 27.0,
+      "maxslope_scalar": 0.1089934758116321,
+      "slope_mod": 18,
+      "maxslope_origin": "Lua setMaxSlope divides declared maxslope by 1.5",
+      "slope_mod_origin": "Explicit moveDatas slopeMod",
+      "source_files": {
+        "bar": {
+          "repository": "Beyond-All-Reason",
+          "commit": "138018b6b2005cac07b4389d750c9d1f0273c0a4",
+          "path": "gamedata/movedefs.lua",
+          "sha256": "71ce662653cd8ea109be3c490e9d094a023b30ffd5d58172182d067cd44cafe5",
+          "lines": "47-65, 238-277, 285-320, 354-361, 546-554"
+        },
+        "engine": {
+          "repository": "RecoilEngine-vanilla",
+          "commit": "92efda5e60fb6df54a8f17a87e4f4cdb4aa2de31",
+          "path": "rts/Sim/MoveTypes/MoveDefHandler.cpp",
+          "sha256": "b5ebe19e2ed89c4a7cd24a9d0087d8ad7ee809deb4b513aff0e6dea9f28866f6",
+          "lines": "84-95, 222-238, 273-284"
+        }
+      }
+    },
+    "MTANK3": {
+      "movement_class": "MTANK3",
+      "declared_maxslope_degrees": 27,
+      "raw_maxslope_degrees": 18.0,
+      "effective_maxslope_degrees": 27.0,
+      "maxslope_scalar": 0.1089934758116321,
+      "slope_mod": 25,
+      "maxslope_origin": "Lua setMaxSlope divides declared maxslope by 1.5",
+      "slope_mod_origin": "Explicit moveDatas slopeMod",
+      "source_files": {
+        "bar": {
+          "repository": "Beyond-All-Reason",
+          "commit": "138018b6b2005cac07b4389d750c9d1f0273c0a4",
+          "path": "gamedata/movedefs.lua",
+          "sha256": "71ce662653cd8ea109be3c490e9d094a023b30ffd5d58172182d067cd44cafe5",
+          "lines": "47-65, 238-277, 285-320, 354-361, 546-554"
+        },
+        "engine": {
+          "repository": "RecoilEngine-vanilla",
+          "commit": "92efda5e60fb6df54a8f17a87e4f4cdb4aa2de31",
+          "path": "rts/Sim/MoveTypes/MoveDefHandler.cpp",
+          "sha256": "b5ebe19e2ed89c4a7cd24a9d0087d8ad7ee809deb4b513aff0e6dea9f28866f6",
+          "lines": "84-95, 222-238, 273-284"
+        }
+      }
+    },
+    "HTANK4": {
+      "movement_class": "HTANK4",
+      "declared_maxslope_degrees": 27,
+      "raw_maxslope_degrees": 18.0,
+      "effective_maxslope_degrees": 27.0,
+      "maxslope_scalar": 0.1089934758116321,
+      "slope_mod": 36,
+      "maxslope_origin": "Lua setMaxSlope divides declared maxslope by 1.5",
+      "slope_mod_origin": "Explicit moveDatas slopeMod",
+      "source_files": {
+        "bar": {
+          "repository": "Beyond-All-Reason",
+          "commit": "138018b6b2005cac07b4389d750c9d1f0273c0a4",
+          "path": "gamedata/movedefs.lua",
+          "sha256": "71ce662653cd8ea109be3c490e9d094a023b30ffd5d58172182d067cd44cafe5",
+          "lines": "47-65, 238-277, 285-320, 354-361, 546-554"
+        },
+        "engine": {
+          "repository": "RecoilEngine-vanilla",
+          "commit": "92efda5e60fb6df54a8f17a87e4f4cdb4aa2de31",
+          "path": "rts/Sim/MoveTypes/MoveDefHandler.cpp",
+          "sha256": "b5ebe19e2ed89c4a7cd24a9d0087d8ad7ee809deb4b513aff0e6dea9f28866f6",
+          "lines": "84-95, 222-238, 273-284"
+        }
+      }
+    },
+    "SBOT2": {
+      "movement_class": "SBOT2",
+      "declared_maxslope_degrees": 54,
+      "raw_maxslope_degrees": 36.0,
+      "effective_maxslope_degrees": 54.0,
+      "maxslope_scalar": 0.41221474770752686,
+      "slope_mod": 4,
+      "maxslope_origin": "Lua setMaxSlope divides declared maxslope by 1.5",
+      "slope_mod_origin": "Lua setMaxSlope forces BOT classes with explicit maxslope to 4",
+      "source_files": {
+        "bar": {
+          "repository": "Beyond-All-Reason",
+          "commit": "138018b6b2005cac07b4389d750c9d1f0273c0a4",
+          "path": "gamedata/movedefs.lua",
+          "sha256": "71ce662653cd8ea109be3c490e9d094a023b30ffd5d58172182d067cd44cafe5",
+          "lines": "47-65, 238-277, 285-320, 354-361, 546-554"
+        },
+        "engine": {
+          "repository": "RecoilEngine-vanilla",
+          "commit": "92efda5e60fb6df54a8f17a87e4f4cdb4aa2de31",
+          "path": "rts/Sim/MoveTypes/MoveDefHandler.cpp",
+          "sha256": "b5ebe19e2ed89c4a7cd24a9d0087d8ad7ee809deb4b513aff0e6dea9f28866f6",
+          "lines": "84-95, 222-238, 273-284"
+        }
+      }
+    },
+    "BOT2": {
+      "movement_class": "BOT2",
+      "declared_maxslope_degrees": 54,
+      "raw_maxslope_degrees": 36.0,
+      "effective_maxslope_degrees": 54.0,
+      "maxslope_scalar": 0.41221474770752686,
+      "slope_mod": 4,
+      "maxslope_origin": "Lua setMaxSlope divides declared maxslope by 1.5",
+      "slope_mod_origin": "Lua setMaxSlope forces BOT classes with explicit maxslope to 4",
+      "source_files": {
+        "bar": {
+          "repository": "Beyond-All-Reason",
+          "commit": "138018b6b2005cac07b4389d750c9d1f0273c0a4",
+          "path": "gamedata/movedefs.lua",
+          "sha256": "71ce662653cd8ea109be3c490e9d094a023b30ffd5d58172182d067cd44cafe5",
+          "lines": "47-65, 238-277, 285-320, 354-361, 546-554"
+        },
+        "engine": {
+          "repository": "RecoilEngine-vanilla",
+          "commit": "92efda5e60fb6df54a8f17a87e4f4cdb4aa2de31",
+          "path": "rts/Sim/MoveTypes/MoveDefHandler.cpp",
+          "sha256": "b5ebe19e2ed89c4a7cd24a9d0087d8ad7ee809deb4b513aff0e6dea9f28866f6",
+          "lines": "84-95, 222-238, 273-284"
+        }
+      }
+    },
+    "BOT3": {
+      "movement_class": "BOT3",
+      "declared_maxslope_degrees": 54,
+      "raw_maxslope_degrees": 36.0,
+      "effective_maxslope_degrees": 54.0,
+      "maxslope_scalar": 0.41221474770752686,
+      "slope_mod": 4,
+      "maxslope_origin": "Lua setMaxSlope divides declared maxslope by 1.5",
+      "slope_mod_origin": "Lua setMaxSlope forces BOT classes with explicit maxslope to 4",
+      "source_files": {
+        "bar": {
+          "repository": "Beyond-All-Reason",
+          "commit": "138018b6b2005cac07b4389d750c9d1f0273c0a4",
+          "path": "gamedata/movedefs.lua",
+          "sha256": "71ce662653cd8ea109be3c490e9d094a023b30ffd5d58172182d067cd44cafe5",
+          "lines": "47-65, 238-277, 285-320, 354-361, 546-554"
+        },
+        "engine": {
+          "repository": "RecoilEngine-vanilla",
+          "commit": "92efda5e60fb6df54a8f17a87e4f4cdb4aa2de31",
+          "path": "rts/Sim/MoveTypes/MoveDefHandler.cpp",
+          "sha256": "b5ebe19e2ed89c4a7cd24a9d0087d8ad7ee809deb4b513aff0e6dea9f28866f6",
+          "lines": "84-95, 222-238, 273-284"
+        }
+      }
+    },
+    "HBOT4": {
+      "movement_class": "HBOT4",
+      "declared_maxslope_degrees": 54,
+      "raw_maxslope_degrees": 36.0,
+      "effective_maxslope_degrees": 54.0,
+      "maxslope_scalar": 0.41221474770752686,
+      "slope_mod": 4,
+      "maxslope_origin": "Lua setMaxSlope divides declared maxslope by 1.5",
+      "slope_mod_origin": "Lua setMaxSlope forces BOT classes with explicit maxslope to 4",
+      "source_files": {
+        "bar": {
+          "repository": "Beyond-All-Reason",
+          "commit": "138018b6b2005cac07b4389d750c9d1f0273c0a4",
+          "path": "gamedata/movedefs.lua",
+          "sha256": "71ce662653cd8ea109be3c490e9d094a023b30ffd5d58172182d067cd44cafe5",
+          "lines": "47-65, 238-277, 285-320, 354-361, 546-554"
+        },
+        "engine": {
+          "repository": "RecoilEngine-vanilla",
+          "commit": "92efda5e60fb6df54a8f17a87e4f4cdb4aa2de31",
+          "path": "rts/Sim/MoveTypes/MoveDefHandler.cpp",
+          "sha256": "b5ebe19e2ed89c4a7cd24a9d0087d8ad7ee809deb4b513aff0e6dea9f28866f6",
+          "lines": "84-95, 222-238, 273-284"
+        }
+      }
+    },
+    "TBOT3": {
+      "movement_class": "TBOT3",
+      "declared_maxslope_degrees": null,
+      "raw_maxslope_degrees": 60,
+      "effective_maxslope_degrees": 90.0,
+      "maxslope_scalar": 0.9999999999999999,
+      "slope_mod": 3.9960039960039966,
+      "maxslope_origin": "Missing maxslope: engine KBot default raw 60; Lua setMaxSlope does not run",
+      "slope_mod_origin": "Engine default 4 / (maxSlope + 0.001)",
+      "source_files": {
+        "bar": {
+          "repository": "Beyond-All-Reason",
+          "commit": "138018b6b2005cac07b4389d750c9d1f0273c0a4",
+          "path": "gamedata/movedefs.lua",
+          "sha256": "71ce662653cd8ea109be3c490e9d094a023b30ffd5d58172182d067cd44cafe5",
+          "lines": "47-65, 238-277, 285-320, 354-361, 546-554"
+        },
+        "engine": {
+          "repository": "RecoilEngine-vanilla",
+          "commit": "92efda5e60fb6df54a8f17a87e4f4cdb4aa2de31",
+          "path": "rts/Sim/MoveTypes/MoveDefHandler.cpp",
+          "sha256": "b5ebe19e2ed89c4a7cd24a9d0087d8ad7ee809deb4b513aff0e6dea9f28866f6",
+          "lines": "84-95, 222-238, 273-284"
+        }
+      }
+    },
+    "BOT": {
+      "movement_class": "BOT",
+      "declared_maxslope_degrees": 54,
+      "raw_maxslope_degrees": 36.0,
+      "effective_maxslope_degrees": 54.0,
+      "maxslope_scalar": 0.41221474770752686,
+      "slope_mod": 4,
+      "maxslope_origin": "Lua setMaxSlope divides declared maxslope by 1.5",
+      "slope_mod_origin": "Lua setMaxSlope forces BOT classes with explicit maxslope to 4",
+      "source_files": {
+        "bar": {
+          "repository": "Beyond-All-Reason",
+          "commit": "138018b6b2005cac07b4389d750c9d1f0273c0a4",
+          "path": "gamedata/movedefs.lua",
+          "sha256": "71ce662653cd8ea109be3c490e9d094a023b30ffd5d58172182d067cd44cafe5",
+          "lines": "47-65, 238-277, 285-320, 354-361, 546-554"
+        },
+        "engine": {
+          "repository": "RecoilEngine-vanilla",
+          "commit": "92efda5e60fb6df54a8f17a87e4f4cdb4aa2de31",
+          "path": "rts/Sim/MoveTypes/MoveDefHandler.cpp",
+          "sha256": "b5ebe19e2ed89c4a7cd24a9d0087d8ad7ee809deb4b513aff0e6dea9f28866f6",
+          "lines": "84-95, 222-238, 273-284"
+        }
+      },
+      "alias_of": "BOT2",
+      "alias_reason": "Explicit synthetic/native fallback contract; BOT is not a BAR MoveDef"
+    }
+  }
+}

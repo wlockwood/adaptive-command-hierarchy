@@ -4,6 +4,7 @@ Archive of finished tasks moved out of [../index.md](../index.md) on 2026-10-21 
 
 | ID      | Status | Owner               | Task                                                                       |
 | ------- | ------ | ------------------- | -------------------------------------------------------------------------- |
+| ACH-1231 | DONE / ROOT REVIEWED | Codex root / scoped helpers | [Workshop guide and first-use UI](ACH-1231-workshop-guide.md) |
 | ACH-001 | DONE   | Codex               | [First milestone design and integration audit](ACH-001-first-milestone.md) - user approved specification |
 | ACH-002 | DONE   | Claude              | [Independent contract and scope review](ACH-002-contract-review.md) - [report](ACH-002-report.md): no blockers, 5 items for the implementation plan |
 | ACH-003 | DONE   | Claude              | [MiniBAR bridge feasibility review](ACH-003-minibar-review.md) - [report](ACH-003-report.md): feasible without MiniBAR patch; 3 items for the plan (order discipline, target-reject leak, controller cadence) |
