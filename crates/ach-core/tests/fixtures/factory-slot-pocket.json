@@ -1,0 +1,724 @@
+{
+  "provenance": {
+    "source": "native-diagnostic-v2/result/replay.json",
+    "tick": 8985,
+    "scope": "Exact actual allocator requests and lanes; no invented poses or radius changes"
+  },
+  "allocated": [
+    [
+      4294967296,
+      {
+        "x": 971.8338012695312,
+        "z": 863.0765380859375
+      }
+    ],
+    [
+      4294967298,
+      {
+        "x": 768.0,
+        "z": 768.0
+      }
+    ],
+    [
+      4294967299,
+      {
+        "x": 776.0,
+        "z": 872.0
+      }
+    ],
+    [
+      4294967301,
+      {
+        "x": 680.0,
+        "z": 680.0
+      }
+    ],
+    [
+      4294967305,
+      {
+        "x": 864.0,
+        "z": 736.0
+      }
+    ],
+    [
+      4294967308,
+      {
+        "x": 664.0,
+        "z": 888.0
+      }
+    ],
+    [
+      4294967309,
+      {
+        "x": 1038.291015625,
+        "z": 736.3761596679688
+      }
+    ],
+    [
+      4294967310,
+      {
+        "x": 584.0,
+        "z": 680.0
+      }
+    ],
+    [
+      4294967311,
+      {
+        "x": 584.0,
+        "z": 776.0
+      }
+    ],
+    [
+      4294967314,
+      {
+        "x": 768.0,
+        "z": 1152.0
+      }
+    ],
+    [
+      4294967315,
+      {
+        "x": 607.8360595703125,
+        "z": 574.2310180664062
+      }
+    ],
+    [
+      4294967318,
+      {
+        "x": 1152.0,
+        "z": 768.0
+      }
+    ],
+    [
+      4294967321,
+      {
+        "x": 757.07568359375,
+        "z": 536.6661987304688
+      }
+    ],
+    [
+      4294967324,
+      {
+        "x": 3780.048095703125,
+        "z": 1633.202880859375
+      }
+    ],
+    [
+      4294967325,
+      {
+        "x": 2048.0,
+        "z": 2048.0
+      }
+    ],
+    [
+      4294967326,
+      {
+        "x": 866.8785400390625,
+        "z": 544.849853515625
+      }
+    ],
+    [
+      4294967330,
+      {
+        "x": 1792.0,
+        "z": 1920.0
+      }
+    ],
+    [
+      4294967331,
+      {
+        "x": 840.0,
+        "z": 968.0
+      }
+    ],
+    [
+      4294967332,
+      {
+        "x": 668.3330688476562,
+        "z": 1144.400634765625
+      }
+    ]
+  ],
+  "allocated_truncated": false,
+  "height_dependent_units": [],
+  "height_units_truncated": false,
+  "ingress_units": [
+    4294967336
+  ],
+  "ingress_units_truncated": false,
+  "lanes": [
+    {
+      "end": {
+        "x": 927.010009765625,
+        "z": 736.0
+      },
+      "factory": 4294967305,
+      "product_radius": 13.5,
+      "start": {
+        "x": 888.0,
+        "z": 736.0
+      }
+    },
+    {
+      "end": {
+        "x": 927.010009765625,
+        "z": 736.0
+      },
+      "factory": 4294967305,
+      "product_radius": 15.0,
+      "start": {
+        "x": 888.0,
+        "z": 736.0
+      }
+    },
+    {
+      "end": {
+        "x": 927.010009765625,
+        "z": 736.0
+      },
+      "factory": 4294967305,
+      "product_radius": 10.0,
+      "start": {
+        "x": 888.0,
+        "z": 736.0
+      }
+    }
+  ],
+  "lanes_truncated": false,
+  "minimum_separation": 96.0,
+  "requests": [
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": false,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": [
+        {
+          "x": 768.0,
+          "z": 768.0
+        },
+        256.0
+      ],
+      "path_start": {
+        "x": 2146.906494140625,
+        "z": 2042.423828125
+      },
+      "preferred": {
+        "x": 607.8360595703125,
+        "z": 574.2310180664062
+      },
+      "radius": 15.0,
+      "total_exclusions": 0,
+      "unit": "4294967315"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": false,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": [
+        {
+          "x": 768.0,
+          "z": 768.0
+        },
+        256.0
+      ],
+      "path_start": {
+        "x": 938.9999389648438,
+        "z": 736.0
+      },
+      "preferred": {
+        "x": 671.8475952148438,
+        "z": 740.5278930664062
+      },
+      "radius": 11.0,
+      "total_exclusions": 0,
+      "unit": "4294967336"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 971.8338012695312,
+        "z": 863.0765380859375
+      },
+      "radius": 14.0,
+      "total_exclusions": 0,
+      "unit": "4294967296"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 768.0,
+        "z": 768.0
+      },
+      "radius": 24.0,
+      "total_exclusions": 0,
+      "unit": "4294967298"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 776.0,
+        "z": 872.0
+      },
+      "radius": 25.0,
+      "total_exclusions": 0,
+      "unit": "4294967299"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 680.0,
+        "z": 680.0
+      },
+      "radius": 17.0,
+      "total_exclusions": 0,
+      "unit": "4294967301"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 776.0,
+        "z": 680.0
+      },
+      "radius": 17.0,
+      "total_exclusions": 0,
+      "unit": "4294967303"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 42.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 864.0,
+        "z": 736.0
+      },
+      "radius": 42.0,
+      "total_exclusions": 0,
+      "unit": "4294967305"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 664.0,
+        "z": 888.0
+      },
+      "radius": 17.0,
+      "total_exclusions": 0,
+      "unit": "4294967308"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 1038.291015625,
+        "z": 736.3761596679688
+      },
+      "radius": 13.5,
+      "total_exclusions": 0,
+      "unit": "4294967309"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 584.0,
+        "z": 680.0
+      },
+      "radius": 17.0,
+      "total_exclusions": 0,
+      "unit": "4294967310"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 584.0,
+        "z": 776.0
+      },
+      "radius": 17.0,
+      "total_exclusions": 0,
+      "unit": "4294967311"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 768.0,
+        "z": 1152.0
+      },
+      "radius": 24.0,
+      "total_exclusions": 0,
+      "unit": "4294967314"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 1152.0,
+        "z": 768.0
+      },
+      "radius": 24.0,
+      "total_exclusions": 0,
+      "unit": "4294967318"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 840.0,
+        "z": 872.0
+      },
+      "radius": 17.0,
+      "total_exclusions": 0,
+      "unit": "4294967320"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 757.07568359375,
+        "z": 536.6661987304688
+      },
+      "radius": 11.0,
+      "total_exclusions": 0,
+      "unit": "4294967321"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 928.1682739257812,
+        "z": 671.5482788085938
+      },
+      "radius": 11.0,
+      "total_exclusions": 0,
+      "unit": "4294967323"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 3780.048095703125,
+        "z": 1633.202880859375
+      },
+      "radius": 10.0,
+      "total_exclusions": 0,
+      "unit": "4294967324"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 2048.0,
+        "z": 2048.0
+      },
+      "radius": 24.0,
+      "total_exclusions": 0,
+      "unit": "4294967325"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 866.8785400390625,
+        "z": 544.849853515625
+      },
+      "radius": 11.0,
+      "total_exclusions": 0,
+      "unit": "4294967326"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 992.0,
+        "z": 928.0
+      },
+      "radius": 16.0,
+      "total_exclusions": 0,
+      "unit": "4294967327"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 991.9578857421875,
+        "z": 735.5146484375
+      },
+      "radius": 11.0,
+      "total_exclusions": 0,
+      "unit": "4294967329"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 1792.0,
+        "z": 1920.0
+      },
+      "radius": 24.0,
+      "total_exclusions": 0,
+      "unit": "4294967330"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 840.0,
+        "z": 968.0
+      },
+      "radius": 17.0,
+      "total_exclusions": 0,
+      "unit": "4294967331"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 668.3330688476562,
+        "z": 1144.400634765625
+      },
+      "radius": 11.0,
+      "total_exclusions": 0,
+      "unit": "4294967332"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 992.47705078125,
+        "z": 799.9345092773438
+      },
+      "radius": 11.0,
+      "total_exclusions": 0,
+      "unit": "4294967333"
+    },
+    {
+      "allow_annulus_recovery": false,
+      "boundary_margin": 32.0,
+      "exclusion_zones": [],
+      "exclusions_truncated": false,
+      "firing_limit": null,
+      "fixed": true,
+      "forward_limit": null,
+      "minimum_firing_distance": 0.0,
+      "movement_limit": null,
+      "path_start": null,
+      "preferred": {
+        "x": 1055.70458984375,
+        "z": 672.2874755859375
+      },
+      "radius": 12.0,
+      "total_exclusions": 0,
+      "unit": "4294967334"
+    }
+  ],
+  "requests_truncated": false,
+  "total_requests": 27
+}

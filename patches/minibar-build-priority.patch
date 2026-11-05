@@ -1,0 +1,551 @@
+--- a/src/strategy.rs
++++ b/src/strategy.rs
+@@ -94,6 +94,13 @@
+     SetFireTarget {
+         entities: Vec<EntityId>,
+         target: Option<EntityId>,
++    },
++    /// Temporary priority for this builder's current owned project only.
++    SetBuildPriority {
++        builder: EntityId,
++        project_id: u64,
++        high: bool,
++        expires: u64,
+     },
+     Build {
+         builder: EntityId,
+@@ -296,6 +303,10 @@
+         None
+     }
+ 
++    fn build_priority_rejection(&self, _side: SideId, _builder: EntityId, _project_id: u64, _high: bool, _expires: u64) -> Option<ActionRejection> {
++        Some(ActionRejection::InvalidTarget)
++    }
++
+     fn placement_rejection(
+         &self,
+         _side: SideId,
+@@ -410,6 +421,13 @@
+                 }
+             }
+             Ok(())
++        }
++        StrategyAction::SetBuildPriority { builder, project_id, high, expires } => {
++            validate_entity(side, *builder, |c| c.build || c.assist || c.factory_queue, world)?;
++            match world.build_priority_rejection(side, *builder, *project_id, *high, *expires) {
++                Some(rejection) => Err(rejection),
++                None => Ok(()),
++            }
+         }
+         StrategyAction::Build {
+             builder,
+--- a/src/world.rs
++++ b/src/world.rs
+@@ -11,7 +11,7 @@
+     BuildItem, BuilderContribution, ConstructionProject, ConstructionSystem, Factory, FactoryEvent,
+     FactoryState, ProjectId, ProjectSpec, ProjectState, factory_exit_geometry,
+ };
+-use crate::economy::{ResourceDemand, ResourcePool, Resources, TeamEconomy};
++use crate::economy::{ResourceAllocation, ResourceDemand, ResourcePool, Resources, TeamEconomy};
+ use crate::engine::weapon_mount_allows_target;
+ use crate::engine::{
+     CombatCommand, CombatDefinitionId, CombatError, CombatSpawn, CombatStepper, CombatantUpdate,
+@@ -44,6 +44,7 @@
+ use std::collections::{BTreeMap, BTreeSet, VecDeque};
+ use std::sync::Arc;
+ 
++const HIGH_BUILD_DEMAND_BIT: u64 = 1_u64 << 61;
+ const UPKEEP_DEMAND_BIT: u64 = 1_u64 << 63;
+ const REPAIR_DEMAND_BIT: u64 = 1_u64 << 62;
+ const WALL_ROUTE_DELAY_CAP_SECONDS: f64 = 300.0;
+@@ -202,6 +203,18 @@
+     pub waypoints: VecDeque<Vec2>,
+     pub route_epoch: u64,
+ }
++
++/// Realized, resource-backed work for one builder in the last physical step.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub struct RealizedBuildWork {
++    pub builder: EntityId,
++    pub project_id: u64,
++    pub work: f64,
++    pub applied_progress: f64,
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++struct BuildPriorityLease { side: u8, project_id: u64, expires: u64 }
+ 
+ #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+ pub struct WorldMetrics {
+@@ -513,6 +526,8 @@
+     config: WorldConfig,
+     router: GridRouter,
+     builder_tasks: BTreeMap<EntityId, BuilderTask>,
++    build_priorities: BTreeMap<EntityId, BuildPriorityLease>,
++    realized_build_work: [Vec<RealizedBuildWork>; 2],
+     projects: BTreeMap<ProjectId, ProjectRuntime>,
+     factories: BTreeMap<EntityId, FactoryRuntime>,
+     action_inbox: ActionInbox,
+@@ -697,6 +712,8 @@
+             config,
+             router: GridRouter::new(),
+             builder_tasks: BTreeMap::new(),
++            build_priorities: BTreeMap::new(),
++            realized_build_work: std::array::from_fn(|_| Vec::new()),
+             projects: BTreeMap::new(),
+             factories: BTreeMap::new(),
+             action_inbox: ActionInbox::default(),
+@@ -1319,6 +1336,7 @@
+             },
+         );
+         let task = self.route_task(builder, project_id, position, BuilderTaskState::Travelling)?;
++        self.build_priorities.remove(&builder);
+         self.builder_tasks.insert(builder, task);
+         self.events.push(WorldEvent::ProjectOrdered {
+             project_id,
+@@ -1352,6 +1370,7 @@
+             project.position,
+             BuilderTaskState::Assisting,
+         )?;
++        self.build_priorities.remove(&builder);
+         self.builder_tasks.insert(builder, task);
+         Ok(())
+     }
+@@ -1392,6 +1411,7 @@
+     }
+ 
+     pub fn cancel_project(&mut self, project_id: ProjectId) -> bool {
++        self.build_priorities.retain(|_, lease| lease.project_id != project_id);
+         let Some(project) = self.projects.remove(&project_id) else {
+             return false;
+         };
+@@ -1523,6 +1543,7 @@
+             .flatten();
+         self.occupancy.remove_occupant(occupant(entity));
+         self.builder_tasks.remove(&entity);
++        self.build_priorities.remove(&entity);
+         self.movement_orders.remove(&entity);
+         self.movement_goals.remove(&entity);
+         self.movement_route_epochs.remove(&entity);
+@@ -2546,6 +2567,7 @@
+         self.record_wall_leaks();
+         self.finalize_construction();
+         self.record_idle_time(seconds);
++        self.purge_build_priorities();
+         self.tick = self.tick.wrapping_add(1);
+         self.evaluate_milestones();
+     }
+@@ -2654,8 +2676,38 @@
+         self.action_decisions = decisions;
+     }
+ 
++    /// Evidence is side-filtered and replaced each physical step; no forecast work.
++    pub fn realized_build_work(&self, side: u8) -> Vec<RealizedBuildWork> {
++        self.realized_build_work.get(side as usize).cloned().unwrap_or_default()
++    }
++
++    fn current_build_project(&self, builder: EntityId) -> Option<u64> {
++        if let Some(task) = self.builder_tasks.get(&builder) { return Some(task.project_id); }
++        self.factories.get(&builder)?.factory.builder_contribution().map(|c| c.project_id)
++    }
++
++    fn purge_build_priorities(&mut self) {
++        let keep: BTreeSet<_> = self.build_priorities.iter().filter_map(|(builder, lease)| {
++            (lease.expires > self.tick
++                && self.entities.get(*builder).is_some_and(|e| e.is_active() && e.health > 0.0 && e.owner == lease.side)
++                && self.current_build_project(*builder) == Some(lease.project_id)
++                && ActionWorld::project_owner(self, lease.project_id) == Some(lease.side))
++                .then_some(*builder)
++        }).collect();
++        self.build_priorities.retain(|builder, _| keep.contains(builder));
++    }
++
+     fn execute_action(&mut self, queued: &QueuedAction) {
++        self.purge_build_priorities();
+         match &queued.action {
++            StrategyAction::SetBuildPriority { builder, project_id, high, expires } => {
++                if *high {
++                    // Repeated promotion cannot extend the original lease.
++                    self.build_priorities.entry(*builder).or_insert(BuildPriorityLease {
++                        side: queued.side, project_id: *project_id, expires: *expires,
++                    });
++                } else { self.build_priorities.remove(builder); }
++            }
+             StrategyAction::Move {
+                 entities,
+                 destination,
+@@ -2665,6 +2717,7 @@
+                     if *mode == OrderMode::Replace {
+                         self.attack_orders.remove(entity);
+                     }
++                    if *mode == OrderMode::Replace { self.build_priorities.remove(entity); }
+                     self.set_movement_order(*entity, *destination, *mode);
+                 }
+             }
+@@ -2679,6 +2732,7 @@
+                         self.movement_goals.remove(entity);
+                         self.movement_route_epochs.remove(entity);
+                     }
++                    if *mode == OrderMode::Replace { self.build_priorities.remove(entity); }
+                     self.attack_orders.insert(*entity, *target);
+                 }
+             }
+@@ -2725,6 +2779,7 @@
+                 entities, target, ..
+             } => {
+                 for entity in entities {
++                    self.build_priorities.remove(entity);
+                     self.repair_orders.insert(*entity, *target);
+                 }
+             }
+@@ -2748,6 +2803,7 @@
+                 entities, target, ..
+             } => {
+                 for entity in entities {
++                    self.build_priorities.remove(entity);
+                     self.reclaim_orders.insert(*entity, *target);
+                 }
+             }
+@@ -2761,6 +2817,7 @@
+                     self.repair_orders.remove(entity);
+                     self.reclaim_orders.remove(entity);
+                     self.builder_tasks.remove(entity);
++                    self.build_priorities.remove(entity);
+                 }
+                 CancelTarget::Project { entity } => {
+                     if let Some(project) = self.project_for_entity(*entity) {
+@@ -3026,6 +3083,15 @@
+             hash_u64(&mut hash, project.progress.to_bits());
+             hash_u64(&mut hash, project.health.to_bits());
+             hash_u64(&mut hash, project.state as u64);
++        }
++        if !self.build_priorities.is_empty() {
++            hash_u64(&mut hash, 0x4255_494c_4450_5249);
++            for (builder, lease) in &self.build_priorities {
++                hash_u64(&mut hash, builder.to_raw());
++                hash_u64(&mut hash, lease.side as u64);
++                hash_u64(&mut hash, lease.project_id);
++                hash_u64(&mut hash, lease.expires);
++            }
+         }
+         if !self.fire_targets.is_empty() {
+             hash_u64(&mut hash, 0x4649_5245_5452_4754);
+@@ -3861,6 +3927,8 @@
+     }
+ 
+     fn advance_construction(&mut self, seconds: f64) {
++        self.purge_build_priorities();
++        self.realized_build_work.iter_mut().for_each(Vec::clear);
+         let mut contributions: [Vec<BuilderContribution>; 2] = std::array::from_fn(|_| Vec::new());
+         for (builder, task) in &self.builder_tasks {
+             if !matches!(
+@@ -3918,7 +3986,30 @@
+ 
+         for (side, side_contributions) in contributions.iter().enumerate() {
+             let plan = self.construction.plan(seconds, side_contributions);
+-            let mut demands = plan.demands.clone();
++            // Preserve the exact historical plan when no contributing builder is high.
++            // With priority, split only each project's demand by contributing power,
++            // then recombine allocations before advancing its single progress ledger.
++            let mut power = BTreeMap::<u64, (f64, f64)>::new();
++            for c in side_contributions {
++                let entry = power.entry(c.project_id).or_default();
++                if self.build_priorities.contains_key(&EntityId::from_raw(c.builder_id)) { entry.1 += c.build_power; }
++                else { entry.0 += c.build_power; }
++            }
++            let mut high_shares = BTreeMap::new();
++            let mut demands = Vec::new();
++            for demand in &plan.demands {
++                let (normal, high) = power.get(&demand.id).copied().unwrap_or_default();
++                if high <= 0.0 || normal + high <= 0.0 { demands.push(*demand); continue; }
++                let project = self.construction.get(demand.id).expect("planned project");
++                let build_time = project.spec.build_time.max(f64::EPSILON);
++                let requested_progress = ((normal + high) / build_time * seconds).max(0.0).min(1.0 - project.progress);
++                let high_progress = (high / build_time * seconds).max(0.0).min(requested_progress);
++                let share = high_progress / requested_progress;
++                high_shares.insert(demand.id, share);
++                if share < 1.0 { demands.push(ResourceDemand { requested: demand.requested.scaled(1.0 - share), ..*demand }); }
++                demands.push(ResourceDemand { id: demand.id | HIGH_BUILD_DEMAND_BIT, priority: 99,
++                    requested: demand.requested.scaled(share) });
++            }
+             let mut upkeep_entities = BTreeMap::new();
+             for (entity_id, entity) in self.entities.iter() {
+                 if entity.owner as usize != side || !entity.is_active() || !entity.enabled {
+@@ -3953,10 +4044,47 @@
+                     entity.powered = supplied_upkeep.contains(&demand_id);
+                 }
+             }
+-            let result = self.construction.apply_allocations(plan, &allocations);
++            let fractions: BTreeMap<_, _> = allocations.iter().map(|a| (a.id, a.fraction)).collect();
++            let mut recombined = allocations.clone();
++            for demand in &plan.demands {
++                if let Some(share) = high_shares.get(&demand.id) {
++                    let normal = fractions.get(&demand.id).copied().unwrap_or(0.0);
++                    let high = fractions.get(&(demand.id | HIGH_BUILD_DEMAND_BIT)).copied().unwrap_or(0.0);
++                    let fraction = normal * (1.0 - share) + high * share;
++                    recombined.retain(|a| a.id != demand.id && a.id != (demand.id | HIGH_BUILD_DEMAND_BIT));
++                    recombined.push(ResourceAllocation { id: demand.id, priority: demand.priority,
++                        requested: demand.requested, supplied: demand.requested.scaled(fraction), fraction });
++                }
++            }
++            let result = self.construction.apply_allocations(plan, &recombined);
+             self.teams[side].metrics.stalled_build_power_seconds +=
+                 result.stalled_build_power_seconds;
+             for receipt in result.receipts {
++                if receipt.applied_progress > 0.0 {
++                    let build_time = self.construction.get(receipt.project_id).map_or(0.0, |p| p.spec.build_time);
++                    let weighted: Vec<_> = side_contributions.iter().filter(|c| c.project_id == receipt.project_id).map(|c| {
++                        let high = self.build_priorities.contains_key(&EntityId::from_raw(c.builder_id));
++                        let id = c.project_id | if high { HIGH_BUILD_DEMAND_BIT } else { 0 };
++                        let fraction = fractions.get(&id).copied().unwrap_or(0.0);
++                        let tier_scale = high_shares.get(&c.project_id).map_or(1.0, |share| {
++                            let (normal_power, high_power) = power[&c.project_id];
++                            let total_power = normal_power + high_power;
++                            if high { share * total_power / high_power }
++                            else if normal_power > 0.0 { (1.0 - share) * total_power / normal_power }
++                            else { 0.0 }
++                        });
++                        (c, c.build_power * tier_scale * fraction)
++                    }).collect();
++                    let total: f64 = weighted.iter().map(|(_, w)| w).sum();
++                    for (c, weight) in weighted {
++                        if weight <= 0.0 || total <= 0.0 { continue; }
++                        let applied_progress = receipt.applied_progress * weight / total;
++                        self.realized_build_work[side].push(RealizedBuildWork {
++                            builder: EntityId::from_raw(c.builder_id), project_id: c.project_id,
++                            applied_progress, work: applied_progress * build_time,
++                        });
++                    }
++                }
+                 let Some(runtime) = self.projects.get(&receipt.project_id) else {
+                     continue;
+                 };
+@@ -4989,6 +5117,7 @@
+ 
+     fn advance_repairs(&mut self, seconds: f64) {
+         let mut by_side: [Vec<(u64, EntityId, f64)>; 2] = std::array::from_fn(|_| Vec::new());
++        let mut remaining_health = BTreeMap::<EntityId, f64>::new();
+         for (builder_id, target_id) in &self.repair_orders {
+             let (Some(builder), Some(target)) = (
+                 self.entities.get(*builder_id),
+@@ -5008,7 +5137,7 @@
+             let builder_definition = self.catalog.get(builder.definition).expect("catalog ID");
+             let target_definition = self.catalog.get(target.definition).expect("catalog ID");
+             let max_health = target_definition.health.max(0.0) as f64;
+-            let missing = (max_health - target.health).max(0.0);
++            let missing = *remaining_health.entry(*target_id).or_insert_with(|| (max_health - target.health).max(0.0));
+             if missing <= f64::EPSILON {
+                 continue;
+             }
+@@ -5022,6 +5151,7 @@
+                 * seconds)
+                 .min(missing);
+             if repair > f64::EPSILON {
++                *remaining_health.get_mut(target_id).expect("tracked repair target") -= repair;
+                 let demand_id = REPAIR_DEMAND_BIT | (builder_id.to_raw() & (REPAIR_DEMAND_BIT - 1));
+                 by_side[builder.owner as usize].push((demand_id, *target_id, repair));
+             }
+@@ -5196,6 +5326,24 @@
+ }
+ 
+ impl ActionWorld for World {
++    fn build_priority_rejection(&self, side: u8, builder: EntityId, project_id: u64, high: bool, expires: u64) -> Option<ActionRejection> {
++        if !self.entities.get(builder).is_some_and(|e| e.is_active() && e.health > 0.0 && e.owner == side) {
++            return Some(ActionRejection::NotOwned);
++        }
++        if !high {
++            return self.build_priorities.get(&builder).filter(|lease| lease.project_id != project_id || lease.side != side)
++                .map(|_| ActionRejection::InvalidTarget);
++        }
++        if expires <= self.tick || expires.saturating_sub(self.tick) > 900 { return Some(ActionRejection::InvalidQuantity); }
++        if self.current_build_project(builder) != Some(project_id) || self.project_owner(project_id) != Some(side) {
++            return Some(ActionRejection::InvalidTarget);
++        }
++        let active: Vec<_> = self.build_priorities.iter().filter(|(_, lease)| lease.side == side && lease.expires > self.tick).collect();
++        if active.iter().any(|(_, lease)| lease.project_id != project_id)
++            || (active.len() >= 2 && !self.build_priorities.contains_key(&builder)) { return Some(ActionRejection::InvalidQuantity); }
++        None
++    }
++
+     fn project_owner(&self, project_id: u64) -> Option<u8> {
+         let runtime = self.projects.get(&project_id)?;
+         if let Some(project) = self.construction.get(project_id) {
+@@ -9752,4 +9900,178 @@
+         let c = run_arc(&mut enabled, se, te, 120);
+         assert_ne!(a, c);
+     }
++
++    fn temporary_priority_world() -> (World, EntityId, EntityId, u64, u64) {
++        temporary_priority_world_upkeep(false)
++    }
++
++    fn temporary_priority_world_upkeep(upkeep: bool) -> (World, EntityId, EntityId, u64, u64) {
++        let mut builder = unit("priority_builder");
++        builder.strategic.is_builder = true;
++        builder.strategic.is_mobile = true;
++        builder.strategic.can_assist = true;
++        builder.strategic.build_speed = 100.0;
++        builder.strategic.build_distance = 1000.0;
++        builder.strategic.build_options = vec!["priority_frame".into()];
++        builder.strategic.energy_upkeep = if upkeep { 5.0 } else { 0.0 };
++        let mut frame = unit("priority_frame");
++        frame.metal_cost = 100.0;
++        frame.energy_cost = 100.0;
++        frame.strategic.build_time = 100.0;
++        frame.strategic.is_building = true;
++        frame.strategic.footprint = [1, 1];
++        let catalog = Arc::new(WorldCatalog::new(vec![builder, frame]).unwrap());
++        let mut w = World::new(map(), catalog, WorldConfig {
++            starting_resources: Resources::ZERO, base_income: Resources::new(10.0, 10.0), ..Default::default()
++        }).unwrap();
++        let a = w.spawn_active(0, UnitDefId(0), Vec2::new(16.0,16.0), BuildFacing::South).unwrap();
++        let b = w.spawn_active(0, UnitDefId(0), Vec2::new(40.0,16.0), BuildFacing::South).unwrap();
++        let p = w.issue_build(a, UnitDefId(1), Vec2::new(24.0,40.0), BuildFacing::South, 0).unwrap();
++        let q = w.issue_build(b, UnitDefId(1), Vec2::new(56.0,40.0), BuildFacing::South, 0).unwrap();
++        w.step_seconds(0.0);
++        (w,a,b,p,q)
++    }
++
++    #[test]
++    fn temporary_priority_streams_zero_bank_income_before_normal_work() {
++        let (mut w,a,b,p,q) = temporary_priority_world();
++        w.enqueue_action(QueuedAction { side:0,sequence:1,apply_at_tick:w.tick,
++            action:StrategyAction::SetBuildPriority {builder:a,project_id:p,high:true,expires:w.tick+20} });
++        w.step_seconds(1.0);
++        assert!(w.action_decisions[0].result.is_ok());
++        assert!((w.construction.get(p).unwrap().progress-0.1).abs()<1e-10);
++        assert_eq!(w.construction.get(q).unwrap().progress,0.0);
++        assert!((w.teams[0].economy.metal.stats.spent-10.0).abs()<1e-10);
++        assert!((w.realized_build_work(0).iter().find(|r|r.builder==a).unwrap().work-10.0).abs()<1e-10);
++        assert!(w.realized_build_work(0).iter().all(|r|r.builder!=b));
++    }
++
++    #[test]
++    fn temporary_priority_only_elevates_the_named_builder_on_shared_project() {
++        let (mut w,a,b,p,q) = temporary_priority_world();
++        w.cancel_project(q);
++        w.assist(b,p).unwrap();
++        w.enqueue_action(QueuedAction {side:0,sequence:1,apply_at_tick:w.tick,
++            action:StrategyAction::SetBuildPriority {builder:a,project_id:p,high:true,expires:w.tick+20}});
++        w.step_seconds(1.0);
++        assert!((w.construction.get(p).unwrap().progress-0.1).abs()<1e-10);
++        assert_eq!(w.realized_build_work(0).len(),1);
++        assert_eq!(w.realized_build_work(0)[0].builder,a);
++        assert!((w.realized_build_work(0)[0].work-10.0).abs()<1e-10);
++        assert!((w.teams[0].economy.energy.stats.spent-10.0).abs()<1e-10);
++
++        // Near completion, normal helpers must not dilute a high builder's
++        // demand or receive realized work merely by sharing its frame.
++        let (mut w,a,b,p,q)=temporary_priority_world();
++        w.cancel_project(q); w.assist(b,p).unwrap();
++        let project=w.construction.get_mut(p).unwrap();
++        project.progress=0.95; project.health=95.0;
++        w.enqueue_action(QueuedAction {side:0,sequence:1,apply_at_tick:w.tick,
++            action:StrategyAction::SetBuildPriority {builder:a,project_id:p,high:true,expires:w.tick+20}});
++        w.step_seconds(1.0);
++        assert_eq!(w.realized_build_work(0).len(),1);
++        assert_eq!(w.realized_build_work(0)[0].builder,a);
++        assert!((w.realized_build_work(0)[0].work-5.0).abs()<1e-10);
++        assert!((w.teams[0].economy.metal.stats.spent-5.0).abs()<1e-10);
++        assert!(w.build_priorities.is_empty());
++    }
++
++    #[test]
++    fn temporary_priority_expires_and_rejects_unrelated_builder_project() {
++        let (mut w,a,b,p,q) = temporary_priority_world();
++        assert!(crate::strategy::validate_action(0,&StrategyAction::SetBuildPriority {
++            builder:b,project_id:p,high:true,expires:w.tick+2},&w).is_err());
++        let expires=w.tick+1;
++        w.enqueue_action(QueuedAction {side:0,sequence:1,apply_at_tick:w.tick,
++            action:StrategyAction::SetBuildPriority {builder:a,project_id:p,high:true,expires}});
++        // Short physical steps keep both uncapped work requests equal. A full
++        // second would request 100% progress and cap p's second request at its
++        // remaining 90%, legitimately changing the normal-tier fair share.
++        w.step_seconds(0.1);
++        assert!(w.action_decisions[0].result.is_ok(), "{:?}", w.action_decisions);
++        assert_eq!(w.tick,expires);
++        let first_p=w.construction.get(p).unwrap().progress;
++        let first_q=w.construction.get(q).unwrap().progress;
++        assert!((first_p-0.01).abs()<1e-10,"high lease first step p={first_p}, q={first_q}");
++        assert_eq!(first_q,0.0);
++        let first_work=w.realized_build_work(0);
++        assert_eq!(first_work.len(),1);
++        assert_eq!(first_work[0].builder,a);
++        assert!((first_work[0].work-1.0).abs()<1e-10);
++        w.step_seconds(0.1);
++        assert!(w.build_priorities.is_empty());
++        let after_p=w.construction.get(p).unwrap().progress;
++        let after_q=w.construction.get(q).unwrap().progress;
++        assert!((after_p-0.015).abs()<1e-10,"expired lease p={after_p}, q={after_q}");
++        assert!((after_q-0.005).abs()<1e-10,"expired lease p={after_p}, q={after_q}");
++        let normal_work=w.realized_build_work(0);
++        assert_eq!(normal_work.len(),2);
++        assert!(normal_work.iter().all(|r|(r.work-0.5).abs()<1e-10),"{normal_work:?}");
++    }
++
++    #[test]
++    fn temporary_priority_clears_on_cancel_and_clear_is_idempotent() {
++        let (mut w,a,_,p,_) = temporary_priority_world();
++        w.enqueue_action(QueuedAction {side:0,sequence:1,apply_at_tick:w.tick,
++            action:StrategyAction::SetBuildPriority {builder:a,project_id:p,high:true,expires:w.tick+20}});
++        w.step_seconds(0.0);
++        w.cancel_project(p);
++        w.step_seconds(0.0);
++        assert!(w.build_priorities.is_empty());
++        assert!(crate::strategy::validate_action(0,&StrategyAction::SetBuildPriority {
++            builder:a,project_id:p,high:false,expires:0},&w).is_ok());
++    }
++
++    #[test]
++    fn temporary_priority_repair_builders_share_remaining_hp_and_pay_only_actual_gain() {
++        let (mut w,a,b,_,_) = temporary_priority_world();
++        let target=w.spawn_active(0,UnitDefId(1),Vec2::new(88.0,88.0),BuildFacing::South).unwrap();
++        w.entities.get_mut(target).unwrap().health=90.0;
++        w.repair_orders.insert(a,target); w.repair_orders.insert(b,target);
++        w.teams[0].economy.metal.stored=100.0; w.teams[0].economy.energy.stored=100.0;
++        w.advance_repairs(1.0);
++        assert_eq!(w.entities.get(target).unwrap().health,100.0);
++        assert!((w.teams[0].metrics.health_repaired-10.0).abs()<1e-10);
++        assert!((w.teams[0].economy.metal.stats.spent-10.0).abs()<1e-10);
++        assert!((w.teams[0].economy.energy.stats.spent-10.0).abs()<1e-10);
++    }
++
++    #[test]
++    fn temporary_priority_retains_upkeep_first_and_normal_legacy_fairness() {
++        let (mut w,a,_,p,q)=temporary_priority_world_upkeep(true);
++        w.enqueue_action(QueuedAction {side:0,sequence:1,apply_at_tick:w.tick,
++            action:StrategyAction::SetBuildPriority {builder:a,project_id:p,high:true,expires:w.tick+20}});
++        w.step_seconds(1.0);
++        assert_eq!(w.construction.get(p).unwrap().progress,0.0);
++        assert_eq!(w.construction.get(q).unwrap().progress,0.0);
++        assert!((w.teams[0].economy.energy.stats.spent-10.0).abs()<1e-10);
++        assert_eq!(w.teams[0].economy.metal.stats.spent,0.0);
++        let (mut normal,_,_,p,q)=temporary_priority_world();
++        let (mut cleared,a,_,project,_)=temporary_priority_world();
++        cleared.enqueue_action(QueuedAction {side:0,sequence:1,apply_at_tick:cleared.tick,
++            action:StrategyAction::SetBuildPriority {builder:a,project_id:project,high:false,expires:0}});
++        normal.step_seconds(1.0); cleared.step_seconds(1.0);
++        assert_eq!(normal.state_hash(),cleared.state_hash());
++        assert!((normal.construction.get(p).unwrap().progress-0.05).abs()<1e-10);
++        assert!((normal.construction.get(q).unwrap().progress-0.05).abs()<1e-10);
++    }
++
++    #[test]
++    fn temporary_priority_cannot_follow_new_assignment_or_extend_lease() {
++        let (mut w,a,_,p,_) = temporary_priority_world();
++        let expires=w.tick+20;
++        w.enqueue_action(QueuedAction {side:0,sequence:1,apply_at_tick:w.tick,
++            action:StrategyAction::SetBuildPriority {builder:a,project_id:p,high:true,expires}});
++        w.step_seconds(0.0);
++        w.enqueue_action(QueuedAction {side:0,sequence:2,apply_at_tick:w.tick,
++            action:StrategyAction::SetBuildPriority {builder:a,project_id:p,high:true,expires:expires+100}});
++        w.step_seconds(0.0);
++        assert_eq!(w.build_priorities.get(&a).unwrap().expires,expires);
++        assert!(crate::strategy::validate_action(0,&StrategyAction::SetBuildPriority {
++            builder:a,project_id:p,high:true,expires:w.tick+901},&w).is_err());
++        w.issue_build(a,UnitDefId(1),Vec2::new(88.0,40.0),BuildFacing::South,0).unwrap();
++        assert!(w.build_priorities.is_empty());
++    }
++
++
+ }

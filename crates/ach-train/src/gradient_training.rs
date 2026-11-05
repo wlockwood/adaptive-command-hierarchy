@@ -1,5 +1,8 @@
 //! Native imitation/DAgger and PPO training over compact policy episodes.
 
+pub mod pipeline;
+mod initial_snapshot;
+
 use super::*;
 use crate::gradient::{
     Adam, ppo_loss_and_gradient, supervised_loss_and_gradient, value_loss_and_gradient,
@@ -9,7 +12,305 @@ use ach_core::{
     policy::DensePolicy,
 };
 use ach_minibar::PolicyEpisode;
-use std::{borrow::Cow, io::Write};
+use std::{
+    borrow::Cow,
+    collections::VecDeque,
+    io::Write,
+    sync::{
+        Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
+};
+
+/// Optional episode-boundary and wall-clock telemetry; never changes model arithmetic or RNG.
+struct Activity {
+    state: Option<ActivityState>,
+}
+struct ActivityState {
+    path: PathBuf,
+    phase: &'static str,
+    fused_group_ends: Option<(usize, usize)>,
+    total: usize,
+    capacity: usize,
+    started: Instant,
+    counts: Mutex<ActivityCounts>,
+}
+#[derive(Default)]
+struct ActivityCounts {
+    completed: usize,
+    failed: usize,
+    ticks: u64,
+    peak: usize,
+    active: BTreeMap<usize, serde_json::Value>,
+    finished: VecDeque<serde_json::Value>,
+    tail_start: Option<f64>,
+    tail_end: Option<f64>,
+}
+struct ActiveJob<'a> {
+    activity: &'a Activity,
+    index: usize,
+    started: Option<Instant>,
+    finished: bool,
+}
+impl Activity {
+    fn new(phase: &'static str, total: usize, capacity: usize) -> Self {
+        Self::with_path(
+            std::env::var_os("ACH_TRAIN_ACTIVITY_FILE").map(PathBuf::from),
+            phase,
+            total,
+            capacity,
+        )
+    }
+    fn with_path(
+        path: Option<PathBuf>,
+        phase: &'static str,
+        total: usize,
+        capacity: usize,
+    ) -> Self {
+        let activity = Self {
+            state: path.map(|path| ActivityState {
+                path,
+                phase,
+                fused_group_ends: None,
+                total,
+                capacity,
+                started: Instant::now(),
+                counts: Mutex::new(ActivityCounts::default()),
+            }),
+        };
+        if let Some(state) = &activity.state
+            && let Ok(counts) = state.counts.lock()
+        {
+            Self::write(state, &counts, false);
+        }
+        activity
+    }
+    fn with_heartbeat<T>(&self, run: impl FnOnce() -> T) -> T {
+        if self.state.is_none() {
+            return run();
+        }
+        self.with_heartbeat_interval(std::time::Duration::from_secs(1), run)
+    }
+    fn with_heartbeat_interval<T>(
+        &self,
+        interval: std::time::Duration,
+        run: impl FnOnce() -> T,
+    ) -> T {
+        let Some(state) = &self.state else {
+            return run();
+        };
+        std::thread::scope(|scope| {
+            let (stop, receiver) = std::sync::mpsc::channel::<()>();
+            // The sender is a local guard: normal returns, errors and unwinding
+            // all disconnect it before the scope waits for its heartbeat thread.
+            // Failure to spawn optional telemetry must not abort training.
+            let _heartbeat = std::thread::Builder::new()
+                .name("ach-train-activity".into())
+                .spawn_scoped(scope, move || {
+                    while let Err(std::sync::mpsc::RecvTimeoutError::Timeout) =
+                        receiver.recv_timeout(interval)
+                    {
+                        if let Ok(counts) = state.counts.lock() {
+                            Self::write(state, &counts, false);
+                        }
+                    }
+                });
+            let result = run();
+            drop(stop);
+            result
+        })
+    }
+    fn start(
+        &self,
+        index: usize,
+        case: &Path,
+        seed: u64,
+        sampler_seed: Option<u64>,
+        estimated_work: u64,
+    ) -> ActiveJob<'_> {
+        let started = self.state.as_ref().map(|state| {
+            let now = Instant::now();
+            if let Ok(mut counts) = state.counts.lock() {
+                counts.active.insert(index, serde_json::json!({"job_index":index,"case":case,"seed":seed,"sampler_seed":sampler_seed,"estimated_work":estimated_work,"work_estimate_model":"max_ticks_times_initial_spawns_v1","work_estimate_is_heuristic":true,"start_seconds":state.started.elapsed().as_secs_f64()}));
+                if let Some((dev_end, train_end)) = state.fused_group_ends {
+                    let (group, local) = if index < dev_end {
+                        ("development_evaluation", index)
+                    } else if index < train_end {
+                        ("training_evaluation", index - dev_end)
+                    } else {
+                        ("rollouts", index - train_end)
+                    };
+                    if let Some(job) = counts.active.get_mut(&index) {
+                        job["group"] = group.into();
+                        job["group_job_index"] = local.into();
+                    }
+                }
+                counts.peak = counts.peak.max(counts.active.len());
+                if counts.completed + counts.failed + counts.active.len() == state.total
+                    && counts.active.len() == 1 && state.total > 1 {
+                    counts.tail_start.get_or_insert_with(|| state.started.elapsed().as_secs_f64());
+                }
+                Self::write(state, &counts, false);
+            }
+            now
+        });
+        ActiveJob {
+            activity: self,
+            index,
+            started,
+            finished: false,
+        }
+    }
+    fn write(state: &ActivityState, counts: &ActivityCounts, joined: bool) {
+        let elapsed = state.started.elapsed().as_secs_f64();
+        let active_jobs: Vec<_> = counts
+            .active
+            .values()
+            .map(|job| {
+                let mut job = job.clone();
+                if let Some(started) = job["start_seconds"].as_f64() {
+                    job["duration_seconds"] = (elapsed - started).max(0.0).into();
+                }
+                job
+            })
+            .collect();
+        let value = serde_json::json!({"schema_version":2,"phase":state.phase,"completed_episodes":counts.completed,"finished_episodes":counts.completed+counts.failed,"failed_episodes":counts.failed,"native_ticks":counts.ticks,"total_episodes":state.total,"worker_capacity":state.capacity,"active_workers":counts.active.len(),"peak_active_workers":counts.peak,"active_jobs":active_jobs,"recent_jobs":counts.finished,"recent_jobs_limit":256,"elapsed_seconds":elapsed,"episodes_per_second":counts.completed as f64/elapsed.max(f64::EPSILON),"ticks_per_second":counts.ticks as f64/elapsed.max(f64::EPSILON),"joined":joined,"single_job_tail_seconds":counts.tail_start.map(|start|counts.tail_end.unwrap_or(elapsed)-start)});
+        // A viewer briefly locking this optional file must not abort learning.
+        if let Ok(bytes) = serde_json::to_vec(&value) {
+            let _ = atomic_write(&state.path, &bytes);
+        }
+    }
+}
+impl Drop for Activity {
+    fn drop(&mut self) {
+        if let Some(state) = &self.state
+            && let Ok(counts) = state.counts.lock()
+        {
+            Self::write(state, &counts, true);
+        }
+    }
+}
+impl ActiveJob<'_> {
+    fn finish(mut self, ticks: u64) {
+        self.record(Some(ticks));
+    }
+    fn record(&mut self, ticks: Option<u64>) {
+        self.finished = true;
+        let (Some(state), Some(started)) = (&self.activity.state, self.started) else {
+            return;
+        };
+        if let Ok(mut counts) = state.counts.lock() {
+            if let Some(mut job) = counts.active.remove(&self.index) {
+                job["duration_seconds"] = started.elapsed().as_secs_f64().into();
+                job["native_ticks"] = serde_json::json!(ticks);
+                job["failed"] = ticks.is_none().into();
+                if counts.finished.len() == 256 {
+                    counts.finished.pop_front();
+                }
+                counts.finished.push_back(job);
+            }
+            counts.completed += usize::from(ticks.is_some());
+            counts.failed += usize::from(ticks.is_none());
+            counts.ticks += ticks.unwrap_or(0);
+            if counts.completed + counts.failed + counts.active.len() == state.total
+                && counts.active.len() == 1
+                && state.total > 1
+            {
+                counts
+                    .tail_start
+                    .get_or_insert_with(|| state.started.elapsed().as_secs_f64());
+            }
+            if counts.completed + counts.failed == state.total {
+                counts.tail_end = Some(state.started.elapsed().as_secs_f64());
+            }
+            Activity::write(state, &counts, false);
+        }
+    }
+}
+impl Drop for ActiveJob<'_> {
+    fn drop(&mut self) {
+        if !self.finished {
+            self.record(None);
+        }
+    }
+}
+
+/// A deterministic static cost heuristic; never a measured episode duration.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum EpisodeSchedule {
+    #[default]
+    InputOrder,
+    LongestEstimatedWorkFirstV1,
+}
+impl EpisodeSchedule {
+    fn is_input_order(&self) -> bool {
+        *self == Self::InputOrder
+    }
+}
+
+/// Optional initial-only join fusion; part of experiment identity when enabled.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum InitialPhaseFusion {
+    #[default]
+    Separate,
+    DevTrainFirstRolloutV1,
+}
+impl InitialPhaseFusion {
+    fn is_separate(&self) -> bool {
+        *self == Self::Separate
+    }
+}
+
+fn estimated_episode_work(case: &ScenarioCase) -> u64 {
+    case.config
+        .max_ticks
+        .saturating_mul(case.config.spawns.len().max(1) as u64)
+}
+
+/// Dispatch priority is independent of result order and all sampler assignment.
+fn execute_episode_jobs<T: Send, F: Fn(usize) -> T + Sync>(
+    pool: &rayon::ThreadPool,
+    count: usize,
+    schedule: EpisodeSchedule,
+    estimate: impl Fn(usize) -> u64,
+    run: F,
+) -> Vec<T> {
+    if schedule.is_input_order() {
+        return pool.install(|| (0..count).into_par_iter().map(&run).collect());
+    }
+    let estimates: Vec<_> = (0..count).map(estimate).collect();
+    let mut order: Vec<_> = (0..count).collect();
+    order.sort_by(|&a, &b| estimates[b].cmp(&estimates[a]).then(a.cmp(&b)));
+    let next = AtomicUsize::new(0);
+    let slots: Vec<_> = (0..count).map(|_| Mutex::new(None)).collect();
+    pool.scope(|scope| {
+        for _ in 0..pool.current_num_threads().min(order.len()) {
+            let run = &run;
+            let order = &order;
+            let next = &next;
+            let slots = &slots;
+            scope.spawn(move |_| {
+                loop {
+                    let position = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(&index) = order.get(position) else {
+                        break;
+                    };
+                    *slots[index].lock().expect("episode result slot poisoned") = Some(run(index));
+                }
+            });
+        }
+    });
+    slots
+        .into_iter()
+        .map(|slot| {
+            slot.into_inner()
+                .expect("episode result slot poisoned")
+                .expect("episode worker omitted result")
+        })
+        .collect()
+}
 
 const GRADIENT_CONFIG_VERSION: u32 = 1;
 const GRADIENT_CHECKPOINT_VERSION: u32 = 1;
@@ -19,6 +320,12 @@ const MAX_GRADIENT_BATCH: usize = 4096;
 
 fn actor_archive_disabled(interval: &usize) -> bool {
     *interval == 0
+}
+fn enabled(value: &bool) -> bool {
+    *value
+}
+fn disabled(value: &bool) -> bool {
+    !*value
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -42,6 +349,28 @@ impl ActorAdvantageBaseline {
         *self == Self::Gae
     }
 }
+
+/// Scaling of the eligible actor advantages before the PPO actor step. `standardize` (default, omitted from
+/// serialization) subtracts the batch mean, which turns an exact-zero reference delta into nonzero credit.
+/// `rms_scale` is opt-in and only defined for `initial_reference` credit: it divides by the RMS of the eligible
+/// advantages without subtracting a mean, so exact zeros stay zero and nonzero signs survive when the scaled
+/// value remains representable as nonzero f32. It is a numeric contract, not evidence that training improves.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ActorAdvantageNormalization {
+    #[default]
+    Standardize,
+    RmsScale,
+}
+
+impl ActorAdvantageNormalization {
+    pub fn is_standardize(&self) -> bool {
+        *self == Self::Standardize
+    }
+}
+
+/// Lower bound of the RMS denominator, equal to the standardizer's deviation floor.
+const RMS_DENOMINATOR_FLOOR: f64 = 1.0e-6;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -70,6 +399,12 @@ pub struct GradientTrainingConfig {
     pub development: Vec<PathBuf>,
     pub seeds: Vec<u64>,
     pub development_seeds: Vec<u64>,
+    /// Exact scenario seed lists replace the partition defaults when present.
+    #[serde(
+        skip_serializing_if = "BTreeMap::is_empty",
+        deserialize_with = "unique_seed_overrides"
+    )]
+    pub scenario_seed_overrides: BTreeMap<PathBuf, Vec<u64>>,
     pub side: usize,
     pub workers: usize,
     pub seed: u64,
@@ -88,12 +423,18 @@ pub struct GradientTrainingConfig {
     /// Observe sampled training episodes and PPO updates without changing them.
     #[serde(skip_serializing_if = "diagnostics_disabled")]
     pub diagnostics: bool,
+    /// Write a complete exclusive iteration-zero state during the counted startup.
+    #[serde(skip_serializing_if = "disabled")]
+    pub record_initial_state: bool,
     /// Reward contract for sampled PPO rewards, greedy train/development
     /// evaluation and baselines. `legacy` is omitted from serialized configs.
     #[serde(skip_serializing_if = "RewardProfile::is_legacy")]
     pub reward_profile: RewardProfile,
     #[serde(skip_serializing_if = "ActorAdvantageBaseline::is_gae")]
     pub actor_advantage_baseline: ActorAdvantageBaseline,
+    /// Opt-in scale-only actor advantage normalization (see `ActorAdvantageNormalization`).
+    #[serde(skip_serializing_if = "ActorAdvantageNormalization::is_standardize")]
+    pub actor_advantage_normalization: ActorAdvantageNormalization,
     /// Preserve the current raw actor at this update interval; zero disables archiving.
     #[serde(skip_serializing_if = "actor_archive_disabled")]
     pub actor_archive_interval: usize,
@@ -108,6 +449,20 @@ pub struct GradientTrainingConfig {
     /// unchanged arithmetic path.
     #[serde(skip_serializing_if = "sampling_temperature_default")]
     pub sampling_temperature: f32,
+    /// Omitted defaults preserve old experiment fingerprints. Sampled batches
+    /// can skip repeating all six scripted comparison policies every cycle.
+    #[serde(skip_serializing_if = "enabled")]
+    pub scripted_baselines: bool,
+    /// Parallel native evaluation with stable input-order accumulation.
+    #[serde(skip_serializing_if = "disabled")]
+    pub parallel_evaluation: bool,
+    /// Static max_ticks * max(initial spawn count, 1) heuristic, version 1.
+    /// Does not enable parallel evaluation or alter episode/sample assignment.
+    #[serde(skip_serializing_if = "EpisodeSchedule::is_input_order")]
+    pub episode_schedule: EpisodeSchedule,
+    /// Fuse independent initial PPO jobs, preserving canonical consumption.
+    #[serde(skip_serializing_if = "InitialPhaseFusion::is_separate")]
+    pub initial_phase_fusion: InitialPhaseFusion,
 }
 
 fn sampling_temperature_default(temperature: &f32) -> bool {
@@ -127,6 +482,7 @@ impl Default for GradientTrainingConfig {
             development: Vec::new(),
             seeds: vec![7],
             development_seeds: vec![11],
+            scenario_seed_overrides: BTreeMap::new(),
             side: 0,
             workers: 1,
             seed: 1,
@@ -143,10 +499,16 @@ impl Default for GradientTrainingConfig {
             initial_policy: None,
             teacher: PolicyTeacher::Coordinated,
             diagnostics: false,
+            record_initial_state: false,
             reward_profile: RewardProfile::Legacy,
             actor_advantage_baseline: ActorAdvantageBaseline::Gae,
+            actor_advantage_normalization: ActorAdvantageNormalization::Standardize,
             actor_archive_interval: 0,
             sampling_temperature: 1.0,
+            scripted_baselines: true,
+            parallel_evaluation: false,
+            episode_schedule: EpisodeSchedule::InputOrder,
+            initial_phase_fusion: InitialPhaseFusion::Separate,
         }
     }
 }
@@ -158,6 +520,11 @@ impl GradientTrainingConfig {
     }
 
     fn validate_shape(&self) -> Result<(), String> {
+        if !self.initial_phase_fusion.is_separate()
+            && (self.algorithm != GradientAlgorithm::Ppo || !self.parallel_evaluation)
+        {
+            return Err("initial_phase_fusion requires PPO and parallel_evaluation".into());
+        }
         if self.actor_advantage_baseline == ActorAdvantageBaseline::InitialReference
             && (self.algorithm != GradientAlgorithm::Ppo
                 || self.gamma != 1.0
@@ -165,6 +532,11 @@ impl GradientTrainingConfig {
                 || self.initial_policy.is_none())
         {
             return Err("initial_reference actor advantage requires PPO, gamma=1, gae_lambda=1 and explicit initial_policy".into());
+        }
+        if self.actor_advantage_normalization == ActorAdvantageNormalization::RmsScale
+            && self.actor_advantage_baseline != ActorAdvantageBaseline::InitialReference
+        {
+            return Err("rms_scale actor advantage normalization is defined only for initial_reference credit".into());
         }
         if self.schema_version != GRADIENT_CONFIG_VERSION {
             return Err(format!(
@@ -238,6 +610,9 @@ impl GradientTrainingConfig {
         if !train.is_disjoint(&development) {
             return Err("train and development scenarios must not overlap".into());
         }
+        if !self.scenario_seed_overrides.is_empty() {
+            self.as_parent_config().validate_shape()?;
+        }
         Ok(())
     }
 
@@ -261,7 +636,7 @@ impl GradientTrainingConfig {
             allow_infeasible_reference: false,
             aggregate_loss_cap: None,
             safe_search: None,
-            scenario_seed_overrides: Default::default(),
+            scenario_seed_overrides: self.scenario_seed_overrides.clone(),
         }
     }
 }
@@ -355,67 +730,85 @@ fn collect_initial_reference(
     if config.actor_advantage_baseline.is_gae() {
         return Ok(None);
     }
-    let mut rows = Vec::new();
-    for (case_index, case) in cases.iter().enumerate() {
-        let scenario_sha256 = sha256(&fs::read(&case.source).map_err(display_err)?);
-        for &seed in &config.seeds {
-            let mut episode = case.config.clone();
-            episode.seed = seed;
-            let bot = &mut episode.bots[config.side];
-            bot.platoon_policy = PlatoonPolicy::Learned;
-            bot.platoon_model = Some(actor.clone());
-            let metrics = case.prepared.run_metrics(&episode).map_err(display_err)?;
-            if metrics.summary.rejected != 0 {
-                return Err("initial reference episode rejected engine orders".into());
+    let activity = Activity::new(
+        "initial_reference",
+        cases
+            .iter()
+            .map(|case| gradient_case_seeds(config, &case.source, &config.seeds).len())
+            .sum(),
+        1,
+    );
+    activity.with_heartbeat(|| {
+        let mut rows = Vec::new();
+        for (case_index, case) in cases.iter().enumerate() {
+            let scenario_sha256 = sha256(&fs::read(&case.source).map_err(display_err)?);
+            for &seed in gradient_case_seeds(config, &case.source, &config.seeds) {
+                let active = activity.start(
+                    rows.len(),
+                    &case.source,
+                    seed,
+                    None,
+                    estimated_episode_work(case),
+                );
+                let mut episode = case.config.clone();
+                episode.seed = seed;
+                let bot = &mut episode.bots[config.side];
+                bot.platoon_policy = PlatoonPolicy::Learned;
+                bot.platoon_model = Some(actor.clone());
+                let metrics = case.prepared.run_metrics(&episode).map_err(display_err)?;
+                if metrics.summary.rejected != 0 {
+                    return Err("initial reference episode rejected engine orders".into());
+                }
+                let outcome = metrics
+                    .summary
+                    .outcomes
+                    .iter()
+                    .find(|outcome| outcome.side as usize == config.side)
+                    .ok_or("initial reference omitted controlled outcome")?;
+                let score = case
+                    .reward(
+                        config.reward_profile,
+                        config.side,
+                        outcome,
+                        metrics.summary.issued_actions,
+                        &metrics.objective_success_ticks,
+                        metrics.summary.ticks,
+                    )
+                    .total;
+                if !score.is_finite() {
+                    return Err("initial reference score is non-finite".into());
+                }
+                rows.push(InitialReferenceRow {
+                    case_index,
+                    scenario_sha256: scenario_sha256.clone(),
+                    seed,
+                    score,
+                    ticks: metrics.summary.ticks,
+                });
+                active.finish(metrics.summary.ticks);
             }
-            let outcome = metrics
-                .summary
-                .outcomes
-                .iter()
-                .find(|outcome| outcome.side as usize == config.side)
-                .ok_or("initial reference omitted controlled outcome")?;
-            let score = case
-                .reward(
-                    config.reward_profile,
-                    config.side,
-                    outcome,
-                    metrics.summary.issued_actions,
-                    &metrics.objective_success_ticks,
-                    metrics.summary.ticks,
-                )
-                .total;
-            if !score.is_finite() {
-                return Err("initial reference score is non-finite".into());
-            }
-            rows.push(InitialReferenceRow {
-                case_index,
-                scenario_sha256: scenario_sha256.clone(),
-                seed,
-                score,
-                ticks: metrics.summary.ticks,
-            });
         }
-    }
-    Ok(Some(InitialReference {
-        schema_version: 1,
-        initial_policy_sha256: sha256(
-            &fs::read(
-                config
-                    .initial_policy
-                    .as_ref()
-                    .ok_or("initial reference requires initial_policy")?,
-            )
-            .map_err(display_err)?,
-        ),
-        input_fingerprint: input_fingerprint.into(),
-        build_identity: build_identity(),
-        side: config.side,
-        reward_profile: config.reward_profile,
-        rows_sha256: sha256(&serde_json::to_vec(&rows).map_err(display_err)?),
-        episodes: rows.len() as u64,
-        native_ticks: rows.iter().map(|row| row.ticks).sum(),
-        rows,
-    }))
+        Ok(Some(InitialReference {
+            schema_version: 1,
+            initial_policy_sha256: sha256(
+                &fs::read(
+                    config
+                        .initial_policy
+                        .as_ref()
+                        .ok_or("initial reference requires initial_policy")?,
+                )
+                .map_err(display_err)?,
+            ),
+            input_fingerprint: input_fingerprint.into(),
+            build_identity: build_identity(),
+            side: config.side,
+            reward_profile: config.reward_profile,
+            rows_sha256: sha256(&serde_json::to_vec(&rows).map_err(display_err)?),
+            episodes: rows.len() as u64,
+            native_ticks: rows.iter().map(|row| row.ticks).sum(),
+            rows,
+        }))
+    })
 }
 
 fn validate_initial_reference(checkpoint: &GradientCheckpoint) -> Result<(), String> {
@@ -441,15 +834,28 @@ fn validate_initial_reference(checkpoint: &GradientCheckpoint) -> Result<(), Str
         || table.build_identity != checkpoint.build_identity
         || table.side != config.side
         || table.reward_profile != config.reward_profile
-        || table.rows.len() != config.train.len() * config.seeds.len()
+        || table.rows.len()
+            != config
+                .train
+                .iter()
+                .map(|path| gradient_case_seeds(config, path, &config.seeds).len())
+                .sum::<usize>()
         || table.episodes != table.rows.len() as u64
         || table.rows_sha256 != sha256(&serde_json::to_vec(&table.rows).map_err(display_err)?)
     {
         return Err("initial reference identity, rows or integrity hash mismatch".into());
     }
     let mut total_ticks = 0u64;
-    for (index, row) in table.rows.iter().enumerate() {
-        let case_index = index / config.seeds.len();
+    let expected = config
+        .train
+        .iter()
+        .enumerate()
+        .flat_map(|(case_index, path)| {
+            gradient_case_seeds(config, path, &config.seeds)
+                .iter()
+                .map(move |&seed| (case_index, seed))
+        });
+    for (row, (case_index, seed)) in table.rows.iter().zip(expected) {
         let scenario = config.train[case_index]
             .canonicalize()
             .map_err(display_err)?;
@@ -458,7 +864,7 @@ fn validate_initial_reference(checkpoint: &GradientCheckpoint) -> Result<(), Str
                 .map_err(display_err)?;
         if row.case_index != case_index
             || row.scenario_sha256 != sha256(&fs::read(&scenario).map_err(display_err)?)
-            || row.seed != config.seeds[index % config.seeds.len()]
+            || row.seed != seed
             || !row.score.is_finite()
             || row.ticks == 0
             || row.ticks > scenario_config.max_ticks
@@ -555,7 +961,7 @@ pub fn run_new(
         .parent()
         .ok_or("config has no parent directory")?
         .to_owned();
-    resolve_gradient_paths(&mut config, &config_dir);
+    resolve_gradient_paths(&mut config, &config_dir)?;
     let parent_config = config.as_parent_config();
     let fingerprint = gradient_fingerprint(&config, &parent_config)?;
     let inputs = gradient_bundle_inputs(&config, &parent_config)?;
@@ -567,21 +973,22 @@ pub fn run_new(
     let actor = initial_actor(&config, &mut rng)?;
     let critic = new_critic(&actor, &mut rng)?;
     let critic_parameter_count = critic.parameters.len();
-    let baselines = pool.install(|| evaluate_baselines(&development, &parent_config))?;
-    let baseline_stats = evaluate_cases(
-        &development,
-        &parent_config,
-        &actor,
-        &config.development_seeds,
-    )?;
-    let train_stats = evaluate_cases(&train, &parent_config, &actor, &config.seeds)?;
+    // Validate output publication before any expensive native startup episodes.
+    // In particular a missing parent must fail before work becomes unrecordable.
+    fs::create_dir(output).map_err(display_err)?;
+    let baselines = if config.scripted_baselines {
+        pool.install(|| evaluate_baselines(&development, &parent_config))?
+    } else {
+        Vec::new()
+    };
+    let (baseline_stats, train_stats, warm) =
+        collect_initial_phases(&config, &actor, &rng, &train, &development, &pool, true)?;
     // Explicit one-time work; this never touches the sampler/optimizer RNG.
     let initial_reference = collect_initial_reference(&config, &train, &actor, &fingerprint)?;
     let reference_episodes = initial_reference.as_ref().map_or(0, |table| table.episodes);
     let reference_ticks = initial_reference
         .as_ref()
         .map_or(0, |table| table.native_ticks);
-    fs::create_dir(output).map_err(display_err)?;
     let mut checkpoint = GradientCheckpoint {
         schema_version: GRADIENT_CHECKPOINT_VERSION,
         build_identity: build_identity(),
@@ -611,13 +1018,303 @@ pub fn run_new(
         baselines,
         initial_reference,
     };
+    if checkpoint.config.record_initial_state {
+        initial_snapshot::publish(output, &checkpoint, &raw)?;
+    }
     save_gradient_artifacts(output, &checkpoint)?;
     if checkpoint.config.actor_archive_interval > 0 {
         write_actor_archive(output, &checkpoint, 0)?;
         save_gradient_report(output, &checkpoint, Some(0))?;
     }
     let target = checkpoint.config.iterations;
-    gradient_train_loop(output, &mut checkpoint, train, development, pool, target)
+    gradient_train_loop(
+        output,
+        &mut checkpoint,
+        train,
+        development,
+        pool,
+        target,
+        warm,
+    )
+}
+
+/// Start an immutable new PPO data batch while retaining all learning state.
+/// Ordinary resume still rejects changed data. Batch-local model selection is
+/// reset because scores from different sampled encounters are not comparable.
+pub fn fork_run(
+    source: &Path,
+    config_path: &Path,
+    output: &Path,
+    iterations_override: Option<usize>,
+) -> Result<(), String> {
+    if output.exists() {
+        return Err(format!("refusing to overwrite {}", output.display()));
+    }
+    let source_bytes = fs::read(source.join("checkpoint.json")).map_err(display_err)?;
+    let old: GradientCheckpoint = serde_json::from_slice(&source_bytes).map_err(display_err)?;
+    if old.schema_version != GRADIENT_CHECKPOINT_VERSION || old.build_identity != build_identity() {
+        return Err("fork source checkpoint/runtime identity differs".into());
+    }
+    old.config.validate_shape()?;
+    if old.config.algorithm != GradientAlgorithm::Ppo || old.completed_iterations == 0 {
+        return Err("fork requires a committed PPO update".into());
+    }
+    let old_parent = old.config.as_parent_config();
+    if gradient_fingerprint(&old.config, &old_parent)? != old.input_fingerprint
+        || gradient_bundle_inputs(&old.config, &old_parent)? != old.bundle_inputs
+    {
+        return Err("fork source input identity changed".into());
+    }
+    platoon_policy::validate_model(&old.actor).map_err(display_err)?;
+    platoon_policy::validate_model(&old.best_actor).map_err(display_err)?;
+    old.critic.validate().map_err(display_err)?;
+    validate_adam_state(&old.actor_optimizer, old.actor.parameters.len())?;
+    validate_adam_state(&old.critic_optimizer, old.critic.parameters.len())?;
+    validate_initial_reference(&old)?;
+    if old.rng.state == 0
+        || old.critic.input_names != old.actor.input_names
+        || old.critic.feature_schema != old.actor.feature_schema
+        || old.critic.hidden != old.actor.hidden
+        || old.critic.action_names != ["value"]
+        || old.completed_iterations > old.config.iterations
+    {
+        return Err("fork source contains inconsistent learning state".into());
+    }
+    let mut config: GradientTrainingConfig =
+        serde_json::from_slice(&fs::read(config_path).map_err(display_err)?)
+            .map_err(display_err)?;
+    let target = iterations_override.unwrap_or(config.iterations);
+    if target > MAX_GRADIENT_ITERATIONS {
+        return Err("fork iteration limit exceeded".into());
+    }
+    config.iterations = target.max(1);
+    config.validate_shape()?;
+    let canonical = config_path.canonicalize().map_err(display_err)?;
+    resolve_gradient_paths(
+        &mut config,
+        canonical.parent().ok_or("config has no parent")?,
+    )?;
+    let semantic = |cfg: &GradientTrainingConfig| -> Result<serde_json::Value, String> {
+        let mut value = serde_json::to_value(cfg).map_err(display_err)?;
+        for field in [
+            "train",
+            "development",
+            "seeds",
+            "development_seeds",
+            "scenario_seed_overrides",
+            "iterations",
+            "initial_policy",
+        ] {
+            value
+                .as_object_mut()
+                .ok_or("invalid config object")?
+                .remove(field);
+        }
+        Ok(value)
+    };
+    if semantic(&config)? != semantic(&old.config)? {
+        return Err("fork optimizer, algorithm or feature controls changed".into());
+    }
+    let mut check_rng = old.rng.clone();
+    if initial_actor(&config, &mut check_rng)? != old.actor {
+        return Err("fork initial policy differs from source raw actor".into());
+    }
+    let parent = config.as_parent_config();
+    let fingerprint = gradient_fingerprint(&config, &parent)?;
+    let inputs = gradient_bundle_inputs(&config, &parent)?;
+    let train = prepare_cases(&config.train, config.side)?;
+    let development = prepare_cases(&config.development, config.side)?;
+    validate_resolved_partitions(&train, &development)?;
+    let pool = worker_pool(config.workers)?;
+    let baselines = if config.scripted_baselines {
+        pool.install(|| evaluate_baselines(&development, &parent))?
+    } else {
+        Vec::new()
+    };
+    let (dev, baseline, warm) = collect_initial_phases(
+        &config,
+        &old.actor,
+        &old.rng,
+        &train,
+        &development,
+        &pool,
+        target > 0,
+    )?;
+    let initial_reference = collect_initial_reference(&config, &train, &old.actor, &fingerprint)?;
+    let reference_episodes = initial_reference.as_ref().map_or(0, |r| r.episodes);
+    let reference_ticks = initial_reference.as_ref().map_or(0, |r| r.native_ticks);
+    let lineage = serde_json::json!({"schema_version":1,"source_checkpoint":source.canonicalize().map_err(display_err)?.join("checkpoint.json"),"source_checkpoint_sha256":sha256(&source_bytes),"source_input_fingerprint":old.input_fingerprint,"parent_iterations":old.completed_iterations,"parent_episodes":old.completed_episodes,"parent_ticks":old.native_ticks,"transfer":"raw actor, critic, actor Adam, critic Adam and sampler RNG unchanged; fresh batch-local evaluation"});
+    let mut checkpoint = GradientCheckpoint {
+        schema_version: GRADIENT_CHECKPOINT_VERSION,
+        build_identity: build_identity(),
+        config,
+        input_fingerprint: fingerprint,
+        bundle_inputs: inputs,
+        actor: old.actor.clone(),
+        critic: old.critic,
+        actor_optimizer: old.actor_optimizer,
+        critic_optimizer: old.critic_optimizer,
+        rng: old.rng,
+        completed_iterations: 0,
+        best_development_score: dev.score,
+        best_train_rollout_score_before_update: baseline.score,
+        best_train_rollout_behavior: RolloutBehavior::Greedy,
+        best_iteration: 0,
+        best_actor: old.actor,
+        completed_episodes: (dev.episodes
+            + baseline.episodes
+            + baselines.iter().map(|b| b.stats.episodes).sum::<usize>())
+            as u64
+            + reference_episodes,
+        native_ticks: dev.native_ticks
+            + baseline.native_ticks
+            + baselines.iter().map(|b| b.stats.native_ticks).sum::<u64>()
+            + reference_ticks,
+        imitation_examples: Vec::new(),
+        baselines,
+        initial_reference,
+    };
+    fs::create_dir(output).map_err(display_err)?;
+    atomic_write(
+        &output.join("fork-source.json"),
+        &serde_json::to_vec_pretty(&lineage).map_err(display_err)?,
+    )?;
+    save_gradient_artifacts(output, &checkpoint)?;
+    if checkpoint.config.actor_archive_interval > 0 {
+        write_actor_archive(output, &checkpoint, 0)?;
+        save_gradient_report(output, &checkpoint, Some(0))?;
+    }
+    gradient_train_loop(
+        output,
+        &mut checkpoint,
+        train,
+        development,
+        pool,
+        target,
+        warm,
+    )
+}
+
+fn evaluate_for_config(
+    cases: &[ScenarioCase],
+    config: &GradientTrainingConfig,
+    model: &DensePolicy,
+    pool: &rayon::ThreadPool,
+    training: bool,
+) -> Result<EvaluationStats, String> {
+    let defaults = if training {
+        &config.seeds
+    } else {
+        &config.development_seeds
+    };
+    let parent = config.as_parent_config();
+    if !config.parallel_evaluation {
+        return pool.install(|| {
+            if std::env::var_os("ACH_TRAIN_ACTIVITY_FILE").is_none() {
+                evaluate_cases(cases, &parent, model, defaults)
+            } else {
+                evaluate_gradient_policy(
+                    cases,
+                    &parent,
+                    PlatoonPolicy::Learned,
+                    Some(model),
+                    defaults,
+                    if training {
+                        "training_evaluation"
+                    } else {
+                        "development_evaluation"
+                    },
+                )
+            }
+        });
+    }
+    let jobs: Vec<_> = cases
+        .iter()
+        .enumerate()
+        .flat_map(|(index, c)| {
+            gradient_case_seeds(config, &c.source, defaults)
+                .iter()
+                .map(move |&seed| (index, seed))
+        })
+        .collect();
+    let activity = Activity::new(
+        if training {
+            "training_evaluation"
+        } else {
+            "development_evaluation"
+        },
+        jobs.len(),
+        config.workers,
+    );
+    let run = |job_index: usize| {
+        let (index, seed) = jobs[job_index];
+        run_evaluation_job(&cases[index], seed, config, model, &activity, job_index)
+    };
+    let results: Vec<Result<EpisodeMetrics, String>> = activity.with_heartbeat(|| {
+        execute_episode_jobs(
+            pool,
+            jobs.len(),
+            config.episode_schedule,
+            |i| estimated_episode_work(&cases[jobs[i].0]),
+            run,
+        )
+    });
+    reduce_evaluation_results(cases, config, &jobs, results)
+}
+
+fn run_evaluation_job(
+    case: &ScenarioCase,
+    seed: u64,
+    config: &GradientTrainingConfig,
+    model: &DensePolicy,
+    activity: &Activity,
+    job_index: usize,
+) -> Result<EpisodeMetrics, String> {
+    let active = activity.start(
+        job_index,
+        &case.source,
+        seed,
+        None,
+        estimated_episode_work(case),
+    );
+    let mut episode = case.config.clone();
+    episode.seed = seed;
+    episode.bots[config.side].platoon_policy = PlatoonPolicy::Learned;
+    episode.bots[config.side].platoon_model = Some(model.clone());
+    let metrics = case.prepared.run_metrics(&episode).map_err(display_err)?;
+    active.finish(metrics.summary.ticks);
+    Ok(metrics)
+}
+
+fn reduce_evaluation_results(
+    cases: &[ScenarioCase],
+    config: &GradientTrainingConfig,
+    jobs: &[(usize, u64)],
+    results: Vec<Result<EpisodeMetrics, String>>,
+) -> Result<EvaluationStats, String> {
+    let mut stats = EvaluationStats::default();
+    for ((index, _), metrics) in jobs.iter().zip(results) {
+        let metrics = metrics?;
+        if config.reward_profile == RewardProfile::ResourceValueV1
+            && !metrics
+                .summary
+                .outcomes
+                .iter()
+                .find(|o| o.side as usize == config.side)
+                .is_some_and(reward::resource_accounting_valid)
+        {
+            return Err("native evaluation has invalid resource accounting".into());
+        }
+        accumulate(
+            &mut stats,
+            &metrics,
+            config.side,
+            &cases[*index],
+            config.reward_profile,
+        );
+    }
+    finish_stats(&mut stats);
+    Ok(stats)
 }
 
 pub fn resume_run(run_dir: &Path, additional_iterations: usize) -> Result<(), String> {
@@ -716,16 +1413,149 @@ pub fn resume_run(run_dir: &Path, additional_iterations: usize) -> Result<(), St
         return Err("total gradient iterations exceed configured safety limit".into());
     }
     checkpoint.config.iterations = target;
-    gradient_train_loop(run_dir, &mut checkpoint, train, development, pool, target)
+    gradient_train_loop(
+        run_dir,
+        &mut checkpoint,
+        train,
+        development,
+        pool,
+        target,
+        None,
+    )
 }
 
-fn resolve_gradient_paths(config: &mut GradientTrainingConfig, base: &Path) {
-    for path in config.train.iter_mut().chain(&mut config.development) {
-        resolve_path(path, base);
-    }
+fn resolve_gradient_paths(config: &mut GradientTrainingConfig, base: &Path) -> Result<(), String> {
+    let mut parent = config.as_parent_config();
+    resolve_config_paths(&mut parent, base)?;
+    config.train = parent.train;
+    config.development = parent.development;
+    config.scenario_seed_overrides = parent.scenario_seed_overrides;
     if let Some(path) = config.initial_policy.as_mut() {
         resolve_path(path, base);
     }
+    Ok(())
+}
+
+fn gradient_case_seeds<'a>(
+    config: &'a GradientTrainingConfig,
+    path: &Path,
+    defaults: &'a [u64],
+) -> &'a [u64] {
+    config
+        .scenario_seed_overrides
+        .get(path)
+        .map_or(defaults, Vec::as_slice)
+}
+
+// Preserve the original evaluation path and arithmetic for legacy experiments.
+fn evaluate_cases(
+    cases: &[ScenarioCase],
+    config: &TrainingConfig,
+    model: &DensePolicy,
+    seeds: &[u64],
+) -> Result<EvaluationStats, String> {
+    if config.scenario_seed_overrides.is_empty() {
+        return super::evaluate_cases(cases, config, model, seeds);
+    }
+    evaluate_gradient_policy(
+        cases,
+        config,
+        PlatoonPolicy::Learned,
+        Some(model),
+        seeds,
+        "serial_evaluation",
+    )
+}
+
+fn evaluate_gradient_policy(
+    cases: &[ScenarioCase],
+    config: &TrainingConfig,
+    policy: PlatoonPolicy,
+    model: Option<&DensePolicy>,
+    defaults: &[u64],
+    phase: &'static str,
+) -> Result<EvaluationStats, String> {
+    let activity = Activity::new(
+        phase,
+        cases
+            .iter()
+            .map(|case| {
+                config
+                    .scenario_seed_overrides
+                    .get(&case.source)
+                    .map_or(defaults, Vec::as_slice)
+                    .len()
+            })
+            .sum(),
+        1,
+    );
+    activity.with_heartbeat(|| {
+        let mut stats = EvaluationStats::default();
+        for case in cases {
+            let seeds = config
+                .scenario_seed_overrides
+                .get(&case.source)
+                .map_or(defaults, Vec::as_slice);
+            for &seed in seeds {
+                let active = activity.start(
+                    stats.episodes,
+                    &case.source,
+                    seed,
+                    None,
+                    estimated_episode_work(case),
+                );
+                let mut episode = case.config.clone();
+                episode.seed = seed;
+                episode.bots[config.side].platoon_policy = policy;
+                episode.bots[config.side].platoon_model = model.cloned();
+                let metrics = case.prepared.run_metrics(&episode).map_err(display_err)?;
+                active.finish(metrics.summary.ticks);
+                accumulate(
+                    &mut stats,
+                    &metrics,
+                    config.side,
+                    case,
+                    config.reward_profile,
+                );
+            }
+        }
+        finish_stats(&mut stats);
+        Ok(stats)
+    })
+}
+
+fn evaluate_baselines(
+    cases: &[ScenarioCase],
+    config: &TrainingConfig,
+) -> Result<Vec<BaselineResult>, String> {
+    if config.scenario_seed_overrides.is_empty()
+        && std::env::var_os("ACH_TRAIN_ACTIVITY_FILE").is_none()
+    {
+        return super::evaluate_baselines(cases, config);
+    }
+    [
+        ("legacy", PlatoonPolicy::Legacy),
+        ("coordinated", PlatoonPolicy::Coordinated),
+        ("direct", PlatoonPolicy::Direct),
+        ("screen", PlatoonPolicy::Screen),
+        ("pincer", PlatoonPolicy::Pincer),
+        ("regroup", PlatoonPolicy::Regroup),
+    ]
+    .into_iter()
+    .map(|(name, policy)| {
+        Ok(BaselineResult {
+            policy: name.into(),
+            stats: evaluate_gradient_policy(
+                cases,
+                config,
+                policy,
+                None,
+                &config.development_seeds,
+                "scripted_evaluation",
+            )?,
+        })
+    })
+    .collect()
 }
 
 fn gradient_bundle_inputs(
@@ -1347,6 +2177,30 @@ fn temperature_summary(
     })
 }
 
+/// Keep legacy history metadata unchanged; expose opt-in RMS credit even at T=1.
+fn append_actor_advantage_history(
+    row: &mut serde_json::Value,
+    config: &GradientTrainingConfig,
+    episodes: &[TemperatureEpisode],
+    actor_advantage: Option<serde_json::Value>,
+) {
+    if config.actor_advantage_normalization == ActorAdvantageNormalization::RmsScale {
+        row["actor_advantage_normalization"] = "rms_scale".into();
+    }
+    if config.tempered() {
+        row["sampling_temperature"] = temperature_summary(
+            config.sampling_temperature,
+            episodes,
+            actor_advantage.unwrap_or(serde_json::Value::Null),
+        );
+    } else if config.actor_advantage_normalization == ActorAdvantageNormalization::RmsScale
+        || (config.diagnostics
+            && config.actor_advantage_baseline == ActorAdvantageBaseline::InitialReference)
+    {
+        row["actor_advantage"] = actor_advantage.unwrap_or(serde_json::Value::Null);
+    }
+}
+
 /// Outcome of one PPO update: the existing opt-in diagnostics plus the
 /// enabled-only advantage counts (`sampling_temperature != 1.0`).
 #[derive(Default)]
@@ -1379,9 +2233,214 @@ fn apply_initial_reference_advantage(
     Ok(())
 }
 
+/// Scale-only normalization of the eligible actor advantages: divide by their RMS (floored), subtract nothing.
+/// Ineligible samples neither contribute to the RMS nor change. Exact zeros stay zero; extreme dynamic range
+/// can underflow scaled nonzero f32 values to zero.
+/// Non-finite inputs are refused before any sample is touched. Returns the denominator that was used.
+fn rms_scale_actor_advantages(samples: &mut [PpoSample]) -> Result<f64, String> {
+    let eligible: Vec<f64> = samples
+        .iter()
+        .filter(|sample| sample.actor_eligible)
+        .map(|sample| f64::from(sample.advantage))
+        .collect();
+    if eligible.iter().any(|value| !value.is_finite()) {
+        return Err("rms_scale actor advantage input is non-finite".into());
+    }
+    if eligible.is_empty() {
+        return Ok(1.0);
+    }
+    let rms =
+        (eligible.iter().map(|value| value * value).sum::<f64>() / eligible.len() as f64).sqrt();
+    if !rms.is_finite() {
+        return Err("rms_scale actor advantage denominator is non-finite".into());
+    }
+    let denominator = rms.max(RMS_DENOMINATOR_FLOOR);
+    for sample in samples.iter_mut().filter(|sample| sample.actor_eligible) {
+        let scaled = f64::from(sample.advantage) / denominator;
+        if !scaled.is_finite() || scaled.abs() > f64::from(f32::MAX) {
+            return Err("rms_scale actor advantage overflowed f32".into());
+        }
+        sample.advantage = scaled as f32;
+    }
+    Ok(denominator)
+}
+
 struct RolloutJob {
     case_index: usize,
     seed: u64,
+}
+
+type RawRollout = Result<(usize, PolicyEpisode, RewardComponents), String>;
+
+/// Ephemeral speculative work. The real sampler advances only at consumption.
+struct WarmRollouts {
+    rng_before: DeterministicRng,
+    rng_after: DeterministicRng,
+    sample_seeds: Vec<u64>,
+    collection_seconds: Option<f64>,
+    runs: Result<Vec<RawRollout>, String>,
+}
+
+impl WarmRollouts {
+    fn consume(self, rng: &mut DeterministicRng) -> Result<Vec<RawRollout>, String> {
+        if *rng != self.rng_before {
+            return Err("warm rollout sampler pre-state mismatch".into());
+        }
+        for expected in self.sample_seeds {
+            if rng.next_u64() != expected {
+                return Err("warm rollout sampler seed mismatch".into());
+            }
+        }
+        if *rng != self.rng_after {
+            return Err("warm rollout sampler post-state mismatch".into());
+        }
+        self.runs
+    }
+}
+
+enum InitialResult {
+    Evaluation(Result<EpisodeMetrics, String>),
+    Rollout(RawRollout),
+}
+
+/// Group reductions retain the original error precedence and accumulation order.
+fn collect_initial_phases(
+    config: &GradientTrainingConfig,
+    actor: &DensePolicy,
+    rng: &DeterministicRng,
+    train: &[ScenarioCase],
+    development: &[ScenarioCase],
+    pool: &rayon::ThreadPool,
+    collect_first_rollout: bool,
+) -> Result<(EvaluationStats, EvaluationStats, Option<WarmRollouts>), String> {
+    if config.initial_phase_fusion.is_separate() {
+        let dev = evaluate_for_config(development, config, actor, pool, false)?;
+        let train = evaluate_for_config(train, config, actor, pool, true)?;
+        return Ok((dev, train, None));
+    }
+    let evaluation_jobs = |cases: &[ScenarioCase], defaults: &[u64]| -> Vec<(usize, u64)> {
+        cases
+            .iter()
+            .enumerate()
+            .flat_map(|(index, case)| {
+                gradient_case_seeds(config, &case.source, defaults)
+                    .iter()
+                    .map(move |&seed| (index, seed))
+            })
+            .collect()
+    };
+    let dev_jobs = evaluation_jobs(development, &config.development_seeds);
+    let train_jobs = evaluation_jobs(train, &config.seeds);
+    let mut preview_rng = rng.clone();
+    let rollout_jobs: Vec<_> = if collect_first_rollout {
+        train_jobs
+            .iter()
+            .map(|&(case_index, seed)| (RolloutJob { case_index, seed }, preview_rng.next_u64()))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    // Setup failures belong after baseline checkpoint/archive/reference work.
+    let rollout_actor = if collect_first_rollout {
+        actor_view(actor, config.sampling_temperature).map(Some)
+    } else {
+        Ok(None)
+    };
+    let dev_end = dev_jobs.len();
+    let train_end = dev_end + train_jobs.len();
+    let count = train_end
+        + if rollout_actor.is_ok() {
+            rollout_jobs.len()
+        } else {
+            0
+        };
+    let mut activity = Activity::new("initial_phase_fusion", count, config.workers);
+    if let Some(state) = &mut activity.state {
+        state.fused_group_ends = Some((dev_end, train_end));
+    }
+    let collection_clock = activity.state.as_ref().map(|_| Instant::now());
+    let results = activity.with_heartbeat(|| {
+        execute_episode_jobs(
+            pool,
+            count,
+            config.episode_schedule,
+            |index| {
+                if index < dev_end {
+                    estimated_episode_work(&development[dev_jobs[index].0])
+                } else if index < train_end {
+                    estimated_episode_work(&train[train_jobs[index - dev_end].0])
+                } else {
+                    estimated_episode_work(&train[rollout_jobs[index - train_end].0.case_index])
+                }
+            },
+            |index| {
+                if index < dev_end {
+                    let (case_index, seed) = dev_jobs[index];
+                    InitialResult::Evaluation(run_evaluation_job(
+                        &development[case_index],
+                        seed,
+                        config,
+                        actor,
+                        &activity,
+                        index,
+                    ))
+                } else if index < train_end {
+                    let (case_index, seed) = train_jobs[index - dev_end];
+                    InitialResult::Evaluation(run_evaluation_job(
+                        &train[case_index],
+                        seed,
+                        config,
+                        actor,
+                        &activity,
+                        index,
+                    ))
+                } else {
+                    let (job, sampler_seed) = &rollout_jobs[index - train_end];
+                    InitialResult::Rollout(run_rollout_job(
+                        config,
+                        rollout_actor
+                            .as_ref()
+                            .expect("rollout setup succeeded")
+                            .as_ref()
+                            .expect("positive target")
+                            .as_ref(),
+                        false,
+                        &train[job.case_index],
+                        job,
+                        *sampler_seed,
+                        &activity,
+                        index,
+                    ))
+                }
+            },
+        )
+    });
+    let collection_seconds = collection_clock.map(|clock| clock.elapsed().as_secs_f64());
+    drop(activity);
+    let mut dev_results = Vec::with_capacity(dev_jobs.len());
+    let mut train_results = Vec::with_capacity(train_jobs.len());
+    let mut runs = Vec::with_capacity(rollout_jobs.len());
+    for (index, result) in results.into_iter().enumerate() {
+        match result {
+            InitialResult::Evaluation(value) if index < dev_end => dev_results.push(value),
+            InitialResult::Evaluation(value) => train_results.push(value),
+            InitialResult::Rollout(value) => runs.push(value),
+        }
+    }
+    let dev = reduce_evaluation_results(development, config, &dev_jobs, dev_results)?;
+    let baseline = reduce_evaluation_results(train, config, &train_jobs, train_results)?;
+    let warm = if collect_first_rollout {
+        Some(WarmRollouts {
+            rng_before: rng.clone(),
+            rng_after: preview_rng,
+            collection_seconds,
+            sample_seeds: rollout_jobs.iter().map(|(_, seed)| *seed).collect(),
+            runs: rollout_actor.map(|_| runs),
+        })
+    } else {
+        None
+    };
+    Ok((dev, baseline, warm))
 }
 
 struct RolloutBatch {
@@ -1403,11 +2462,24 @@ fn gradient_train_loop(
     development: Vec<ScenarioCase>,
     pool: rayon::ThreadPool,
     target_iteration: usize,
+    mut warm: Option<WarmRollouts>,
 ) -> Result<(), String> {
     while checkpoint.completed_iterations < target_iteration {
         let iteration_start = Instant::now();
+        let phase_clock = std::env::var_os("ACH_TRAIN_ACTIVITY_FILE").map(|_| Instant::now());
         let iteration = checkpoint.completed_iterations;
-        let rollout = collect_training_rollouts(checkpoint, &train, iteration, &pool)?;
+        let used_warm_rollouts = warm.is_some();
+        let warm_collection_seconds = warm.as_ref().and_then(|warm| warm.collection_seconds);
+        let rollout = if let Some(warm) = warm.take() {
+            if iteration != 0 {
+                return Err("warm rollouts require initial iteration".into());
+            }
+            let runs = warm.consume(&mut checkpoint.rng)?;
+            reduce_rollout_results(checkpoint, &train, runs)?
+        } else {
+            collect_training_rollouts(checkpoint, &train, iteration, &pool)?
+        };
+        let rollout_seconds = phase_clock.map(|start| start.elapsed().as_secs_f64());
         checkpoint.completed_episodes += rollout.episodes;
         checkpoint.native_ticks += rollout.ticks;
         let train_rollout_score_before_update = rollout.score;
@@ -1419,6 +2491,7 @@ fn gradient_train_loop(
             RolloutBehavior::for_iteration(checkpoint.config.algorithm, iteration);
         let mut ppo_diagnostics = None;
         let mut ppo_actor_advantage = None;
+        let update_activity = Activity::new("optimizer_update", 0, 1);
         let imitation_losses = match checkpoint.config.algorithm {
             GradientAlgorithm::Imitation => {
                 for example in rollout.imitation {
@@ -1442,14 +2515,16 @@ fn gradient_train_loop(
                 None
             }
         };
-        let dev = pool.install(|| {
-            evaluate_cases(
-                &development,
-                &checkpoint.config.as_parent_config(),
-                &checkpoint.actor,
-                &checkpoint.config.development_seeds,
-            )
-        })?;
+        drop(update_activity);
+        let update_end_seconds = phase_clock.map(|start| start.elapsed().as_secs_f64());
+        let dev = evaluate_for_config(
+            &development,
+            &checkpoint.config,
+            &checkpoint.actor,
+            &pool,
+            false,
+        )?;
+        let development_end_seconds = phase_clock.map(|start| start.elapsed().as_secs_f64());
         checkpoint.completed_episodes += dev.episodes as u64;
         checkpoint.native_ticks += dev.native_ticks;
         let changed = dev.score > checkpoint.best_development_score;
@@ -1464,10 +2539,27 @@ fn gradient_train_loop(
         let elapsed_seconds = iteration_start.elapsed().as_secs_f64().max(0.001);
         let iteration_episodes = rollout.episodes + dev.episodes as u64;
         let iteration_ticks = rollout.ticks + dev.native_ticks;
-        let episodes_per_second = iteration_episodes as f64 / elapsed_seconds;
-        let ticks_per_second = iteration_ticks as f64 / elapsed_seconds;
-        let eta_seconds = target_iteration.saturating_sub(checkpoint.completed_iterations) as f64
-            * elapsed_seconds;
+        // Warm rollouts were executed before iteration_start. Keep the step clock
+        // and committed work accounting unchanged, but count only work inside
+        // that clock for rates. This first step cannot estimate later full steps.
+        let timed_episodes = if used_warm_rollouts {
+            dev.episodes as u64
+        } else {
+            iteration_episodes
+        };
+        let timed_native_ticks = if used_warm_rollouts {
+            dev.native_ticks
+        } else {
+            iteration_ticks
+        };
+        let episodes_per_second = timed_episodes as f64 / elapsed_seconds;
+        let ticks_per_second = timed_native_ticks as f64 / elapsed_seconds;
+        let remaining_iterations = target_iteration.saturating_sub(checkpoint.completed_iterations);
+        let eta_seconds = if used_warm_rollouts && remaining_iterations > 0 {
+            None
+        } else {
+            Some(remaining_iterations as f64 * elapsed_seconds)
+        };
         let mut row = serde_json::json!({
             "iteration": checkpoint.completed_iterations,
             "algorithm": checkpoint.config.algorithm,
@@ -1493,6 +2585,27 @@ fn gradient_train_loop(
             "imitation_loss_before": imitation_losses.map(|x| x.0),
             "imitation_loss_after": imitation_losses.map(|x| x.1),
         });
+        if used_warm_rollouts {
+            row["throughput_scope"] = "iteration_step_excluding_precollected_rollout".into();
+            row["timed_episodes"] = timed_episodes.into();
+            row["timed_native_ticks"] = timed_native_ticks.into();
+            row["eta_scope"] = if remaining_iterations > 0 {
+                "unavailable_until_full_rollout_iteration"
+            } else {
+                "completed"
+            }
+            .into();
+        }
+        if let (Some(rollout_seconds), Some(update_end_seconds), Some(development_end_seconds)) =
+            (rollout_seconds, update_end_seconds, development_end_seconds)
+        {
+            row["phase_timings"] = serde_json::json!({"schema_version":1,"rollout_seconds":rollout_seconds,"update_seconds":update_end_seconds-rollout_seconds,"development_seconds":development_end_seconds-update_end_seconds});
+            if let Some(seconds) = warm_collection_seconds {
+                row["phase_timings"]["rollout_scope"] =
+                    "warm_result_consumption_and_reduction".into();
+                row["phase_timings"]["initial_fused_collection_seconds"] = seconds.into();
+            }
+        }
         if !checkpoint.config.reward_profile.is_legacy() {
             row["reward_profile"] = serde_json::json!(checkpoint.config.reward_profile.name());
             row["train_reward_components"] = rollout_reward_means;
@@ -1508,13 +2621,12 @@ fn gradient_train_loop(
             row["initial_reference_episodes"] = reference.episodes.into();
             row["initial_reference_ticks"] = reference.native_ticks.into();
         }
-        if checkpoint.config.tempered() {
-            row["sampling_temperature"] = temperature_summary(
-                checkpoint.config.sampling_temperature,
-                &rollout.temperature_episodes,
-                ppo_actor_advantage.unwrap_or(serde_json::Value::Null),
-            );
-        }
+        append_actor_advantage_history(
+            &mut row,
+            &checkpoint.config,
+            &rollout.temperature_episodes,
+            ppo_actor_advantage,
+        );
         if checkpoint.config.diagnostics {
             row["diagnostics"] = serde_json::json!({
                 "schema_version": 1,
@@ -1530,7 +2642,7 @@ fn gradient_train_loop(
             save_gradient_report(output, checkpoint, Some(checkpoint.completed_iterations))?;
         }
         println!(
-            "gradient {}/{} {:?} train {:.2} dev {:.2} best {:.2}; {} episodes, {} ticks, {:.1} episodes/s, {:.1} ticks/s, ETA {:.0}s{}",
+            "gradient {}/{} {:?} train {:.2} dev {:.2} best {:.2}; {} episodes, {} ticks, {:.1} episodes/s, {:.1} ticks/s, ETA {}{}{}",
             checkpoint.completed_iterations,
             target_iteration,
             checkpoint.config.algorithm,
@@ -1541,8 +2653,13 @@ fn gradient_train_loop(
             iteration_ticks,
             episodes_per_second,
             ticks_per_second,
-            eta_seconds,
+            eta_seconds.map_or_else(|| "unavailable".into(), |seconds| format!("{seconds:.0}s")),
             if changed { " | incumbent updated" } else { "" },
+            if used_warm_rollouts {
+                " | rates exclude precollected rollout work"
+            } else {
+                ""
+            },
         );
     }
     Ok(())
@@ -1554,31 +2671,22 @@ fn collect_training_rollouts(
     iteration: usize,
     pool: &rayon::ThreadPool,
 ) -> Result<RolloutBatch, String> {
-    let mut result = RolloutBatch {
-        imitation: Vec::new(),
-        ppo: Vec::new(),
-        score: 0.0,
-        episodes: 0,
-        ticks: 0,
-        diagnostics: Vec::new(),
-        reward_components: None,
-        temperature_episodes: Vec::new(),
-    };
     let teacher_rollout =
         checkpoint.config.algorithm == GradientAlgorithm::Imitation && iteration == 0;
-    let seeds = checkpoint.config.seeds.clone();
+    let config = &checkpoint.config;
     let jobs: Vec<_> = cases
         .iter()
         .enumerate()
-        .flat_map(|(case_index, _)| {
-            seeds.iter().map(move |seed| RolloutJob {
-                case_index,
-                seed: *seed,
-            })
+        .flat_map(|(case_index, case)| {
+            gradient_case_seeds(config, &case.source, &config.seeds)
+                .iter()
+                .map(move |seed| RolloutJob {
+                    case_index,
+                    seed: *seed,
+                })
         })
         .map(|job| (job, checkpoint.rng.next_u64()))
         .collect();
-    let profile = checkpoint.config.reward_profile;
     // Sampled PPO rollouts run the tempered actor, so the traced logits and
     // old log-probabilities are tempered at the source. Everything else (and
     // exactly 1.0) hands the rollout the base actor, as before.
@@ -1590,56 +2698,117 @@ fn collect_training_rollouts(
             1.0
         },
     )?;
-    let runs: Vec<Result<(usize, PolicyEpisode, RewardComponents), String>> = pool.install(|| {
-        jobs.par_iter()
-            .map(|(job, sample_seed)| {
-                let case = &cases[job.case_index];
-                let mut episode_config = case.config.clone();
-                episode_config.seed = job.seed;
-                let bot = &mut episode_config.bots[checkpoint.config.side];
-                bot.platoon_policy = PlatoonPolicy::Learned;
-                bot.platoon_model = Some(rollout_actor.as_ref().clone());
-                bot.policy_sampling = if checkpoint.config.algorithm == GradientAlgorithm::Ppo {
-                    Some(PolicySamplingConfig { seed: *sample_seed })
-                } else {
-                    None
-                };
-                bot.policy_teacher = checkpoint.config.teacher;
-                bot.policy_teacher_rollout = teacher_rollout;
-                bot.policy_trace = true;
-                let episode = case
-                    .prepared
-                    .run_policy_episode(&episode_config)
-                    .map_err(display_err)?;
-                if episode.summary.rejected > 0 {
-                    return Err(format!(
-                        "native training rollout {} seed {} rejected {} engine orders",
-                        case.source.display(),
-                        job.seed,
-                        episode.summary.rejected
-                    ));
-                }
-                let outcome = episode
-                    .summary
-                    .outcomes
-                    .iter()
-                    .find(|outcome| outcome.side as usize == checkpoint.config.side)
-                    .ok_or("native training rollout omitted the controlled side outcome")?;
-                let components = case.reward(
-                    profile,
-                    checkpoint.config.side,
-                    outcome,
-                    episode.summary.issued_actions,
-                    &episode.objective_success_ticks,
-                    episode.summary.ticks,
-                );
-                if !components.total.is_finite() {
-                    return Err("native rollout reward is non-finite".into());
-                }
-                Ok((job.case_index, episode, components))
-            })
-            .collect()
-    });
+    let activity = Activity::new("rollouts", jobs.len(), config.workers);
+    let runs: Vec<Result<(usize, PolicyEpisode, RewardComponents), String>> = activity
+        .with_heartbeat(|| {
+            execute_episode_jobs(
+                pool,
+                jobs.len(),
+                config.episode_schedule,
+                |i| estimated_episode_work(&cases[jobs[i].0.case_index]),
+                |job_index| {
+                    let (job, sample_seed) = &jobs[job_index];
+                    run_rollout_job(
+                        config,
+                        rollout_actor.as_ref(),
+                        teacher_rollout,
+                        &cases[job.case_index],
+                        job,
+                        *sample_seed,
+                        &activity,
+                        job_index,
+                    )
+                },
+            )
+        });
+    reduce_rollout_results(checkpoint, cases, runs)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_rollout_job(
+    config: &GradientTrainingConfig,
+    model: &DensePolicy,
+    teacher_rollout: bool,
+    case: &ScenarioCase,
+    job: &RolloutJob,
+    sample_seed: u64,
+    activity: &Activity,
+    job_index: usize,
+) -> RawRollout {
+    let profile = config.reward_profile;
+
+    let active = activity.start(
+        job_index,
+        &case.source,
+        job.seed,
+        Some(sample_seed),
+        estimated_episode_work(case),
+    );
+    let mut episode_config = case.config.clone();
+    episode_config.seed = job.seed;
+    let bot = &mut episode_config.bots[config.side];
+    bot.platoon_policy = PlatoonPolicy::Learned;
+    bot.platoon_model = Some(model.clone());
+    bot.policy_sampling = if config.algorithm == GradientAlgorithm::Ppo {
+        Some(PolicySamplingConfig { seed: sample_seed })
+    } else {
+        None
+    };
+    bot.policy_teacher = config.teacher;
+    bot.policy_teacher_rollout = teacher_rollout;
+    bot.policy_trace = true;
+    let episode = case
+        .prepared
+        .run_policy_episode(&episode_config)
+        .map_err(display_err)?;
+    if episode.summary.rejected > 0 {
+        return Err(format!(
+            "native training rollout {} seed {} rejected {} engine orders",
+            case.source.display(),
+            job.seed,
+            episode.summary.rejected
+        ));
+    }
+    let outcome = episode
+        .summary
+        .outcomes
+        .iter()
+        .find(|outcome| outcome.side as usize == config.side)
+        .ok_or("native training rollout omitted the controlled side outcome")?;
+    let components = case.reward(
+        profile,
+        config.side,
+        outcome,
+        episode.summary.issued_actions,
+        &episode.objective_success_ticks,
+        episode.summary.ticks,
+    );
+    if !components.total.is_finite()
+        || (profile == RewardProfile::ResourceValueV1
+            && !reward::resource_accounting_valid(outcome))
+    {
+        return Err("native rollout reward is non-finite".into());
+    }
+    active.finish(episode.summary.ticks);
+    Ok((job.case_index, episode, components))
+}
+
+fn reduce_rollout_results(
+    checkpoint: &GradientCheckpoint,
+    cases: &[ScenarioCase],
+    runs: Vec<RawRollout>,
+) -> Result<RolloutBatch, String> {
+    let profile = checkpoint.config.reward_profile;
+    let mut result = RolloutBatch {
+        imitation: Vec::new(),
+        ppo: Vec::new(),
+        score: 0.0,
+        episodes: 0,
+        ticks: 0,
+        diagnostics: Vec::new(),
+        reward_components: None,
+        temperature_episodes: Vec::new(),
+    };
     for (run_index, run) in runs.into_iter().enumerate() {
         let (case_index, episode, components) = run?;
         let reward = components.total;
@@ -1668,6 +2837,13 @@ fn collect_training_rollouts(
             )?;
             if let Some(reference) = reference_score {
                 diagnostic["actor_advantage_baseline"] = "initial_reference".into();
+                if !checkpoint
+                    .config
+                    .actor_advantage_normalization
+                    .is_standardize()
+                {
+                    diagnostic["actor_advantage_normalization"] = "rms_scale".into();
+                }
                 diagnostic["initial_reference_score"] = reference.into();
                 diagnostic["reference_score_delta"] = (reward - reference).into();
                 diagnostic["reference_actor_advantage"] = ((reward - reference) / 1000.0).into();
@@ -1991,11 +3167,15 @@ fn train_ppo(
     mut samples: Vec<PpoSample>,
 ) -> Result<PpoUpdate, String> {
     let tempered = checkpoint.config.tempered();
+    let report_actor_advantage = tempered
+        || checkpoint.config.actor_advantage_normalization == ActorAdvantageNormalization::RmsScale
+        || (checkpoint.config.diagnostics
+            && checkpoint.config.actor_advantage_baseline == ActorAdvantageBaseline::InitialReference);
     let temperature = checkpoint.config.sampling_temperature;
     if samples.is_empty() {
         return Ok(PpoUpdate {
             diagnostics: None,
-            actor_advantage: tempered.then(|| actor_advantage_counts(&[], &[])),
+            actor_advantage: report_actor_advantage.then(|| actor_advantage_counts(&[], &[])),
         });
     }
     let mut diagnostics = if checkpoint.config.diagnostics {
@@ -2008,14 +3188,16 @@ fn train_ppo(
         .filter(|sample| sample.actor_eligible)
         .map(|sample| f64::from(sample.advantage))
         .collect();
-    let raw_actor_advantages: Option<Vec<f32>> = tempered.then(|| {
+    let raw_actor_advantages: Option<Vec<f32>> = report_actor_advantage.then(|| {
         samples
             .iter()
             .filter(|sample| sample.actor_eligible)
             .map(|sample| sample.advantage)
             .collect()
     });
-    if !actor_advantages.is_empty() {
+    if checkpoint.config.actor_advantage_normalization == ActorAdvantageNormalization::RmsScale {
+        rms_scale_actor_advantages(&mut samples)?;
+    } else if !actor_advantages.is_empty() {
         let mean = actor_advantages.iter().sum::<f64>() / actor_advantages.len() as f64;
         let variance = actor_advantages
             .iter()
@@ -2270,6 +3452,13 @@ fn save_gradient_report(
     if let Some(reference) = &checkpoint.initial_reference {
         report["initial_reference"] = serde_json::to_value(reference).map_err(display_err)?;
         report["actor_advantage_baseline"] = "initial_reference".into();
+        if !checkpoint
+            .config
+            .actor_advantage_normalization
+            .is_standardize()
+        {
+            report["actor_advantage_normalization"] = "rms_scale".into();
+        }
         report["actor_advantage_contract"] = "actor-only (sampled terminal score - frozen initial greedy case/seed score)/1000, f64 subtraction then f32; GAE critic targets unchanged; eligible-sample standardization can erase uniform deltas; fixed-baseline expectation applies to unclipped on-policy gradients, not arbitrary multi-epoch clipped PPO".into();
     }
     if checkpoint.config.actor_archive_interval > 0 {
@@ -2308,8 +3497,390 @@ fn save_gradient_report(
 }
 
 #[cfg(test)]
+mod phase_fusion_tests {
+    use super::*;
+
+    #[test]
+    fn warm_work_defers_errors_and_real_rng_until_consumed_once() {
+        let mut real = DeterministicRng::new(17);
+        let original = real.clone();
+        let make_warm = || {
+            let mut preview = original.clone();
+            let seeds = (0..4).map(|_| preview.next_u64()).collect();
+            WarmRollouts {
+                rng_before: original.clone(),
+                rng_after: preview,
+                sample_seeds: seeds,
+                collection_seconds: None,
+                runs: Err("deferred rollout setup failure".into()),
+            }
+        };
+        drop(make_warm());
+        assert_eq!(real, original);
+        let warm = make_warm();
+        let expected = warm.rng_after.clone();
+        assert_eq!(real, original);
+        assert_eq!(
+            warm.consume(&mut real).err().unwrap(),
+            "deferred rollout setup failure"
+        );
+        assert_eq!(real, expected);
+        let before_mismatch = real.clone();
+        assert_eq!(
+            make_warm().consume(&mut real).err().unwrap(),
+            "warm rollout sampler pre-state mismatch"
+        );
+        assert_eq!(real, before_mismatch);
+    }
+
+    #[test]
+    fn fused_activity_keeps_global_and_group_indices_and_disabled_path() {
+        let disabled = Activity::with_path(None, "initial_phase_fusion", 3, 2);
+        assert!(disabled.state.is_none());
+        assert!(
+            disabled
+                .start(2, Path::new("unused"), 7, Some(11), 20)
+                .started
+                .is_none()
+        );
+        let path = std::env::temp_dir().join(format!(
+            "ach-fused-activity-{}-{}.json",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let mut activity = Activity::with_path(Some(path.clone()), "initial_phase_fusion", 3, 2);
+        activity.state.as_mut().unwrap().fused_group_ends = Some((1, 2));
+        let dev = activity.start(0, Path::new("dev"), 7, None, 20);
+        let rollout = activity.start(2, Path::new("train"), 9, Some(11), 20);
+        let value: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        assert_eq!(value["active_workers"], 2);
+        assert_eq!(value["active_jobs"][0]["group"], "development_evaluation");
+        assert_eq!(value["active_jobs"][1]["group"], "rollouts");
+        assert_eq!(value["active_jobs"][1]["job_index"], 2);
+        assert_eq!(value["active_jobs"][1]["group_job_index"], 0);
+        dev.finish(3);
+        drop(rollout);
+        activity.start(1, Path::new("train"), 9, None, 20).finish(5);
+        drop(activity);
+        let value: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        assert_eq!(value["completed_episodes"], 2);
+        assert_eq!(value["failed_episodes"], 1);
+        assert_eq!(value["native_ticks"], 8);
+        assert_eq!(value["peak_active_workers"], 2);
+        assert_eq!(value["joined"], true);
+        fs::remove_file(path).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod schedule_tests {
+    use super::*;
+    use std::sync::{Barrier, Condvar};
+
+    #[test]
+    fn priority_queue_ties_use_canonical_index_and_visit_every_job_once() {
+        let pool = worker_pool(1).unwrap();
+        let visited = Mutex::new(Vec::new());
+        let result = execute_episode_jobs(
+            &pool,
+            4,
+            EpisodeSchedule::LongestEstimatedWorkFirstV1,
+            |i| [2, 8, 8, 1][i],
+            |i| {
+                visited.lock().unwrap().push(i);
+                i
+            },
+        );
+        assert_eq!(*visited.lock().unwrap(), [1, 2, 0, 3]);
+        assert_eq!(result, [0, 1, 2, 3]);
+    }
+
+    #[test]
+    fn reversed_completion_preserves_canonical_float_reduction_and_seed_pairing() {
+        let pool = worker_pool(4).unwrap();
+        let barrier = Barrier::new(4);
+        let turn = (Mutex::new(3), Condvar::new());
+        let completed = Mutex::new(Vec::new());
+        // Non-associative values expose accidentally reducing completion order.
+        let values = [1e16_f64, 1.0, -1e16, 1.0];
+        let seeds = [101_u64, 103, 107, 109];
+        let result = execute_episode_jobs(
+            &pool,
+            4,
+            EpisodeSchedule::LongestEstimatedWorkFirstV1,
+            |i| i as u64,
+            |i| {
+                barrier.wait();
+                let mut next = turn.0.lock().unwrap();
+                while *next != i {
+                    next = turn.1.wait(next).unwrap();
+                }
+                completed.lock().unwrap().push(i);
+                *next = next.saturating_sub(1);
+                turn.1.notify_all();
+                (seeds[i], values[i])
+            },
+        );
+        assert_eq!(*completed.lock().unwrap(), [3, 2, 1, 0]);
+        assert_eq!(result.iter().map(|r| r.0).collect::<Vec<_>>(), seeds);
+        assert_eq!(result.iter().map(|r| r.1).sum::<f64>(), 1.0);
+    }
+
+    #[test]
+    fn disabled_activity_has_no_state_clock_or_job_allocation() {
+        let activity = Activity::with_path(None, "test", 1, 1);
+        assert!(activity.state.is_none());
+        let job = activity.start(0, Path::new("unused"), 7, None, 20);
+        assert!(job.started.is_none());
+        job.finish(11);
+    }
+
+    #[test]
+    fn activity_tracks_real_active_jobs_errors_and_joined_totals() {
+        let path = std::env::temp_dir().join(format!(
+            "ach-activity-{}-{}.json",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let activity = Activity::with_path(Some(path.clone()), "test", 2, 4);
+        let first = activity.start(0, Path::new("case-a"), 7, Some(19), 40);
+        let second = activity.start(1, Path::new("case-b"), 11, Some(23), 80);
+        let read =
+            || serde_json::from_slice::<serde_json::Value>(&fs::read(&path).unwrap()).unwrap();
+        assert_eq!(read()["active_workers"], 2);
+        first.finish(13);
+        assert_eq!(read()["active_workers"], 1);
+        drop(second); // An error return must release the active slot too.
+        drop(activity);
+        let value = read();
+        assert_eq!(value["active_workers"], 0);
+        assert_eq!(value["peak_active_workers"], 2);
+        assert_eq!(value["worker_capacity"], 4);
+        assert_eq!(value["completed_episodes"], 1);
+        assert_eq!(value["finished_episodes"], 2);
+        assert_eq!(value["failed_episodes"], 1);
+        assert_eq!(value["native_ticks"], 13);
+        assert_eq!(value["joined"], true);
+        assert_eq!(value["recent_jobs"][0]["seed"], 7);
+        assert_eq!(value["recent_jobs"][0]["sampler_seed"], 19);
+        assert_eq!(value["recent_jobs"][1]["failed"], true);
+        assert!(value["recent_jobs"][1]["native_ticks"].is_null());
+        assert!(value["single_job_tail_seconds"].as_f64().unwrap() >= 0.0);
+        fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn activity_heartbeat_refreshes_blocked_job_elapsed_and_tail_without_inventing_work() {
+        let path = std::env::temp_dir().join(format!(
+            "ach-heartbeat-{}-{}.json",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let activity = Activity::with_path(Some(path.clone()), "test", 2, 1);
+        activity.with_heartbeat_interval(std::time::Duration::from_millis(5), || {
+            activity.start(0, Path::new("fast"), 7, None, 1).finish(11);
+            let slow = activity.start(1, Path::new("blocked"), 9, Some(13), 100);
+            let initial: serde_json::Value =
+                serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+            let deadline = Instant::now() + std::time::Duration::from_secs(2);
+            let current = loop {
+                let value: serde_json::Value =
+                    serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+                if value["elapsed_seconds"].as_f64().unwrap()
+                    > initial["elapsed_seconds"].as_f64().unwrap() + 0.02
+                    || Instant::now() >= deadline
+                {
+                    break value;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            };
+            assert!(
+                current["elapsed_seconds"].as_f64().unwrap()
+                    > initial["elapsed_seconds"].as_f64().unwrap() + 0.02
+            );
+            assert!(
+                current["single_job_tail_seconds"].as_f64().unwrap()
+                    > initial["single_job_tail_seconds"].as_f64().unwrap()
+            );
+            assert!(
+                current["active_jobs"][0]["duration_seconds"]
+                    .as_f64()
+                    .unwrap()
+                    >= 0.02
+            );
+            assert_eq!(current["completed_episodes"], 1);
+            assert_eq!(current["failed_episodes"], 0);
+            assert_eq!(current["native_ticks"], 11);
+            assert_eq!(current["active_workers"], 1);
+            assert_eq!(current["joined"], false);
+            slow.finish(17);
+        });
+        drop(activity);
+        let joined = fs::read(&path).unwrap();
+        let value: serde_json::Value = serde_json::from_slice(&joined).unwrap();
+        assert_eq!(value["joined"], true);
+        assert_eq!(value["completed_episodes"], 2);
+        assert_eq!(value["native_ticks"], 28);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        assert_eq!(fs::read(&path).unwrap(), joined);
+        fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn activity_heartbeat_shutdown_is_immediate_on_error_and_panic() {
+        let path = std::env::temp_dir().join(format!(
+            "ach-heartbeat-shutdown-{}-{}.json",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let activity = Activity::with_path(Some(path.clone()), "test", 2, 1);
+        let started = Instant::now();
+        let result: Result<(), &str> = activity
+            .with_heartbeat_interval(std::time::Duration::from_secs(60), || Err("injected"));
+        assert_eq!(result, Err("injected"));
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
+        let result = std::panic::catch_unwind(|| {
+            activity.with_heartbeat_interval(std::time::Duration::from_secs(60), || {
+                let _job = activity.start(0, Path::new("panic"), 7, None, 1);
+                panic!("injected job panic");
+            });
+        });
+        assert!(result.is_err());
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
+        drop(activity);
+        let value: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        assert_eq!(value["failed_episodes"], 1);
+        assert_eq!(value["native_ticks"], 0);
+        assert_eq!(value["joined"], true);
+        fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn activity_heartbeat_disabled_runs_non_send_work_on_calling_thread() {
+        let activity = Activity::with_path(None, "disabled", 1, 1);
+        let value = std::rc::Rc::new(std::cell::Cell::new(0));
+        let thread = std::thread::current().id();
+        let result = activity.with_heartbeat(|| {
+            assert_eq!(std::thread::current().id(), thread);
+            value.set(7);
+            13
+        });
+        assert_eq!(result, 13);
+        assert_eq!(value.get(), 7);
+        assert!(activity.state.is_none());
+    }
+
+    #[test]
+    fn activity_finished_retention_is_bounded_without_losing_phase_totals() {
+        // An unwritable optional path must not abort work.
+        let activity = Activity::with_path(Some(PathBuf::new()), "test", 259, 1);
+        for i in 0..259 {
+            activity
+                .start(i, Path::new("case"), i as u64, None, 20)
+                .finish(3);
+        }
+        let state = activity.state.as_ref().unwrap();
+        let counts = state.counts.lock().unwrap();
+        assert_eq!(counts.finished.len(), 256);
+        assert_eq!(counts.finished[0]["job_index"], 3);
+        assert_eq!(counts.completed, 259);
+        assert_eq!(counts.ticks, 777);
+        assert!(counts.active.is_empty());
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exact_reference_validation_checks_nonuniform_row_order_after_rehash() {
+        let root = std::env::temp_dir().join(format!(
+            "ach-gradient-reference-order-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        let actor = platoon_policy::new_model(2).unwrap();
+        let policy = root.join("actor.json");
+        fs::write(&policy, actor.to_json().unwrap()).unwrap();
+        let mut paths = Vec::new();
+        for name in ["first.json", "second.json"] {
+            let path = root.join(name);
+            fs::write(
+                &path,
+                serde_json::to_vec(&ach_minibar::EpisodeConfig::default()).unwrap(),
+            )
+            .unwrap();
+            paths.push(path.canonicalize().unwrap());
+        }
+        let config = GradientTrainingConfig {
+            algorithm: GradientAlgorithm::Ppo,
+            train: paths.clone(),
+            seeds: vec![99],
+            scenario_seed_overrides: [
+                (paths[0].clone(), vec![23, 17]),
+                (paths[1].clone(), vec![31]),
+            ]
+            .into(),
+            initial_policy: Some(policy.clone()),
+            actor_advantage_baseline: ActorAdvantageBaseline::InitialReference,
+            gamma: 1.0,
+            gae_lambda: 1.0,
+            ..Default::default()
+        };
+        let critic = new_critic(&actor, &mut DeterministicRng::new(1)).unwrap();
+        let mut checkpoint = ppo_checkpoint(&actor, critic, config);
+        let rows: Vec<_> = [(0, 23), (0, 17), (1, 31)]
+            .into_iter()
+            .map(|(case_index, seed)| InitialReferenceRow {
+                case_index,
+                scenario_sha256: sha256(&fs::read(&paths[case_index]).unwrap()),
+                seed,
+                score: seed as f64,
+                ticks: 1,
+            })
+            .collect();
+        checkpoint.completed_episodes = 3;
+        checkpoint.native_ticks = 3;
+        checkpoint.initial_reference = Some(InitialReference {
+            schema_version: 1,
+            initial_policy_sha256: sha256(&fs::read(policy).unwrap()),
+            input_fingerprint: checkpoint.input_fingerprint.clone(),
+            build_identity: checkpoint.build_identity.clone(),
+            side: checkpoint.config.side,
+            reward_profile: checkpoint.config.reward_profile,
+            rows_sha256: sha256(&serde_json::to_vec(&rows).unwrap()),
+            rows,
+            episodes: 3,
+            native_ticks: 3,
+        });
+        validate_initial_reference(&checkpoint).unwrap();
+        let table = checkpoint.initial_reference.as_mut().unwrap();
+        table.rows.swap(1, 2);
+        table.rows_sha256 = sha256(&serde_json::to_vec(&table.rows).unwrap());
+        assert!(
+            validate_initial_reference(&checkpoint)
+                .unwrap_err()
+                .contains("scenario/seed order")
+        );
+        let _ = fs::remove_dir_all(root);
+    }
 
     #[test]
     fn initial_actor_accepts_exact_v2_schema_and_critic_inherits_it() {
@@ -3434,5 +5005,512 @@ mod tests {
             "temperature must not change how the trainer RNG is consumed"
         );
         let _ = fs::remove_dir_all(dir);
+    }
+}
+
+/// ACH-1191: opt-in scale-only actor advantage normalization for `initial_reference` credit. Pure numeric and
+/// in-memory synthetic samples only: no World, rollout, scenario file or optimizer subprocess.
+#[cfg(test)]
+mod rms_scale_tests {
+    use super::*;
+
+    fn decision(action: usize, x: f32, actor: &DensePolicy) -> PolicyDecision {
+        let mask = [true, true, true, true];
+        let mut decision = PolicyDecision {
+            side: 0,
+            tick: ach_core::Tick(0),
+            mission: ach_core::MissionKey {
+                id: ach_core::MissionId(1),
+                revision: 0,
+            },
+            inputs: vec![x],
+            logits: vec![0.0; 4],
+            mask,
+            action,
+            log_probability: 0.0,
+            teacher_action: action,
+            behavior: PolicyBehavior::Sampled,
+        };
+        decision.log_probability =
+            crate::gradient::action_distribution(actor, &decision.inputs, &mask).unwrap()[action]
+                .ln();
+        decision
+    }
+
+    fn actor() -> DensePolicy {
+        let mut actor = DensePolicy::zeroed(
+            "test",
+            vec!["x".into()],
+            vec!["a".into(), "b".into(), "c".into(), "d".into()],
+            0,
+        )
+        .unwrap();
+        for (index, parameter) in actor.parameters.iter_mut().enumerate() {
+            *parameter = ((index as f32) * 0.41).sin() * 0.5;
+        }
+        actor
+    }
+
+    fn samples(values: &[(f32, bool)]) -> Vec<PpoSample> {
+        let actor = actor();
+        values
+            .iter()
+            .enumerate()
+            .map(|(index, (advantage, eligible))| PpoSample {
+                decision: decision(index % 4, 0.3 + index as f32 * 0.2, &actor),
+                advantage: *advantage,
+                return_target: 0.25 + index as f32,
+                actor_eligible: *eligible,
+            })
+            .collect()
+    }
+
+    fn eligible(values: &[f32]) -> Vec<(f32, bool)> {
+        values.iter().map(|value| (*value, true)).collect()
+    }
+
+    fn advantages(samples: &[PpoSample]) -> Vec<f32> {
+        samples.iter().map(|sample| sample.advantage).collect()
+    }
+
+    fn config(normalization: ActorAdvantageNormalization, entropy: f32) -> GradientTrainingConfig {
+        GradientTrainingConfig {
+            algorithm: GradientAlgorithm::Ppo,
+            epochs: 1,
+            batch_size: 16,
+            learning_rate: 0.05,
+            entropy,
+            gamma: 1.0,
+            gae_lambda: 1.0,
+            actor_advantage_baseline: ActorAdvantageBaseline::InitialReference,
+            actor_advantage_normalization: normalization,
+            ..GradientTrainingConfig::default()
+        }
+    }
+
+    fn checkpoint(config: GradientTrainingConfig) -> GradientCheckpoint {
+        let actor = actor();
+        let critic =
+            DensePolicy::zeroed("critic", vec!["x".into()], vec!["value".into()], 0).unwrap();
+        let critic_parameters = critic.parameters.len();
+        GradientCheckpoint {
+            schema_version: GRADIENT_CHECKPOINT_VERSION,
+            build_identity: serde_json::Value::Null,
+            config,
+            input_fingerprint: String::new(),
+            bundle_inputs: Vec::new(),
+            actor: actor.clone(),
+            critic,
+            actor_optimizer: Adam::new(actor.parameters.len()),
+            critic_optimizer: Adam::new(critic_parameters),
+            rng: DeterministicRng::new(2),
+            completed_iterations: 0,
+            best_development_score: 0.0,
+            best_train_rollout_score_before_update: 0.0,
+            best_train_rollout_behavior: RolloutBehavior::Greedy,
+            best_iteration: 0,
+            best_actor: actor.clone(),
+            completed_episodes: 0,
+            native_ticks: 0,
+            imitation_examples: Vec::new(),
+            baselines: Vec::new(),
+            initial_reference: None,
+        }
+    }
+
+    fn probability(actor: &DensePolicy, action: usize, x: f32) -> f64 {
+        f64::from(crate::gradient::action_distribution(actor, &[x], &[true; 4]).unwrap()[action])
+    }
+
+    #[test]
+    fn initial_snapshot_captures_complete_pre_update_state_and_rejects_missing_provenance() {
+        let mut state = checkpoint(config(ActorAdvantageNormalization::RmsScale, 0.0));
+        assert!(initial_snapshot::record(&state, b"config", b"executable").is_err());
+        state.build_identity = build_identity();
+        state.bundle_inputs.push(BundleInput { role: "initial_policy".into(), path: "synthetic.json".into(), sha256: sha256(b"synthetic") });
+        let mut semantic = state.config.clone();
+        semantic.iterations = 0;
+        state.input_fingerprint = sha256(&serde_json::to_vec(&(&state.build_identity, semantic, &state.bundle_inputs)).unwrap());
+        if let Some(reference) = &mut state.initial_reference {
+            reference.rows_sha256 = sha256(&serde_json::to_vec(&reference.rows).unwrap());
+        }
+        let before = serde_json::to_value(&state).unwrap();
+        let bytes = initial_snapshot::record(&state, b"config", b"executable").unwrap();
+        state.completed_iterations = 1;
+        state.actor.parameters[0] += 1.0;
+        let captured: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(captured["checkpoint"], before);
+        assert_eq!(captured["executable_sha256"], sha256(b"executable"));
+        assert_eq!(captured["config_source_sha256"], sha256(b"config"));
+        let material = captured["fingerprint_material_json"].as_str().unwrap();
+        assert_eq!(sha256(material.as_bytes()), state.input_fingerprint);
+        assert!(initial_snapshot::record(&state, b"config", b"executable").is_err());
+    }
+
+    #[test]
+    fn diagnostic_reference_counters_match_presence_without_changing_learning_or_rng() {
+        for normalization in [ActorAdvantageNormalization::Standardize, ActorAdvantageNormalization::RmsScale] {
+            let mut ordinary = checkpoint(config(normalization, 0.0));
+            let mut observed = ordinary.clone();
+            observed.config.diagnostics = true;
+            let batch = samples(&eligible(&[-1.0, 0.0, 0.0]));
+            train_ppo(&mut ordinary, batch.clone()).unwrap();
+            let update = train_ppo(&mut observed, batch).unwrap();
+            let counts = update.actor_advantage.unwrap();
+            assert_eq!(counts["eligible"], 3);
+            assert_eq!(counts["raw_zero"], 2);
+            assert_eq!(counts["standardized_zero"], if normalization == ActorAdvantageNormalization::RmsScale { 2 } else { 0 });
+            assert_eq!(counts["zero_raw_made_positive"], if normalization == ActorAdvantageNormalization::Standardize { 2 } else { 0 });
+            let mut row = serde_json::json!({});
+            append_actor_advantage_history(&mut row, &observed.config, &[], Some(counts.clone()));
+            assert_eq!(row["actor_advantage"], counts);
+            assert_eq!(ordinary.actor, observed.actor);
+            assert_eq!(ordinary.critic, observed.critic);
+            assert_eq!(serde_json::to_value(&ordinary.actor_optimizer).unwrap(), serde_json::to_value(&observed.actor_optimizer).unwrap());
+            assert_eq!(serde_json::to_value(&ordinary.critic_optimizer).unwrap(), serde_json::to_value(&observed.critic_optimizer).unwrap());
+            assert_eq!(serde_json::to_value(&ordinary.rng).unwrap(), serde_json::to_value(&observed.rng).unwrap());
+        }
+    }
+
+    #[test]
+    fn exact_zeros_and_signs_survive_where_standardization_would_move_them() {
+        // The motivating case: raw [-1, 0, 0].
+        let mut mixed = samples(&eligible(&[-1.0, 0.0, 0.0]));
+        let denominator = rms_scale_actor_advantages(&mut mixed).unwrap();
+        assert!((denominator - (1.0_f64 / 3.0).sqrt()).abs() < 1.0e-12);
+        let out = advantages(&mixed);
+        assert_eq!(out[1], 0.0);
+        assert_eq!(out[2], 0.0);
+        assert!(
+            out[0] < 0.0 && ((-out[0] as f64) - 3.0_f64.sqrt()).abs() < 1.0e-6,
+            "{out:?}"
+        );
+        // What the default standardizer does to the same input: zeros become positive credit.
+        let raw = [-1.0_f64, 0.0, 0.0];
+        let mean = raw.iter().sum::<f64>() / 3.0;
+        let deviation = (raw.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / 3.0).sqrt();
+        assert!((0.0 - mean) / deviation > 0.0);
+
+        // A constant negative delta is kept (standardization erases it to zero).
+        let mut constant = samples(&eligible(&[-2.0, -2.0, -2.0]));
+        rms_scale_actor_advantages(&mut constant).unwrap();
+        assert_eq!(advantages(&constant), vec![-1.0, -1.0, -1.0]);
+
+        // All zero stays exactly zero (floored denominator, no 0/0).
+        let mut zero = samples(&eligible(&[0.0, 0.0, 0.0, 0.0]));
+        let floor = rms_scale_actor_advantages(&mut zero).unwrap();
+        assert_eq!(floor, RMS_DENOMINATOR_FLOOR);
+        assert!(
+            advantages(&zero)
+                .iter()
+                .all(|value| *value == 0.0 && value.is_sign_positive())
+        );
+
+        // Mixed signs and magnitudes against an independent derivation; no mean is subtracted.
+        let values = [3.0_f32, -1.0, 0.0, 2.0, -0.25];
+        let rms = (values.iter().map(|v| f64::from(*v).powi(2)).sum::<f64>() / 5.0).sqrt();
+        let mut mixed = samples(&eligible(&values));
+        rms_scale_actor_advantages(&mut mixed).unwrap();
+        for (out, raw) in advantages(&mixed).into_iter().zip(values) {
+            assert_eq!(out, (f64::from(raw) / rms) as f32);
+            assert_eq!(out == 0.0, raw == 0.0);
+            assert_eq!(out.is_sign_negative(), raw.is_sign_negative());
+        }
+
+        // A single eligible sample keeps its sign (standardization maps it to zero).
+        let mut single = samples(&eligible(&[-0.5]));
+        rms_scale_actor_advantages(&mut single).unwrap();
+        assert_eq!(advantages(&single), vec![-1.0]);
+    }
+
+    #[test]
+    fn ineligible_samples_are_excluded_from_the_rms_and_never_changed() {
+        let mut mixed = samples(&[
+            (-1.0, true),
+            (0.0, true),
+            (0.0, true),
+            (1000.0, false),
+            (-1000.0, false),
+        ]);
+        let before: Vec<_> = mixed
+            .iter()
+            .map(|s| (s.decision.action, s.return_target))
+            .collect();
+        let denominator = rms_scale_actor_advantages(&mut mixed).unwrap();
+        assert!(
+            (denominator - (1.0_f64 / 3.0).sqrt()).abs() < 1.0e-12,
+            "the masked samples leaked into the RMS"
+        );
+        let out = advantages(&mixed);
+        assert_eq!((out[3], out[4]), (1000.0, -1000.0));
+        // Critic targets and decisions are untouched.
+        assert_eq!(
+            mixed
+                .iter()
+                .map(|s| (s.decision.action, s.return_target))
+                .collect::<Vec<_>>(),
+            before
+        );
+        // No eligible sample at all is a no-op.
+        let mut none = samples(&[(5.0, false)]);
+        rms_scale_actor_advantages(&mut none).unwrap();
+        assert_eq!(advantages(&none), vec![5.0]);
+    }
+
+    #[test]
+    fn non_finite_or_overflowing_inputs_are_refused_before_any_sample_changes() {
+        for bad in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            let mut batch = samples(&eligible(&[1.0, bad, -1.0]));
+            let before = advantages(&batch);
+            assert!(rms_scale_actor_advantages(&mut batch).is_err());
+            assert_eq!(
+                advantages(&batch)
+                    .iter()
+                    .map(|v| v.to_bits())
+                    .collect::<Vec<_>>(),
+                before.iter().map(|v| v.to_bits()).collect::<Vec<_>>()
+            );
+        }
+        // A non-finite value on an INELIGIBLE sample is not an eligible input.
+        let mut masked = samples(&[(1.0, true), (f32::NAN, false)]);
+        assert!(rms_scale_actor_advantages(&mut masked).is_ok());
+        // Squares overflow f64 only beyond f32 range, so a huge finite pair is still normalized to unit RMS.
+        let mut huge = samples(&eligible(&[f32::MAX, -f32::MAX]));
+        rms_scale_actor_advantages(&mut huge).unwrap();
+        assert!(
+            advantages(&huge)
+                .iter()
+                .all(|v| v.is_finite() && v.abs() == 1.0)
+        );
+    }
+
+    #[test]
+    fn default_omission_explicit_standardize_and_opt_in_serialization() {
+        let default = GradientTrainingConfig::default();
+        assert!(default.actor_advantage_normalization.is_standardize());
+        let default_json = serde_json::to_value(&default).unwrap();
+        assert!(
+            default_json.get("actor_advantage_normalization").is_none(),
+            "default must be omitted"
+        );
+        // Explicit standardize is the same bytes as omitted, so the fingerprint input is identical.
+        let mut explicit = default.clone();
+        explicit.actor_advantage_normalization = ActorAdvantageNormalization::Standardize;
+        assert_eq!(
+            serde_json::to_vec(&explicit).unwrap(),
+            serde_json::to_vec(&default).unwrap()
+        );
+        let parsed: GradientTrainingConfig = serde_json::from_value(
+            serde_json::json!({"actor_advantage_normalization": "standardize"}),
+        )
+        .unwrap();
+        assert_eq!(
+            serde_json::to_vec(&parsed).unwrap(),
+            serde_json::to_vec(&default).unwrap()
+        );
+        // An old config without the key still loads as the default.
+        let old: GradientTrainingConfig = serde_json::from_value(default_json).unwrap();
+        assert!(old.actor_advantage_normalization.is_standardize());
+        // The opt-in is distinct on the wire and round-trips.
+        let opt_in = config(ActorAdvantageNormalization::RmsScale, 0.0);
+        let value = serde_json::to_value(&opt_in).unwrap();
+        assert_eq!(value["actor_advantage_normalization"], "rms_scale");
+        let back: GradientTrainingConfig = serde_json::from_value(value).unwrap();
+        assert_eq!(
+            back.actor_advantage_normalization,
+            ActorAdvantageNormalization::RmsScale
+        );
+        let mut as_standardize = opt_in.clone();
+        as_standardize.actor_advantage_normalization = ActorAdvantageNormalization::Standardize;
+        assert_ne!(
+            serde_json::to_vec(&opt_in).unwrap(),
+            serde_json::to_vec(&as_standardize).unwrap()
+        );
+        assert!(
+            serde_json::from_value::<GradientTrainingConfig>(
+                serde_json::json!({"actor_advantage_normalization": "mean_center"})
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn the_opt_in_is_valid_only_with_initial_reference_credit() {
+        let base = |normalization, baseline| GradientTrainingConfig {
+            algorithm: GradientAlgorithm::Ppo,
+            train: vec!["train.json".into()],
+            development: vec!["dev.json".into()],
+            gamma: 1.0,
+            gae_lambda: 1.0,
+            initial_policy: Some("initial.json".into()),
+            actor_advantage_baseline: baseline,
+            actor_advantage_normalization: normalization,
+            ..GradientTrainingConfig::default()
+        };
+        base(
+            ActorAdvantageNormalization::RmsScale,
+            ActorAdvantageBaseline::InitialReference,
+        )
+        .validate_shape()
+        .unwrap();
+        base(
+            ActorAdvantageNormalization::Standardize,
+            ActorAdvantageBaseline::InitialReference,
+        )
+        .validate_shape()
+        .unwrap();
+        base(
+            ActorAdvantageNormalization::Standardize,
+            ActorAdvantageBaseline::Gae,
+        )
+        .validate_shape()
+        .unwrap();
+        let error = base(
+            ActorAdvantageNormalization::RmsScale,
+            ActorAdvantageBaseline::Gae,
+        )
+        .validate_shape()
+        .unwrap_err();
+        assert!(error.contains("initial_reference"), "{error}");
+        // The existing reference prerequisites still apply.
+        let mut missing_policy = base(
+            ActorAdvantageNormalization::RmsScale,
+            ActorAdvantageBaseline::InitialReference,
+        );
+        missing_policy.initial_policy = None;
+        assert!(missing_policy.validate_shape().is_err());
+    }
+
+    #[test]
+    fn the_actor_step_follows_the_preserved_sign_and_zero_credit_is_a_no_op() {
+        let x = 0.5_f32;
+        // A lone negative-credit sample lowers its action's probability; positive raises it. Standardize would
+        // give a singleton zero credit and no step at all.
+        for (advantage, action) in [(-0.6_f32, 1_usize), (0.6, 2)] {
+            let mut rms = checkpoint(config(ActorAdvantageNormalization::RmsScale, 0.0));
+            let before = probability(&rms.actor, action, x);
+            let batch = vec![PpoSample {
+                decision: decision(action, x, &rms.actor),
+                advantage,
+                return_target: 0.1,
+                actor_eligible: true,
+            }];
+            train_ppo(&mut rms, batch.clone()).unwrap();
+            let after = probability(&rms.actor, action, x);
+            assert_eq!(
+                after < before,
+                advantage < 0.0,
+                "advantage {advantage}: {before} -> {after}"
+            );
+            let mut standard = checkpoint(config(ActorAdvantageNormalization::Standardize, 0.0));
+            let untouched = standard.actor.parameters.clone();
+            train_ppo(&mut standard, batch).unwrap();
+            assert_eq!(
+                standard.actor.parameters, untouched,
+                "standardization erases a singleton's credit"
+            );
+        }
+
+        // All-zero credit with no entropy: the actor optimizer does not run; parameters, moments and step counter
+        // are exactly the checkpoint's. The critic still trains on its unchanged GAE-path targets.
+        let mut zero = checkpoint(config(ActorAdvantageNormalization::RmsScale, 0.0));
+        let (parameters, optimizer) = (
+            zero.actor.parameters.clone(),
+            format!("{:?}", zero.actor_optimizer),
+        );
+        let critic_before = zero.critic.parameters.clone();
+        let batch = samples(&eligible(&[0.0, 0.0, 0.0]));
+        train_ppo(&mut zero, batch).unwrap();
+        assert_eq!(zero.actor.parameters, parameters);
+        assert_eq!(format!("{:?}", zero.actor_optimizer), optimizer);
+        assert_ne!(
+            zero.critic.parameters, critic_before,
+            "critic targets must still drive the critic"
+        );
+
+        // A declared entropy objective is separate: zero credit does not suppress it.
+        let mut entropy = checkpoint(config(ActorAdvantageNormalization::RmsScale, 0.05));
+        let parameters = entropy.actor.parameters.clone();
+        train_ppo(&mut entropy, samples(&eligible(&[0.0, 0.0, 0.0]))).unwrap();
+        assert_ne!(
+            entropy.actor.parameters, parameters,
+            "entropy must still move the actor"
+        );
+    }
+
+    #[test]
+    fn temperature_one_rms_reports_eligible_zero_and_sign_counts_without_changing_default_shape() {
+        let mut batch = samples(&[(-1.0, true), (0.0, true), (0.0, true), (1000.0, false)]);
+        batch[3].decision.mask = [false, false, false, true];
+        batch[3].decision.log_probability = 0.0;
+        batch[3].actor_eligible = actor_eligible(&batch[3].decision);
+        assert!(!batch[3].actor_eligible, "singleton masks are critic-only");
+
+        let mut rms = checkpoint(config(ActorAdvantageNormalization::RmsScale, 0.0));
+        rms.config.initial_policy = Some("synthetic-in-memory-actor.json".into());
+        assert_eq!(rms.config.sampling_temperature, 1.0);
+        assert_eq!(
+            rms.config.actor_advantage_baseline,
+            ActorAdvantageBaseline::InitialReference
+        );
+        let update = train_ppo(&mut rms, batch.clone()).unwrap();
+        let counts = update
+            .actor_advantage
+            .expect("RMS must report actor credit at T=1");
+        assert_eq!(counts["eligible"], 3);
+        assert_eq!(counts["raw_zero"], 2);
+        assert_eq!(counts["raw_negative"], 1);
+        assert_eq!(counts["standardized_zero"], 2);
+        assert_eq!(counts["standardized_negative"], 1);
+        assert_eq!(counts["standardized_positive"], 0);
+        assert_eq!(counts["zero_raw_made_positive"], 0);
+        assert_eq!(counts["zero_raw_made_negative"], 0);
+        let mut row = serde_json::json!({"iteration": 1});
+        append_actor_advantage_history(&mut row, &rms.config, &[], Some(counts.clone()));
+        assert_eq!(row["actor_advantage_normalization"], "rms_scale");
+        assert_eq!(row["actor_advantage"], counts);
+        assert!(
+            row.get("sampling_temperature").is_none(),
+            "do not invent a temperature episode summary at T=1"
+        );
+
+        let mut standard = checkpoint(config(ActorAdvantageNormalization::Standardize, 0.0));
+        assert_eq!(standard.config.sampling_temperature, 1.0);
+        let update = train_ppo(&mut standard, batch).unwrap();
+        assert!(
+            update.actor_advantage.is_none(),
+            "default Standardize T=1 keeps its existing report shape"
+        );
+        let mut row = serde_json::json!({"iteration": 1});
+        let before = row.clone();
+        append_actor_advantage_history(&mut row, &standard.config, &[], update.actor_advantage);
+        assert_eq!(row, before, "default T=1 history remains unchanged");
+    }
+
+    #[test]
+    fn zero_credit_samples_get_no_policy_gradient_from_the_credit_itself() {
+        // Samples [-1, 0, 0] at distinct inputs: only the first contributes. Removing the zero-credit samples
+        // (as ineligible) must leave the update to the first sample's own gradient direction unchanged in sign
+        // for its action, and the zero-credit actions' log-probabilities must not be pushed up by the credit.
+        let mut with_zeros = checkpoint(config(ActorAdvantageNormalization::RmsScale, 0.0));
+        let probabilities_before = [
+            probability(&with_zeros.actor, 0, 0.3),
+            probability(&with_zeros.actor, 1, 0.5),
+            probability(&with_zeros.actor, 2, 0.7),
+        ];
+        let batch = samples(&eligible(&[-1.0, 0.0, 0.0]));
+        train_ppo(&mut with_zeros, batch).unwrap();
+        let first_after = probability(&with_zeros.actor, 0, 0.3);
+        assert!(
+            first_after < probabilities_before[0],
+            "the negative-credit action did not lose probability"
+        );
+        // Standardization of the same batch would have made the two zero-credit samples positive credit.
+        let mut standard = checkpoint(config(ActorAdvantageNormalization::Standardize, 0.0));
+        train_ppo(&mut standard, samples(&eligible(&[-1.0, 0.0, 0.0]))).unwrap();
+        assert_ne!(
+            standard.actor.parameters, with_zeros.actor.parameters,
+            "the two modes must differ on this batch"
+        );
     }
 }

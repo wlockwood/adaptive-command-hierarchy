@@ -1,0 +1,72 @@
+{
+  "acceptance_criteria": {
+    "path": "acceptance-criteria.md",
+    "sha256": "bc6fafdc4f5a20d797895b0e955c81aa0e4f2a06d2b1c55f8f7f2fb75961f997"
+  },
+  "base_example": {
+    "path": "../expansion/open-protected.json",
+    "sha256": "01deb51825f6b3add25039e09353c65001822094c4b67c6c8825511180b07455"
+  },
+  "cases": [
+    {
+      "arm": "risk_off",
+      "capture_replay": true,
+      "config": "weak-raid-control.json",
+      "config_sha256": "6416760e5b7d9d9b29d953c9fa9ee0a272ae2d2f290a01a074ea79829e7d4a20",
+      "harasser": "armpw",
+      "id": "weak-raid-control",
+      "llt_waits_for_second_expansion": false,
+      "matched_to": null,
+      "pressured_construction_builder": "armcom"
+    },
+    {
+      "arm": "risk_on",
+      "capture_replay": true,
+      "config": "weak-raid-enabled.json",
+      "config_sha256": "09056481a244f05deeb1ea1ec0347456296ce1a18d575bf744c6c132dbf2e98d",
+      "harasser": "armpw",
+      "id": "weak-raid-enabled",
+      "llt_waits_for_second_expansion": false,
+      "matched_to": "weak-raid-control",
+      "pressured_construction_builder": "armcom"
+    },
+    {
+      "arm": "risk_on",
+      "capture_replay": false,
+      "config": "anonymous-outrange-enabled.json",
+      "config_sha256": "7ca5ee7c43f8d7f3e0a5b9e19d13eb2d18cb2daa490ee37ed03331f08e9ea499",
+      "harasser": "armrock",
+      "id": "anonymous-outrange-enabled",
+      "llt_waits_for_second_expansion": true,
+      "matched_to": null,
+      "pressured_construction_builder": "armcom"
+    },
+    {
+      "arm": "risk_on",
+      "capture_replay": false,
+      "config": "fragile-builder-enabled.json",
+      "config_sha256": "997cfa225c83e829714f8a1a3611b1629153192c9052fe9b8dc190d13da1348a",
+      "harasser": "armpw",
+      "id": "fragile-builder-enabled",
+      "llt_waits_for_second_expansion": false,
+      "matched_to": null,
+      "pressured_construction_builder": "armck"
+    }
+  ],
+  "catalog_sha256": "e92377097eff2e496a5e3f9e556b232c4e5fa3be482ecb1fae24c4e3eb17c096",
+  "executable": null,
+  "executable_sha256": null,
+  "expectations": [
+    "Cases 1 and 2 differ only in name and adaptive_economy.risk_priced_continuation; seed, plans, map and catalog are identical.",
+    "Pressure must arrive after construction has started; new-build admission, source movement, factory-road and investment checks are unchanged and strict.",
+    "Each case is classified only by acceptance-criteria.md gates G1-G6 and its case gates. A case that does not create its conditions stays failed and unsuitable for benefit evidence; it is not renamed, reseeded or re-planned.",
+    "No outcome of these cases may be used to tune another case; analytic timing in the report is an estimate, not a result.",
+    "No claim of cover credit for finite-slew guns, no promotion, no training; one native process at a time."
+  ],
+  "map_sha256": "ad7fbfeeae32c6e57f8b1ccc7cc9dde4f4e26b9cba5650f1169c55be293b9cf6",
+  "max_calls": 4,
+  "max_captures": 2,
+  "schema_version": 1,
+  "seed": 1133,
+  "status": "proposal; unregistered; root supplies executable and source hashes and the ledger at registration"
+}

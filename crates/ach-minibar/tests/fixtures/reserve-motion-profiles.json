@@ -1,0 +1,80 @@
+{
+  "armpw": {
+    "max_speed": 87,
+    "reverse_speed": 0.0,
+    "acceleration": 372.6,
+    "braking": 621,
+    "turn_rate": 200.13,
+    "turn_in_place": true,
+    "turn_in_place_angle_limit": 90.0,
+    "radius": 11.0,
+    "height": 30.0,
+    "blocks_movement": true,
+    "blocks_fire": true
+  },
+  "corak": {
+    "max_speed": 81,
+    "reverse_speed": 0.0,
+    "acceleration": 360,
+    "braking": 630,
+    "turn_rate": 197.75,
+    "turn_in_place": true,
+    "turn_in_place_angle_limit": 90.0,
+    "radius": 12.0,
+    "height": 32.0,
+    "blocks_movement": true,
+    "blocks_fire": true
+  },
+  "legrail": {
+    "max_speed": 46.5,
+    "reverse_speed": 0.0,
+    "acceleration": 21.24,
+    "braking": 90,
+    "turn_rate": 41.2,
+    "turn_in_place": true,
+    "turn_in_place_angle_limit": 90.0,
+    "radius": 20.0,
+    "height": 39.0,
+    "blocks_movement": true,
+    "blocks_fire": true
+  },
+  "armwar": {
+    "max_speed": 45,
+    "reverse_speed": 0.0,
+    "acceleration": 74.52,
+    "braking": 738.99,
+    "turn_rate": 145.93,
+    "turn_in_place": true,
+    "turn_in_place_angle_limit": 90.0,
+    "radius": 15.0,
+    "height": 32.0,
+    "blocks_movement": true,
+    "blocks_fire": true
+  },
+  "armrock": {
+    "max_speed": 50.7,
+    "reverse_speed": 0.0,
+    "acceleration": 124.2,
+    "braking": 583.74,
+    "turn_rate": 209.6,
+    "turn_in_place": true,
+    "turn_in_place_angle_limit": 90.0,
+    "radius": 12.0,
+    "height": 28.0,
+    "blocks_movement": true,
+    "blocks_fire": true
+  },
+  "corstorm": {
+    "max_speed": 47.7,
+    "reverse_speed": 0.0,
+    "acceleration": 111.78,
+    "braking": 583.74,
+    "turn_rate": 209.03,
+    "turn_in_place": true,
+    "turn_in_place_angle_limit": 90.0,
+    "radius": 11.0,
+    "height": 28.0,
+    "blocks_movement": true,
+    "blocks_fire": true
+  }
+}

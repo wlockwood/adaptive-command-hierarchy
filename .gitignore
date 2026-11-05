@@ -3,3 +3,8 @@
 /.superpowers/
 
 __pycache__/
+
+# Local diagnostics and historical training checkpoints stay off GitHub.
+/debug.log
+/models/platoon/procedural-overnight-update*.json
+/models/platoon/procedural-parallel-update*.json

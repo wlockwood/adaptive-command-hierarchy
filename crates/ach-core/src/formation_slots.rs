@@ -30,7 +30,14 @@ pub(crate) fn allocate_slots(
     map_size: Point2,
     minimum_separation: f32,
 ) -> SlotAllocation {
-    allocate_slots_ordered(requests, region, map_size, minimum_separation, false)
+    allocate_slots_with_predicate(
+        requests,
+        region,
+        map_size,
+        minimum_separation,
+        false,
+        |_, _| true,
+    )
 }
 
 pub(crate) fn allocate_slots_approach(
@@ -39,16 +46,59 @@ pub(crate) fn allocate_slots_approach(
     map_size: Point2,
     minimum_separation: f32,
 ) -> SlotAllocation {
-    allocate_slots_ordered(requests, region, map_size, minimum_separation, true)
+    allocate_slots_with_predicate(
+        requests,
+        region,
+        map_size,
+        minimum_separation,
+        true,
+        |_, _| true,
+    )
 }
 
-fn allocate_slots_ordered(
+/// Every ordinary constraint and spacing test still applies before this
+/// additional candidate predicate. It can only remove admissible stations.
+pub(crate) fn allocate_slots_with_predicate<F>(
     requests: &[SlotRequest],
     region: Region,
     map_size: Point2,
     minimum_separation: f32,
     approach: bool,
-) -> SlotAllocation {
+    candidate_allowed: F,
+) -> SlotAllocation
+where
+    F: Fn(&SlotRequest, Point2) -> bool,
+{
+    allocate_slots_with_recovery(
+        requests,
+        region,
+        map_size,
+        minimum_separation,
+        approach,
+        candidate_allowed,
+        &std::collections::BTreeSet::new(),
+    )
+}
+
+/// An explicit factory-ingress recovery set permits a bounded search of its
+/// existing movement leash. Original placements and all hard gates stay intact.
+pub(crate) fn allocate_slots_with_recovery<F>(
+    requests: &[SlotRequest],
+    region: Region,
+    map_size: Point2,
+    minimum_separation: f32,
+    approach: bool,
+    candidate_allowed: F,
+    recovery_units: &std::collections::BTreeSet<UnitId>,
+) -> SlotAllocation
+where
+    F: Fn(&SlotRequest, Point2) -> bool,
+{
+    let _profile = crate::stage_profile::scope(crate::stage_profile::Stage::AllocateSlots);
+    crate::stage_profile::count(
+        crate::stage_profile::Counter::AllocationRequests,
+        requests.len() as u64,
+    );
     let mut ordered = BTreeMap::new();
     let mut counts = BTreeMap::<UnitId, usize>::new();
     for r in requests {
@@ -99,6 +149,7 @@ fn allocate_slots_ordered(
     let mut placed_radii = BTreeMap::new();
     let legal = |r: &SlotRequest, p: Point2| {
         p.finite()
+            && candidate_allowed(r, p)
             && r.forward_limit.is_none_or(|(origin, toward)| {
                 (p.x - origin.x) * (toward.x - origin.x) + (p.z - origin.z) * (toward.z - origin.z)
                     <= 0.001
@@ -254,7 +305,7 @@ fn allocate_slots_ordered(
     }
     // Complete the original allocator first so newly recovered stations
     // cannot displace a later unit that the original search already placed.
-    for r in valid {
+    for r in &valid {
         if r.fixed || result.positions.contains_key(&r.unit) {
             continue;
         }
@@ -297,6 +348,49 @@ fn allocate_slots_ordered(
                 result.positions.insert(r.unit, p);
                 placed_radii.insert(r.unit, r.radius);
             }
+        }
+    }
+    // Run only after all legacy searches, including annulus recovery. A new
+    // factory station cannot take space already allocated to another member.
+    for r in &valid {
+        if r.fixed || result.positions.contains_key(&r.unit) || !recovery_units.contains(&r.unit) {
+            continue;
+        }
+        let Some((center, reach)) = r.movement_limit else {
+            continue;
+        };
+        let margin = f64::from(r.boundary_margin);
+        let low_x = (f64::from(center.x) - f64::from(reach))
+            .max(margin)
+            .max(f64::from(region.center.x) - f64::from(region.radius));
+        let low_z = (f64::from(center.z) - f64::from(reach))
+            .max(margin)
+            .max(f64::from(region.center.z) - f64::from(region.radius));
+        let high_x = (f64::from(center.x) + f64::from(reach))
+            .min(f64::from(map_size.x) - margin)
+            .min(f64::from(region.center.x) + f64::from(region.radius));
+        let high_z = (f64::from(center.z) + f64::from(reach))
+            .min(f64::from(map_size.z) - margin)
+            .min(f64::from(region.center.z) + f64::from(region.radius));
+        if low_x > high_x || low_z > high_z {
+            continue;
+        }
+        let mut probes = Vec::with_capacity(289);
+        for x in 0..=16 {
+            for z in 0..=16 {
+                probes.push(Point2::new(
+                    (low_x + (high_x - low_x) * f64::from(x) / 16.) as f32,
+                    (low_z + (high_z - low_z) * f64::from(z) / 16.) as f32,
+                ));
+            }
+        }
+        let start = r.path_start.unwrap_or(r.preferred);
+        probes.sort_by(|a, b| distance(start, *a).total_cmp(&distance(start, *b)));
+        if let Some(point) = probes.into_iter().find(|&p| {
+            legal(r, p) && separated(r, p, &result.positions, &placed_radii, minimum_separation)
+        }) {
+            result.positions.insert(r.unit, point);
+            placed_radii.insert(r.unit, r.radius);
         }
     }
     result.unplaced.extend(
@@ -391,6 +485,26 @@ mod tests {
             },
             Point2::new(3072.0, 1536.0),
         )
+    }
+
+    #[test]
+    fn candidate_legality_is_rechecked_after_every_slot_displacement() {
+        let requests = [request(1, 100., 100., 8.), request(2, 100., 100., 8.)];
+        let size = Point2::new(400., 400.);
+        let ordinary = allocate_slots(&requests, region(), size, 96.);
+        let passthrough =
+            allocate_slots_with_predicate(&requests, region(), size, 96., false, |_, _| true);
+        assert_eq!(ordinary, passthrough);
+        let checked =
+            allocate_slots_with_predicate(&requests, region(), size, 96., false, |_, point| {
+                point.x <= 100.
+            });
+        assert_eq!(checked.positions.len(), 2);
+        assert!(checked.positions.values().all(|p| p.x <= 100.));
+        let none =
+            allocate_slots_with_predicate(&requests, region(), size, 96., false, |_, _| false);
+        assert!(none.positions.is_empty());
+        assert_eq!(none.unplaced, vec![UnitId(1), UnitId(2)]);
     }
 
     #[test]
@@ -905,3 +1019,7 @@ mod tests {
         assert_eq!(result.unplaced, vec![UnitId(1)]);
     }
 }
+
+#[cfg(test)]
+#[path = "factory_slot_recovery_tests.rs"]
+mod factory_slot_recovery_tests;

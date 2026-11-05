@@ -71,6 +71,227 @@ fn without_timing(value: &mut serde_json::Value) {
 }
 
 #[test]
+fn gradient_seed_overrides_omit_empty_and_reject_malformed_maps() {
+    let legacy: GradientTrainingConfig = serde_json::from_str("{}").unwrap();
+    let encoded = serde_json::to_value(&legacy).unwrap();
+    assert!(encoded.get("scenario_seed_overrides").is_none());
+    let empty: GradientTrainingConfig =
+        serde_json::from_str(r#"{"scenario_seed_overrides":{}}"#).unwrap();
+    assert_eq!(
+        serde_json::to_vec(&legacy).unwrap(),
+        serde_json::to_vec(&empty).unwrap()
+    );
+    for raw in [
+        r#"{"scenario_seed_overrides":{"train.json":[7],"train.json":[9]}}"#,
+        r#"{"scenario_seed_overrides":{"train.json":"7"}}"#,
+        r#"{"scenario_seed_overrides":null}"#,
+    ] {
+        assert!(serde_json::from_str::<GradientTrainingConfig>(raw).is_err());
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn gradient_seed_overrides_reject_canonical_case_aliases_before_output() {
+    let root = fixture_root("override-canonical-alias");
+    let path = fixture(&root, 1, GradientAlgorithm::Ppo);
+    let mut config: GradientTrainingConfig =
+        serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    // Lexically distinct entries address the same existing file on Windows.
+    config.train.push("TRAIN.json".into());
+    config.scenario_seed_overrides = [
+        ("train.json".into(), vec![17]),
+        ("TRAIN.json".into(), vec![19]),
+    ]
+    .into();
+    fs::write(&path, serde_json::to_vec(&config).unwrap()).unwrap();
+    let output = root.join("run");
+    let error = run_new(&path, &output, None).unwrap_err();
+    assert!(error.contains("duplicate canonical"), "{error}");
+    assert!(!output.exists());
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn gradient_seed_overrides_reject_invalid_or_aliased_cases_before_output() {
+    let root = fixture_root("override-validation");
+    let path = fixture(&root, 1, GradientAlgorithm::Ppo);
+    let original: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    for (index, overrides) in [
+        serde_json::json!({"train.json": []}),
+        serde_json::json!({"train.json": [7, 7]}),
+        serde_json::json!({"unknown.json": [7]}),
+        serde_json::json!({"train.json": [7], "./train.json": [9]}),
+        serde_json::json!({"train.json": [7], "folder/../train.json": [9]}),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut config = original.clone();
+        config["scenario_seed_overrides"] = overrides;
+        fs::write(&path, serde_json::to_vec(&config).unwrap()).unwrap();
+        let output = root.join(format!("invalid-{index}"));
+        assert!(run_new(&path, &output, None).is_err());
+        assert!(!output.exists());
+    }
+    let _ = fs::remove_dir_all(root);
+}
+
+fn exact_seed_fixture(root: &Path, algorithm: GradientAlgorithm) -> PathBuf {
+    let path = fixture(root, 2, algorithm);
+    fs::copy(root.join("train.json"), root.join("train-second.json")).unwrap();
+    fs::copy(
+        root.join("development.json"),
+        root.join("development-second.json"),
+    )
+    .unwrap();
+    let mut config: GradientTrainingConfig =
+        serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    config.train.push("train-second.json".into());
+    config.development.push("development-second.json".into());
+    config.seeds = vec![701, 702];
+    config.development_seeds = vec![801, 802];
+    config.scenario_seed_overrides = [
+        ("train.json".into(), vec![23, 17, 29]),
+        ("train-second.json".into(), vec![31]),
+        ("development.json".into(), vec![41, 43, 47]),
+    ]
+    .into();
+    config.diagnostics = true;
+    if algorithm == GradientAlgorithm::Ppo {
+        let model = ach_core::platoon_policy::new_model(config.hidden).unwrap();
+        fs::write(root.join("initial-policy.json"), model.to_json().unwrap()).unwrap();
+        config.initial_policy = Some("initial-policy.json".into());
+        config.gamma = 1.0;
+        config.gae_lambda = 1.0;
+        config.actor_advantage_baseline =
+            ach_train::gradient_training::ActorAdvantageBaseline::InitialReference;
+    }
+    fs::write(&path, serde_json::to_vec(&config).unwrap()).unwrap();
+    path
+}
+
+fn read_checkpoint(output: &Path) -> serde_json::Value {
+    serde_json::from_slice(&fs::read(output.join("checkpoint.json")).unwrap()).unwrap()
+}
+
+fn read_exact_history(output: &Path) -> Vec<serde_json::Value> {
+    fs::read_to_string(output.join("training.jsonl"))
+        .unwrap()
+        .lines()
+        .map(|line| {
+            let mut row = serde_json::from_str(line).unwrap();
+            without_timing(&mut row);
+            row
+        })
+        .collect()
+}
+
+#[test]
+fn exact_seed_lists_align_rollouts_reference_counts_and_split_resume() {
+    for algorithm in [GradientAlgorithm::Ppo, GradientAlgorithm::Imitation] {
+        let root = fixture_root(&format!("exact-{algorithm:?}"));
+        let path = exact_seed_fixture(&root, algorithm);
+        let split = root.join("split");
+        let direct = root.join("direct");
+        run_new(&path, &split, Some(1)).unwrap();
+        resume_run(&split, 1).unwrap();
+        run_new(&path, &direct, Some(2)).unwrap();
+        let actual = read_checkpoint(&split);
+        assert_eq!(actual, read_checkpoint(&direct));
+        assert_eq!(read_exact_history(&split), read_exact_history(&direct));
+        // Six fixed development baselines (5 each), initial dev (5), initial
+        // train (4), two updates (4 train + 5 dev), and PPO's frozen rows (4).
+        let reference_count = if algorithm == GradientAlgorithm::Ppo {
+            4
+        } else {
+            0
+        };
+        assert_eq!(actual["completed_episodes"], 57 + reference_count);
+        for baseline in actual["baselines"].as_array().unwrap() {
+            assert_eq!(baseline["stats"]["episodes"], 5);
+        }
+        let expected_seeds = vec![23, 17, 29, 31];
+        for row in read_exact_history(&direct) {
+            assert_eq!(row["train_episodes"], 4);
+            assert_eq!(row["development_episodes"], 5);
+            let episodes = row["diagnostics"]["training_episodes"].as_array().unwrap();
+            assert_eq!(
+                episodes
+                    .iter()
+                    .map(|e| e["seed"].as_u64().unwrap())
+                    .collect::<Vec<_>>(),
+                expected_seeds
+            );
+            if algorithm == GradientAlgorithm::Ppo {
+                for (episode, reference) in episodes
+                    .iter()
+                    .zip(actual["initial_reference"]["rows"].as_array().unwrap())
+                {
+                    assert_eq!(episode["initial_reference_score"], reference["score"]);
+                }
+            }
+        }
+        if algorithm == GradientAlgorithm::Ppo {
+            let rows = actual["initial_reference"]["rows"].as_array().unwrap();
+            assert_eq!(
+                rows.iter()
+                    .map(|r| r["seed"].as_u64().unwrap())
+                    .collect::<Vec<_>>(),
+                expected_seeds
+            );
+            assert_eq!(
+                rows.iter()
+                    .map(|r| r["case_index"].as_u64().unwrap())
+                    .collect::<Vec<_>>(),
+                vec![0, 0, 0, 1]
+            );
+            assert_eq!(actual["initial_reference"]["episodes"], 4);
+        }
+        assert!(
+            actual["config"]["scenario_seed_overrides"]
+                .as_object()
+                .unwrap()
+                .keys()
+                .all(|key| Path::new(key).is_absolute())
+        );
+        // Seed order is part of the exact input contract, even at equal counts.
+        let mut changed = actual.clone();
+        let key = changed["config"]["scenario_seed_overrides"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .find(|key| key.ends_with("train.json"))
+            .unwrap()
+            .clone();
+        changed["config"]["scenario_seed_overrides"][&key] = serde_json::json!([17, 23, 29]);
+        fs::write(
+            split.join("checkpoint.json"),
+            serde_json::to_vec(&changed).unwrap(),
+        )
+        .unwrap();
+        assert!(
+            resume_run(&split, 1)
+                .unwrap_err()
+                .contains("inputs or optimizer config changed")
+        );
+        assert_eq!(read_exact_history(&split).len(), 2);
+        // Scenario bytes also remain guarded for an exact-seed run.
+        fs::write(
+            split.join("checkpoint.json"),
+            serde_json::to_vec(&actual).unwrap(),
+        )
+        .unwrap();
+        let scenario = root.join("train.json");
+        let mut bytes = fs::read(&scenario).unwrap();
+        bytes.push(b' ');
+        fs::write(scenario, bytes).unwrap();
+        assert!(resume_run(&split, 1).is_err());
+        let _ = fs::remove_dir_all(root);
+    }
+}
+
+#[test]
 fn imitation_native_training_reduces_cross_entropy_on_hidden_network() {
     let root = fixture_root("imitation");
     let config = fixture(&root, 2, GradientAlgorithm::Imitation);

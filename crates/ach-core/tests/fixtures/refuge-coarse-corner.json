@@ -1,0 +1,547 @@
+{
+  "captured_tick": 381,
+  "order": {
+    "constraints": [
+      {
+        "kind": "stay_within",
+        "region": {
+          "center": {
+            "x": 1536.0,
+            "z": 768.0
+          },
+          "radius": 1800.0
+        }
+      }
+    ],
+    "deadline": 1740,
+    "deviations": [
+      "reposition",
+      "change_formation",
+      "request_reinforcement"
+    ],
+    "expires": 1800,
+    "id": 1,
+    "intent": "preserve",
+    "issued": 0,
+    "kind": "withdraw",
+    "max_expected_loss_metal": 0.0,
+    "parent": 2,
+    "priority": 1,
+    "rally": {
+      "x": 1400.0,
+      "z": 816.0
+    },
+    "recipient": 10,
+    "region": {
+      "center": {
+        "x": 1536.0,
+        "z": 768.0
+      },
+      "radius": 1800.0
+    },
+    "revision": 2,
+    "roster_revision": 0,
+    "schema_version": 1,
+    "success": {
+      "kind": "settle_formation",
+      "max_speed": 1.0,
+      "region": {
+        "center": {
+          "x": 1400.0,
+          "z": 816.0
+        },
+        "radius": 168.492431640625
+      },
+      "spacing": 96.0,
+      "stations": [
+        {
+          "definition": "armwar",
+          "position": {
+            "x": 1295.0,
+            "z": 711.0
+          },
+          "radius": 15.0,
+          "unit": 4294967296
+        },
+        {
+          "definition": "armpw",
+          "position": {
+            "x": 1505.0,
+            "z": 711.0
+          },
+          "radius": 11.0,
+          "unit": 4294967297
+        },
+        {
+          "definition": "armflash",
+          "position": {
+            "x": 1295.0,
+            "z": 816.0
+          },
+          "radius": 15.5,
+          "unit": 4294967298
+        },
+        {
+          "definition": "armflash",
+          "position": {
+            "x": 1505.0,
+            "z": 816.0
+          },
+          "radius": 15.5,
+          "unit": 4294967299
+        },
+        {
+          "definition": "armpw",
+          "position": {
+            "x": 1400.0,
+            "z": 921.0
+          },
+          "radius": 11.0,
+          "unit": 4294967300
+        }
+      ],
+      "tolerance": 4.0
+    },
+    "target": null
+  },
+  "raw_sha256": "54a3824bdc5f2b2ea44e9254b56573cfbce041eecf8f49dd65e437a1a4bfc3e8",
+  "scope": "minimal legal source-pinned own/map reproduction; no World; actual selected waypoint reproduced",
+  "snapshot": {
+    "contacts": [],
+    "known_static_blockers": {
+      "inventory": {
+        "blockers": [],
+        "state": "known"
+      },
+      "map_size": {
+        "x": 3072.0,
+        "z": 1536.0
+      },
+      "schema_version": 1
+    },
+    "known_terrain": {
+      "heights": {
+        "cols": 2,
+        "origin_x": 768.0,
+        "origin_z": 384.0,
+        "rows": 2,
+        "step_x": 1536.0,
+        "step_z": 768.0,
+        "values": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "map_size": {
+        "x": 3072.0,
+        "z": 1536.0
+      },
+      "metal_nodes": [],
+      "passability": [
+        {
+          "cell_size_x": 1536.0,
+          "cell_size_z": 768.0,
+          "cols": 2,
+          "movement_class": "BOT",
+          "passable": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "rows": 2
+        },
+        {
+          "cell_size_x": 1536.0,
+          "cell_size_z": 768.0,
+          "cols": 2,
+          "movement_class": "bot2",
+          "passable": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "rows": 2
+        },
+        {
+          "cell_size_x": 1536.0,
+          "cell_size_z": 768.0,
+          "cols": 2,
+          "movement_class": "bot3",
+          "passable": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "rows": 2
+        },
+        {
+          "cell_size_x": 1536.0,
+          "cell_size_z": 768.0,
+          "cols": 2,
+          "movement_class": "sbot2",
+          "passable": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "rows": 2
+        },
+        {
+          "cell_size_x": 1536.0,
+          "cell_size_z": 768.0,
+          "cols": 2,
+          "movement_class": "tank2",
+          "passable": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "rows": 2
+        },
+        {
+          "cell_size_x": 1536.0,
+          "cell_size_z": 768.0,
+          "cols": 2,
+          "movement_class": "tank3",
+          "passable": [
+            true,
+            true,
+            true,
+            true
+          ],
+          "rows": 2
+        }
+      ],
+      "schema_version": 1
+    },
+    "map_size": {
+      "x": 3072.0,
+      "z": 1536.0
+    },
+    "own_kinematics": {
+      "4294967296": {
+        "heading": 0.0,
+        "realized_velocity": {
+          "x": 0.0,
+          "z": 0.0
+        }
+      },
+      "4294967297": {
+        "heading": 0.0,
+        "realized_velocity": {
+          "x": -66.796875,
+          "z": 55.740966796875
+        }
+      },
+      "4294967298": {
+        "heading": 0.0,
+        "realized_velocity": {
+          "x": 11.41845703125,
+          "z": 4.34783935546875
+        }
+      },
+      "4294967299": {
+        "heading": 0.0,
+        "realized_velocity": {
+          "x": -81.881103515625,
+          "z": 59.12841796875
+        }
+      },
+      "4294967300": {
+        "heading": 0.0,
+        "realized_velocity": {
+          "x": -73.36669921875,
+          "z": 46.761474609375
+        }
+      },
+      "4294967301": {
+        "heading": 0.0,
+        "realized_velocity": {
+          "x": 0.0,
+          "z": 0.0
+        }
+      },
+      "4294967302": {
+        "heading": 0.0,
+        "realized_velocity": {
+          "x": 0.0,
+          "z": 0.0
+        }
+      }
+    },
+    "own_movement_classes": {
+      "4294967296": "bot3",
+      "4294967297": "bot2",
+      "4294967298": "tank2",
+      "4294967299": "tank2",
+      "4294967300": "bot2"
+    },
+    "profiles": {
+      "armflash": {
+        "build_options": [],
+        "build_power": 0.0,
+        "build_time": 2000.0,
+        "combat": {
+          "acceleration": 61.09199905395508,
+          "braking": 122.17500305175781,
+          "front_limited": false,
+          "ground_movement": true,
+          "nominal_dps": 90.0,
+          "primary_ballistic": true,
+          "radius": 15.5,
+          "reverse_speed": 0.0,
+          "shot_flight_seconds": 0.30000001192092896,
+          "splash_radius": 4.0,
+          "turn_in_place": true,
+          "turn_in_place_angle_limit": 90.0,
+          "turn_rate_degrees": 89.6500015258789
+        },
+        "cost": {
+          "energy": 900.0,
+          "metal": 110.0
+        },
+        "damage": 9.0,
+        "health": 730.0,
+        "name": "armflash",
+        "range": 180.0,
+        "role": "combat",
+        "speed": 101.0
+      },
+      "armhlt": {
+        "build_options": [],
+        "build_power": 0.0,
+        "build_time": 11300.0,
+        "combat": {
+          "front_limited": false,
+          "ground_movement": true,
+          "nominal_dps": 215.0,
+          "radius": 18.0,
+          "reverse_speed": 0.0,
+          "splash_radius": 5.5,
+          "static_footprint": {
+            "cells_x": 2,
+            "cells_z": 2
+          },
+          "turn_in_place": true,
+          "turn_in_place_angle_limit": 90.0,
+          "turn_rate_degrees": 0.0
+        },
+        "cost": {
+          "energy": 4700.0,
+          "metal": 440.0
+        },
+        "damage": 387.0,
+        "health": 2600.0,
+        "name": "armhlt",
+        "range": 620.0,
+        "role": "structure",
+        "speed": 0.0
+      },
+      "armpw": {
+        "build_options": [],
+        "build_power": 0.0,
+        "build_time": 1650.0,
+        "combat": {
+          "acceleration": 372.6000061035156,
+          "braking": 621.0,
+          "front_limited": false,
+          "ground_movement": true,
+          "nominal_dps": 90.0,
+          "primary_ballistic": true,
+          "radius": 11.0,
+          "reverse_speed": 0.0,
+          "shot_flight_seconds": 0.30000001192092896,
+          "splash_radius": 4.0,
+          "turn_in_place": true,
+          "turn_in_place_angle_limit": 90.0,
+          "turn_rate_degrees": 200.1300048828125
+        },
+        "cost": {
+          "energy": 900.0,
+          "metal": 54.0
+        },
+        "damage": 9.0,
+        "health": 370.0,
+        "name": "armpw",
+        "range": 180.0,
+        "role": "combat",
+        "speed": 87.0
+      },
+      "armwar": {
+        "build_options": [],
+        "build_power": 0.0,
+        "build_time": 4200.0,
+        "combat": {
+          "acceleration": 74.5199966430664,
+          "braking": 738.989990234375,
+          "front_limited": false,
+          "ground_movement": true,
+          "nominal_dps": 183.3333282470703,
+          "radius": 15.0,
+          "reverse_speed": 0.0,
+          "splash_radius": 5.5,
+          "turn_in_place": true,
+          "turn_in_place_angle_limit": 90.0,
+          "turn_rate_degrees": 145.92999267578125
+        },
+        "cost": {
+          "energy": 3100.0,
+          "metal": 270.0
+        },
+        "damage": 55.0,
+        "health": 1590.0,
+        "name": "armwar",
+        "range": 325.0,
+        "role": "combat",
+        "speed": 45.0
+      }
+    },
+    "resources": {
+      "energy": 0.0,
+      "metal": 0.0
+    },
+    "schema_version": 1,
+    "side": 0,
+    "tick": 381,
+    "units": [
+      {
+        "active": true,
+        "definition": "armwar",
+        "health": 102.46516418457031,
+        "id": 4294967296,
+        "max_health": 1590.0,
+        "position": {
+          "x": 1842.606201171875,
+          "z": 679.7374877929688
+        },
+        "range": 325.0,
+        "role": "combat",
+        "speed": 45.0
+      },
+      {
+        "active": true,
+        "definition": "armpw",
+        "health": 370.0,
+        "id": 4294967297,
+        "max_health": 370.0,
+        "position": {
+          "x": 1720.739013671875,
+          "z": 530.9691162109375
+        },
+        "range": 180.0,
+        "role": "combat",
+        "speed": 87.0
+      },
+      {
+        "active": true,
+        "definition": "armflash",
+        "health": 730.0,
+        "id": 4294967298,
+        "max_health": 730.0,
+        "position": {
+          "x": 2304.999267578125,
+          "z": 384.369873046875
+        },
+        "range": 180.0,
+        "role": "combat",
+        "speed": 101.0
+      },
+      {
+        "active": true,
+        "definition": "armflash",
+        "health": 730.0,
+        "id": 4294967299,
+        "max_health": 730.0,
+        "position": {
+          "x": 1742.03271484375,
+          "z": 644.8327026367188
+        },
+        "range": 180.0,
+        "role": "combat",
+        "speed": 101.0
+      },
+      {
+        "active": true,
+        "definition": "armpw",
+        "health": 370.0,
+        "id": 4294967300,
+        "max_health": 370.0,
+        "position": {
+          "x": 1694.650146484375,
+          "z": 733.199462890625
+        },
+        "range": 180.0,
+        "role": "combat",
+        "speed": 87.0
+      },
+      {
+        "active": true,
+        "definition": "armhlt",
+        "health": 2600.0,
+        "id": 4294967301,
+        "max_health": 2600.0,
+        "position": {
+          "x": 1400.0,
+          "z": 720.0
+        },
+        "range": 620.0,
+        "role": "structure",
+        "speed": 0.0
+      },
+      {
+        "active": true,
+        "definition": "armhlt",
+        "health": 2600.0,
+        "id": 4294967302,
+        "max_health": 2600.0,
+        "position": {
+          "x": 1400.0,
+          "z": 816.0
+        },
+        "range": 620.0,
+        "role": "structure",
+        "speed": 0.0
+      }
+    ],
+    "own_static_occupancy": {
+      "4294967301": {
+        "definition": "armhlt",
+        "reported_center": {
+          "x": 1400.0,
+          "z": 720.0
+        },
+        "min": {
+          "x": 1392.0,
+          "z": 704.0
+        },
+        "max": {
+          "x": 1424.0,
+          "z": 736.0
+        }
+      },
+      "4294967302": {
+        "definition": "armhlt",
+        "reported_center": {
+          "x": 1400.0,
+          "z": 816.0
+        },
+        "min": {
+          "x": 1392.0,
+          "z": 800.0
+        },
+        "max": {
+          "x": 1424.0,
+          "z": 832.0
+        }
+      }
+    }
+  },
+  "occupancy_provenance": "actual frozen native placement kernel, no World; nominal circle keeps reported center"
+}

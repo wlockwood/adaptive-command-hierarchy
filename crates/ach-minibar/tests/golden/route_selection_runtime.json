@@ -1,0 +1,158 @@
+{
+  "applied_action": 0,
+  "candidates_distinct": false,
+  "epoch": 1,
+  "inputs": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    0.4620000123977661,
+    0.11328125,
+    1.0,
+    0.634498119354248,
+    0.0,
+    0.0,
+    1.0,
+    0.5672582387924194,
+    0.16794827580451965,
+    -0.0,
+    1.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    3.0517578125e-05,
+    1.0,
+    0.5672582387924194,
+    0.16794827580451965,
+    -0.0,
+    1.0,
+    0.0,
+    1.0,
+    0.0,
+    0.0,
+    3.0517578125e-05
+  ],
+  "mask": [
+    true,
+    true
+  ],
+  "mission_id": 1,
+  "mission_key": 11116729209042922736,
+  "mission_revision": 1,
+  "owner": 11,
+  "path_facts": [
+    {
+      "body_inventory_hash": 10639576574570181775,
+      "disclosed_static_bodies": 3,
+      "disclosed_static_bodies_clear": true,
+      "guaranteed_symmetric_tube_width": 255.875,
+      "known_threats": 0,
+      "nominal_disclosed_threat_cost": -0.0,
+      "observed_at": 0,
+      "own_bodies": 1,
+      "own_structure_clear": true,
+      "physical_static_shapes": {
+        "circle_bodies": 0,
+        "circle_model_clear": true,
+        "circle_model_understates": false,
+        "clear": null,
+        "min_margin": null,
+        "provenance": [
+          "structures: catalog footprint cells x 8 per half-extent; mobile bodies: profile radius"
+        ],
+        "public_blockers": {
+          "blocked": false,
+          "class_known": true,
+          "crushable_treated_blocking": 0,
+          "inventory_count": 0,
+          "inventory_hash": 14695981039346656037,
+          "kind": "known_empty",
+          "min_margin": null,
+          "movement_blockers_checked": 0,
+          "nonblocking_ignored": 0,
+          "reason": null,
+          "scope": "initial immutable map feature footprints; later destruction, crushing or reclaim is not observed and wrecks created later are not included"
+        },
+        "rectangle_bodies": 0,
+        "unavailable": [
+          "structure footprint not disclosed for at least one body"
+        ],
+        "union_orientation_bodies": 0,
+        "unknown_shape_bodies": 3
+      },
+      "probe_radius_cap": 256.0,
+      "queried_body_radius": 14.5,
+      "query_budget": 2048,
+      "reason": null,
+      "segment_queries": 13,
+      "unknown_threats": 0,
+      "width_resolution": 0.125
+    },
+    {
+      "body_inventory_hash": 10639576574570181775,
+      "disclosed_static_bodies": 3,
+      "disclosed_static_bodies_clear": true,
+      "guaranteed_symmetric_tube_width": 255.875,
+      "known_threats": 0,
+      "nominal_disclosed_threat_cost": -0.0,
+      "observed_at": 0,
+      "own_bodies": 1,
+      "own_structure_clear": true,
+      "physical_static_shapes": {
+        "circle_bodies": 0,
+        "circle_model_clear": true,
+        "circle_model_understates": false,
+        "clear": null,
+        "min_margin": null,
+        "provenance": [
+          "structures: catalog footprint cells x 8 per half-extent; mobile bodies: profile radius"
+        ],
+        "public_blockers": {
+          "blocked": false,
+          "class_known": true,
+          "crushable_treated_blocking": 0,
+          "inventory_count": 0,
+          "inventory_hash": 14695981039346656037,
+          "kind": "known_empty",
+          "min_margin": null,
+          "movement_blockers_checked": 0,
+          "nonblocking_ignored": 0,
+          "reason": null,
+          "scope": "initial immutable map feature footprints; later destruction, crushing or reclaim is not observed and wrecks created later are not included"
+        },
+        "rectangle_bodies": 0,
+        "unavailable": [
+          "structure footprint not disclosed for at least one body"
+        ],
+        "union_orientation_bodies": 0,
+        "unknown_shape_bodies": 3
+      },
+      "probe_radius_cap": 256.0,
+      "queried_body_radius": 14.5,
+      "query_budget": 2048,
+      "reason": null,
+      "segment_queries": 13,
+      "unknown_threats": 0,
+      "width_resolution": 0.125
+    }
+  ],
+  "pin_status": "applied",
+  "polyline_hashes": [
+    12002838490894514805,
+    12002838490894514805
+  ],
+  "proposal_id": "1",
+  "proposed_waypoint": {
+    "x": 6665.0,
+    "z": 3200.0
+  },
+  "refresh_index": 0,
+  "rule_choice": 0,
+  "schema": "ach-route-selection-capture-v1",
+  "selection_id": 14233336903508856921,
+  "tick": 0,
+  "unit": "4294967296"
+}

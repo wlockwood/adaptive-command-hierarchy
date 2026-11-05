@@ -1,0 +1,10 @@
+{
+  "format": "ach.archive_override_review",
+  "version": 1,
+  "map_archive": "supreme_isthmus_v2.1.sd7",
+  "script_hashes": {
+    "mapconfig/mapinfo/0_apply_options.lua": "e3dd9e32efcf18c927dd3e9e1b6fa90fc5ed130d6111d0a99cd134fcab8d4157"
+  },
+  "declared_map_options": {"dry": 0, "waterlevel": null, "waterdamage": null, "roads": null},
+  "review_notes": "Reviewed source: mapoptions exposes Dry default0 but override reads waterlevel, which is absent. Height override branch requires waterlevel1, so mapinfo -148..655 is unchanged. No metal modification. Water damage defaults0. Roads affects omitted terrain-type speed modifiers only. No arbitrary Lua execution; changed script hashes are refused."
+}

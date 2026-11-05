@@ -1,0 +1,473 @@
+{
+  "bots": [
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "combat_execution": "coordinated",
+      "deadline": 4200,
+      "destruction_evidence": "witnessed",
+      "expires": 4230,
+      "mission": "raid",
+      "platoon_policy": "coordinated",
+      "product": "armpw",
+      "rally": {
+        "x": 1444,
+        "z": 1536
+      },
+      "region": {
+        "center": {
+          "x": 3072,
+          "z": 1536
+        },
+        "radius": 3500
+      },
+      "station_recovery": "supported",
+      "surround_transit": "separated"
+    },
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "combat_execution": "coordinated",
+      "deadline": 4200,
+      "destruction_evidence": "witnessed",
+      "expires": 4230,
+      "mission": "defend",
+      "platoon_policy": "legacy",
+      "product": "armpw",
+      "rally": {
+        "x": 2144,
+        "z": 1536
+      },
+      "region": {
+        "center": {
+          "x": 3072,
+          "z": 1536
+        },
+        "radius": 3500
+      },
+      "station_recovery": "supported",
+      "surround_transit": "separated"
+    }
+  ],
+  "catalog_path": "../inputs/catalog.json",
+  "map_path": "../inputs/map.json",
+  "map_size": {
+    "x": 6144,
+    "z": 3072
+  },
+  "max_ticks": 4230,
+  "mission_targets": [
+    "protected-asset",
+    "protected-asset"
+  ],
+  "name": "20v20-raid-b",
+  "schema_version": 1,
+  "seed": 709,
+  "sensors": [
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    },
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    }
+  ],
+  "spawns": [
+    {
+      "definition": "armwar",
+      "name": "mobile-0-00",
+      "position": {
+        "x": 4628.0,
+        "z": 1824.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armrock",
+      "name": "mobile-0-01",
+      "position": {
+        "x": 4436.0,
+        "z": 1824.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armart",
+      "name": "mobile-0-02",
+      "position": {
+        "x": 4244.0,
+        "z": 1824.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armpw",
+      "name": "mobile-0-03",
+      "position": {
+        "x": 4052.0,
+        "z": 1824.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflash",
+      "name": "mobile-0-04",
+      "position": {
+        "x": 3860.0,
+        "z": 1824.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armwar",
+      "name": "mobile-0-05",
+      "position": {
+        "x": 4628.0,
+        "z": 1632.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armrock",
+      "name": "mobile-0-06",
+      "position": {
+        "x": 4436.0,
+        "z": 1632.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armart",
+      "name": "mobile-0-07",
+      "position": {
+        "x": 4244.0,
+        "z": 1632.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armpw",
+      "name": "mobile-0-08",
+      "position": {
+        "x": 4052.0,
+        "z": 1632.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflash",
+      "name": "mobile-0-09",
+      "position": {
+        "x": 3860.0,
+        "z": 1632.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armwar",
+      "name": "mobile-0-10",
+      "position": {
+        "x": 4628.0,
+        "z": 1440.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armrock",
+      "name": "mobile-0-11",
+      "position": {
+        "x": 4436.0,
+        "z": 1440.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armart",
+      "name": "mobile-0-12",
+      "position": {
+        "x": 4244.0,
+        "z": 1440.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armpw",
+      "name": "mobile-0-13",
+      "position": {
+        "x": 4052.0,
+        "z": 1440.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflash",
+      "name": "mobile-0-14",
+      "position": {
+        "x": 3860.0,
+        "z": 1440.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armwar",
+      "name": "mobile-0-15",
+      "position": {
+        "x": 4628.0,
+        "z": 1248.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armrock",
+      "name": "mobile-0-16",
+      "position": {
+        "x": 4436.0,
+        "z": 1248.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armart",
+      "name": "mobile-0-17",
+      "position": {
+        "x": 4244.0,
+        "z": 1248.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armpw",
+      "name": "mobile-0-18",
+      "position": {
+        "x": 4052.0,
+        "z": 1248.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflash",
+      "name": "mobile-0-19",
+      "position": {
+        "x": 3860.0,
+        "z": 1248.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armwar",
+      "name": "mobile-1-00",
+      "position": {
+        "x": 2528.0,
+        "z": 1824.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armrock",
+      "name": "mobile-1-01",
+      "position": {
+        "x": 2336.0,
+        "z": 1824.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armart",
+      "name": "mobile-1-02",
+      "position": {
+        "x": 2144.0,
+        "z": 1824.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armpw",
+      "name": "mobile-1-03",
+      "position": {
+        "x": 1952.0,
+        "z": 1824.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armflash",
+      "name": "mobile-1-04",
+      "position": {
+        "x": 1760.0,
+        "z": 1824.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armwar",
+      "name": "mobile-1-05",
+      "position": {
+        "x": 2528.0,
+        "z": 1632.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armrock",
+      "name": "mobile-1-06",
+      "position": {
+        "x": 2336.0,
+        "z": 1632.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armart",
+      "name": "mobile-1-07",
+      "position": {
+        "x": 2144.0,
+        "z": 1632.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armpw",
+      "name": "mobile-1-08",
+      "position": {
+        "x": 1952.0,
+        "z": 1632.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armflash",
+      "name": "mobile-1-09",
+      "position": {
+        "x": 1760.0,
+        "z": 1632.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armwar",
+      "name": "mobile-1-10",
+      "position": {
+        "x": 2528.0,
+        "z": 1440.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armrock",
+      "name": "mobile-1-11",
+      "position": {
+        "x": 2336.0,
+        "z": 1440.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armart",
+      "name": "mobile-1-12",
+      "position": {
+        "x": 2144.0,
+        "z": 1440.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armpw",
+      "name": "mobile-1-13",
+      "position": {
+        "x": 1952.0,
+        "z": 1440.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armflash",
+      "name": "mobile-1-14",
+      "position": {
+        "x": 1760.0,
+        "z": 1440.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armwar",
+      "name": "mobile-1-15",
+      "position": {
+        "x": 2528.0,
+        "z": 1248.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armrock",
+      "name": "mobile-1-16",
+      "position": {
+        "x": 2336.0,
+        "z": 1248.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armart",
+      "name": "mobile-1-17",
+      "position": {
+        "x": 2144.0,
+        "z": 1248.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armpw",
+      "name": "mobile-1-18",
+      "position": {
+        "x": 1952.0,
+        "z": 1248.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armflash",
+      "name": "mobile-1-19",
+      "position": {
+        "x": 1760.0,
+        "z": 1248.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armlab",
+      "name": "protected-asset",
+      "position": {
+        "x": 1444,
+        "z": 1536
+      },
+      "side": 1
+    },
+    {
+      "definition": "armrad",
+      "name": "own-forward-radar",
+      "position": {
+        "x": 3144,
+        "z": 2472
+      },
+      "side": 0
+    },
+    {
+      "definition": "armrad",
+      "name": "opponent-radar",
+      "position": {
+        "x": 2144,
+        "z": 2472
+      },
+      "side": 1
+    }
+  ],
+  "starting_resources": {
+    "energy": 100000,
+    "metal": 20000
+  }
+}

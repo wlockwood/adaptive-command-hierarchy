@@ -1,0 +1,59 @@
+--- a/src/world.rs
++++ b/src/world.rs
+@@ -4000,7 +4000,11 @@
+             for demand in &plan.demands {
+                 let (normal, high) = power.get(&demand.id).copied().unwrap_or_default();
+                 if high <= 0.0 || normal + high <= 0.0 { demands.push(*demand); continue; }
+-                let share = high / (normal + high);
++                let project = self.construction.get(demand.id).expect("planned project");
++                let build_time = project.spec.build_time.max(f64::EPSILON);
++                let requested_progress = ((normal + high) / build_time * seconds).max(0.0).min(1.0 - project.progress);
++                let high_progress = (high / build_time * seconds).max(0.0).min(requested_progress);
++                let share = high_progress / requested_progress;
+                 high_shares.insert(demand.id, share);
+                 if share < 1.0 { demands.push(ResourceDemand { requested: demand.requested.scaled(1.0 - share), ..*demand }); }
+                 demands.push(ResourceDemand { id: demand.id | HIGH_BUILD_DEMAND_BIT, priority: 99,
+@@ -4062,7 +4066,14 @@
+                         let high = self.build_priorities.contains_key(&EntityId::from_raw(c.builder_id));
+                         let id = c.project_id | if high { HIGH_BUILD_DEMAND_BIT } else { 0 };
+                         let fraction = fractions.get(&id).copied().unwrap_or(0.0);
+-                        (c, c.build_power * fraction)
++                        let tier_scale = high_shares.get(&c.project_id).map_or(1.0, |share| {
++                            let (normal_power, high_power) = power[&c.project_id];
++                            let total_power = normal_power + high_power;
++                            if high { share * total_power / high_power }
++                            else if normal_power > 0.0 { (1.0 - share) * total_power / normal_power }
++                            else { 0.0 }
++                        });
++                        (c, c.build_power * tier_scale * fraction)
+                     }).collect();
+                     let total: f64 = weighted.iter().map(|(_, w)| w).sum();
+                     for (c, weight) in weighted {
+@@ -9948,6 +9959,21 @@
+         assert_eq!(w.realized_build_work(0)[0].builder,a);
+         assert!((w.realized_build_work(0)[0].work-10.0).abs()<1e-10);
+         assert!((w.teams[0].economy.energy.stats.spent-10.0).abs()<1e-10);
++
++        // Near completion, normal helpers must not dilute a high builder's
++        // demand or receive realized work merely by sharing its frame.
++        let (mut w,a,b,p,q)=temporary_priority_world();
++        w.cancel_project(q); w.assist(b,p).unwrap();
++        let project=w.construction.get_mut(p).unwrap();
++        project.progress=0.95; project.health=95.0;
++        w.enqueue_action(QueuedAction {side:0,sequence:1,apply_at_tick:w.tick,
++            action:StrategyAction::SetBuildPriority {builder:a,project_id:p,high:true,expires:w.tick+20}});
++        w.step_seconds(1.0);
++        assert_eq!(w.realized_build_work(0).len(),1);
++        assert_eq!(w.realized_build_work(0)[0].builder,a);
++        assert!((w.realized_build_work(0)[0].work-5.0).abs()<1e-10);
++        assert!((w.teams[0].economy.metal.stats.spent-5.0).abs()<1e-10);
++        assert!(w.build_priorities.is_empty());
+     }
+ 
+     #[test]
+@@ -10029,4 +10055,5 @@
+         assert!(w.build_priorities.is_empty());
+     }
+ 
++
+ }

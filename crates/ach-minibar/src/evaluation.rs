@@ -1,4 +1,5 @@
 //! Referee-only outcomes. Nothing in this module is fed to the acting core.
+use crate::ResourceTotals;
 use ach_core::*;
 use minibar::World;
 use std::collections::BTreeMap;
@@ -9,16 +10,19 @@ struct Loss {
     side: u8,
     position: Point2,
     combat: bool,
+    resources: ResourceTotals,
 }
 
 /// Referee-only identity history. Reinforcements do not offset destroyed units.
 #[derive(Default)]
 pub(crate) struct LossLedger {
-    before: BTreeMap<u64, (u8, Point2, bool)>,
+    before: BTreeMap<u64, (u8, Point2, bool, ResourceTotals)>,
+    before_tick: Option<u64>,
     destroyed: BTreeMap<u64, Loss>,
 }
 impl LossLedger {
     pub(crate) fn before_step(&mut self, w: &World) {
+        self.before_tick = Some(w.tick);
         self.before = w
             .entities
             .iter()
@@ -32,6 +36,12 @@ impl LossLedger {
                         w.catalog
                             .get(u.definition)
                             .is_some_and(|d| crate::observation::role(d) == UnitRole::Combat),
+                        w.catalog
+                            .get(u.definition)
+                            .map_or(ResourceTotals::default(), |d| ResourceTotals {
+                                metal: d.metal_cost as f64,
+                                energy: d.energy_cost as f64,
+                            }),
                     ),
                 )
             })
@@ -40,13 +50,15 @@ impl LossLedger {
     pub(crate) fn after_step(&mut self, w: &World) {
         for event in &w.events {
             if let minibar::WorldEvent::EntityDestroyed { entity } = event
-                && let Some(&(side, position, combat)) = self.before.get(&entity.to_raw())
+                && let Some(&(side, position, combat, resources)) =
+                    self.before.get(&entity.to_raw())
             {
                 self.destroyed.entry(entity.to_raw()).or_insert(Loss {
                     tick: Tick(w.tick),
                     side,
                     position,
                     combat,
+                    resources,
                 });
             }
         }
@@ -56,6 +68,16 @@ impl LossLedger {
             .values()
             .filter(|loss| loss.side == side && loss.combat)
             .count()
+    }
+    pub(crate) fn resources(&self, side: u8) -> ResourceTotals {
+        self.destroyed
+            .values()
+            .filter(|loss| loss.side == side && loss.combat)
+            .fold(ResourceTotals::default(), |mut total, loss| {
+                total.metal += loss.resources.metal;
+                total.energy += loss.resources.energy;
+                total
+            })
     }
     pub(crate) fn in_region(
         &self,
@@ -110,6 +132,43 @@ pub(crate) fn objective_met(
         SuccessCondition::Reach { region } => {
             w.tick <= order.deadline.0 && all_reached(w, side, region)
         }
+        SuccessCondition::SettleFormation { ref stations, .. } => {
+            if w.tick >= order.deadline.0
+                || w.tick >= order.expires.0
+                || losses.before_tick.and_then(|t| t.checked_add(1)) != Some(w.tick)
+            {
+                return false;
+            }
+            let Ok(mut snapshot) = crate::actor_snapshot(w, side) else {
+                return false;
+            };
+            let Ok(terrain) = crate::terrain_knowledge::from_compiled_map(&w.map) else {
+                return false;
+            };
+            snapshot.known_terrain = Some(terrain);
+            snapshot.known_static_blockers =
+                Some(crate::terrain_knowledge::static_blocker_inventory(&w.map));
+            if crate::observation::disclose_static_footprints(&w.catalog, &mut snapshot).is_err() {
+                return false;
+            }
+            for unit in &snapshot.units {
+                if let Some((old_side, from, _, _)) = losses
+                    .before
+                    .get(&unit.id.0)
+                    .filter(|(old_side, _, _, _)| *old_side == side)
+                {
+                    let _ = old_side;
+                    if let Some(motion) = snapshot.own_kinematics.get_mut(&unit.id) {
+                        motion.realized_velocity = Some(Point2::new(
+                            (unit.position.x - from.x) * 30.,
+                            (unit.position.z - from.z) * 30.,
+                        ));
+                    }
+                }
+            }
+            let controlled = stations.iter().map(|p| p.unit).collect::<Vec<_>>();
+            ach_core::brains::refuge_formation::inspect(order, &snapshot, &controlled).settled
+        }
         SuccessCondition::Destroy { target } => {
             losses.contains(target, order.issued, order.deadline)
         }
@@ -152,6 +211,30 @@ pub fn combat_count(w: &World, side: u8) -> usize {
         })
         .count()
 }
+
+pub(crate) fn combat_resources(w: &World, side: u8) -> ResourceTotals {
+    w.entities
+        .iter()
+        .filter(|(_, unit)| unit.owner == side && unit.is_active())
+        .filter_map(|(_, unit)| w.catalog.get(unit.definition))
+        .filter(|def| crate::observation::role(def) == UnitRole::Combat)
+        .fold(ResourceTotals::default(), |mut total, def| {
+            total.metal += def.metal_cost as f64;
+            total.energy += def.energy_cost as f64;
+            total
+        })
+}
+
+pub(crate) fn minimum_combat_value(w: &World, side: u8) -> f64 {
+    w.entities
+        .iter()
+        .filter(|(_, unit)| unit.owner == side && unit.is_active())
+        .filter_map(|(_, unit)| w.catalog.get(unit.definition))
+        .filter(|def| crate::observation::role(def) == UnitRole::Combat)
+        .map(|def| def.metal_cost as f64 + def.energy_cost as f64 / 60.0)
+        .reduce(f64::min)
+        .unwrap_or(0.0)
+}
 pub fn controls_region(w: &World, side: u8, region: Region) -> bool {
     let mut friendly = false;
     for (_, u) in w
@@ -178,6 +261,69 @@ pub fn controls_region(w: &World, side: u8, region: Region) -> bool {
 mod tests {
     use super::*;
     use minibar::{Vec2, placement::BuildFacing};
+
+    #[test]
+    fn source_costs_include_unarmed_combat_and_exclude_builders() {
+        let mut expensive = crate::fixtures::synthetic_unit("expensive", 100.0);
+        expensive.metal_cost = 250.0;
+        expensive.energy_cost = 6000.0;
+        let mut recon = crate::fixtures::synthetic_unit("recon", 0.0);
+        recon.weapons.clear();
+        recon.metal_cost = 30.0;
+        recon.energy_cost = 120.0;
+        let mut builder = crate::fixtures::synthetic_unit("builder", 0.0);
+        builder.strategic.is_builder = true;
+        builder.metal_cost = 999.0;
+        let catalog = std::sync::Arc::new(
+            minibar::WorldCatalog::new(vec![expensive, recon, builder]).unwrap(),
+        );
+        let mut world = World::new(
+            crate::fixtures::flat_map(1024.0, 512.0),
+            catalog,
+            minibar::WorldConfig::default(),
+        )
+        .unwrap();
+        let mut expensive_id = None;
+        for (index, name) in ["expensive", "recon", "builder"].into_iter().enumerate() {
+            let id = world
+                .spawn_active(
+                    0,
+                    world.catalog.id(name).unwrap(),
+                    Vec2::new(200.0 + 100.0 * index as f32, 200.0),
+                    BuildFacing::East,
+                )
+                .unwrap();
+            if name == "expensive" {
+                expensive_id = Some(id);
+            }
+        }
+        assert_eq!(
+            combat_resources(&world, 0),
+            ResourceTotals {
+                metal: 280.0,
+                energy: 6120.0
+            }
+        );
+        let mut ledger = LossLedger::default();
+        ledger.before_step(&world);
+        world.destroy_entity(expensive_id.unwrap());
+        ledger.after_step(&world);
+        ledger.after_step(&world);
+        assert_eq!(
+            ledger.resources(0),
+            ResourceTotals {
+                metal: 250.0,
+                energy: 6000.0
+            }
+        );
+        assert_eq!(
+            combat_resources(&world, 0),
+            ResourceTotals {
+                metal: 30.0,
+                energy: 120.0
+            }
+        );
+    }
 
     #[test]
     fn asset_identity_survives_referee_history_without_counting_as_combat_loss() {
@@ -257,6 +403,20 @@ mod tests {
         losses.after_step(&world);
         assert_eq!(combat_count(&world, 0), 1);
         assert_eq!(losses.count(0), 1);
+        assert_eq!(
+            losses.resources(0),
+            ResourceTotals {
+                metal: 40.0,
+                energy: 20.0
+            }
+        );
+        assert_eq!(
+            combat_resources(&world, 0),
+            ResourceTotals {
+                metal: 40.0,
+                energy: 20.0
+            }
+        );
         // Re-reading a frame is harmless and cannot count the same identity twice.
         losses.after_step(&world);
         assert_eq!(losses.count(0), 1);

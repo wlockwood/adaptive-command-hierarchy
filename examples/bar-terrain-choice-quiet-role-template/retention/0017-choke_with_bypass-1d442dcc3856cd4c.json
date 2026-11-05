@@ -1,0 +1,143 @@
+{
+  "base_storage": {
+    "energy": 100000,
+    "metal": 1000
+  },
+  "bots": [
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "combat_execution": "coordinated",
+      "deadline": 16500,
+      "destruction_evidence": "witnessed",
+      "expires": 16530,
+      "initial_squad_size": 1,
+      "mission": "hold",
+      "platoon_policy": "coordinated",
+      "product": "armpw",
+      "rally": {
+        "x": 3200.0,
+        "z": 3200.0
+      },
+      "region": {
+        "center": {
+          "x": 3200.0,
+          "z": 3200.0
+        },
+        "radius": 256.0
+      },
+      "request_reinforcement": false,
+      "station_recovery": "supported",
+      "surround_transit": "separated"
+    },
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "combat_execution": "coordinated",
+      "deadline": 16500,
+      "destruction_evidence": "witnessed",
+      "expires": 16530,
+      "initial_squad_size": 1,
+      "mission": "hold",
+      "platoon_policy": "coordinated",
+      "product": "corak",
+      "rally": {
+        "x": 6400.0,
+        "z": 3968.0
+      },
+      "region": {
+        "center": {
+          "x": 6400.0,
+          "z": 3968.0
+        },
+        "radius": 256.0
+      },
+      "request_reinforcement": false,
+      "station_recovery": "supported",
+      "surround_transit": "separated"
+    }
+  ],
+  "catalog_path": "../inputs/catalog.json",
+  "map_path": "../inputs/map-1d442dcc3856cd4c.json",
+  "map_size": {
+    "x": 8192,
+    "z": 6400
+  },
+  "max_ticks": 16500,
+  "mission_targets": [
+    null,
+    null
+  ],
+  "name": "terrain-choice-retention-choke_with_bypass-1d442dcc3856cd4c",
+  "schema_version": 1,
+  "scout_assignments": [
+    [],
+    []
+  ],
+  "seed": 54000017,
+  "sensors": [
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    },
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    }
+  ],
+  "spawns": [
+    {
+      "definition": "armfido",
+      "name": "mobile-0-0",
+      "position": {
+        "x": 3200.0,
+        "z": 3200.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "corpyro",
+      "name": "mobile-1-0",
+      "position": {
+        "x": 6400.0,
+        "z": 3968.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corlab",
+      "name": "protected-asset",
+      "position": {
+        "x": 6912.0,
+        "z": 3200.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armrad",
+      "name": "radar-0",
+      "position": {
+        "x": 6912.0,
+        "z": 2880.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "corrad",
+      "name": "radar-1",
+      "position": {
+        "x": 6912.0,
+        "z": 3520.0
+      },
+      "side": 1
+    }
+  ],
+  "starting_resources": {
+    "energy": 100000,
+    "metal": 0
+  }
+}

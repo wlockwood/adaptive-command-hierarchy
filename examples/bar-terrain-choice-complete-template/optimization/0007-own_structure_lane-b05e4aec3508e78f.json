@@ -1,0 +1,179 @@
+{
+  "base_storage": {
+    "energy": 100000,
+    "metal": 1000
+  },
+  "bots": [
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "combat_execution": "coordinated",
+      "deadline": 24900,
+      "destruction_evidence": "witnessed",
+      "expires": 24930,
+      "initial_squad_size": 2,
+      "mission": "raid",
+      "platoon_policy": "coordinated",
+      "product": "legcen",
+      "rally": {
+        "x": 7168.0,
+        "z": 3200.0
+      },
+      "region": {
+        "center": {
+          "x": 4224.0,
+          "z": 3200.0
+        },
+        "radius": 5363.26183538802
+      },
+      "request_reinforcement": false,
+      "station_recovery": "supported",
+      "surround_transit": "separated"
+    },
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "combat_execution": "coordinated",
+      "deadline": 24900,
+      "destruction_evidence": "witnessed",
+      "expires": 24930,
+      "initial_squad_size": 2,
+      "mission": "defend",
+      "platoon_policy": "coordinated",
+      "product": "corak",
+      "rally": {
+        "x": 7168.0,
+        "z": 3200.0
+      },
+      "region": {
+        "center": {
+          "x": 4224.0,
+          "z": 3200.0
+        },
+        "radius": 5363.26183538802
+      },
+      "request_reinforcement": false,
+      "station_recovery": "supported",
+      "surround_transit": "separated"
+    }
+  ],
+  "catalog_path": "../inputs/catalog.json",
+  "map_path": "../inputs/map-b05e4aec3508e78f.json",
+  "map_size": {
+    "x": 8448,
+    "z": 6400
+  },
+  "max_ticks": 24900,
+  "mission_targets": [
+    "protected-asset",
+    "protected-asset"
+  ],
+  "name": "terrain-choice-optimization-own_structure_lane-b05e4aec3508e78f",
+  "schema_version": 1,
+  "scout_assignments": [
+    [],
+    []
+  ],
+  "seed": 54000007,
+  "sensors": [
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    },
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    }
+  ],
+  "spawns": [
+    {
+      "definition": "legkark",
+      "name": "mobile-0-0",
+      "position": {
+        "x": 768.0,
+        "z": 3200.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legstr",
+      "name": "mobile-0-1",
+      "position": {
+        "x": 640.0,
+        "z": 3072.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-0",
+      "position": {
+        "x": 1152.0,
+        "z": 3200.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-1",
+      "position": {
+        "x": 6656.0,
+        "z": 3968.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "leglab",
+      "name": "lane-body-0",
+      "position": {
+        "x": 4224,
+        "z": 3200.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leglab",
+      "name": "lane-body-1",
+      "position": {
+        "x": 4224,
+        "z": 3324.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "corlab",
+      "name": "protected-asset",
+      "position": {
+        "x": 7168.0,
+        "z": 3200.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "legrad",
+      "name": "radar-0",
+      "position": {
+        "x": 7168.0,
+        "z": 2880.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "corrad",
+      "name": "radar-1",
+      "position": {
+        "x": 7168.0,
+        "z": 3520.0
+      },
+      "side": 1
+    }
+  ],
+  "starting_resources": {
+    "energy": 100000,
+    "metal": 0
+  }
+}

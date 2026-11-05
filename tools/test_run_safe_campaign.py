@@ -269,6 +269,159 @@ class CampaignTests(unittest.TestCase):
         self.assertEqual(resumed.run(), 130)
         self.assertFalse(fake.calls)
 
+    def orphaned_controller(self, supervisor_launch=True):
+        def orphan(job, folder):
+            folder.mkdir(parents=True)
+            if supervisor_launch:
+                campaign.atomic_json(folder / "supervisor-launch.json", {"pid": 4242, "status": "supervisor started"})
+            raise KeyboardInterrupt
+        controller, _ = self.controller(orphan)
+        self.assertEqual(controller.run(), 130)
+        return controller
+
+    def test_orphaned_launch_fails_closed_past_deadline_without_relaunch(self):
+        self.orphaned_controller()
+        # Within the wall limit plus grace the controller keeps waiting (sleep raises to escape).
+        def interrupt_sleep(_): raise KeyboardInterrupt
+        early, fake = self.controller(resume=True)
+        early.sleep = interrupt_sleep
+        self.assertEqual(early.run(), 130)
+        self.clock.value += 3600 + campaign.ORPHAN_GRACE_SECONDS
+        resumed, fake = self.controller(resume=True)
+        resumed.sleep = interrupt_sleep
+        self.assertEqual(resumed.run(), 1)
+        self.assertEqual(resumed.state["stage"], "failed")
+        self.assertEqual(resumed.state["stop_reason"], "unreconciled_launch_past_deadline")
+        self.assertFalse(fake.calls)
+        self.assertIsNotNone(resumed.state["pending"])
+        status = campaign.read_json(self.root / "out/status.json")
+        evidence = status["unreconciled_launch"]
+        self.assertEqual(evidence["supervisor_launch"]["pid"], 4242)
+        self.assertTrue(evidence["files"]["supervisor-launch.json"])
+        self.assertFalse(evidence["files"]["final-process.json"])
+        self.assertIn("No process was killed or relaunched", evidence["action"])
+
+    def test_unreconciled_launch_without_helper_evidence_still_fails_closed(self):
+        self.orphaned_controller(supervisor_launch=False)
+        self.clock.value += 3600 + campaign.ORPHAN_GRACE_SECONDS
+        resumed, fake = self.controller(resume=True)
+        self.assertEqual(resumed.run(), 1)
+        self.assertEqual(resumed.state["stop_reason"], "unreconciled_launch_past_deadline")
+        self.assertIsNone(campaign.read_json(self.root / "out/status.json")["unreconciled_launch"]["supervisor_launch"])
+        self.assertFalse(fake.calls)
+
+    def test_late_receipt_after_unreconciled_stop_is_still_reconciled(self):
+        # Reuse the fake child to write a genuine, in-contract checkpoint and receipt.
+        fake = FakeChild(self.clock)
+        def late(job, folder):
+            fake(job, folder)
+            (folder / "final-process.json").rename(folder / "held-final-process.json")
+            raise KeyboardInterrupt
+        controller, _ = self.controller(late)
+        self.assertEqual(controller.run(), 130)
+        self.clock.value += 3600 + campaign.ORPHAN_GRACE_SECONDS
+        stopped, relaunch = self.controller(resume=True)
+        self.assertEqual(stopped.run(), 1)
+        self.assertEqual(stopped.state["stop_reason"], "unreconciled_launch_past_deadline")
+        folder = Path(stopped.state["pending"]["folder"])
+        (folder / "held-final-process.json").rename(folder / "final-process.json")
+        resumed, relaunch = self.controller(resume=True)
+        resumed.run()
+        self.assertIsNone(resumed.state["unreconciled_launch"])
+        self.assertIsNone(resumed.state["pending"])
+        self.assertNotEqual(resumed.state["stop_reason"], "unreconciled_launch_past_deadline")
+        self.assertEqual(resumed.state["seeds"][0]["generation"], 2)
+
+    # ---- ACH-1196: a launched chunk with no receipt must stop promptly on low disk, never wait for the deadline
+    @staticmethod
+    def forbidden_sleep(seconds):
+        raise AssertionError(f"the controller kept waiting ({seconds}s) with the disk already below the floor")
+
+    def test_unresolved_launch_on_low_disk_fails_immediately_before_the_deadline(self):
+        self.orphaned_controller()
+        before = self.clock.value
+        resumed, fake = self.controller(resume=True, disk=lambda _: 1)  # below minimum_free_bytes (100)
+        resumed.sleep = self.forbidden_sleep
+        self.assertEqual(resumed.run(), 1)
+        self.assertEqual(resumed.state["stage"], "failed")
+        self.assertEqual(resumed.state["stop_reason"], "unreconciled_launch_low_disk")
+        self.assertEqual(self.clock.value, before, "the controller slept while the disk was already below the floor")
+        self.assertFalse(fake.calls, "a low-disk stop must never launch")
+        self.assertIsNotNone(resumed.state["pending"], "the unresolved launch reservation must be preserved")
+        evidence = campaign.read_json(self.root / "out/status.json")["unreconciled_launch"]
+        self.assertEqual(evidence["supervisor_launch"]["pid"], 4242)
+        self.assertEqual(evidence["reason"], "low_disk")
+        self.assertEqual((evidence["available_bytes"], evidence["minimum_free_bytes"]), (1, 100))
+        self.assertTrue(evidence["files"]["supervisor-launch.json"])
+        self.assertIn("No process was killed or relaunched", evidence["action"])
+
+    def test_low_disk_without_helper_evidence_still_fails_closed_and_keeps_the_pending_folder(self):
+        self.orphaned_controller(supervisor_launch=False)
+        resumed, fake = self.controller(resume=True, disk=lambda _: 1)
+        resumed.sleep = self.forbidden_sleep
+        self.assertEqual(resumed.run(), 1)
+        self.assertEqual(resumed.state["stop_reason"], "unreconciled_launch_low_disk")
+        self.assertIsNone(campaign.read_json(self.root / "out/status.json")["unreconciled_launch"]["supervisor_launch"])
+        self.assertTrue(Path(resumed.state["pending"]["folder"]).exists(), "the launch folder was removed")
+        self.assertFalse(fake.calls)
+
+    def test_a_receipt_that_is_present_is_reconciled_before_the_disk_check(self):
+        fake = FakeChild(self.clock)
+
+        def launched(job, folder):
+            fake(job, folder)  # a complete, in-contract child with its receipt
+            raise KeyboardInterrupt
+        controller, _ = self.controller(launched)
+        self.assertEqual(controller.run(), 130)
+        resumed, relaunch = self.controller(resume=True, disk=lambda _: 1)
+        resumed.run()
+        self.assertNotEqual(resumed.state["stop_reason"], "unreconciled_launch_low_disk")
+        self.assertEqual(resumed.state["seeds"][0]["generation"], 2, "the valid receipt was not reconciled first")
+        self.assertEqual(resumed.state["stop_reason"], "low_disk")  # then the ordinary low-disk stop applies
+
+    def test_a_late_receipt_after_a_low_disk_stop_is_still_reconciled(self):
+        fake = FakeChild(self.clock)
+
+        def late(job, folder):
+            fake(job, folder)
+            (folder / "final-process.json").rename(folder / "held-final-process.json")
+            raise KeyboardInterrupt
+        controller, _ = self.controller(late)
+        self.assertEqual(controller.run(), 130)
+        stopped, _ = self.controller(resume=True, disk=lambda _: 1)
+        self.assertEqual(stopped.run(), 1)
+        self.assertEqual(stopped.state["stop_reason"], "unreconciled_launch_low_disk")
+        folder = Path(stopped.state["pending"]["folder"])
+        (folder / "held-final-process.json").rename(folder / "final-process.json")
+        resumed, relaunch = self.controller(resume=True, disk=lambda _: 10000)
+        resumed.run()
+        self.assertIsNone(resumed.state["unreconciled_launch"])
+        self.assertIsNone(resumed.state["pending"])
+        # The held chunk was reconciled from its receipt and its folder was never launched a second time.
+        self.assertGreaterEqual(resumed.state["seeds"][0]["generation"], 2)
+        self.assertNotIn(folder, [launched_folder for _, launched_folder in relaunch.calls])
+
+    def test_normal_disk_before_the_deadline_still_waits_without_failing(self):
+        self.orphaned_controller()
+        waits = []
+
+        def interrupt_sleep(seconds):
+            waits.append(seconds)
+            raise KeyboardInterrupt
+        resumed, fake = self.controller(resume=True, disk=lambda _: 10000)
+        resumed.sleep = interrupt_sleep
+        self.assertEqual(resumed.run(), 130)
+        self.assertEqual(len(waits), 1)
+        self.assertNotIn(resumed.state["stop_reason"], ("unreconciled_launch_low_disk", "unreconciled_launch_past_deadline"))
+        self.assertFalse(fake.calls)
+
+    def test_the_wall_plus_grace_deadline_keeps_its_own_reason_on_a_healthy_disk(self):
+        self.orphaned_controller()
+        self.clock.value += 3600 + campaign.ORPHAN_GRACE_SECONDS
+        resumed, fake = self.controller(resume=True, disk=lambda _: 10000)
+        self.assertEqual(resumed.run(), 1)
+        self.assertEqual(resumed.state["stop_reason"], "unreconciled_launch_past_deadline")
+
     def test_unlaunched_pending_checks_deadline_and_job_identity(self):
         def interrupted(job, folder): raise KeyboardInterrupt
         controller, _ = self.controller(interrupted)

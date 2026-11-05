@@ -8,9 +8,12 @@ USAGE:
   ach-train --resume RUN_DIR --generations ADDITIONAL
   ach-train --gradient-config FILE --out NEW_DIR [--iterations N]
   ach-train --gradient-resume RUN_DIR --iterations ADDITIONAL
+  ach-train --gradient-fork RUN_DIR --gradient-config FILE --out NEW_DIR --iterations N
+  ach-train --pipeline-job ABS_JOB.json --out NEW_DIR
   ach-train --safe-tempo-config FILE --out NEW_DIR [--generations N]
   ach-train --safe-tempo-resume RUN_DIR --generations ADDITIONAL
-  ach-train --upgrade-platoon-policy FILE --out NEW_FILE
+  ach-train --upgrade-platoon-policy FILE --out NEW_FILE [--feature-schema v2|v3]
+  ach-train --training-capabilities
   ach-train --help
 
 Config JSON requires schema_version, train, development, seeds, development_seeds.
@@ -30,6 +33,22 @@ fn main() {
 }
 
 fn execute(args: Vec<String>) -> Result<(), String> {
+    if args.iter().any(|arg| arg == "--training-capabilities") {
+        if args.len() != 1 {
+            return Err("--training-capabilities accepts no other arguments".into());
+        }
+        println!(
+            "{}",
+            serde_json::json!({
+                "schema_version": 1,
+                "episode_schedule": ["input_order", "longest_estimated_work_first_v1"],
+                "initial_phase_fusion": ["separate", "dev_train_first_rollout_v1"],
+                "activity_schema_version": 2,
+                "pipeline_job_schema_version": 1
+            })
+        );
+        return Ok(());
+    }
     if args.is_empty() || args.iter().any(|arg| arg == "--help" || arg == "-h") {
         print!("{HELP}");
         return Ok(());
@@ -37,16 +56,31 @@ fn execute(args: Vec<String>) -> Result<(), String> {
     if args.iter().any(|arg| arg == "--upgrade-platoon-policy") {
         return execute_policy_upgrade(args);
     }
+    if args.iter().any(|arg| arg == "--pipeline-job") {
+        let mut job = None;
+        let mut output = None;
+        for pair in args.chunks(2) {
+            let value = pair.get(1).ok_or("pipeline options require values")?;
+            match pair[0].as_str() {
+                "--pipeline-job" if job.is_none() => job = Some(PathBuf::from(value)),
+                "--out" if output.is_none() => output = Some(PathBuf::from(value)),
+                _ => return Err("use --pipeline-job ABS_JOB.json --out NEW_DIR".into()),
+            }
+        }
+        return ach_train::gradient_training::pipeline::run_job(
+            &job.ok_or("pipeline requires --pipeline-job")?,
+            &output.ok_or("pipeline requires --out NEW_DIR")?,
+        );
+    }
     if args
         .iter()
         .any(|arg| arg == "--safe-tempo-config" || arg == "--safe-tempo-resume")
     {
         return execute_safe_tempo(args);
     }
-    if args
-        .iter()
-        .any(|arg| arg == "--gradient-config" || arg == "--gradient-resume")
-    {
+    if args.iter().any(|arg| {
+        arg == "--gradient-config" || arg == "--gradient-resume" || arg == "--gradient-fork"
+    }) {
         return execute_gradient(args);
     }
     let mut config = None;
@@ -90,11 +124,13 @@ fn execute(args: Vec<String>) -> Result<(), String> {
 fn execute_policy_upgrade(args: Vec<String>) -> Result<(), String> {
     let mut input = None;
     let mut output = None;
+    let mut feature_schema = None;
     for pair in args.chunks(2) {
         let value = pair.get(1).ok_or("policy upgrade options require values")?;
         match pair[0].as_str() {
             "--upgrade-platoon-policy" if input.is_none() => input = Some(PathBuf::from(value)),
             "--out" if output.is_none() => output = Some(PathBuf::from(value)),
+            "--feature-schema" if feature_schema.is_none() => feature_schema = Some(value.as_str()),
             _ => return Err("use --upgrade-platoon-policy FILE --out NEW_FILE".into()),
         }
     }
@@ -104,7 +140,12 @@ fn execute_policy_upgrade(args: Vec<String>) -> Result<(), String> {
         &std::fs::read_to_string(&input).map_err(|e| e.to_string())?,
     )
     .map_err(|e| e.to_string())?;
-    let upgraded = ach_core::platoon_policy::upgrade_model_v2(&model).map_err(|e| e.to_string())?;
+    let upgraded = match feature_schema.unwrap_or("v2") {
+        "v2" => ach_core::platoon_policy::upgrade_model_v2(&model),
+        "v3" => ach_core::platoon_policy::upgrade_model_v3(&model),
+        _ => return Err("--feature-schema must be v2 or v3".into()),
+    }
+    .map_err(|e| e.to_string())?;
     let json = upgraded.to_json().map_err(|e| e.to_string())?;
     use std::io::Write;
     let mut file = std::fs::OpenOptions::new()
@@ -162,6 +203,7 @@ fn execute_gradient(args: Vec<String>) -> Result<(), String> {
     let mut output = None;
     let mut resume = None;
     let mut iterations = None;
+    let mut fork = None;
     for pair in args.chunks(2) {
         let flag = &pair[0];
         let value = pair
@@ -171,6 +213,7 @@ fn execute_gradient(args: Vec<String>) -> Result<(), String> {
             "--gradient-config" if config.is_none() => config = Some(PathBuf::from(value)),
             "--out" if output.is_none() => output = Some(PathBuf::from(value)),
             "--gradient-resume" if resume.is_none() => resume = Some(PathBuf::from(value)),
+            "--gradient-fork" if fork.is_none() => fork = Some(PathBuf::from(value)),
             "--iterations" if iterations.is_none() => {
                 iterations = Some(
                     value
@@ -178,15 +221,17 @@ fn execute_gradient(args: Vec<String>) -> Result<(), String> {
                         .map_err(|_| "--iterations must be a positive integer")?,
                 )
             }
-            "--gradient-config" | "--out" | "--gradient-resume" | "--iterations" => {
+            "--gradient-config" | "--out" | "--gradient-resume" | "--gradient-fork"
+            | "--iterations" => {
                 return Err(format!("duplicate option {flag}"));
             }
             _ => return Err(format!("unknown or incompatible gradient option {flag}")),
         }
     }
-    match (config, output, resume) {
-        (Some(config), Some(output), None) => ach_train::gradient_training::run_new(&config, &output, iterations),
-        (None, None, Some(output)) => ach_train::gradient_training::resume_run(&output, iterations.ok_or("--gradient-resume requires --iterations ADDITIONAL")?),
+    match (config, output, resume, fork) {
+        (Some(config), Some(output), None, None) => ach_train::gradient_training::run_new(&config, &output, iterations),
+        (None, None, Some(output), None) => ach_train::gradient_training::resume_run(&output, iterations.ok_or("--gradient-resume requires --iterations ADDITIONAL")?),
+        (Some(config),Some(output),None,Some(source))=>ach_train::gradient_training::fork_run(&source,&config,&output,iterations),
         _ => Err("use --gradient-config FILE --out NEW_DIR or --gradient-resume RUN_DIR --iterations ADDITIONAL".into()),
     }
 }

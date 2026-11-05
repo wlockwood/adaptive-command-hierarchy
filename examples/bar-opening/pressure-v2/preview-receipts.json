@@ -1,0 +1,168 @@
+{
+  "cases": {
+    "fe-calibration-risk-on": {
+      "early_power": [
+        [
+          "armsolar",
+          "armwin",
+          "armwin"
+        ],
+        [
+          "armsolar",
+          "armwin",
+          "armwin"
+        ]
+      ],
+      "later_power": [
+        [
+          "armwin",
+          "armwin",
+          "armwin"
+        ],
+        [
+          "armwin",
+          "armwin",
+          "armwin"
+        ]
+      ],
+      "plan_sha256": "c08ebd883459ce740fbbc568ebb5f923ac4136702941f65c558737bc8bc80761",
+      "preview": "preview-fe-calibration-risk-on.json",
+      "required_initial_jobs": [
+        11,
+        8
+      ]
+    },
+    "fe-pressure-risk-off": {
+      "early_power": [
+        [
+          "armsolar",
+          "armwin",
+          "armwin"
+        ],
+        [
+          "armsolar",
+          "armwin",
+          "armwin"
+        ]
+      ],
+      "later_power": [
+        [
+          "armwin",
+          "armwin",
+          "armwin"
+        ],
+        [
+          "armwin",
+          "armwin",
+          "armwin"
+        ]
+      ],
+      "plan_sha256": "5d58b97bd8c90d9550b49ab0a638380530c75045ca6f3c1b56dade2ef335cf2c",
+      "preview": "preview-fe-pressure-risk-off.json",
+      "required_initial_jobs": [
+        11,
+        11
+      ]
+    },
+    "fe-pressure-risk-off-repeat": {
+      "early_power": [
+        [
+          "armsolar",
+          "armwin",
+          "armwin"
+        ],
+        [
+          "armsolar",
+          "armwin",
+          "armwin"
+        ]
+      ],
+      "later_power": [
+        [
+          "armwin",
+          "armwin",
+          "armwin"
+        ],
+        [
+          "armwin",
+          "armwin",
+          "armwin"
+        ]
+      ],
+      "plan_sha256": "3a03b970bd05d1e50b5c83c5f6acf48184384c46c09429c13744aa63ff085309",
+      "preview": "preview-fe-pressure-risk-off-repeat.json",
+      "required_initial_jobs": [
+        11,
+        11
+      ]
+    },
+    "fe-pressure-risk-on": {
+      "early_power": [
+        [
+          "armsolar",
+          "armwin",
+          "armwin"
+        ],
+        [
+          "armsolar",
+          "armwin",
+          "armwin"
+        ]
+      ],
+      "later_power": [
+        [
+          "armwin",
+          "armwin",
+          "armwin"
+        ],
+        [
+          "armwin",
+          "armwin",
+          "armwin"
+        ]
+      ],
+      "plan_sha256": "8bf00a14b263effca86adc718cf79f352495f78e910c06314cc311ca747d8268",
+      "preview": "preview-fe-pressure-risk-on.json",
+      "required_initial_jobs": [
+        11,
+        11
+      ]
+    },
+    "fe-pressure-risk-on-repeat": {
+      "early_power": [
+        [
+          "armsolar",
+          "armwin",
+          "armwin"
+        ],
+        [
+          "armsolar",
+          "armwin",
+          "armwin"
+        ]
+      ],
+      "later_power": [
+        [
+          "armwin",
+          "armwin",
+          "armwin"
+        ],
+        [
+          "armwin",
+          "armwin",
+          "armwin"
+        ]
+      ],
+      "plan_sha256": "74c3c64f32da3848bac460c699b97992199997644b062f22e39391455ee10701",
+      "preview": "preview-fe-pressure-risk-on-repeat.json",
+      "required_initial_jobs": [
+        11,
+        11
+      ]
+    }
+  },
+  "executable": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1163\\frozen-preview\\ach-opening.exe",
+  "executable_sha256": "3da0b208b6a49de5372096a931161355ac661223adefee76a4f8c9459f9f8b4c",
+  "kind": "pure ach-opening --preview receipts; no native call, no World",
+  "schema_version": 1
+}

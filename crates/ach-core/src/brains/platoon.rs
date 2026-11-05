@@ -82,6 +82,10 @@ impl PlatoonController {
                 own.iter().filter(|u| region.contains(u.position)).count() as f32
                     / own.len().max(1) as f32
             }
+            SuccessCondition::SettleFormation { .. } => {
+                let settlement=crate::brains::refuge_formation::inspect(order,s,assigned);
+                if settlement.settled {1.} else {(settlement.at_station as f32/settlement.named.max(1) as f32).min(0.99)}
+            }
             SuccessCondition::OccupyUntil { tick, region } => {
                 let controlled = own.iter().any(|u| region.contains(u.position))
                     && !s.current_contacts().any(|e| region.contains(e.position));
@@ -105,7 +109,10 @@ impl PlatoonController {
                 0.0
             }
         };
-        if r.progress >= 1.0 && !r.status.terminal() && (s.tick <= order.deadline || protection) {
+        let completion_in_time=if matches!(order.success,SuccessCondition::SettleFormation {..}) {
+            s.tick<order.deadline && s.tick<order.expires
+        }else {s.tick<=order.deadline || protection};
+        if r.progress >= 1.0 && !r.status.terminal() && completion_in_time {
             r.status = MissionStatus::Completed;
             r.terminal_reason = Some(TerminalReason::ObjectiveMet);
         } else if !r.status.terminal() && s.tick >= order.deadline {
@@ -356,6 +363,14 @@ impl PlatoonController {
         squad: SquadId,
         units: Vec<UnitId>,
     ) -> SquadAssignment {
+        let anchor_region = if order.kind == MissionKind::Hold {
+            match order.success {
+                SuccessCondition::OccupyUntil { region, .. } => region,
+                _ => order.region,
+            }
+        } else {
+            order.region
+        };
         SquadAssignment {
             units,
             key: order.key(),
@@ -363,8 +378,8 @@ impl PlatoonController {
             revision: order.revision,
             kind: order.kind,
             anchor: Point2::new(
-                order.region.center.x,
-                order.region.center.z + (squad.0.saturating_sub(1)) as f32 * 40.0,
+                anchor_region.center.x,
+                anchor_region.center.z + (squad.0.saturating_sub(1)) as f32 * 40.0,
             ),
             region: order.region,
             rally: order.rally,

@@ -4,8 +4,19 @@ mod evaluation;
 mod evidence;
 pub mod fixtures;
 pub mod observation;
+pub mod opening;
+mod own_lifecycle;
 pub mod replay;
+pub mod route_execution;
 pub mod runner;
+mod side_host;
+pub mod team;
+mod team_evaluation;
+pub mod team_host;
+pub mod terrain_knowledge;
+pub mod weapon_readiness;
+pub mod refuge_host;
+pub mod rescue_host;
 pub use observation::*;
 pub use runner::*;
 #[derive(Debug)]
@@ -39,8 +50,12 @@ pub struct MiniBarStrategy {
     pub(crate) production_project: Option<(ach_core::JobId, minibar::construction::ProjectId)>,
     snapshot: Option<ach_core::ActorSnapshot>,
     previous_own_poses: Option<OwnPoseHistory>,
+    refuge_drive_tracker:Option<observation::reserve_motion::DriveTracker>,
+    known_terrain: Option<std::sync::Arc<ach_core::TerrainKnowledge>>,
     pub(crate) pre_step_los: Option<evidence::LegalContactFrame>,
+    own_roster: Option<own_lifecycle::OwnRosterFrame>,
     feedback: ach_core::AdapterFeedback,
+    refuge_intake: Option<ach_core::team::refuge_intake::RefugeIntake>,
     pub last: Option<ach_core::BotStep>,
     pub error: Option<AdapterError>,
 }
@@ -52,13 +67,21 @@ impl MiniBarStrategy {
             production_project: None,
             snapshot: None,
             previous_own_poses: None,
+            refuge_drive_tracker:None,
+            known_terrain: None,
             pre_step_los: None,
+            own_roster: None,
             feedback: ach_core::AdapterFeedback::default(),
+            refuge_intake: None,
             last: None,
             error: None,
         }
     }
     pub fn supply_snapshot(&mut self, mut s: ach_core::ActorSnapshot) {
+        self.refuge_intake=None;
+        if self.bot.refuge_requires_settlement() {
+            self.refuge_drive_tracker.get_or_insert_with(Default::default).observe(&mut s);
+        }
         // This host supplies one snapshot per native World::step (30 Hz),
         // before polling even when no execution tier is due. Never substitute
         // the native target-prediction/drive velocity for realized displacement.
@@ -83,18 +106,94 @@ impl MiniBarStrategy {
         // A gap/reset starts a fresh history; missing/dead IDs are dropped.
         // Invalid supplements must not contaminate the next legal observation.
         if s.validate().is_ok() {
+            self.known_terrain.clone_from(&s.known_terrain);
             self.previous_own_poses = Some(OwnPoseHistory {
                 side: s.side,
                 tick: s.tick,
                 positions: current,
             });
         }
+        // The legal own roster at the START of the native step this snapshot precedes (ACH-1222).
+        self.own_roster = s
+            .validate()
+            .is_ok()
+            .then(|| own_lifecycle::OwnRosterFrame::from_snapshot(&s));
         self.pre_step_los = (self.bot.config.destruction_evidence
             == ach_core::DestructionEvidence::Witnessed)
             .then(|| evidence::LegalContactFrame::from_snapshot(&s));
         self.snapshot = Some(s);
     }
+    /// Opt-in current owned weapon-state intake. Call after supplying the exact current legal
+    /// snapshot (including its public terrain/blocker supplement), before polling the strategy.
+    /// Ordinary/default updates do not call World or infer readiness from role/range/DPS.
+    #[allow(clippy::too_many_arguments)]
+    pub fn supply_refuge_intake(&mut self,world:&minibar::World,table:&ach_core::armed_refuge::ArmedDefinitionTable,
+        consumed_catalog_sha256:&str,sites:&[ach_core::armed_refuge::RefugeSite],spacing:f32,
+        validity_ticks:u64,query_budget:usize) -> Result<weapon_readiness::ReadinessReport,AdapterError> {
+        use ach_core::team::refuge_intake::RefugeIntake;
+        self.refuge_intake=None;
+        RefugeIntake::validate_template(table,sites,spacing,query_budget)?;
+        let snapshot=self.snapshot.as_mut().ok_or_else(||err("supply current legal snapshot before refuge intake"))?;
+        snapshot.validate()?;
+        if snapshot.tick.0!=world.tick || table.catalog_sha256!=consumed_catalog_sha256 {
+            return Err(err("refuge readiness tick or consumed catalog pin mismatch"));
+        }
+        observation::disclose_static_footprints(&world.catalog,snapshot)?;
+        if self.bot.refuge_requires_settlement() {
+            snapshot.own_static_occupancy=observation::own_static_occupancy::project(&world.catalog,&world.occupancy,snapshot)?;
+            snapshot.own_route_grid=Some(observation::own_static_occupancy::route_grid(&world.occupancy,snapshot)?);
+            snapshot.own_ground_updates=observation::own_static_occupancy::ground_updates(world,snapshot)?;
+        }
+        let report=weapon_readiness::own_weapon_readiness(world,snapshot.side,&weapon_readiness::ReadinessInputs {
+            snapshot,table,consumed_catalog_sha256,validity_ticks});
+        self.refuge_intake=Some(RefugeIntake::from_adapter(snapshot,table,sites,&report.facts,
+            spacing,validity_ticks,query_budget)?);
+        Ok(report)
+    }
+    /// Generate static armed-support candidates from the CURRENT owned cohort,
+    /// physical footprints, pinned definitions and actual owned weapon readiness.
+    pub fn supply_owned_refuge_intake(&mut self,world:&minibar::World,table:&ach_core::armed_refuge::ArmedDefinitionTable,
+        consumed_catalog_sha256:&str,spacing:f32,validity_ticks:u64,query_budget:usize)
+        ->Result<weapon_readiness::ReadinessReport,AdapterError> {
+        self.refuge_intake=None;
+        ach_core::team::refuge_intake::RefugeIntake::validate_template(table,&[],spacing,query_budget)?;
+        let snapshot=self.snapshot.as_mut().ok_or_else(||err("supply current legal snapshot before owned refuge intake"))?;
+        snapshot.validate()?;
+        if snapshot.tick.0!=world.tick || table.catalog_sha256!=consumed_catalog_sha256 {
+            return Err(err("owned refuge readiness tick or consumed catalog pin mismatch"));
+        }
+        observation::disclose_static_footprints(&world.catalog,snapshot)?;
+        if self.bot.refuge_requires_settlement() {
+            snapshot.own_static_occupancy=observation::own_static_occupancy::project(&world.catalog,&world.occupancy,snapshot)?;
+            snapshot.own_route_grid=Some(observation::own_static_occupancy::route_grid(&world.occupancy,snapshot)?);
+            snapshot.own_ground_updates=observation::own_static_occupancy::ground_updates(world,snapshot)?;
+        }
+        let mut cohort=self.bot.refuge_controlled_cohort();
+        if self.bot.mission().is_none() {cohort=snapshot.units.iter().filter(|u|u.role==ach_core::UnitRole::Combat && u.active && u.health>0.).map(|u|u.id).collect();}
+        cohort.retain(|id|snapshot.own(*id).is_some_and(|u|u.active && u.health>0.));cohort.sort();
+        let report=weapon_readiness::own_weapon_readiness(world,snapshot.side,&weapon_readiness::ReadinessInputs {
+            snapshot,table,consumed_catalog_sha256,validity_ticks});
+        if !cohort.is_empty() {
+            self.refuge_intake=Some(if self.bot.refuge_requires_settlement() {
+                ach_core::team::refuge_intake::RefugeIntake::from_owned_support_settled(snapshot,table,&cohort,&report.facts,spacing,validity_ticks,query_budget)?
+            }else {ach_core::team::refuge_intake::RefugeIntake::from_owned_support(snapshot,table,&cohort,
+                &report.facts,spacing,validity_ticks,query_budget)?});
+        }
+        Ok(report)
+    }
+    fn step_bot(&mut self,snapshot:&ach_core::ActorSnapshot,feedback:&ach_core::AdapterFeedback)
+        -> Result<ach_core::BotStep,ach_core::CoreError> {
+        match self.refuge_intake.take() {
+            Some(intake)=>self.bot.step_with_refuge(snapshot,feedback,&intake),
+            None=>self.bot.step(snapshot,feedback),
+        }
+    }
+    pub fn refuge_actor_snapshot(&self)->Option<&ach_core::ActorSnapshot> {
+        self.bot.refuge_requires_settlement().then_some(())?;
+        self.snapshot.as_ref()
+    }
     pub fn supply_feedback(&mut self, mut f: ach_core::AdapterFeedback) {
+        if let Some(tracker)=&mut self.refuge_drive_tracker {tracker.feedback(&f.commands);}
         // Commands/production retain their current replacement semantics.
         // Observation events survive delayed polls and final-observation delivery.
         self.feedback.destructions.append(&mut f.destructions);
@@ -106,7 +205,25 @@ impl MiniBarStrategy {
             .saturating_sub(MAX_PENDING_DESTRUCTIONS);
         self.feedback.destructions.drain(..overflow);
         f.destructions = std::mem::take(&mut self.feedback.destructions);
+        // Own lifecycle facts survive delayed polls the same way, with the same bound.
+        self.feedback.own_lifecycle.append(&mut f.own_lifecycle);
+        let own_overflow = self
+            .feedback
+            .own_lifecycle
+            .len()
+            .saturating_sub(MAX_PENDING_DESTRUCTIONS);
+        self.feedback.own_lifecycle.drain(..own_overflow);
+        f.own_lifecycle = std::mem::take(&mut self.feedback.own_lifecycle);
         self.feedback = f;
+    }
+    /// Own-unit lifecycle events from the native step that just ran, certified only against the own roster
+    /// this host legally knew before it (ACH-1222).
+    pub fn own_lifecycle_feedback(
+        &self,
+        world: &minibar::World,
+        side: u8,
+    ) -> Vec<ach_core::OwnLifecycleEvent> {
+        own_lifecycle::own_lifecycle_feedback(self.own_roster.as_ref(), world, side)
     }
     /// Consume the last engine acknowledgments and a final legal observation.
     /// This closes deadline reports without issuing a further engine order.
@@ -115,7 +232,8 @@ impl MiniBarStrategy {
         world: &minibar::World,
         side: u8,
     ) -> Result<ach_core::DecisionRecord, AdapterError> {
-        let snapshot = actor_snapshot(world, side)?;
+        let mut snapshot = actor_snapshot(world, side)?;
+        snapshot.known_terrain.clone_from(&self.known_terrain);
         Ok(self
             .bot
             .observe_final(&snapshot, &std::mem::take(&mut self.feedback))?)
@@ -133,10 +251,8 @@ impl minibar::Strategy for MiniBarStrategy {
             ));
             return;
         };
-        match self
-            .bot
-            .step(&snapshot, &std::mem::take(&mut self.feedback))
-        {
+        let feedback=std::mem::take(&mut self.feedback);
+        match self.step_bot(&snapshot,&feedback) {
             Ok(out) => {
                 for p in &out.commands {
                     if let Err(reason) = self
@@ -147,6 +263,8 @@ impl minibar::Strategy for MiniBarStrategy {
                         .and_then(|_| self.pending.emit(p, &snapshot, emitter))
                     {
                         self.pending.reject(p.id, reason.to_string());
+                    } else if let Some(tracker)=&mut self.refuge_drive_tracker {
+                        tracker.emitted(p,snapshot.tick);
                     }
                 }
                 self.last = Some(out);
@@ -338,3 +456,6 @@ mod own_motion_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod refuge_host_tests;

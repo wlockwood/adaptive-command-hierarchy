@@ -1,0 +1,793 @@
+{
+  "base_storage": {
+    "energy": 100000,
+    "metal": 1000
+  },
+  "bots": [
+    {
+      "budget": {
+        "energy": 0.0,
+        "metal": 0.0
+      },
+      "cadences": {
+        "execution": 15
+      },
+      "combat_execution": "coordinated",
+      "deadline": 6600,
+      "destruction_evidence": "witnessed",
+      "expires": 6630,
+      "initial_squad_size": 4,
+      "mission": "raid",
+      "platoon_policy": "coordinated",
+      "product": "armpw",
+      "rally": {
+        "x": 3216.0,
+        "z": 1424.0
+      },
+      "region": {
+        "center": {
+          "x": 3200.0,
+          "z": 1920.0
+        },
+        "radius": 3795.8092127009922
+      },
+      "request_reinforcement": false,
+      "station_recovery": "supported",
+      "surround_transit": "separated",
+      "terrain_navigation": "shortest"
+    },
+    {
+      "budget": {
+        "energy": 0.0,
+        "metal": 0.0
+      },
+      "cadences": {
+        "execution": 15
+      },
+      "combat_execution": "coordinated",
+      "deadline": 6600,
+      "destruction_evidence": "witnessed",
+      "expires": 6630,
+      "initial_squad_size": 4,
+      "mission": "raid",
+      "platoon_policy": "coordinated",
+      "product": "corak",
+      "rally": {
+        "x": 3184.0,
+        "z": 2416.0
+      },
+      "region": {
+        "center": {
+          "x": 3200.0,
+          "z": 1920.0
+        },
+        "radius": 3795.8092127009922
+      },
+      "request_reinforcement": false,
+      "station_recovery": "supported",
+      "surround_transit": "separated",
+      "terrain_navigation": "shortest"
+    }
+  ],
+  "catalog_path": "../inputs/catalog.json",
+  "map_path": "../inputs/map-A-m1-s1.json",
+  "map_size": {
+    "x": 6400,
+    "z": 3840
+  },
+  "max_ticks": 6630,
+  "name": "A-m1-s1-fixed",
+  "schema_version": 1,
+  "seed": 9047029789460953524,
+  "sensors": [
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    },
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    }
+  ],
+  "spawns": [
+    {
+      "definition": "armflash",
+      "name": "mobile-0-0",
+      "position": {
+        "x": 2060.0,
+        "z": 996.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armrock",
+      "name": "mobile-0-1",
+      "position": {
+        "x": 2164.0,
+        "z": 996.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armstump",
+      "name": "mobile-0-2",
+      "position": {
+        "x": 2060.0,
+        "z": 1100.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armstump",
+      "name": "mobile-0-3",
+      "position": {
+        "x": 2164.0,
+        "z": 1100.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armfido",
+      "name": "mobile-0-4",
+      "position": {
+        "x": 2060.0,
+        "z": 1204.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflash",
+      "name": "mobile-0-5",
+      "position": {
+        "x": 2164.0,
+        "z": 1204.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armham",
+      "name": "mobile-0-6",
+      "position": {
+        "x": 2060.0,
+        "z": 1308.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflash",
+      "name": "mobile-0-7",
+      "position": {
+        "x": 1484.0,
+        "z": 1816.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armrock",
+      "name": "mobile-0-8",
+      "position": {
+        "x": 1588.0,
+        "z": 1816.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armwar",
+      "name": "mobile-0-9",
+      "position": {
+        "x": 1484.0,
+        "z": 1920.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflash",
+      "name": "mobile-0-10",
+      "position": {
+        "x": 1588.0,
+        "z": 1920.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armham",
+      "name": "mobile-0-11",
+      "position": {
+        "x": 1484.0,
+        "z": 2024.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armfast",
+      "name": "mobile-0-12",
+      "position": {
+        "x": 1588.0,
+        "z": 2024.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armpw",
+      "name": "mobile-0-13",
+      "position": {
+        "x": 1484.0,
+        "z": 1252.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armham",
+      "name": "mobile-0-14",
+      "position": {
+        "x": 1588.0,
+        "z": 1252.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflash",
+      "name": "mobile-0-15",
+      "position": {
+        "x": 1484.0,
+        "z": 1356.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armham",
+      "name": "mobile-0-16",
+      "position": {
+        "x": 1588.0,
+        "z": 1356.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armrock",
+      "name": "mobile-0-17",
+      "position": {
+        "x": 1484.0,
+        "z": 1460.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armwar",
+      "name": "mobile-0-18",
+      "position": {
+        "x": 1588.0,
+        "z": 1460.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armham",
+      "name": "mobile-0-19",
+      "position": {
+        "x": 1484.0,
+        "z": 1564.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armlab",
+      "name": "home-0",
+      "position": {
+        "x": 1152.0,
+        "z": 1920.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armrad",
+      "name": "radar-0",
+      "position": {
+        "x": 3392.0,
+        "z": 1664.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-0",
+      "position": {
+        "x": 4236.0,
+        "z": 2532.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-1",
+      "position": {
+        "x": 4340.0,
+        "z": 2532.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-2",
+      "position": {
+        "x": 4236.0,
+        "z": 2636.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corpyro",
+      "name": "mobile-1-3",
+      "position": {
+        "x": 4340.0,
+        "z": 2636.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-4",
+      "position": {
+        "x": 4236.0,
+        "z": 2740.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corlevlr",
+      "name": "mobile-1-5",
+      "position": {
+        "x": 4340.0,
+        "z": 2740.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corwolv",
+      "name": "mobile-1-6",
+      "position": {
+        "x": 4236.0,
+        "z": 2844.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corstorm",
+      "name": "mobile-1-7",
+      "position": {
+        "x": 4340.0,
+        "z": 2844.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-8",
+      "position": {
+        "x": 4760.0,
+        "z": 1764.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-9",
+      "position": {
+        "x": 4864.0,
+        "z": 1764.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-10",
+      "position": {
+        "x": 4968.0,
+        "z": 1764.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corak",
+      "name": "mobile-1-11",
+      "position": {
+        "x": 4760.0,
+        "z": 1868.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corwolv",
+      "name": "mobile-1-12",
+      "position": {
+        "x": 4864.0,
+        "z": 1868.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-13",
+      "position": {
+        "x": 4968.0,
+        "z": 1868.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corpyro",
+      "name": "mobile-1-14",
+      "position": {
+        "x": 4760.0,
+        "z": 1972.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corlevlr",
+      "name": "mobile-1-15",
+      "position": {
+        "x": 4864.0,
+        "z": 1972.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corstorm",
+      "name": "mobile-1-16",
+      "position": {
+        "x": 4968.0,
+        "z": 1972.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corraid",
+      "name": "mobile-1-17",
+      "position": {
+        "x": 4760.0,
+        "z": 2076.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corak",
+      "name": "mobile-1-18",
+      "position": {
+        "x": 4864.0,
+        "z": 2076.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corak",
+      "name": "mobile-1-19",
+      "position": {
+        "x": 4968.0,
+        "z": 2076.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corlab",
+      "name": "home-1",
+      "position": {
+        "x": 5248.0,
+        "z": 1920.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corrad",
+      "name": "radar-1",
+      "position": {
+        "x": 3008.0,
+        "z": 2176.0
+      },
+      "side": 1
+    }
+  ],
+  "starting_resources": {
+    "energy": 100000,
+    "metal": 0
+  },
+  "teams": [
+    {
+      "allocation": "fixed",
+      "budget": {
+        "energy": 0.0,
+        "metal": 0.0
+      },
+      "operations_interval": 60,
+      "platoons": [
+        {
+          "assembly_region": {
+            "center": {
+              "x": 3216.0,
+              "z": 1424.0
+            },
+            "radius": 96.0
+          },
+          "desired_combat_value": 1448.333333,
+          "id": 1,
+          "members": [
+            "mobile-0-0",
+            "mobile-0-1",
+            "mobile-0-2",
+            "mobile-0-3",
+            "mobile-0-4",
+            "mobile-0-5",
+            "mobile-0-6"
+          ],
+          "objective_region": {
+            "center": {
+              "x": 5248.0,
+              "z": 1920.0
+            },
+            "radius": 480.0
+          },
+          "priority": 4,
+          "settings": {
+            "budget": {
+              "energy": 0.0,
+              "metal": 0.0
+            },
+            "cadences": {
+              "execution": 15
+            },
+            "combat_execution": "coordinated",
+            "deadline": 6600,
+            "destruction_evidence": "witnessed",
+            "expires": 6630,
+            "initial_squad_size": 4,
+            "mission": "raid",
+            "platoon_policy": "coordinated",
+            "product": "armpw",
+            "rally": {
+              "x": 3216.0,
+              "z": 1424.0
+            },
+            "region": {
+              "center": {
+                "x": 3200.0,
+                "z": 1920.0
+              },
+              "radius": 3795.8092127009922
+            },
+            "request_reinforcement": false,
+            "station_recovery": "supported",
+            "surround_transit": "separated",
+            "terrain_navigation": "shortest"
+          },
+          "target_name": "home-1"
+        },
+        {
+          "assembly_region": {
+            "center": {
+              "x": 1536.0,
+              "z": 1920.0
+            },
+            "radius": 176.0
+          },
+          "desired_combat_value": 1083.333333,
+          "id": 2,
+          "members": [
+            "mobile-0-7",
+            "mobile-0-8",
+            "mobile-0-9",
+            "mobile-0-10",
+            "mobile-0-11",
+            "mobile-0-12"
+          ],
+          "objective_region": {
+            "center": {
+              "x": 1152.0,
+              "z": 1920.0
+            },
+            "radius": 480.0
+          },
+          "priority": 6,
+          "settings": {
+            "budget": {
+              "energy": 0.0,
+              "metal": 0.0
+            },
+            "cadences": {
+              "execution": 15
+            },
+            "combat_execution": "coordinated",
+            "deadline": 6600,
+            "destruction_evidence": "witnessed",
+            "expires": 6630,
+            "initial_squad_size": 4,
+            "mission": "defend",
+            "platoon_policy": "coordinated",
+            "product": "armpw",
+            "rally": {
+              "x": 1536.0,
+              "z": 1920.0
+            },
+            "region": {
+              "center": {
+                "x": 3200.0,
+                "z": 1920.0
+              },
+              "radius": 3795.8092127009922
+            },
+            "request_reinforcement": false,
+            "station_recovery": "supported",
+            "surround_transit": "separated",
+            "terrain_navigation": "shortest"
+          },
+          "target_name": "home-0"
+        }
+      ],
+      "reserve": [
+        "mobile-0-13",
+        "mobile-0-14",
+        "mobile-0-15",
+        "mobile-0-16",
+        "mobile-0-17",
+        "mobile-0-18",
+        "mobile-0-19"
+      ],
+      "reserve_region": {
+        "center": {
+          "x": 1536.0,
+          "z": 1408.0
+        },
+        "radius": 224.0
+      },
+      "schema_version": 1
+    },
+    {
+      "allocation": "fixed",
+      "budget": {
+        "energy": 0.0,
+        "metal": 0.0
+      },
+      "operations_interval": 60,
+      "platoons": [
+        {
+          "assembly_region": {
+            "center": {
+              "x": 3184.0,
+              "z": 2416.0
+            },
+            "radius": 128.0
+          },
+          "desired_combat_value": 1778.333333,
+          "id": 1,
+          "members": [
+            "mobile-1-0",
+            "mobile-1-1",
+            "mobile-1-2",
+            "mobile-1-3",
+            "mobile-1-4",
+            "mobile-1-5",
+            "mobile-1-6",
+            "mobile-1-7"
+          ],
+          "objective_region": {
+            "center": {
+              "x": 1152.0,
+              "z": 1920.0
+            },
+            "radius": 480.0
+          },
+          "priority": 4,
+          "settings": {
+            "budget": {
+              "energy": 0.0,
+              "metal": 0.0
+            },
+            "cadences": {
+              "execution": 15
+            },
+            "combat_execution": "coordinated",
+            "deadline": 6600,
+            "destruction_evidence": "witnessed",
+            "expires": 6630,
+            "initial_squad_size": 4,
+            "mission": "raid",
+            "platoon_policy": "coordinated",
+            "product": "corak",
+            "rally": {
+              "x": 3184.0,
+              "z": 2416.0
+            },
+            "region": {
+              "center": {
+                "x": 3200.0,
+                "z": 1920.0
+              },
+              "radius": 3795.8092127009922
+            },
+            "request_reinforcement": false,
+            "station_recovery": "supported",
+            "surround_transit": "separated",
+            "terrain_navigation": "shortest"
+          },
+          "target_name": "home-0"
+        },
+        {
+          "assembly_region": {
+            "center": {
+              "x": 4864.0,
+              "z": 1920.0
+            },
+            "radius": 240.0
+          },
+          "desired_combat_value": 2223.333333,
+          "id": 2,
+          "members": [
+            "mobile-1-8",
+            "mobile-1-9",
+            "mobile-1-10",
+            "mobile-1-11",
+            "mobile-1-12",
+            "mobile-1-13",
+            "mobile-1-14",
+            "mobile-1-15",
+            "mobile-1-16",
+            "mobile-1-17",
+            "mobile-1-18",
+            "mobile-1-19"
+          ],
+          "objective_region": {
+            "center": {
+              "x": 5248.0,
+              "z": 1920.0
+            },
+            "radius": 480.0
+          },
+          "priority": 6,
+          "settings": {
+            "budget": {
+              "energy": 0.0,
+              "metal": 0.0
+            },
+            "cadences": {
+              "execution": 15
+            },
+            "combat_execution": "coordinated",
+            "deadline": 6600,
+            "destruction_evidence": "witnessed",
+            "expires": 6630,
+            "initial_squad_size": 4,
+            "mission": "defend",
+            "platoon_policy": "coordinated",
+            "product": "corak",
+            "rally": {
+              "x": 4864.0,
+              "z": 1920.0
+            },
+            "region": {
+              "center": {
+                "x": 3200.0,
+                "z": 1920.0
+              },
+              "radius": 3795.8092127009922
+            },
+            "request_reinforcement": false,
+            "station_recovery": "supported",
+            "surround_transit": "separated",
+            "terrain_navigation": "shortest"
+          },
+          "target_name": "home-1"
+        }
+      ],
+      "reserve": [],
+      "reserve_region": {
+        "center": {
+          "x": 4864.0,
+          "z": 2432.0
+        },
+        "radius": 128.0
+      },
+      "schema_version": 1
+    }
+  ]
+}

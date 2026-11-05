@@ -51,6 +51,13 @@
 //! never guessed: it blocks `Pincer`, `Kite`/`Charge` decisions based on its
 //! range, and the Defend counter-attack rule.
 //!
+//! Hold guards (ACH-1164): `order.region` is movement authority and may be far
+//! wider than the `OccupyUntil` site a Hold occupies. A Hold with a narrower
+//! site only takes tactical focus on contacts inside the site widened by the
+//! squad's own weapon leash, keeps its screen anchors there, and holds rather
+//! than closing on a contact while its engaged stage dwells with nothing local.
+//! Raid, Delay and protected-asset missions keep their previous scope.
+//!
 //! Stability: anchors are held until the stage or plan changes, or any squad's
 //! freshly computed anchor is more than `REANCHOR_DISTANCE` from the held one,
 //! in which case all anchors of the platoon move together. Roles ("slots") are
@@ -82,6 +89,11 @@ const RANGE_MARGIN: f32 = 1.15;
 /// Position error above which a contact is too blurry to flank.
 const MAX_FLANK_ERROR: f32 = 48.0;
 const MIN_LEASH: f32 = 90.0;
+/// ACH-1034 gated readiness: longest a non-front squad is staged at standoff
+/// (45 s at 30 ticks/s, the approach pacer's maximum hold).
+pub const GATED_HOLD_CAP_TICKS: u64 = 1350;
+/// Distance beyond a known armed contact's weapon range that counts as exposed.
+const GATED_EXPOSURE_MARGIN: f32 = 40.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -209,6 +221,18 @@ pub struct PlatoonPlanner {
     ordered_search: Option<Point2>,
     peak_health: f32,
     weak: bool,
+    readiness: EngagementReadiness,
+    /// Tick the readiness gate first staged a non-front squad this plan.
+    gate_since: Option<Tick>,
+    /// The gate released (front in place, urgent, or hold cap): never re-staged.
+    gate_open: bool,
+    /// The gate is currently staging non-front squads (set by `update_gate`).
+    gate_staging: bool,
+    /// Peak total health of armed current contacts seen this plan: the legally
+    /// observed defense a non-front squad would otherwise walk into.
+    defense_seen: f32,
+    /// Squads released individually because a member was already exposed.
+    gate_released: BTreeSet<SquadId>,
 }
 
 type Dir = (f32, f32);
@@ -228,6 +252,10 @@ fn along(p: Point2, d: Dir, distance: f32) -> Point2 {
 fn lateral(ordinal: usize) -> f32 {
     let step = ordinal.div_ceil(2) as f32 * 48.0;
     if ordinal % 2 == 1 { step } else { -step + 0.0 }
+}
+/// How close the lead squad must be to the objective for Direct to commit.
+fn commit_distance(g: &Geometry) -> f32 {
+    (1.5 * g.reach).max(120.0)
 }
 fn role_at(plan: PlatoonPlanKind, slot: usize) -> (SquadRole, usize) {
     match plan {
@@ -258,6 +286,8 @@ struct SquadFacts {
     strength: f32,
     shortest: f32,
     longest: f32,
+    /// Slowest positive member speed; 0 when no member reports one.
+    speed: f32,
 }
 
 /// Everything the planner may legally know this tick, derived from the
@@ -307,11 +337,18 @@ impl<'a> Facts<'a> {
                 strength: combat().map(|u| u.health).sum(),
                 shortest: combat().map(|u| u.range).fold(f32::INFINITY, f32::min),
                 longest: combat().map(|u| u.range).fold(0.0, f32::max),
+                speed: combat()
+                    .filter(|u| u.speed.is_finite() && u.speed > 0.0)
+                    .map(|u| u.speed)
+                    .fold(f32::INFINITY, f32::min),
             });
         }
         for s in &mut squads {
             if !s.shortest.is_finite() {
                 s.shortest = 0.0;
+            }
+            if !s.speed.is_finite() {
+                s.speed = 0.0;
             }
         }
         let protected = match order.success {
@@ -360,6 +397,7 @@ impl<'a> Facts<'a> {
         match &self.order.success {
             SuccessCondition::OccupyUntil { region, .. }
             | SuccessCondition::Reach { region }
+            | SuccessCondition::SettleFormation { region, .. }
             | SuccessCondition::Attrition { region, .. } => region.center,
             _ => self.order.region.center,
         }
@@ -371,10 +409,34 @@ impl<'a> Facts<'a> {
             radius: (r - ANCHOR_MARGIN).max(r * 0.5),
         }
     }
+    /// ACH-1164: where a Hold guard may take tactical focus. `order.region` is
+    /// movement authority and can be a whole-map envelope; a Hold that occupies
+    /// a narrower `OccupyUntil` site focuses only on contacts that can reach
+    /// that site: its occupation circle widened by the squad's own weapon
+    /// leash (the same `leash()` a protected asset uses), never by a new
+    /// global radius. Other missions, including Raid, are unaffected, and an
+    /// occupation region equal to the order region adds no restriction.
+    fn guard_scope(&self) -> Option<Region> {
+        match self.order.success {
+            SuccessCondition::OccupyUntil { region, .. }
+                if self.order.kind == MissionKind::Hold && self.asset.is_none() =>
+            {
+                Some(Region {
+                    center: region.center,
+                    radius: region.radius + self.leash(),
+                })
+            }
+            _ => None,
+        }
+    }
+    /// A contact position the mission region allows the squad to focus on.
+    fn focusable(&self, p: Point2) -> bool {
+        self.order.region.contains(p) && self.guard_scope().is_none_or(|g| g.contains(p))
+    }
     /// Current contacts the screen fights: within the asset leash when an
-    /// asset is protected, otherwise inside the mission region.
+    /// asset is protected, otherwise inside the mission region (a Hold guard:
+    /// inside its occupation scope as well).
     fn in_scope(&self) -> Vec<&'a Contact> {
-        let region = self.order.region;
         let leash = self.leash();
         let asset = self.asset.map(|a| a.position);
         self.contacts
@@ -382,7 +444,7 @@ impl<'a> Facts<'a> {
             .copied()
             .filter(|c| match asset {
                 Some(a) => a.distance(c.position) <= leash,
-                None => region.contains(c.position),
+                None => self.focusable(c.position),
             })
             .collect()
     }
@@ -403,6 +465,8 @@ struct Geometry {
     screen_center: Point2,
     screen_axis: Dir,
     defend_bound: Option<Region>,
+    /// Hold guard occupation scope: engaged screen anchors never leave it.
+    guard_bound: Option<Region>,
     asset: Option<Point2>,
     bound: Region,
     map: Point2,
@@ -428,6 +492,25 @@ impl Geometry {
             p
         } else {
             self.bound.center.clamp(self.map)
+        }
+    }
+    /// ACH-1164: the movement authority handed to the formation executor. The
+    /// executor derives Charge/Kite/Orbit destinations from the contact and the
+    /// unit's range and clamps them only to `assignment.region`, so a screening
+    /// Hold guard must carry its occupation scope there, not the broad order
+    /// region. Transit and every other mission keep `broad`, and a scope that is
+    /// not inside the mission authority never widens it.
+    fn authority(&self, role: SquadRole, broad: Region) -> Region {
+        match self.guard_bound {
+            Some(guard)
+                if matches!(
+                    role,
+                    SquadRole::Screen | SquadRole::CoverLeft | SquadRole::CoverRight
+                ) && broad.center.distance(guard.center) + guard.radius <= broad.radius =>
+            {
+                guard
+            }
+            _ => broad,
         }
     }
 }
@@ -470,6 +553,25 @@ impl PlatoonPlanner {
         requested: Option<PlatoonPlanKind>,
         execution: CombatExecution,
     ) -> PlatoonPlanOutput {
+        self.update_with_options(
+            order,
+            snapshot,
+            members,
+            requested,
+            execution,
+            EngagementReadiness::Off,
+        )
+    }
+
+    pub fn update_with_options(
+        &mut self,
+        order: &MissionOrder,
+        snapshot: &ActorSnapshot,
+        members: &BTreeMap<SquadId, Vec<UnitId>>,
+        requested: Option<PlatoonPlanKind>,
+        execution: CombatExecution,
+        readiness: EngagementReadiness,
+    ) -> PlatoonPlanOutput {
         let now = snapshot.tick;
         if !order.region.valid()
             || !order.rally.finite()
@@ -483,6 +585,7 @@ impl PlatoonPlanner {
             *self = Self::default();
             self.mission = Some(order.key());
         }
+        self.readiness = readiness;
         let before = (self.plan, self.stage);
         let facts = Facts::new(order, snapshot, members);
         self.peak_health = self.peak_health.max(facts.total_health);
@@ -577,9 +680,21 @@ impl PlatoonPlanner {
             && matches!(plan, PlatoonPlanKind::Direct | PlatoonPlanKind::Pincer)
             && self.stage == Some(PlanStage::Engaged)
         {
-            self.set_stage(PlanStage::Commit, now);
+            // Ungated, the end of a shared engagement always commits. Gated, it
+            // commits only when the front is in place (or the gate released);
+            // otherwise the squads return to their pre-engagement staging.
+            let ready = self.readiness == EngagementReadiness::Off
+                || self.commit_ready(&facts, &self.geometry(&facts, objective_contact))
+                || !self.outweighed(&facts);
+            if ready {
+                self.set_stage(PlanStage::Commit, now);
+            } else {
+                self.set_stage(plan.initial_stage(), now);
+                rationale.push_str("; engagement ended before the front was in place");
+            }
         }
         let geometry = self.geometry(&facts, objective_contact);
+        self.update_gate(&facts, &geometry, now);
         let mut candidates = self.candidates(&facts, &geometry, lifecycle.is_some());
         if let Some(next) = self.advance(&facts, &geometry) {
             self.set_stage(next, now);
@@ -641,7 +756,7 @@ impl PlatoonPlanner {
                     revision: order.revision,
                     kind,
                     anchor,
-                    region: order.region,
+                    region: geometry.authority(role, order.region),
                     rally: order.rally,
                     target: target_id,
                     deadline: order.deadline,
@@ -725,6 +840,11 @@ impl PlatoonPlanner {
         self.slots.clear();
         self.anchors.clear();
         self.engagement = None;
+        self.gate_since = None;
+        self.gate_open = false;
+        self.gate_staging = false;
+        self.defense_seen = 0.0;
+        self.gate_released.clear();
     }
 
     /// One member exchanging range with a known combat contact engages the
@@ -797,6 +917,117 @@ impl PlatoonPlanner {
         }
         best
     }
+    /// The durable front: the strongest squad (slot 0), by live health.
+    fn front<'a>(&self, f: &'a Facts) -> Option<&'a SquadFacts> {
+        f.squads.iter().find(|s| self.slots.get(&s.id) == Some(&0))
+    }
+
+    /// Gated commitment is satisfied: the front squad is within the commit
+    /// distance of the objective, or there is nothing left to wait for.
+    fn commit_ready(&self, f: &Facts, g: &Geometry) -> bool {
+        self.gate_open
+            || f.order.deadline.0.saturating_sub(f.now.0) <= URGENT_TICKS
+            || self
+                .front(f)
+                .is_none_or(|s| s.centroid.distance(g.objective) <= commit_distance(g))
+    }
+
+    /// Some non-front squad is outweighed by the armed defense observed so far.
+    fn outweighed(&self, f: &Facts) -> bool {
+        f.squads
+            .iter()
+            .any(|s| self.slots.get(&s.id) != Some(&0) && self.defense_seen > s.strength)
+    }
+
+    /// Maintain the readiness gate: open it (latched) when the front is in
+    /// place, the deadline is urgent or the hold cap is reached; release any
+    /// squad with a member already inside a known armed contact's envelope.
+    fn update_gate(&mut self, f: &Facts, g: &Geometry, now: Tick) {
+        self.gate_staging = false;
+        if self.readiness == EngagementReadiness::Gated {
+            let power: f32 = f
+                .contacts
+                .iter()
+                .filter_map(|c| {
+                    f.snapshot
+                        .profile_for_contact(c)
+                        .filter(|p| p.range > 0.0 && p.damage > 0.0)
+                        .map(|p| p.health * c.health_fraction.unwrap_or(1.0))
+                })
+                .sum();
+            self.defense_seen = self.defense_seen.max(power);
+        }
+        let active = self.readiness == EngagementReadiness::Gated
+            && self.plan == Some(PlatoonPlanKind::Direct)
+            && f.order.kind == MissionKind::Raid
+            && f.order.deviations.contains(&PermittedDeviation::Reposition)
+            && f.squads.len() >= 2
+            && !matches!(
+                self.stage,
+                Some(PlanStage::Withdraw | PlanStage::Expired | PlanStage::Assemble)
+            );
+        if !active {
+            self.gate_since = None;
+            return;
+        }
+        if self.commit_ready(f, g) {
+            self.gate_open = true;
+            return;
+        }
+        let since = *self.gate_since.get_or_insert(now);
+        if now.0.saturating_sub(since.0) >= GATED_HOLD_CAP_TICKS {
+            self.gate_open = true;
+            return;
+        }
+        let armed: Vec<(Point2, f32)> = f
+            .contacts
+            .iter()
+            .filter_map(|c| {
+                f.snapshot
+                    .profile_for_contact(c)
+                    .filter(|p| p.range > 0.0 && p.damage > 0.0)
+                    .map(|p| (c.position, p.range + GATED_EXPOSURE_MARGIN))
+            })
+            .collect();
+        for sq in &f.squads {
+            let exposed = sq
+                .units
+                .iter()
+                .filter_map(|id| f.snapshot.own(*id))
+                .any(|u| {
+                    armed
+                        .iter()
+                        .any(|(at, reach)| u.position.distance(*at) <= *reach)
+                });
+            if exposed {
+                self.gate_released.insert(sq.id);
+            }
+        }
+        self.gate_staging = true;
+    }
+
+    /// Standoff distance from the objective at which a non-front squad waits
+    /// while the gate is closed and observed armed defenders outweigh it. The squad then covers `standoff - its range`
+    /// in the time the front needs to cover `commit distance - its range`, so
+    /// both reach weapon range together. `None` leaves the original trail
+    /// anchor (gate off, open, released, or speeds unknown).
+    fn standoff(&self, f: &Facts, g: &Geometry, sq: &SquadFacts) -> Option<f32> {
+        if !self.gate_staging
+            || self.defense_seen <= sq.strength
+            || self.stage == Some(PlanStage::Commit)
+            || self.gate_released.contains(&sq.id)
+            || self.slots.get(&sq.id) == Some(&0)
+        {
+            return None;
+        }
+        let front = self.front(f)?;
+        if sq.speed <= 0.0 || front.speed <= 0.0 {
+            return None;
+        }
+        let front_travel = (commit_distance(g) - front.shortest).max(0.0);
+        Some(sq.shortest + sq.speed * front_travel / front.speed)
+    }
+
     fn set_stage(&mut self, stage: PlanStage, now: Tick) {
         self.stage = Some(stage);
         self.stage_started = now;
@@ -842,12 +1073,11 @@ impl PlatoonPlanner {
         }
         // No ordered target: stay on one current contact in the region
         // until it is no longer sensed, then take the nearest one.
-        let region = f.order.region;
         let kept = self
             .focus
             .and_then(|id| f.contact(id))
-            .filter(|c| region.contains(c.position));
-        let chosen = kept.or_else(|| f.nearest(f.goal_center(), |c| region.contains(c.position)));
+            .filter(|c| f.focusable(c.position));
+        let chosen = kept.or_else(|| f.nearest(f.goal_center(), |c| f.focusable(c.position)));
         self.focus = chosen.map(|c| c.id);
         match chosen {
             Some(c) => (Some(c), Some(c.id), state_of(c)),
@@ -939,6 +1169,7 @@ impl PlatoonPlanner {
             screen_center: bound.center,
             screen_axis: (1.0, 0.0),
             defend_bound: None,
+            guard_bound: f.guard_scope(),
             asset: None,
             bound,
             map,
@@ -1013,6 +1244,7 @@ impl PlatoonPlanner {
                         } else {
                             (1.2 * g.reach).clamp(80.0, 160.0)
                         };
+                        let trail = self.standoff(f, g, sq).map_or(trail, |d| d.max(trail));
                         let side = lateral(ord + 1);
                         along(along(o, back, trail), perp(back), side)
                     }
@@ -1043,7 +1275,18 @@ impl PlatoonPlanner {
                     }
                 }
             };
-            out.insert(sq.id, g.fit(raw));
+            let mut anchor = g.fit(raw);
+            if matches!(
+                role,
+                SquadRole::Screen | SquadRole::CoverLeft | SquadRole::CoverRight
+            ) && let Some(guard) = g.guard_bound
+            {
+                // Transit (Regroup/Withdraw/non-reposition) keeps the broad
+                // authority; a screening guard keeps its anchors near the site,
+                // and mission authority (region, map) still has the last word.
+                anchor = g.fit(guard.constrain(anchor));
+            }
+            out.insert(sq.id, anchor);
         }
         out
     }
@@ -1064,13 +1307,18 @@ impl PlatoonPlanner {
         };
         match (plan, stage) {
             (PlatoonPlanKind::Direct, PlanStage::Approach) => {
-                let close = (1.5 * g.reach).max(120.0);
+                let close = commit_distance(g);
                 let lead_close = f
                     .squads
                     .iter()
                     .find(|s| self.slots.get(&s.id) == Some(&0))
                     .is_some_and(|s| s.centroid.distance(g.objective) <= close);
-                (lead_close || age >= STAGING_TIMEOUT_TICKS || urgent).then_some(PlanStage::Commit)
+                let timeout = if self.readiness == EngagementReadiness::Gated {
+                    GATED_HOLD_CAP_TICKS
+                } else {
+                    STAGING_TIMEOUT_TICKS
+                };
+                (lead_close || age >= timeout || urgent).then_some(PlanStage::Commit)
             }
             (PlatoonPlanKind::Pincer, PlanStage::Staging) => {
                 (arrived() || age >= STAGING_TIMEOUT_TICKS || urgent).then_some(PlanStage::Commit)
@@ -1133,6 +1381,11 @@ impl PlatoonPlanner {
             (PlatoonPlanKind::Screen, PlanStage::Engaged, SquadRole::Screen) => {
                 if order.kind == MissionKind::Delay {
                     return FormationMode::Kite;
+                }
+                if scope.is_empty() && f.guard_scope().is_some() {
+                    // Dwell after the local threat is gone: stay on the site
+                    // rather than closing on whatever contact is nearest.
+                    return FormationMode::Hold;
                 }
                 let threat = scope.iter().try_fold(0.0_f32, |worst, c| {
                     f.snapshot

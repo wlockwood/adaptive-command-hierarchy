@@ -1,0 +1,71 @@
+{
+  "anchor": [
+    1216,
+    768
+  ],
+  "attack_goal": [
+    1376,
+    768
+  ],
+  "attackers": [
+    {
+      "definition": "armpw",
+      "position": [
+        256,
+        672
+      ]
+    },
+    {
+      "definition": "armpw",
+      "position": [
+        256,
+        736
+      ]
+    },
+    {
+      "definition": "armpw",
+      "position": [
+        256,
+        800
+      ]
+    },
+    {
+      "definition": "armpw",
+      "position": [
+        256,
+        864
+      ]
+    }
+  ],
+  "display_metal_per_second": [
+    1.0,
+    4.2,
+    8.6
+  ],
+  "extractor_radius": 64.0,
+  "family": "cliff",
+  "frontage": 512,
+  "id": "cliff-variable-triangle-protect_extractors",
+  "map": "cliff-variable-triangle.json",
+  "max_ticks": 1800,
+  "mission": "protect_extractors",
+  "protected_nodes": [
+    0,
+    1,
+    2
+  ],
+  "region": {
+    "max": [
+      1952,
+      1152
+    ],
+    "min": [
+      1280,
+      448
+    ]
+  },
+  "seeds": [
+    31
+  ],
+  "split": "holdout"
+}

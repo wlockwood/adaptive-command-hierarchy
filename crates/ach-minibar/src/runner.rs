@@ -56,8 +56,19 @@ pub struct EpisodeConfig {
     pub name: String,
     pub seed: u64,
     pub max_ticks: u64,
+    /// Capture/export only. False retains the historical display-frame budget.
+    /// This never changes native simulation, observation polling or policy.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub replay_full_rate: bool,
+    /// Explicit public Native Factory definition facts; Legacy preserves old observations.
+    #[serde(skip_serializing_if = "ObservationProfile::is_legacy")]
+    pub observation_profile: ObservationProfile,
     pub map_size: Point2,
     pub starting_resources: ResourceAmount,
+    /// Optional native capacity; absent preserves historical native defaults,
+    /// including clamping starting resources to those capacities.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base_storage: Option<ResourceAmount>,
     pub block_factory_exit: bool,
     pub catalog_path: Option<PathBuf>,
     pub map_path: Option<PathBuf>,
@@ -67,9 +78,17 @@ pub struct EpisodeConfig {
     /// Opt-in per-side scout assignments by spawn name (see `BotConfig::scouting`).
     #[serde(skip_serializing_if = "no_scout_assignments")]
     pub scout_assignments: [Vec<ScoutAssignmentSpec>; 2],
+    #[serde(skip_serializing_if = "no_teams")]
+    pub teams: [Option<crate::team::TeamScenario>; 2],
+    #[serde(skip_serializing_if = "no_armed_refuges")]
+    pub armed_refuge: [Option<crate::refuge_host::ArmedRefugeHostConfig>;2],
     pub bots: [BotConfig; 2],
     pub sensors: [SensorConfig; 2],
 }
+fn no_teams(teams: &[Option<crate::team::TeamScenario>; 2]) -> bool {
+    teams.iter().all(Option::is_none)
+}
+fn no_armed_refuges(configs:&[Option<crate::refuge_host::ArmedRefugeHostConfig>;2])->bool {configs.iter().all(Option::is_none)}
 fn no_mission_targets(targets: &[Option<String>; 2]) -> bool {
     targets.iter().all(Option::is_none)
 }
@@ -90,12 +109,17 @@ impl Default for EpisodeConfig {
             name: "synthetic-hold".into(),
             seed: 7,
             max_ticks: 300,
+            replay_full_rate: false,
+            observation_profile: ObservationProfile::Legacy,
             map_size: Point2::new(1024.0, 512.0),
             starting_resources: ResourceAmount::new(1000.0, 1000.0),
+            base_storage: None,
             block_factory_exit: false,
             catalog_path: None,
             map_path: None,
             mission_targets: [None, None],
+            teams: [None, None],
+            armed_refuge: [None,None],
             scout_assignments: [vec![], vec![]],
             spawns: vec![
                 SpawnConfig {
@@ -133,6 +157,55 @@ impl Default for EpisodeConfig {
     }
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EconomyOutcome {
+    /// Native generated income includes overflow; initial stock is excluded.
+    pub metal_generated: f64,
+    pub energy_generated: f64,
+    pub metal_spent: f64,
+    pub energy_spent: f64,
+    pub metal_overflow: f64,
+    pub energy_overflow: f64,
+    pub metal_stored: f64,
+    pub energy_stored: f64,
+    pub idle_builder_seconds: f64,
+    pub stalled_build_power_seconds: f64,
+}
+impl From<&minibar::world::WorldTeam> for EconomyOutcome {
+    fn from(team: &minibar::world::WorldTeam) -> Self {
+        Self {
+            metal_generated: team.economy.metal.stats.generated,
+            energy_generated: team.economy.energy.stats.generated,
+            metal_spent: team.economy.metal.stats.spent,
+            energy_spent: team.economy.energy.stats.spent,
+            metal_overflow: team.economy.metal.stats.overflow,
+            energy_overflow: team.economy.energy.stats.overflow,
+            metal_stored: team.economy.metal.stored,
+            energy_stored: team.economy.energy.stored,
+            idle_builder_seconds: team.metrics.idle_builder_seconds,
+            stalled_build_power_seconds: team.metrics.stalled_build_power_seconds,
+        }
+    }
+}
+/// Source UnitDef resource costs, kept separate for audit and future profiles.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ResourceTotals {
+    pub metal: f64,
+    pub energy: f64,
+}
+
+/// Referee-only active combat-unit accounting. Recon definitions currently
+/// classified as Combat are included; this does not infer scout job history.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct CombatValueOutcome {
+    pub initial: ResourceTotals,
+    pub lost: ResourceTotals,
+    pub surviving: ResourceTotals,
+    /// Minimum initial combat UnitDef (metal + energy / 60). Zero-cost
+    /// units force a zero timing budget, preserving casualty ordering.
+    pub minimum_initial_unit_value: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SideOutcome {
     pub side: u8,
     pub mission: MissionKind,
@@ -152,6 +225,44 @@ pub struct SideOutcome {
     pub protected_target_health_deficit: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub raid_target_damage_fraction: Option<f32>,
+    /// Presentation/training evidence only, absent in older summaries. This
+    /// is whole-side accounting, not victim attribution or mex-only revenue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub economy: Option<EconomyOutcome>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub combat_value: Option<CombatValueOutcome>,
+}
+
+/// Referee objective result. Resource losses belong to the assignment at destruction.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PlatoonOutcome {
+    pub side: u8,
+    pub platoon: PlatoonId,
+    pub mission: MissionOrder,
+    pub success: bool,
+    pub objective_success_tick: Option<u64>,
+    pub actor_completed: bool,
+    pub actor_status: MissionStatus,
+    pub actor_reason: Option<TerminalReason>,
+    pub surviving_units: usize,
+    pub losses: usize,
+    pub lost_resources: ResourceTotals,
+}
+/// Whole-side accounting occurs once even when multiple objectives share it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TeamOutcome {
+    pub side: u8,
+    pub success: bool,
+    pub actor_completed: bool,
+    pub surviving_units: usize,
+    pub losses: usize,
+    pub reserve_losses: usize,
+    pub economy: EconomyOutcome,
+    pub combat_value: CombatValueOutcome,
+    /// Final actor-only delivery accounting, separate from referee losses.
+    /// Legacy allocation modes preserve their previous encoded shape.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reserve_delivery: Option<ach_core::team::ReserveDeliveryReport>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -177,6 +288,10 @@ pub struct EpisodeSummary {
     pub terminated: bool,
     pub truncated: bool,
     pub outcomes: Vec<SideOutcome>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub platoon_outcomes: Vec<PlatoonOutcome>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub team_outcomes: Vec<TeamOutcome>,
     pub issued_actions: usize,
     pub proposed: usize,
     pub suppressed: usize,
@@ -193,6 +308,38 @@ pub struct ProfileTimes {
     pub observation_ns: u128,
     pub controller_ns: u128,
     pub world_ns: u128,
+    /// Opt-in (ACH-1093) per-stage controller and host timers. Absent unless
+    /// the run was requested with `run_metrics_profiled`, so default metrics
+    /// output is unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub controller_stages: Option<serde_json::Value>,
+}
+
+/// Host-loop timers that the three coarse `ProfileTimes` scopes leave
+/// uncovered. Reads the clock only when enabled.
+#[derive(Default)]
+struct HostStages {
+    enabled: bool,
+    ns: [u128; HOST_STAGES.len()],
+}
+const HOST_STAGES: [&str; 7] = [
+    "observation_query",
+    "snapshot_conversion",
+    "supply_snapshot",
+    "pending_feedback",
+    "destruction_feedback",
+    "supply_feedback",
+    "objective_check",
+];
+impl HostStages {
+    fn start(&self) -> Option<Instant> {
+        self.enabled.then(Instant::now)
+    }
+    fn stop(&mut self, stage: usize, started: Option<Instant>) {
+        if let Some(started) = started {
+            self.ns[stage] += started.elapsed().as_nanos();
+        }
+    }
 }
 pub struct EpisodeResult {
     pub summary: EpisodeSummary,
@@ -221,6 +368,58 @@ pub struct PolicyEpisode {
     pub objective_success_ticks: [Option<u64>; 2],
     pub final_state_hash: u64,
     pub decisions: Vec<ach_core::platoon_policy::PolicyDecision>,
+    pub route_selections: Vec<CompactRouteSelection>,
+    /// Opt-in native execution evidence (ACH-1220). `None` unless the run asked for it.
+    pub route_execution: Option<crate::route_execution::RouteExecutionTrace>,
+}
+
+/// Selection plus the final core host authorization, not native movement proof.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CompactRouteSelection {
+    pub side: u8,
+    pub selection: ach_core::terrain_choice_capture::SelectionRecord,
+    pub final_issued: Option<ach_core::CommandProposal>,
+}
+
+/// Retain route evidence in compact episodes without full decision/replay rows.
+pub fn compact_route_selections(record: &DecisionRecord) -> Vec<CompactRouteSelection> {
+    record
+        .events
+        .iter()
+        .filter(|event| event.event == "terrain_navigation")
+        .filter_map(|event| serde_json::from_str::<serde_json::Value>(&event.detail).ok())
+        .flat_map(|value| {
+            value
+                .get("selections")
+                .and_then(|v| v.as_array())
+                .cloned()
+                .unwrap_or_default()
+        })
+        .filter_map(|value| {
+            serde_json::from_value::<ach_core::terrain_choice_capture::SelectionRecord>(value).ok()
+        })
+        .map(|selection| {
+            let final_issued = record
+                .issued
+                .iter()
+                .find(|p| {
+                    Some(p.id.0) == selection.proposal_id
+                        && p.command.unit().0 == selection.unit
+                        && p.owner.0 == selection.owner
+                        && p.epoch == selection.epoch
+                        && p.mission.is_some_and(|m| {
+                            Some(m.id.0) == selection.mission_id
+                                && Some(u64::from(m.revision)) == selection.mission_revision
+                        })
+                })
+                .cloned();
+            CompactRouteSelection {
+                side: record.side,
+                selection,
+                final_issued,
+            }
+        })
+        .collect()
 }
 
 /// Parsed map and unit catalog shared by repeated runs of a scenario family.
@@ -229,12 +428,18 @@ pub struct PolicyEpisode {
 /// do not affect this prepared episode.
 #[derive(Clone)]
 pub struct PreparedEpisode {
+    refuge_configs:[Option<crate::refuge_host::ArmedRefugeHostConfig>;2],
+    refuge_tables:[Option<ach_core::armed_refuge::ArmedDefinitionTable>;2],
+    consumed_catalog_sha256:Option<String>,
     map_size: Point2,
     catalog_path: Option<PathBuf>,
     map_path: Option<PathBuf>,
     sensors: [SensorConfig; 2],
     map: Arc<minibar::CompiledMap>,
     catalog: Arc<WorldCatalog>,
+    known_terrain: Arc<TerrainKnowledge>,
+    /// Immutable public map feature footprints, built once with the terrain (ACH-1219).
+    known_blockers: Arc<ach_core::static_blockers::StaticBlockerInventory>,
 }
 
 impl PreparedEpisode {
@@ -252,12 +457,18 @@ impl PreparedEpisode {
         if map.width != c.map_size.x || map.depth != c.map_size.z {
             return Err(err("map_size must match the loaded map"));
         }
+        // Every policy/team episode enables native combat with this exact
+        // default class, including stationary definitions without a class.
+        if map.movement_layer("BOT").is_none() {
+            return Err(err("public map lacks native combat startup default movement class BOT"));
+        }
+        let mut consumed_catalog_sha256=None;
         let defs = if let Some(path) = &c.catalog_path {
-            minibar::catalog::load_catalog(path)
-                .map_err(err)?
-                .units
-                .into_values()
-                .collect()
+            let catalog=if c.armed_refuge.iter().any(Option::is_some) {
+                let (catalog,hash)=crate::refuge_host::load_pinned_catalog(path)?;
+                consumed_catalog_sha256=Some(hash);catalog
+            } else {minibar::catalog::load_catalog(path).map_err(err)?};
+            catalog.units.into_values().collect()
         } else {
             let mut ranger = fixtures::synthetic_unit("fixture-ranger", 100.0);
             let mut foe = fixtures::synthetic_unit("fixture-foe", 80.0);
@@ -272,13 +483,27 @@ impl PreparedEpisode {
         };
         let catalog = Arc::new(WorldCatalog::new(defs).map_err(err)?);
         validate_catalog_inputs(c, &catalog)?;
+        let known_terrain = crate::terrain_knowledge::from_compiled_map(&map)?;
+        let known_blockers = crate::terrain_knowledge::static_blocker_inventory(&map);
+        let mut refuge_tables=[None,None];
+        for side in 0..2 {
+            if let Some(config)=&c.armed_refuge[side] {
+                if consumed_catalog_sha256.as_ref()!=Some(&config.catalog_sha256) {return Err(err("armed refuge catalog pin differs from exact consumed source bytes"));}
+                let json=std::fs::read_to_string(&config.definition_table_path).map_err(err)?;
+                refuge_tables[side]=Some(ach_core::armed_refuge::ArmedDefinitionTable::from_export_json(&json,&config.catalog_sha256)
+                    .map_err(|_|err("invalid pinned armed refuge definition table"))?);
+            }
+        }
         Ok(Self {
+            refuge_configs:c.armed_refuge.clone(),refuge_tables,consumed_catalog_sha256,
             map_size: c.map_size,
             catalog_path: c.catalog_path.clone(),
             map_path: c.map_path.clone(),
             sensors: c.sensors.clone(),
             map,
             catalog,
+            known_terrain,
+            known_blockers,
         })
     }
 
@@ -286,6 +511,7 @@ impl PreparedEpisode {
         c.validate()?;
         if self.map_size != c.map_size
             || self.catalog_path != c.catalog_path
+            || self.refuge_configs != c.armed_refuge
             || self.map_path != c.map_path
             || self
                 .sensors
@@ -321,14 +547,51 @@ impl PreparedEpisode {
             .count())
     }
 
+    /// Resolve legal initial team membership/targets without advancing the world.
+    pub fn resolve_initial_teams(
+        &self,
+        c: &EpisodeConfig,
+    ) -> Result<[Option<ach_core::team::TeamConfig>; 2], AdapterError> {
+        let (world, _, _, names) = build_world_with_prepared(c, self)?;
+        let mut teams = [None, None];
+        for (side, resolved) in teams.iter_mut().enumerate() {
+            if let Some(team) = &c.teams[side] {
+                let mut snapshot = observation::from_observation_with_terrain(
+                    &world,
+                    &world.observation(side as u8).map_err(err)?,
+                    Arc::clone(&self.known_terrain),
+                )?;
+                c.apply_observation_profile(&world.catalog, &mut snapshot)?;
+                *resolved = Some(team.resolve(&names, &snapshot)?);
+            }
+        }
+        Ok(teams)
+    }
+
     pub fn run(&self, c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
         self.validate_frozen_inputs(c)?;
-        run_prepared(c, self, true, false).map(|run| run.full.expect("full evidence requested"))
+        run_prepared(c, self, true, false, false)
+            .map(|run| run.full.expect("full evidence requested"))
     }
 
     pub fn run_metrics(&self, c: &EpisodeConfig) -> Result<EpisodeMetrics, AdapterError> {
         self.validate_frozen_inputs(c)?;
-        let run = run_prepared(c, self, false, false)?;
+        let run = run_prepared(c, self, false, false, false)?;
+        Ok(EpisodeMetrics {
+            summary: run.summary,
+            objective_success_ticks: run.objective_success_ticks,
+            final_state_hash: run.final_state_hash,
+            profile: run.profile,
+        })
+    }
+
+    /// Same episode as `run_metrics`, with opt-in observe-only controller
+    /// stage timers and host-loop timers reported in
+    /// `profile.controller_stages` (ACH-1093). Configuration identity,
+    /// decisions, commands and state hashes are identical to `run_metrics`.
+    pub fn run_metrics_profiled(&self, c: &EpisodeConfig) -> Result<EpisodeMetrics, AdapterError> {
+        self.validate_frozen_inputs(c)?;
+        let run = run_prepared(c, self, false, false, true)?;
         Ok(EpisodeMetrics {
             summary: run.summary,
             objective_success_ticks: run.objective_success_ticks,
@@ -338,13 +601,44 @@ impl PreparedEpisode {
     }
 
     pub fn run_policy_episode(&self, c: &EpisodeConfig) -> Result<PolicyEpisode, AdapterError> {
+        if c.teams.iter().any(Option::is_some) {
+            return Err(err(
+                "team scenarios are not supported by current PPO training",
+            ));
+        }
         self.validate_frozen_inputs(c)?;
-        let run = run_prepared(c, self, false, true)?;
+        let run = run_prepared(c, self, false, true, false)?;
         Ok(PolicyEpisode {
             summary: run.summary,
             objective_success_ticks: run.objective_success_ticks,
             final_state_hash: run.final_state_hash,
             decisions: run.policy_decisions,
+            route_selections: run.route_selections,
+            route_execution: run.route_execution,
+        })
+    }
+
+    /// `run_policy_episode` plus a capture-only correlation of every route selection with native acceptance and
+    /// observed own motion (ACH-1220). It changes no control, observation or RNG: the same episode run both ways has
+    /// the same summary, hash and decisions.
+    pub fn run_policy_episode_with_route_execution(
+        &self,
+        c: &EpisodeConfig,
+    ) -> Result<PolicyEpisode, AdapterError> {
+        if c.teams.iter().any(Option::is_some) {
+            return Err(err(
+                "team scenarios are not supported by current PPO training",
+            ));
+        }
+        self.validate_frozen_inputs(c)?;
+        let run = run_prepared_with(c, self, false, true, false, true)?;
+        Ok(PolicyEpisode {
+            summary: run.summary,
+            objective_success_ticks: run.objective_success_ticks,
+            final_state_hash: run.final_state_hash,
+            decisions: run.policy_decisions,
+            route_selections: run.route_selections,
+            route_execution: run.route_execution,
         })
     }
 }
@@ -397,6 +691,8 @@ struct PreparedRun {
     profile: ProfileTimes,
     full: Option<EpisodeResult>,
     policy_decisions: Vec<ach_core::platoon_policy::PolicyDecision>,
+    route_selections: Vec<CompactRouteSelection>,
+    route_execution: Option<crate::route_execution::RouteExecutionTrace>,
 }
 
 fn record_success_tick(success: bool, tick: u64, first_tick: &mut Option<u64>) {
@@ -463,8 +759,7 @@ fn validate_fire_target_backend(
     supports_nonpursuing_fire_target: bool,
 ) -> Result<(), AdapterError> {
     if config
-        .bots
-        .iter()
+        .effective_bots()
         .all(|bot| bot.shared_fire_target.is_off())
     {
         return Ok(());
@@ -477,8 +772,7 @@ fn validate_fire_target_backend(
     // Executor identity is resolved across both sides. A synchronized opponent
     // would select complete-platoon-v4, outside the first shared-focus scope.
     if config
-        .bots
-        .iter()
+        .effective_bots()
         .any(|bot| bot.combat_execution == CombatExecution::Synchronized)
     {
         return Err(err(
@@ -489,7 +783,36 @@ fn validate_fire_target_backend(
 }
 
 impl EpisodeConfig {
+    /// Apply this episode's explicit observation migration before controller intake.
+    /// Pure public-catalog projection; callers may use it without constructing World.
+    pub fn apply_observation_profile(
+        &self,
+        catalog: &minibar::WorldCatalog,
+        snapshot: &mut ActorSnapshot,
+    ) -> Result<(), AdapterError> {
+        observation::apply_observation_profile(catalog, snapshot, self.observation_profile)
+    }
+
+    pub fn effective_bots(&self) -> impl Iterator<Item = &BotConfig> {
+        self.bots
+            .iter()
+            .enumerate()
+            .flat_map(|(side, b)| match &self.teams[side] {
+                Some(t) => t.platoons.iter().map(|p| &p.settings).collect::<Vec<_>>(),
+                None => vec![b],
+            })
+    }
     pub fn validate(&self) -> Result<(), AdapterError> {
+        for side in 0..2 {
+            if let Some(config)=&self.armed_refuge[side] {
+                config.validate()?;
+                if self.catalog_path.is_none() || self.teams[side].is_some()
+                    || self.bots[side].mission!=MissionKind::Withdraw || self.bots[side].orderly_withdrawal.is_legacy()
+                    || self.bots[side].scouting.policy!=ach_core::scouting::ScoutingPolicy::Off {
+                    return Err(err("armed refuge needs a pinned external catalog and standalone orderly Withdraw without detached scouts"));
+                }
+            }
+        }
         if self.schema_version != 1 {
             return Err(err("unsupported scenario schema_version"));
         }
@@ -499,6 +822,7 @@ impl EpisodeConfig {
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
             || !self.starting_resources.valid()
+            || self.base_storage.is_some_and(|capacity| !capacity.valid())
             || self.max_ticks == 0
             || self.max_ticks > 1_000_000
             || !self.map_size.finite()
@@ -510,6 +834,16 @@ impl EpisodeConfig {
             return Err(err("invalid scenario size, name or tick limit"));
         }
         validate_fire_target_backend(self, SUPPORTS_NONPURSUING_FIRE_TARGET)?;
+        for side in 0..2 {
+            if self.teams[side].is_some()
+                && (self.mission_targets[side].is_some()
+                    || !self.scout_assignments[side].is_empty())
+            {
+                return Err(err(
+                    "team mode conflicts with legacy mission_targets/scout_assignments",
+                ));
+            }
+        }
         for (side, jobs) in self.scout_assignments.iter().enumerate() {
             for job in jobs {
                 let known = self.spawns.iter().any(|spawn| {
@@ -528,7 +862,7 @@ impl EpisodeConfig {
                 }
             }
         }
-        for b in &self.bots {
+        for b in self.effective_bots() {
             // Scenario files use stable spawn names; core IDs are resolved only
             // after world construction. Legacy action-only replays may have an
             // unnamed DEFEND order, so validation must not start a controller.
@@ -597,7 +931,8 @@ fn build_world_with_targets(
     c: &EpisodeConfig,
 ) -> Result<(World, [Option<UnitId>; 2], NamedJobs), AdapterError> {
     let prepared = PreparedEpisode::new(c)?;
-    build_world_with_prepared(c, &prepared)
+    let (world, targets, jobs, _) = build_world_with_prepared(c, &prepared)?;
+    Ok((world, targets, jobs))
 }
 
 fn validate_catalog_inputs(c: &EpisodeConfig, catalog: &WorldCatalog) -> Result<(), AdapterError> {
@@ -647,15 +982,25 @@ fn validate_catalog_inputs(c: &EpisodeConfig, catalog: &WorldCatalog) -> Result<
     Ok(())
 }
 
+type BuiltWorld = (
+    World,
+    [Option<UnitId>; 2],
+    NamedJobs,
+    BTreeMap<String, (u8, UnitId)>,
+);
 fn build_world_with_prepared(
     c: &EpisodeConfig,
     prepared: &PreparedEpisode,
-) -> Result<(World, [Option<UnitId>; 2], NamedJobs), AdapterError> {
+) -> Result<BuiltWorld, AdapterError> {
     prepared.validate_frozen_inputs(c)?;
     let config = WorldConfig {
         starting_resources: minibar::economy::Resources::new(
             c.starting_resources.metal,
             c.starting_resources.energy,
+        ),
+        base_storage: c.base_storage.map_or_else(
+            || WorldConfig::default().base_storage,
+            |capacity| minibar::economy::Resources::new(capacity.metal, capacity.energy),
         ),
         observation_policy: ObservationPolicy::Filtered {
             line_of_sight_range: 0.0,
@@ -672,10 +1017,15 @@ fn build_world_with_prepared(
         World::new_with_static_features(prepared.map.clone(), prepared.catalog.clone(), config)
             .map_err(err)?;
     w.set_witnessed_destruction_enabled(
-        c.bots
-            .iter()
+        c.effective_bots()
             .any(|bot| bot.destruction_evidence == DestructionEvidence::Witnessed),
     );
+    for (side, bot) in c.bots.iter().enumerate() {
+        w.set_idle_arc_alignment_enabled(
+            side as u8,
+            c.teams[side].is_none() && bot.idle_arc_alignment,
+        );
+    }
     let mut targets = [None, None];
     let mut named = std::collections::BTreeMap::new();
     for spawn in &c.spawns {
@@ -730,23 +1080,82 @@ fn build_world_with_prepared(
             });
         }
     }
-    Ok((w, targets, jobs))
+    let names = named
+        .into_iter()
+        .map(|((side, name), id)| (name, (side, id)))
+        .collect();
+    Ok((w, targets, jobs, names))
 }
 pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
     PreparedEpisode::new(c)?.run(c)
+}
+/// Diagnostic-only exact actor-input capture for one standard team. The
+/// scenario, control cadence, physics and RNG remain unchanged. Trace output
+/// is separate from the normal create-new result directory.
+pub fn run_episode_with_team_input_trace(c:&EpisodeConfig,directory:&std::path::Path)->Result<EpisodeResult,AdapterError> {
+    if c.teams.iter().filter(|t|t.is_some()).count()!=1 {
+        return Err(err("team input trace requires exactly one standard team"));
+    }
+    let prepared=PreparedEpisode::new(c)?;
+    prepared.validate_frozen_inputs(c)?;
+    if let Some(parent)=directory.parent() {std::fs::create_dir_all(parent).map_err(err)?;}
+    std::fs::create_dir(directory).map_err(err)?;
+    run_prepared_with_trace(c,&prepared,true,false,false,false,Some(directory))
+        .map(|run|run.full.expect("full evidence requested"))
 }
 
 pub fn run_episode_metrics(c: &EpisodeConfig) -> Result<EpisodeMetrics, AdapterError> {
     PreparedEpisode::new(c)?.run_metrics(c)
 }
 
+/// `run_episode_metrics` with the opt-in ACH-1093 controller stage timers.
+pub fn run_episode_metrics_profiled(c: &EpisodeConfig) -> Result<EpisodeMetrics, AdapterError> {
+    PreparedEpisode::new(c)?.run_metrics_profiled(c)
+}
+
+#[cfg(test)]
+#[path = "profile_native_qualification.rs"]
+mod profile_native_qualification;
+
 fn run_prepared(
     c: &EpisodeConfig,
     prepared: &PreparedEpisode,
     retain_evidence: bool,
     retain_policy: bool,
+    profile_stages: bool,
 ) -> Result<PreparedRun, AdapterError> {
-    let (mut w, targets, scout_jobs) = build_world_with_prepared(c, prepared)?;
+    run_prepared_with(
+        c,
+        prepared,
+        retain_evidence,
+        retain_policy,
+        profile_stages,
+        false,
+    )
+}
+
+fn run_prepared_with(
+    c: &EpisodeConfig,
+    prepared: &PreparedEpisode,
+    retain_evidence: bool,
+    retain_policy: bool,
+    profile_stages: bool,
+    route_execution: bool,
+) -> Result<PreparedRun, AdapterError> {
+    run_prepared_with_trace(c,prepared,retain_evidence,retain_policy,profile_stages,route_execution,None)
+}
+fn run_prepared_with_trace(
+    c:&EpisodeConfig,prepared:&PreparedEpisode,retain_evidence:bool,retain_policy:bool,
+    profile_stages:bool,route_execution:bool,team_trace:Option<&std::path::Path>,
+)->Result<PreparedRun,AdapterError> {
+    let run_started = Instant::now();
+    let (mut w, targets, scout_jobs, names) = build_world_with_prepared(c, prepared)?;
+    let initial_combat_value: [ResourceTotals; 2] =
+        std::array::from_fn(|side| crate::evaluation::combat_resources(&w, side as u8));
+    let minimum_initial_unit_value: [f64; 2] =
+        std::array::from_fn(|side| crate::evaluation::minimum_combat_value(&w, side as u8));
+    let known_terrain = Arc::clone(&prepared.known_terrain);
+    let known_blockers = Arc::clone(&prepared.known_blockers);
     let mut controllers = vec![];
     for side in 0..2 {
         let mut config = c.bots[side as usize].clone();
@@ -755,16 +1164,42 @@ fn run_prepared(
             .scouting
             .jobs
             .extend(scout_jobs[side as usize].iter().cloned());
-        if config.mission == MissionKind::Defend && config.target.is_none() {
+        if c.teams[side as usize].is_none()
+            && config.mission == MissionKind::Defend
+            && config.target.is_none()
+        {
             return Err(err("DEFEND requires an explicit named protected target"));
         }
         controllers.push(StrategyController::new(
             side,
             StrategyCadence::EVERY_TICK,
-            MiniBarStrategy::new(HierarchyBot::new(config)?),
+            if let Some(team) = &c.teams[side as usize] {
+                let mut snapshot = observation::from_observation_with_terrain(
+                    &w,
+                    &w.observation(side).map_err(err)?,
+                    Arc::clone(&known_terrain),
+                )?;
+                c.apply_observation_profile(&w.catalog, &mut snapshot)?;
+                let resolved=team.resolve(&names,&snapshot)?;
+                let host=if let Some(directory)=team_trace {
+                    crate::team_host::MiniBarTeamStrategy::new_with_input_trace(resolved,&directory.join(format!("team-side-{side}.jsonl")))?
+                } else {crate::team_host::MiniBarTeamStrategy::new(resolved)?};
+                crate::side_host::EpisodeHost::Team(host)
+            } else {
+                let mut bot = HierarchyBot::new(config)?;
+                if let Some(refuge)=&c.armed_refuge[side as usize] {
+                    if refuge.settled_formation {bot.enable_refuge_settlement_destinations(refuge.hysteresis,refuge.authorize_reach_revision)?;}
+                    else {bot.enable_refuge_destinations(refuge.hysteresis,refuge.authorize_reach_revision)?;}
+                }
+                if profile_stages {
+                    bot.enable_stage_profile();
+                }
+                crate::side_host::EpisodeHost::Legacy(MiniBarStrategy::new(bot))
+            },
         ));
     }
     let mut losses = crate::evaluation::LossLedger::default();
+    let mut team_evaluation = crate::team_evaluation::TeamEvaluation::default();
     let mut target_health_progress: [Option<TargetHealthProgress>; 2] =
         std::array::from_fn(|side| {
             targets[side].and_then(|target| {
@@ -779,6 +1214,9 @@ fn run_prepared(
         });
     let mut decisions = retain_evidence.then(Vec::new);
     let mut policy_decisions = Vec::new();
+    let mut route_selections = Vec::new();
+    let mut route_recorder =
+        route_execution.then(crate::route_execution::RouteExecutionRecorder::new);
     let mut state_hashes = retain_evidence.then(Vec::new);
     let mut actions = retain_evidence.then(Vec::new);
     let mut issued_actions = 0usize;
@@ -786,14 +1224,18 @@ fn run_prepared(
     let mut suppressed = 0usize;
     let mut tiers = BTreeMap::new();
     let mut times = ProfileTimes::default();
+    let mut host = HostStages {
+        enabled: profile_stages,
+        ..Default::default()
+    };
+    let loop_started = Instant::now();
     let mut rejected = 0;
     let mut violations = [0usize; 2];
     let mut revisions = [0u32; 2];
     let mut objective_success = [false; 2];
     let mut objective_success_ticks = [None; 2];
     let mission_horizon = c
-        .bots
-        .iter()
+        .effective_bots()
         .map(|b| b.deadline.0)
         .max()
         .expect("two sides");
@@ -802,9 +1244,19 @@ fn run_prepared(
     while w.tick < limit {
         for (side, controller) in controllers.iter_mut().enumerate() {
             let t = Instant::now();
+            let h = host.start();
             let o = w.observation(side as u8).map_err(err)?;
-            let snapshot = observation::from_observation(&w, &o)?;
+            host.stop(0, h);
+            let h = host.start();
+            let mut snapshot = observation::from_observation_with_public_map(
+                &w,
+                &o,
+                Arc::clone(&known_terrain),
+                Arc::clone(&known_blockers),
+            )?;
+            c.apply_observation_profile(&w.catalog, &mut snapshot)?;
             if w.tick == 0
+                && c.teams[side].is_none()
                 && c.bots[side].mission == MissionKind::Raid
                 && let Some(target) = targets[side]
                 && !snapshot
@@ -816,14 +1268,35 @@ fn run_prepared(
                 ));
             }
             times.observation_ns += t.elapsed().as_nanos();
+            host.stop(1, h);
+            let h = host.start();
+            if let Some(recorder) = &mut route_recorder {
+                recorder.on_snapshot(side as u8, &snapshot);
+            }
             controller.strategy_mut().supply_snapshot(snapshot);
+            if let Some(refuge)=&c.armed_refuge[side] {
+                let crate::side_host::EpisodeHost::Legacy(strategy)=controller.strategy_mut() else {return Err(err("armed refuge standalone host missing"));};
+                strategy.supply_owned_refuge_intake(&w,prepared.refuge_tables[side].as_ref().ok_or_else(||err("armed refuge frozen table missing"))?,
+                    prepared.consumed_catalog_sha256.as_deref().ok_or_else(||err("armed refuge consumed catalog pin missing"))?,
+                    refuge.spacing,refuge.validity_ticks,refuge.query_budget)?;
+            }
+            host.stop(2, h);
             let t = Instant::now();
             let commands = controller.poll(&o);
             times.controller_ns += t.elapsed().as_nanos();
-            if let Some(e) = controller.strategy_mut().error.take() {
+            if let Some(e) = controller.strategy_mut().take_error() {
                 return Err(e);
             }
-            if let Some(step) = controller.strategy_mut().last.take() {
+            if let Some(step) = controller.strategy_mut().take_last() {
+                if let Some(recorder) = &mut route_recorder {
+                    let episode_host = controller.strategy();
+                    recorder.on_decision(side as u8, &step.decision, &|id| {
+                        episode_host.sequence_for_proposal(id)
+                    });
+                }
+                if retain_policy {
+                    route_selections.extend(compact_route_selections(&step.decision));
+                }
                 if retain_policy && let Some(trace) = step.policy_decision {
                     policy_decisions.push(trace);
                 }
@@ -843,17 +1316,19 @@ fn run_prepared(
             w.enqueue_actions(commands);
         }
         let t = Instant::now();
+        team_evaluation.before_step(&w, &controllers);
         losses.before_step(&w);
         w.step();
         losses.after_step(&w);
+        team_evaluation.after_step(&w, &controllers, &losses);
         for (side, progress) in target_health_progress.iter_mut().enumerate() {
             let (Some(target), Some(progress)) = (targets[side], progress.as_mut()) else {
                 continue;
             };
             if !controllers[side]
                 .strategy()
-                .bot
-                .mission()
+                .legacy()
+                .and_then(|bot| bot.mission())
                 .is_some_and(|order| order.kind == MissionKind::Raid && w.tick <= order.deadline.0)
             {
                 continue;
@@ -872,26 +1347,32 @@ fn run_prepared(
             .filter(|d| d.result.is_err())
             .count();
         for (side, controller) in controllers.iter_mut().enumerate() {
-            let host = controller.strategy_mut();
-            let commands = host.pending.feedback(&w, side as u8);
-            let production = production_feedback(
-                &w,
-                side as u8,
-                host.bot.quartermaster.job.as_ref(),
-                &mut host.production_project,
-            );
+            let side_host = controller.strategy_mut();
+            let h = host.start();
+            let (commands, production) = side_host.feedback(&w, side as u8);
+            if let Some(recorder) = &mut route_recorder {
+                recorder.on_native_results(side as u8, w.tick, &commands);
+            }
+            host.stop(3, h);
+            let h = host.start();
             let destructions = crate::evidence::destruction_feedback(
                 &mut w,
                 side as u8,
-                c.bots[side].destruction_evidence,
-                host.pre_step_los.as_ref(),
+                side_host.destruction_evidence(),
+                side_host.pre_step_los(),
             );
-            host.supply_feedback(AdapterFeedback {
+            let own_lifecycle = side_host.own_lifecycle_feedback(&w, side as u8);
+            host.stop(4, h);
+            let h = host.start();
+            side_host.supply_feedback(AdapterFeedback {
                 commands,
                 production,
                 destructions,
+                own_lifecycle,
             });
-            if let Some(o) = host.bot.mission() {
+            host.stop(5, h);
+            let h = host.start();
+            if let Some(o) = side_host.legacy().and_then(|bot| bot.mission()) {
                 if revisions[side] != o.revision {
                     violations[side] = 0;
                     objective_success[side] = false;
@@ -911,18 +1392,20 @@ fn run_prepared(
                     &mut objective_success_ticks[side],
                 );
             }
+            host.stop(6, h);
         }
         if let Some(hashes) = &mut state_hashes {
             hashes.push((w.tick, w.state_hash()));
         }
         if controllers
             .iter()
-            .all(|controller| controller.strategy().bot.status().terminal())
+            .all(|controller| controller.strategy().all_terminal())
         {
             early_terminal = true;
             break;
         }
     }
+    let loop_ns = loop_started.elapsed().as_nanos();
     // The last step can reach a deadline or deliver an acknowledgment between
     // controller cadences. Observe that state through the same legal boundary.
     for (side, controller) in controllers.iter_mut().enumerate() {
@@ -936,12 +1419,59 @@ fn run_prepared(
             records.push(decision);
         }
     }
+    if profile_stages {
+        let scope_cost = ach_core::stage_profile::measure_scope_cost_ns(20_000);
+        let sides: Vec<serde_json::Value> = controllers
+            .iter()
+            .map(|controller| {
+                controller
+                    .strategy()
+                    .legacy()
+                    .and_then(|bot| bot.stage_profile())
+                    .and_then(|profile| serde_json::to_value(profile.report(Some(scope_cost))).ok())
+                    // Team hosts own several controllers: unavailable, not zero.
+                    .unwrap_or(serde_json::Value::Null)
+            })
+            .collect();
+        let covered = times.observation_ns
+            + times.controller_ns
+            + times.world_ns
+            + host.ns[2..].iter().sum::<u128>();
+        let stage_ns: serde_json::Map<String, serde_json::Value> = HOST_STAGES
+            .iter()
+            .zip(host.ns)
+            .map(|(name, ns)| ((*name).to_string(), serde_json::Value::from(ns as u64)))
+            .collect();
+        times.controller_stages = Some(serde_json::json!({
+            "schema_version": ach_core::stage_profile::SCHEMA_VERSION,
+            "sides": sides,
+            "host": {
+                "loop_wall_ns": loop_ns as u64,
+                "observation_ns_overlap": "observation_query and snapshot_conversion are subsets of observation_ns",
+                "stage_ns": stage_ns,
+                "run_prepared_wall_ns_before_outcomes": run_started.elapsed().as_nanos() as u64,
+                "residual_ns": loop_ns.saturating_sub(covered) as u64,
+                "covered_ns": covered as u64,
+                "unavailable": ["process_start_load_teardown", "state_hash_series"],
+            },
+        }));
+    }
     let terminated = early_terminal || w.tick >= mission_horizon;
     let truncated = !terminated && w.tick >= c.max_ticks;
     let mut outcomes = vec![];
     let mut jobs = vec![];
     for (side, controller) in controllers.iter().enumerate() {
-        let bot = &controller.strategy().bot;
+        let Some(bot) = controller.strategy().legacy() else {
+            let profile = controller.strategy().formation_profile();
+            times.formation_selection_ns += profile.0;
+            times.formation_execution_ns += profile.1;
+            times.formation_selections += profile.2;
+            times.formation_executions += profile.3;
+            if retain_evidence {
+                jobs.push(None);
+            }
+            continue;
+        };
         let profile = bot.formation_profile();
         times.formation_selection_ns += profile.0;
         times.formation_execution_ns += profile.1;
@@ -1003,11 +1533,25 @@ fn run_prepared(
             protected_target_health_fraction,
             protected_target_health_deficit,
             raid_target_damage_fraction,
+            economy: Some(EconomyOutcome::from(&w.teams[side])),
+            combat_value: Some(CombatValueOutcome {
+                initial: initial_combat_value[side],
+                lost: losses.resources(side as u8),
+                surviving: crate::evaluation::combat_resources(&w, side as u8),
+                minimum_initial_unit_value: minimum_initial_unit_value[side],
+            }),
         });
         if retain_evidence {
             jobs.push(job);
         }
     }
+    let (platoon_outcomes, team_outcomes) = team_evaluation.finish(
+        &w,
+        &controllers,
+        &losses,
+        initial_combat_value,
+        minimum_initial_unit_value,
+    )?;
     let summary = EpisodeSummary {
         schema_version: 1,
         name: c.name.clone(),
@@ -1016,6 +1560,8 @@ fn run_prepared(
         terminated,
         truncated,
         outcomes: outcomes.clone(),
+        platoon_outcomes: platoon_outcomes.clone(),
+        team_outcomes,
         issued_actions,
         proposed,
         suppressed,
@@ -1023,7 +1569,11 @@ fn run_prepared(
         completion_disagreements: outcomes
             .iter()
             .filter(|o| o.success != o.actor_completed)
-            .count(),
+            .count()
+            + platoon_outcomes
+                .iter()
+                .filter(|o| o.success != o.actor_completed)
+                .count(),
         tiers,
     };
     let final_state_hash = if retain_evidence {
@@ -1051,9 +1601,11 @@ fn run_prepared(
         profile: times,
         full,
         policy_decisions,
+        route_selections,
+        route_execution: route_recorder.map(|recorder| recorder.finish()),
     })
 }
-fn production_feedback(
+pub(crate) fn production_feedback(
     w: &World,
     side: u8,
     job: Option<&ach_core::brains::quartermaster::SupplyJob>,
@@ -1222,5 +1774,195 @@ mod fire_target_preflight_tests {
                 .contains("does not support")
         );
         validate_fire_target_backend(&config, SUPPORTS_NONPURSUING_FIRE_TARGET).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod idle_arc_alignment_wiring_tests {
+    use super::*;
+
+    #[test]
+    fn source_legrail_idle_turning_is_distinct_from_existing_armart_yaw_alignment() {
+        for side in 0..2 {
+            for definition in ["legrail", "armart"] {
+                let run = |enabled| {
+                    let mut c = EpisodeConfig {
+                        catalog_path: Some(
+                            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                                .join("tests/fixtures/source-idle-arc-catalog.json"),
+                        ),
+                        spawns: vec![
+                            SpawnConfig {
+                                name: Some("gunner".into()),
+                                side,
+                                definition: definition.into(),
+                                position: Point2::new(if side == 0 { 500. } else { 200. }, 400.),
+                                health_fraction: 1.,
+                            },
+                            SpawnConfig {
+                                name: Some("target".into()),
+                                side: 1 - side,
+                                definition: "armlab".into(),
+                                position: Point2::new(if side == 0 { 200. } else { 500. }, 400.),
+                                health_fraction: 1.,
+                            },
+                        ],
+                        ..EpisodeConfig::default()
+                    };
+                    c.bots[side as usize].idle_arc_alignment = enabled;
+                    for bot in &mut c.bots {
+                        bot.product = "armpw".into();
+                        bot.region = Region {
+                            center: Point2::new(c.map_size.x * 0.5, c.map_size.z * 0.5),
+                            radius: 2048.,
+                        };
+                    }
+                    let prepared = PreparedEpisode::new(&c).unwrap();
+                    let mut world = build_world_with_prepared(&c, &prepared).unwrap().0;
+                    let gunner = world
+                        .entities
+                        .iter()
+                        .find(|(_, u)| u.owner == side)
+                        .unwrap()
+                        .0;
+                    let target = world
+                        .entities
+                        .iter()
+                        .find(|(_, u)| u.owner != side)
+                        .unwrap()
+                        .0;
+                    let start = world.entities.get(gunner).unwrap().position;
+                    let mut hashes = vec![];
+                    for _ in 0..600 {
+                        world.step();
+                        hashes.push(world.state_hash());
+                        assert_eq!(
+                            world.entities.get(gunner).unwrap().position,
+                            start,
+                            "idle alignment must not translate actual {definition}"
+                        );
+                    }
+                    (hashes, world.entities.get(target).unwrap().health)
+                };
+                let (off, off_health) = run(false);
+                let (on, on_health) = run(true);
+                if definition == "legrail" {
+                    assert_eq!(
+                        off_health, 2900.,
+                        "off restricted rail must not fire backwards"
+                    );
+                    assert!(
+                        on_health < off_health,
+                        "actual rail must turn and damage a ground target"
+                    );
+                    assert_ne!(off, on);
+                } else {
+                    assert_eq!(
+                        off, on,
+                        "armart already has native yaw-limit hull alignment"
+                    );
+                    assert!(off_health < 2900.);
+                    assert_eq!(off_health, on_health);
+                }
+            }
+        }
+    }
+
+    #[allow(clippy::field_reassign_with_default)]
+    fn trace(side: u8, flags: Option<[bool; 2]>) -> Vec<(u64, f32, f64)> {
+        let mut c = EpisodeConfig::default();
+        c.spawns = vec![
+            SpawnConfig {
+                name: None,
+                side,
+                definition: "fixture-ranger".into(),
+                position: Point2::new(if side == 0 { 180.0 } else { 100.0 }, 200.0),
+                health_fraction: 1.0,
+            },
+            SpawnConfig {
+                name: None,
+                side: 1 - side,
+                definition: "fixture-foe".into(),
+                position: Point2::new(if side == 0 { 100.0 } else { 180.0 }, 200.0),
+                health_fraction: 1.0,
+            },
+        ];
+        if let Some(flags) = flags {
+            let mut value = serde_json::to_value(&c).unwrap();
+            for (index, enabled) in flags.into_iter().enumerate() {
+                value["bots"][index]["idle_arc_alignment"] = enabled.into();
+            }
+            c = serde_json::from_value(value).unwrap();
+        }
+        let mut prepared = PreparedEpisode::new(&c).unwrap();
+        let mut gunner = fixtures::synthetic_unit("fixture-ranger", 150.0);
+        gunner.movement.turn_rate = 90.0;
+        gunner.weapons[0].max_angle_difference = Some(60.0);
+        let mut victim = fixtures::synthetic_unit("fixture-foe", 0.0);
+        victim.weapons.clear();
+        victim.movement.max_speed = 0.0;
+        victim.health = 100_000.0;
+        prepared.catalog = Arc::new(WorldCatalog::new(vec![gunner, victim]).unwrap());
+        let mut world = build_world_with_prepared(&c, &prepared).unwrap().0;
+        let shooter = world
+            .entities
+            .iter()
+            .find(|(_, unit)| unit.owner == side)
+            .unwrap()
+            .0;
+        let target = world
+            .entities
+            .iter()
+            .find(|(_, unit)| unit.owner != side)
+            .unwrap()
+            .0;
+        let position = world.entities.get(shooter).unwrap().position;
+        (0..150)
+            .map(|_| {
+                world.step();
+                let unit = world.entities.get(shooter).unwrap();
+                assert_eq!(
+                    unit.position, position,
+                    "idle alignment must not translate the unit"
+                );
+                (
+                    world.state_hash(),
+                    unit.heading,
+                    world.entities.get(target).unwrap().health,
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn idle_arc_alignment_reaches_each_owning_side_and_preserves_default_off_worlds() {
+        for side in 0..2 {
+            let default = trace(side, None);
+            let off = trace(side, Some([false, false]));
+            assert_eq!(
+                default, off,
+                "explicit off must retain every default native state hash"
+            );
+            let mut flags = [false; 2];
+            flags[(1 - side) as usize] = true;
+            assert_eq!(
+                default,
+                trace(side, Some(flags)),
+                "opponent flag must not enable this side"
+            );
+            flags[(1 - side) as usize] = false;
+            flags[side as usize] = true;
+            let on = trace(side, Some(flags));
+            assert!(default.iter().all(|(_, _, health)| *health == 100_000.0));
+            assert_ne!(
+                on.last().unwrap().1,
+                default.last().unwrap().1,
+                "enabled owning side must really turn"
+            );
+            assert!(
+                on.last().unwrap().2 < 100_000.0,
+                "turning must permit real native fire"
+            );
+        }
     }
 }

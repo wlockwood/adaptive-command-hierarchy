@@ -1,0 +1,116 @@
+{
+  "freshness": {
+    "checkout_bar_commit": "138018b6b2005cac07b4389d750c9d1f0273c0a4",
+    "difference_count": 0,
+    "differences": [],
+    "rebuild_command": null,
+    "saved_bar_commit": "138018b6b2005cac07b4389d750c9d1f0273c0a4",
+    "units_checked": 1,
+    "up_to_date": true
+  },
+  "units": {
+    "armrad": {
+      "armor_class": "standard",
+      "builder": {
+        "build_distance": null,
+        "build_options": [],
+        "buildpower": 0,
+        "can_assist": false,
+        "can_build": false,
+        "can_reclaim": false,
+        "can_repair": false,
+        "can_resurrect": false
+      },
+      "cloak": {
+        "can_cloak": false,
+        "cost_moving": 0,
+        "cost_static": 0,
+        "decloak_range": 0,
+        "decloak_spherical": true
+      },
+      "codename": "armrad",
+      "combat": {
+        "dps": {
+          "air": 0,
+          "land": 0,
+          "sub": 0
+        },
+        "dps_by_range": {
+          "air": [],
+          "land": [],
+          "sub": []
+        },
+        "max_range": {
+          "air": null,
+          "land": null,
+          "sub": null
+        }
+      },
+      "cost": {
+        "buildtime": 1140,
+        "energy": 630,
+        "metal": 60
+      },
+      "description": "Early Warning System",
+      "faction": "Armada",
+      "health": 180,
+      "is_commander": false,
+      "mobile": false,
+      "movement": null,
+      "name": "Radar Tower",
+      "script_file": "scripts/Units/armrad.bos",
+      "sensors": {
+        "air_los": 1020,
+        "los": 680,
+        "radar": 2100,
+        "radar_jam": 0,
+        "seismic": 0,
+        "sonar": 0,
+        "sonar_jam": 0
+      },
+      "size": {
+        "collision_radius": 16,
+        "collision_type": "cyly",
+        "collision_x": 32,
+        "collision_z": 32,
+        "footprint_radius": 18.05,
+        "footprint_x": 2,
+        "footprint_z": 2,
+        "radius": 16,
+        "radius_source": "collision volume"
+      },
+      "sonar_stealth": false,
+      "source_file": "units/ArmBuildings/LandUtil/armrad.lua",
+      "stealth": false,
+      "summary": "Radar Tower (armrad): Armada T1 static unit, \"Early Warning System\". costs 60 metal, 630 energy, 1140 build time; 180 health. LOS 680, radar 2100. wreck 36 metal, 180 health. radius 16.",
+      "tech_level": 1,
+      "unit_group": "util",
+      "weapons": [],
+      "wreck": {
+        "chain": [
+          {
+            "blocking": true,
+            "energy": 0,
+            "feature": "dead",
+            "health": 180,
+            "metal": 36,
+            "reclaimable": true,
+            "resurrectable": true
+          },
+          {
+            "blocking": false,
+            "energy": 0,
+            "feature": "heap",
+            "health": 180,
+            "metal": 15,
+            "reclaimable": true,
+            "resurrectable": false
+          }
+        ],
+        "energy": 0,
+        "health": 180,
+        "metal": 36
+      }
+    }
+  }
+}

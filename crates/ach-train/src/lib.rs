@@ -905,6 +905,7 @@ fn prepare_cases(paths: &[PathBuf], side: usize) -> Result<Vec<ScenarioCase>, St
             let source = path.canonicalize().map_err(display_err)?;
             let bytes = fs::read(&source).map_err(display_err)?;
             let mut config: EpisodeConfig = serde_json::from_slice(&bytes).map_err(display_err)?;
+            if config.teams.iter().any(Option::is_some) {return Err(format!("scenario {} uses team mode, unsupported by current platoon training",source.display()));}
             if config.bots.iter().any(|bot| {
                 bot.policy_sampling.is_some() || bot.policy_teacher_rollout || bot.policy_trace
             }) {
@@ -1232,6 +1233,8 @@ mod tests {
             protected_target_health_fraction: None,
             protected_target_health_deficit: None,
             raid_target_damage_fraction: None,
+            economy: None,
+            combat_value: None,
         }
     }
 
@@ -1382,3 +1385,5 @@ mod tests {
     }
 }
 pub mod safe_tempo;
+pub mod opening_ppo;
+pub mod opening_evidence;

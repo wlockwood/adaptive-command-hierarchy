@@ -1,0 +1,33 @@
+{
+  "id": "actor-public-approach-station-worst-turn-v1",
+  "witness": "approach_station_v1",
+  "reaction_horizon_ticks": 300,
+  "evaluation_horizon_ticks": 6000,
+  "ticks_per_second": 30,
+  "max_frame_gap_ticks": 1,
+  "station_bearings": 16,
+  "station_nominal_range_fractions": [
+    0.8,
+    0.5
+  ],
+  "max_route_points": 129,
+  "max_bodies": 1024,
+  "initial_heading": "unknown; no displacement-derived heading",
+  "drive": "conditional brake from source maximum speed in any heading inside a fully clear stopping disk; turn at most 180 degrees and return to observation origin; stop at every route vertex; source-positive acceleration/braking with cruise at source maximum; charge 180 degrees initial and final hull turn plus every path corner",
+  "stop_distance": "vmax^2/(2*braking) + vmax/ticks_per_second",
+  "leg_time_seconds": "length/vmax + vmax/acceleration + vmax/braking + 2/ticks_per_second; deliberately loose stop-to-stop bound",
+  "turn_time_seconds": "(720 + sum_absolute_path_corner_degrees)/source_turn_rate; 2 extra 180-degree turns cover unknown braking/return headings",
+  "range": "native minibar horizontal_reach at exact public terrain heights, native own nanoframe progress-scaled collision midpoint; range compatibility only",
+  "supported": "source-explicit ground circular mobile, turn_in_place=true, positive finite speed/acceleration/braking/turn_rate, nonflying nonfloating source/target, ordinary source-explicit zero energy/metal cost Cannon/Recoil mount with no horizontal muzzle offset or restricted mount cone; turrets require explicit positive yaw/pitch speeds and add worst yaw/pitch turn times; exact target source armor/categories",
+  "assumptions": [
+    "identified enemy continues an approach by the disclosed stop-turn-drive route; not a prediction of actual enemy orders",
+    "current actor-known bodies remain stationary; known public initial features unchanged; later hidden units/wrecks excluded",
+    "fixed target center and own nanoframe progress at observation; no future target motion/height prediction",
+    "source acceleration/braking/max-speed/turn-in-place model applies without terrain speed modifiers or external impulses",
+    "final hull turn is charged but no actual mount aim, reload, energy, fire path, LOS, projectile or hit gate is certified"
+  ],
+  "horizon_rationale": "fixed ten-second conditional reaction window at 30 Hz, chosen before any NEW outcomes; not fitted to historical encounter distance or cancellation tick",
+  "qualification": "unregistered source model; root must freeze implementation, fixture, executable and controller before any new World",
+  "observed_motion": "native f32 capture endpoints: recompute half-ULP coordinate disks; require positive speed lower bound <= source maximum and distance decrease exceeding endpoint quantization; legacy witnesses unchanged",
+  "future_public_fire_path": "positive-gravity Cannon native-form finite ballistic solution; its arc lies above endpoint chord. Four-corner public terrain cell upper envelopes strictly below chord minus native projectile clearance 0.5 and risk-observer epsilon 0.001. Entire horizontal projectile capsule radius0.5 clear of every known body except exact shooter/target and every initial feature rectangle, opaque at all heights. This conservatively refuses valid arcs over bodies. Current fire/LOS/readiness remain unknown."
+}

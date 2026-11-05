@@ -1,0 +1,410 @@
+diff --git a/src/world.rs b/src/world.rs
+--- a/src/world.rs
++++ b/src/world.rs
+@@ -388,6 +388,34 @@
+         amount: f64,
+         remaining_health: f64,
+     },
++    /// Result of actual Build execution, distinct from strategy validation.
++    BuildExecuted {
++        side: u8,
++        sequence: u64,
++        builder: EntityId,
++        project_id: Option<ProjectId>,
++    },
++    ProjectCanceled {
++        project_id: ProjectId,
++        side: u8,
++        spent_metal: f64,
++        spent_energy: f64,
++    },
++    /// Gross generation this physical tick, before storage overflow.
++    ResourceGenerated {
++        entity: EntityId,
++        side: u8,
++        metal: f64,
++        energy: f64,
++    },
++    /// Final project spend captured before loss removes construction state.
++    ProjectLost {
++        project_id: ProjectId,
++        side: u8,
++        spent_metal: f64,
++        spent_energy: f64,
++        entity: EntityId,
++    },
+ }
+ 
+ #[derive(Clone, Debug)]
+@@ -401,6 +429,7 @@
+     entity: Option<EntityId>,
+     placement: Option<PlacementResolution>,
+     priority: i32,
++    last_placement_rejection: Option<String>,
+ }
+ 
+ #[derive(Clone, Debug)]
+@@ -475,6 +504,8 @@
+     pub construction: ConstructionSystem,
+     pub events: Vec<WorldEvent>,
+     pub action_decisions: Vec<ActionDecision>,
++    // Evidence-only, disabled by default; excluded from state_hash.
++    generation_evidence_enabled: bool,
+     config: WorldConfig,
+     router: GridRouter,
+     builder_tasks: BTreeMap<EntityId, BuilderTask>,
+@@ -513,6 +544,12 @@
+ }
+ 
+ impl World {
++    /// Enables physical-tick per-entity gross generation evidence.
++    /// Disabled by default; does not change economy, observation memory or physics.
++    pub fn set_generation_evidence_enabled(&mut self, enabled: bool) {
++        self.generation_evidence_enabled = enabled;
++    }
++
+     /// Opt-in idle weapon-arc alignment for one owning side. Disabled by default
+     /// for both sides; historical behavior is unchanged when it is off. It is
+     /// per side so a paired comparison can change one bot without also changing
+@@ -652,6 +689,7 @@
+             construction: ConstructionSystem::default(),
+             events: Vec::new(),
+             action_decisions: Vec::new(),
++            generation_evidence_enabled: false,
+             config,
+             router: GridRouter::new(),
+             builder_tasks: BTreeMap::new(),
+@@ -1252,6 +1290,14 @@
+                 definition: target_def.name.clone(),
+             });
+         }
++        // Routing, builder reach and placement must share the actual build site.
++        // Odd footprints can snap away from the requested center; stopping at
++        // requested-center reach would otherwise leave a legal site out of range.
++        let position = if target_def.strategic.is_building {
++            snap_position(position, target_def.strategic.footprint, facing)
++        } else {
++            position
++        };
+         let project_id = self.allocate_project_id();
+         self.projects.insert(
+             project_id,
+@@ -1265,6 +1311,7 @@
+                 entity: None,
+                 placement: None,
+                 priority,
++                last_placement_rejection: None,
+             },
+         );
+         let task = self.route_task(builder, project_id, position, BuilderTaskState::Travelling)?;
+@@ -1344,6 +1391,12 @@
+         let Some(project) = self.projects.remove(&project_id) else {
+             return false;
+         };
++        let spent = self
++            .construction
++            .get(project_id)
++            .map_or(Resources::ZERO, |construction| {
++                construction.spec.cost.scaled(construction.progress)
++            });
+         if let Some(construction) = self.construction.get(project_id) {
+             self.teams[project.owner as usize].metrics.sunk_cost +=
+                 project_spent_value(construction);
+@@ -1352,6 +1405,7 @@
+             construction.cancel();
+         }
+         self.construction.remove(project_id);
++        self.reset_factory_project(project.factory, project_id);
+         if let Some(entity) = project.entity {
+             self.forget_observed_removal(entity);
+             self.walls.remove(&entity);
+@@ -1363,7 +1417,31 @@
+         self.teams[project.owner as usize]
+             .metrics
+             .projects_cancelled += 1;
++        self.events.push(WorldEvent::ProjectCanceled {
++            project_id,
++            side: project.owner,
++            spent_metal: spent.metal,
++            spent_energy: spent.energy,
++        });
+         true
++    }
++
++    /// Clear only the producer state referencing the project being removed.
++    /// Queue contents and repeat policy remain intact for subsequent work.
++    fn reset_factory_project(&mut self, factory: Option<EntityId>, project_id: ProjectId) {
++        let Some(factory) = factory else {
++            return;
++        };
++        let Some(runtime) = self.factories.get_mut(&factory) else {
++            return;
++        };
++        let references_project = matches!(&runtime.factory.state,
++            FactoryState::Constructing { project_id: current, .. }
++            | FactoryState::Releasing { project_id: current, .. }
++            | FactoryState::ExitBlocked { project_id: current, .. } if *current == project_id);
++        if references_project {
++            runtime.factory.state = FactoryState::Idle;
++        }
+     }
+ 
+     fn forget_observed_removal(&mut self, entity: EntityId) {
+@@ -1452,10 +1530,30 @@
+             .iter()
+             .find_map(|(id, project)| (project.entity == Some(entity)).then_some(*id));
+         if let Some(project_id) = linked_project {
++            let spent = self
++                .construction
++                .get(project_id)
++                .map_or(Resources::ZERO, |construction| {
++                    construction.spec.cost.scaled(construction.progress)
++                });
+             if let Some(construction) = self.construction.get(project_id) {
+                 self.teams[removed.owner as usize].metrics.sunk_cost +=
+                     project_spent_value(construction);
+             }
++            // Progress can advance earlier in this same physical tick. Capture
++            // its final cost before removal makes post-step sampling impossible.
++            self.events.push(WorldEvent::ProjectLost {
++                project_id,
++                side: removed.owner,
++                spent_metal: spent.metal,
++                spent_energy: spent.energy,
++                entity,
++            });
++            let producer = self
++                .projects
++                .get(&project_id)
++                .and_then(|project| project.factory);
++            self.reset_factory_project(producer, project_id);
+             self.construction.remove(project_id);
+             self.projects.remove(&project_id);
+             self.builder_tasks
+@@ -2589,9 +2687,16 @@
+                 if *mode == OrderMode::Replace {
+                     self.builder_tasks.remove(builder);
+                 }
+-                if let Some(definition) = self.catalog.id(definition) {
+-                    let _ = self.issue_build(*builder, definition, *position, *facing, 0);
+-                }
++                let project_id = self.catalog.id(definition).and_then(|definition| {
++                    self.issue_build(*builder, definition, *position, *facing, 0)
++                        .ok()
++                });
++                self.events.push(WorldEvent::BuildExecuted {
++                    side: queued.side,
++                    sequence: queued.sequence,
++                    builder: *builder,
++                    project_id,
++                });
+             }
+             StrategyAction::Assist {
+                 entities, target, ..
+@@ -2651,6 +2756,12 @@
+                 CancelTarget::FactoryCurrent { entity } => {
+                     if let Some(runtime) = self.factories.get_mut(entity) {
+                         runtime.factory.cancel_current(&mut self.construction);
++                    }
++                }
++                CancelTarget::ProjectId { project_id } => {
++                    // Recheck at execution: validation is not a lease on a live project.
++                    if ActionWorld::project_owner(self, *project_id) == Some(queued.side) {
++                        self.cancel_project(*project_id);
+                     }
+                 }
+             },
+@@ -2956,6 +3067,7 @@
+         let radius = definition.movement.radius;
+         let movement_class = definition.strategic.movement_class.clone();
+         let mut waypoints = VecDeque::new();
++        let has_movement_class = movement_class.is_some();
+         if let Some(movement_class) = movement_class {
+             let request = RouteRequest::new(start, destination, movement_class)
+                 .with_radius(radius)
+@@ -2966,7 +3078,10 @@
+                 waypoints.extend(route.waypoints.into_iter().skip_while(|p| *p == start));
+             }
+         }
+-        if waypoints.is_empty() {
++        // A known movement class must never bypass a failed route by travelling
++        // directly through terrain. advance_builders still checks build reach
++        // before waypoints, so an already-in-range builder can work in place.
++        if waypoints.is_empty() && !has_movement_class {
+             waypoints.push_back(destination);
+         }
+         Ok(BuilderTask {
+@@ -3150,10 +3265,16 @@
+             .collect();
+         for (builder, project_id) in ready {
+             if let Err(error) = self.place_project(builder, project_id) {
+-                self.events.push(WorldEvent::PlacementRejected {
+-                    project_id,
+-                    reason: error.to_string(),
+-                });
++                let reason = error.to_string();
++                if let Some(runtime) = self.projects.get_mut(&project_id)
++                    && runtime.last_placement_rejection.as_ref() != Some(&reason)
++                {
++                    runtime.last_placement_rejection = Some(reason.clone());
++                    self.events
++                        .push(WorldEvent::PlacementRejected { project_id, reason });
++                }
++            } else if let Some(runtime) = self.projects.get_mut(&project_id) {
++                runtime.last_placement_rejection = None;
+             }
+         }
+     }
+@@ -3593,6 +3714,7 @@
+                         entity: Some(entity),
+                         placement: None,
+                         priority: 0,
++                        last_placement_rejection: None,
+                     },
+                 );
+                 debug_assert_eq!(unit.name, definition);
+@@ -3635,7 +3757,7 @@
+     fn refresh_team_economies(&mut self, seconds: f64) {
+         let mut incomes = [self.teams[0].base_income, self.teams[1].base_income];
+         let mut capacities = [self.teams[0].base_storage, self.teams[1].base_storage];
+-        for (_, entity) in self.entities.iter() {
++        for (entity_id, entity) in self.entities.iter() {
+             if !entity.is_active() || !entity.enabled || !entity.powered || entity.owner >= 2 {
+                 continue;
+             }
+@@ -3646,19 +3768,41 @@
+             capacities[side].energy += strategic.energy_storage as f64;
+             // BAR uses negative upkeep as production for definitions such as
+             // solar generators. Positive upkeep is allocated later as demand.
+-            incomes[side].metal +=
++            let metal_make =
+                 strategic.metal_make as f64 + (-strategic.metal_upkeep).max(0.0) as f64;
+-            incomes[side].energy +=
++            let energy_make =
+                 strategic.energy_make as f64 + (-strategic.energy_upkeep).max(0.0) as f64;
+-            incomes[side].energy += strategic.wind_generator as f64 * self.config.wind_output;
+-            incomes[side].energy += strategic.tidal_generator as f64 * self.config.tidal_output;
+-            if strategic.extracts_metal > 0.0 {
+-                incomes[side].metal += strategic.extracts_metal as f64
++            let wind = strategic.wind_generator as f64 * self.config.wind_output;
++            let tidal = strategic.tidal_generator as f64 * self.config.tidal_output;
++            // Keep the original team accumulation order for legacy numerical parity.
++            incomes[side].metal += metal_make;
++            incomes[side].energy += energy_make;
++            incomes[side].energy += wind;
++            incomes[side].energy += tidal;
++            let extraction = if strategic.extracts_metal > 0.0 {
++                strategic.extracts_metal as f64
+                     * self.map.metal_yield_at(
+                         entity.position.x,
+                         entity.position.z,
+                         strategic.extract_range,
+-                    ) as f64;
++                    ) as f64
++            } else {
++                0.0
++            };
++            if strategic.extracts_metal > 0.0 {
++                incomes[side].metal += extraction;
++            }
++            if self.generation_evidence_enabled {
++                let metal = (metal_make + extraction) * seconds;
++                let energy = (energy_make + wind + tidal) * seconds;
++                if metal != 0.0 || energy != 0.0 {
++                    self.events.push(WorldEvent::ResourceGenerated {
++                        entity: entity_id,
++                        side: entity.owner,
++                        metal,
++                        energy,
++                    });
++                }
+             }
+         }
+         for side in 0..2 {
+@@ -5036,6 +5180,21 @@
+ }
+ 
+ impl ActionWorld for World {
++    fn project_owner(&self, project_id: u64) -> Option<u8> {
++        let runtime = self.projects.get(&project_id)?;
++        if let Some(project) = self.construction.get(project_id) {
++            if !matches!(
++                project.state,
++                ProjectState::Queued | ProjectState::Nanoframe
++            ) {
++                return None;
++            }
++        } else if runtime.entity.is_some() {
++            return None;
++        }
++        Some(runtime.owner)
++    }
++
+     fn is_valid_side(&self, side: u8) -> bool {
+         side < 2
+     }
+diff --git a/src/strategy.rs b/src/strategy.rs
+--- a/src/strategy.rs
++++ b/src/strategy.rs
+@@ -59,9 +59,19 @@
+ #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+ #[serde(tag = "kind", rename_all = "snake_case")]
+ pub enum CancelTarget {
+-    Orders { entity: EntityId },
+-    Project { entity: EntityId },
+-    FactoryCurrent { entity: EntityId },
++    Orders {
++        entity: EntityId,
++    },
++    Project {
++        entity: EntityId,
++    },
++    FactoryCurrent {
++        entity: EntityId,
++    },
++    /// Cancel an owned unfinished project, including before a nanoframe exists.
++    ProjectId {
++        project_id: u64,
++    },
+ }
+ 
+ /// Complete set of strategy-issued commands. Execution remains a world phase.
+@@ -280,6 +290,11 @@
+     fn factory_can_build(&self, factory: EntityId, definition: &str) -> bool;
+     fn factory_queue_len(&self, factory: EntityId) -> usize;
+ 
++    /// Owner of a cancelable unfinished project. Unknown/terminal IDs are absent.
++    fn project_owner(&self, _project_id: u64) -> Option<SideId> {
++        None
++    }
++
+     fn placement_rejection(
+         &self,
+         _side: SideId,
+@@ -452,14 +467,18 @@
+                 }
+             }
+         }
+-        StrategyAction::Cancel { target } => {
+-            let entity = match target {
+-                CancelTarget::Orders { entity }
+-                | CancelTarget::Project { entity }
+-                | CancelTarget::FactoryCurrent { entity } => *entity,
+-            };
+-            validate_entity(side, entity, |capability| capability.cancel, world)
+-        }
++        StrategyAction::Cancel { target } => match target {
++            CancelTarget::ProjectId { project_id } => match world.project_owner(*project_id) {
++                Some(owner) if owner == side => Ok(()),
++                Some(_) => Err(ActionRejection::NotOwned),
++                None => Err(ActionRejection::InvalidTarget),
++            },
++            CancelTarget::Orders { entity }
++            | CancelTarget::Project { entity }
++            | CancelTarget::FactoryCurrent { entity } => {
++                validate_entity(side, *entity, |capability| capability.cancel, world)
++            }
++        },
+     }
+ }
+ 

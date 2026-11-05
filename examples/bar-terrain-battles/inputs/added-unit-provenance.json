@@ -1,0 +1,206 @@
+{
+  "added_source_fixture_sha256": "0a1b72b0dc6d391083322731b59a392360aeffb023edd5623c703933ce3ba9f5",
+  "existing_catalog_sha256": "e2d919964b4ab466529989c7872bccaa4959b5c920bf2c45cc5e2464fc4f6c48",
+  "existing_entries_preserved": [
+    "armart",
+    "armbeamer",
+    "armflash",
+    "armflea",
+    "armhlt",
+    "armlab",
+    "armllt",
+    "armpw",
+    "armrad",
+    "armrock",
+    "armwar"
+  ],
+  "export_manifest": {
+    "approximations": [
+      "Source unit/script exporter conversions, not a running engine export.",
+      "Flat terrain uses map gravity 130; missile speed averaged over range.",
+      "Unresolved script turret speeds use instantaneous aim.",
+      "Flight is bounded cruise/turn/attack-run simulation; takeoff/landing is absent.",
+      "Fixed-wing angular speed uses current speed / effective turnradius; hovering aircraft use heading turnrate. This is a kinematic approximation rather than BAR aerodynamic steering."
+    ],
+    "format": "minibar.tactical_source_catalog",
+    "rejected": {},
+    "resource_formula": "metal + energy / 60",
+    "source_revision": "138018b6b2005cac07b4389d750c9d1f0273c0a4",
+    "supply_assumption": "Finite 1,000,000 metal and energy per side; no resupply.",
+    "support_status": "Requires native capability validation and combat fixtures; not native BAR equivalence.",
+    "unit_database": {
+      "effective_fields_checked_against_source": true,
+      "path": "D:\\code\\BAR\\minibar\\data\\units\\bar_units.json",
+      "sha256": "eba31d098af8a807edad9e4a5a33d18ca92f8d57d76ec7b51ee5078d997c5cd1"
+    },
+    "unit_name_source": {
+      "path": "D:\\code\\BAR\\Beyond-All-Reason\\language\\en\\units.json",
+      "sha256": "fbcb1a2dfec9d4de877553b6fe309eafafbe7e99b238deb66fbc2def2c3a4c51"
+    },
+    "units": {
+      "armart": {
+        "raw_levelground": null,
+        "raw_weapon_mounts": {
+          "1.0": {
+            "badtargetcategory": "VTOL",
+            "def": "TAWF113_WEAPON",
+            "maindir": "0 0 1",
+            "maxangledif": 180.0,
+            "onlytargetcategory": "SURFACE"
+          }
+        },
+        "resource_value": 171.66666666666666,
+        "sha256": "e6d245ebde2980cb5abd3091a634d78869cebf09d6f2b9b0f545528b6c6d4eac",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmVehicles\\armart.lua"
+      },
+      "armbeamer": {
+        "raw_levelground": null,
+        "raw_weapon_mounts": {
+          "1.0": {
+            "badtargetcategory": "VTOL",
+            "def": "armbeamer_WEAPON",
+            "fastautoretargeting": true,
+            "onlytargetcategory": "NOTSUB"
+          }
+        },
+        "resource_value": 215.0,
+        "sha256": "06db1f9eb9e5fe7294c56b65a9f67a144c1074887d30820f358003c0d7d94916",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmBuildings\\LandDefenceOffence\\armbeamer.lua"
+      },
+      "armck": {
+        "raw_levelground": null,
+        "raw_weapon_mounts": {},
+        "resource_value": 136.66666666666666,
+        "sha256": "2637db598ae783ce2e478469a56621f82b4ee03e82553c69efbc04b80dc32281",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmBots\\armck.lua"
+      },
+      "armflash": {
+        "raw_levelground": null,
+        "raw_weapon_mounts": {
+          "1.0": {
+            "badtargetcategory": "VTOL",
+            "def": "EMGX",
+            "fastquerypointupdate": true,
+            "onlytargetcategory": "NOTSUB"
+          }
+        },
+        "resource_value": 125.0,
+        "sha256": "294dd6b5652975ab20c6c34d86b257cb9670eff08c78f3a39473ae48f9dd00d5",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmVehicles\\armflash.lua"
+      },
+      "armflea": {
+        "raw_levelground": null,
+        "raw_weapon_mounts": {
+          "1.0": {
+            "badtargetcategory": "VTOL",
+            "def": "FLEA_LASER",
+            "onlytargetcategory": "NOTSUB"
+          }
+        },
+        "resource_value": 26.0,
+        "sha256": "ae37386e9803b6f732913a9efd687feeafaddd815dd494be3cfa796655e63de8",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmBots\\armflea.lua"
+      },
+      "armhlt": {
+        "raw_levelground": null,
+        "raw_weapon_mounts": {
+          "1.0": {
+            "badtargetcategory": "VTOL",
+            "def": "ARM_LASERH1",
+            "fastautoretargeting": true,
+            "onlytargetcategory": "NOTSUB"
+          }
+        },
+        "resource_value": 518.3333333333334,
+        "sha256": "7ab3011028ed27d491f914a0eccb01bad554502c7feb164ff97c6e3808c64d7e",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmBuildings\\LandDefenceOffence\\armhlt.lua"
+      },
+      "armlab": {
+        "raw_levelground": null,
+        "raw_weapon_mounts": {},
+        "resource_value": 515.8333333333334,
+        "sha256": "04c660d90226a2c45214fa9be0aed3e14d1bb8bd4111fcdff193359b353c82e2",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmBuildings\\LandFactories\\armlab.lua"
+      },
+      "armllt": {
+        "raw_levelground": null,
+        "raw_weapon_mounts": {
+          "1.0": {
+            "badtargetcategory": "VTOL",
+            "def": "ARM_LIGHTLASER",
+            "fastautoretargeting": true,
+            "onlytargetcategory": "NOTSUB"
+          }
+        },
+        "resource_value": 96.33333333333333,
+        "sha256": "1d05164ca0ffdb9d85fe32bb5171716f11fd829fffbaecbe6a07560836f33be1",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmBuildings\\LandDefenceOffence\\armllt.lua"
+      },
+      "armmex": {
+        "raw_levelground": null,
+        "raw_weapon_mounts": {},
+        "resource_value": 58.333333333333336,
+        "sha256": "675d2ebf0704b734aca4701c22bc61999535929dedab9c4a0e073013b5dbe948",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmBuildings\\LandEconomy\\armmex.lua"
+      },
+      "armpw": {
+        "raw_levelground": null,
+        "raw_weapon_mounts": {
+          "1.0": {
+            "badtargetcategory": "VTOL",
+            "def": "EMG",
+            "onlytargetcategory": "NOTSUB"
+          }
+        },
+        "resource_value": 69.0,
+        "sha256": "ab65b353d87966f83296430725a671d463534c16ff67f3df0c20b0c9da061456",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmBots\\armpw.lua"
+      },
+      "armrad": {
+        "raw_levelground": null,
+        "raw_weapon_mounts": {},
+        "resource_value": 70.5,
+        "sha256": "cb9705963ebd16b575ea5b34c5c1c6222477be793a5feb8c6267c286d47df23a",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmBuildings\\LandUtil\\armrad.lua"
+      },
+      "armrock": {
+        "raw_levelground": null,
+        "raw_weapon_mounts": {
+          "1.0": {
+            "badtargetcategory": "VTOL",
+            "def": "ARM_BOT_ROCKET",
+            "onlytargetcategory": "NOTSUB"
+          }
+        },
+        "resource_value": 136.66666666666666,
+        "sha256": "0802183b5553a7dac650b2e465e5b03355142ee131446e9b82ee97a191db13be",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmBots\\armrock.lua"
+      },
+      "armsolar": {
+        "raw_levelground": null,
+        "raw_weapon_mounts": {},
+        "resource_value": 155.0,
+        "sha256": "01a0396cd39db0d34053ac6d50661d88a898596ebf0b368ac5d08931533e7fc8",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmBuildings\\LandEconomy\\armsolar.lua"
+      },
+      "armwar": {
+        "raw_levelground": null,
+        "raw_weapon_mounts": {
+          "1.0": {
+            "badtargetcategory": "VTOL",
+            "def": "ARMWAR_LASER",
+            "fastautoretargeting": true,
+            "fastquerypointupdate": true,
+            "onlytargetcategory": "NOTSUB"
+          }
+        },
+        "resource_value": 321.6666666666667,
+        "sha256": "927ccbe462cabef46fd702405c1a801b6f603d1268d1960769f42a322c382c19",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmBots\\armwar.lua"
+      }
+    },
+    "version": 1
+  },
+  "exporter_sha256": "d7a9a9604bf6f18729ef1650a6a96dfde5eb84e515978b9740a8ff6af0442d83",
+  "note": "Only armmex/armck/armsolar copied from export. Existing entries retained verbatim; re-exported armlab build options would change with new constructor selection and were discarded."
+}

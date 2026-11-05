@@ -1,0 +1,2751 @@
+{
+  "acceptance_declared_before_execution": [
+    {
+      "id": "S1",
+      "rule": "Exactly declared mobile Combat counts, no detached mobile scouts or hidden garrison; fixed support/sensors/targets counted separately."
+    },
+    {
+      "id": "S2",
+      "rule": "Full-roster simultaneous arrival witness at 192 spacing includes body + 18 inset, fixed reservations and map margins before any episode; do not widen after outcomes."
+    },
+    {
+      "id": "S3",
+      "rule": "Supported withdrawal requires independently owned static damaging-weapon coverage of the incoming assembly entry; unsupported arrival is never a positive teaching label."
+    },
+    {
+      "id": "S4",
+      "rule": "Report own/enemy losses, metal and energy separately, surviving HP, protected-target health, completion time, actual opposing mobile launches and support launches, command churn and rejection/disagreement counts."
+    },
+    {
+      "id": "S5",
+      "rule": "Actual competing mobile fire is required for battle-pressure qualification; a quiet win or unsupported withdrawal is retained and marked unsuitable, never relabeled as teaching success."
+    },
+    {
+      "id": "S6",
+      "rule": "Root compares default coordinated with the applicable opt-in on identical physical cells/seeds; no controller promotion or training from ten exposed cells. Goal pass alone cannot override resource/protection regressions."
+    },
+    {
+      "id": "S7",
+      "rule": "20v20 Defend retains existing 256 asset leash; measure crowding, reachability and firing deficits rather than silently relaxing controller safety."
+    }
+  ],
+  "armed_support_helper_sha256": "33b2663e8336c5adf362f5e311985eafec0c2f838d3f9e6ce4c1483b82103f92",
+  "cases": [
+    {
+      "armed_support": null,
+      "assembly_circle": null,
+      "deadline_derivation": {
+        "deadline": 4200,
+        "engagement_allowance_seconds": 30,
+        "opposing_attack_approach_seconds": 0.0,
+        "slowest_speed": 45,
+        "ticks_per_second": 30,
+        "transit_multiplier": 1.5,
+        "travel_distance_upper_bound": 3196.9985924300936
+      },
+      "family": "20v20-raid",
+      "file": "train/20v20-raid-a.json",
+      "fixed_counts_by_side": {
+        "0": {
+          "armed_support": 0,
+          "radar": 1,
+          "target_asset": 0
+        },
+        "1": {
+          "armed_support": 0,
+          "radar": 1,
+          "target_asset": 1
+        }
+      },
+      "forces": {
+        "independent_support": {
+          "definitions": {},
+          "energy": 0.0,
+          "health": 0.0,
+          "metal": 0.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 0
+        },
+        "opponent_mobile": {
+          "definitions": {
+            "armart": 4,
+            "armflash": 4,
+            "armpw": 4,
+            "armrock": 4,
+            "armwar": 4
+          },
+          "energy": 32400.0,
+          "health": 16120.0,
+          "metal": 2756.0,
+          "nominal_dps": 1787.8988168094652,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 20
+        },
+        "own_mobile": {
+          "definitions": {
+            "armart": 4,
+            "armflash": 4,
+            "armpw": 4,
+            "armrock": 4,
+            "armwar": 4
+          },
+          "energy": 32400.0,
+          "health": 16120.0,
+          "metal": 2756.0,
+          "nominal_dps": 1787.8988168094652,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 20
+        },
+        "sensors": {
+          "definitions": {
+            "armrad": 2
+          },
+          "energy": 1260.0,
+          "health": 360.0,
+          "metal": 120.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 2
+        },
+        "target_assets": {
+          "definitions": {
+            "armlab": 1
+          },
+          "energy": 950.0,
+          "health": 2900.0,
+          "metal": 500.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 1
+        }
+      },
+      "id": "20v20-raid-a",
+      "independent_fixed_counts": {
+        "armed_support": 0,
+        "radar": 2,
+        "target_asset": 1
+      },
+      "label_note": "authored exposed measurement case only; competing-fire and preservation evidence required before any teaching claim",
+      "mission": "raid",
+      "mobile_counts": [
+        20,
+        20
+      ],
+      "positive_training_label": false,
+      "pressure": "ordinary opposing Raid or Defend with own physical radar contacts; no referee inputs or detached mobile scout",
+      "seed": 701,
+      "support_coverage_requirement": "incoming entry and every declared station body disk covered by actual damaging weapon range",
+      "variant": "a"
+    },
+    {
+      "armed_support": null,
+      "assembly_circle": null,
+      "deadline_derivation": {
+        "deadline": 4200,
+        "engagement_allowance_seconds": 30,
+        "opposing_attack_approach_seconds": 0.0,
+        "slowest_speed": 45,
+        "ticks_per_second": 30,
+        "transit_multiplier": 1.5,
+        "travel_distance_upper_bound": 3196.9985924300936
+      },
+      "family": "20v20-raid",
+      "file": "development/20v20-raid-b.json",
+      "fixed_counts_by_side": {
+        "0": {
+          "armed_support": 0,
+          "radar": 1,
+          "target_asset": 0
+        },
+        "1": {
+          "armed_support": 0,
+          "radar": 1,
+          "target_asset": 1
+        }
+      },
+      "forces": {
+        "independent_support": {
+          "definitions": {},
+          "energy": 0.0,
+          "health": 0.0,
+          "metal": 0.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 0
+        },
+        "opponent_mobile": {
+          "definitions": {
+            "armart": 4,
+            "armflash": 4,
+            "armpw": 4,
+            "armrock": 4,
+            "armwar": 4
+          },
+          "energy": 32400.0,
+          "health": 16120.0,
+          "metal": 2756.0,
+          "nominal_dps": 1787.8988168094652,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 20
+        },
+        "own_mobile": {
+          "definitions": {
+            "armart": 4,
+            "armflash": 4,
+            "armpw": 4,
+            "armrock": 4,
+            "armwar": 4
+          },
+          "energy": 32400.0,
+          "health": 16120.0,
+          "metal": 2756.0,
+          "nominal_dps": 1787.8988168094652,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 20
+        },
+        "sensors": {
+          "definitions": {
+            "armrad": 2
+          },
+          "energy": 1260.0,
+          "health": 360.0,
+          "metal": 120.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 2
+        },
+        "target_assets": {
+          "definitions": {
+            "armlab": 1
+          },
+          "energy": 950.0,
+          "health": 2900.0,
+          "metal": 500.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 1
+        }
+      },
+      "id": "20v20-raid-b",
+      "independent_fixed_counts": {
+        "armed_support": 0,
+        "radar": 2,
+        "target_asset": 1
+      },
+      "label_note": "authored exposed measurement case only; competing-fire and preservation evidence required before any teaching claim",
+      "mission": "raid",
+      "mobile_counts": [
+        20,
+        20
+      ],
+      "positive_training_label": false,
+      "pressure": "ordinary opposing Raid or Defend with own physical radar contacts; no referee inputs or detached mobile scout",
+      "seed": 709,
+      "support_coverage_requirement": "incoming entry and every declared station body disk covered by actual damaging weapon range",
+      "variant": "b"
+    },
+    {
+      "armed_support": null,
+      "assembly_circle": null,
+      "deadline_derivation": {
+        "deadline": 3900,
+        "engagement_allowance_seconds": 30,
+        "opposing_attack_approach_seconds": 64.40765233271856,
+        "slowest_speed": 45,
+        "ticks_per_second": 30,
+        "transit_multiplier": 1.5,
+        "travel_distance_upper_bound": 1218.5236969382254
+      },
+      "family": "20v20-defend",
+      "file": "train/20v20-defend-a.json",
+      "fixed_counts_by_side": {
+        "0": {
+          "armed_support": 0,
+          "radar": 1,
+          "target_asset": 1
+        },
+        "1": {
+          "armed_support": 0,
+          "radar": 1,
+          "target_asset": 0
+        }
+      },
+      "forces": {
+        "independent_support": {
+          "definitions": {},
+          "energy": 0.0,
+          "health": 0.0,
+          "metal": 0.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 0
+        },
+        "opponent_mobile": {
+          "definitions": {
+            "armart": 4,
+            "armflash": 4,
+            "armpw": 4,
+            "armrock": 4,
+            "armwar": 4
+          },
+          "energy": 32400.0,
+          "health": 16120.0,
+          "metal": 2756.0,
+          "nominal_dps": 1787.8988168094652,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 20
+        },
+        "own_mobile": {
+          "definitions": {
+            "armart": 4,
+            "armflash": 4,
+            "armpw": 4,
+            "armrock": 4,
+            "armwar": 4
+          },
+          "energy": 32400.0,
+          "health": 16120.0,
+          "metal": 2756.0,
+          "nominal_dps": 1787.8988168094652,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 20
+        },
+        "sensors": {
+          "definitions": {
+            "armrad": 2
+          },
+          "energy": 1260.0,
+          "health": 360.0,
+          "metal": 120.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 2
+        },
+        "target_assets": {
+          "definitions": {
+            "armlab": 1
+          },
+          "energy": 950.0,
+          "health": 2900.0,
+          "metal": 500.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 1
+        }
+      },
+      "id": "20v20-defend-a",
+      "independent_fixed_counts": {
+        "armed_support": 0,
+        "radar": 2,
+        "target_asset": 1
+      },
+      "label_note": "authored exposed measurement case only; competing-fire and preservation evidence required before any teaching claim",
+      "mission": "defend",
+      "mobile_counts": [
+        20,
+        20
+      ],
+      "positive_training_label": false,
+      "pressure": "ordinary opposing Raid or Defend with own physical radar contacts; no referee inputs or detached mobile scout",
+      "seed": 701,
+      "support_coverage_requirement": "incoming entry and every declared station body disk covered by actual damaging weapon range",
+      "variant": "a"
+    },
+    {
+      "armed_support": null,
+      "assembly_circle": null,
+      "deadline_derivation": {
+        "deadline": 3900,
+        "engagement_allowance_seconds": 30,
+        "opposing_attack_approach_seconds": 64.40765233271856,
+        "slowest_speed": 45,
+        "ticks_per_second": 30,
+        "transit_multiplier": 1.5,
+        "travel_distance_upper_bound": 1218.5236969382254
+      },
+      "family": "20v20-defend",
+      "file": "development/20v20-defend-b.json",
+      "fixed_counts_by_side": {
+        "0": {
+          "armed_support": 0,
+          "radar": 1,
+          "target_asset": 1
+        },
+        "1": {
+          "armed_support": 0,
+          "radar": 1,
+          "target_asset": 0
+        }
+      },
+      "forces": {
+        "independent_support": {
+          "definitions": {},
+          "energy": 0.0,
+          "health": 0.0,
+          "metal": 0.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 0
+        },
+        "opponent_mobile": {
+          "definitions": {
+            "armart": 4,
+            "armflash": 4,
+            "armpw": 4,
+            "armrock": 4,
+            "armwar": 4
+          },
+          "energy": 32400.0,
+          "health": 16120.0,
+          "metal": 2756.0,
+          "nominal_dps": 1787.8988168094652,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 20
+        },
+        "own_mobile": {
+          "definitions": {
+            "armart": 4,
+            "armflash": 4,
+            "armpw": 4,
+            "armrock": 4,
+            "armwar": 4
+          },
+          "energy": 32400.0,
+          "health": 16120.0,
+          "metal": 2756.0,
+          "nominal_dps": 1787.8988168094652,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 20
+        },
+        "sensors": {
+          "definitions": {
+            "armrad": 2
+          },
+          "energy": 1260.0,
+          "health": 360.0,
+          "metal": 120.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 2
+        },
+        "target_assets": {
+          "definitions": {
+            "armlab": 1
+          },
+          "energy": 950.0,
+          "health": 2900.0,
+          "metal": 500.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 1
+        }
+      },
+      "id": "20v20-defend-b",
+      "independent_fixed_counts": {
+        "armed_support": 0,
+        "radar": 2,
+        "target_asset": 1
+      },
+      "label_note": "authored exposed measurement case only; competing-fire and preservation evidence required before any teaching claim",
+      "mission": "defend",
+      "mobile_counts": [
+        20,
+        20
+      ],
+      "positive_training_label": false,
+      "pressure": "ordinary opposing Raid or Defend with own physical radar contacts; no referee inputs or detached mobile scout",
+      "seed": 709,
+      "support_coverage_requirement": "incoming entry and every declared station body disk covered by actual damaging weapon range",
+      "variant": "b"
+    },
+    {
+      "armed_support": {
+        "arrival_radius": 420,
+        "assembly_covered": true,
+        "assembly_scope": "explicit_station_disks",
+        "confirmed_fire": false,
+        "entry": {
+          "x": 1620.0,
+          "z": 1536.0
+        },
+        "entry_covered": true,
+        "limitations": [
+          "No native launch/hit or continued survival guarantee.",
+          "Native visibility, mount, reload, target, obstruction and resource gates remain unverified.",
+          "Absent active/health fields use declared scenario spawn defaults, not live observations.",
+          "Entire-disk certification requires one weapon disk containing assembly; unions are conservative unknown."
+        ],
+        "rally": {
+          "x": 1200.0,
+          "z": 1536.0
+        },
+        "reasons": [
+          "nominal_potential_coverage_only"
+        ],
+        "resource_value": {
+          "energy": 18800.0,
+          "metal": 1760.0
+        },
+        "schema_version": 1,
+        "side": 0,
+        "station_coverage": [
+          {
+            "covered": true,
+            "id": "station-0",
+            "position": {
+              "x": 1008.0,
+              "z": 1536.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-1",
+            "position": {
+              "x": 1200.0,
+              "z": 1344.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-2",
+            "position": {
+              "x": 1200.0,
+              "z": 1728.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-3",
+            "position": {
+              "x": 1392.0,
+              "z": 1536.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center",
+              "independent-support-front-0",
+              "independent-support-front-1",
+              "independent-support-front-2"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-4",
+            "position": {
+              "x": 1008.0,
+              "z": 1344.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-5",
+            "position": {
+              "x": 1008.0,
+              "z": 1728.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-6",
+            "position": {
+              "x": 1392.0,
+              "z": 1344.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center",
+              "independent-support-front-0",
+              "independent-support-front-1"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-7",
+            "position": {
+              "x": 1392.0,
+              "z": 1728.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center",
+              "independent-support-front-1",
+              "independent-support-front-2"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-8",
+            "position": {
+              "x": 816.0,
+              "z": 1536.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-9",
+            "position": {
+              "x": 1200.0,
+              "z": 1152.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-10",
+            "position": {
+              "x": 1200.0,
+              "z": 1920.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          }
+        ],
+        "stations_covered": true,
+        "status": "covered",
+        "supports": [
+          {
+            "assembly_margin": 200.0,
+            "definition": "armhlt",
+            "id": "independent-support-center",
+            "position": {
+              "x": 1200.0,
+              "z": 1536.0
+            },
+            "reasons": [
+              "positive_nominal_ground_damage"
+            ],
+            "status": "eligible",
+            "weapon_ranges": [
+              620.0
+            ]
+          },
+          {
+            "assembly_margin": -543.2361670424818,
+            "definition": "armhlt",
+            "id": "independent-support-front-0",
+            "position": {
+              "x": 1880.0,
+              "z": 1236.0
+            },
+            "reasons": [
+              "positive_nominal_ground_damage"
+            ],
+            "status": "eligible",
+            "weapon_ranges": [
+              620.0
+            ]
+          },
+          {
+            "assembly_margin": -480.0,
+            "definition": "armhlt",
+            "id": "independent-support-front-1",
+            "position": {
+              "x": 1880.0,
+              "z": 1536.0
+            },
+            "reasons": [
+              "positive_nominal_ground_damage"
+            ],
+            "status": "eligible",
+            "weapon_ranges": [
+              620.0
+            ]
+          },
+          {
+            "assembly_margin": -543.2361670424818,
+            "definition": "armhlt",
+            "id": "independent-support-front-2",
+            "position": {
+              "x": 1880.0,
+              "z": 1836.0
+            },
+            "reasons": [
+              "positive_nominal_ground_damage"
+            ],
+            "status": "eligible",
+            "weapon_ranges": [
+              620.0
+            ]
+          }
+        ]
+      },
+      "assembly_circle": {
+        "arrival_inset": 18.0,
+        "body_radius_margin": 17.5,
+        "center": {
+          "x": 1200,
+          "z": 1536
+        },
+        "claim": "simultaneous geometric capacity witness; native route/arrival remains unproven",
+        "fixed_reservations": [
+          {
+            "x": 1200,
+            "z": 1536
+          },
+          {
+            "x": 1880,
+            "z": 1236
+          },
+          {
+            "x": 1880,
+            "z": 1536
+          },
+          {
+            "x": 1880,
+            "z": 1836
+          },
+          {
+            "x": 3000,
+            "z": 600
+          },
+          {
+            "x": 1000,
+            "z": 2500
+          }
+        ],
+        "obligated_mobile_units": 10,
+        "points": [
+          {
+            "x": 1008.0,
+            "z": 1536.0
+          },
+          {
+            "x": 1200.0,
+            "z": 1344.0
+          },
+          {
+            "x": 1200.0,
+            "z": 1728.0
+          },
+          {
+            "x": 1392.0,
+            "z": 1536.0
+          },
+          {
+            "x": 1008.0,
+            "z": 1344.0
+          },
+          {
+            "x": 1008.0,
+            "z": 1728.0
+          },
+          {
+            "x": 1392.0,
+            "z": 1344.0
+          },
+          {
+            "x": 1392.0,
+            "z": 1728.0
+          },
+          {
+            "x": 816.0,
+            "z": 1536.0
+          },
+          {
+            "x": 1200.0,
+            "z": 1152.0
+          },
+          {
+            "x": 1200.0,
+            "z": 1920.0
+          }
+        ],
+        "radius": 420,
+        "spacing": 192.0,
+        "spare_stations": 1
+      },
+      "deadline_derivation": {
+        "deadline": 3600,
+        "engagement_allowance_seconds": 30,
+        "opposing_attack_approach_seconds": 0.0,
+        "slowest_speed": 45,
+        "ticks_per_second": 30,
+        "transit_multiplier": 1.5,
+        "travel_distance_upper_bound": 2479.4450992107086
+      },
+      "family": "10v40-supported-withdraw",
+      "file": "train/10v40-supported-withdraw-a.json",
+      "fixed_counts_by_side": {
+        "0": {
+          "armed_support": 4,
+          "radar": 2,
+          "target_asset": 0
+        },
+        "1": {
+          "armed_support": 0,
+          "radar": 1,
+          "target_asset": 0
+        }
+      },
+      "forces": {
+        "independent_support": {
+          "definitions": {
+            "armhlt": 4
+          },
+          "energy": 18800.0,
+          "health": 10400.0,
+          "metal": 1760.0,
+          "nominal_dps": 860.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 4
+        },
+        "opponent_mobile": {
+          "definitions": {
+            "armart": 8,
+            "armflash": 8,
+            "armpw": 8,
+            "armrock": 8,
+            "armwar": 8
+          },
+          "energy": 64800.0,
+          "health": 32240.0,
+          "metal": 5512.0,
+          "nominal_dps": 3575.797633618931,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 40
+        },
+        "own_mobile": {
+          "definitions": {
+            "armart": 2,
+            "armflash": 2,
+            "armpw": 2,
+            "armrock": 2,
+            "armwar": 2
+          },
+          "energy": 16200.0,
+          "health": 8060.0,
+          "metal": 1378.0,
+          "nominal_dps": 893.9494084047328,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 10
+        },
+        "sensors": {
+          "definitions": {
+            "armrad": 3
+          },
+          "energy": 1890.0,
+          "health": 540.0,
+          "metal": 180.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 3
+        },
+        "target_assets": {
+          "definitions": {},
+          "energy": 0.0,
+          "health": 0.0,
+          "metal": 0.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 0
+        }
+      },
+      "id": "10v40-supported-withdraw-a",
+      "independent_fixed_counts": {
+        "armed_support": 4,
+        "radar": 3,
+        "target_asset": 0
+      },
+      "label_note": "authored exposed measurement case only; competing-fire and preservation evidence required before any teaching claim",
+      "mission": "withdraw",
+      "mobile_counts": [
+        10,
+        40
+      ],
+      "positive_training_label": false,
+      "pressure": "ordinary opposing Raid or Defend with own physical radar contacts; no referee inputs or detached mobile scout",
+      "seed": 701,
+      "support_coverage_requirement": "incoming entry and every declared station body disk covered by actual damaging weapon range",
+      "variant": "a"
+    },
+    {
+      "armed_support": {
+        "arrival_radius": 420,
+        "assembly_covered": true,
+        "assembly_scope": "explicit_station_disks",
+        "confirmed_fire": false,
+        "entry": {
+          "x": 4524.0,
+          "z": 1536.0
+        },
+        "entry_covered": true,
+        "limitations": [
+          "No native launch/hit or continued survival guarantee.",
+          "Native visibility, mount, reload, target, obstruction and resource gates remain unverified.",
+          "Absent active/health fields use declared scenario spawn defaults, not live observations.",
+          "Entire-disk certification requires one weapon disk containing assembly; unions are conservative unknown."
+        ],
+        "rally": {
+          "x": 4944.0,
+          "z": 1536.0
+        },
+        "reasons": [
+          "nominal_potential_coverage_only"
+        ],
+        "resource_value": {
+          "energy": 18800.0,
+          "metal": 1760.0
+        },
+        "schema_version": 1,
+        "side": 0,
+        "station_coverage": [
+          {
+            "covered": true,
+            "id": "station-0",
+            "position": {
+              "x": 5136.0,
+              "z": 1536.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-1",
+            "position": {
+              "x": 4944.0,
+              "z": 1728.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-2",
+            "position": {
+              "x": 4944.0,
+              "z": 1344.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-3",
+            "position": {
+              "x": 4752.0,
+              "z": 1536.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center",
+              "independent-support-front-0",
+              "independent-support-front-1",
+              "independent-support-front-2"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-4",
+            "position": {
+              "x": 5136.0,
+              "z": 1728.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-5",
+            "position": {
+              "x": 5136.0,
+              "z": 1344.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-6",
+            "position": {
+              "x": 4752.0,
+              "z": 1728.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center",
+              "independent-support-front-0",
+              "independent-support-front-1"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-7",
+            "position": {
+              "x": 4752.0,
+              "z": 1344.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center",
+              "independent-support-front-1",
+              "independent-support-front-2"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-8",
+            "position": {
+              "x": 5328.0,
+              "z": 1536.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-9",
+            "position": {
+              "x": 4944.0,
+              "z": 1920.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-10",
+            "position": {
+              "x": 4944.0,
+              "z": 1152.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          }
+        ],
+        "stations_covered": true,
+        "status": "covered",
+        "supports": [
+          {
+            "assembly_margin": 200.0,
+            "definition": "armhlt",
+            "id": "independent-support-center",
+            "position": {
+              "x": 4944.0,
+              "z": 1536.0
+            },
+            "reasons": [
+              "positive_nominal_ground_damage"
+            ],
+            "status": "eligible",
+            "weapon_ranges": [
+              620.0
+            ]
+          },
+          {
+            "assembly_margin": -543.2361670424818,
+            "definition": "armhlt",
+            "id": "independent-support-front-0",
+            "position": {
+              "x": 4264.0,
+              "z": 1836.0
+            },
+            "reasons": [
+              "positive_nominal_ground_damage"
+            ],
+            "status": "eligible",
+            "weapon_ranges": [
+              620.0
+            ]
+          },
+          {
+            "assembly_margin": -480.0,
+            "definition": "armhlt",
+            "id": "independent-support-front-1",
+            "position": {
+              "x": 4264.0,
+              "z": 1536.0
+            },
+            "reasons": [
+              "positive_nominal_ground_damage"
+            ],
+            "status": "eligible",
+            "weapon_ranges": [
+              620.0
+            ]
+          },
+          {
+            "assembly_margin": -543.2361670424818,
+            "definition": "armhlt",
+            "id": "independent-support-front-2",
+            "position": {
+              "x": 4264.0,
+              "z": 1236.0
+            },
+            "reasons": [
+              "positive_nominal_ground_damage"
+            ],
+            "status": "eligible",
+            "weapon_ranges": [
+              620.0
+            ]
+          }
+        ]
+      },
+      "assembly_circle": {
+        "arrival_inset": 18.0,
+        "body_radius_margin": 17.5,
+        "center": {
+          "x": 4944,
+          "z": 1536
+        },
+        "claim": "simultaneous geometric capacity witness; native route/arrival remains unproven",
+        "fixed_reservations": [
+          {
+            "x": 4944,
+            "z": 1536
+          },
+          {
+            "x": 4264,
+            "z": 1836
+          },
+          {
+            "x": 4264,
+            "z": 1536
+          },
+          {
+            "x": 4264,
+            "z": 1236
+          },
+          {
+            "x": 3144,
+            "z": 2472
+          },
+          {
+            "x": 5144,
+            "z": 572
+          }
+        ],
+        "obligated_mobile_units": 10,
+        "points": [
+          {
+            "x": 5136.0,
+            "z": 1536.0
+          },
+          {
+            "x": 4944.0,
+            "z": 1728.0
+          },
+          {
+            "x": 4944.0,
+            "z": 1344.0
+          },
+          {
+            "x": 4752.0,
+            "z": 1536.0
+          },
+          {
+            "x": 5136.0,
+            "z": 1728.0
+          },
+          {
+            "x": 5136.0,
+            "z": 1344.0
+          },
+          {
+            "x": 4752.0,
+            "z": 1728.0
+          },
+          {
+            "x": 4752.0,
+            "z": 1344.0
+          },
+          {
+            "x": 5328.0,
+            "z": 1536.0
+          },
+          {
+            "x": 4944.0,
+            "z": 1920.0
+          },
+          {
+            "x": 4944.0,
+            "z": 1152.0
+          }
+        ],
+        "radius": 420,
+        "spacing": 192.0,
+        "spare_stations": 1
+      },
+      "deadline_derivation": {
+        "deadline": 3600,
+        "engagement_allowance_seconds": 30,
+        "opposing_attack_approach_seconds": 0.0,
+        "slowest_speed": 45,
+        "ticks_per_second": 30,
+        "transit_multiplier": 1.5,
+        "travel_distance_upper_bound": 2479.4450992107086
+      },
+      "family": "10v40-supported-withdraw",
+      "file": "development/10v40-supported-withdraw-b.json",
+      "fixed_counts_by_side": {
+        "0": {
+          "armed_support": 4,
+          "radar": 2,
+          "target_asset": 0
+        },
+        "1": {
+          "armed_support": 0,
+          "radar": 1,
+          "target_asset": 0
+        }
+      },
+      "forces": {
+        "independent_support": {
+          "definitions": {
+            "armhlt": 4
+          },
+          "energy": 18800.0,
+          "health": 10400.0,
+          "metal": 1760.0,
+          "nominal_dps": 860.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 4
+        },
+        "opponent_mobile": {
+          "definitions": {
+            "armart": 8,
+            "armflash": 8,
+            "armpw": 8,
+            "armrock": 8,
+            "armwar": 8
+          },
+          "energy": 64800.0,
+          "health": 32240.0,
+          "metal": 5512.0,
+          "nominal_dps": 3575.797633618931,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 40
+        },
+        "own_mobile": {
+          "definitions": {
+            "armart": 2,
+            "armflash": 2,
+            "armpw": 2,
+            "armrock": 2,
+            "armwar": 2
+          },
+          "energy": 16200.0,
+          "health": 8060.0,
+          "metal": 1378.0,
+          "nominal_dps": 893.9494084047328,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 10
+        },
+        "sensors": {
+          "definitions": {
+            "armrad": 3
+          },
+          "energy": 1890.0,
+          "health": 540.0,
+          "metal": 180.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 3
+        },
+        "target_assets": {
+          "definitions": {},
+          "energy": 0.0,
+          "health": 0.0,
+          "metal": 0.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 0
+        }
+      },
+      "id": "10v40-supported-withdraw-b",
+      "independent_fixed_counts": {
+        "armed_support": 4,
+        "radar": 3,
+        "target_asset": 0
+      },
+      "label_note": "authored exposed measurement case only; competing-fire and preservation evidence required before any teaching claim",
+      "mission": "withdraw",
+      "mobile_counts": [
+        10,
+        40
+      ],
+      "positive_training_label": false,
+      "pressure": "ordinary opposing Raid or Defend with own physical radar contacts; no referee inputs or detached mobile scout",
+      "seed": 709,
+      "support_coverage_requirement": "incoming entry and every declared station body disk covered by actual damaging weapon range",
+      "variant": "b"
+    },
+    {
+      "armed_support": {
+        "arrival_radius": 580,
+        "assembly_covered": true,
+        "assembly_scope": "explicit_station_disks",
+        "confirmed_fire": false,
+        "entry": {
+          "x": 1780.0,
+          "z": 1536.0
+        },
+        "entry_covered": true,
+        "limitations": [
+          "No native launch/hit or continued survival guarantee.",
+          "Native visibility, mount, reload, target, obstruction and resource gates remain unverified.",
+          "Absent active/health fields use declared scenario spawn defaults, not live observations.",
+          "Entire-disk certification requires one weapon disk containing assembly; unions are conservative unknown."
+        ],
+        "rally": {
+          "x": 1200.0,
+          "z": 1536.0
+        },
+        "reasons": [
+          "nominal_potential_coverage_only"
+        ],
+        "resource_value": {
+          "energy": 18800.0,
+          "metal": 1760.0
+        },
+        "schema_version": 1,
+        "side": 0,
+        "station_coverage": [
+          {
+            "covered": true,
+            "id": "station-0",
+            "position": {
+              "x": 1008.0,
+              "z": 1536.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-1",
+            "position": {
+              "x": 1200.0,
+              "z": 1344.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-2",
+            "position": {
+              "x": 1200.0,
+              "z": 1728.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-3",
+            "position": {
+              "x": 1392.0,
+              "z": 1536.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-4",
+            "position": {
+              "x": 1008.0,
+              "z": 1344.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-5",
+            "position": {
+              "x": 1008.0,
+              "z": 1728.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-6",
+            "position": {
+              "x": 1392.0,
+              "z": 1344.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-7",
+            "position": {
+              "x": 1392.0,
+              "z": 1728.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-8",
+            "position": {
+              "x": 816.0,
+              "z": 1536.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-9",
+            "position": {
+              "x": 1200.0,
+              "z": 1152.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-10",
+            "position": {
+              "x": 1200.0,
+              "z": 1920.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-11",
+            "position": {
+              "x": 1584.0,
+              "z": 1536.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center",
+              "independent-support-front-0",
+              "independent-support-front-1",
+              "independent-support-front-2"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-12",
+            "position": {
+              "x": 816.0,
+              "z": 1344.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-13",
+            "position": {
+              "x": 816.0,
+              "z": 1728.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-14",
+            "position": {
+              "x": 1008.0,
+              "z": 1152.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-15",
+            "position": {
+              "x": 1008.0,
+              "z": 1920.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-16",
+            "position": {
+              "x": 1392.0,
+              "z": 1152.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-17",
+            "position": {
+              "x": 1392.0,
+              "z": 1920.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-18",
+            "position": {
+              "x": 1584.0,
+              "z": 1344.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center",
+              "independent-support-front-0",
+              "independent-support-front-1"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-19",
+            "position": {
+              "x": 1584.0,
+              "z": 1728.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center",
+              "independent-support-front-1",
+              "independent-support-front-2"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-20",
+            "position": {
+              "x": 816.0,
+              "z": 1152.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          }
+        ],
+        "stations_covered": true,
+        "status": "covered",
+        "supports": [
+          {
+            "assembly_margin": 40.0,
+            "definition": "armhlt",
+            "id": "independent-support-center",
+            "position": {
+              "x": 1200.0,
+              "z": 1536.0
+            },
+            "reasons": [
+              "positive_nominal_ground_damage"
+            ],
+            "status": "eligible",
+            "weapon_ranges": [
+              620.0
+            ]
+          },
+          {
+            "assembly_margin": -851.9641248391104,
+            "definition": "armhlt",
+            "id": "independent-support-front-0",
+            "position": {
+              "x": 2040.0,
+              "z": 1236.0
+            },
+            "reasons": [
+              "positive_nominal_ground_damage"
+            ],
+            "status": "eligible",
+            "weapon_ranges": [
+              620.0
+            ]
+          },
+          {
+            "assembly_margin": -800.0,
+            "definition": "armhlt",
+            "id": "independent-support-front-1",
+            "position": {
+              "x": 2040.0,
+              "z": 1536.0
+            },
+            "reasons": [
+              "positive_nominal_ground_damage"
+            ],
+            "status": "eligible",
+            "weapon_ranges": [
+              620.0
+            ]
+          },
+          {
+            "assembly_margin": -851.9641248391104,
+            "definition": "armhlt",
+            "id": "independent-support-front-2",
+            "position": {
+              "x": 2040.0,
+              "z": 1836.0
+            },
+            "reasons": [
+              "positive_nominal_ground_damage"
+            ],
+            "status": "eligible",
+            "weapon_ranges": [
+              620.0
+            ]
+          }
+        ]
+      },
+      "assembly_circle": {
+        "arrival_inset": 18.0,
+        "body_radius_margin": 17.5,
+        "center": {
+          "x": 1200,
+          "z": 1536
+        },
+        "claim": "simultaneous geometric capacity witness; native route/arrival remains unproven",
+        "fixed_reservations": [
+          {
+            "x": 1200,
+            "z": 1536
+          },
+          {
+            "x": 2040,
+            "z": 1236
+          },
+          {
+            "x": 2040,
+            "z": 1536
+          },
+          {
+            "x": 2040,
+            "z": 1836
+          },
+          {
+            "x": 3000,
+            "z": 600
+          },
+          {
+            "x": 1000,
+            "z": 2500
+          }
+        ],
+        "obligated_mobile_units": 20,
+        "points": [
+          {
+            "x": 1008.0,
+            "z": 1536.0
+          },
+          {
+            "x": 1200.0,
+            "z": 1344.0
+          },
+          {
+            "x": 1200.0,
+            "z": 1728.0
+          },
+          {
+            "x": 1392.0,
+            "z": 1536.0
+          },
+          {
+            "x": 1008.0,
+            "z": 1344.0
+          },
+          {
+            "x": 1008.0,
+            "z": 1728.0
+          },
+          {
+            "x": 1392.0,
+            "z": 1344.0
+          },
+          {
+            "x": 1392.0,
+            "z": 1728.0
+          },
+          {
+            "x": 816.0,
+            "z": 1536.0
+          },
+          {
+            "x": 1200.0,
+            "z": 1152.0
+          },
+          {
+            "x": 1200.0,
+            "z": 1920.0
+          },
+          {
+            "x": 1584.0,
+            "z": 1536.0
+          },
+          {
+            "x": 816.0,
+            "z": 1344.0
+          },
+          {
+            "x": 816.0,
+            "z": 1728.0
+          },
+          {
+            "x": 1008.0,
+            "z": 1152.0
+          },
+          {
+            "x": 1008.0,
+            "z": 1920.0
+          },
+          {
+            "x": 1392.0,
+            "z": 1152.0
+          },
+          {
+            "x": 1392.0,
+            "z": 1920.0
+          },
+          {
+            "x": 1584.0,
+            "z": 1344.0
+          },
+          {
+            "x": 1584.0,
+            "z": 1728.0
+          },
+          {
+            "x": 816.0,
+            "z": 1152.0
+          }
+        ],
+        "radius": 580,
+        "spacing": 192.0,
+        "spare_stations": 1
+      },
+      "deadline_derivation": {
+        "deadline": 3600,
+        "engagement_allowance_seconds": 30,
+        "opposing_attack_approach_seconds": 0.0,
+        "slowest_speed": 45,
+        "ticks_per_second": 30,
+        "transit_multiplier": 1.5,
+        "travel_distance_upper_bound": 2654.46943851309
+      },
+      "family": "20v40-supported-withdraw",
+      "file": "train/20v40-supported-withdraw-a.json",
+      "fixed_counts_by_side": {
+        "0": {
+          "armed_support": 4,
+          "radar": 2,
+          "target_asset": 0
+        },
+        "1": {
+          "armed_support": 0,
+          "radar": 1,
+          "target_asset": 0
+        }
+      },
+      "forces": {
+        "independent_support": {
+          "definitions": {
+            "armhlt": 4
+          },
+          "energy": 18800.0,
+          "health": 10400.0,
+          "metal": 1760.0,
+          "nominal_dps": 860.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 4
+        },
+        "opponent_mobile": {
+          "definitions": {
+            "armart": 8,
+            "armflash": 8,
+            "armpw": 8,
+            "armrock": 8,
+            "armwar": 8
+          },
+          "energy": 64800.0,
+          "health": 32240.0,
+          "metal": 5512.0,
+          "nominal_dps": 3575.797633618931,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 40
+        },
+        "own_mobile": {
+          "definitions": {
+            "armart": 4,
+            "armflash": 4,
+            "armpw": 4,
+            "armrock": 4,
+            "armwar": 4
+          },
+          "energy": 32400.0,
+          "health": 16120.0,
+          "metal": 2756.0,
+          "nominal_dps": 1787.8988168094652,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 20
+        },
+        "sensors": {
+          "definitions": {
+            "armrad": 3
+          },
+          "energy": 1890.0,
+          "health": 540.0,
+          "metal": 180.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 3
+        },
+        "target_assets": {
+          "definitions": {},
+          "energy": 0.0,
+          "health": 0.0,
+          "metal": 0.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 0
+        }
+      },
+      "id": "20v40-supported-withdraw-a",
+      "independent_fixed_counts": {
+        "armed_support": 4,
+        "radar": 3,
+        "target_asset": 0
+      },
+      "label_note": "authored exposed measurement case only; competing-fire and preservation evidence required before any teaching claim",
+      "mission": "withdraw",
+      "mobile_counts": [
+        20,
+        40
+      ],
+      "positive_training_label": false,
+      "pressure": "ordinary opposing Raid or Defend with own physical radar contacts; no referee inputs or detached mobile scout",
+      "seed": 701,
+      "support_coverage_requirement": "incoming entry and every declared station body disk covered by actual damaging weapon range",
+      "variant": "a"
+    },
+    {
+      "armed_support": {
+        "arrival_radius": 580,
+        "assembly_covered": true,
+        "assembly_scope": "explicit_station_disks",
+        "confirmed_fire": false,
+        "entry": {
+          "x": 4364.0,
+          "z": 1536.0
+        },
+        "entry_covered": true,
+        "limitations": [
+          "No native launch/hit or continued survival guarantee.",
+          "Native visibility, mount, reload, target, obstruction and resource gates remain unverified.",
+          "Absent active/health fields use declared scenario spawn defaults, not live observations.",
+          "Entire-disk certification requires one weapon disk containing assembly; unions are conservative unknown."
+        ],
+        "rally": {
+          "x": 4944.0,
+          "z": 1536.0
+        },
+        "reasons": [
+          "nominal_potential_coverage_only"
+        ],
+        "resource_value": {
+          "energy": 18800.0,
+          "metal": 1760.0
+        },
+        "schema_version": 1,
+        "side": 0,
+        "station_coverage": [
+          {
+            "covered": true,
+            "id": "station-0",
+            "position": {
+              "x": 5136.0,
+              "z": 1536.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-1",
+            "position": {
+              "x": 4944.0,
+              "z": 1728.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-2",
+            "position": {
+              "x": 4944.0,
+              "z": 1344.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-3",
+            "position": {
+              "x": 4752.0,
+              "z": 1536.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-4",
+            "position": {
+              "x": 5136.0,
+              "z": 1728.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-5",
+            "position": {
+              "x": 5136.0,
+              "z": 1344.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-6",
+            "position": {
+              "x": 4752.0,
+              "z": 1728.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-7",
+            "position": {
+              "x": 4752.0,
+              "z": 1344.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-8",
+            "position": {
+              "x": 5328.0,
+              "z": 1536.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-9",
+            "position": {
+              "x": 4944.0,
+              "z": 1920.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-10",
+            "position": {
+              "x": 4944.0,
+              "z": 1152.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-11",
+            "position": {
+              "x": 4560.0,
+              "z": 1536.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center",
+              "independent-support-front-0",
+              "independent-support-front-1",
+              "independent-support-front-2"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-12",
+            "position": {
+              "x": 5328.0,
+              "z": 1728.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-13",
+            "position": {
+              "x": 5328.0,
+              "z": 1344.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-14",
+            "position": {
+              "x": 5136.0,
+              "z": 1920.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-15",
+            "position": {
+              "x": 5136.0,
+              "z": 1152.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-16",
+            "position": {
+              "x": 4752.0,
+              "z": 1920.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-17",
+            "position": {
+              "x": 4752.0,
+              "z": 1152.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-18",
+            "position": {
+              "x": 4560.0,
+              "z": 1728.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center",
+              "independent-support-front-0",
+              "independent-support-front-1"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-19",
+            "position": {
+              "x": 4560.0,
+              "z": 1344.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center",
+              "independent-support-front-1",
+              "independent-support-front-2"
+            ]
+          },
+          {
+            "covered": true,
+            "id": "station-20",
+            "position": {
+              "x": 5328.0,
+              "z": 1920.0
+            },
+            "radius": 17.5,
+            "support_ids": [
+              "independent-support-center"
+            ]
+          }
+        ],
+        "stations_covered": true,
+        "status": "covered",
+        "supports": [
+          {
+            "assembly_margin": 40.0,
+            "definition": "armhlt",
+            "id": "independent-support-center",
+            "position": {
+              "x": 4944.0,
+              "z": 1536.0
+            },
+            "reasons": [
+              "positive_nominal_ground_damage"
+            ],
+            "status": "eligible",
+            "weapon_ranges": [
+              620.0
+            ]
+          },
+          {
+            "assembly_margin": -851.9641248391104,
+            "definition": "armhlt",
+            "id": "independent-support-front-0",
+            "position": {
+              "x": 4104.0,
+              "z": 1836.0
+            },
+            "reasons": [
+              "positive_nominal_ground_damage"
+            ],
+            "status": "eligible",
+            "weapon_ranges": [
+              620.0
+            ]
+          },
+          {
+            "assembly_margin": -800.0,
+            "definition": "armhlt",
+            "id": "independent-support-front-1",
+            "position": {
+              "x": 4104.0,
+              "z": 1536.0
+            },
+            "reasons": [
+              "positive_nominal_ground_damage"
+            ],
+            "status": "eligible",
+            "weapon_ranges": [
+              620.0
+            ]
+          },
+          {
+            "assembly_margin": -851.9641248391104,
+            "definition": "armhlt",
+            "id": "independent-support-front-2",
+            "position": {
+              "x": 4104.0,
+              "z": 1236.0
+            },
+            "reasons": [
+              "positive_nominal_ground_damage"
+            ],
+            "status": "eligible",
+            "weapon_ranges": [
+              620.0
+            ]
+          }
+        ]
+      },
+      "assembly_circle": {
+        "arrival_inset": 18.0,
+        "body_radius_margin": 17.5,
+        "center": {
+          "x": 4944,
+          "z": 1536
+        },
+        "claim": "simultaneous geometric capacity witness; native route/arrival remains unproven",
+        "fixed_reservations": [
+          {
+            "x": 4944,
+            "z": 1536
+          },
+          {
+            "x": 4104,
+            "z": 1836
+          },
+          {
+            "x": 4104,
+            "z": 1536
+          },
+          {
+            "x": 4104,
+            "z": 1236
+          },
+          {
+            "x": 3144,
+            "z": 2472
+          },
+          {
+            "x": 5144,
+            "z": 572
+          }
+        ],
+        "obligated_mobile_units": 20,
+        "points": [
+          {
+            "x": 5136.0,
+            "z": 1536.0
+          },
+          {
+            "x": 4944.0,
+            "z": 1728.0
+          },
+          {
+            "x": 4944.0,
+            "z": 1344.0
+          },
+          {
+            "x": 4752.0,
+            "z": 1536.0
+          },
+          {
+            "x": 5136.0,
+            "z": 1728.0
+          },
+          {
+            "x": 5136.0,
+            "z": 1344.0
+          },
+          {
+            "x": 4752.0,
+            "z": 1728.0
+          },
+          {
+            "x": 4752.0,
+            "z": 1344.0
+          },
+          {
+            "x": 5328.0,
+            "z": 1536.0
+          },
+          {
+            "x": 4944.0,
+            "z": 1920.0
+          },
+          {
+            "x": 4944.0,
+            "z": 1152.0
+          },
+          {
+            "x": 4560.0,
+            "z": 1536.0
+          },
+          {
+            "x": 5328.0,
+            "z": 1728.0
+          },
+          {
+            "x": 5328.0,
+            "z": 1344.0
+          },
+          {
+            "x": 5136.0,
+            "z": 1920.0
+          },
+          {
+            "x": 5136.0,
+            "z": 1152.0
+          },
+          {
+            "x": 4752.0,
+            "z": 1920.0
+          },
+          {
+            "x": 4752.0,
+            "z": 1152.0
+          },
+          {
+            "x": 4560.0,
+            "z": 1728.0
+          },
+          {
+            "x": 4560.0,
+            "z": 1344.0
+          },
+          {
+            "x": 5328.0,
+            "z": 1920.0
+          }
+        ],
+        "radius": 580,
+        "spacing": 192.0,
+        "spare_stations": 1
+      },
+      "deadline_derivation": {
+        "deadline": 3600,
+        "engagement_allowance_seconds": 30,
+        "opposing_attack_approach_seconds": 0.0,
+        "slowest_speed": 45,
+        "ticks_per_second": 30,
+        "transit_multiplier": 1.5,
+        "travel_distance_upper_bound": 2654.46943851309
+      },
+      "family": "20v40-supported-withdraw",
+      "file": "development/20v40-supported-withdraw-b.json",
+      "fixed_counts_by_side": {
+        "0": {
+          "armed_support": 4,
+          "radar": 2,
+          "target_asset": 0
+        },
+        "1": {
+          "armed_support": 0,
+          "radar": 1,
+          "target_asset": 0
+        }
+      },
+      "forces": {
+        "independent_support": {
+          "definitions": {
+            "armhlt": 4
+          },
+          "energy": 18800.0,
+          "health": 10400.0,
+          "metal": 1760.0,
+          "nominal_dps": 860.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 4
+        },
+        "opponent_mobile": {
+          "definitions": {
+            "armart": 8,
+            "armflash": 8,
+            "armpw": 8,
+            "armrock": 8,
+            "armwar": 8
+          },
+          "energy": 64800.0,
+          "health": 32240.0,
+          "metal": 5512.0,
+          "nominal_dps": 3575.797633618931,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 40
+        },
+        "own_mobile": {
+          "definitions": {
+            "armart": 4,
+            "armflash": 4,
+            "armpw": 4,
+            "armrock": 4,
+            "armwar": 4
+          },
+          "energy": 32400.0,
+          "health": 16120.0,
+          "metal": 2756.0,
+          "nominal_dps": 1787.8988168094652,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 20
+        },
+        "sensors": {
+          "definitions": {
+            "armrad": 3
+          },
+          "energy": 1890.0,
+          "health": 540.0,
+          "metal": 180.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 3
+        },
+        "target_assets": {
+          "definitions": {},
+          "energy": 0.0,
+          "health": 0.0,
+          "metal": 0.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 0
+        }
+      },
+      "id": "20v40-supported-withdraw-b",
+      "independent_fixed_counts": {
+        "armed_support": 4,
+        "radar": 3,
+        "target_asset": 0
+      },
+      "label_note": "authored exposed measurement case only; competing-fire and preservation evidence required before any teaching claim",
+      "mission": "withdraw",
+      "mobile_counts": [
+        20,
+        40
+      ],
+      "positive_training_label": false,
+      "pressure": "ordinary opposing Raid or Defend with own physical radar contacts; no referee inputs or detached mobile scout",
+      "seed": 709,
+      "support_coverage_requirement": "incoming entry and every declared station body disk covered by actual damaging weapon range",
+      "variant": "b"
+    },
+    {
+      "armed_support": null,
+      "assembly_circle": null,
+      "deadline_derivation": {
+        "deadline": 4500,
+        "engagement_allowance_seconds": 30,
+        "opposing_attack_approach_seconds": 0.0,
+        "slowest_speed": 45,
+        "ticks_per_second": 30,
+        "transit_multiplier": 1.5,
+        "travel_distance_upper_bound": 3409.9524923376866
+      },
+      "family": "40v10-raid",
+      "file": "train/40v10-raid-a.json",
+      "fixed_counts_by_side": {
+        "0": {
+          "armed_support": 0,
+          "radar": 1,
+          "target_asset": 0
+        },
+        "1": {
+          "armed_support": 0,
+          "radar": 1,
+          "target_asset": 1
+        }
+      },
+      "forces": {
+        "independent_support": {
+          "definitions": {},
+          "energy": 0.0,
+          "health": 0.0,
+          "metal": 0.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 0
+        },
+        "opponent_mobile": {
+          "definitions": {
+            "armart": 2,
+            "armflash": 2,
+            "armpw": 2,
+            "armrock": 2,
+            "armwar": 2
+          },
+          "energy": 16200.0,
+          "health": 8060.0,
+          "metal": 1378.0,
+          "nominal_dps": 893.9494084047328,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 10
+        },
+        "own_mobile": {
+          "definitions": {
+            "armart": 8,
+            "armflash": 8,
+            "armpw": 8,
+            "armrock": 8,
+            "armwar": 8
+          },
+          "energy": 64800.0,
+          "health": 32240.0,
+          "metal": 5512.0,
+          "nominal_dps": 3575.797633618931,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 40
+        },
+        "sensors": {
+          "definitions": {
+            "armrad": 2
+          },
+          "energy": 1260.0,
+          "health": 360.0,
+          "metal": 120.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 2
+        },
+        "target_assets": {
+          "definitions": {
+            "armlab": 1
+          },
+          "energy": 950.0,
+          "health": 2900.0,
+          "metal": 500.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 1
+        }
+      },
+      "id": "40v10-raid-a",
+      "independent_fixed_counts": {
+        "armed_support": 0,
+        "radar": 2,
+        "target_asset": 1
+      },
+      "label_note": "authored exposed measurement case only; competing-fire and preservation evidence required before any teaching claim",
+      "mission": "raid",
+      "mobile_counts": [
+        40,
+        10
+      ],
+      "positive_training_label": false,
+      "pressure": "ordinary opposing Raid or Defend with own physical radar contacts; no referee inputs or detached mobile scout",
+      "seed": 701,
+      "support_coverage_requirement": "incoming entry and every declared station body disk covered by actual damaging weapon range",
+      "variant": "a"
+    },
+    {
+      "armed_support": null,
+      "assembly_circle": null,
+      "deadline_derivation": {
+        "deadline": 4500,
+        "engagement_allowance_seconds": 30,
+        "opposing_attack_approach_seconds": 0.0,
+        "slowest_speed": 45,
+        "ticks_per_second": 30,
+        "transit_multiplier": 1.5,
+        "travel_distance_upper_bound": 3409.9524923376866
+      },
+      "family": "40v10-raid",
+      "file": "development/40v10-raid-b.json",
+      "fixed_counts_by_side": {
+        "0": {
+          "armed_support": 0,
+          "radar": 1,
+          "target_asset": 0
+        },
+        "1": {
+          "armed_support": 0,
+          "radar": 1,
+          "target_asset": 1
+        }
+      },
+      "forces": {
+        "independent_support": {
+          "definitions": {},
+          "energy": 0.0,
+          "health": 0.0,
+          "metal": 0.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 0
+        },
+        "opponent_mobile": {
+          "definitions": {
+            "armart": 2,
+            "armflash": 2,
+            "armpw": 2,
+            "armrock": 2,
+            "armwar": 2
+          },
+          "energy": 16200.0,
+          "health": 8060.0,
+          "metal": 1378.0,
+          "nominal_dps": 893.9494084047328,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 10
+        },
+        "own_mobile": {
+          "definitions": {
+            "armart": 8,
+            "armflash": 8,
+            "armpw": 8,
+            "armrock": 8,
+            "armwar": 8
+          },
+          "energy": 64800.0,
+          "health": 32240.0,
+          "metal": 5512.0,
+          "nominal_dps": 3575.797633618931,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 40
+        },
+        "sensors": {
+          "definitions": {
+            "armrad": 2
+          },
+          "energy": 1260.0,
+          "health": 360.0,
+          "metal": 120.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 2
+        },
+        "target_assets": {
+          "definitions": {
+            "armlab": 1
+          },
+          "energy": 950.0,
+          "health": 2900.0,
+          "metal": 500.0,
+          "nominal_dps": 0.0,
+          "nominal_dps_note": "catalog damage*burst*projectiles/reload; not delivered damage, target eligibility or force parity",
+          "units": 1
+        }
+      },
+      "id": "40v10-raid-b",
+      "independent_fixed_counts": {
+        "armed_support": 0,
+        "radar": 2,
+        "target_asset": 1
+      },
+      "label_note": "authored exposed measurement case only; competing-fire and preservation evidence required before any teaching claim",
+      "mission": "raid",
+      "mobile_counts": [
+        40,
+        10
+      ],
+      "positive_training_label": false,
+      "pressure": "ordinary opposing Raid or Defend with own physical radar contacts; no referee inputs or detached mobile scout",
+      "seed": 709,
+      "support_coverage_requirement": "incoming entry and every declared station body disk covered by actual damaging weapon range",
+      "variant": "b"
+    }
+  ],
+  "catalog_sha256": "e2d919964b4ab466529989c7872bccaa4959b5c920bf2c45cc5e2464fc4f6c48",
+  "catalog_source": "examples\\bar-withdrawal-controls\\inputs\\catalog.json",
+  "game_version": "BAR source 138018b6b2005cac07b4389d750c9d1f0273c0a4; bounded tactical approximations",
+  "generator_sha256": "4d0dbbfd6d0c3f073cfd5446b30035570f68c9dfd48c36c79b882b5b0b490c17",
+  "map_size": {
+    "x": 6144,
+    "z": 3072
+  },
+  "outputs": {
+    "development/10v40-supported-withdraw-b.json": "3d25af698d3d3bb4b9252daa2efc26c0f5ba9aec227d8343551d75a502543978",
+    "development/20v20-defend-b.json": "e265f0262dc970de58dca300afe6029b2f0f3b8738ec90ccd22b51a7d3456a67",
+    "development/20v20-raid-b.json": "2526c7edf4d0f2b2c342a661bff608bde542a46152baa89c294387dbb9868bbf",
+    "development/20v40-supported-withdraw-b.json": "531524e20c3ea3e7366f0b81280ef6ae04802ca8de4a1a75b50a32f37c9cb090",
+    "development/40v10-raid-b.json": "1c4c09fb42c6e1eabf1f1e147d12498b509b317fd5f5fd9e261ba3e91c49e3e4",
+    "inputs/catalog.json": "e2d919964b4ab466529989c7872bccaa4959b5c920bf2c45cc5e2464fc4f6c48",
+    "inputs/map.json": "2155353c4dfdf2e092ccc9074493d7d7f8120bf699a7559f45ab5be3e86fa89a",
+    "train/10v40-supported-withdraw-a.json": "1ccba90f34049d237cb3fa8d52ca47157128966c58b87efcc635fac8ee5c4414",
+    "train/20v20-defend-a.json": "aeb550122db805b615498fc4e4f68837a74c716ff986f93eaed668f4d7c25d32",
+    "train/20v20-raid-a.json": "03dd56dfd7a720237b50d40dd68a1bcc77ed862bb786f06e10eeb3fba32890df",
+    "train/20v40-supported-withdraw-a.json": "8c6efe879d0e1858bd089d2afc96b045164f2940da3919ebaefceae245c8d4ca",
+    "train/40v10-raid-a.json": "18b4ee7a3bbc446bc1cb92aabdf34a82350be6b7d93a3ba76944da9b03619989"
+  },
+  "ownership": "all mobile Combat units join their side's platoon; armed stationary non-factory buildings remain independent Structure, not mobile garrison",
+  "provenance": "byte-identical pinned ACH-1043 catalog; no native catalog/physics edits; new scaled synthetic map only",
+  "run_budget": {
+    "capture_budget_mib_each": 300,
+    "compact_cells": 10,
+    "comparison_arms": 2,
+    "maximum_full_captures": 2,
+    "preselected_captures": [
+      "20v20-raid-a",
+      "10v40-supported-withdraw-a"
+    ]
+  },
+  "schema_version": 1,
+  "source_map_sha256": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+  "status": "NEW exposed training/development cells; acceptance precedes native runs",
+  "task": "ACH-1046"
+}

@@ -1,0 +1,544 @@
+{
+  "schema_version": 1,
+  "name": "Armada adaptive opening no-wind",
+  "catalog_path": "../wind-inputs/catalog.json",
+  "map_path": "../adaptive-inputs/no-wind-map.json",
+  "map_size": {
+    "x": 4096,
+    "z": 4096
+  },
+  "seed": 1104,
+  "max_ticks": 9000,
+  "starting_resources": {
+    "metal": 1000,
+    "energy": 1000
+  },
+  "total_starting_storage": {
+    "metal": 1000,
+    "energy": 1000
+  },
+  "investment_limit": {
+    "metal": 10000,
+    "energy": 100000
+  },
+  "decision_interval_ticks": 1,
+  "starts": [
+    {
+      "definition": "armcom",
+      "position": {
+        "x": 640,
+        "z": 768
+      }
+    },
+    {
+      "definition": "armcom",
+      "position": {
+        "x": 3456,
+        "z": 3328
+      }
+    }
+  ],
+  "plans": [
+    [
+      {
+        "kind": "build",
+        "definition": "armmex",
+        "position": {
+          "x": 768,
+          "z": 768
+        },
+        "facing": "east",
+        "deadline_ticks": 6000,
+        "producer_definition": "armcom",
+        "after": []
+      },
+      {
+        "kind": "build",
+        "definition": "armsolar",
+        "position": {
+          "x": 584,
+          "z": 1032
+        },
+        "facing": "east",
+        "deadline_ticks": 6000,
+        "producer_definition": "armcom",
+        "after": [
+          0
+        ]
+      },
+      {
+        "kind": "build",
+        "definition": "armsolar",
+        "position": {
+          "x": 936,
+          "z": 1032
+        },
+        "facing": "east",
+        "deadline_ticks": 6000,
+        "producer_definition": "armcom",
+        "after": [
+          1
+        ]
+      },
+      {
+        "kind": "build",
+        "definition": "armlab",
+        "position": {
+          "x": 1120,
+          "z": 736
+        },
+        "facing": "east",
+        "deadline_ticks": 6000,
+        "producer_definition": "armcom",
+        "after": [
+          2
+        ]
+      },
+      {
+        "kind": "produce",
+        "definition": "armck",
+        "position": {
+          "x": 1120,
+          "z": 736
+        },
+        "facing": "east",
+        "deadline_ticks": 6000,
+        "producer_definition": "armlab",
+        "after": [
+          3
+        ]
+      },
+      {
+        "kind": "build",
+        "definition": "armsolar",
+        "position": {
+          "x": 584,
+          "z": 1320
+        },
+        "facing": "east",
+        "deadline_ticks": 6000,
+        "producer_definition": "armcom",
+        "after": [
+          3
+        ]
+      },
+      {
+        "kind": "build",
+        "definition": "armsolar",
+        "position": {
+          "x": 936,
+          "z": 1320
+        },
+        "facing": "east",
+        "deadline_ticks": 6000,
+        "producer_definition": "armcom",
+        "after": [
+          5
+        ]
+      },
+      {
+        "kind": "build",
+        "definition": "armrad",
+        "position": {
+          "x": 1120,
+          "z": 1056
+        },
+        "facing": "east",
+        "deadline_ticks": 6000,
+        "producer_definition": "armcom",
+        "after": [
+          6
+        ]
+      },
+      {
+        "kind": "build",
+        "definition": "armllt",
+        "position": {
+          "x": 1008,
+          "z": 960
+        },
+        "facing": "east",
+        "deadline_ticks": 6000,
+        "producer_definition": "armcom",
+        "after": [
+          7
+        ]
+      },
+      {
+        "kind": "build",
+        "definition": "armmex",
+        "position": {
+          "x": 768,
+          "z": 1920
+        },
+        "facing": "east",
+        "deadline_ticks": 6000,
+        "producer_definition": "armck",
+        "after": [
+          4
+        ]
+      },
+      {
+        "kind": "build",
+        "definition": "armmex",
+        "position": {
+          "x": 1920,
+          "z": 768
+        },
+        "facing": "east",
+        "deadline_ticks": 6000,
+        "producer_definition": "armck",
+        "after": [
+          9
+        ]
+      },
+      {
+        "kind": "produce",
+        "definition": "armflea",
+        "position": {
+          "x": 1128,
+          "z": 744
+        },
+        "facing": "east",
+        "deadline_ticks": 6000,
+        "producer_definition": "armlab",
+        "after": [
+          4
+        ]
+      },
+      {
+        "kind": "produce",
+        "definition": "armwar",
+        "position": {
+          "x": 1128,
+          "z": 744
+        },
+        "facing": "east",
+        "deadline_ticks": 6000,
+        "producer_definition": "armlab",
+        "after": [
+          11
+        ]
+      },
+      {
+        "kind": "produce",
+        "definition": "armrock",
+        "position": {
+          "x": 1120,
+          "z": 736
+        },
+        "facing": "east",
+        "deadline_ticks": 6000,
+        "producer_definition": "armlab",
+        "after": [
+          12
+        ]
+      },
+      {
+        "kind": "produce",
+        "definition": "armpw",
+        "position": {
+          "x": 1120,
+          "z": 736
+        },
+        "facing": "east",
+        "deadline_ticks": 6000,
+        "producer_definition": "armlab",
+        "after": [
+          13
+        ]
+      },
+      {
+        "kind": "produce",
+        "definition": "armpw",
+        "position": {
+          "x": 1120,
+          "z": 736
+        },
+        "facing": "east",
+        "deadline_ticks": 6000,
+        "producer_definition": "armlab",
+        "after": [
+          14
+        ]
+      },
+      {
+        "kind": "produce",
+        "definition": "armpw",
+        "position": {
+          "x": 1120,
+          "z": 736
+        },
+        "facing": "east",
+        "deadline_ticks": 6000,
+        "producer_definition": "armlab",
+        "after": [
+          15
+        ]
+      }
+    ],
+    [
+      {
+        "kind": "build",
+        "definition": "armmex",
+        "position": {
+          "x": 3328,
+          "z": 3328
+        },
+        "facing": "west",
+        "deadline_ticks": 6000,
+        "producer_definition": "armcom",
+        "after": []
+      },
+      {
+        "kind": "build",
+        "definition": "armsolar",
+        "position": {
+          "x": 3512,
+          "z": 3064
+        },
+        "facing": "west",
+        "deadline_ticks": 6000,
+        "producer_definition": "armcom",
+        "after": [
+          0
+        ]
+      },
+      {
+        "kind": "build",
+        "definition": "armsolar",
+        "position": {
+          "x": 3160,
+          "z": 3064
+        },
+        "facing": "west",
+        "deadline_ticks": 6000,
+        "producer_definition": "armcom",
+        "after": [
+          1
+        ]
+      },
+      {
+        "kind": "build",
+        "definition": "armlab",
+        "position": {
+          "x": 2976,
+          "z": 3360
+        },
+        "facing": "west",
+        "deadline_ticks": 6000,
+        "producer_definition": "armcom",
+        "after": [
+          2
+        ]
+      },
+      {
+        "kind": "produce",
+        "definition": "armck",
+        "position": {
+          "x": 2976,
+          "z": 3360
+        },
+        "facing": "west",
+        "deadline_ticks": 6000,
+        "producer_definition": "armlab",
+        "after": [
+          3
+        ]
+      },
+      {
+        "kind": "build",
+        "definition": "armsolar",
+        "position": {
+          "x": 3512,
+          "z": 2776
+        },
+        "facing": "west",
+        "deadline_ticks": 6000,
+        "producer_definition": "armcom",
+        "after": [
+          3
+        ]
+      },
+      {
+        "kind": "build",
+        "definition": "armsolar",
+        "position": {
+          "x": 3160,
+          "z": 2776
+        },
+        "facing": "west",
+        "deadline_ticks": 6000,
+        "producer_definition": "armcom",
+        "after": [
+          5
+        ]
+      },
+      {
+        "kind": "build",
+        "definition": "armrad",
+        "position": {
+          "x": 2976,
+          "z": 3040
+        },
+        "facing": "west",
+        "deadline_ticks": 6000,
+        "producer_definition": "armcom",
+        "after": [
+          6
+        ]
+      },
+      {
+        "kind": "build",
+        "definition": "armllt",
+        "position": {
+          "x": 3088,
+          "z": 3136
+        },
+        "facing": "west",
+        "deadline_ticks": 6000,
+        "producer_definition": "armcom",
+        "after": [
+          7
+        ]
+      },
+      {
+        "kind": "build",
+        "definition": "armmex",
+        "position": {
+          "x": 3328,
+          "z": 2176
+        },
+        "facing": "west",
+        "deadline_ticks": 6000,
+        "producer_definition": "armck",
+        "after": [
+          4
+        ]
+      },
+      {
+        "kind": "build",
+        "definition": "armmex",
+        "position": {
+          "x": 2176,
+          "z": 3328
+        },
+        "facing": "west",
+        "deadline_ticks": 6000,
+        "producer_definition": "armck",
+        "after": [
+          9
+        ]
+      },
+      {
+        "kind": "produce",
+        "definition": "armflea",
+        "position": {
+          "x": 2968,
+          "z": 3352
+        },
+        "facing": "west",
+        "deadline_ticks": 6000,
+        "producer_definition": "armlab",
+        "after": [
+          4
+        ]
+      },
+      {
+        "kind": "produce",
+        "definition": "armwar",
+        "position": {
+          "x": 2968,
+          "z": 3352
+        },
+        "facing": "west",
+        "deadline_ticks": 6000,
+        "producer_definition": "armlab",
+        "after": [
+          11
+        ]
+      },
+      {
+        "kind": "produce",
+        "definition": "armrock",
+        "position": {
+          "x": 2976,
+          "z": 3360
+        },
+        "facing": "west",
+        "deadline_ticks": 6000,
+        "producer_definition": "armlab",
+        "after": [
+          12
+        ]
+      },
+      {
+        "kind": "produce",
+        "definition": "armpw",
+        "position": {
+          "x": 2976,
+          "z": 3360
+        },
+        "facing": "west",
+        "deadline_ticks": 6000,
+        "producer_definition": "armlab",
+        "after": [
+          13
+        ]
+      },
+      {
+        "kind": "produce",
+        "definition": "armpw",
+        "position": {
+          "x": 2976,
+          "z": 3360
+        },
+        "facing": "west",
+        "deadline_ticks": 6000,
+        "producer_definition": "armlab",
+        "after": [
+          14
+        ]
+      },
+      {
+        "kind": "produce",
+        "definition": "armpw",
+        "position": {
+          "x": 2976,
+          "z": 3360
+        },
+        "facing": "west",
+        "deadline_ticks": 6000,
+        "producer_definition": "armlab",
+        "after": [
+          15
+        ]
+      }
+    ]
+  ],
+  "qualification_stage": "C",
+  "combat_simulation": true,
+  "operations": true,
+  "scout_definitions": [
+    "armflea"
+  ],
+  "capture_replay": true,
+  "builder_work": true,
+  "adaptive_energy": {
+    "wind_contract_path": "../wind-inputs/wind-contract.json"
+  },
+  "temporal_scoring": {
+    "normalizers": {
+      "usable_metal": 300000,
+      "usable_energy": 300000,
+      "combat_dps": 30000,
+      "combat_hp": 300000
+    },
+    "weights": {
+      "usable_metal": 1,
+      "usable_energy": 1,
+      "combat_dps": 1,
+      "combat_hp": 1
+    }
+  }
+}

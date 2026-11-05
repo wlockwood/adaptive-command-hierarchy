@@ -2,10 +2,13 @@
   "use strict";
   const $ = name => document.getElementById(name);
   const M = globalThis.ACHModel;
+  const V = globalThis.ACHViewport, I = globalThis.ACHIcons;
   const colors = ["#59a5ff", "#f0a15d"];
-  let data, prepared, state, tick = 0, mode = "side0", brainSide = 0, selection = null;
+  let data, prepared, state, tick = 0, mode = "side0", brainSide = 0, selection = null, platoonId = null;
   let playing = false, lastTime = 0, fractionalTick = 0, eventLimit = 100, animationFrame = null;
   let hitTargets = [], transform = null;
+  let terrainCache = null;
+  let camera = null, icons = null;
   const canvas = $("map"), ctx = canvas.getContext("2d");
   const text = (element, value) => { element.textContent = value == null ? "—" : String(value); return element; };
   function element(tag, className, value) {
@@ -30,7 +33,8 @@
   }
   function empty(container, message) { container.append(element("p", "empty-copy", message)); }
   function render() {
-    state = M.snapshot(prepared, tick, mode, brainSide);
+    state = M.snapshot(prepared, tick, mode, brainSide, platoonId);
+    platoonId = state.selectedPlatoon;
     if (!M.select(state, selection)) selection = null;
     $("scrubber").value = String(tick);
     $("tick-input").value = String(tick);
@@ -43,7 +47,35 @@
     $("step-forward").disabled = tick >= data.final_tick;
     text($("brain-label"), `SIDE ${state.side}`);
     $("brain-label").classList.toggle("side1", state.side === 1);
-    renderMetrics(); renderHierarchy(); renderMission(); renderSelection(); renderEvents(); renderOutcome(); renderFeatureStatus(); draw();
+    renderPlatoons(); renderMetrics(); renderHierarchy(); renderMission(); renderSelection(); renderEvents(); renderOutcome(); renderFeatureStatus(); draw();
+    if (globalThis.ACHOpening) globalThis.ACHOpening.render(data, tick, state.side, state.referee);
+  }
+  function setPlatoon(value) {
+    pause(); platoonId = value || null; eventLimit = 100; render();
+    text($("announcement"), state.selectedPlatoon ? `Inspecting platoon ${state.selectedPlatoon}. All team contacts remain visible.` : "Inspecting all platoons.");
+  }
+  function renderPlatoons() {
+    $("platoon-control").hidden = !state.team;
+    $("team-objectives").hidden = !state.team;
+    const selector = $("platoon-select"), overview = $("team-objectives-detail");
+    selector.replaceChildren(); overview.replaceChildren();
+    const all = element("option", "", "All platoons"); all.value = ""; selector.append(all);
+    if (!state.team) return;
+    for (const platoon of state.team.platoons) {
+      const label = `Platoon ${platoon.id} · ${human(platoon.mission?.kind)}`;
+      const option = element("option", "", label); option.value = platoon.id; selector.append(option);
+      const card = element("button", "objective-card"); card.type = "button";
+      card.dataset.platoonId = platoon.id;
+      card.classList.toggle("selected", state.selectedPlatoon === platoon.id);
+      card.setAttribute("aria-pressed", String(state.selectedPlatoon === platoon.id));
+      card.append(element("strong", "", label), element("span", "objective-intent", M.objectiveText(platoon.mission)));
+      const status = platoon.report?.status;
+      card.append(element("span", `status-tag ${status || ""}`, status ? human(status) : "No report for revision"));
+      card.append(element("small", "", `${platoon.units.length} assigned units${platoon.mission?.deadline == null ? "" : ` · deadline ${platoon.mission.deadline}`}`));
+      card.addEventListener("click", () => setPlatoon(platoon.id)); overview.append(card);
+    }
+    selector.value = state.selectedPlatoon || "";
+    overview.append(element("p", "team-context-note", "Platoon selection changes mission and event details. All team units, assets and legal contacts stay on the map."));
   }
   function renderMetrics() {
     const box = $("actor-metrics"); box.replaceChildren();
@@ -85,6 +117,7 @@
     const root = element("div", "tree-root"), heading = element("div", "node-head");
     heading.append(element("span", "tier-icon", "ST"), element("span", "", "Strategy"), element("small", "", "controller 1")); root.append(heading); box.append(root);
     const operations = node(root, "Operations", "OP", "2");
+    if (state.team) { renderTeamHierarchy(operations, root); return; }
     const platoon = node(operations, "Platoon", "PL", "10");
     for (const squad of state.hierarchy.squads) {
       const group = node(platoon, squad.id == null ? `Controller ${squad.owner}` : `Squad ${squad.id}`, "SQ", `${squad.units.length} units`);
@@ -100,10 +133,49 @@
       for (const unit of state.hierarchy.unassigned) group.append(unitButton(unit));
     }
   }
+  function renderTeamHierarchy(operations, root) {
+    for (const platoon of state.team.platoons) {
+      const group = node(operations, `Platoon ${platoon.id}`, "PL", `${platoon.units.length} units`);
+      group.classList.toggle("selected-platoon", state.selectedPlatoon === platoon.id);
+      const inspect = element("button", "platoon-context-button", `${human(platoon.mission?.kind)} · inspect`);
+      inspect.type = "button"; inspect.setAttribute("aria-label", `Inspect platoon ${platoon.id}`);
+      inspect.addEventListener("click", () => setPlatoon(platoon.id)); group.append(inspect);
+      for (const squad of platoon.hierarchy.squads) {
+        const branch = node(group, squad.id == null ? "Unmapped squad" : `Squad ${squad.id}`, "SQ", `${squad.units.length} units`);
+        if (squad.report) branch.append(element("p", "node-footnote", `${human(squad.report.executing)} · quality ${percent(squad.report.quality)}`));
+        for (const unit of squad.units) branch.append(unitButton(unit));
+      }
+      if (platoon.hierarchy.scout?.units.length) {
+        const scouts = node(group, "Scouts", "SC", `${platoon.hierarchy.scout.units.length} units`);
+        for (const unit of platoon.hierarchy.scout.units) scouts.append(unitButton(unit));
+      }
+      if (platoon.hierarchy.unassigned.length) {
+        const unknown = node(group, "Ownership not recorded", "?", platoon.hierarchy.unassigned.length);
+        for (const unit of platoon.hierarchy.unassigned) unknown.append(unitButton(unit));
+      }
+      if (!platoon.units.length) group.append(element("p", "node-footnote", "No currently assigned living units."));
+    }
+    for (const [name, icon, units] of [["Reserve", "RS", state.team.reserve], ["Transferring", "TR", state.team.transferring]]) {
+      const group = node(operations, name, icon, `${units.length} units`);
+      for (const unit of units) group.append(unitButton(unit));
+      if (!units.length) group.append(element("p", "node-footnote", name === "Reserve" ? "No reserve units." : "No transfers pending."));
+    }
+    const lost = node(operations, "Lost", "—", `${state.team.lost.length} units`);
+    for (const assignment of state.team.lost) lost.append(element("p", "lost-unit", `Unit ${assignment.unit} · ${assignment.platoon == null ? "reserve" : `platoon ${assignment.platoon}`}`));
+    const assignments = new Set(state.team.assignments.map(value => value.unit));
+    const others = state.ownUnits.filter(unit => !assignments.has(String(unit.id)));
+    if (others.length) {
+      const assets = node(root, "Other owned units & assets", "QM", `${others.length} units`);
+      for (const unit of others) assets.append(unitButton(unit));
+    }
+    for (const transfer of state.team.transfers) operations.append(element("p", "transfer-note",
+      `Tick ${transfer.tick}: unit ${transfer.unit} · ${transfer.from == null ? "reserve" : `platoon ${transfer.from}`} → ${transfer.to == null ? "reserve" : `platoon ${transfer.to}`}`));
+  }
   function renderMission() {
     const box = $("mission-detail"); box.replaceChildren();
     const mission = state.mission, report = state.report;
-    if (!mission) { empty(box, "No mission recorded by this tick."); return; }
+    if (!mission) { empty(box, state.team ? "Choose a platoon to inspect its mission and execution. The overview above shows every current objective." : "No mission recorded by this tick."); return; }
+    if (state.team) box.append(element("p", "detail-subtitle", `Platoon ${state.selectedPlatoon}`));
     box.append(element("div", "detail-title", human(mission.kind)), element("p", "detail-subtitle", `Mission ${mission.id} · revision ${mission.revision}`));
     box.append(element("span", `status-tag ${report?.status || ""}`, report ? human(report.status) : "No report for revision"));
     const rows = [["Intent", human(mission.intent)], ["Region", `${position(mission.region?.center)} · r ${number(mission.region?.radius)}`], ["Rally", position(mission.rally)], ["Deadline", mission.deadline == null ? "Not recorded" : `tick ${mission.deadline}`], ["Status reason", human(report?.terminal_reason ?? report?.blocker)], ["Progress", percent(report?.progress)]];
@@ -184,13 +256,18 @@
     if (selected.kind === "contact") {
       box.append(element("div", "detail-title", item.identity ?? "Unknown contact"), element("p", "detail-subtitle", `Contact ${item.id}`));
       box.append(details([["Disclosure", human(item.visibility)], ["Position", position(item.position)], ["Position error", `${number(item.position_error)} world units`], ["Age", `${number(item.age_seconds)} s`], ["Health", percent(item.health_fraction)], ["Heading", "Unknown · not disclosed"]]));
+      renderDamageEvidence(box, selected.damage, true);
       empty(box, "Contacts carry no inferred orders, ownership, or weapon direction."); return;
     }
     box.append(element("div", "detail-title", item.definition), element("p", "detail-subtitle", `Unit ${item.id}`));
     let owner = "No ownership recorded for this brain";
     if (selected.ownership) {
-      const id = String(selected.ownership.owner), squad = state.hierarchy.squads.find(group => group.owner === id);
-      const name = id === "3" ? "Quartermaster" : squad?.id != null ? `Squad ${squad.id}` : `Controller ${id}`;
+      const id = String(selected.ownership.owner);
+      const assignment = state.team?.assignments.find(value => value.unit === String(item.id));
+      const platoon = assignment?.platoon == null ? null : state.team.platoons.find(value => value.id === assignment.platoon);
+      const squad = (platoon?.hierarchy || state.hierarchy).squads.find(group => group.owner === id);
+      const controller = platoon?.hierarchy.scout?.owner === id ? "Scout" : squad?.id != null ? `Squad ${squad.id}` : `Controller ${id}`;
+      const name = assignment ? `${platoon ? `Platoon ${platoon.id} · ` : ""}${assignment.state === "assigned" ? controller : human(assignment.state)}` : id === "3" ? "Quartermaster" : controller;
       owner = `${name} · controller ${id} · epoch ${selected.ownership.epoch}`;
     }
     box.append(details([["Side / role", `${item.side} · ${human(item.role)}`], ["Health", `${number(item.health)} / ${number(item.max_health)}`], ["Position", position(item.position)], ["Construction", item.active ? "Active" : "Under construction"], ["Body direction", item.heading == null ? "Not recorded" : `${number(item.heading)} rad`], ["Weapon direction", item.weapon_heading == null ? "Not modeled" : `${number(item.weapon_heading)} rad`], ["Owner", owner]]));
@@ -202,6 +279,7 @@
       launches.counts.map((count, index) => `Weapon ${index + 1}: ${count.toLocaleString()}`).join(" · ")));
     if (launches.lastTick != null) launchCard.append(element("p", "launch-counts", `Latest recorded increase: tick ${launches.lastTick}`));
     box.append(launchCard);
+    renderDamageEvidence(box, selected.damage, false);
     if (selected.command) {
       const command = selected.command;
       let status = selected.result ? (selected.result.accepted ? "Command accepted" : `Command rejected: ${selected.result.reason ?? "no reason recorded"}`) : "Issued proposal · no feedback recorded yet";
@@ -220,7 +298,7 @@
     const box = $("event-list"), previousScroll = box.scrollTop; box.replaceChildren();
     for (const event of events.slice(-eventLimit).reverse()) {
       const button = element("button", `event-row${event.tick === tick ? " current" : ""}`); button.type = "button";
-      button.append(element("span", "event-tick", `t ${event.tick}`), element("span", "event-tier", human(event.tier)), element("span", "event-name", human(event.event)), element("span", "event-detail", event.detail));
+      button.append(element("span", "event-tick", `t ${event.tick}`), element("span", "event-tier", `${human(event.tier)}${event.platoon == null ? "" : ` · P${event.platoon}`}`), element("span", "event-name", human(event.event)), element("span", "event-detail", event.detail));
       button.title = `Inspect tick ${event.tick}`; button.addEventListener("click", () => { pause(); seek(event.tick); text($("announcement"), `Inspecting recorded event at tick ${event.tick}.`); });
       box.append(button);
     }
@@ -239,7 +317,56 @@
       const survivalText = survival ? ` · training survival ${survival.surviving}/${survival.initial} (${percent(survival.fraction)}, ${survival.passed ? "meets" : "below"} 75%)` : "";
       box.append(element("p", "outcome-line", `Side ${outcome.side} · ${human(outcome.mission)} · referee objective ${outcome.success ? "met" : "not met"} · actor ${human(outcome.actor_status)} (${human(outcome.actor_reason)}) · survivors ${outcome.surviving_units} · losses ${outcome.losses}${survivalText}`));
     }
+    const platoons = state.summary.platoon_outcomes || [], teams = state.summary.team_outcomes || [];
+    const sides = new Set([...teams, ...platoons].map(value => value.side));
+    for (const side of sides) {
+      const outcome = teams.find(value => value.side === side), group = element("section", "team-outcome");
+      group.append(element("h3", "", `Side ${side} · ${outcome ? "team totals" : "platoon objectives"}`));
+      if (outcome) {
+        group.append(details([
+          ["Referee objectives", outcome.success ? "All met" : "Not all met"],
+          ["Actor completion", outcome.actor_completed ? "All confirmed" : "Not all confirmed"],
+          ["Surviving units", outcome.surviving_units], ["Team losses", outcome.losses], ["Reserve losses", outcome.reserve_losses]
+        ]));
+        group.append(element("p", "outcome-accounting-note", "Team totals include the reserve. Objective losses below follow assignment at the time of loss."));
+        if (outcome.economy) {
+          const economy = outcome.economy, card = element("div", "team-economy");
+          card.append(element("h4", "", "Team economy"), details([
+            ["Generated income", resources({ metal: economy.metal_generated, energy: economy.energy_generated })],
+            ["Spent", resources({ metal: economy.metal_spent, energy: economy.energy_spent })],
+            ["Overflow", resources({ metal: economy.metal_overflow, energy: economy.energy_overflow })],
+            ["Stored", resources({ metal: economy.metal_stored, energy: economy.energy_stored })],
+            ["Idle builders", `${number(economy.idle_builder_seconds)} s`],
+            ["Stalled build power", `${number(economy.stalled_build_power_seconds)} s`]
+          ]));
+          group.append(card);
+        }
+        if (outcome.combat_value) {
+          const value = outcome.combat_value, card = element("div", "team-combat-value");
+          card.append(element("h4", "", "Team combat resource costs"), details([
+            ["Initial", resources(value.initial)], ["Lost", resources(value.lost)], ["Surviving", resources(value.surviving)]
+          ]));
+          group.append(card);
+        }
+      }
+      const objectives = element("div", "platoon-outcomes");
+      for (const item of platoons.filter(value => value.side === side)) {
+        const mission = item.mission, card = element("section", "platoon-outcome");
+        card.append(element("h4", "", `Platoon ${item.platoon} · ${human(mission.kind)}`),
+          element("p", "detail-subtitle", `Mission ${mission.id} · revision ${mission.revision}`),
+          element("p", "outcome-objective", M.objectiveText(mission)), details([
+            ["Referee objective", item.success ? "met" : "not met"],
+            ["Success tick", item.objective_success_tick == null ? "Not recorded" : `tick ${item.objective_success_tick}`],
+            ["Actor completion", item.actor_completed ? "Confirmed" : "Not confirmed"],
+            ["Actor report", human(item.actor_status)], ["Actor reason", human(item.actor_reason)],
+            ["Assigned survivors", item.surviving_units], ["Assigned losses", item.losses], ["Lost resource costs", resources(item.lost_resources)]
+          ]));
+        objectives.append(card);
+      }
+      group.append(objectives); box.append(group);
+    }
   }
+  function resources(value) { return `Metal ${number(value?.metal)} · Energy ${number(value?.energy)}`; }
   function choose(value) {
     selection = M.select(state, value) ? value : null; renderHierarchy(); renderSelection(); draw();
     text($("announcement"), selection ? `Selected ${selection.kind} ${selection.id}.` : "Selection cleared.");
@@ -269,7 +396,7 @@
   function setView(value, side) {
     if (!["side0", "side1", "referee"].includes(value)) return;
     pause(); mode = value; if (side != null) brainSide = Number(side) === 1 ? 1 : 0;
-    selection = null; eventLimit = 100; $("view-mode").value = mode; $("brain-side").value = String(brainSide);
+    selection = null; platoonId = null; eventLimit = 100; $("view-mode").value = mode; $("brain-side").value = String(brainSide);
     $("brain-control").hidden = mode !== "referee";
     document.querySelector(".perspective-bar").classList.toggle("referee", mode === "referee");
     text($("evidence-note"), mode === "referee" ? "REFEREE DATA · authoritative units. Decisions belong to the selected brain." : "Owned units and legally disclosed contacts only. Orders belong to this side."); render();
@@ -279,12 +406,13 @@
     const rect = canvas.getBoundingClientRect(), width = rect.width, height = rect.height, ratio = Math.min(2, window.devicePixelRatio || 1);
     if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) { canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio); }
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0); ctx.clearRect(0, 0, width, height); ctx.fillStyle = "#111f32"; ctx.fillRect(0, 0, width, height);
-    const mapX = Math.max(1, data.map_size.x), mapZ = Math.max(1, data.map_size.z), padding = 43;
-    const scale = Math.min((width - padding * 2) / mapX, (height - padding * 2) / mapZ);
-    const offsetX = (width - mapX * scale) / 2, offsetZ = (height - mapZ * scale) / 2;
-    transform = { x: p => offsetX + p.x * scale, z: p => offsetZ + p.z * scale, scale };
+    const mapX = Math.max(1, data.map_size.x), mapZ = Math.max(1, data.map_size.z);
+    transform = V.project(data.map_size, { width, height }, camera);
+    const { scale, offsetX, offsetZ } = transform;
+    text($("map-zoom"), `${number(camera.zoom)}×`);
     hitTargets = [];
     ctx.fillStyle = "#14243a"; ctx.fillRect(offsetX, offsetZ, mapX * scale, mapZ * scale);
+    drawTerrain(offsetX, offsetZ, mapX * scale, mapZ * scale, ratio);
     ctx.strokeStyle = "#24364d"; ctx.lineWidth = 1; ctx.beginPath();
     for (let n = 0; n <= 8; n++) {
       const x = offsetX + mapX * scale * n / 8, z = offsetZ + mapZ * scale * n / 8;
@@ -295,12 +423,16 @@
     for (let n = 0; n <= 4; n++) ctx.fillText(String(Math.round(mapX * n / 4)), offsetX + mapX * scale * n / 4, offsetZ + mapZ * scale + 17);
     ctx.textAlign = "right";
     for (let n = 0; n <= 4; n++) ctx.fillText(String(Math.round(mapZ * n / 4)), offsetX - 9, offsetZ + mapZ * scale * n / 4 + 3);
-    ctx.save(); ctx.beginPath(); ctx.rect(offsetX - 14, offsetZ - 14, mapX * scale + 28, mapZ * scale + 28); ctx.clip();
+    ctx.save(); ctx.beginPath(); ctx.rect(offsetX - 40, offsetZ - 40, mapX * scale + 80, mapZ * scale + 80); ctx.clip();
+    drawMetal();
     drawFeatures();
     if ($("show-missions").checked) {
       if (state.referee) {
-        for (const side of [0, 1]) { const mission = M.snapshot(prepared, tick, "referee", side).mission; if (mission) drawMission(mission, side); }
-      } else if (state.mission) drawMission(state.mission, state.side);
+        for (const side of [0, 1]) {
+          const context = M.snapshot(prepared, tick, "referee", side);
+          for (const mission of context.team ? context.objectives : context.mission ? [context.mission] : []) drawMission(mission, side, context);
+        }
+      } else for (const mission of state.team ? state.objectives : state.mission ? [state.mission] : []) drawMission(mission, state.side, state);
     }
     const selected = M.select(state, selection);
     if (selected?.kind === "unit") {
@@ -316,15 +448,103 @@
       }
     }
     for (const contact of state.contacts) drawContact(contact);
-    for (const unit of state.units) drawUnit(unit);
+    // BAR draws structures beneath ground units, aircraft and commanders.
+    const orderedUnits = [...state.units].sort((a,b) => (icons.lookup(a.definition)?.draw_order ?? 1) - (icons.lookup(b.definition)?.draw_order ?? 1));
+    for (const unit of orderedUnits) drawUnit(unit);
     ctx.restore();
-    ctx.textAlign = "right"; ctx.font = "8px Consolas,monospace"; ctx.fillStyle = "#60758e"; ctx.fillText("SCHEMATIC · WORLD UNITS · NO TERRAIN LAYER", width - 13, height - 12);
+    ctx.textAlign = "right"; ctx.font = "8px Consolas,monospace"; ctx.fillStyle = "#60758e"; ctx.fillText(state.battlefield.valid ? "PUBLIC NATIVE MAP · X RIGHT / Z DOWN" : "SCHEMATIC · TERRAIN NOT RECORDED OR INVALID", width - 13, height - 12);
   }
-  function drawMission(mission, side) {
-    if (!mission.region?.center) return;
-    const x = transform.x(mission.region.center), z = transform.z(mission.region.center), r = mission.region.radius * transform.scale;
+  function initializeTerrain() {
+    const t = prepared.battlefield, selector = $("movement-class");
+    for (const control of ["show-terrain", "show-contours", "show-metal", "movement-class"]) $(control).disabled = !t.valid;
+    if (t.valid) for (const layer of t.passability) {
+      const option = element("option", "", layer.movement_class); option.value = layer.movement_class; selector.append(option);
+    }
+    renderTerrainStatus();
+  }
+  function renderTerrainStatus() {
+    const t = prepared.battlefield;
+    if (!t.valid) { text($("terrain-status"), `${t.error}. Older replays remain usable; no terrain is inferred from unit positions.`); return; }
+    const h = t.heights, mask = t.passability.find(g => g.movement_class === $("movement-class").value);
+    text($("terrain-status"), `Public immutable map: ${t.map_name} · height ${number(h.minimum)} to ${number(h.maximum)} (${h.cols} × ${h.rows} native samples, steps ${number(h.step_x)} × ${number(h.step_z)}) · contours approximate height only · ${mask ? `${mask.movement_class}: red cells blocked, unshaded cells terrain-passable (${mask.cols} × ${mask.rows})` : "select a named movement mask to see blocked cells"} · cyan diamonds: ${t.metal_nodes.length} metal nodes, labels are recorded yield values${t.continuous_metal_present ? "; continuous metal density is not recorded" : ""}. Masks exclude dynamic occupancy; colors do not establish slope limits or firing eligibility.`);
+  }
+  function drawTerrain(left, top, width, height, ratio) {
+    const t = state.battlefield;
+    if (!t.valid) return;
+    // Cache public terrain independently of zoom. A 32× view must not allocate
+    // a many-hundred-megapixel canvas or rebuild the terrain on every wheel step.
+    const raster = V.rasterSize({x:t.width,z:t.depth},t.heights.cols,t.heights.rows);
+    const pixelsX = raster.width, pixelsZ = raster.height,
+      key = `${pixelsX}:${pixelsZ}:${$("show-terrain").checked}:${$("show-contours").checked}:${$("movement-class").value}`;
+    if (terrainCache?.key !== key) {
+      const layerCanvas = document.createElement("canvas"); layerCanvas.width = pixelsX; layerCanvas.height = pixelsZ;
+      const brush = layerCanvas.getContext("2d"), sx = pixelsX / t.width, sz = pixelsZ / t.depth, h = t.heights;
+      if ($("show-terrain").checked) {
+        // Draw every native vertex interval, never a coarsened movement grid.
+        for (let row = 0; row < Math.max(1, h.rows - 1); row++) for (let col = 0; col < Math.max(1, h.cols - 1); col++) {
+          const x = h.cols === 1 ? 0 : h.origin_x + col * h.step_x, z = h.rows === 1 ? 0 : h.origin_z + row * h.step_z,
+            dx = h.cols === 1 ? t.width : h.step_x, dz = h.rows === 1 ? t.depth : h.step_z,
+            value = M.terrainHeight(t, x + dx / 2, z + dz / 2), level = (value - h.minimum) / Math.max(1, h.maximum - h.minimum);
+          brush.fillStyle = value < t.water_level ? `hsl(205, 35%, ${19 + level * 17}%)` : `hsl(${115 - level * 60}, 12%, ${18 + level * 26}%)`;
+          brush.fillRect(x * sx, z * sz, dx * sx + 0.5, dz * sz + 0.5);
+        }
+      }
+      if ($("show-contours").checked && h.maximum > h.minimum) {
+        brush.strokeStyle = "#d4e6df66"; brush.lineWidth = Math.max(0.7, ratio * 0.6); brush.beginPath();
+        for (let k = 1; k < 7; k++) {
+          const level = h.minimum + (h.maximum - h.minimum) * k / 7;
+          for (let row = 0; row < h.rows - 1; row++) for (let col = 0; col < h.cols - 1; col++) {
+            const x = h.origin_x + col * h.step_x, z = h.origin_z + row * h.step_z,
+              corners = [[x, z, h.values[row * h.cols + col]], [x + h.step_x, z, h.values[row * h.cols + col + 1]],
+                [x + h.step_x, z + h.step_z, h.values[(row + 1) * h.cols + col + 1]], [x, z + h.step_z, h.values[(row + 1) * h.cols + col]]], crosses = [];
+            for (let edge = 0; edge < 4; edge++) {
+              const a = corners[edge], b = corners[(edge + 1) % 4];
+              if ((a[2] < level) === (b[2] < level)) continue;
+              const fraction = (level - a[2]) / (b[2] - a[2]); crosses.push([(a[0] + (b[0] - a[0]) * fraction) * sx, (a[1] + (b[1] - a[1]) * fraction) * sz]);
+            }
+            for (let i = 0; i + 1 < crosses.length; i += 2) { brush.moveTo(...crosses[i]); brush.lineTo(...crosses[i + 1]); }
+          }
+        }
+        brush.stroke();
+      }
+      const mask = t.passability.find(g => g.movement_class === $("movement-class").value);
+      if (mask) {
+        brush.fillStyle = "#f0757573";
+        for (let row = 0; row < mask.rows; row++) for (let col = 0; col < mask.cols; col++) {
+          if (!mask.passable[row * mask.cols + col]) brush.fillRect(col * mask.cell_size_x * sx, row * mask.cell_size_z * sz, mask.cell_size_x * sx, mask.cell_size_z * sz);
+        }
+      }
+      terrainCache = { key, canvas: layerCanvas };
+    }
+    ctx.save(); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(terrainCache.canvas, left, top, width, height); ctx.restore();
+  }
+  function drawMetal() {
+    if (!state.battlefield.valid || !$("show-metal").checked) return;
+    for (const node of state.battlefield.metal_nodes) {
+      const x = transform.x(node), z = transform.z(node); ctx.beginPath(); ctx.moveTo(x, z - 4); ctx.lineTo(x + 4, z); ctx.lineTo(x, z + 4); ctx.lineTo(x - 4, z); ctx.closePath();
+      ctx.fillStyle = "#77ecdc"; ctx.fill(); ctx.strokeStyle = "#163d44"; ctx.lineWidth = 1; ctx.stroke();
+      ctx.font = "9px Consolas,monospace"; ctx.textAlign = "left"; ctx.fillStyle = "#9af1e5"; ctx.fillText(`M ${node.yield_value}`, x + 7, z - 5);
+    }
+  }
+  function drawMission(mission, side, context) {
+    let region = mission.region;
+    if (mission.platoon != null) {
+      // Team authority covers the map; label the legally known objective site.
+      // The initial disclosed site remains known after a protected asset dies.
+      const target = String(mission.target ?? mission.success?.target);
+      const initial = M.snapshot(prepared, 0, `side${side}`, side);
+      const known = [...context.ownUnits, ...context.contacts].find(unit => String(unit.id) === target)
+        || [...initial.ownUnits, ...initial.contacts].find(unit => String(unit.id) === target);
+      region = known ? { center: known.position, radius: 0 } : { center: mission.rally, radius: 0 };
+    }
+    if (!region?.center) return;
+    const x = transform.x(region.center), z = transform.z(region.center), r = region.radius * transform.scale;
     ctx.beginPath(); ctx.arc(x, z, Math.max(0, r), 0, Math.PI * 2); ctx.fillStyle = `${colors[side]}09`; ctx.fill(); ctx.strokeStyle = `${colors[side]}65`; ctx.setLineDash([5, 5]); ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = `${colors[side]}a0`; ctx.font = "9px Consolas,monospace"; ctx.textAlign = "center"; ctx.fillText(`S${side} ${human(mission.kind).toUpperCase()} · r${mission.revision}`, x, z - Math.min(r, 58) - 8);
+    ctx.fillStyle = `${colors[side]}a0`; ctx.font = "9px Consolas,monospace"; ctx.textAlign = "center";
+    const label = `S${side}${mission.platoon == null ? "" : ` P${mission.platoon}`} ${human(mission.kind).toUpperCase()} · r${mission.revision}`;
+    if (mission.platoon == null) ctx.fillText(label, x, z - Math.min(r, 58) - 8);
+    else drawTeamLabel(label, x, z - Math.min(r, 58) - 8);
     const arrival = mission.success?.kind === "reach" ? mission.success.region : null;
     if (arrival?.center && Number.isFinite(arrival.radius) && arrival.radius > 0) {
       const ax = transform.x(arrival.center), az = transform.z(arrival.center), ar = arrival.radius * transform.scale;
@@ -333,8 +553,35 @@
     }
     if (mission.rally) {
       const rx = transform.x(mission.rally), rz = transform.z(mission.rally); ctx.beginPath(); ctx.strokeStyle = `${colors[side]}a0`; ctx.moveTo(rx - 6, rz); ctx.lineTo(rx + 6, rz); ctx.moveTo(rx, rz - 6); ctx.lineTo(rx, rz + 6); ctx.stroke();
-      ctx.font = "8px Consolas,monospace"; ctx.fillStyle = `${colors[side]}a0`; ctx.textAlign = "left"; ctx.fillText("rally", rx + 8, rz + 3);
+      ctx.font = "8px Consolas,monospace"; ctx.fillStyle = `${colors[side]}a0`; ctx.textAlign = "left";
+      if (mission.platoon == null) ctx.fillText("rally", rx + 8, rz + 3);
+      else drawTeamLabel(`P${mission.platoon} rally`, rx + 8, rz + 3);
     }
+  }
+  function drawTeamLabel(label, x, z) {
+    const width = ctx.measureText(label).width;
+    const left = x - (ctx.textAlign === "center" ? width / 2 : 0);
+    // Keep complete string IDs readable near the edge of small maps.
+    ctx.textAlign = "left";
+    ctx.fillText(label, Math.max(transform.left, Math.min(transform.right - width, left)), z);
+  }
+  function renderDamageEvidence(box, damage, contact) {
+    const card = element("div", "damage-evidence");
+    card.append(element("strong", "", contact ? "Observed health-fraction loss" : "Observed HP loss"));
+    card.append(element("p", "", damage?.lastTick == null
+      ? "No comparable decrease observed"
+      : `${number(contact ? damage.amount * 100 : damage.amount)} ${contact ? "percentage-point health-fraction" : "net HP"} decrease between ticks ${damage.fromTick} and ${damage.lastTick}`));
+    card.append(element("small", "", contact
+      ? "Continuous identified LOS samples only; no hidden HP or hit attribution."
+      : "Red pulse marks the recorded endpoint, not an attributed hit."));
+    box.append(card);
+  }
+  function drawDamagePulse(x, z, damage, markerRadius = 6) {
+    if (!damage?.recent) return;
+    // A larger radius keeps HP-loss and native-launch evidence distinct.
+    ctx.beginPath(); ctx.arc(x, z, Math.max(14,markerRadius+6), 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(255, 92, 105, ${0.85 - (state.tick - damage.lastTick) * 0.08})`;
+    ctx.lineWidth = 2.5; ctx.stroke();
   }
   function drawContact(contact) {
     const x = transform.x(contact.position), z = transform.z(contact.position);
@@ -343,17 +590,25 @@
     if ($("show-errors").checked && contact.position_error > 0) {
       ctx.beginPath(); ctx.arc(x, z, contact.position_error * transform.scale, 0, Math.PI * 2); ctx.fillStyle = "#8da4b409"; ctx.fill(); ctx.strokeStyle = "#8da4b435"; ctx.setLineDash([2, 4]); ctx.stroke(); ctx.setLineDash([]);
     }
-    if (selected) ring(x, z);
     const hostileColor = colors[1 - state.side];
+    const definition=I.definitionFor(contact,true);
+    const iconRadius=definition ? icons.draw(ctx,definition,x,z,current?hostileColor:"#9090aa",{opacity:memory?0.55:1}) : null;
+    if (selected) ring(x, z, iconRadius ?? 6);
+    if (iconRadius===0)return;
+    if (iconRadius==null) {
     ctx.strokeStyle = current ? hostileColor : memory ? "#9090aa" : "#77b3bb"; ctx.fillStyle = "#15283c"; ctx.lineWidth = 1.5; ctx.setLineDash(memory ? [2, 3] : []); ctx.beginPath();
     if (contact.visibility === "ghost") ctx.rect(x - 6, z - 6, 12, 12);
     else if (current || memory) ctx.arc(x, z, 6, 0, Math.PI * 2);
     else { ctx.moveTo(x, z - 7); ctx.lineTo(x + 7, z); ctx.lineTo(x, z + 7); ctx.lineTo(x - 7, z); ctx.closePath(); }
     ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+    } else if (memory) {
+      const r=iconRadius+2;ctx.strokeStyle="#9090aa";ctx.lineWidth=1;ctx.setLineDash([2,3]);ctx.strokeRect(x-r,z-r,2*r,2*r);ctx.setLineDash([]);
+    }
+    drawDamagePulse(x, z, state.contactDamage[String(contact.id)],iconRadius ?? 6);
     ctx.font = "8px Consolas,monospace"; ctx.textAlign = "center"; ctx.fillStyle = "#a0b2c7";
     const label = current ? (selected ? contact.identity ?? "unknown" : "") : contact.visibility === "radar" ? `RADAR ${contact.identity ?? "?"}` : contact.visibility === "sonar" ? `SONAR ${contact.identity ?? "?"}` : `${human(contact.visibility).toUpperCase()}${contact.age_seconds > 0 ? ` ${number(contact.age_seconds)}s` : ""}`;
-    ctx.fillText(label, x, z + 19);
-    if ($("show-health").checked && contact.health_fraction != null) healthBar(x, z, contact.health_fraction, current ? hostileColor : "#98aebd");
+    ctx.fillText(label, x, z + (iconRadius ?? 6) + 13);
+    if ($("show-health").checked && contact.health_fraction != null) healthBar(x, z, contact.health_fraction, current ? hostileColor : "#98aebd",iconRadius ?? 6);
     hitTargets.push({ x, z, selection: { kind: "contact", id: String(contact.id) } });
   }
   const featureDash = { map_feature: [], wreck: [5, 3], heap: [1.5, 3], unclassified: [2, 2] };
@@ -384,24 +639,29 @@
     // Edge distance plus a bias lets a nearby player unit win the same click.
     hitTargets.push({ distance: (x, z) => distance(x, z) + 10, selection: { kind: "feature", id: String(feature.id) } });
   }
-  function ring(x, z) { ctx.beginPath(); ctx.arc(x, z, 13, 0, Math.PI * 2); ctx.strokeStyle = "#f1f6ff"; ctx.lineWidth = 1.5; ctx.stroke(); }
-  function healthBar(x, z, fraction, color) { ctx.fillStyle = "#08121fb0"; ctx.fillRect(x - 10, z - 17, 20, 3); ctx.fillStyle = fraction < 0.3 ? "#ef9c7c" : color; ctx.fillRect(x - 10, z - 17, 20 * Math.max(0, Math.min(1, fraction)), 3); }
+  function ring(x, z, radius = 6) { ctx.beginPath(); ctx.arc(x, z, Math.max(13,radius+4), 0, Math.PI * 2); ctx.strokeStyle = "#f1f6ff"; ctx.lineWidth = 1.5; ctx.stroke(); }
+  function healthBar(x, z, fraction, color, radius = 6) { const top=z-Math.max(17,radius+8); ctx.fillStyle = "#08121fb0"; ctx.fillRect(x - 10, top, 20, 3); ctx.fillStyle = fraction < 0.3 ? "#ef9c7c" : color; ctx.fillRect(x - 10, top, 20 * Math.max(0, Math.min(1, fraction)), 3); }
   function drawUnit(unit) {
     const x = transform.x(unit.position), z = transform.z(unit.position), color = colors[unit.side] || "#becadd";
-    if (selection?.kind === "unit" && selection.id === String(unit.id)) ring(x, z);
+    const iconRadius=icons.draw(ctx,I.definitionFor(unit),x,z,color,{inactive:!unit.active});
+    if (selection?.kind === "unit" && selection.id === String(unit.id)) ring(x, z,iconRadius ?? 6);
+    if (iconRadius===0)return;
+    if (iconRadius==null) {
     ctx.strokeStyle = color; ctx.fillStyle = `${color}3c`; ctx.lineWidth = 1.6; ctx.setLineDash(unit.active ? [] : [2, 2]); ctx.beginPath();
     if (unit.role === "factory") ctx.rect(x - 7, z - 7, 14, 14);
     else if (unit.role === "builder") { for (let n = 0; n < 6; n++) { const a = n * Math.PI / 3; if (n) ctx.lineTo(x + Math.cos(a) * 7, z + Math.sin(a) * 7); else ctx.moveTo(x + 7, z); } ctx.closePath(); }
     else ctx.arc(x, z, 6, 0, Math.PI * 2);
     ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+    }
     const launches = state.launches[String(unit.id)];
     if (launches?.recent) {
       // This halo marks only a recorded native counter increase, independent of
       // the direction overlay. Contacts never enter this drawing path.
-      ctx.beginPath(); ctx.arc(x, z, 10, 0, Math.PI * 2);
+      ctx.beginPath(); ctx.arc(x, z, Math.max(10,(iconRadius ?? 6)+3), 0, Math.PI * 2);
       ctx.strokeStyle = `rgba(255, 216, 139, ${0.7 - (state.tick - launches.lastTick) * 0.07})`;
       ctx.lineWidth = 2; ctx.stroke();
     }
+    drawDamagePulse(x, z, state.damage[String(unit.id)],iconRadius ?? 6);
     if ($("show-headings").checked) {
       if (typeof unit.heading === "number") {
         const c = Math.cos(unit.heading), s = Math.sin(unit.heading), length = 13;
@@ -412,15 +672,31 @@
         ctx.beginPath(); ctx.moveTo(x, z); ctx.lineTo(x + c * 23, z + s * 23); ctx.strokeStyle = "#efc469"; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = "#efc469"; ctx.fillRect(x + c * 23 - 1, z + s * 23 - 1, 2, 2);
       }
     }
-    if ($("show-health").checked && unit.max_health > 0) healthBar(x, z, unit.health / unit.max_health, color);
-    if (!unit.active) { ctx.font = "8px Consolas,monospace"; ctx.textAlign = "center"; ctx.fillStyle = "#becbdb"; ctx.fillText("BUILDING", x, z + 20); }
+    if ($("show-health").checked && unit.max_health > 0) healthBar(x, z, unit.health / unit.max_health, color,iconRadius ?? 6);
+    if (!unit.active) { ctx.font = "8px Consolas,monospace"; ctx.textAlign = "center"; ctx.fillStyle = "#becbdb"; ctx.fillText("BUILDING", x, z + (iconRadius ?? 6) + 14); }
+    if (state.team && unit.side === state.side) {
+      const assignment = state.team.assignments.find(value => value.unit === String(unit.id));
+      if (assignment) {
+        const label = assignment.state === "assigned" ? `P${shortId(assignment.platoon)}` : `${human(assignment.state)}${assignment.platoon == null ? "" : ` · P${shortId(assignment.platoon)}`}`;
+        ctx.font = "8px Consolas,monospace"; ctx.textAlign = "center"; ctx.fillStyle = color; ctx.fillText(label, x, z + (iconRadius ?? 6) + 23);
+      }
+    }
     hitTargets.push({ x, z, selection: { kind: "unit", id: String(unit.id) } });
   }
   function initialize() {
     data = JSON.parse($("ach-data").textContent); prepared = M.prepare(data);
+    camera=V.fit(data.map_size);
+    icons=I.create(JSON.parse($("ach-icon-data").textContent),{onLoad:draw});
+    V.bind(canvas,{getView:()=>({map:data.map_size,camera}),update:next=>{camera=next;draw();},onDrag:active=>canvas.classList.toggle("panning",active)});
+    $("map-fit").addEventListener("click",()=>{camera=V.fit(data.map_size);draw();});
+    initializeTerrain();
     text($("episode-name"), data.name); document.title = `ACH · ${data.name} · Replay inspector`;
     text($("episode-meta"), `Seed ${data.seed} · ${data.ticks_per_second} ticks/s · ${data.map_size.x} × ${data.map_size.z} world units`);
-    text($("verified-meta"), `${data.verified_ticks.toLocaleString()} native ticks checked`);
+    if (data.capture_mode === "live_native_pass") {
+      text(document.querySelector(".verification strong"), "Live native capture");
+      text($("verified-meta"), "Recorded during the original run");
+      text(document.querySelector(".eyebrow"), "EPISODE / LIVE NATIVE CAPTURE");
+    } else text($("verified-meta"), `${data.verified_ticks.toLocaleString()} native ticks checked`);
     text($("sample-note"), `WORLD STRIDE ${data.sample_stride} · DECISION TICKS EXACT`);
     text($("end-label"), `END ${data.final_tick.toLocaleString()}`);
     $("scrubber").max = String(data.final_tick); $("tick-input").max = String(data.final_tick);
@@ -430,12 +706,15 @@
     $("jump").addEventListener("click", () => { pause(); seek($("tick-input").value); });
     $("tick-input").addEventListener("keydown", event => { if (event.key === "Enter") { pause(); seek(event.target.value); } });
     $("view-mode").addEventListener("change", event => setView(event.target.value)); $("brain-side").addEventListener("change", event => setView(mode, event.target.value));
+    $("platoon-select").addEventListener("change", event => setPlatoon(event.target.value));
     for (const id of ["show-missions", "show-health", "show-headings", "show-errors", "show-range", "show-features"]) $(id).addEventListener("change", draw);
+    for (const id of ["show-terrain", "show-contours", "show-metal", "movement-class"]) $(id).addEventListener("change", () => { renderTerrainStatus(); draw(); });
     for (const id of ["event-tier", "show-routine"]) $(id).addEventListener("change", () => { eventLimit = 100; renderEvents(); });
     $("event-search").addEventListener("input", () => { eventLimit = 100; renderEvents(); });
     $("more-events").addEventListener("click", () => { eventLimit += 100; renderEvents(); });
     $("clear-selection").addEventListener("click", () => choose(null));
     canvas.addEventListener("click", event => {
+      if(event.button!==0)return;
       const rect = canvas.getBoundingClientRect(), x = event.clientX - rect.left, z = event.clientY - rect.top;
       let nearest = null, distance = 18;
       for (const target of hitTargets) { const d = target.distance ? target.distance(x, z) : Math.hypot(target.x - x, target.z - z); if (d <= distance) { nearest = target; distance = d; } }
@@ -451,7 +730,7 @@
     if (typeof ResizeObserver !== "undefined") new ResizeObserver(draw).observe(canvas);
     else window.addEventListener("resize", draw);
     // Read-only state access plus the same user actions aid local browser qualification.
-    globalThis.ACHInspector = { state: () => state, select: choose, seek: value => { pause(); seek(value); }, setView };
+    globalThis.ACHInspector = { state: () => state, viewport:()=>({...camera}), select: choose, seek: value => { pause(); seek(value); }, setView };
     render();
   }
   try { initialize(); } catch (error) { $("error").hidden = false; text($("error"), `Unable to open this recording: ${error.message}`); }

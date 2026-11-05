@@ -44,65 +44,15 @@ pub(crate) fn payload(
     if let Some(features) = &capture.neutral_features {
         value["neutral_features"] = serde_json::to_value(features)?;
     }
+    // Static public terrain is independent of referee-only feature history.
+    if let Some(battlefield) = &capture.battlefield {
+        value["battlefield"] = serde_json::to_value(battlefield)?;
+    }
     stringify_identifiers(&mut value);
     Ok(value)
 }
 
-fn stringify_identifiers(value: &mut Value) {
-    match value {
-        Value::Object(object) => {
-            for (key, value) in object {
-                // Tier names include `unit`, `squad` and `platoon`, but their
-                // summary values count updates rather than identify entities.
-                if key == "tiers" {
-                    continue;
-                }
-                if [
-                    "id",
-                    "unit",
-                    "victim",
-                    "factory",
-                    "owner",
-                    "seed",
-                    "proposal",
-                    "squad",
-                    "job",
-                    "request",
-                    "offer",
-                    "authorization",
-                    "reservation",
-                    "parent",
-                    "recipient",
-                    "target",
-                    "platoon",
-                    "expected_owner",
-                    "orphan",
-                    "protected_target",
-                ]
-                .contains(&key.as_str())
-                    && value.is_u64()
-                {
-                    *value = Value::String(value.as_u64().expect("unsigned integer").to_string());
-                } else {
-                    // Identifier lists coexist with arrays of full unit DTOs.
-                    // Convert scalar members only, then recurse into objects.
-                    if ["units", "delivered"].contains(&key.as_str())
-                        && let Some(items) = value.as_array_mut()
-                    {
-                        for item in items {
-                            if let Some(identifier) = item.as_u64() {
-                                *item = Value::String(identifier.to_string());
-                            }
-                        }
-                    }
-                    stringify_identifiers(value);
-                }
-            }
-        }
-        Value::Array(values) => values.iter_mut().for_each(stringify_identifiers),
-        _ => {}
-    }
-}
+fn stringify_identifiers(value: &mut Value) { crate::viewer_payload::stringify_identifiers(value) }
 
 #[test]
 fn witnessed_victim_identifiers_remain_exact_in_inspector_payloads() {
@@ -115,28 +65,69 @@ fn witnessed_victim_identifiers_remain_exact_in_inspector_payloads() {
     assert_eq!(value["feedback"]["destructions"][0]["tick"], 5);
 }
 
-pub(crate) fn html(value: &Value) -> Result<String, Error> {
-    // Raw-text script elements recognize </script> even with application/json.
-    // Escaping every '<' also prevents HTML comment/parser state transitions.
-    let data = serde_json::to_string(value)?
-        .replace('<', "\\u003c")
-        .replace('\u{2028}', "\\u2028")
-        .replace('\u{2029}', "\\u2029");
-    let mut template = include_str!("../viewer/index.html").to_owned();
-    for (token, source) in [
-        ("/*__ACH_STYLE__*/", include_str!("../viewer/style.css")),
-        ("/*__ACH_MODEL__*/", include_str!("../viewer/model.js")),
-        ("/*__ACH_APP__*/", include_str!("../viewer/app.js")),
-    ] {
-        if template.matches(token).count() != 1 {
-            return Err(format!("invalid inspector template: expected one {token}").into());
+pub(crate) fn html(value: &Value) -> Result<String, Error> { crate::viewer_payload::html(value) }
+
+fn validate_team_record(d: &DecisionRecord) -> Result<(), Error> {
+    let Some(team) = &d.team else { return Ok(()) };
+    if team.side != d.side || team.tick != d.tick || d.mission.is_some() || team.platoons.is_empty()
+    {
+        return Err("invalid nested team identity".into());
+    }
+    let mut platoons = BTreeSet::new();
+    let mut missions = BTreeSet::new();
+    let mut owners = BTreeSet::new();
+    let global: std::collections::BTreeMap<_, _> = d.issued.iter().map(|p| (p.id, p)).collect();
+    if global.len() != d.issued.len() {
+        return Err("duplicate global proposal identity".into());
+    }
+    let mut memberships = BTreeSet::new();
+    for a in &team.assignments {
+        if !memberships.insert(a.unit) {
+            return Err("duplicate team membership".into());
         }
-        template = template.replacen(token, source, 1);
     }
-    if template.matches("__ACH_DATA__").count() != 1 {
-        return Err("invalid inspector template: expected one __ACH_DATA__".into());
+    for p in &team.platoons {
+        if p.platoon.0 == 0
+            || !platoons.insert(p.platoon)
+            || p.decision.team.is_some()
+            || p.decision.side != d.side
+            || p.decision.tick != d.tick
+            || p.decision.schema_version != 1
+        {
+            return Err("invalid or duplicate nested platoon".into());
+        }
+        let m = p
+            .decision
+            .mission
+            .as_ref()
+            .ok_or("missing platoon mission")?;
+        if m.schema_version != 1 || !missions.insert(m.key()) {
+            return Err("invalid or duplicate platoon mission".into());
+        }
+        if p.scout_owner.0 == 0 || !owners.insert(p.scout_owner) {
+            return Err("ambiguous scout controller".into());
+        }
+        let mut squads = BTreeSet::new();
+        for binding in &p.squad_owners {
+            if binding.owner.0 == 0
+                || !owners.insert(binding.owner)
+                || !squads.insert(binding.squad)
+            {
+                return Err("ambiguous squad controller".into());
+            }
+        }
+        for command in &p.decision.issued {
+            if global.get(&command.id).copied() != Some(command) {
+                return Err("child proposal disagrees with global stream".into());
+            }
+        }
     }
-    Ok(template.replacen("__ACH_DATA__", &data, 1))
+    for a in &team.assignments {
+        if a.platoon.is_some_and(|id| !platoons.contains(&id)) {
+            return Err("assignment names unknown platoon".into());
+        }
+    }
+    Ok(())
 }
 
 fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T, Error> {
@@ -237,11 +228,7 @@ pub(crate) fn inspect(run: &Path, output: &Path) -> Result<(), Error> {
         return Err("unsupported manifest or actor schema_version; expected 1".into());
     }
     let mut config = manifest.configuration;
-    let encoded_config = crate::artifacts::configuration_identity_bytes(
-        &config,
-        manifest.configuration_identity_version,
-        &manifest.executor_version,
-    )?;
+    let original_config = config.clone();
     if let Some(path) = &config.catalog_path {
         config.catalog_path = Some(resolve_source(
             run,
@@ -258,6 +245,21 @@ pub(crate) fn inspect(run: &Path, output: &Path) -> Result<(), Error> {
             "map",
         )?);
     }
+    let encoded_config = crate::artifacts::configuration_identity_bytes_with_sources(
+        &original_config,
+        manifest.configuration_identity_version,
+        &manifest.executor_version,
+        if original_config.teams.iter().any(Option::is_some) {
+            crate::artifacts::external_fingerprint(&config.catalog_path)?
+        } else {
+            None
+        },
+        if original_config.teams.iter().any(Option::is_some) {
+            crate::artifacts::external_fingerprint(&config.map_path)?
+        } else {
+            None
+        },
+    )?;
     if let Some(expected) = manifest.configuration_fingerprint
         && crate::artifacts::fingerprint(&encoded_config) != expected
     {
@@ -286,6 +288,20 @@ pub(crate) fn inspect(run: &Path, output: &Path) -> Result<(), Error> {
     let decisions: Vec<DecisionRecord> = read_jsonl(&run.join("decisions.jsonl"))?;
     let mut seen = BTreeSet::new();
     for decision in &decisions {
+        validate_team_record(decision)?;
+        if decision.side <= 1 {
+            match (&config.teams[decision.side as usize], &decision.team) {
+                (None, None) => {}
+                (Some(expected), Some(actual)) => {
+                    let expected: BTreeSet<_> = expected.platoons.iter().map(|p| p.id).collect();
+                    let actual: BTreeSet<_> = actual.platoons.iter().map(|p| p.platoon).collect();
+                    if expected != actual {
+                        return Err("team evidence does not cover configured platoons".into());
+                    }
+                }
+                _ => return Err("team evidence/configuration mismatch".into()),
+            }
+        }
         if decision.schema_version != 1
             || decision
                 .mission
@@ -466,4 +482,55 @@ mod tests {
             serde_json::json!({"metal":9,"energy":10})
         );
     }
+}
+
+#[test]
+fn team_transfer_ids_are_exact_but_scout_clock_from_remains_numeric() {
+    let mut v = serde_json::json!({"transfers":[{"unit":u64::MAX,"old_owner":u64::MAX-1,"new_owner":u64::MAX-2,"old_epoch":4,"new_epoch":5,"from":u64::MAX-3,"to":u64::MAX-4}],"scout_owner":u64::MAX,"job":{"from":42,"until":50}});
+    stringify_identifiers(&mut v);
+    assert_eq!(v["transfers"][0]["old_owner"], (u64::MAX - 1).to_string());
+    assert_eq!(v["transfers"][0]["from"], (u64::MAX - 3).to_string());
+    assert_eq!(v["transfers"][0]["to"], (u64::MAX - 4).to_string());
+    assert_eq!(v["job"]["from"], 42);
+    assert_eq!(v["scout_owner"], u64::MAX.to_string());
+}
+#[test]
+fn malformed_nested_team_records_cannot_replace_sibling_evidence() {
+    let c = EpisodeConfig {
+        max_ticks: 2,
+        ..Default::default()
+    };
+    let mut d = ach_minibar::run_episode(&c).unwrap().decisions.remove(0);
+    let child = d.clone();
+    d.mission = None;
+    d.team = Some(Box::new(ach_core::team::TeamDecision {
+        tick: d.tick,
+        side: d.side,
+        operations: vec![],
+        transfers: vec![],
+        assignments: vec![],
+        reserve_delivery: None,
+        rescue: None,
+        platoons: vec![ach_core::team::PlatoonDecision {
+            platoon: ach_core::PlatoonId(1),
+            decision: child,
+            squad_owners: vec![],
+            scout_owner: ach_core::ControllerId(1024),
+        }],
+    }));
+    validate_team_record(&d).unwrap();
+    let mut bad = d.clone();
+    bad.team.as_mut().unwrap().platoons[0].decision.side = 1;
+    assert!(validate_team_record(&bad).is_err());
+    let mut bad = d.clone();
+    let dup = bad.team.as_ref().unwrap().platoons[0].clone();
+    bad.team.as_mut().unwrap().platoons.push(dup);
+    assert!(validate_team_record(&bad).is_err());
+    let mut bad = d.clone();
+    bad.team.as_mut().unwrap().platoons[0].decision.team = d.team.clone();
+    assert!(validate_team_record(&bad).is_err());
+    let mut bad = d.clone();
+    let command = bad.issued[0].clone();
+    bad.issued.push(command);
+    assert!(validate_team_record(&bad).is_err());
 }

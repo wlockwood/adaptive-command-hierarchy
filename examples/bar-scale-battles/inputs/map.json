@@ -1,0 +1,84 @@
+{
+  "geothermal_spots": [],
+  "map_name": "ACH-1046 scaled synthetic flat battle geometry (new map, unchanged unit catalog)",
+  "map_size": [
+    6144,
+    3072
+  ],
+  "metal_spots": [],
+  "terrain": {
+    "heights": [
+      [
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "movement_classes": {
+      "BOT": [
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "bot2": [
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "bot3": [
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "sbot2": [
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "tank2": [
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ],
+      "tank3": [
+        [
+          true,
+          true
+        ],
+        [
+          true,
+          true
+        ]
+      ]
+    }
+  },
+  "water_level": 0
+}

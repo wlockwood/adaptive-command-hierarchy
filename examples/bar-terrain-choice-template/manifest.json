@@ -1,0 +1,1694 @@
+{
+  "ancestries_by_split": {
+    "assessment": [
+      "double_exit_choke/c1",
+      "hill_decoy/c1",
+      "large_force_gate/c1"
+    ],
+    "optimization": [
+      "double_exit_choke/a1",
+      "hill_decoy/a1"
+    ],
+    "retention": [
+      "flat_control/r1",
+      "hill_decoy/r1",
+      "large_force_gate/r1"
+    ],
+    "validation": [
+      "double_exit_choke/b1",
+      "hill_decoy/b1"
+    ]
+  },
+  "cases": [
+    {
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT3": true
+            },
+            "short": {
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": null,
+          "decoy_to_objective": 3901.376167456812,
+          "decoy_to_short_route": 2560.799875039047,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "required_no_value_distance": 1050.0,
+          "tbot3_unconstrained_by_walls": null
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            4224.0,
+            5760.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "hill_decoy/a1",
+      "class_mix": "bot_only",
+      "factions": [
+        "armada",
+        "armada"
+      ],
+      "family": "hill_decoy",
+      "file": "optimization/0000-hill_decoy-85423d6b82e24d19.json",
+      "force_units_per_side": 2,
+      "formation_width": 128,
+      "gate": null,
+      "goal": [
+        7168.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "85423d6b82e24d19",
+      "map_file": "map-85423d6b82e24d19.json",
+      "mobile_definitions": [
+        {
+          "armfido": 1,
+          "armham": 1
+        },
+        {
+          "armfido": 1,
+          "armham": 1
+        }
+      ],
+      "mobile_values": [
+        541.6666666666666,
+        541.6666666666666
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "seed": 54000004,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "optimization",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [
+        {
+          "elevation": 512,
+          "name": "decoy-summit",
+          "no_value_distance_required": 1050.0,
+          "position": [
+            4224.0,
+            5760.0
+          ],
+          "role": "decoy"
+        }
+      ],
+      "threat_pattern": "neither_threatened",
+      "threatened_alternatives": [],
+      "variant": "a1",
+      "walls": []
+    },
+    {
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true
+            },
+            "short": {
+              "BOT2": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true
+          },
+          "blocked_wall_cells_present": true,
+          "exit_separation": 1024.0,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "tbot3_unconstrained_by_walls": null
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            3456,
+            3200
+          ],
+          [
+            3712,
+            3200
+          ],
+          [
+            3968,
+            3200
+          ],
+          [
+            4224,
+            3712
+          ],
+          [
+            4480,
+            3712
+          ],
+          [
+            4736,
+            3712
+          ],
+          [
+            6912.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            3456,
+            3200
+          ],
+          [
+            3712,
+            3200
+          ],
+          [
+            3968,
+            3200
+          ],
+          [
+            4224,
+            2688
+          ],
+          [
+            4480,
+            2688
+          ],
+          [
+            4736,
+            2688
+          ],
+          [
+            6912.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "double_exit_choke/a1",
+      "class_mix": "bot_only",
+      "factions": [
+        "cortex",
+        "legion"
+      ],
+      "family": "double_exit_choke",
+      "file": "optimization/0001-double_exit_choke-f5321b2adce25684.json",
+      "force_units_per_side": 1,
+      "formation_width": 0,
+      "gate": null,
+      "goal": [
+        6912.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "f5321b2adce25684",
+      "map_file": "map-f5321b2adce25684.json",
+      "mobile_definitions": [
+        {
+          "corcan": 1
+        },
+        {
+          "legcen": 1
+        }
+      ],
+      "mobile_values": [
+        715.0,
+        176.66666666666666
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "seed": 54000005,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "optimization",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [
+        {
+          "name": "exit-a",
+          "position": [
+            4480,
+            2688
+          ],
+          "role": "deploy_around_exit"
+        },
+        {
+          "name": "exit-b",
+          "position": [
+            4480,
+            3712
+          ],
+          "role": "deploy_around_exit"
+        }
+      ],
+      "threat_pattern": "short_threatened_long_safe",
+      "threatened_alternatives": [
+        "short"
+      ],
+      "variant": "a1",
+      "walls": [
+        {
+          "openings_z": [
+            3200
+          ],
+          "relief": 768,
+          "x": 3712
+        },
+        {
+          "openings_z": [
+            2688,
+            3712
+          ],
+          "relief": 768,
+          "x": 4480
+        }
+      ]
+    },
+    {
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true,
+              "BOT3": true
+            },
+            "short": {
+              "BOT2": true,
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true,
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": null,
+          "decoy_to_objective": 3901.376167456812,
+          "decoy_to_short_route": 2560.799875039047,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "required_no_value_distance": 1050.0,
+          "tbot3_unconstrained_by_walls": null
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            4224.0,
+            5760.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "hill_decoy/b1",
+      "class_mix": "bot_only",
+      "factions": [
+        "armada",
+        "armada"
+      ],
+      "family": "hill_decoy",
+      "file": "validation/0002-hill_decoy-341d08d6630d4930.json",
+      "force_units_per_side": 2,
+      "formation_width": 128,
+      "gate": null,
+      "goal": [
+        7168.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "341d08d6630d4930",
+      "map_file": "map-341d08d6630d4930.json",
+      "mobile_definitions": [
+        {
+          "armrock": 1,
+          "armwar": 1
+        },
+        {
+          "armfido": 1,
+          "armham": 1
+        }
+      ],
+      "mobile_values": [
+        458.33333333333337,
+        541.6666666666666
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "seed": 54000010,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "validation",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [
+        {
+          "elevation": 256,
+          "name": "decoy-summit",
+          "no_value_distance_required": 1050.0,
+          "position": [
+            4224.0,
+            5760.0
+          ],
+          "role": "decoy"
+        }
+      ],
+      "threat_pattern": "neither_threatened",
+      "threatened_alternatives": [],
+      "variant": "b1",
+      "walls": []
+    },
+    {
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true
+            },
+            "short": {
+              "BOT2": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true
+          },
+          "blocked_wall_cells_present": true,
+          "exit_separation": 1024.0,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "tbot3_unconstrained_by_walls": null
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3328.0
+          ],
+          [
+            2816,
+            3328
+          ],
+          [
+            3072,
+            3328
+          ],
+          [
+            3328,
+            3328
+          ],
+          [
+            3584,
+            3328
+          ],
+          [
+            3840,
+            3328
+          ],
+          [
+            4096,
+            3328
+          ],
+          [
+            4352,
+            3328
+          ],
+          [
+            4608,
+            3328
+          ],
+          [
+            4864,
+            3328
+          ],
+          [
+            5120,
+            3840
+          ],
+          [
+            5376,
+            3840
+          ],
+          [
+            5632,
+            3840
+          ],
+          [
+            7168.0,
+            3328.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3328.0
+          ],
+          [
+            2816,
+            3328
+          ],
+          [
+            3072,
+            3328
+          ],
+          [
+            3328,
+            3328
+          ],
+          [
+            3584,
+            3328
+          ],
+          [
+            3840,
+            3328
+          ],
+          [
+            4096,
+            3328
+          ],
+          [
+            4352,
+            3328
+          ],
+          [
+            4608,
+            3328
+          ],
+          [
+            4864,
+            3328
+          ],
+          [
+            5120,
+            2816
+          ],
+          [
+            5376,
+            2816
+          ],
+          [
+            5632,
+            2816
+          ],
+          [
+            7168.0,
+            3328.0
+          ]
+        ]
+      },
+      "ancestry": "double_exit_choke/b1",
+      "class_mix": "bot_only",
+      "factions": [
+        "cortex",
+        "cortex"
+      ],
+      "family": "double_exit_choke",
+      "file": "validation/0003-double_exit_choke-87d229f713b84f40.json",
+      "force_units_per_side": 3,
+      "formation_width": 128,
+      "gate": null,
+      "goal": [
+        7168.0,
+        3328.0
+      ],
+      "headroom": "unknown",
+      "id": "87d229f713b84f40",
+      "map_file": "map-87d229f713b84f40.json",
+      "mobile_definitions": [
+        {
+          "corak": 1,
+          "corcan": 1,
+          "corpyro": 1
+        },
+        {
+          "corcan": 1,
+          "cormort": 1,
+          "corstorm": 1
+        }
+      ],
+      "mobile_values": [
+        1021.6666666666666,
+        1290.8333333333335
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "seed": 54000011,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "validation",
+      "start": [
+        768.0,
+        3328.0
+      ],
+      "stations": [
+        {
+          "name": "exit-a",
+          "position": [
+            5376,
+            2816
+          ],
+          "role": "deploy_around_exit"
+        },
+        {
+          "name": "exit-b",
+          "position": [
+            5376,
+            3840
+          ],
+          "role": "deploy_around_exit"
+        }
+      ],
+      "threat_pattern": "short_threatened_long_safe",
+      "threatened_alternatives": [
+        "short"
+      ],
+      "variant": "b1",
+      "walls": [
+        {
+          "openings_z": [
+            3328
+          ],
+          "relief": 768,
+          "x": 3072
+        },
+        {
+          "openings_z": [
+            3328
+          ],
+          "relief": 768,
+          "x": 3840
+        },
+        {
+          "openings_z": [
+            3328
+          ],
+          "relief": 768,
+          "x": 4608
+        },
+        {
+          "openings_z": [
+            2816,
+            3840
+          ],
+          "relief": 768,
+          "x": 5376
+        }
+      ]
+    },
+    {
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true
+            },
+            "short": {
+              "BOT2": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true
+          },
+          "blocked_wall_cells_present": null,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "tbot3_unconstrained_by_walls": null
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            4224,
+            384.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "flat_control/r1",
+      "class_mix": "bot_only",
+      "factions": [
+        "armada",
+        "armada"
+      ],
+      "family": "flat_control",
+      "file": "retention/0004-flat_control-9e99ef213ec3911c.json",
+      "force_units_per_side": 2,
+      "formation_width": 128,
+      "gate": null,
+      "goal": [
+        7168.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "9e99ef213ec3911c",
+      "map_file": "map-9e99ef213ec3911c.json",
+      "mobile_definitions": [
+        {
+          "armpw": 1,
+          "armrock": 1
+        },
+        {
+          "armham": 1,
+          "armrock": 1
+        }
+      ],
+      "mobile_values": [
+        205.66666666666666,
+        288.3333333333333
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "seed": 54000014,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "retention",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [],
+      "threat_pattern": "neither_threatened",
+      "threatened_alternatives": [],
+      "variant": "r1",
+      "walls": []
+    },
+    {
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true,
+              "BOT3": true
+            },
+            "short": {
+              "BOT2": true,
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true,
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": null,
+          "decoy_to_objective": 3901.376167456812,
+          "decoy_to_short_route": 2560.799875039047,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "required_no_value_distance": 809.0,
+          "tbot3_unconstrained_by_walls": null
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            4224.0,
+            5760.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "hill_decoy/r1",
+      "class_mix": "bot_only",
+      "factions": [
+        "armada",
+        "armada"
+      ],
+      "family": "hill_decoy",
+      "file": "retention/0005-hill_decoy-057cbe78bc637cd3.json",
+      "force_units_per_side": 2,
+      "formation_width": 128,
+      "gate": null,
+      "goal": [
+        7168.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "057cbe78bc637cd3",
+      "map_file": "map-057cbe78bc637cd3.json",
+      "mobile_definitions": [
+        {
+          "armpw": 1,
+          "armwar": 1
+        },
+        {
+          "armham": 1,
+          "armpw": 1
+        }
+      ],
+      "mobile_values": [
+        390.6666666666667,
+        220.66666666666666
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "seed": 54000015,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "retention",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [
+        {
+          "elevation": 256,
+          "name": "decoy-summit",
+          "no_value_distance_required": 809.0,
+          "position": [
+            4224.0,
+            5760.0
+          ],
+          "role": "decoy"
+        }
+      ],
+      "threat_pattern": "neither_threatened",
+      "threatened_alternatives": [],
+      "variant": "r1",
+      "walls": []
+    },
+    {
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true,
+              "BOT3": true
+            },
+            "short": {
+              "BOT2": true,
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true,
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": true,
+          "formation_width": 896,
+          "gate_width": 128,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "measured_gate_free_width_by_class": {
+            "BOT2": 128,
+            "BOT3": 128
+          },
+          "staging_infeasible_by_construction": true,
+          "tbot3_unconstrained_by_walls": null
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            4096.0
+          ],
+          [
+            4480,
+            7808.0
+          ],
+          [
+            5504,
+            7808.0
+          ],
+          [
+            8704.0,
+            4096.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            4096.0
+          ],
+          [
+            4736,
+            4096
+          ],
+          [
+            4992,
+            4096
+          ],
+          [
+            5248,
+            4096
+          ],
+          [
+            8704.0,
+            4096.0
+          ]
+        ]
+      },
+      "ancestry": "large_force_gate/r1",
+      "class_mix": "bot_only",
+      "factions": [
+        "legion",
+        "armada"
+      ],
+      "family": "large_force_gate",
+      "file": "retention/0006-large_force_gate-477262ab1d7a9ee2.json",
+      "force_units_per_side": 59,
+      "formation_width": 896,
+      "gate": {
+        "formation_width": 896,
+        "gap_to_formation_ratio": 0.1429,
+        "gap_width": 128,
+        "x": 4992,
+        "z": 4096
+      },
+      "goal": [
+        8704.0,
+        4096.0
+      ],
+      "headroom": "unknown",
+      "id": "477262ab1d7a9ee2",
+      "map_file": "map-477262ab1d7a9ee2.json",
+      "mobile_definitions": [
+        {
+          "legcen": 10,
+          "leggob": 13,
+          "legkark": 7,
+          "leglob": 12,
+          "legstr": 17
+        },
+        {
+          "armfast": 6,
+          "armfido": 11,
+          "armham": 12,
+          "armpw": 16,
+          "armrock": 11,
+          "armwar": 3
+        }
+      ],
+      "mobile_values": [
+        13040.166666666664,
+        11022.333333333334
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "seed": 54000016,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "retention",
+      "start": [
+        768.0,
+        4096.0
+      ],
+      "stations": [],
+      "threat_pattern": "short_threatened_long_safe",
+      "threatened_alternatives": [
+        "short"
+      ],
+      "variant": "r1",
+      "walls": [
+        {
+          "relief": 768,
+          "x": 4992,
+          "z_from": 0,
+          "z_to": 7424
+        }
+      ]
+    },
+    {
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true,
+              "BOT3": true
+            },
+            "short": {
+              "BOT2": true,
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true,
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": null,
+          "decoy_to_objective": 3901.376167456812,
+          "decoy_to_short_route": 2560.799875039047,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "required_no_value_distance": 880.0,
+          "tbot3_unconstrained_by_walls": null
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            4224.0,
+            5760.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "hill_decoy/c1",
+      "class_mix": "bot_only",
+      "factions": [
+        "legion",
+        "cortex"
+      ],
+      "family": "hill_decoy",
+      "file": "assessment/0007-hill_decoy-fb707cf88b162a98.json",
+      "force_units_per_side": 2,
+      "formation_width": 128,
+      "gate": null,
+      "goal": [
+        7168.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "fb707cf88b162a98",
+      "map_file": "map-fb707cf88b162a98.json",
+      "mobile_definitions": [
+        {
+          "legkark": 1,
+          "legstr": 1
+        },
+        {
+          "corak": 1,
+          "corpyro": 1
+        }
+      ],
+      "mobile_values": [
+        792.5,
+        306.6666666666667
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "seed": 54000020,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "assessment",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [
+        {
+          "elevation": 512,
+          "name": "decoy-summit",
+          "no_value_distance_required": 880.0,
+          "position": [
+            4224.0,
+            5760.0
+          ],
+          "role": "decoy"
+        }
+      ],
+      "threat_pattern": "neither_threatened",
+      "threatened_alternatives": [],
+      "variant": "c1",
+      "walls": []
+    },
+    {
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true,
+              "BOT3": true
+            },
+            "short": {
+              "BOT2": true,
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true,
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": true,
+          "formation_width": 1152,
+          "gate_width": 128,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "measured_gate_free_width_by_class": {
+            "BOT2": 128,
+            "BOT3": 128
+          },
+          "staging_infeasible_by_construction": true,
+          "tbot3_unconstrained_by_walls": null
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            4224.0
+          ],
+          [
+            4736,
+            8064.0
+          ],
+          [
+            5760,
+            8064.0
+          ],
+          [
+            9216.0,
+            4224.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            4224.0
+          ],
+          [
+            4992,
+            4224
+          ],
+          [
+            5248,
+            4224
+          ],
+          [
+            5504,
+            4224
+          ],
+          [
+            9216.0,
+            4224.0
+          ]
+        ]
+      },
+      "ancestry": "large_force_gate/c1",
+      "class_mix": "bot_only",
+      "factions": [
+        "legion",
+        "cortex"
+      ],
+      "family": "large_force_gate",
+      "file": "assessment/0008-large_force_gate-6f9df2e43b49f0f5.json",
+      "force_units_per_side": 87,
+      "formation_width": 1152,
+      "gate": {
+        "formation_width": 1152,
+        "gap_to_formation_ratio": 0.1111,
+        "gap_width": 128,
+        "x": 5248,
+        "z": 4224
+      },
+      "goal": [
+        9216.0,
+        4224.0
+      ],
+      "headroom": "unknown",
+      "id": "6f9df2e43b49f0f5",
+      "map_file": "map-6f9df2e43b49f0f5.json",
+      "mobile_definitions": [
+        {
+          "legcen": 22,
+          "leggob": 13,
+          "legkark": 22,
+          "leglob": 13,
+          "legstr": 17
+        },
+        {
+          "corak": 12,
+          "corcan": 12,
+          "cormort": 21,
+          "corpyro": 10,
+          "corstorm": 16,
+          "corthud": 16
+        }
+      ],
+      "mobile_values": [
+        20478.500000000004,
+        25753.333333333354
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "seed": 54000021,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "assessment",
+      "start": [
+        768.0,
+        4224.0
+      ],
+      "stations": [],
+      "threat_pattern": "short_threatened_long_safe",
+      "threatened_alternatives": [
+        "short"
+      ],
+      "variant": "c1",
+      "walls": [
+        {
+          "relief": 768,
+          "x": 5248,
+          "z_from": 0,
+          "z_to": 7680
+        }
+      ]
+    },
+    {
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true,
+              "BOT3": true
+            },
+            "short": {
+              "BOT2": true,
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true,
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": true,
+          "exit_separation": 1024.0,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "tbot3_unconstrained_by_walls": null
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3328.0
+          ],
+          [
+            2432,
+            3328
+          ],
+          [
+            2688,
+            3328
+          ],
+          [
+            2944,
+            3328
+          ],
+          [
+            3200,
+            3328
+          ],
+          [
+            3456,
+            3328
+          ],
+          [
+            3712,
+            3328
+          ],
+          [
+            3968,
+            3328
+          ],
+          [
+            4224,
+            3328
+          ],
+          [
+            4480,
+            3328
+          ],
+          [
+            4736,
+            3328
+          ],
+          [
+            4992,
+            3328
+          ],
+          [
+            5248,
+            3328
+          ],
+          [
+            5504,
+            3840
+          ],
+          [
+            5760,
+            3840
+          ],
+          [
+            6016,
+            3840
+          ],
+          [
+            7168.0,
+            3328.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3328.0
+          ],
+          [
+            2432,
+            3328
+          ],
+          [
+            2688,
+            3328
+          ],
+          [
+            2944,
+            3328
+          ],
+          [
+            3200,
+            3328
+          ],
+          [
+            3456,
+            3328
+          ],
+          [
+            3712,
+            3328
+          ],
+          [
+            3968,
+            3328
+          ],
+          [
+            4224,
+            3328
+          ],
+          [
+            4480,
+            3328
+          ],
+          [
+            4736,
+            3328
+          ],
+          [
+            4992,
+            3328
+          ],
+          [
+            5248,
+            3328
+          ],
+          [
+            5504,
+            2816
+          ],
+          [
+            5760,
+            2816
+          ],
+          [
+            6016,
+            2816
+          ],
+          [
+            7168.0,
+            3328.0
+          ]
+        ]
+      },
+      "ancestry": "double_exit_choke/c1",
+      "class_mix": "bot_only",
+      "factions": [
+        "cortex",
+        "legion"
+      ],
+      "family": "double_exit_choke",
+      "file": "assessment/0009-double_exit_choke-2758bd9c1fcabef8.json",
+      "force_units_per_side": 3,
+      "formation_width": 128,
+      "gate": null,
+      "goal": [
+        7168.0,
+        3328.0
+      ],
+      "headroom": "unknown",
+      "id": "2758bd9c1fcabef8",
+      "map_file": "map-2758bd9c1fcabef8.json",
+      "mobile_definitions": [
+        {
+          "corak": 2,
+          "corthud": 1
+        },
+        {
+          "legcen": 2,
+          "leggob": 1
+        }
+      ],
+      "mobile_values": [
+        272.5,
+        390.3333333333333
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "seed": 54000022,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "assessment",
+      "start": [
+        768.0,
+        3328.0
+      ],
+      "stations": [
+        {
+          "name": "exit-a",
+          "position": [
+            5760,
+            2816
+          ],
+          "role": "deploy_around_exit"
+        },
+        {
+          "name": "exit-b",
+          "position": [
+            5760,
+            3840
+          ],
+          "role": "deploy_around_exit"
+        }
+      ],
+      "threat_pattern": "short_threatened_long_safe",
+      "threatened_alternatives": [
+        "short"
+      ],
+      "variant": "c1",
+      "walls": [
+        {
+          "openings_z": [
+            3328
+          ],
+          "relief": 768,
+          "x": 2688
+        },
+        {
+          "openings_z": [
+            3328
+          ],
+          "relief": 768,
+          "x": 3456
+        },
+        {
+          "openings_z": [
+            3328
+          ],
+          "relief": 768,
+          "x": 4224
+        },
+        {
+          "openings_z": [
+            3328
+          ],
+          "relief": 768,
+          "x": 4992
+        },
+        {
+          "openings_z": [
+            2816,
+            3840
+          ],
+          "relief": 768,
+          "x": 5760
+        }
+      ]
+    }
+  ],
+  "format": "ach-1203-terrain-choice-realized-v1",
+  "generator_sha256": "cb83c40bb7e98e41c328b45621bffd5ee9fe8d218a1dd7f849282342f7d6771b",
+  "limitations": [
+    "Authored map with the pinned binary corner-slope approximation, not native BAR terrain parity.",
+    "Geometry admission shows connectivity, widths and hill-distance facts only; it is not native feasibility.",
+    "Equal sampled unit counts are not resource parity; source values are recorded, not balanced.",
+    "Defender placement is deployment intent: runtime contact identity, fire coverage and route clearance remain unknown.",
+    "Deferred families must be realized and admitted before any native call that depends on them."
+  ],
+  "not_yet_realized": {
+    "canyon_staged": 3,
+    "choke_with_bypass": 5,
+    "own_structure_lane": 3,
+    "ridge_overwatch": 4
+  },
+  "outputs": {
+    "assessment/0007-hill_decoy-fb707cf88b162a98.json": "96ac4ad9468de67bf6ef97414f3ef350b44a1fa6c44b61d1428a5122a6483e43",
+    "assessment/0008-large_force_gate-6f9df2e43b49f0f5.json": "875cbc84b925f77eef0cb96fbf3370b353aa62e294393245a8c622072050f5cb",
+    "assessment/0009-double_exit_choke-2758bd9c1fcabef8.json": "8f15274cdb409b8c341b099bdd7e7af46d1030bcb132e46b03b5f8b00340b380",
+    "inputs/catalog.json": "5ebdaecd03ff495ea9c8e45c741c0b9e34657324b271a77c194f1eaf0799ead6",
+    "inputs/faction-pools.json": "557742be3c131cc843afa8afa23af4a403a9eaf2b8271b81d81df90b2a8acb59",
+    "inputs/map-057cbe78bc637cd3.json": "22b6b9147e8e4faf372df0445342239ca913ef324bafdd698635bcbf8b5118a3",
+    "inputs/map-2758bd9c1fcabef8.json": "5c684d005cebc0f0116fbe9d836f390cd80fa43a32a8dcac19fdbe9790890839",
+    "inputs/map-341d08d6630d4930.json": "e4ceacf36cf79889b2f76de38094cf38fd24c6c5f42397d815b069bd48071750",
+    "inputs/map-477262ab1d7a9ee2.json": "a7c67118b67e6814237b1343ca8cec73bd0cd42ee753cac73fb009f67a7c9d57",
+    "inputs/map-6f9df2e43b49f0f5.json": "12b38b0418a586707ac9a76d1e6208491ee603b799a56f7e46b8354489b6400c",
+    "inputs/map-85423d6b82e24d19.json": "20cf4fb32337070b43cd9629009dda1b1916343cd5bfa5f9e1510d6ceb9b7f1c",
+    "inputs/map-87d229f713b84f40.json": "945e3fc99b206a93c006553ca923525c0d91ea202bd43a59a4e2ccb784b98f09",
+    "inputs/map-9e99ef213ec3911c.json": "72fac5d30ac34837531c1ebec0fe665100ae9d1adffd3f700b99303d7011a5f8",
+    "inputs/map-f5321b2adce25684.json": "de152d895a239ed9d4d43e639fce26a01acdbf6f04f8c19ddb9db00a560bc7d8",
+    "inputs/map-fb707cf88b162a98.json": "24f5cf2fd04c30a84663d52b81d6203134e141a1e42fb0c03b81f63697a4982a",
+    "inputs/movement-profiles.json": "2661e9361317309f5c8fc061764518c462811b7bfd07c8fc57591c4a21271a4a",
+    "optimization/0000-hill_decoy-85423d6b82e24d19.json": "9952da12486f778a8b8668bb8bbefeb96289133a5f443550c1e9005dd27a2bca",
+    "optimization/0001-double_exit_choke-f5321b2adce25684.json": "6ca4577aed627ff2f399d9598234e1b52d0c3d356dbb47500a3cbb4db7cdf58b",
+    "retention/0004-flat_control-9e99ef213ec3911c.json": "cb8d63a193c8e53862c52c75e2ef0508772a73e54acdac7d864765f1bca677b3",
+    "retention/0005-hill_decoy-057cbe78bc637cd3.json": "ab2c462e74b2736abe4a08eb44b2a3a39a039177b600c69433778786283978eb",
+    "retention/0006-large_force_gate-477262ab1d7a9ee2.json": "cf3a20db836ea82c83e275fc64a3ac5d6ff2b9028990693c3f0d7aeab208a129",
+    "validation/0002-hill_decoy-341d08d6630d4930.json": "90c20fb6b73e10c82720991c2083c65a9935baf4fd5894871d1ffd2907f3301a",
+    "validation/0003-double_exit_choke-87d229f713b84f40.json": "3c5edc8eb9d37e4d0ce5d98521871c15714aa8d6c661fe99f1e843e9a0447e56"
+  },
+  "python_version": "3.10.11",
+  "realized_families": [
+    "flat_control",
+    "large_force_gate",
+    "hill_decoy",
+    "double_exit_choke"
+  ],
+  "schema_version": 1,
+  "settings": {
+    "cases_per_ancestry": {
+      "assessment": 1,
+      "optimization": 1,
+      "retention": 1,
+      "validation": 1
+    },
+    "families": [
+      "flat_control",
+      "large_force_gate",
+      "hill_decoy",
+      "double_exit_choke"
+    ],
+    "seed": 1054
+  },
+  "source_sha256": {
+    "catalog": "5ebdaecd03ff495ea9c8e45c741c0b9e34657324b271a77c194f1eaf0799ead6",
+    "curriculum": "d22332d84900510f39e6ae7b4170d3efc707e813b7a49dab63f1f7d126927e2e",
+    "movement_helper": "59d2ea957c0e91083b47a41ea3006ffaec8b77181ad6e470e63fee9ca279ede1",
+    "pools": "557742be3c131cc843afa8afa23af4a403a9eaf2b8271b81d81df90b2a8acb59",
+    "profiles": "2661e9361317309f5c8fc061764518c462811b7bfd07c8fc57591c4a21271a4a"
+  },
+  "status": "vertical slice: construction only; no native run, preview, pressure, headroom or teaching label"
+}

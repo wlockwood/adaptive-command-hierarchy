@@ -201,6 +201,7 @@ fn final_report_records_a_failed_deadline_and_consumed_feedback() {
             .collect(),
         production: vec![],
         destructions: vec![],
+        ..Default::default()
     };
     let final_record = bot.observe_final(&s, &feedback).unwrap();
     assert_eq!(bot.status(), MissionStatus::Failed);
@@ -322,6 +323,7 @@ fn lost_combat_force_withdraws_supply_before_a_released_unit_can_handoff() {
             unit: UnitId(200),
         }],
         destructions: vec![],
+        ..Default::default()
     };
     let out = bot.step(&s, &feedback).unwrap();
     assert_eq!(bot.status(), MissionStatus::Failed);
@@ -374,6 +376,7 @@ fn lost_combat_force_withdraws_supply_before_a_released_unit_can_handoff() {
                     unit: UnitId(200),
                 }],
                 destructions: vec![],
+                ..Default::default()
             },
         )
         .unwrap();

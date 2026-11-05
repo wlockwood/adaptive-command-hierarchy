@@ -3,6 +3,9 @@ name = "ach-minibar"
 version.workspace = true
 edition.workspace = true
 
+[features]
+native-opening-paths = []
+
 [dependencies]
 ach-core = { path = "../ach-core" }
 minibar = { package = "visigoth-simulator", path = "../../../minibar" }

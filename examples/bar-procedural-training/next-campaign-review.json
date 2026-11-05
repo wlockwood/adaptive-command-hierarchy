@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "status": "prepared for review; not launched",
+  "launch_enabled": false,
+  "stop_at": null,
+  "training_started": false,
+  "generator_version": "ach-procedural-ground-v2-funded",
+  "initial_policy": "models/platoon/competence-bootstrap-v2-2026-10-23.json",
+  "initial_policy_sha256": "b4ff6234dec86e0e744e99b73650a67864cd31ebc6cd15f6d47945c90a0e3b09",
+  "optimizer": "fresh actor/critic optimizer; no cross-runtime checkpoint resume",
+  "sampling_config": "examples/bar-procedural-training/overnight.json",
+  "seed": 20261027,
+  "workers": 8,
+  "reward_profile": "resource_value_v1",
+  "reward_change": null,
+  "known_reward_tradeoff": "Partial named-target damage20 can outweigh initial-army preservation12; explicit review remains required before changing this frozen profile.",
+  "anchor_manifest": "runs/ach-1067/future-anchor/manifest.json",
+  "anchor_manifest_sha256": "44cc5e324661bb5394b31a35700b30d0c1668a0a73270432d8772fedc52758ac",
+  "anchor_status": "generated and frozen; no optimization outcomes read",
+  "pilot_checkpoint_evaluations": [
+    0,
+    8,
+    16,
+    32
+  ],
+  "checkpoint_ranking": [
+    "actor-confirmed requested goals descending",
+    "lost source resource value ascending",
+    "completion time only among identical successful cases"
+  ],
+  "promotion": "none automatic; legacy update80 gains do not qualify corrected funded combat",
+  "pilot_before_day_scale": true,
+  "qualified_runner": "runs/ach-1067/ach-runner.exe",
+  "qualified_runner_sha256": "c4ca0a4c80a7fb82797f85d81534ec6f10a4335883c3116f0ea34aee088b0ac1",
+  "trainer": "runs/ach-809/target/release/ach-train.exe",
+  "trainer_sha256": "71bb628713f325883aa96867d5fd486bf319bb3a2d9d498cebec7ef7a0022016",
+  "report": "design-docs/ACH-Overnight-Review-Results.md"
+}

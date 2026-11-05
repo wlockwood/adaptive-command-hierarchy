@@ -1,0 +1,24 @@
+{
+  "arrival_radius": 64,
+  "budget": {
+    "metal": 4800,
+    "energy": 80000
+  },
+  "deadline": 1740,
+  "expires": 1800,
+  "initial_squad_size": 16,
+  "mission": "withdraw",
+  "orderly_withdrawal": "escorted",
+  "platoon_policy": "coordinated",
+  "rally": {
+    "x": 900,
+    "z": 768
+  },
+  "region": {
+    "center": {
+      "x": 1536,
+      "z": 768
+    },
+    "radius": 1800
+  }
+}

@@ -1,0 +1,144 @@
+[
+  {
+    "id": "supreme-isthmus-v2.1-neck-protect_extractors",
+    "family": "supreme-isthmus-v2.1-archive-neck",
+    "split": "train",
+    "map": "map.json",
+    "mission": "protect_extractors",
+    "protected_nodes": [
+      5,
+      6,
+      7
+    ],
+    "anchor": [
+      2048,
+      2176
+    ],
+    "frontage": 1280,
+    "attack_goal": [
+      2464,
+      2000
+    ],
+    "attackers": [
+      {
+        "definition": "armpw",
+        "position": [
+          768,
+          2864
+        ],
+        "facing": "east"
+      },
+      {
+        "definition": "armpw",
+        "position": [
+          832,
+          2928
+        ],
+        "facing": "east"
+      },
+      {
+        "definition": "armpw",
+        "position": [
+          896,
+          2992
+        ],
+        "facing": "east"
+      },
+      {
+        "definition": "armpw",
+        "position": [
+          960,
+          3056
+        ],
+        "facing": "east"
+      }
+    ],
+    "region": {
+      "min": [
+        1600,
+        1024
+      ],
+      "max": [
+        3264,
+        2176
+      ]
+    },
+    "extractor_radius": 90,
+    "seeds": [
+      31
+    ],
+    "max_ticks": 9000,
+    "enhanced_attacker": true
+  },
+  {
+    "id": "supreme-isthmus-v2.1-neck-deny_region",
+    "family": "supreme-isthmus-v2.1-archive-neck",
+    "split": "train",
+    "map": "map.json",
+    "mission": "deny_region",
+    "protected_nodes": [
+      5,
+      6,
+      7
+    ],
+    "anchor": [
+      2048,
+      2176
+    ],
+    "frontage": 1280,
+    "attack_goal": [
+      2464,
+      1456
+    ],
+    "attackers": [
+      {
+        "definition": "armpw",
+        "position": [
+          768,
+          2864
+        ],
+        "facing": "east"
+      },
+      {
+        "definition": "armpw",
+        "position": [
+          832,
+          2928
+        ],
+        "facing": "east"
+      },
+      {
+        "definition": "armpw",
+        "position": [
+          896,
+          2992
+        ],
+        "facing": "east"
+      },
+      {
+        "definition": "armpw",
+        "position": [
+          960,
+          3056
+        ],
+        "facing": "east"
+      }
+    ],
+    "region": {
+      "min": [
+        1600,
+        1024
+      ],
+      "max": [
+        3264,
+        2176
+      ]
+    },
+    "extractor_radius": 90,
+    "seeds": [
+      31
+    ],
+    "max_ticks": 9000,
+    "enhanced_attacker": true
+  }
+]

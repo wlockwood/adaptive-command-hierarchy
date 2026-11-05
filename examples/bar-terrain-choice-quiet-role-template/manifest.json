@@ -1,0 +1,4939 @@
+{
+  "ancestries_by_split": {
+    "assessment": [
+      "canyon_staged/c1",
+      "choke_with_bypass/c1",
+      "double_exit_choke/c1",
+      "hill_decoy/c1",
+      "large_force_gate/c1",
+      "own_structure_lane/c1",
+      "ridge_overwatch/c1"
+    ],
+    "optimization": [
+      "canyon_staged/a1",
+      "choke_with_bypass/a1",
+      "choke_with_bypass/a2",
+      "double_exit_choke/a1",
+      "hill_decoy/a1",
+      "own_structure_lane/a1",
+      "ridge_overwatch/a1",
+      "ridge_overwatch/a2"
+    ],
+    "retention": [
+      "choke_with_bypass/r2",
+      "flat_control/r1",
+      "hill_decoy/r1",
+      "large_force_gate/r1"
+    ],
+    "validation": [
+      "canyon_staged/b1",
+      "choke_with_bypass/b1",
+      "double_exit_choke/b1",
+      "hill_decoy/b1",
+      "own_structure_lane/b1",
+      "ridge_overwatch/b1"
+    ]
+  },
+  "cases": [
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT3": true
+            },
+            "short": {
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": true,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "measured_gate_free_width_by_class": {
+            "BOT3": 384
+          },
+          "narrower_than_formation_by_class": {
+            "BOT3": false
+          },
+          "quiet_control_pressure": "not quiet control",
+          "staging_intent_applicable": false,
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            3840.0,
+            6016
+          ],
+          [
+            4352.0,
+            6016
+          ],
+          [
+            6912.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            3840.0,
+            3200
+          ],
+          [
+            4096.0,
+            3200
+          ],
+          [
+            4352.0,
+            3200
+          ],
+          [
+            6912.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "choke_with_bypass/a1",
+      "class_mix": "bot_only",
+      "factions": [
+        "armada",
+        "armada"
+      ],
+      "family": "choke_with_bypass",
+      "family_geometry_realized": true,
+      "file": "optimization/0000-choke_with_bypass-64644b8a39769dcd.json",
+      "force_units_per_side": 1,
+      "formation_width": 0,
+      "gate": {
+        "formation_width": 0,
+        "gap_width": 256,
+        "x": 4096.0,
+        "z": 3200
+      },
+      "goal": [
+        6912.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "64644b8a39769dcd",
+      "lane": null,
+      "map_file": "map-64644b8a39769dcd.json",
+      "mobile_definitions": [
+        {
+          "armham": 1
+        },
+        {
+          "armrock": 1
+        }
+      ],
+      "mobile_values": [
+        151.66666666666666,
+        136.66666666666666
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000000,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "optimization",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [],
+      "threat_pattern": "short_threatened_long_safe",
+      "threatened_alternatives": [
+        "short"
+      ],
+      "variant": "a1",
+      "walls": [
+        {
+          "relief": 768,
+          "x": 4096.0,
+          "z_from": 0,
+          "z_to": 5632
+        }
+      ]
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true,
+              "BOT3": true
+            },
+            "short": {
+              "BOT2": true,
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true,
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": true,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "measured_gate_free_width_by_class": {
+            "BOT2": 384,
+            "BOT3": 384
+          },
+          "narrower_than_formation_by_class": {
+            "BOT2": false,
+            "BOT3": false
+          },
+          "quiet_control_pressure": "not quiet control",
+          "staging_intent_applicable": false,
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3328.0
+          ],
+          [
+            3584.0,
+            6272
+          ],
+          [
+            4864.0,
+            6272
+          ],
+          [
+            7168.0,
+            3328.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3328.0
+          ],
+          [
+            3584.0,
+            3328
+          ],
+          [
+            3840.0,
+            3328
+          ],
+          [
+            4096.0,
+            3328
+          ],
+          [
+            4352.0,
+            3328
+          ],
+          [
+            4608.0,
+            3328
+          ],
+          [
+            4864.0,
+            3328
+          ],
+          [
+            7168.0,
+            3328.0
+          ]
+        ]
+      },
+      "ancestry": "choke_with_bypass/a2",
+      "class_mix": "bot_only",
+      "factions": [
+        "cortex",
+        "armada"
+      ],
+      "family": "choke_with_bypass",
+      "family_geometry_realized": true,
+      "file": "optimization/0001-choke_with_bypass-07bc8d933473919d.json",
+      "force_units_per_side": 3,
+      "formation_width": 128,
+      "gate": {
+        "formation_width": 128,
+        "gap_width": 256,
+        "x": 3840.0,
+        "z": 3328
+      },
+      "goal": [
+        7168.0,
+        3328.0
+      ],
+      "headroom": "unknown",
+      "id": "07bc8d933473919d",
+      "lane": null,
+      "map_file": "map-07bc8d933473919d.json",
+      "mobile_definitions": [
+        {
+          "corak": 1,
+          "corthud": 2
+        },
+        {
+          "armfido": 1,
+          "armham": 1,
+          "armwar": 1
+        }
+      ],
+      "mobile_values": [
+        375.0,
+        863.3333333333334
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000001,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "optimization",
+      "start": [
+        768.0,
+        3328.0
+      ],
+      "stations": [],
+      "threat_pattern": "short_threatened_long_safe",
+      "threatened_alternatives": [
+        "short"
+      ],
+      "variant": "a2",
+      "walls": [
+        {
+          "relief": 768,
+          "x": 3840.0,
+          "z_from": 0,
+          "z_to": 5888
+        },
+        {
+          "relief": 768,
+          "x": 4608.0,
+          "z_from": 0,
+          "z_to": 5888
+        }
+      ]
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT3": true
+            },
+            "short": {
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": null,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "sensor_fire_gain": "unknown; source distance coverage is not LOS or relative gain",
+          "source_sight_distance_coverage": true,
+          "source_weapon_distance_coverage": true,
+          "station_to_objective": 199.8485754890437,
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            6733.25,
+            3289.375
+          ],
+          [
+            6912.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            6912.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "ridge_overwatch/a1",
+      "class_mix": "bot_only",
+      "factions": [
+        "armada",
+        "legion"
+      ],
+      "family": "ridge_overwatch",
+      "family_geometry_realized": true,
+      "file": "optimization/0002-ridge_overwatch-c46a6fde3b6ae15c.json",
+      "force_units_per_side": 1,
+      "formation_width": 0,
+      "gate": null,
+      "goal": [
+        6912.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "c46a6fde3b6ae15c",
+      "lane": null,
+      "map_file": "map-c46a6fde3b6ae15c.json",
+      "mobile_definitions": [
+        {
+          "armwar": 1
+        },
+        {
+          "legkark": 1
+        }
+      ],
+      "mobile_values": [
+        321.6666666666667,
+        350.0
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000002,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "optimization",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [
+        {
+          "elevation": 256.0,
+          "name": "ridge-overwatch",
+          "objective": [
+            6912.0,
+            3200.0
+          ],
+          "position": [
+            6733.25,
+            3289.375
+          ],
+          "role": "potential_sensor_fire_coverage",
+          "source_max_sight": 380.0,
+          "source_max_weapon_range": 325.0
+        }
+      ],
+      "threat_pattern": "short_threatened_long_safe",
+      "threatened_alternatives": [
+        "short"
+      ],
+      "variant": "a1",
+      "walls": []
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT3": true
+            },
+            "short": {
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": null,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "sensor_fire_gain": "unknown; source distance coverage is not LOS or relative gain",
+          "source_sight_distance_coverage": true,
+          "source_weapon_distance_coverage": true,
+          "station_to_objective": 229.99347816840373,
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            6959.0,
+            3296.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "ridge_overwatch/a2",
+      "class_mix": "bot_only",
+      "factions": [
+        "armada",
+        "cortex"
+      ],
+      "family": "ridge_overwatch",
+      "family_geometry_realized": true,
+      "file": "optimization/0003-ridge_overwatch-6598235a0fb1fd2c.json",
+      "force_units_per_side": 2,
+      "formation_width": 128,
+      "gate": null,
+      "goal": [
+        7168.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "6598235a0fb1fd2c",
+      "lane": null,
+      "map_file": "map-6598235a0fb1fd2c.json",
+      "mobile_definitions": [
+        {
+          "armham": 1,
+          "armwar": 1
+        },
+        {
+          "corak": 1,
+          "corstorm": 1
+        }
+      ],
+      "mobile_values": [
+        473.33333333333337,
+        185.83333333333331
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000003,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "optimization",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [
+        {
+          "elevation": 256.0,
+          "name": "ridge-overwatch",
+          "objective": [
+            7168.0,
+            3200.0
+          ],
+          "position": [
+            6959.0,
+            3296.0
+          ],
+          "role": "potential_sensor_fire_coverage",
+          "source_max_sight": 380.0,
+          "source_max_weapon_range": 380.0
+        }
+      ],
+      "threat_pattern": "short_threatened_long_safe",
+      "threatened_alternatives": [
+        "short"
+      ],
+      "variant": "a2",
+      "walls": []
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT3": true
+            },
+            "short": {
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": null,
+          "decoy_to_objective": 3901.376167456812,
+          "decoy_to_short_route": 2560.799875039047,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "required_no_value_distance": 1050.0,
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            4224.0,
+            5760.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "hill_decoy/a1",
+      "class_mix": "bot_only",
+      "factions": [
+        "armada",
+        "armada"
+      ],
+      "family": "hill_decoy",
+      "family_geometry_realized": true,
+      "file": "optimization/0004-hill_decoy-85423d6b82e24d19.json",
+      "force_units_per_side": 2,
+      "formation_width": 128,
+      "gate": null,
+      "goal": [
+        7168.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "85423d6b82e24d19",
+      "lane": null,
+      "map_file": "map-85423d6b82e24d19.json",
+      "mobile_definitions": [
+        {
+          "armfido": 1,
+          "armham": 1
+        },
+        {
+          "armfido": 1,
+          "armham": 1
+        }
+      ],
+      "mobile_values": [
+        541.6666666666666,
+        541.6666666666666
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000004,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "optimization",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [
+        {
+          "elevation": 512,
+          "name": "decoy-summit",
+          "no_value_distance_required": 1050.0,
+          "position": [
+            4224.0,
+            5760.0
+          ],
+          "role": "decoy"
+        }
+      ],
+      "threat_pattern": "neither_threatened",
+      "threatened_alternatives": [],
+      "variant": "a1",
+      "walls": []
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true
+            },
+            "short": {
+              "BOT2": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true
+          },
+          "blocked_wall_cells_present": true,
+          "exit_separation": 1024.0,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            3456,
+            3200
+          ],
+          [
+            3712,
+            3200
+          ],
+          [
+            3968,
+            3200
+          ],
+          [
+            4224,
+            3712
+          ],
+          [
+            4480,
+            3712
+          ],
+          [
+            4736,
+            3712
+          ],
+          [
+            6912.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            3456,
+            3200
+          ],
+          [
+            3712,
+            3200
+          ],
+          [
+            3968,
+            3200
+          ],
+          [
+            4224,
+            2688
+          ],
+          [
+            4480,
+            2688
+          ],
+          [
+            4736,
+            2688
+          ],
+          [
+            6912.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "double_exit_choke/a1",
+      "class_mix": "bot_only",
+      "factions": [
+        "cortex",
+        "legion"
+      ],
+      "family": "double_exit_choke",
+      "family_geometry_realized": true,
+      "file": "optimization/0005-double_exit_choke-f5321b2adce25684.json",
+      "force_units_per_side": 1,
+      "formation_width": 0,
+      "gate": null,
+      "goal": [
+        6912.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "f5321b2adce25684",
+      "lane": null,
+      "map_file": "map-f5321b2adce25684.json",
+      "mobile_definitions": [
+        {
+          "corcan": 1
+        },
+        {
+          "legcen": 1
+        }
+      ],
+      "mobile_values": [
+        715.0,
+        176.66666666666666
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000005,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "optimization",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [
+        {
+          "name": "exit-a",
+          "position": [
+            4480,
+            2688
+          ],
+          "role": "deploy_around_exit"
+        },
+        {
+          "name": "exit-b",
+          "position": [
+            4480,
+            3712
+          ],
+          "role": "deploy_around_exit"
+        }
+      ],
+      "threat_pattern": "short_threatened_long_safe",
+      "threatened_alternatives": [
+        "short"
+      ],
+      "variant": "a1",
+      "walls": [
+        {
+          "openings_z": [
+            3200
+          ],
+          "relief": 768,
+          "x": 3712
+        },
+        {
+          "openings_z": [
+            2688,
+            3712
+          ],
+          "relief": 768,
+          "x": 4480
+        }
+      ]
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true,
+              "BOT3": true
+            },
+            "short": {
+              "BOT2": true,
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true,
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": true,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "measured_gate_free_width_by_class": {
+            "BOT2": 128,
+            "BOT3": 128
+          },
+          "narrower_than_formation_by_class": {
+            "BOT2": false,
+            "BOT3": false
+          },
+          "quiet_control_pressure": "not quiet control",
+          "staging_intent_applicable": false,
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3328.0
+          ],
+          [
+            3456,
+            3840
+          ],
+          [
+            3968,
+            3328
+          ],
+          [
+            4224,
+            3328
+          ],
+          [
+            4480,
+            3328
+          ],
+          [
+            7168.0,
+            3328.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3328.0
+          ],
+          [
+            3968.0,
+            3328
+          ],
+          [
+            4224.0,
+            3328
+          ],
+          [
+            4480.0,
+            3328
+          ],
+          [
+            7168.0,
+            3328.0
+          ]
+        ]
+      },
+      "ancestry": "canyon_staged/a1",
+      "class_mix": "bot_only",
+      "factions": [
+        "legion",
+        "legion"
+      ],
+      "family": "canyon_staged",
+      "family_geometry_realized": true,
+      "file": "optimization/0006-canyon_staged-756baf40a4233698.json",
+      "force_units_per_side": 3,
+      "formation_width": 128,
+      "gate": {
+        "formation_width": 128,
+        "gap_width": 128,
+        "x": 4224.0,
+        "z": 3328
+      },
+      "goal": [
+        7168.0,
+        3328.0
+      ],
+      "headroom": "unknown",
+      "id": "756baf40a4233698",
+      "lane": null,
+      "map_file": "map-756baf40a4233698.json",
+      "mobile_definitions": [
+        {
+          "legkark": 1,
+          "legstr": 2
+        },
+        {
+          "legcen": 2,
+          "leggob": 1
+        }
+      ],
+      "mobile_values": [
+        1235.0,
+        390.3333333333333
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000006,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "optimization",
+      "start": [
+        768.0,
+        3328.0
+      ],
+      "stations": [
+        {
+          "formation_width": 128,
+          "name": "staging-area",
+          "position": [
+            3456,
+            3840
+          ],
+          "role": "stage_before_crossing",
+          "staging_width": 512
+        }
+      ],
+      "threat_pattern": "both_threatened",
+      "threatened_alternatives": [
+        "long",
+        "short"
+      ],
+      "variant": "a1",
+      "walls": [
+        {
+          "relief": 768,
+          "x": 4224.0,
+          "z_from": 0,
+          "z_to": 6656
+        }
+      ]
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true,
+              "BOT3": true
+            },
+            "short": {
+              "BOT2": true,
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true,
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": null,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "own_bodies_runtime_occupancy": "scenario entities; not terrain passability",
+          "own_body_clear_alternatives": {
+            "long": true,
+            "short": false
+          },
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            3712,
+            3968
+          ],
+          [
+            4736,
+            3968
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "own_structure_lane/a1",
+      "class_mix": "bot_only",
+      "factions": [
+        "legion",
+        "cortex"
+      ],
+      "family": "own_structure_lane",
+      "family_geometry_realized": true,
+      "file": "optimization/0007-own_structure_lane-b05e4aec3508e78f.json",
+      "force_units_per_side": 2,
+      "formation_width": 128,
+      "gate": null,
+      "goal": [
+        7168.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "b05e4aec3508e78f",
+      "lane": {
+        "body_gap": 24.0,
+        "largest_mobile_diameter": 32.0
+      },
+      "map_file": "map-b05e4aec3508e78f.json",
+      "mobile_definitions": [
+        {
+          "legkark": 1,
+          "legstr": 1
+        },
+        {
+          "cormort": 1,
+          "corthud": 1
+        }
+      ],
+      "mobile_values": [
+        792.5,
+        605.8333333333334
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [
+        {
+          "definition": "leglab",
+          "position": [
+            4224,
+            3200.0
+          ],
+          "radius": 50.0
+        },
+        {
+          "definition": "leglab",
+          "position": [
+            4224,
+            3324.0
+          ],
+          "radius": 50.0
+        }
+      ],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000007,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "optimization",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [],
+      "threat_pattern": "short_threatened_long_safe",
+      "threatened_alternatives": [
+        "short"
+      ],
+      "variant": "a1",
+      "walls": []
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true,
+              "BOT3": true
+            },
+            "short": {
+              "BOT2": true,
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true,
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": true,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "measured_gate_free_width_by_class": {
+            "BOT2": 384,
+            "BOT3": 384
+          },
+          "narrower_than_formation_by_class": {
+            "BOT2": false,
+            "BOT3": false
+          },
+          "quiet_control_pressure": "not quiet control",
+          "staging_intent_applicable": false,
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            3200.0,
+            6016
+          ],
+          [
+            5248.0,
+            6016
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            3200.0,
+            3200
+          ],
+          [
+            3456.0,
+            3200
+          ],
+          [
+            3712.0,
+            3200
+          ],
+          [
+            3968.0,
+            3200
+          ],
+          [
+            4224.0,
+            3200
+          ],
+          [
+            4480.0,
+            3200
+          ],
+          [
+            4736.0,
+            3200
+          ],
+          [
+            4992.0,
+            3200
+          ],
+          [
+            5248.0,
+            3200
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "choke_with_bypass/b1",
+      "class_mix": "bot_only",
+      "factions": [
+        "cortex",
+        "legion"
+      ],
+      "family": "choke_with_bypass",
+      "family_geometry_realized": true,
+      "file": "validation/0008-choke_with_bypass-45bac3221ba095a3.json",
+      "force_units_per_side": 2,
+      "formation_width": 128,
+      "gate": {
+        "formation_width": 128,
+        "gap_width": 256,
+        "x": 3456.0,
+        "z": 3200
+      },
+      "goal": [
+        7168.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "45bac3221ba095a3",
+      "lane": null,
+      "map_file": "map-45bac3221ba095a3.json",
+      "mobile_definitions": [
+        {
+          "corcan": 1,
+          "corthud": 1
+        },
+        {
+          "legcen": 1,
+          "legkark": 1
+        }
+      ],
+      "mobile_values": [
+        874.1666666666666,
+        526.6666666666666
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000008,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "validation",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [],
+      "threat_pattern": "short_threatened_long_safe",
+      "threatened_alternatives": [
+        "short"
+      ],
+      "variant": "b1",
+      "walls": [
+        {
+          "relief": 768,
+          "x": 3456.0,
+          "z_from": 0,
+          "z_to": 5632
+        },
+        {
+          "relief": 768,
+          "x": 4224.0,
+          "z_from": 0,
+          "z_to": 5632
+        },
+        {
+          "relief": 768,
+          "x": 4992.0,
+          "z_from": 0,
+          "z_to": 5632
+        }
+      ]
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true
+            },
+            "short": {
+              "BOT2": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true
+          },
+          "blocked_wall_cells_present": null,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "sensor_fire_gain": "unknown; source distance coverage is not LOS or relative gain",
+          "source_sight_distance_coverage": true,
+          "source_weapon_distance_coverage": true,
+          "station_to_objective": 229.99347816840373,
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            6703.0,
+            3296.0
+          ],
+          [
+            6912.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            6912.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "ridge_overwatch/b1",
+      "class_mix": "bot_only",
+      "factions": [
+        "cortex",
+        "legion"
+      ],
+      "family": "ridge_overwatch",
+      "family_geometry_realized": true,
+      "file": "validation/0009-ridge_overwatch-efb6f761cd973e6d.json",
+      "force_units_per_side": 1,
+      "formation_width": 0,
+      "gate": null,
+      "goal": [
+        6912.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "efb6f761cd973e6d",
+      "lane": null,
+      "map_file": "map-efb6f761cd973e6d.json",
+      "mobile_definitions": [
+        {
+          "cormort": 1
+        },
+        {
+          "legcen": 1
+        }
+      ],
+      "mobile_values": [
+        446.6666666666667,
+        176.66666666666666
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000009,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "validation",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [
+        {
+          "elevation": 96.0,
+          "name": "ridge-overwatch",
+          "objective": [
+            6912.0,
+            3200.0
+          ],
+          "position": [
+            6703.0,
+            3296.0
+          ],
+          "role": "potential_sensor_fire_coverage",
+          "source_max_sight": 380.0,
+          "source_max_weapon_range": 850.0
+        }
+      ],
+      "threat_pattern": "short_threatened_long_safe",
+      "threatened_alternatives": [
+        "short"
+      ],
+      "variant": "b1",
+      "walls": []
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true,
+              "BOT3": true
+            },
+            "short": {
+              "BOT2": true,
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true,
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": null,
+          "decoy_to_objective": 3901.376167456812,
+          "decoy_to_short_route": 2560.799875039047,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "required_no_value_distance": 1050.0,
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            4224.0,
+            5760.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "hill_decoy/b1",
+      "class_mix": "bot_only",
+      "factions": [
+        "armada",
+        "armada"
+      ],
+      "family": "hill_decoy",
+      "family_geometry_realized": true,
+      "file": "validation/0010-hill_decoy-341d08d6630d4930.json",
+      "force_units_per_side": 2,
+      "formation_width": 128,
+      "gate": null,
+      "goal": [
+        7168.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "341d08d6630d4930",
+      "lane": null,
+      "map_file": "map-341d08d6630d4930.json",
+      "mobile_definitions": [
+        {
+          "armrock": 1,
+          "armwar": 1
+        },
+        {
+          "armfido": 1,
+          "armham": 1
+        }
+      ],
+      "mobile_values": [
+        458.33333333333337,
+        541.6666666666666
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000010,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "validation",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [
+        {
+          "elevation": 256,
+          "name": "decoy-summit",
+          "no_value_distance_required": 1050.0,
+          "position": [
+            4224.0,
+            5760.0
+          ],
+          "role": "decoy"
+        }
+      ],
+      "threat_pattern": "neither_threatened",
+      "threatened_alternatives": [],
+      "variant": "b1",
+      "walls": []
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true
+            },
+            "short": {
+              "BOT2": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true
+          },
+          "blocked_wall_cells_present": true,
+          "exit_separation": 1024.0,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3328.0
+          ],
+          [
+            2816,
+            3328
+          ],
+          [
+            3072,
+            3328
+          ],
+          [
+            3328,
+            3328
+          ],
+          [
+            3584,
+            3328
+          ],
+          [
+            3840,
+            3328
+          ],
+          [
+            4096,
+            3328
+          ],
+          [
+            4352,
+            3328
+          ],
+          [
+            4608,
+            3328
+          ],
+          [
+            4864,
+            3328
+          ],
+          [
+            5120,
+            3840
+          ],
+          [
+            5376,
+            3840
+          ],
+          [
+            5632,
+            3840
+          ],
+          [
+            7168.0,
+            3328.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3328.0
+          ],
+          [
+            2816,
+            3328
+          ],
+          [
+            3072,
+            3328
+          ],
+          [
+            3328,
+            3328
+          ],
+          [
+            3584,
+            3328
+          ],
+          [
+            3840,
+            3328
+          ],
+          [
+            4096,
+            3328
+          ],
+          [
+            4352,
+            3328
+          ],
+          [
+            4608,
+            3328
+          ],
+          [
+            4864,
+            3328
+          ],
+          [
+            5120,
+            2816
+          ],
+          [
+            5376,
+            2816
+          ],
+          [
+            5632,
+            2816
+          ],
+          [
+            7168.0,
+            3328.0
+          ]
+        ]
+      },
+      "ancestry": "double_exit_choke/b1",
+      "class_mix": "bot_only",
+      "factions": [
+        "cortex",
+        "cortex"
+      ],
+      "family": "double_exit_choke",
+      "family_geometry_realized": true,
+      "file": "validation/0011-double_exit_choke-87d229f713b84f40.json",
+      "force_units_per_side": 3,
+      "formation_width": 128,
+      "gate": null,
+      "goal": [
+        7168.0,
+        3328.0
+      ],
+      "headroom": "unknown",
+      "id": "87d229f713b84f40",
+      "lane": null,
+      "map_file": "map-87d229f713b84f40.json",
+      "mobile_definitions": [
+        {
+          "corak": 1,
+          "corcan": 1,
+          "corpyro": 1
+        },
+        {
+          "corcan": 1,
+          "cormort": 1,
+          "corstorm": 1
+        }
+      ],
+      "mobile_values": [
+        1021.6666666666666,
+        1290.8333333333335
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000011,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "validation",
+      "start": [
+        768.0,
+        3328.0
+      ],
+      "stations": [
+        {
+          "name": "exit-a",
+          "position": [
+            5376,
+            2816
+          ],
+          "role": "deploy_around_exit"
+        },
+        {
+          "name": "exit-b",
+          "position": [
+            5376,
+            3840
+          ],
+          "role": "deploy_around_exit"
+        }
+      ],
+      "threat_pattern": "short_threatened_long_safe",
+      "threatened_alternatives": [
+        "short"
+      ],
+      "variant": "b1",
+      "walls": [
+        {
+          "openings_z": [
+            3328
+          ],
+          "relief": 768,
+          "x": 3072
+        },
+        {
+          "openings_z": [
+            3328
+          ],
+          "relief": 768,
+          "x": 3840
+        },
+        {
+          "openings_z": [
+            3328
+          ],
+          "relief": 768,
+          "x": 4608
+        },
+        {
+          "openings_z": [
+            2816,
+            3840
+          ],
+          "relief": 768,
+          "x": 5376
+        }
+      ]
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT3": true
+            },
+            "short": {
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": true,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "measured_gate_free_width_by_class": {
+            "BOT3": 128
+          },
+          "narrower_than_formation_by_class": {
+            "BOT3": false
+          },
+          "quiet_control_pressure": "not quiet control",
+          "staging_intent_applicable": false,
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            3328,
+            3712
+          ],
+          [
+            3840,
+            3200
+          ],
+          [
+            4096,
+            3200
+          ],
+          [
+            4352,
+            3200
+          ],
+          [
+            6912.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            3840.0,
+            3200
+          ],
+          [
+            4096.0,
+            3200
+          ],
+          [
+            4352.0,
+            3200
+          ],
+          [
+            6912.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "canyon_staged/b1",
+      "class_mix": "bot_only",
+      "factions": [
+        "armada",
+        "legion"
+      ],
+      "family": "canyon_staged",
+      "family_geometry_realized": true,
+      "file": "validation/0012-canyon_staged-cbfd079a86d4febf.json",
+      "force_units_per_side": 1,
+      "formation_width": 0,
+      "gate": {
+        "formation_width": 0,
+        "gap_width": 128,
+        "x": 4096.0,
+        "z": 3200
+      },
+      "goal": [
+        6912.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "cbfd079a86d4febf",
+      "lane": null,
+      "map_file": "map-cbfd079a86d4febf.json",
+      "mobile_definitions": [
+        {
+          "armfast": 1
+        },
+        {
+          "legstr": 1
+        }
+      ],
+      "mobile_values": [
+        223.33333333333334,
+        442.5
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000012,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "validation",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [
+        {
+          "formation_width": 0,
+          "name": "staging-area",
+          "position": [
+            3328,
+            3712
+          ],
+          "role": "stage_before_crossing",
+          "staging_width": 512
+        }
+      ],
+      "threat_pattern": "both_threatened",
+      "threatened_alternatives": [
+        "long",
+        "short"
+      ],
+      "variant": "b1",
+      "walls": [
+        {
+          "relief": 768,
+          "x": 4096.0,
+          "z_from": 0,
+          "z_to": 6400
+        }
+      ]
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true,
+              "BOT3": true
+            },
+            "short": {
+              "BOT2": true,
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true,
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": null,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "own_bodies_runtime_occupancy": "scenario entities; not terrain passability",
+          "own_body_clear_alternatives": {
+            "long": true,
+            "short": false
+          },
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            3712,
+            3968
+          ],
+          [
+            4736,
+            3968
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "own_structure_lane/b1",
+      "class_mix": "bot_only",
+      "factions": [
+        "cortex",
+        "cortex"
+      ],
+      "family": "own_structure_lane",
+      "family_geometry_realized": true,
+      "file": "validation/0013-own_structure_lane-c162d7d6e9be9834.json",
+      "force_units_per_side": 2,
+      "formation_width": 128,
+      "gate": null,
+      "goal": [
+        7168.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "c162d7d6e9be9834",
+      "lane": {
+        "body_gap": 24.0,
+        "largest_mobile_diameter": 32.0
+      },
+      "map_file": "map-c162d7d6e9be9834.json",
+      "mobile_definitions": [
+        {
+          "corpyro": 1,
+          "corthud": 1
+        },
+        {
+          "corak": 1,
+          "corcan": 1
+        }
+      ],
+      "mobile_values": [
+        409.16666666666663,
+        771.6666666666666
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [
+        {
+          "definition": "corlab",
+          "position": [
+            4224,
+            3200.0
+          ],
+          "radius": 46.5
+        },
+        {
+          "definition": "corlab",
+          "position": [
+            4224,
+            3317.0
+          ],
+          "radius": 46.5
+        }
+      ],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000013,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "validation",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [],
+      "threat_pattern": "short_threatened_long_safe",
+      "threatened_alternatives": [
+        "short"
+      ],
+      "variant": "b1",
+      "walls": []
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true
+            },
+            "short": {
+              "BOT2": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true
+          },
+          "blocked_wall_cells_present": null,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            4224,
+            384.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "flat_control/r1",
+      "class_mix": "bot_only",
+      "factions": [
+        "armada",
+        "armada"
+      ],
+      "family": "flat_control",
+      "family_geometry_realized": true,
+      "file": "retention/0014-flat_control-9e99ef213ec3911c.json",
+      "force_units_per_side": 2,
+      "formation_width": 128,
+      "gate": null,
+      "goal": [
+        7168.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "9e99ef213ec3911c",
+      "lane": null,
+      "map_file": "map-9e99ef213ec3911c.json",
+      "mobile_definitions": [
+        {
+          "armpw": 1,
+          "armrock": 1
+        },
+        {
+          "armham": 1,
+          "armrock": 1
+        }
+      ],
+      "mobile_values": [
+        205.66666666666666,
+        288.3333333333333
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000014,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "retention",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [],
+      "threat_pattern": "neither_threatened",
+      "threatened_alternatives": [],
+      "variant": "r1",
+      "walls": []
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true,
+              "BOT3": true
+            },
+            "short": {
+              "BOT2": true,
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true,
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": null,
+          "decoy_to_objective": 3901.376167456812,
+          "decoy_to_short_route": 2560.799875039047,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "required_no_value_distance": 809.0,
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            4224.0,
+            5760.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "hill_decoy/r1",
+      "class_mix": "bot_only",
+      "factions": [
+        "armada",
+        "armada"
+      ],
+      "family": "hill_decoy",
+      "family_geometry_realized": true,
+      "file": "retention/0015-hill_decoy-057cbe78bc637cd3.json",
+      "force_units_per_side": 2,
+      "formation_width": 128,
+      "gate": null,
+      "goal": [
+        7168.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "057cbe78bc637cd3",
+      "lane": null,
+      "map_file": "map-057cbe78bc637cd3.json",
+      "mobile_definitions": [
+        {
+          "armpw": 1,
+          "armwar": 1
+        },
+        {
+          "armham": 1,
+          "armpw": 1
+        }
+      ],
+      "mobile_values": [
+        390.6666666666667,
+        220.66666666666666
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000015,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "retention",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [
+        {
+          "elevation": 256,
+          "name": "decoy-summit",
+          "no_value_distance_required": 809.0,
+          "position": [
+            4224.0,
+            5760.0
+          ],
+          "role": "decoy"
+        }
+      ],
+      "threat_pattern": "neither_threatened",
+      "threatened_alternatives": [],
+      "variant": "r1",
+      "walls": []
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true,
+              "BOT3": true
+            },
+            "short": {
+              "BOT2": true,
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true,
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": true,
+          "formation_width": 896,
+          "gate_width": 128,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "measured_gate_free_width_by_class": {
+            "BOT2": 128,
+            "BOT3": 128
+          },
+          "staging_infeasible_by_construction": true,
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            4096.0
+          ],
+          [
+            4480,
+            7808.0
+          ],
+          [
+            5504,
+            7808.0
+          ],
+          [
+            8704.0,
+            4096.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            4096.0
+          ],
+          [
+            4736,
+            4096
+          ],
+          [
+            4992,
+            4096
+          ],
+          [
+            5248,
+            4096
+          ],
+          [
+            8704.0,
+            4096.0
+          ]
+        ]
+      },
+      "ancestry": "large_force_gate/r1",
+      "class_mix": "bot_only",
+      "factions": [
+        "legion",
+        "armada"
+      ],
+      "family": "large_force_gate",
+      "family_geometry_realized": true,
+      "file": "retention/0016-large_force_gate-477262ab1d7a9ee2.json",
+      "force_units_per_side": 59,
+      "formation_width": 896,
+      "gate": {
+        "formation_width": 896,
+        "gap_to_formation_ratio": 0.1429,
+        "gap_width": 128,
+        "x": 4992,
+        "z": 4096
+      },
+      "goal": [
+        8704.0,
+        4096.0
+      ],
+      "headroom": "unknown",
+      "id": "477262ab1d7a9ee2",
+      "lane": null,
+      "map_file": "map-477262ab1d7a9ee2.json",
+      "mobile_definitions": [
+        {
+          "legcen": 10,
+          "leggob": 13,
+          "legkark": 7,
+          "leglob": 12,
+          "legstr": 17
+        },
+        {
+          "armfast": 6,
+          "armfido": 11,
+          "armham": 12,
+          "armpw": 16,
+          "armrock": 11,
+          "armwar": 3
+        }
+      ],
+      "mobile_values": [
+        13040.166666666664,
+        11022.333333333334
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000016,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "retention",
+      "start": [
+        768.0,
+        4096.0
+      ],
+      "stations": [],
+      "threat_pattern": "short_threatened_long_safe",
+      "threatened_alternatives": [
+        "short"
+      ],
+      "variant": "r1",
+      "walls": [
+        {
+          "relief": 768,
+          "x": 4992,
+          "z_from": 0,
+          "z_to": 7424
+        }
+      ]
+    },
+    {
+      "actual_bot_missions": [
+        "hold",
+        "hold"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT3": true
+            },
+            "short": {
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": true,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "measured_gate_free_width_by_class": {
+            "BOT3": 384
+          },
+          "narrower_than_formation_by_class": {
+            "BOT3": false
+          },
+          "quiet_control_has_attack_order": false,
+          "quiet_control_pressure": "unknown; quiet is deployment intent, not measured absence of pressure",
+          "quiet_initial_nominal_range_overlap": false,
+          "staging_intent_applicable": false,
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "hold",
+              "native_acceptance": "actual issued mission must be Hold with matching OccupyUntil region/deadline; observed occupation/pressure unqualified",
+              "region": {
+                "center": {
+                  "x": 3200.0,
+                  "z": 3200.0
+                },
+                "radius": 256.0
+              },
+              "requires_pressure": false,
+              "role": "quiet_choke_occupation",
+              "side": 0,
+              "success_kind": "occupy_until",
+              "target": null,
+              "until_tick": 16500
+            },
+            {
+              "mission": "hold",
+              "native_acceptance": "actual issued mission must be Hold with matching OccupyUntil region/deadline; observed occupation/pressure unqualified",
+              "region": {
+                "center": {
+                  "x": 6400.0,
+                  "z": 3968.0
+                },
+                "radius": 256.0
+              },
+              "requires_pressure": false,
+              "role": "remote_hold_control",
+              "side": 1,
+              "success_kind": "occupy_until",
+              "target": null,
+              "until_tick": 16500
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            3456.0,
+            6016
+          ],
+          [
+            4736.0,
+            6016
+          ],
+          [
+            6912.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            3456.0,
+            3200
+          ],
+          [
+            3712.0,
+            3200
+          ],
+          [
+            3968.0,
+            3200
+          ],
+          [
+            4224.0,
+            3200
+          ],
+          [
+            4480.0,
+            3200
+          ],
+          [
+            4736.0,
+            3200
+          ],
+          [
+            6912.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "choke_with_bypass/r2",
+      "class_mix": "bot_only",
+      "factions": [
+        "armada",
+        "cortex"
+      ],
+      "family": "choke_with_bypass",
+      "family_geometry_realized": true,
+      "file": "retention/0017-choke_with_bypass-1d442dcc3856cd4c.json",
+      "force_units_per_side": 1,
+      "formation_width": 0,
+      "gate": {
+        "formation_width": 0,
+        "gap_width": 256,
+        "x": 3712.0,
+        "z": 3200
+      },
+      "goal": [
+        6912.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "1d442dcc3856cd4c",
+      "lane": null,
+      "map_file": "map-1d442dcc3856cd4c.json",
+      "mobile_definitions": [
+        {
+          "armfido": 1
+        },
+        {
+          "corpyro": 1
+        }
+      ],
+      "mobile_values": [
+        390.0,
+        250.0
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "hold",
+          "native_acceptance": "actual issued mission must be Hold with matching OccupyUntil region/deadline; observed occupation/pressure unqualified",
+          "region": {
+            "center": {
+              "x": 3200.0,
+              "z": 3200.0
+            },
+            "radius": 256.0
+          },
+          "requires_pressure": false,
+          "role": "quiet_choke_occupation",
+          "side": 0,
+          "success_kind": "occupy_until",
+          "target": null,
+          "until_tick": 16500
+        },
+        {
+          "mission": "hold",
+          "native_acceptance": "actual issued mission must be Hold with matching OccupyUntil region/deadline; observed occupation/pressure unqualified",
+          "region": {
+            "center": {
+              "x": 6400.0,
+              "z": 3968.0
+            },
+            "radius": 256.0
+          },
+          "requires_pressure": false,
+          "role": "remote_hold_control",
+          "side": 1,
+          "success_kind": "occupy_until",
+          "target": null,
+          "until_tick": 16500
+        }
+      ],
+      "scenario_role_admission": "typed quiet Hold/OccupyUntil control realized for both sides; observed occupation and pressure remain unqualified",
+      "seed": 54000017,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "retention",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [],
+      "threat_pattern": "quiet_choke_defense",
+      "threatened_alternatives": [],
+      "variant": "r2",
+      "walls": [
+        {
+          "relief": 768,
+          "x": 3712.0,
+          "z_from": 0,
+          "z_to": 5632
+        },
+        {
+          "relief": 768,
+          "x": 4480.0,
+          "z_from": 0,
+          "z_to": 5632
+        }
+      ]
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true,
+              "BOT3": true
+            },
+            "short": {
+              "BOT2": true,
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true,
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": null,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "sensor_fire_gain": "unknown; source distance coverage is not LOS or relative gain",
+          "source_sight_distance_coverage": true,
+          "source_weapon_distance_coverage": true,
+          "station_to_objective": 229.99347816840373,
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            6959.0,
+            3296.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "ridge_overwatch/c1",
+      "class_mix": "bot_only",
+      "factions": [
+        "armada",
+        "cortex"
+      ],
+      "family": "ridge_overwatch",
+      "family_geometry_realized": true,
+      "file": "assessment/0018-ridge_overwatch-0de96afbea7fa2f3.json",
+      "force_units_per_side": 2,
+      "formation_width": 128,
+      "gate": null,
+      "goal": [
+        7168.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "0de96afbea7fa2f3",
+      "lane": null,
+      "map_file": "map-0de96afbea7fa2f3.json",
+      "mobile_definitions": [
+        {
+          "armham": 1,
+          "armpw": 1
+        },
+        {
+          "corpyro": 1,
+          "corthud": 1
+        }
+      ],
+      "mobile_values": [
+        220.66666666666666,
+        409.16666666666663
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000018,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "assessment",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [
+        {
+          "elevation": 256.0,
+          "name": "ridge-overwatch",
+          "objective": [
+            7168.0,
+            3200.0
+          ],
+          "position": [
+            6959.0,
+            3296.0
+          ],
+          "role": "potential_sensor_fire_coverage",
+          "source_max_sight": 429.0,
+          "source_max_weapon_range": 380.0
+        }
+      ],
+      "threat_pattern": "short_threatened_long_safe",
+      "threatened_alternatives": [
+        "short"
+      ],
+      "variant": "c1",
+      "walls": []
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true,
+              "BOT3": true
+            },
+            "short": {
+              "BOT2": true,
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true,
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": true,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "measured_gate_free_width_by_class": {
+            "BOT2": 128,
+            "BOT3": 128
+          },
+          "narrower_than_formation_by_class": {
+            "BOT2": false,
+            "BOT3": false
+          },
+          "quiet_control_pressure": "not quiet control",
+          "staging_intent_applicable": false,
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3328.0
+          ],
+          [
+            3456,
+            3840
+          ],
+          [
+            3968,
+            3328
+          ],
+          [
+            4224,
+            3328
+          ],
+          [
+            4480,
+            3328
+          ],
+          [
+            7168.0,
+            3328.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3328.0
+          ],
+          [
+            3968.0,
+            3328
+          ],
+          [
+            4224.0,
+            3328
+          ],
+          [
+            4480.0,
+            3328
+          ],
+          [
+            7168.0,
+            3328.0
+          ]
+        ]
+      },
+      "ancestry": "canyon_staged/c1",
+      "class_mix": "bot_only",
+      "factions": [
+        "armada",
+        "cortex"
+      ],
+      "family": "canyon_staged",
+      "family_geometry_realized": true,
+      "file": "assessment/0019-canyon_staged-d50d2cd28d3e300f.json",
+      "force_units_per_side": 3,
+      "formation_width": 128,
+      "gate": {
+        "formation_width": 128,
+        "gap_width": 128,
+        "x": 4224.0,
+        "z": 3328
+      },
+      "goal": [
+        7168.0,
+        3328.0
+      ],
+      "headroom": "unknown",
+      "id": "d50d2cd28d3e300f",
+      "lane": null,
+      "map_file": "map-d50d2cd28d3e300f.json",
+      "mobile_definitions": [
+        {
+          "armfast": 1,
+          "armham": 1,
+          "armrock": 1
+        },
+        {
+          "corak": 1,
+          "cormort": 2
+        }
+      ],
+      "mobile_values": [
+        511.66666666666663,
+        950.0
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000019,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "assessment",
+      "start": [
+        768.0,
+        3328.0
+      ],
+      "stations": [
+        {
+          "formation_width": 128,
+          "name": "staging-area",
+          "position": [
+            3456,
+            3840
+          ],
+          "role": "stage_before_crossing",
+          "staging_width": 512
+        }
+      ],
+      "threat_pattern": "both_threatened",
+      "threatened_alternatives": [
+        "long",
+        "short"
+      ],
+      "variant": "c1",
+      "walls": [
+        {
+          "relief": 768,
+          "x": 4224.0,
+          "z_from": 0,
+          "z_to": 6656
+        }
+      ]
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true,
+              "BOT3": true
+            },
+            "short": {
+              "BOT2": true,
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true,
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": null,
+          "decoy_to_objective": 3901.376167456812,
+          "decoy_to_short_route": 2560.799875039047,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "required_no_value_distance": 880.0,
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            4224.0,
+            5760.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "hill_decoy/c1",
+      "class_mix": "bot_only",
+      "factions": [
+        "legion",
+        "cortex"
+      ],
+      "family": "hill_decoy",
+      "family_geometry_realized": true,
+      "file": "assessment/0020-hill_decoy-fb707cf88b162a98.json",
+      "force_units_per_side": 2,
+      "formation_width": 128,
+      "gate": null,
+      "goal": [
+        7168.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "fb707cf88b162a98",
+      "lane": null,
+      "map_file": "map-fb707cf88b162a98.json",
+      "mobile_definitions": [
+        {
+          "legkark": 1,
+          "legstr": 1
+        },
+        {
+          "corak": 1,
+          "corpyro": 1
+        }
+      ],
+      "mobile_values": [
+        792.5,
+        306.6666666666667
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000020,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "assessment",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [
+        {
+          "elevation": 512,
+          "name": "decoy-summit",
+          "no_value_distance_required": 880.0,
+          "position": [
+            4224.0,
+            5760.0
+          ],
+          "role": "decoy"
+        }
+      ],
+      "threat_pattern": "neither_threatened",
+      "threatened_alternatives": [],
+      "variant": "c1",
+      "walls": []
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true,
+              "BOT3": true
+            },
+            "short": {
+              "BOT2": true,
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true,
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": true,
+          "formation_width": 1152,
+          "gate_width": 128,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "measured_gate_free_width_by_class": {
+            "BOT2": 128,
+            "BOT3": 128
+          },
+          "staging_infeasible_by_construction": true,
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            4224.0
+          ],
+          [
+            4736,
+            8064.0
+          ],
+          [
+            5760,
+            8064.0
+          ],
+          [
+            9216.0,
+            4224.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            4224.0
+          ],
+          [
+            4992,
+            4224
+          ],
+          [
+            5248,
+            4224
+          ],
+          [
+            5504,
+            4224
+          ],
+          [
+            9216.0,
+            4224.0
+          ]
+        ]
+      },
+      "ancestry": "large_force_gate/c1",
+      "class_mix": "bot_only",
+      "factions": [
+        "legion",
+        "cortex"
+      ],
+      "family": "large_force_gate",
+      "family_geometry_realized": true,
+      "file": "assessment/0021-large_force_gate-6f9df2e43b49f0f5.json",
+      "force_units_per_side": 87,
+      "formation_width": 1152,
+      "gate": {
+        "formation_width": 1152,
+        "gap_to_formation_ratio": 0.1111,
+        "gap_width": 128,
+        "x": 5248,
+        "z": 4224
+      },
+      "goal": [
+        9216.0,
+        4224.0
+      ],
+      "headroom": "unknown",
+      "id": "6f9df2e43b49f0f5",
+      "lane": null,
+      "map_file": "map-6f9df2e43b49f0f5.json",
+      "mobile_definitions": [
+        {
+          "legcen": 22,
+          "leggob": 13,
+          "legkark": 22,
+          "leglob": 13,
+          "legstr": 17
+        },
+        {
+          "corak": 12,
+          "corcan": 12,
+          "cormort": 21,
+          "corpyro": 10,
+          "corstorm": 16,
+          "corthud": 16
+        }
+      ],
+      "mobile_values": [
+        20478.500000000004,
+        25753.333333333354
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000021,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "assessment",
+      "start": [
+        768.0,
+        4224.0
+      ],
+      "stations": [],
+      "threat_pattern": "short_threatened_long_safe",
+      "threatened_alternatives": [
+        "short"
+      ],
+      "variant": "c1",
+      "walls": [
+        {
+          "relief": 768,
+          "x": 5248,
+          "z_from": 0,
+          "z_to": 7680
+        }
+      ]
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true,
+              "BOT3": true
+            },
+            "short": {
+              "BOT2": true,
+              "BOT3": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true,
+            "BOT3": true
+          },
+          "blocked_wall_cells_present": true,
+          "exit_separation": 1024.0,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3328.0
+          ],
+          [
+            2432,
+            3328
+          ],
+          [
+            2688,
+            3328
+          ],
+          [
+            2944,
+            3328
+          ],
+          [
+            3200,
+            3328
+          ],
+          [
+            3456,
+            3328
+          ],
+          [
+            3712,
+            3328
+          ],
+          [
+            3968,
+            3328
+          ],
+          [
+            4224,
+            3328
+          ],
+          [
+            4480,
+            3328
+          ],
+          [
+            4736,
+            3328
+          ],
+          [
+            4992,
+            3328
+          ],
+          [
+            5248,
+            3328
+          ],
+          [
+            5504,
+            3840
+          ],
+          [
+            5760,
+            3840
+          ],
+          [
+            6016,
+            3840
+          ],
+          [
+            7168.0,
+            3328.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3328.0
+          ],
+          [
+            2432,
+            3328
+          ],
+          [
+            2688,
+            3328
+          ],
+          [
+            2944,
+            3328
+          ],
+          [
+            3200,
+            3328
+          ],
+          [
+            3456,
+            3328
+          ],
+          [
+            3712,
+            3328
+          ],
+          [
+            3968,
+            3328
+          ],
+          [
+            4224,
+            3328
+          ],
+          [
+            4480,
+            3328
+          ],
+          [
+            4736,
+            3328
+          ],
+          [
+            4992,
+            3328
+          ],
+          [
+            5248,
+            3328
+          ],
+          [
+            5504,
+            2816
+          ],
+          [
+            5760,
+            2816
+          ],
+          [
+            6016,
+            2816
+          ],
+          [
+            7168.0,
+            3328.0
+          ]
+        ]
+      },
+      "ancestry": "double_exit_choke/c1",
+      "class_mix": "bot_only",
+      "factions": [
+        "cortex",
+        "legion"
+      ],
+      "family": "double_exit_choke",
+      "family_geometry_realized": true,
+      "file": "assessment/0022-double_exit_choke-2758bd9c1fcabef8.json",
+      "force_units_per_side": 3,
+      "formation_width": 128,
+      "gate": null,
+      "goal": [
+        7168.0,
+        3328.0
+      ],
+      "headroom": "unknown",
+      "id": "2758bd9c1fcabef8",
+      "lane": null,
+      "map_file": "map-2758bd9c1fcabef8.json",
+      "mobile_definitions": [
+        {
+          "corak": 2,
+          "corthud": 1
+        },
+        {
+          "legcen": 2,
+          "leggob": 1
+        }
+      ],
+      "mobile_values": [
+        272.5,
+        390.3333333333333
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000022,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "assessment",
+      "start": [
+        768.0,
+        3328.0
+      ],
+      "stations": [
+        {
+          "name": "exit-a",
+          "position": [
+            5760,
+            2816
+          ],
+          "role": "deploy_around_exit"
+        },
+        {
+          "name": "exit-b",
+          "position": [
+            5760,
+            3840
+          ],
+          "role": "deploy_around_exit"
+        }
+      ],
+      "threat_pattern": "short_threatened_long_safe",
+      "threatened_alternatives": [
+        "short"
+      ],
+      "variant": "c1",
+      "walls": [
+        {
+          "openings_z": [
+            3328
+          ],
+          "relief": 768,
+          "x": 2688
+        },
+        {
+          "openings_z": [
+            3328
+          ],
+          "relief": 768,
+          "x": 3456
+        },
+        {
+          "openings_z": [
+            3328
+          ],
+          "relief": 768,
+          "x": 4224
+        },
+        {
+          "openings_z": [
+            3328
+          ],
+          "relief": 768,
+          "x": 4992
+        },
+        {
+          "openings_z": [
+            2816,
+            3840
+          ],
+          "relief": 768,
+          "x": 5760
+        }
+      ]
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true
+            },
+            "short": {
+              "BOT2": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true
+          },
+          "blocked_wall_cells_present": true,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "measured_gate_free_width_by_class": {
+            "BOT2": 384
+          },
+          "narrower_than_formation_by_class": {
+            "BOT2": false
+          },
+          "quiet_control_pressure": "not quiet control",
+          "staging_intent_applicable": false,
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            2816.0,
+            6016
+          ],
+          [
+            5632.0,
+            6016
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            2816.0,
+            3200
+          ],
+          [
+            3072.0,
+            3200
+          ],
+          [
+            3328.0,
+            3200
+          ],
+          [
+            3584.0,
+            3200
+          ],
+          [
+            3840.0,
+            3200
+          ],
+          [
+            4096.0,
+            3200
+          ],
+          [
+            4352.0,
+            3200
+          ],
+          [
+            4608.0,
+            3200
+          ],
+          [
+            4864.0,
+            3200
+          ],
+          [
+            5120.0,
+            3200
+          ],
+          [
+            5376.0,
+            3200
+          ],
+          [
+            5632.0,
+            3200
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "choke_with_bypass/c1",
+      "class_mix": "bot_only",
+      "factions": [
+        "legion",
+        "cortex"
+      ],
+      "family": "choke_with_bypass",
+      "family_geometry_realized": true,
+      "file": "assessment/0023-choke_with_bypass-b6bfaad333efc75d.json",
+      "force_units_per_side": 2,
+      "formation_width": 128,
+      "gate": {
+        "formation_width": 128,
+        "gap_width": 256,
+        "x": 3072.0,
+        "z": 3200
+      },
+      "goal": [
+        7168.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "b6bfaad333efc75d",
+      "lane": null,
+      "map_file": "map-b6bfaad333efc75d.json",
+      "mobile_definitions": [
+        {
+          "legkark": 2
+        },
+        {
+          "corcan": 1,
+          "corpyro": 1
+        }
+      ],
+      "mobile_values": [
+        700.0,
+        965.0
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000023,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "assessment",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [],
+      "threat_pattern": "short_threatened_long_safe",
+      "threatened_alternatives": [
+        "short"
+      ],
+      "variant": "c1",
+      "walls": [
+        {
+          "relief": 768,
+          "x": 3072.0,
+          "z_from": 0,
+          "z_to": 5632
+        },
+        {
+          "relief": 768,
+          "x": 3840.0,
+          "z_from": 0,
+          "z_to": 5632
+        },
+        {
+          "relief": 768,
+          "x": 4608.0,
+          "z_from": 0,
+          "z_to": 5632
+        },
+        {
+          "relief": 768,
+          "x": 5376.0,
+          "z_from": 0,
+          "z_to": 5632
+        }
+      ]
+    },
+    {
+      "actual_bot_missions": [
+        "raid",
+        "defend"
+      ],
+      "admission": {
+        "checks": {
+          "alternative_clear_by_attacker_class": {
+            "long": {
+              "BOT2": true
+            },
+            "short": {
+              "BOT2": true
+            }
+          },
+          "any_route_exists_per_attacker_class": {
+            "BOT2": true
+          },
+          "blocked_wall_cells_present": null,
+          "geometry_status": "offline admission only; native feasibility, pressure and headroom are UNKNOWN",
+          "own_bodies_runtime_occupancy": "scenario entities; not terrain passability",
+          "own_body_clear_alternatives": {
+            "long": true,
+            "short": false
+          },
+          "tbot3_unconstrained_by_walls": null,
+          "typed_scenario_roles": [
+            {
+              "mission": "raid",
+              "side": 0,
+              "success_kind": "destroy",
+              "target": "protected-asset"
+            },
+            {
+              "mission": "defend",
+              "side": 1,
+              "success_kind": "protect_until",
+              "target": "protected-asset"
+            }
+          ]
+        },
+        "problems": []
+      },
+      "alternatives": {
+        "long": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            3712,
+            3968
+          ],
+          [
+            4736,
+            3968
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ],
+        "short": [
+          [
+            768.0,
+            3200.0
+          ],
+          [
+            7168.0,
+            3200.0
+          ]
+        ]
+      },
+      "ancestry": "own_structure_lane/c1",
+      "class_mix": "bot_only",
+      "factions": [
+        "cortex",
+        "armada"
+      ],
+      "family": "own_structure_lane",
+      "family_geometry_realized": true,
+      "file": "assessment/0024-own_structure_lane-21d38e9ffc6a2149.json",
+      "force_units_per_side": 2,
+      "formation_width": 128,
+      "gate": null,
+      "goal": [
+        7168.0,
+        3200.0
+      ],
+      "headroom": "unknown",
+      "id": "21d38e9ffc6a2149",
+      "lane": {
+        "body_gap": 24.0,
+        "largest_mobile_diameter": 32.0
+      },
+      "map_file": "map-21d38e9ffc6a2149.json",
+      "mobile_definitions": [
+        {
+          "corcan": 1,
+          "cormort": 1
+        },
+        {
+          "armfast": 1,
+          "armpw": 1
+        }
+      ],
+      "mobile_values": [
+        1161.6666666666667,
+        292.33333333333337
+      ],
+      "native_feasibility": "unknown",
+      "orientation": "east",
+      "own_bodies": [
+        {
+          "definition": "corlab",
+          "position": [
+            4224,
+            3200.0
+          ],
+          "radius": 46.5
+        },
+        {
+          "definition": "corlab",
+          "position": [
+            4224,
+            3317.0
+          ],
+          "radius": 46.5
+        }
+      ],
+      "positive_teaching_label": false,
+      "pressure": "unknown",
+      "reference_movement_layers": [
+        "BOT2",
+        "TANK3"
+      ],
+      "resource_parity": "NOT balanced: sampled equal unit counts, source resource values recorded only",
+      "role_contracts": [
+        {
+          "mission": "raid",
+          "side": 0,
+          "success_kind": "destroy",
+          "target": "protected-asset"
+        },
+        {
+          "mission": "defend",
+          "side": 1,
+          "success_kind": "protect_until",
+          "target": "protected-asset"
+        }
+      ],
+      "scenario_role_admission": "Raid/Defend fixture; stations, staging/refusal and exit deployment are inspectable intent, not selectable runtime actions",
+      "seed": 54000024,
+      "selected_movement_layers": [
+        "BOT2",
+        "BOT3"
+      ],
+      "spacing": 128,
+      "split": "assessment",
+      "start": [
+        768.0,
+        3200.0
+      ],
+      "stations": [],
+      "threat_pattern": "short_threatened_long_safe",
+      "threatened_alternatives": [
+        "short"
+      ],
+      "variant": "c1",
+      "walls": []
+    }
+  ],
+  "format": "ach-1203-terrain-choice-realized-v1",
+  "generator_sha256": "70911f3c233c0ab6fc031d29bafe4aced80feceacc9eebbd35664550d4cbe0c1",
+  "limitations": [
+    "Authored map with the pinned binary corner-slope approximation, not native BAR terrain parity.",
+    "Geometry admission shows connectivity, widths and hill-distance facts only; it is not native feasibility.",
+    "Equal sampled unit counts are not resource parity; source values are recorded, not balanced.",
+    "Defender placement is deployment intent: runtime contact identity, fire coverage and route clearance remain unknown.",
+    "Quiet controls use actual supported Hold/OccupyUntil roles; observed occupation/pressure still requires separate validity receipts.",
+    "Station selection, staging/refusal and deployment-around-exits remain intent, not runtime action execution.",
+    "Ridge distance coverage does not prove LOS, sensor/fire gain or height benefit."
+  ],
+  "not_yet_realized": {},
+  "outputs": {
+    "assessment/0018-ridge_overwatch-0de96afbea7fa2f3.json": "bdfc298ff66059610227f9c05ef31c91da12a6aeddf3ebe2fa15b410b3180bed",
+    "assessment/0019-canyon_staged-d50d2cd28d3e300f.json": "58b7e6060366e5e8776549288fbd9ca4e36b24b977208f4773c0919b7761a79a",
+    "assessment/0020-hill_decoy-fb707cf88b162a98.json": "96ac4ad9468de67bf6ef97414f3ef350b44a1fa6c44b61d1428a5122a6483e43",
+    "assessment/0021-large_force_gate-6f9df2e43b49f0f5.json": "875cbc84b925f77eef0cb96fbf3370b353aa62e294393245a8c622072050f5cb",
+    "assessment/0022-double_exit_choke-2758bd9c1fcabef8.json": "8f15274cdb409b8c341b099bdd7e7af46d1030bcb132e46b03b5f8b00340b380",
+    "assessment/0023-choke_with_bypass-b6bfaad333efc75d.json": "6e2e93eea7b50d3bd3e11a17292366dda85e3bcbc2c7dd911e79e854fc0a8fd2",
+    "assessment/0024-own_structure_lane-21d38e9ffc6a2149.json": "ac916fedfc8324602fa754585ae7306afeed1a936a4e540e8f375761383001eb",
+    "inputs/catalog.json": "5ebdaecd03ff495ea9c8e45c741c0b9e34657324b271a77c194f1eaf0799ead6",
+    "inputs/faction-pools.json": "557742be3c131cc843afa8afa23af4a403a9eaf2b8271b81d81df90b2a8acb59",
+    "inputs/map-057cbe78bc637cd3.json": "22b6b9147e8e4faf372df0445342239ca913ef324bafdd698635bcbf8b5118a3",
+    "inputs/map-07bc8d933473919d.json": "b7ea2adfda31091c777837f1f6b6ca29b9a36cc0b4bc5bccb21d66349533185f",
+    "inputs/map-0de96afbea7fa2f3.json": "10c870443f5750dad0f5bf5fedfd28dad9466e0cbae83d2884c21cdc0fdeb670",
+    "inputs/map-1d442dcc3856cd4c.json": "fc71cead81c66dd64fe29d4a5672e533f35f80118198f22586fc6b5173eb772d",
+    "inputs/map-21d38e9ffc6a2149.json": "dc624252ca63c742da3acf44ed3de1660772f41ed5da69fb9703d12904e516d7",
+    "inputs/map-2758bd9c1fcabef8.json": "5c684d005cebc0f0116fbe9d836f390cd80fa43a32a8dcac19fdbe9790890839",
+    "inputs/map-341d08d6630d4930.json": "e4ceacf36cf79889b2f76de38094cf38fd24c6c5f42397d815b069bd48071750",
+    "inputs/map-45bac3221ba095a3.json": "951b7632c3d4943932771091f2d497b88784735096f55206689dea0d24dc80c4",
+    "inputs/map-477262ab1d7a9ee2.json": "a7c67118b67e6814237b1343ca8cec73bd0cd42ee753cac73fb009f67a7c9d57",
+    "inputs/map-64644b8a39769dcd.json": "4e4722db8bcad9a4c4b603fcde487a89788eb65f1de9a1e779f583799c10dd81",
+    "inputs/map-6598235a0fb1fd2c.json": "df332f77cbb3be81a23919354f070561aeea52f29acccdd91aaac921c937e351",
+    "inputs/map-6f9df2e43b49f0f5.json": "12b38b0418a586707ac9a76d1e6208491ee603b799a56f7e46b8354489b6400c",
+    "inputs/map-756baf40a4233698.json": "8119f58e4f5b0cb5e579911df31d3ace3681ea693a589e2d95f6b0c1d1316c70",
+    "inputs/map-85423d6b82e24d19.json": "20cf4fb32337070b43cd9629009dda1b1916343cd5bfa5f9e1510d6ceb9b7f1c",
+    "inputs/map-87d229f713b84f40.json": "945e3fc99b206a93c006553ca923525c0d91ea202bd43a59a4e2ccb784b98f09",
+    "inputs/map-9e99ef213ec3911c.json": "72fac5d30ac34837531c1ebec0fe665100ae9d1adffd3f700b99303d7011a5f8",
+    "inputs/map-b05e4aec3508e78f.json": "0e7cb89d1973855869e3b3781180121e0f83615ca6dbe3f3363f564eb467c5b5",
+    "inputs/map-b6bfaad333efc75d.json": "89f03f4bbba105f9f44856480d63b42edda3047beebb945ae65783f60c0c8233",
+    "inputs/map-c162d7d6e9be9834.json": "fb23d6876c261d0fa459e204df3fdf2fc681760d750e2f2993953a581d363f1f",
+    "inputs/map-c46a6fde3b6ae15c.json": "99e9ead17123a46e064f65c9896292f425a74222e8a81c7cb8e43dc2230df205",
+    "inputs/map-cbfd079a86d4febf.json": "6b2f47e6c59fe696c3f4bf8d3cc4a37daf2d1163a3ad7df40cb71681ca52b17d",
+    "inputs/map-d50d2cd28d3e300f.json": "0f7a4dc1ddc51b8a59487cae48c4351fc495d94b6949fbb09eb09065fbe7e52c",
+    "inputs/map-efb6f761cd973e6d.json": "1674bd69fb97e9f685214b0526ac161fc46c692639496629eacabea96cdc8805",
+    "inputs/map-f5321b2adce25684.json": "de152d895a239ed9d4d43e639fce26a01acdbf6f04f8c19ddb9db00a560bc7d8",
+    "inputs/map-fb707cf88b162a98.json": "24f5cf2fd04c30a84663d52b81d6203134e141a1e42fb0c03b81f63697a4982a",
+    "inputs/movement-profiles.json": "2661e9361317309f5c8fc061764518c462811b7bfd07c8fc57591c4a21271a4a",
+    "optimization/0000-choke_with_bypass-64644b8a39769dcd.json": "eb7fcc7307c3279ae3463f4cd71429d86b43310e17a279576fff0104e3dbc4e1",
+    "optimization/0001-choke_with_bypass-07bc8d933473919d.json": "6d8bf74578991571d9e4138e39a9c509565653bc7d7f35a316ca11e6a4744a1a",
+    "optimization/0002-ridge_overwatch-c46a6fde3b6ae15c.json": "2af03e36db2d75d32053a3dc090d4abb4b33828c5d1d97f40b08c21b39c56f9b",
+    "optimization/0003-ridge_overwatch-6598235a0fb1fd2c.json": "6baa07676e6f8dc4d69dbbe6caf7f0074fe94c79bcb5f0cfca32d83deb536303",
+    "optimization/0004-hill_decoy-85423d6b82e24d19.json": "9952da12486f778a8b8668bb8bbefeb96289133a5f443550c1e9005dd27a2bca",
+    "optimization/0005-double_exit_choke-f5321b2adce25684.json": "6ca4577aed627ff2f399d9598234e1b52d0c3d356dbb47500a3cbb4db7cdf58b",
+    "optimization/0006-canyon_staged-756baf40a4233698.json": "0224ddfe5aa7c1d74f0366983a4b5d9e5cd606d46ed2f528499a4cd495aa1d5c",
+    "optimization/0007-own_structure_lane-b05e4aec3508e78f.json": "1752706faf6dca4f79c25f40eb9e193a19f47856cfc0ac38dcc9e4978c7ecc46",
+    "retention/0014-flat_control-9e99ef213ec3911c.json": "cb8d63a193c8e53862c52c75e2ef0508772a73e54acdac7d864765f1bca677b3",
+    "retention/0015-hill_decoy-057cbe78bc637cd3.json": "ab2c462e74b2736abe4a08eb44b2a3a39a039177b600c69433778786283978eb",
+    "retention/0016-large_force_gate-477262ab1d7a9ee2.json": "cf3a20db836ea82c83e275fc64a3ac5d6ff2b9028990693c3f0d7aeab208a129",
+    "retention/0017-choke_with_bypass-1d442dcc3856cd4c.json": "7a42732810bb5814bd5d6bd53470179eac8e0b2e672e3bc7bf4a2cdcff1c22d6",
+    "validation/0008-choke_with_bypass-45bac3221ba095a3.json": "d215e16ea190c2361c776cca46f45c7a909d3cec3b8c97377bf26159611d1c9b",
+    "validation/0009-ridge_overwatch-efb6f761cd973e6d.json": "054b6d6699c4e7d769ec1f411d40ed81d4b4bb6d01cdc76d7589c1936ba255e3",
+    "validation/0010-hill_decoy-341d08d6630d4930.json": "90c20fb6b73e10c82720991c2083c65a9935baf4fd5894871d1ffd2907f3301a",
+    "validation/0011-double_exit_choke-87d229f713b84f40.json": "3c5edc8eb9d37e4d0ce5d98521871c15714aa8d6c661fe99f1e843e9a0447e56",
+    "validation/0012-canyon_staged-cbfd079a86d4febf.json": "3768a4b719e4190a4e44cc8665cb9ab8b364758cd8d18ea0ab680a9ba5410935",
+    "validation/0013-own_structure_lane-c162d7d6e9be9834.json": "77c623ad78e0b35ffb936d283f02993972e98fcc31a53bb1646906d2eef99844"
+  },
+  "python_version": "3.10.11",
+  "realized_families": [
+    "flat_control",
+    "large_force_gate",
+    "hill_decoy",
+    "double_exit_choke",
+    "ridge_overwatch",
+    "canyon_staged",
+    "own_structure_lane",
+    "choke_with_bypass"
+  ],
+  "schema_version": 1,
+  "settings": {
+    "cases_per_ancestry": {
+      "assessment": 1,
+      "optimization": 1,
+      "retention": 1,
+      "validation": 1
+    },
+    "families": [
+      "flat_control",
+      "large_force_gate",
+      "hill_decoy",
+      "double_exit_choke",
+      "ridge_overwatch",
+      "canyon_staged",
+      "own_structure_lane",
+      "choke_with_bypass"
+    ],
+    "seed": 1054
+  },
+  "source_sha256": {
+    "catalog": "5ebdaecd03ff495ea9c8e45c741c0b9e34657324b271a77c194f1eaf0799ead6",
+    "curriculum": "d22332d84900510f39e6ae7b4170d3efc707e813b7a49dab63f1f7d126927e2e",
+    "movement_helper": "59d2ea957c0e91083b47a41ea3006ffaec8b77181ad6e470e63fee9ca279ede1",
+    "pools": "557742be3c131cc843afa8afa23af4a403a9eaf2b8271b81d81df90b2a8acb59",
+    "profiles": "2661e9361317309f5c8fc061764518c462811b7bfd07c8fc57591c4a21271a4a"
+  },
+  "status": "all family geometries constructed; scenario-role limitations explicit; no native/preview/pressure/headroom/teaching label"
+}

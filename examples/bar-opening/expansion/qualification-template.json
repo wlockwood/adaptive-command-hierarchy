@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "max_calls": 6,
+  "max_captures": 4,
+  "expectations": [
+    "New finite evaluation; record contract before first call. Preserve failed calls and frozen inputs/executable identities. No training or automatic model promotion.",
+    "Compare scripted, rolling and protected openings on the declared public open/ridge maps with identical starts/catalog within each layout. Do not retune seeds/maps from outcomes.",
+    "Require native construction, producer-income plus reclaim reconciliation, actual factory release and bounded priority. Report initial-plan failures/rejections/unresolved jobs explicitly.",
+    "Require observed attacked assets/builders or escort combat before claiming defensive superiority; record resource-time, combat-time, sunk costs and retained economic output."
+  ]
+}

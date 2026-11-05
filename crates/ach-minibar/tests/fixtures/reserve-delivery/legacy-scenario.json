@@ -1,0 +1,252 @@
+{
+  "schema_version": 1,
+  "name": "ach-1103-nominal-delivery-smoke",
+  "seed": 11031103,
+  "max_ticks": 600,
+  "map_size": {
+    "x": 4096,
+    "z": 4096
+  },
+  "starting_resources": {
+    "metal": 1000,
+    "energy": 1000
+  },
+  "catalog_path": "crates/ach-minibar/tests/fixtures/reserve-delivery/legacy-catalog.json",
+  "map_path": "crates/ach-minibar/tests/fixtures/reserve-delivery/map.json",
+  "spawns": [
+    {
+      "name": "defender",
+      "side": 0,
+      "definition": "corak",
+      "position": {
+        "x": 1900,
+        "z": 2048
+      }
+    },
+    {
+      "name": "reserve",
+      "side": 0,
+      "definition": "corak",
+      "position": {
+        "x": 2200,
+        "z": 2048
+      }
+    },
+    {
+      "name": "asset",
+      "side": 0,
+      "definition": "armsolar",
+      "position": {
+        "x": 2048,
+        "z": 2048
+      }
+    },
+    {
+      "name": "opponent-solar",
+      "side": 1,
+      "definition": "armsolar",
+      "position": {
+        "x": 500,
+        "z": 500
+      }
+    },
+    {
+      "name": "quiet-defender",
+      "side": 0,
+      "definition": "corak",
+      "position": {
+        "x": 1030,
+        "z": 1150
+      }
+    },
+    {
+      "name": "quiet-asset",
+      "side": 0,
+      "definition": "armsolar",
+      "position": {
+        "x": 1024,
+        "z": 1024
+      }
+    }
+  ],
+  "bots": [
+    {
+      "mission": "defend",
+      "region": {
+        "center": {
+          "x": 2048,
+          "z": 2048
+        },
+        "radius": 5792
+      },
+      "rally": {
+        "x": 2048,
+        "z": 2048
+      },
+      "deadline": 600,
+      "expires": 630,
+      "budget": {
+        "metal": 0,
+        "energy": 0
+      },
+      "request_reinforcement": false,
+      "initial_squad_size": 2,
+      "destruction_evidence": "witnessed",
+      "terrain_navigation": "shortest",
+      "platoon_policy": "coordinated",
+      "combat_execution": "coordinated",
+      "product": "corak"
+    },
+    {
+      "mission": "hold",
+      "region": {
+        "center": {
+          "x": 2048,
+          "z": 2048
+        },
+        "radius": 5792
+      },
+      "rally": {
+        "x": 2048,
+        "z": 2048
+      },
+      "deadline": 600,
+      "expires": 630,
+      "budget": {
+        "metal": 0,
+        "energy": 0
+      },
+      "request_reinforcement": false,
+      "initial_squad_size": 2,
+      "destruction_evidence": "witnessed",
+      "terrain_navigation": "shortest",
+      "platoon_policy": "coordinated",
+      "combat_execution": "coordinated",
+      "product": "corak"
+    }
+  ],
+  "teams": [
+    {
+      "schema_version": 1,
+      "platoons": [
+        {
+          "id": 1,
+          "settings": {
+            "mission": "defend",
+            "region": {
+              "center": {
+                "x": 2048,
+                "z": 2048
+              },
+              "radius": 5792
+            },
+            "rally": {
+              "x": 2048,
+              "z": 2048
+            },
+            "deadline": 600,
+            "expires": 630,
+            "budget": {
+              "metal": 0,
+              "energy": 0
+            },
+            "request_reinforcement": false,
+            "initial_squad_size": 2,
+            "destruction_evidence": "witnessed",
+            "terrain_navigation": "shortest",
+            "platoon_policy": "coordinated",
+            "combat_execution": "coordinated",
+            "product": "corak"
+          },
+          "members": [
+            "defender"
+          ],
+          "target_name": "asset",
+          "priority": 6,
+          "objective_region": {
+            "center": {
+              "x": 2048,
+              "z": 2048
+            },
+            "radius": 160
+          },
+          "assembly_region": {
+            "center": {
+              "x": 2048,
+              "z": 2048
+            },
+            "radius": 160
+          },
+          "desired_combat_value": 113.33333333333333
+        },
+        {
+          "id": 2,
+          "settings": {
+            "mission": "defend",
+            "region": {
+              "center": {
+                "x": 2048,
+                "z": 2048
+              },
+              "radius": 5792
+            },
+            "rally": {
+              "x": 1024,
+              "z": 1024
+            },
+            "deadline": 600,
+            "expires": 630,
+            "budget": {
+              "metal": 0,
+              "energy": 0
+            },
+            "request_reinforcement": false,
+            "initial_squad_size": 2,
+            "destruction_evidence": "witnessed",
+            "terrain_navigation": "shortest",
+            "platoon_policy": "coordinated",
+            "combat_execution": "coordinated",
+            "product": "corak"
+          },
+          "members": [
+            "quiet-defender"
+          ],
+          "target_name": "quiet-asset",
+          "priority": 5,
+          "objective_region": {
+            "center": {
+              "x": 1024,
+              "z": 1024
+            },
+            "radius": 160
+          },
+          "assembly_region": {
+            "center": {
+              "x": 1024,
+              "z": 1024
+            },
+            "radius": 160
+          },
+          "desired_combat_value": 56.666666666666664
+        }
+      ],
+      "reserve": [
+        "reserve"
+      ],
+      "reserve_region": {
+        "center": {
+          "x": 2200,
+          "z": 2048
+        },
+        "radius": 32
+      },
+      "allocation": "reserve_by_delivery_v1",
+      "operations_interval": 30,
+      "budget": {
+        "metal": 0,
+        "energy": 0
+      }
+    },
+    null
+  ]
+}

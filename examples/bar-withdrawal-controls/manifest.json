@@ -1,0 +1,786 @@
+{
+  "acceptance_declared_before_execution": [
+    {
+      "families": [
+        "supported-fallback",
+        "outmatched-escape"
+      ],
+      "id": "A1",
+      "rule": "withdraw loses less metal AND less energy (each reported separately) than BOTH counterfight arms and keeps at least as many viable survivors, on both variants"
+    },
+    {
+      "families": [
+        "damaged-valuable-regroup"
+      ],
+      "id": "A2",
+      "rule": "same as A1; if a counterfight arm preserves more, the family is marked unsuitable as teaching evidence"
+    },
+    {
+      "families": [
+        "parity-hold-control"
+      ],
+      "id": "A3",
+      "rule": "the better counterfight arm is not worse than withdraw in metal lost, energy lost and surviving health; if withdraw is better the control fails, is retained, and is not used to teach withdrawal"
+    },
+    {
+      "families": [
+        "overrun-fast-escape"
+      ],
+      "id": "A4",
+      "rule": "reported only; it asks for the fast-subgroup release decision (ACH-1040 emergency rules) and carries no teaching label"
+    },
+    {
+      "families": [
+        "all"
+      ],
+      "id": "A5",
+      "rule": "each arm shows opposing launches by pursuer mobile units (not only fixed fire), zero rejected orders and zero actor/referee disagreements; an arm without opposing fire is invalid for comparison"
+    },
+    {
+      "families": [
+        "all"
+      ],
+      "id": "A6",
+      "rule": "the arrival circle holds at least obligated units + 1 at 96 spacing with fixed reservations (checked offline in this manifest)"
+    }
+  ],
+  "added_definitions": [
+    "armllt",
+    "armhlt",
+    "armbeamer",
+    "armrad"
+  ],
+  "bar_source": "BAR source 138018b6b2005cac07b4389d750c9d1f0273c0a4; bounded tactical approximations",
+  "cases": [
+    {
+      "assembly_circle": {
+        "fixed_reservations": [
+          {
+            "x": 550.0,
+            "z": 300.0
+          },
+          {
+            "x": 467.1,
+            "z": 499.2
+          },
+          {
+            "x": 467.1,
+            "z": 100.8
+          }
+        ],
+        "inset": 18.0,
+        "note": "greedy lower bound on capacity; no route model",
+        "obligated_mobile_units": 6,
+        "radius": 128.0,
+        "spacing": 96.0,
+        "stations_that_fit": 7
+      },
+      "counterfight": {
+        "counterattack_target": "counterattack-target (pursuer unit nearest the pursuit target at start)",
+        "defend_asset": "hold-asset (own unarmed armrad 180 behind the force's start centroid toward the rally, present in every alternative)"
+      },
+      "family": "supported-fallback",
+      "files": {
+        "counterattack": "train/supported-fallback-a-counterattack.json",
+        "defend": "train/supported-fallback-a-defend.json",
+        "withdraw": "train/supported-fallback-a-withdraw.json"
+      },
+      "id": "supported-fallback-a",
+      "operations_decision": "authored; scripted mission selection, not a learned Operations choice",
+      "pursuit": {
+        "legal_tracking": "pursuer radar tower plus a forward Flea disclose the target as ordinary contacts; no referee data",
+        "rule": "slowest mobile unit of the force by catalog max_speed, first listed on ties",
+        "target": "pursuit-target",
+        "target_definition": "armwar"
+      },
+      "rally": {
+        "x": 300.0,
+        "z": 300.0
+      },
+      "reason_for_order": "In the open the pursuers carry 1.30x the hp and 1.43x the dps; with the rally defenses (3840 hp, 536 dps of fixed fire) the force and defenses together carry 1.44x the pursuers' hp and 1.75x their dps.",
+      "seed": 611,
+      "split": "train",
+      "strength_authoring_table": {
+        "ours": {
+          "dps": 357.0,
+          "energy": 9000.0,
+          "fast_min": 87,
+          "hp": 4400.0,
+          "metal": 743.0,
+          "speed_max": 101,
+          "speed_min": 45,
+          "units": 6
+        },
+        "pursuers": {
+          "dps": 509.3,
+          "energy": 10000.0,
+          "fast_min": 87,
+          "hp": 5720.0,
+          "metal": 944.0,
+          "speed_max": 101,
+          "speed_min": 45,
+          "units": 6
+        },
+        "support": {
+          "dps": 536.4,
+          "energy": 6060.0,
+          "fast_min": 0,
+          "hp": 3840.0,
+          "metal": 610.0,
+          "speed_max": 0,
+          "speed_min": 0,
+          "units": 3
+        }
+      },
+      "variant": "a"
+    },
+    {
+      "assembly_circle": {
+        "fixed_reservations": [
+          {
+            "x": 590.0,
+            "z": 1266.0
+          },
+          {
+            "x": 507.1,
+            "z": 1066.8
+          },
+          {
+            "x": 507.1,
+            "z": 1465.2
+          }
+        ],
+        "inset": 18.0,
+        "note": "greedy lower bound on capacity; no route model",
+        "obligated_mobile_units": 6,
+        "radius": 128.0,
+        "spacing": 96.0,
+        "stations_that_fit": 7
+      },
+      "counterfight": {
+        "counterattack_target": "counterattack-target (pursuer unit nearest the pursuit target at start)",
+        "defend_asset": "hold-asset (own unarmed armrad 180 behind the force's start centroid toward the rally, present in every alternative)"
+      },
+      "family": "supported-fallback",
+      "files": {
+        "counterattack": "development/supported-fallback-b-counterattack.json",
+        "defend": "development/supported-fallback-b-defend.json",
+        "withdraw": "development/supported-fallback-b-withdraw.json"
+      },
+      "id": "supported-fallback-b",
+      "operations_decision": "authored; scripted mission selection, not a learned Operations choice",
+      "pursuit": {
+        "legal_tracking": "pursuer radar tower plus a forward Flea disclose the target as ordinary contacts; no referee data",
+        "rule": "slowest mobile unit of the force by catalog max_speed, first listed on ties",
+        "target": "pursuit-target",
+        "target_definition": "armwar"
+      },
+      "rally": {
+        "x": 340.0,
+        "z": 1266.0
+      },
+      "reason_for_order": "In the open the pursuers carry 1.30x the hp and 1.43x the dps; with the rally defenses (3840 hp, 536 dps of fixed fire) the force and defenses together carry 1.44x the pursuers' hp and 1.75x their dps.",
+      "seed": 617,
+      "split": "development",
+      "strength_authoring_table": {
+        "ours": {
+          "dps": 357.0,
+          "energy": 9000.0,
+          "fast_min": 87,
+          "hp": 4400.0,
+          "metal": 743.0,
+          "speed_max": 101,
+          "speed_min": 45,
+          "units": 6
+        },
+        "pursuers": {
+          "dps": 509.3,
+          "energy": 10000.0,
+          "fast_min": 87,
+          "hp": 5720.0,
+          "metal": 944.0,
+          "speed_max": 101,
+          "speed_min": 45,
+          "units": 6
+        },
+        "support": {
+          "dps": 536.4,
+          "energy": 6060.0,
+          "fast_min": 0,
+          "hp": 3840.0,
+          "metal": 610.0,
+          "speed_max": 0,
+          "speed_min": 0,
+          "units": 3
+        }
+      },
+      "variant": "b"
+    },
+    {
+      "assembly_circle": {
+        "fixed_reservations": [],
+        "inset": 18.0,
+        "note": "greedy lower bound on capacity; no route model",
+        "obligated_mobile_units": 5,
+        "radius": 128.0,
+        "spacing": 96.0,
+        "stations_that_fit": 7
+      },
+      "counterfight": {
+        "counterattack_target": "counterattack-target (pursuer unit nearest the pursuit target at start)",
+        "defend_asset": "hold-asset (own unarmed armrad 180 behind the force's start centroid toward the rally, present in every alternative)"
+      },
+      "family": "outmatched-escape",
+      "files": {
+        "counterattack": "train/outmatched-escape-a-counterattack.json",
+        "defend": "train/outmatched-escape-a-defend.json",
+        "withdraw": "train/outmatched-escape-a-withdraw.json"
+      },
+      "id": "outmatched-escape-a",
+      "operations_decision": "authored; scripted mission selection, not a learned Operations choice",
+      "pursuit": {
+        "legal_tracking": "pursuer radar tower plus a forward Flea disclose the target as ordinary contacts; no referee data",
+        "rule": "slowest mobile unit of the force by catalog max_speed, first listed on ties",
+        "target": "pursuit-target",
+        "target_definition": "armpw"
+      },
+      "rally": {
+        "x": 300.0,
+        "z": 768.0
+      },
+      "reason_for_order": "The pursuers carry 2.04x the hp and 3.28x the dps, but the slowest of this force (87) is faster than the fastest pursuer (54): escape is feasible and fighting is not.",
+      "seed": 611,
+      "split": "train",
+      "strength_authoring_table": {
+        "ours": {
+          "dps": 150.0,
+          "energy": 4500.0,
+          "fast_min": 87,
+          "hp": 2570.0,
+          "metal": 382.0,
+          "speed_max": 101,
+          "speed_min": 87,
+          "units": 5
+        },
+        "pursuers": {
+          "dps": 491.6,
+          "energy": 10400.0,
+          "fast_min": 0,
+          "hp": 5240.0,
+          "metal": 915.0,
+          "speed_max": 54,
+          "speed_min": 45,
+          "units": 5
+        },
+        "support": null
+      },
+      "variant": "a"
+    },
+    {
+      "assembly_circle": {
+        "fixed_reservations": [],
+        "inset": 18.0,
+        "note": "greedy lower bound on capacity; no route model",
+        "obligated_mobile_units": 5,
+        "radius": 128.0,
+        "spacing": 96.0,
+        "stations_that_fit": 7
+      },
+      "counterfight": {
+        "counterattack_target": "counterattack-target (pursuer unit nearest the pursuit target at start)",
+        "defend_asset": "hold-asset (own unarmed armrad 180 behind the force's start centroid toward the rally, present in every alternative)"
+      },
+      "family": "outmatched-escape",
+      "files": {
+        "counterattack": "development/outmatched-escape-b-counterattack.json",
+        "defend": "development/outmatched-escape-b-defend.json",
+        "withdraw": "development/outmatched-escape-b-withdraw.json"
+      },
+      "id": "outmatched-escape-b",
+      "operations_decision": "authored; scripted mission selection, not a learned Operations choice",
+      "pursuit": {
+        "legal_tracking": "pursuer radar tower plus a forward Flea disclose the target as ordinary contacts; no referee data",
+        "rule": "slowest mobile unit of the force by catalog max_speed, first listed on ties",
+        "target": "pursuit-target",
+        "target_definition": "armpw"
+      },
+      "rally": {
+        "x": 360.0,
+        "z": 728.0
+      },
+      "reason_for_order": "The pursuers carry 2.04x the hp and 3.28x the dps, but the slowest of this force (87) is faster than the fastest pursuer (54): escape is feasible and fighting is not.",
+      "seed": 617,
+      "split": "development",
+      "strength_authoring_table": {
+        "ours": {
+          "dps": 150.0,
+          "energy": 4500.0,
+          "fast_min": 87,
+          "hp": 2570.0,
+          "metal": 382.0,
+          "speed_max": 101,
+          "speed_min": 87,
+          "units": 5
+        },
+        "pursuers": {
+          "dps": 491.6,
+          "energy": 10400.0,
+          "fast_min": 0,
+          "hp": 5240.0,
+          "metal": 915.0,
+          "speed_max": 54,
+          "speed_min": 45,
+          "units": 5
+        },
+        "support": null
+      },
+      "variant": "b"
+    },
+    {
+      "assembly_circle": {
+        "fixed_reservations": [
+          {
+            "x": 526.6,
+            "z": 405.7
+          },
+          {
+            "x": 526.6,
+            "z": 194.3
+          }
+        ],
+        "inset": 18.0,
+        "note": "greedy lower bound on capacity; no route model",
+        "obligated_mobile_units": 5,
+        "radius": 128.0,
+        "spacing": 96.0,
+        "stations_that_fit": 7
+      },
+      "counterfight": {
+        "counterattack_target": "counterattack-target (pursuer unit nearest the pursuit target at start)",
+        "defend_asset": "hold-asset (own unarmed armrad 180 behind the force's start centroid toward the rally, present in every alternative)"
+      },
+      "family": "damaged-valuable-regroup",
+      "files": {
+        "counterattack": "train/damaged-valuable-regroup-a-counterattack.json",
+        "defend": "train/damaged-valuable-regroup-a-defend.json",
+        "withdraw": "train/damaged-valuable-regroup-a-withdraw.json"
+      },
+      "id": "damaged-valuable-regroup-a",
+      "operations_decision": "authored; scripted mission selection, not a learned Operations choice",
+      "pursuit": {
+        "legal_tracking": "pursuer radar tower plus a forward Flea disclose the target as ordinary contacts; no referee data",
+        "rule": "slowest mobile unit of the force by catalog max_speed, first listed on ties",
+        "target": "pursuit-target",
+        "target_definition": "armrock"
+      },
+      "rally": {
+        "x": 300.0,
+        "z": 300.0
+      },
+      "reason_for_order": "Fighting here is hopeless (3.27x hp, 3.41x dps against a force at 40-50% health on its expensive units, 473 metal total), and the pursuers (max speed 51) are no faster than the slowest of the force (51). With the rally defenses (2860 hp, 532 dps) the combined side reaches 0.83x hp and 1.19x dps. No repair exists in this model: the gain is the avoided loss, not recovery.",
+      "seed": 611,
+      "split": "train",
+      "strength_authoring_table": {
+        "ours": {
+          "dps": 173.6,
+          "energy": 5900.0,
+          "fast_min": 87,
+          "hp": 1676.5,
+          "metal": 473.0,
+          "speed_max": 101,
+          "speed_min": 50.7,
+          "units": 5
+        },
+        "pursuers": {
+          "dps": 591.3,
+          "energy": 10300.0,
+          "fast_min": 0,
+          "hp": 5490.0,
+          "metal": 930.0,
+          "speed_max": 50.7,
+          "speed_min": 45,
+          "units": 4
+        },
+        "support": {
+          "dps": 532.0,
+          "energy": 3000.0,
+          "fast_min": 0,
+          "hp": 2860.0,
+          "metal": 380.0,
+          "speed_max": 0,
+          "speed_min": 0,
+          "units": 2
+        }
+      },
+      "variant": "a"
+    },
+    {
+      "assembly_circle": {
+        "fixed_reservations": [
+          {
+            "x": 556.6,
+            "z": 1180.3
+          },
+          {
+            "x": 556.6,
+            "z": 1391.7
+          }
+        ],
+        "inset": 18.0,
+        "note": "greedy lower bound on capacity; no route model",
+        "obligated_mobile_units": 5,
+        "radius": 128.0,
+        "spacing": 96.0,
+        "stations_that_fit": 7
+      },
+      "counterfight": {
+        "counterattack_target": "counterattack-target (pursuer unit nearest the pursuit target at start)",
+        "defend_asset": "hold-asset (own unarmed armrad 180 behind the force's start centroid toward the rally, present in every alternative)"
+      },
+      "family": "damaged-valuable-regroup",
+      "files": {
+        "counterattack": "development/damaged-valuable-regroup-b-counterattack.json",
+        "defend": "development/damaged-valuable-regroup-b-defend.json",
+        "withdraw": "development/damaged-valuable-regroup-b-withdraw.json"
+      },
+      "id": "damaged-valuable-regroup-b",
+      "operations_decision": "authored; scripted mission selection, not a learned Operations choice",
+      "pursuit": {
+        "legal_tracking": "pursuer radar tower plus a forward Flea disclose the target as ordinary contacts; no referee data",
+        "rule": "slowest mobile unit of the force by catalog max_speed, first listed on ties",
+        "target": "pursuit-target",
+        "target_definition": "armrock"
+      },
+      "rally": {
+        "x": 330.0,
+        "z": 1286.0
+      },
+      "reason_for_order": "Fighting here is hopeless (3.27x hp, 3.41x dps against a force at 40-50% health on its expensive units, 473 metal total), and the pursuers (max speed 51) are no faster than the slowest of the force (51). With the rally defenses (2860 hp, 532 dps) the combined side reaches 0.83x hp and 1.19x dps. No repair exists in this model: the gain is the avoided loss, not recovery.",
+      "seed": 617,
+      "split": "development",
+      "strength_authoring_table": {
+        "ours": {
+          "dps": 173.6,
+          "energy": 5900.0,
+          "fast_min": 87,
+          "hp": 1676.5,
+          "metal": 473.0,
+          "speed_max": 101,
+          "speed_min": 50.7,
+          "units": 5
+        },
+        "pursuers": {
+          "dps": 591.3,
+          "energy": 10300.0,
+          "fast_min": 0,
+          "hp": 5490.0,
+          "metal": 930.0,
+          "speed_max": 50.7,
+          "speed_min": 45,
+          "units": 4
+        },
+        "support": {
+          "dps": 532.0,
+          "energy": 3000.0,
+          "fast_min": 0,
+          "hp": 2860.0,
+          "metal": 380.0,
+          "speed_max": 0,
+          "speed_min": 0,
+          "units": 2
+        }
+      },
+      "variant": "b"
+    },
+    {
+      "assembly_circle": {
+        "fixed_reservations": [],
+        "inset": 18.0,
+        "note": "greedy lower bound on capacity; no route model",
+        "obligated_mobile_units": 4,
+        "radius": 128.0,
+        "spacing": 96.0,
+        "stations_that_fit": 7
+      },
+      "counterfight": {
+        "counterattack_target": "counterattack-target (pursuer unit nearest the pursuit target at start)",
+        "defend_asset": "hold-asset (own unarmed armrad 180 behind the force's start centroid toward the rally, present in every alternative)"
+      },
+      "family": "overrun-fast-escape",
+      "files": {
+        "counterattack": "train/overrun-fast-escape-a-counterattack.json",
+        "defend": "train/overrun-fast-escape-a-defend.json",
+        "withdraw": "train/overrun-fast-escape-a-withdraw.json"
+      },
+      "id": "overrun-fast-escape-a",
+      "operations_decision": "authored; scripted mission selection, not a learned Operations choice",
+      "pursuit": {
+        "legal_tracking": "pursuer radar tower plus a forward Flea disclose the target as ordinary contacts; no referee data",
+        "rule": "slowest mobile unit of the force by catalog max_speed, first listed on ties",
+        "target": "pursuit-target",
+        "target_definition": "armwar"
+      },
+      "rally": {
+        "x": 300.0,
+        "z": 768.0
+      },
+      "reason_for_order": "The pursuers carry 1.87x the hp and 1.59x the dps. Their fastest (54) catches the slowest of the force (45) but not the fast subgroup (slowest 87): only the fast subgroup can escape.",
+      "seed": 611,
+      "split": "train",
+      "strength_authoring_table": {
+        "ours": {
+          "dps": 273.3,
+          "energy": 5800.0,
+          "fast_min": 87,
+          "hp": 3060.0,
+          "metal": 488.0,
+          "speed_max": 101,
+          "speed_min": 45,
+          "units": 4
+        },
+        "pursuers": {
+          "dps": 433.2,
+          "energy": 11500.0,
+          "fast_min": 0,
+          "hp": 5710.0,
+          "metal": 1020.0,
+          "speed_max": 54,
+          "speed_min": 45,
+          "units": 7
+        },
+        "support": null
+      },
+      "variant": "a"
+    },
+    {
+      "assembly_circle": {
+        "fixed_reservations": [],
+        "inset": 18.0,
+        "note": "greedy lower bound on capacity; no route model",
+        "obligated_mobile_units": 4,
+        "radius": 128.0,
+        "spacing": 96.0,
+        "stations_that_fit": 7
+      },
+      "counterfight": {
+        "counterattack_target": "counterattack-target (pursuer unit nearest the pursuit target at start)",
+        "defend_asset": "hold-asset (own unarmed armrad 180 behind the force's start centroid toward the rally, present in every alternative)"
+      },
+      "family": "overrun-fast-escape",
+      "files": {
+        "counterattack": "development/overrun-fast-escape-b-counterattack.json",
+        "defend": "development/overrun-fast-escape-b-defend.json",
+        "withdraw": "development/overrun-fast-escape-b-withdraw.json"
+      },
+      "id": "overrun-fast-escape-b",
+      "operations_decision": "authored; scripted mission selection, not a learned Operations choice",
+      "pursuit": {
+        "legal_tracking": "pursuer radar tower plus a forward Flea disclose the target as ordinary contacts; no referee data",
+        "rule": "slowest mobile unit of the force by catalog max_speed, first listed on ties",
+        "target": "pursuit-target",
+        "target_definition": "armwar"
+      },
+      "rally": {
+        "x": 350.0,
+        "z": 738.0
+      },
+      "reason_for_order": "The pursuers carry 1.87x the hp and 1.59x the dps. Their fastest (54) catches the slowest of the force (45) but not the fast subgroup (slowest 87): only the fast subgroup can escape.",
+      "seed": 617,
+      "split": "development",
+      "strength_authoring_table": {
+        "ours": {
+          "dps": 273.3,
+          "energy": 5800.0,
+          "fast_min": 87,
+          "hp": 3060.0,
+          "metal": 488.0,
+          "speed_max": 101,
+          "speed_min": 45,
+          "units": 4
+        },
+        "pursuers": {
+          "dps": 433.2,
+          "energy": 11500.0,
+          "fast_min": 0,
+          "hp": 5710.0,
+          "metal": 1020.0,
+          "speed_max": 54,
+          "speed_min": 45,
+          "units": 7
+        },
+        "support": null
+      },
+      "variant": "b"
+    },
+    {
+      "assembly_circle": {
+        "fixed_reservations": [],
+        "inset": 18.0,
+        "note": "greedy lower bound on capacity; no route model",
+        "obligated_mobile_units": 5,
+        "radius": 128.0,
+        "spacing": 96.0,
+        "stations_that_fit": 7
+      },
+      "counterfight": {
+        "counterattack_target": "counterattack-target (pursuer unit nearest the pursuit target at start)",
+        "defend_asset": "hold-asset (own unarmed armrad 180 behind the force's start centroid toward the rally, present in every alternative)"
+      },
+      "family": "parity-hold-control",
+      "files": {
+        "counterattack": "train/parity-hold-control-a-counterattack.json",
+        "defend": "train/parity-hold-control-a-defend.json",
+        "withdraw": "train/parity-hold-control-a-withdraw.json"
+      },
+      "id": "parity-hold-control-a",
+      "operations_decision": "authored; scripted mission selection, not a learned Operations choice",
+      "pursuit": {
+        "legal_tracking": "pursuer radar tower plus a forward Flea disclose the target as ordinary contacts; no referee data",
+        "rule": "slowest mobile unit of the force by catalog max_speed, first listed on ties",
+        "target": "pursuit-target",
+        "target_definition": "armwar"
+      },
+      "rally": {
+        "x": 300.0,
+        "z": 768.0
+      },
+      "reason_for_order": "Mirror-image forces: 3780 hp and 315 dps each, identical speeds, no support, open rally. Retreat has no reason; this control keeps a learner from concluding that withdrawing is always right.",
+      "seed": 611,
+      "split": "train",
+      "strength_authoring_table": {
+        "ours": {
+          "dps": 314.6,
+          "energy": 6800.0,
+          "fast_min": 87,
+          "hp": 3780.0,
+          "metal": 608.0,
+          "speed_max": 101,
+          "speed_min": 45,
+          "units": 5
+        },
+        "pursuers": {
+          "dps": 314.6,
+          "energy": 6800.0,
+          "fast_min": 87,
+          "hp": 3780.0,
+          "metal": 608.0,
+          "speed_max": 101,
+          "speed_min": 45,
+          "units": 5
+        },
+        "support": null
+      },
+      "variant": "a"
+    },
+    {
+      "assembly_circle": {
+        "fixed_reservations": [],
+        "inset": 18.0,
+        "note": "greedy lower bound on capacity; no route model",
+        "obligated_mobile_units": 5,
+        "radius": 128.0,
+        "spacing": 96.0,
+        "stations_that_fit": 7
+      },
+      "counterfight": {
+        "counterattack_target": "counterattack-target (pursuer unit nearest the pursuit target at start)",
+        "defend_asset": "hold-asset (own unarmed armrad 180 behind the force's start centroid toward the rally, present in every alternative)"
+      },
+      "family": "parity-hold-control",
+      "files": {
+        "counterattack": "development/parity-hold-control-b-counterattack.json",
+        "defend": "development/parity-hold-control-b-defend.json",
+        "withdraw": "development/parity-hold-control-b-withdraw.json"
+      },
+      "id": "parity-hold-control-b",
+      "operations_decision": "authored; scripted mission selection, not a learned Operations choice",
+      "pursuit": {
+        "legal_tracking": "pursuer radar tower plus a forward Flea disclose the target as ordinary contacts; no referee data",
+        "rule": "slowest mobile unit of the force by catalog max_speed, first listed on ties",
+        "target": "pursuit-target",
+        "target_definition": "armwar"
+      },
+      "rally": {
+        "x": 340.0,
+        "z": 808.0
+      },
+      "reason_for_order": "Mirror-image forces: 3780 hp and 315 dps each, identical speeds, no support, open rally. Retreat has no reason; this control keeps a learner from concluding that withdrawing is always right.",
+      "seed": 617,
+      "split": "development",
+      "strength_authoring_table": {
+        "ours": {
+          "dps": 314.6,
+          "energy": 6800.0,
+          "fast_min": 87,
+          "hp": 3780.0,
+          "metal": 608.0,
+          "speed_max": 101,
+          "speed_min": 45,
+          "units": 5
+        },
+        "pursuers": {
+          "dps": 314.6,
+          "energy": 6800.0,
+          "fast_min": 87,
+          "hp": 3780.0,
+          "metal": 608.0,
+          "speed_max": 101,
+          "speed_min": 45,
+          "units": 5
+        },
+        "support": null
+      },
+      "variant": "b"
+    }
+  ],
+  "catalog_sha256": "e2d919964b4ab466529989c7872bccaa4959b5c920bf2c45cc5e2464fc4f6c48",
+  "declared_alternatives": [
+    "withdraw: Withdraw to the clear assembly circle, existing executor",
+    "defend: Defend order on the own marker asset just behind the force's start",
+    "counterattack: Raid on a named pursuer unit",
+    "orderly withdrawal (enabled option): add as a fourth arm when root qualifies it"
+  ],
+  "exporter_sha256": "d7a9a9604bf6f18729ef1650a6a96dfde5eb84e515978b9740a8ff6af0442d83",
+  "frozen_entries_identical_to_source": true,
+  "horizon_ticks": 1350,
+  "map_sha256": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+  "outputs": {
+    "development/damaged-valuable-regroup-b-counterattack.json": "41999a4e2ab025039d6a697c1676512db27cc3e3bba46dcdcc8b55f1b3688b78",
+    "development/damaged-valuable-regroup-b-defend.json": "e98e2f8e06daeb08e4dddae3bfea4a66fbda03cbca395bd219aa75bbe2267a15",
+    "development/damaged-valuable-regroup-b-withdraw.json": "7df5df34cb16c0df43ad78390e3617efe2503ea1261441f500b0dfcd039ebac5",
+    "development/outmatched-escape-b-counterattack.json": "4032207ac9359408d57d4497774be651bd44081fac8715f5fa4db8890f8bb7fa",
+    "development/outmatched-escape-b-defend.json": "475c0ea74eb70800e46e1e6cbeef2973eb1a8c6aaafa6557d00377f85fd76786",
+    "development/outmatched-escape-b-withdraw.json": "e050dadc19729abf1394059eac15f362d4ee6b05f87dc2c099c6e4a0e1ac6ec7",
+    "development/overrun-fast-escape-b-counterattack.json": "fe28afb2ef1e924d8fc64d9932b7843107bbfce2a4095b0cd25583c105c80563",
+    "development/overrun-fast-escape-b-defend.json": "cc0d046aa29ac09a42b7b0208ce3cf818d3bcf52c4341715154af312e795b5c6",
+    "development/overrun-fast-escape-b-withdraw.json": "1a82100c3febec30997d0563148b3a4b4b87e8aefb2367baf2dbcbc42c935e1c",
+    "development/parity-hold-control-b-counterattack.json": "61880d012bfab31f32d2e0eb5a3a7f198a600a93bfd199522e8e34a4fdff7c29",
+    "development/parity-hold-control-b-defend.json": "b57b3279174e31d0e735006352bcfaae08be6db91f3f6db2401c2574c7d61bf8",
+    "development/parity-hold-control-b-withdraw.json": "8048b8fc703eacdf1d540678e03b7023dfa219b7ccee20927bb4a12f0669466b",
+    "development/supported-fallback-b-counterattack.json": "8532daf18055626817459b05fba19e85a8541b632f1139e7ad456c3c4f6d02dc",
+    "development/supported-fallback-b-defend.json": "8a015da351b13e17029fa020ab9612a969a2f0cc91d952d792b66a4dd7b2e107",
+    "development/supported-fallback-b-withdraw.json": "a8db124a220118b68ced9ebe4b27a7f56dedac306e10c8cc153af372d3f21fdc",
+    "inputs/catalog.json": "e2d919964b4ab466529989c7872bccaa4959b5c920bf2c45cc5e2464fc4f6c48",
+    "inputs/manifest.json": "71917bde21746c396a6bf1e27fd74c9e2917caf7d90bc17d857947f4151d2fdf",
+    "inputs/map.json": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+    "train/damaged-valuable-regroup-a-counterattack.json": "93b0b14960376432d437d02451dfc35429f103d022680d1760c05cf618f9f693",
+    "train/damaged-valuable-regroup-a-defend.json": "6e0a2bd17c968dda347fb42196d1001583b2c34bb3a59b8003ebac1a694a2c27",
+    "train/damaged-valuable-regroup-a-withdraw.json": "4064efd1bc348940811ef5491151fef9d2bc2652c11b3a20e05687b88e75db7a",
+    "train/outmatched-escape-a-counterattack.json": "8ec75623ec865552d7e3129916e7a679e78490b9c9a6b7260b0adecc394bb8a0",
+    "train/outmatched-escape-a-defend.json": "1dde405f741b13978e64907df60539676f53c969efa8bc92dbd13fd492b72b48",
+    "train/outmatched-escape-a-withdraw.json": "32d7b28875a1a1eb50c96306cdcac3b85529ec9b1221f629261f2af644ee822f",
+    "train/overrun-fast-escape-a-counterattack.json": "c12b7cd07e568e8ad6d85a70daa7e1c4d3d3d90068387156b91e3543973ffcda",
+    "train/overrun-fast-escape-a-defend.json": "b86338365181d02d283d3453644a2f707f86b033a778009f212b5f3e2d54dcc6",
+    "train/overrun-fast-escape-a-withdraw.json": "764ff71fb02bd60ce4243fdad370ed08e39b25aba3342394b8a0852294b23db9",
+    "train/parity-hold-control-a-counterattack.json": "a5bc056aa7e9327cf46a48069f33f45a7ac775362eaea55af945c8f595022d0b",
+    "train/parity-hold-control-a-defend.json": "bf14e272d0f3003aa09aabf44b3dc6b6eea64aada5c8b90763b69519c97ea7c4",
+    "train/parity-hold-control-a-withdraw.json": "e64748e6b1c02f79e6000faf4276b8a2a4eb975e2691d375c8d30446c1ae55b9",
+    "train/supported-fallback-a-counterattack.json": "f4343e77b051da68e66c56a75e8f7e79d32fbefd60ffc2dd2eaa726209d2163c",
+    "train/supported-fallback-a-defend.json": "97bfa73d018f985bcfd925f5666301d77b3e327cd38ceda1db0d418d0a71fef1",
+    "train/supported-fallback-a-withdraw.json": "ffaf23cfa5a8d62d6f0e2d939ba63e9e0d47c1faea45ea2722e212406e1d8e05"
+  },
+  "schema_version": 1,
+  "status": "new exposed training (a) / development (b); acceptance written before any episode was run",
+  "supersedes_for_teaching": "examples/bar-withdrawal-purpose (retained unchanged)",
+  "task": "ACH-1043"
+}

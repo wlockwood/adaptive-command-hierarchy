@@ -630,6 +630,9 @@ fn validate_checkpoint(
     {
         return Err("bootstrap incumbent violates reference preservation".into());
     }
+    if staged.is_none() {
+        reject_coexisting_policy_artifacts(output)?;
+    }
     // Old opt-in checkpoints wrote the bootstrap under the safe filename. Read
     // that exact bound model once; the next persist corrects its artifact name.
     let policy_artifact = if checkpoint.safe_key.feasible()
@@ -1023,6 +1026,17 @@ fn safe_evidence(checkpoint: &SafeCheckpoint) -> Result<SafeEvidence, String> {
         rows: checkpoint.safe_rows.clone(),
     })
 }
+/// `safe-policy.json` certifies a feasible incumbent and `search-policy.json` marks a
+/// bootstrap diagnostic. Publication removes the other name, so a settled run never
+/// holds both; seeing both means a stale artifact or outside interference.
+fn reject_coexisting_policy_artifacts(output: &Path) -> Result<(), String> {
+    if output.join("safe-policy.json").exists() && output.join("search-policy.json").exists() {
+        return Err(
+            "safe-policy.json and search-policy.json coexist; remove the stale artifact".into(),
+        );
+    }
+    Ok(())
+}
 fn bind_safe_evidence(checkpoint: &mut SafeCheckpoint) -> Result<(), String> {
     checkpoint.safe_evidence_sha256 =
         sha256(&serde_json::to_vec_pretty(&safe_evidence(checkpoint)?).map_err(display_err)?);
@@ -1120,8 +1134,19 @@ fn publish_commit(
             .get(name)
             .ok_or_else(|| format!("pending commit lacks {name}"))?;
         atomic_write(&output.join(name), payload.content.as_bytes())?;
-        if name == "search-policy.json" && output.join("safe-policy.json").exists() {
-            fs::remove_file(output.join("safe-policy.json")).map_err(display_err)?;
+        // Remove the superseded name after the new one is durable; replaying this
+        // journaled publish repeats the removal, so a crash cannot leave both.
+        let superseded = match name {
+            "search-policy.json" => Some("safe-policy.json"),
+            "safe-policy.json" => Some("search-policy.json"),
+            _ => None,
+        };
+        if let Some(old) = superseded {
+            match fs::remove_file(output.join(old)) {
+                Ok(()) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(display_err(error)),
+            }
         }
         after_publish(name)?;
     }
@@ -1324,6 +1349,86 @@ mod tests {
                 );
             }
         }
+    }
+
+    fn temp_output(tag: &str) -> std::path::PathBuf {
+        let root = std::env::temp_dir().join(format!(
+            "ach-{tag}-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        root
+    }
+
+    fn pending_with(policy: &str) -> PendingCommit {
+        let payloads = [
+            SAFE_EVIDENCE,
+            policy,
+            "raw-development-best-policy.json",
+            "safe-tempo-progress.json",
+            CHECKPOINT,
+        ]
+        .iter()
+        .map(|&name| {
+            let content = format!("next {name}");
+            (
+                name.to_string(),
+                CommitPayload {
+                    sha256: sha256(content.as_bytes()),
+                    content,
+                },
+            )
+        })
+        .collect();
+        PendingCommit {
+            schema_version: 1,
+            previous_checkpoint_sha256: None,
+            payloads,
+        }
+    }
+
+    #[test]
+    fn infeasible_to_feasible_publication_replaces_the_bootstrap_policy_name() {
+        let root = temp_output("transition");
+        fs::write(root.join("search-policy.json"), "bootstrap").unwrap();
+        let pending = pending_with("safe-policy.json");
+        // Interrupt right after the certified policy is written; replay must finish.
+        let interrupted = publish_commit(&root, &pending, |name| {
+            if name == "safe-policy.json" {
+                Err("injected interruption".into())
+            } else {
+                Ok(())
+            }
+        });
+        assert!(interrupted.is_err());
+        publish_commit(&root, &pending, |_| Ok(())).unwrap();
+        assert!(root.join("safe-policy.json").exists());
+        assert!(!root.join("search-policy.json").exists());
+        reject_coexisting_policy_artifacts(&root).unwrap();
+        // The reverse (legacy) direction keeps its single-name guarantee.
+        let pending = pending_with("search-policy.json");
+        publish_commit(&root, &pending, |_| Ok(())).unwrap();
+        assert!(root.join("search-policy.json").exists());
+        assert!(!root.join("safe-policy.json").exists());
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn coexisting_policy_artifacts_are_rejected_and_single_names_accepted() {
+        let root = temp_output("coexist");
+        reject_coexisting_policy_artifacts(&root).unwrap();
+        fs::write(root.join("safe-policy.json"), "safe").unwrap();
+        reject_coexisting_policy_artifacts(&root).unwrap();
+        fs::write(root.join("search-policy.json"), "stale").unwrap();
+        let error = reject_coexisting_policy_artifacts(&root).unwrap_err();
+        assert!(error.contains("coexist"));
+        fs::remove_file(root.join("safe-policy.json")).unwrap();
+        reject_coexisting_policy_artifacts(&root).unwrap();
+        fs::remove_dir_all(&root).unwrap();
     }
 
     fn row(losses: u64, ticks: u64) -> CaseObservation {

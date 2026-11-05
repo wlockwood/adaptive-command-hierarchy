@@ -1,0 +1,20 @@
+{
+  "stage": "C",
+  "cases": [
+    "opening-selfplay.json",
+    "cover-force-a.json",
+    "cover-force-b.json",
+    "cover-force-held-seed.json"
+  ],
+  "checks": [
+    "Each completed case runs9000ticks",
+    "Both sides build economy and factory-produced forces",
+    "Only actor-current contacts create Raid",
+    "Exact-asset Defend and explicit evasive recon coexist",
+    "One authoritative roster and reset/epoch handoffs",
+    "Native damage/launch evidence reported; absence is a failed pressure gate, not a successful contest",
+    "No scalar winner or training promotion from these four cases"
+  ],
+  "full_capture_limit_for_these_cases": 1,
+  "declared_before_native_outcomes": true
+}

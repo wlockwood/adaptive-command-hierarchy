@@ -1,0 +1,81 @@
+{
+  "added_definition": "armrad",
+  "added_definition_facts": {
+    "activate_when_built": true,
+    "energy_cost": 630.0,
+    "energy_upkeep": 0.0,
+    "health": 180.0,
+    "human_name": "Radar Tower",
+    "is_mobile": false,
+    "metal_cost": 60.0,
+    "onoffable": false,
+    "radar_radius": 2100.0,
+    "sight_distance": 680.0,
+    "weapons": 0
+  },
+  "bar_source": "BAR source 138018b6b2005cac07b4389d750c9d1f0273c0a4; bounded tactical approximations",
+  "catalog_sha256": "5b8094ecc169ff540dc527ffadfbdb455e309a15c878ba3f15ffb9192ca97818",
+  "existing_unit_entries_identical_to_source": true,
+  "exporter": {
+    "converter_sha256": "4932b279118eed930d7ffd24a851e1ef7e989f83b1f18b116a64ce20fd23ac6b",
+    "path": "MiniBAR scripts/export_training_catalog.py",
+    "sha256": "d7a9a9604bf6f18729ef1650a6a96dfde5eb84e515978b9740a8ff6af0442d83"
+  },
+  "map_sha256": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+  "outputs": {
+    "development/defend-offset-yard-radar-control.json": "85e16c969687f35dc7c4ab3d1074c240eda2d5b45861ac5383013515ffb99e43",
+    "development/defend-offset-yard-radar.json": "52e4c4dcb944c43281d263e0a6e36b607f05ca4f8f59d8c57210711e8abb6e5d",
+    "inputs/catalog.json": "5b8094ecc169ff540dc527ffadfbdb455e309a15c878ba3f15ffb9192ca97818",
+    "inputs/manifest.json": "80c35b263aa7c567ffdb29c9595ac97443664558792857795a171175b31fde74",
+    "inputs/map.json": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+    "inputs/unit-db-records.json": "f663392893f1fdea2e1517f26c46446f5c7230aea0172257bc5c38b9df7bf59a"
+  },
+  "pair": {
+    "control": "development/defend-offset-yard-radar-control.json",
+    "difference": "only the home-radar spawn; both use the extended catalog with armrad",
+    "radar": "development/defend-offset-yard-radar.json"
+  },
+  "radar_geometry": {
+    "avenue_centroid_start": {
+      "x": 1130.3333333333333,
+      "z": 780.0
+    },
+    "avenue_samples": 21,
+    "avenue_samples_covered": 21,
+    "enemy_spawn_distances": [
+      426.5,
+      1565.0,
+      1612.1,
+      1688.1,
+      1769.4,
+      1794.3
+    ],
+    "enemy_spawns": 6,
+    "enemy_spawns_covered_at_tick0": 6,
+    "radar_radius": 2100.0
+  },
+  "radar_spawn": {
+    "min_spawn_clearance": 96.7,
+    "name": "home-radar",
+    "position": {
+      "x": 2470.0,
+      "z": 900.0
+    },
+    "side": 0
+  },
+  "schema_version": 1,
+  "source_catalog_sha256": "7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc",
+  "source_scenario": "examples/bar-extended-platoons/development/defend-offset-yard-mixed-raid.json",
+  "source_scenario_sha256": "a0664e1ab3110d525a4b15314dd6915f5762492313f3d7da299a08f1fb2db29e",
+  "status": "new exposed development pair; no outcome was read to choose it",
+  "task": "ACH-1038",
+  "unit_db_freshness": {
+    "checkout_bar_commit": "138018b6b2005cac07b4389d750c9d1f0273c0a4",
+    "difference_count": 0,
+    "differences": [],
+    "rebuild_command": null,
+    "saved_bar_commit": "138018b6b2005cac07b4389d750c9d1f0273c0a4",
+    "units_checked": 1,
+    "up_to_date": true
+  }
+}

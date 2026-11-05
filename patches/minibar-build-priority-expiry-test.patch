@@ -1,0 +1,41 @@
+--- a/src/world.rs
++++ b/src/world.rs
+@@ -9981,14 +9981,32 @@
+         let (mut w,a,b,p,q) = temporary_priority_world();
+         assert!(crate::strategy::validate_action(0,&StrategyAction::SetBuildPriority {
+             builder:b,project_id:p,high:true,expires:w.tick+2},&w).is_err());
++        let expires=w.tick+1;
+         w.enqueue_action(QueuedAction {side:0,sequence:1,apply_at_tick:w.tick,
+-            action:StrategyAction::SetBuildPriority {builder:a,project_id:p,high:true,expires:w.tick+1}});
+-        w.step_seconds(1.0);
+-        w.step_seconds(1.0);
++            action:StrategyAction::SetBuildPriority {builder:a,project_id:p,high:true,expires}});
++        // Short physical steps keep both uncapped work requests equal. A full
++        // second would request 100% progress and cap p's second request at its
++        // remaining 90%, legitimately changing the normal-tier fair share.
++        w.step_seconds(0.1);
++        assert!(w.action_decisions[0].result.is_ok(), "{:?}", w.action_decisions);
++        assert_eq!(w.tick,expires);
++        let first_p=w.construction.get(p).unwrap().progress;
++        let first_q=w.construction.get(q).unwrap().progress;
++        assert!((first_p-0.01).abs()<1e-10,"high lease first step p={first_p}, q={first_q}");
++        assert_eq!(first_q,0.0);
++        let first_work=w.realized_build_work(0);
++        assert_eq!(first_work.len(),1);
++        assert_eq!(first_work[0].builder,a);
++        assert!((first_work[0].work-1.0).abs()<1e-10);
++        w.step_seconds(0.1);
+         assert!(w.build_priorities.is_empty());
+-        assert!((w.construction.get(p).unwrap().progress-0.15).abs()<1e-10);
+-        assert!((w.construction.get(q).unwrap().progress-0.05).abs()<1e-10);
+-        assert_eq!(w.realized_build_work(0).len(),2);
++        let after_p=w.construction.get(p).unwrap().progress;
++        let after_q=w.construction.get(q).unwrap().progress;
++        assert!((after_p-0.015).abs()<1e-10,"expired lease p={after_p}, q={after_q}");
++        assert!((after_q-0.005).abs()<1e-10,"expired lease p={after_p}, q={after_q}");
++        let normal_work=w.realized_build_work(0);
++        assert_eq!(normal_work.len(),2);
++        assert!(normal_work.iter().all(|r|(r.work-0.5).abs()<1e-10),"{normal_work:?}");
+     }
+ 
+     #[test]

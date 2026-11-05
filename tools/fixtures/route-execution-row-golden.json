@@ -1,0 +1,83 @@
+{
+  "side": 0,
+  "selection_id": 77,
+  "unit": 1,
+  "selection_tick": 90,
+  "mission_key": 100,
+  "mission_id": 4,
+  "mission_revision": 2,
+  "owner": 11,
+  "epoch": 3,
+  "refresh_index": 0,
+  "applied_action": 1,
+  "pin_status": "applied",
+  "navigator_proposal_id": 9,
+  "proposed_waypoint": {
+    "x": 300.0,
+    "z": 200.0
+  },
+  "authorization": {
+    "state": "issued",
+    "proposal_id": 9,
+    "tick": 90,
+    "owner": 11,
+    "epoch": 3,
+    "destination": {
+      "x": 300.0,
+      "z": 200.0
+    },
+    "native_sequence": 1009
+  },
+  "native": {
+    "state": "accepted",
+    "tick": 91
+  },
+  "fate": {
+    "state": "active"
+  },
+  "motion": {
+    "issue_pose": {
+      "tick": 90,
+      "x": 100.0,
+      "z": 100.0
+    },
+    "consecutive_pairs": 2,
+    "zero_steps": 0,
+    "gaps": 0,
+    "path_length": 10.0,
+    "max_step": 5.0,
+    "first": {
+      "tick": 91,
+      "x": 105.0,
+      "z": 100.0
+    },
+    "last": {
+      "tick": 93,
+      "x": 115.0,
+      "z": 100.0
+    },
+    "net_displacement": 10.0,
+    "head": [
+      {
+        "tick": 91,
+        "x": 105.0,
+        "z": 100.0
+      },
+      {
+        "tick": 92,
+        "x": 110.0,
+        "z": 100.0
+      },
+      {
+        "tick": 93,
+        "x": 115.0,
+        "z": 100.0
+      }
+    ],
+    "tail": [],
+    "omitted_samples": 0
+  },
+  "duplicate_acks": 0,
+  "conflicting_acks": 0,
+  "late_acks": 0
+}

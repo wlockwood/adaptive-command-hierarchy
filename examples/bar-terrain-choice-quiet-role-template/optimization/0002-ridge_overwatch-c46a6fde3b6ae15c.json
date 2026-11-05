@@ -1,0 +1,143 @@
+{
+  "base_storage": {
+    "energy": 100000,
+    "metal": 1000
+  },
+  "bots": [
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "combat_execution": "coordinated",
+      "deadline": 24600,
+      "destruction_evidence": "witnessed",
+      "expires": 24630,
+      "initial_squad_size": 1,
+      "mission": "raid",
+      "platoon_policy": "coordinated",
+      "product": "armpw",
+      "rally": {
+        "x": 6912.0,
+        "z": 3200.0
+      },
+      "region": {
+        "center": {
+          "x": 4096.0,
+          "z": 3200.0
+        },
+        "radius": 5261.80876908722
+      },
+      "request_reinforcement": false,
+      "station_recovery": "supported",
+      "surround_transit": "separated"
+    },
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "combat_execution": "coordinated",
+      "deadline": 24600,
+      "destruction_evidence": "witnessed",
+      "expires": 24630,
+      "initial_squad_size": 1,
+      "mission": "defend",
+      "platoon_policy": "coordinated",
+      "product": "legcen",
+      "rally": {
+        "x": 6912.0,
+        "z": 3200.0
+      },
+      "region": {
+        "center": {
+          "x": 4096.0,
+          "z": 3200.0
+        },
+        "radius": 5261.80876908722
+      },
+      "request_reinforcement": false,
+      "station_recovery": "supported",
+      "surround_transit": "separated"
+    }
+  ],
+  "catalog_path": "../inputs/catalog.json",
+  "map_path": "../inputs/map-c46a6fde3b6ae15c.json",
+  "map_size": {
+    "x": 8192,
+    "z": 6400
+  },
+  "max_ticks": 24600,
+  "mission_targets": [
+    "protected-asset",
+    "protected-asset"
+  ],
+  "name": "terrain-choice-optimization-ridge_overwatch-c46a6fde3b6ae15c",
+  "schema_version": 1,
+  "scout_assignments": [
+    [],
+    []
+  ],
+  "seed": 54000002,
+  "sensors": [
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    },
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    }
+  ],
+  "spawns": [
+    {
+      "definition": "armwar",
+      "name": "mobile-0-0",
+      "position": {
+        "x": 768.0,
+        "z": 3200.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-1-0",
+      "position": {
+        "x": 1152.0,
+        "z": 3200.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "leglab",
+      "name": "protected-asset",
+      "position": {
+        "x": 6912.0,
+        "z": 3200.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armrad",
+      "name": "radar-0",
+      "position": {
+        "x": 6912.0,
+        "z": 2880.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legrad",
+      "name": "radar-1",
+      "position": {
+        "x": 6912.0,
+        "z": 3520.0
+      },
+      "side": 1
+    }
+  ],
+  "starting_resources": {
+    "energy": 100000,
+    "metal": 0
+  }
+}

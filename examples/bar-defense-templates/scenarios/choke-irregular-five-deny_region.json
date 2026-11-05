@@ -1,0 +1,75 @@
+{
+  "anchor": [
+    1216,
+    768
+  ],
+  "attack_goal": [
+    1376,
+    768
+  ],
+  "attackers": [
+    {
+      "definition": "armpw",
+      "position": [
+        256,
+        672
+      ]
+    },
+    {
+      "definition": "armpw",
+      "position": [
+        256,
+        736
+      ]
+    },
+    {
+      "definition": "armpw",
+      "position": [
+        256,
+        800
+      ]
+    },
+    {
+      "definition": "armpw",
+      "position": [
+        256,
+        864
+      ]
+    }
+  ],
+  "display_metal_per_second": [
+    1.0,
+    8.6,
+    2.3,
+    4.2,
+    6.1
+  ],
+  "extractor_radius": 64.0,
+  "family": "choke",
+  "frontage": 128,
+  "id": "choke-irregular-five-deny_region",
+  "map": "choke-irregular-five.json",
+  "max_ticks": 1800,
+  "mission": "deny_region",
+  "protected_nodes": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "region": {
+    "max": [
+      1952,
+      1152
+    ],
+    "min": [
+      1280,
+      448
+    ]
+  },
+  "seeds": [
+    31
+  ],
+  "split": "train"
+}

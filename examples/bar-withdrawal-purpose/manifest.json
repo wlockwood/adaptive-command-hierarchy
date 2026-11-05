@@ -1,0 +1,607 @@
+{
+  "added_definition_facts": {
+    "armbeamer": {
+      "energy_cost": 1500.0,
+      "health": 1430.0,
+      "metal_cost": 190.0,
+      "weapons": [
+        [
+          490.0,
+          26.6,
+          0.1
+        ]
+      ]
+    },
+    "armhlt": {
+      "energy_cost": 4700.0,
+      "health": 2600.0,
+      "metal_cost": 440.0,
+      "weapons": [
+        [
+          620.0,
+          387.0,
+          1.8
+        ]
+      ]
+    },
+    "armllt": {
+      "energy_cost": 680.0,
+      "health": 620.0,
+      "metal_cost": 85.0,
+      "weapons": [
+        [
+          430.0,
+          75.0,
+          0.4667
+        ]
+      ]
+    }
+  },
+  "added_definitions": [
+    "armllt",
+    "armhlt",
+    "armbeamer"
+  ],
+  "bar_source": "BAR source 138018b6b2005cac07b4389d750c9d1f0273c0a4; bounded tactical approximations",
+  "cases": [
+    {
+      "actor_visible_support_contract": [
+        "own units, including own Structure units with range, health and position, are in the legal own-unit list",
+        "the order's rally and arrival circle are parent intent",
+        "no enemy composition, health or position is provided beyond ordinary sight/radar contacts"
+      ],
+      "destination_advantage": "armed static defenses at the rally (native weapons; they fire without orders)",
+      "family": "supported-fallback",
+      "files": {
+        "hold": "train/supported-fallback-a-hold.json",
+        "withdraw": "train/supported-fallback-a-withdraw.json"
+      },
+      "id": "supported-fallback-a",
+      "operations_decision": "authored: the withdraw rationale is written here, not chosen by any learned policy",
+      "pursuit_objective": "the pursuers run a Raid on the named home base at the rally, so they follow the retreat there; an extra pursuer-side Flea (recon-side-1) starts 520 east of the base only to disclose the target at tick 0 and is excluded from the strength tables; base health is reported separately",
+      "rally": {
+        "x": 300.0,
+        "z": 300.0
+      },
+      "reason_for_order": "In the open the pursuers carry 1.30x the hp and 1.43x the dps; with the rally defenses (3840 hp, 536 dps of fixed fire) the force and defenses together carry 1.44x the pursuers' hp and 1.75x their dps.",
+      "seed": 601,
+      "split": "train",
+      "strength_authoring_table": {
+        "ours": {
+          "dps": 357.0,
+          "energy": 9000.0,
+          "fast_min": 87,
+          "hp": 4400.0,
+          "metal": 743.0,
+          "speed_max": 101,
+          "speed_min": 45,
+          "units": 6
+        },
+        "pursuers": {
+          "dps": 509.3,
+          "energy": 10000.0,
+          "fast_min": 87,
+          "hp": 5720.0,
+          "metal": 944.0,
+          "speed_max": 101,
+          "speed_min": 45,
+          "units": 6
+        },
+        "support": {
+          "dps": 536.4,
+          "energy": 6060.0,
+          "fast_min": 0,
+          "hp": 3840.0,
+          "metal": 610.0,
+          "speed_max": 0,
+          "speed_min": 0,
+          "units": 3
+        }
+      },
+      "support_units_are_structures": true,
+      "variant": "a"
+    },
+    {
+      "actor_visible_support_contract": [
+        "own units, including own Structure units with range, health and position, are in the legal own-unit list",
+        "the order's rally and arrival circle are parent intent",
+        "no enemy composition, health or position is provided beyond ordinary sight/radar contacts"
+      ],
+      "destination_advantage": "armed static defenses at the rally (native weapons; they fire without orders)",
+      "family": "supported-fallback",
+      "files": {
+        "hold": "development/supported-fallback-b-hold.json",
+        "withdraw": "development/supported-fallback-b-withdraw.json"
+      },
+      "id": "supported-fallback-b",
+      "operations_decision": "authored: the withdraw rationale is written here, not chosen by any learned policy",
+      "pursuit_objective": "the pursuers run a Raid on the named home base at the rally, so they follow the retreat there; an extra pursuer-side Flea (recon-side-1) starts 520 east of the base only to disclose the target at tick 0 and is excluded from the strength tables; base health is reported separately",
+      "rally": {
+        "x": 340.0,
+        "z": 1266.0
+      },
+      "reason_for_order": "In the open the pursuers carry 1.30x the hp and 1.43x the dps; with the rally defenses (3840 hp, 536 dps of fixed fire) the force and defenses together carry 1.44x the pursuers' hp and 1.75x their dps.",
+      "seed": 607,
+      "split": "development",
+      "strength_authoring_table": {
+        "ours": {
+          "dps": 357.0,
+          "energy": 9000.0,
+          "fast_min": 87,
+          "hp": 4400.0,
+          "metal": 743.0,
+          "speed_max": 101,
+          "speed_min": 45,
+          "units": 6
+        },
+        "pursuers": {
+          "dps": 509.3,
+          "energy": 10000.0,
+          "fast_min": 87,
+          "hp": 5720.0,
+          "metal": 944.0,
+          "speed_max": 101,
+          "speed_min": 45,
+          "units": 6
+        },
+        "support": {
+          "dps": 536.4,
+          "energy": 6060.0,
+          "fast_min": 0,
+          "hp": 3840.0,
+          "metal": 610.0,
+          "speed_max": 0,
+          "speed_min": 0,
+          "units": 3
+        }
+      },
+      "support_units_are_structures": true,
+      "variant": "b"
+    },
+    {
+      "actor_visible_support_contract": [
+        "own units, including own Structure units with range, health and position, are in the legal own-unit list",
+        "the order's rally and arrival circle are parent intent",
+        "no enemy composition, health or position is provided beyond ordinary sight/radar contacts"
+      ],
+      "destination_advantage": "none; open ground, the benefit is survival through a speed advantage",
+      "family": "outmatched-escape",
+      "files": {
+        "hold": "train/outmatched-escape-a-hold.json",
+        "withdraw": "train/outmatched-escape-a-withdraw.json"
+      },
+      "id": "outmatched-escape-a",
+      "operations_decision": "authored: the withdraw rationale is written here, not chosen by any learned policy",
+      "pursuit_objective": "the pursuers run a Raid on the named home base at the rally, so they follow the retreat there; an extra pursuer-side Flea (recon-side-1) starts 520 east of the base only to disclose the target at tick 0 and is excluded from the strength tables; base health is reported separately",
+      "rally": {
+        "x": 300.0,
+        "z": 768.0
+      },
+      "reason_for_order": "The pursuers carry 2.04x the hp and 3.28x the dps, but the slowest of this force (87) is faster than the fastest pursuer (54): escape is feasible and fighting is not.",
+      "seed": 601,
+      "split": "train",
+      "strength_authoring_table": {
+        "ours": {
+          "dps": 150.0,
+          "energy": 4500.0,
+          "fast_min": 87,
+          "hp": 2570.0,
+          "metal": 382.0,
+          "speed_max": 101,
+          "speed_min": 87,
+          "units": 5
+        },
+        "pursuers": {
+          "dps": 491.6,
+          "energy": 10400.0,
+          "fast_min": 0,
+          "hp": 5240.0,
+          "metal": 915.0,
+          "speed_max": 54,
+          "speed_min": 45,
+          "units": 5
+        },
+        "support": null
+      },
+      "support_units_are_structures": false,
+      "variant": "a"
+    },
+    {
+      "actor_visible_support_contract": [
+        "own units, including own Structure units with range, health and position, are in the legal own-unit list",
+        "the order's rally and arrival circle are parent intent",
+        "no enemy composition, health or position is provided beyond ordinary sight/radar contacts"
+      ],
+      "destination_advantage": "none; open ground, the benefit is survival through a speed advantage",
+      "family": "outmatched-escape",
+      "files": {
+        "hold": "development/outmatched-escape-b-hold.json",
+        "withdraw": "development/outmatched-escape-b-withdraw.json"
+      },
+      "id": "outmatched-escape-b",
+      "operations_decision": "authored: the withdraw rationale is written here, not chosen by any learned policy",
+      "pursuit_objective": "the pursuers run a Raid on the named home base at the rally, so they follow the retreat there; an extra pursuer-side Flea (recon-side-1) starts 520 east of the base only to disclose the target at tick 0 and is excluded from the strength tables; base health is reported separately",
+      "rally": {
+        "x": 360.0,
+        "z": 728.0
+      },
+      "reason_for_order": "The pursuers carry 2.04x the hp and 3.28x the dps, but the slowest of this force (87) is faster than the fastest pursuer (54): escape is feasible and fighting is not.",
+      "seed": 607,
+      "split": "development",
+      "strength_authoring_table": {
+        "ours": {
+          "dps": 150.0,
+          "energy": 4500.0,
+          "fast_min": 87,
+          "hp": 2570.0,
+          "metal": 382.0,
+          "speed_max": 101,
+          "speed_min": 87,
+          "units": 5
+        },
+        "pursuers": {
+          "dps": 491.6,
+          "energy": 10400.0,
+          "fast_min": 0,
+          "hp": 5240.0,
+          "metal": 915.0,
+          "speed_max": 54,
+          "speed_min": 45,
+          "units": 5
+        },
+        "support": null
+      },
+      "support_units_are_structures": false,
+      "variant": "b"
+    },
+    {
+      "actor_visible_support_contract": [
+        "own units, including own Structure units with range, health and position, are in the legal own-unit list",
+        "the order's rally and arrival circle are parent intent",
+        "no enemy composition, health or position is provided beyond ordinary sight/radar contacts"
+      ],
+      "destination_advantage": "two armed static defenses (Beamers) at the rally",
+      "family": "damaged-valuable-regroup",
+      "files": {
+        "hold": "train/damaged-valuable-regroup-a-hold.json",
+        "withdraw": "train/damaged-valuable-regroup-a-withdraw.json"
+      },
+      "id": "damaged-valuable-regroup-a",
+      "operations_decision": "authored: the withdraw rationale is written here, not chosen by any learned policy",
+      "pursuit_objective": "the pursuers run a Raid on the named home base at the rally, so they follow the retreat there; an extra pursuer-side Flea (recon-side-1) starts 520 east of the base only to disclose the target at tick 0 and is excluded from the strength tables; base health is reported separately",
+      "rally": {
+        "x": 300.0,
+        "z": 300.0
+      },
+      "reason_for_order": "Fighting here is hopeless (3.27x hp, 3.41x dps against a force at 40-50% health on its expensive units, 473 metal total), and the pursuers (max speed 51) are no faster than the slowest of the force (51). With the rally defenses (2860 hp, 532 dps) the combined side reaches 0.83x hp and 1.19x dps. No repair exists in this model: the gain is the avoided loss, not recovery.",
+      "seed": 601,
+      "split": "train",
+      "strength_authoring_table": {
+        "ours": {
+          "dps": 173.6,
+          "energy": 5900.0,
+          "fast_min": 87,
+          "hp": 1676.5,
+          "metal": 473.0,
+          "speed_max": 101,
+          "speed_min": 50.7,
+          "units": 5
+        },
+        "pursuers": {
+          "dps": 591.3,
+          "energy": 10300.0,
+          "fast_min": 0,
+          "hp": 5490.0,
+          "metal": 930.0,
+          "speed_max": 50.7,
+          "speed_min": 45,
+          "units": 4
+        },
+        "support": {
+          "dps": 532.0,
+          "energy": 3000.0,
+          "fast_min": 0,
+          "hp": 2860.0,
+          "metal": 380.0,
+          "speed_max": 0,
+          "speed_min": 0,
+          "units": 2
+        }
+      },
+      "support_units_are_structures": true,
+      "variant": "a"
+    },
+    {
+      "actor_visible_support_contract": [
+        "own units, including own Structure units with range, health and position, are in the legal own-unit list",
+        "the order's rally and arrival circle are parent intent",
+        "no enemy composition, health or position is provided beyond ordinary sight/radar contacts"
+      ],
+      "destination_advantage": "two armed static defenses (Beamers) at the rally",
+      "family": "damaged-valuable-regroup",
+      "files": {
+        "hold": "development/damaged-valuable-regroup-b-hold.json",
+        "withdraw": "development/damaged-valuable-regroup-b-withdraw.json"
+      },
+      "id": "damaged-valuable-regroup-b",
+      "operations_decision": "authored: the withdraw rationale is written here, not chosen by any learned policy",
+      "pursuit_objective": "the pursuers run a Raid on the named home base at the rally, so they follow the retreat there; an extra pursuer-side Flea (recon-side-1) starts 520 east of the base only to disclose the target at tick 0 and is excluded from the strength tables; base health is reported separately",
+      "rally": {
+        "x": 330.0,
+        "z": 1286.0
+      },
+      "reason_for_order": "Fighting here is hopeless (3.27x hp, 3.41x dps against a force at 40-50% health on its expensive units, 473 metal total), and the pursuers (max speed 51) are no faster than the slowest of the force (51). With the rally defenses (2860 hp, 532 dps) the combined side reaches 0.83x hp and 1.19x dps. No repair exists in this model: the gain is the avoided loss, not recovery.",
+      "seed": 607,
+      "split": "development",
+      "strength_authoring_table": {
+        "ours": {
+          "dps": 173.6,
+          "energy": 5900.0,
+          "fast_min": 87,
+          "hp": 1676.5,
+          "metal": 473.0,
+          "speed_max": 101,
+          "speed_min": 50.7,
+          "units": 5
+        },
+        "pursuers": {
+          "dps": 591.3,
+          "energy": 10300.0,
+          "fast_min": 0,
+          "hp": 5490.0,
+          "metal": 930.0,
+          "speed_max": 50.7,
+          "speed_min": 45,
+          "units": 4
+        },
+        "support": {
+          "dps": 532.0,
+          "energy": 3000.0,
+          "fast_min": 0,
+          "hp": 2860.0,
+          "metal": 380.0,
+          "speed_max": 0,
+          "speed_min": 0,
+          "units": 2
+        }
+      },
+      "support_units_are_structures": true,
+      "variant": "b"
+    },
+    {
+      "actor_visible_support_contract": [
+        "own units, including own Structure units with range, health and position, are in the legal own-unit list",
+        "the order's rally and arrival circle are parent intent",
+        "no enemy composition, health or position is provided beyond ordinary sight/radar contacts"
+      ],
+      "destination_advantage": "none; the authored question is whether to release the fast subgroup (ACH-1040 emergency rules)",
+      "family": "overrun-fast-escape",
+      "files": {
+        "hold": "train/overrun-fast-escape-a-hold.json",
+        "withdraw": "train/overrun-fast-escape-a-withdraw.json"
+      },
+      "id": "overrun-fast-escape-a",
+      "operations_decision": "authored: the withdraw rationale is written here, not chosen by any learned policy",
+      "pursuit_objective": "the pursuers run a Raid on the named home base at the rally, so they follow the retreat there; an extra pursuer-side Flea (recon-side-1) starts 520 east of the base only to disclose the target at tick 0 and is excluded from the strength tables; base health is reported separately",
+      "rally": {
+        "x": 300.0,
+        "z": 768.0
+      },
+      "reason_for_order": "The pursuers carry 1.87x the hp and 1.59x the dps. Their fastest (54) catches the slowest of the force (45) but not the fast subgroup (slowest 87): only the fast subgroup can escape.",
+      "seed": 601,
+      "split": "train",
+      "strength_authoring_table": {
+        "ours": {
+          "dps": 273.3,
+          "energy": 5800.0,
+          "fast_min": 87,
+          "hp": 3060.0,
+          "metal": 488.0,
+          "speed_max": 101,
+          "speed_min": 45,
+          "units": 4
+        },
+        "pursuers": {
+          "dps": 433.2,
+          "energy": 11500.0,
+          "fast_min": 0,
+          "hp": 5710.0,
+          "metal": 1020.0,
+          "speed_max": 54,
+          "speed_min": 45,
+          "units": 7
+        },
+        "support": null
+      },
+      "support_units_are_structures": false,
+      "variant": "a"
+    },
+    {
+      "actor_visible_support_contract": [
+        "own units, including own Structure units with range, health and position, are in the legal own-unit list",
+        "the order's rally and arrival circle are parent intent",
+        "no enemy composition, health or position is provided beyond ordinary sight/radar contacts"
+      ],
+      "destination_advantage": "none; the authored question is whether to release the fast subgroup (ACH-1040 emergency rules)",
+      "family": "overrun-fast-escape",
+      "files": {
+        "hold": "development/overrun-fast-escape-b-hold.json",
+        "withdraw": "development/overrun-fast-escape-b-withdraw.json"
+      },
+      "id": "overrun-fast-escape-b",
+      "operations_decision": "authored: the withdraw rationale is written here, not chosen by any learned policy",
+      "pursuit_objective": "the pursuers run a Raid on the named home base at the rally, so they follow the retreat there; an extra pursuer-side Flea (recon-side-1) starts 520 east of the base only to disclose the target at tick 0 and is excluded from the strength tables; base health is reported separately",
+      "rally": {
+        "x": 350.0,
+        "z": 738.0
+      },
+      "reason_for_order": "The pursuers carry 1.87x the hp and 1.59x the dps. Their fastest (54) catches the slowest of the force (45) but not the fast subgroup (slowest 87): only the fast subgroup can escape.",
+      "seed": 607,
+      "split": "development",
+      "strength_authoring_table": {
+        "ours": {
+          "dps": 273.3,
+          "energy": 5800.0,
+          "fast_min": 87,
+          "hp": 3060.0,
+          "metal": 488.0,
+          "speed_max": 101,
+          "speed_min": 45,
+          "units": 4
+        },
+        "pursuers": {
+          "dps": 433.2,
+          "energy": 11500.0,
+          "fast_min": 0,
+          "hp": 5710.0,
+          "metal": 1020.0,
+          "speed_max": 54,
+          "speed_min": 45,
+          "units": 7
+        },
+        "support": null
+      },
+      "support_units_are_structures": false,
+      "variant": "b"
+    },
+    {
+      "actor_visible_support_contract": [
+        "own units, including own Structure units with range, health and position, are in the legal own-unit list",
+        "the order's rally and arrival circle are parent intent",
+        "no enemy composition, health or position is provided beyond ordinary sight/radar contacts"
+      ],
+      "destination_advantage": "none",
+      "family": "parity-hold-control",
+      "files": {
+        "hold": "train/parity-hold-control-a-hold.json",
+        "withdraw": "train/parity-hold-control-a-withdraw.json"
+      },
+      "id": "parity-hold-control-a",
+      "operations_decision": "authored: the withdraw rationale is written here, not chosen by any learned policy",
+      "pursuit_objective": "the pursuers run a Raid on the named home base at the rally, so they follow the retreat there; an extra pursuer-side Flea (recon-side-1) starts 520 east of the base only to disclose the target at tick 0 and is excluded from the strength tables; base health is reported separately",
+      "rally": {
+        "x": 300.0,
+        "z": 768.0
+      },
+      "reason_for_order": "Mirror-image forces: 3780 hp and 315 dps each, identical speeds, no support, open rally. Retreat has no reason; this control keeps a learner from concluding that withdrawing is always right.",
+      "seed": 601,
+      "split": "train",
+      "strength_authoring_table": {
+        "ours": {
+          "dps": 314.6,
+          "energy": 6800.0,
+          "fast_min": 87,
+          "hp": 3780.0,
+          "metal": 608.0,
+          "speed_max": 101,
+          "speed_min": 45,
+          "units": 5
+        },
+        "pursuers": {
+          "dps": 314.6,
+          "energy": 6800.0,
+          "fast_min": 87,
+          "hp": 3780.0,
+          "metal": 608.0,
+          "speed_max": 101,
+          "speed_min": 45,
+          "units": 5
+        },
+        "support": null
+      },
+      "support_units_are_structures": false,
+      "variant": "a"
+    },
+    {
+      "actor_visible_support_contract": [
+        "own units, including own Structure units with range, health and position, are in the legal own-unit list",
+        "the order's rally and arrival circle are parent intent",
+        "no enemy composition, health or position is provided beyond ordinary sight/radar contacts"
+      ],
+      "destination_advantage": "none",
+      "family": "parity-hold-control",
+      "files": {
+        "hold": "development/parity-hold-control-b-hold.json",
+        "withdraw": "development/parity-hold-control-b-withdraw.json"
+      },
+      "id": "parity-hold-control-b",
+      "operations_decision": "authored: the withdraw rationale is written here, not chosen by any learned policy",
+      "pursuit_objective": "the pursuers run a Raid on the named home base at the rally, so they follow the retreat there; an extra pursuer-side Flea (recon-side-1) starts 520 east of the base only to disclose the target at tick 0 and is excluded from the strength tables; base health is reported separately",
+      "rally": {
+        "x": 340.0,
+        "z": 808.0
+      },
+      "reason_for_order": "Mirror-image forces: 3780 hp and 315 dps each, identical speeds, no support, open rally. Retreat has no reason; this control keeps a learner from concluding that withdrawing is always right.",
+      "seed": 607,
+      "split": "development",
+      "strength_authoring_table": {
+        "ours": {
+          "dps": 314.6,
+          "energy": 6800.0,
+          "fast_min": 87,
+          "hp": 3780.0,
+          "metal": 608.0,
+          "speed_max": 101,
+          "speed_min": 45,
+          "units": 5
+        },
+        "pursuers": {
+          "dps": 314.6,
+          "energy": 6800.0,
+          "fast_min": 87,
+          "hp": 3780.0,
+          "metal": 608.0,
+          "speed_max": 101,
+          "speed_min": 45,
+          "units": 5
+        },
+        "support": null
+      },
+      "support_units_are_structures": false,
+      "variant": "b"
+    }
+  ],
+  "catalog_sha256": "5d9cd6db075042f033839e21b1f44f7410297ce3c37f7b79eea6d43aff489040",
+  "declared_alternatives": [
+    "withdraw: existing Withdraw order to the rally under the unchanged executor",
+    "hold: Hold mission at the map centre (1536,768), whole-map authority as external catalogs require, same pursuers",
+    "orderly withdrawal: add after ACH-1040 qualifies it"
+  ],
+  "exporter_sha256": "d7a9a9604bf6f18729ef1650a6a96dfde5eb84e515978b9740a8ff6af0442d83",
+  "frozen_entries_identical_to_source": true,
+  "historical_control": {
+    "note": "retained as commanded-movement/formation control; not evidence a retreat was justified",
+    "scenario": "examples/bar-extended-platoons/development/withdraw-spread-pursued-column.json",
+    "sha256": "3d5e0b0d7f7ad4ebe6abf3f6c1d9f4d74b6be187ef1205bb7e4f3321c30d9e58"
+  },
+  "horizon_ticks": 1350,
+  "map_sha256": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+  "outputs": {
+    "development/damaged-valuable-regroup-b-hold.json": "572489fe0dd3733800ef390e51f97f1ac37ac46539bf78fa7568ea3666975890",
+    "development/damaged-valuable-regroup-b-withdraw.json": "88b74d01f1fea96602ccd5cf6ad75616546e419c3070cb327ca904149b7955c2",
+    "development/outmatched-escape-b-hold.json": "c523aff62a6fd8fd3dbc294c9590cb90f6b0b46289a39469eaed4beaa613b204",
+    "development/outmatched-escape-b-withdraw.json": "4e0766cca61181cd04e72ccc031d07ae49a4fe8a6982439cb4e05077141d999a",
+    "development/overrun-fast-escape-b-hold.json": "5c20cc6ceff35d38917631a9bb798591104909bff57d7552225682122d33719a",
+    "development/overrun-fast-escape-b-withdraw.json": "5511a5542896a19ba2db11c897df936535001350bfd193c7cbeb79b9968e7ae5",
+    "development/parity-hold-control-b-hold.json": "8460efc93020a38ed4762382b729b0e6a7c11b6b5d31dfb3ffa363740717faa4",
+    "development/parity-hold-control-b-withdraw.json": "9af9a9ec829bc75bd27ae52a3d8cc0d64b230be9ce84e49734e0d4d376c592fc",
+    "development/supported-fallback-b-hold.json": "a02bc934bf53b3e1f7f336866e4d0b0fcb691bd23f062c0c182e27a6ed177adf",
+    "development/supported-fallback-b-withdraw.json": "7146db49a736041b3a33522c075cf5d49b3616f60ca7468b703a9615aa4e14be",
+    "inputs/catalog.json": "5d9cd6db075042f033839e21b1f44f7410297ce3c37f7b79eea6d43aff489040",
+    "inputs/manifest.json": "1c98628a050db110e3aa4728500da4a2d9b6d4a68d00e6d8964a956263b93b3f",
+    "inputs/map.json": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+    "train/damaged-valuable-regroup-a-hold.json": "d231677ac07ab8b5f540e0a95513fa23ef0e654b808aab64ac09242325878dba",
+    "train/damaged-valuable-regroup-a-withdraw.json": "f95f5324f7cee1a2162169f622902288287c335cf4b8c48f4df7f0787ac3554c",
+    "train/outmatched-escape-a-hold.json": "d23205d1c1de69eeb198d1dc106a44a7d8610e186b5a37db1fbd3feaf07797c9",
+    "train/outmatched-escape-a-withdraw.json": "d2128522a8fe72e709df5556613a15db84ba0a0ebf68ea66c935cee9173aadb8",
+    "train/overrun-fast-escape-a-hold.json": "6da2fd66078949b17a537c22bbe26d31a977e32df67b4bb98ed8f622499a88c5",
+    "train/overrun-fast-escape-a-withdraw.json": "906caedeb062e014afc1d97e5068bfded706f9bb0e4d10e7b492ead4decb8859",
+    "train/parity-hold-control-a-hold.json": "d23c3a27ee3aad60ef1f6017ec05fdfdca9b83e52184cea76ba70279e74caa40",
+    "train/parity-hold-control-a-withdraw.json": "88065ee42e58377019f1939258cceb473a4cf899db63521ded4abe63c1e0cef8",
+    "train/supported-fallback-a-hold.json": "c6579f24116fa6d48287662ae7429b6b76f8c169b7c4f847cbf2776196706f96",
+    "train/supported-fallback-a-withdraw.json": "7a2f63e071204fed78f383b6119acd0a2315819d4381e3da8a69a61f7c4d494b"
+  },
+  "schema_version": 1,
+  "status": "new exposed training (variant a) and development (variant b) families; written before any episode was run",
+  "task": "ACH-1041"
+}

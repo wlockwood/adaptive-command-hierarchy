@@ -1,0 +1,148 @@
+[
+  {
+    "id": "red-comet-pair-protect_extractors",
+    "family": "red-comet-archive-crop",
+    "split": "train",
+    "map": "map.json",
+    "mission": "protect_extractors",
+    "protected_nodes": [
+      0,
+      1
+    ],
+    "display_metal_per_second": [
+      2.295,
+      2.295
+    ],
+    "anchor": [
+      1280,
+      672
+    ],
+    "frontage": 512,
+    "attack_goal": [
+      1560,
+      768
+    ],
+    "attackers": [
+      {
+        "definition": "armpw",
+        "position": [
+          1024,
+          528
+        ],
+        "facing": "east"
+      },
+      {
+        "definition": "armpw",
+        "position": [
+          1024,
+          592
+        ],
+        "facing": "east"
+      },
+      {
+        "definition": "armpw",
+        "position": [
+          1024,
+          656
+        ],
+        "facing": "east"
+      },
+      {
+        "definition": "armpw",
+        "position": [
+          1024,
+          720
+        ],
+        "facing": "east"
+      }
+    ],
+    "region": {
+      "min": [
+        1360,
+        448
+      ],
+      "max": [
+        1936,
+        1152
+      ]
+    },
+    "extractor_radius": 120,
+    "seeds": [
+      31
+    ],
+    "max_ticks": 1800
+  },
+  {
+    "id": "red-comet-pair-deny_region",
+    "family": "red-comet-archive-crop",
+    "split": "train",
+    "map": "map.json",
+    "mission": "deny_region",
+    "protected_nodes": [
+      0,
+      1
+    ],
+    "display_metal_per_second": [
+      2.295,
+      2.295
+    ],
+    "anchor": [
+      1280,
+      672
+    ],
+    "frontage": 512,
+    "attack_goal": [
+      1560,
+      768
+    ],
+    "attackers": [
+      {
+        "definition": "armpw",
+        "position": [
+          1024,
+          528
+        ],
+        "facing": "east"
+      },
+      {
+        "definition": "armpw",
+        "position": [
+          1024,
+          592
+        ],
+        "facing": "east"
+      },
+      {
+        "definition": "armpw",
+        "position": [
+          1024,
+          656
+        ],
+        "facing": "east"
+      },
+      {
+        "definition": "armpw",
+        "position": [
+          1024,
+          720
+        ],
+        "facing": "east"
+      }
+    ],
+    "region": {
+      "min": [
+        1360,
+        448
+      ],
+      "max": [
+        1936,
+        1152
+      ]
+    },
+    "extractor_radius": 120,
+    "seeds": [
+      31
+    ],
+    "max_ticks": 1800
+  }
+]

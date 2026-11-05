@@ -13,18 +13,120 @@ pub struct ReservationRequest {
     pub owner: ControllerId,
     pub amount: ResourceAmount,
 }
+#[derive(Clone)]
 struct Reservation {
     request: ReservationRequest,
     spent: ResourceAmount,
     committed: bool,
     canceled: bool,
 }
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct BudgetLedger {
     authorizations: BTreeMap<AuthorizationId, Authorization>,
     reservations: BTreeMap<ReservationId, Reservation>,
+    funding_increases: BTreeMap<AuthorizationId, crate::budget_funding::FundingIncrease>,
 }
 impl BudgetLedger {
+    /// One exclusive root resource pool. Multiple grants cannot each reuse the
+    /// same observed stock as backing. Never infer payments from held cost.
+    pub fn funding_snapshot(
+        &self,
+        id: AuthorizationId,
+    ) -> Option<crate::budget_funding::FundingSnapshot> {
+        if self.authorizations.len() != 1 {
+            return None;
+        }
+        let grant = self.authorizations.get(&id)?;
+        let paid = self
+            .reservations
+            .values()
+            .filter(|r| r.request.authorization == id)
+            .fold(ResourceAmount::default(), |sum, r| {
+                sum.plus(ResourceAmount::new(
+                    r.spent.metal.min(r.request.amount.metal),
+                    r.spent.energy.min(r.request.amount.energy),
+                ))
+            });
+        if !paid.valid() {
+            return None;
+        }
+        let latest = self.funding_increases.get(&id).copied();
+        Some(crate::budget_funding::FundingSnapshot {
+            authorization: id,
+            limit: grant.limit,
+            used: self.used(id),
+            paid,
+            expires: grant.expires,
+            revision: latest.map_or(0, |r| r.revision),
+            latest,
+        })
+    }
+
+    pub(crate) fn validate_funding_increase(
+        &self,
+        request: &crate::budget_funding::FundingIncrease,
+        now: Tick,
+    ) -> Result<(), CoreError> {
+        let snapshot = self
+            .funding_snapshot(request.authorization)
+            .ok_or(CoreError::Missing)?;
+        if now >= snapshot.expires {
+            return Err(CoreError::Expired);
+        }
+        if request.observed_tick != now {
+            return Err(CoreError::StaleRevision);
+        }
+        if request.previous_limit != snapshot.limit
+            || request.paid != snapshot.paid
+            || Some(request.revision) != snapshot.revision.checked_add(1)
+        {
+            return Err(CoreError::ConflictingRevision);
+        }
+        let backing = request.backing().ok_or(CoreError::InvalidInput)?;
+        if !request.limit.valid()
+            || request.limit == snapshot.limit
+            || request.limit.metal < snapshot.limit.metal
+            || request.limit.energy < snapshot.limit.energy
+            || (request.limit.metal > snapshot.limit.metal && request.limit.metal > backing.metal)
+            || (request.limit.energy > snapshot.limit.energy
+                && request.limit.energy > backing.energy)
+        {
+            return Err(CoreError::InvalidInput);
+        }
+        Ok(())
+    }
+
+    /// Paired Strategy preflight already succeeded. No callbacks, reservations,
+    /// spend mutation or fallible validation occurs between the two commits.
+    pub(crate) fn commit_funding_increase(
+        &mut self,
+        request: crate::budget_funding::FundingIncrease,
+    ) {
+        self.authorizations
+            .get_mut(&request.authorization)
+            .expect("validated grant")
+            .limit = request.limit;
+        self.funding_increases
+            .insert(request.authorization, request);
+    }
+    /// Exact authorization charge retained for this reservation. Live and
+    /// completed reservations retain their full hold; cancellation releases
+    /// only the unspent portion. Unknown identities remain explicitly unknown.
+    pub fn reservation_charge(&self, id: ReservationId) -> Option<ResourceAmount> {
+        self.reservations.get(&id).map(|r| {
+            if r.canceled {
+                r.spent
+            } else {
+                r.request.amount
+            }
+        })
+    }
+
+    /// Read the original grant without creating or renewing authority.
+    pub fn authorization(&self, id: AuthorizationId) -> Option<&Authorization> {
+        self.authorizations.get(&id)
+    }
+
     pub fn grant(&mut self, a: Authorization) -> Result<(), CoreError> {
         if !a.limit.valid() || self.authorizations.contains_key(&a.id) {
             return Err(CoreError::InvalidInput);

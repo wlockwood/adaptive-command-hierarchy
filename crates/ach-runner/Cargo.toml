@@ -1,7 +1,16 @@
 [package]
 name = "ach-runner"
+default-run = "ach-runner"
 version.workspace = true
 edition.workspace = true
+
+[features]
+native-opening-paths = ["ach-minibar/native-opening-paths"]
+
+[[bin]]
+name = "ach-opening-paths"
+path = "src/bin/ach-opening-paths.rs"
+required-features = ["native-opening-paths"]
 
 [dependencies]
 ach-core = { path = "../ach-core" }

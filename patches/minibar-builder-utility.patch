@@ -1,0 +1,208 @@
+--- a/src/world.rs
++++ b/src/world.rs
+@@ -289,6 +289,9 @@
+     pub starting_resources: Resources,
+     pub base_storage: Resources,
+     pub base_income: Resources,
++    /// Fractions of target construction costs charged per repaired health fraction.
++    /// Legacy default is 1/1; current BAR modrules opt into 0/0.
++    pub repair_cost_factor: Resources,
+     /// Captured map-mean output per unit of `wind_generator`.
+     pub wind_output: f64,
+     /// Captured map tidal output per unit of `tidal_generator`.
+@@ -303,6 +306,7 @@
+             starting_resources: Resources::new(1_000.0, 1_000.0),
+             base_storage: Resources::new(1_000.0, 1_000.0),
+             base_income: Resources::ZERO,
++            repair_cost_factor: Resources::new(1.0, 1.0),
+             wind_output: 0.0,
+ 
+             tidal_output: 0.0,
+@@ -2029,6 +2033,14 @@
+             health_fraction: Some(
+                 (entity.health as f32 / definition.health.max(f32::EPSILON)).clamp(0.0, 1.0),
+             ),
++            reclaim_resources: (entity.role == EntityRole::Feature)
++                .then_some(entity.reclaim)
++                .flatten()
++                .map(|reclaim| Resources::new(reclaim.metal, reclaim.energy)),
++            reclaim_time: (entity.role == EntityRole::Feature)
++                .then_some(entity.reclaim)
++                .flatten()
++                .map(|reclaim| reclaim.reclaim_time * (1.0 - reclaim.progress).clamp(0.0, 1.0)),
+             visibility,
+             age_seconds: 0.0,
+             position_error: 0.0,
+@@ -2154,6 +2166,8 @@
+                         |g| g.position,
+                     ),
+                     health_fraction: None,
++                    reclaim_resources: None,
++                    reclaim_time: None,
+                     visibility: if detection == Detection::Sonar {
+                         ObservationVisibility::Sonar
+                     } else {
+@@ -5023,8 +5037,10 @@
+                         id: *demand_id,
+                         priority: -10,
+                         requested: Resources::new(
+-                            definition.metal_cost.max(0.0) as f64 * health_fraction,
+-                            definition.energy_cost.max(0.0) as f64 * health_fraction,
++                            definition.metal_cost.max(0.0) as f64 * health_fraction
++                                * self.config.repair_cost_factor.non_negative().metal,
++                            definition.energy_cost.max(0.0) as f64 * health_fraction
++                                * self.config.repair_cost_factor.non_negative().energy,
+                         ),
+                     }
+                 })
+@@ -7163,6 +7179,44 @@
+         assert!(observation.entities.iter().any(|entity| {
+             entity.kind == StrategyEntityKind::Nanoframe || entity.kind == StrategyEntityKind::Wall
+         }));
++    }
++
++    #[test]
++    fn source_bar_zero_cost_repair_restores_health_without_resources() {
++        let mut builder_def = unit("utility_builder");
++        builder_def.strategic.is_builder = true;
++        builder_def.strategic.build_speed = 100.0;
++        builder_def.strategic.build_distance = 64.0;
++        let mut target_def = unit("utility_target");
++        target_def.metal_cost = 100.0;
++        target_def.energy_cost = 200.0;
++        target_def.strategic.build_time = 100.0;
++        let catalog = Arc::new(WorldCatalog::new(vec![builder_def, target_def]).unwrap());
++        let mut world = World::new(map(), catalog, WorldConfig {
++            starting_resources: Resources::ZERO,
++            base_income: Resources::ZERO,
++            repair_cost_factor: Resources::ZERO,
++            ..Default::default()
++        }).unwrap();
++        let builder = world.spawn_active(0, UnitDefId(0), Vec2::new(16.0, 16.0), BuildFacing::South).unwrap();
++        let target = world.spawn_active(0, UnitDefId(1), Vec2::new(24.0, 16.0), BuildFacing::South).unwrap();
++        world.entities.get_mut(target).unwrap().health = 50.0;
++        world.enqueue_action(QueuedAction {
++            side: 0, sequence: 1, apply_at_tick: 0,
++            action: StrategyAction::Repair {
++                entities: vec![builder], target, mode: OrderMode::Replace,
++            },
++        });
++        world.step_seconds(0.5);
++        assert_eq!(world.entities.get(target).unwrap().health, 100.0);
++        assert_eq!(world.teams[0].metrics.health_repaired, 50.0);
++        assert_eq!(world.teams[0].economy.metal.stats.spent, 0.0);
++        assert_eq!(world.teams[0].economy.energy.stats.spent, 0.0);
++        assert_eq!(world.teams[0].economy.metal.stored, 0.0);
++        assert_eq!(world.teams[0].economy.energy.stored, 0.0);
++        assert_eq!(WorldConfig::default().repair_cost_factor, Resources::new(1.0, 1.0));
++        let observed = world.observation(0).unwrap();
++        assert!(observed.entities.iter().all(|e| e.reclaim_resources.is_none() && e.reclaim_time.is_none()));
+     }
+ 
+     #[test]
+--- a/src/strategy.rs
++++ b/src/strategy.rs
+@@ -10,6 +10,7 @@
+ 
+ use serde::{Deserialize, Serialize};
+ 
++use crate::economy::Resources;
+ use crate::entity::EntityId;
+ use crate::model::Vec2;
+ use crate::placement::BuildFacing;
+@@ -777,6 +778,12 @@
+     /// fastest the entity could have moved since (capped at the map diagonal).
+     #[serde(default)]
+     pub position_error: f32,
++    /// Actual reclaim reward, disclosed only for observed features.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub reclaim_resources: Option<Resources>,
++    /// Remaining reclaim work at build_speed=1, not elapsed seconds for a builder.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub reclaim_time: Option<f64>,
+ }
+ 
+ /// One issued attack intent for symbolic viewers. The endpoint is derived
+@@ -2068,6 +2075,8 @@
+                 kind: StrategyEntityKind::Mobile,
+                 position: Vec2::new(100.0, 100.0),
+                 health_fraction: Some(1.0),
++                reclaim_resources: None,
++                reclaim_time: None,
+                 visibility: ObservationVisibility::Own,
+                 age_seconds: 0.0,
+                 position_error: 0.0,
+@@ -2080,6 +2089,8 @@
+                 kind: StrategyEntityKind::Mobile,
+                 position: Vec2::new(300.0, 300.0),
+                 health_fraction: Some(1.0),
++                reclaim_resources: None,
++                reclaim_time: None,
+                 visibility: ObservationVisibility::Own,
+                 age_seconds: 0.0,
+                 position_error: 0.0,
+@@ -2092,6 +2103,8 @@
+                 kind: StrategyEntityKind::Mobile,
+                 position: Vec2::new(120.0, 100.0),
+                 health_fraction: Some(0.2),
++                reclaim_resources: None,
++                reclaim_time: None,
+                 visibility: ObservationVisibility::Own,
+                 age_seconds: 0.0,
+                 position_error: 0.0,
+@@ -2104,6 +2117,8 @@
+                 kind: StrategyEntityKind::Mobile,
+                 position: Vec2::new(100.0, 180.0),
+                 health_fraction: Some(1.0),
++                reclaim_resources: None,
++                reclaim_time: None,
+                 visibility: ObservationVisibility::LineOfSight,
+                 age_seconds: 0.0,
+                 position_error: 0.0,
+@@ -2162,6 +2177,8 @@
+                 kind: StrategyEntityKind::Mobile,
+                 position: Vec2::new(80.0, 100.0),
+                 health_fraction: Some(1.0),
++                reclaim_resources: None,
++                reclaim_time: None,
+                 visibility: ObservationVisibility::Own,
+                 age_seconds: 0.0,
+                 position_error: 0.0,
+@@ -2173,6 +2190,8 @@
+                 kind: StrategyEntityKind::Mobile,
+                 position: Vec2::new(60.0, 130.0),
+                 health_fraction: Some(1.0),
++                reclaim_resources: None,
++                reclaim_time: None,
+                 visibility: ObservationVisibility::Own,
+                 age_seconds: 0.0,
+                 position_error: 0.0,
+@@ -2211,6 +2230,8 @@
+             kind: StrategyEntityKind::Mobile,
+             position: Vec2::new(50.0, 50.0),
+             health_fraction: Some(1.0),
++            reclaim_resources: None,
++            reclaim_time: None,
+             visibility: ObservationVisibility::Own,
+             age_seconds: 0.0,
+             position_error: 0.0,
+@@ -2257,6 +2278,8 @@
+             kind: StrategyEntityKind::Mobile,
+             position: Vec2::new(80.0, 50.0), // 30 elmos away <= 100
+             health_fraction: Some(1.0),
++            reclaim_resources: None,
++            reclaim_time: None,
+             visibility: ObservationVisibility::LineOfSight,
+             age_seconds: 0.0,
+             position_error: 0.0,
+--- a/src/economy.rs
++++ b/src/economy.rs
+@@ -8,7 +8,7 @@
+ 
+ pub type DemandId = u64;
+ 
+-#[derive(Clone, Copy, Debug, Default, PartialEq)]
++#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+ pub struct Resources {
+     pub metal: f64,
+     pub energy: f64,

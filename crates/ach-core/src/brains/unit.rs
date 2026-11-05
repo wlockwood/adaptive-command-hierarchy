@@ -22,7 +22,7 @@ impl UnitExecutor {
                 if token.owner != c.expected_owner {
                     return None;
                 }
-                *c.next_id += 1;
+                *c.next_id = c.next_id.checked_add(1)?;
                 Some(CommandProposal {
                     id: ProposalId(*c.next_id),
                     owner: token.owner,
@@ -124,7 +124,15 @@ mod waypoint_settler_tests {
         ActorSnapshot {
             schema_version: 1,
             own_kinematics: Default::default(),
+            own_ground_motion: Default::default(),
+            own_static_occupancy: Default::default(),
+            own_route_grid:None,
+            own_ground_updates:Default::default(),
             own_sight_ranges: Default::default(),
+            known_terrain: None,
+            own_movement_classes: Default::default(),
+            known_movement_classes: Default::default(),
+            known_static_blockers: None,
             tick: Tick(tick),
             side: 0,
             map_size: Point2::new(200.0, 200.0),

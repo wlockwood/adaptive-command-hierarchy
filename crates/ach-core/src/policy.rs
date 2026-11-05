@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
 pub const POLICY_SCHEMA_VERSION: u32 = 1;
-const MAX_INPUTS: usize = 64;
+const MAX_INPUTS: usize = 96;
 const MAX_ACTIONS: usize = 16;
 const MAX_HIDDEN: usize = 32;
 const MAX_PARAMETERS: usize = 4096;

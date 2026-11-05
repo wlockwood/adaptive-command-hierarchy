@@ -7,6 +7,43 @@ use std::collections::{BTreeMap, BTreeSet};
 
 const DISPLAY_INTERVALS: u64 = 2_000;
 
+/// Evidence retention only. Native steps and observations still run every tick.
+struct ReplayFramePlan {
+    sample_stride: u64,
+    last_tick: u64,
+}
+impl ReplayFramePlan {
+    fn new(ticks: u64, full_rate: bool) -> Self {
+        Self {
+            sample_stride: if full_rate { 1 } else { ticks.div_ceil(DISPLAY_INTERVALS).max(1) },
+            last_tick: ticks,
+        }
+    }
+    fn retains(&self, tick: u64) -> bool {
+        tick <= self.last_tick && (tick.is_multiple_of(self.sample_stride) || tick == self.last_tick)
+    }
+}
+
+#[cfg(test)]
+mod frame_plan_tests {
+    use super::ReplayFramePlan;
+
+    #[test]
+    fn capture_plan_preserves_default_grid_and_full_rate_whole_tick_history() {
+        for ticks in [1, 1999, 2000, 2001, 2400, 2401, 4001] {
+            let default=ReplayFramePlan::new(ticks,false);
+            let stride=ticks.div_ceil(2000).max(1);
+            let expected:Vec<_>=(0..=ticks).filter(|t|t.is_multiple_of(stride)||*t==ticks).collect();
+            assert_eq!((0..=ticks).filter(|t|default.retains(*t)).collect::<Vec<_>>(),expected);
+            assert_eq!(default.sample_stride,stride);
+            let full=ReplayFramePlan::new(ticks,true);
+            assert_eq!(full.sample_stride,1);
+            assert_eq!((0..=ticks).filter(|t|full.retains(*t)).collect::<Vec<_>>(),(0..=ticks).collect::<Vec<_>>());
+            assert!(!full.retains(ticks+1));
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ReplayUnit {
     pub id: String,
@@ -68,6 +105,91 @@ pub struct ReplayCapture {
     /// recorded empty set. Actor views and decision inputs never carry this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub neutral_features: Option<Vec<ReplayFeature>>,
+    /// Immutable public map data, independently available in either actor view.
+    /// None preserves compatibility with captures made before terrain recording.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub battlefield: Option<ReplayBattlefield>,
+}
+
+/// Exact native cell mask. Unlike height vertices, these entries cover areas
+/// starting at (0,0), with X changing fastest. Dynamic occupancy is excluded.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ReplayPassability {
+    pub movement_class: String,
+    pub cols: u32,
+    pub rows: u32,
+    pub cell_size_x: f32,
+    pub cell_size_z: f32,
+    pub passable: Vec<bool>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ReplayBattlefield {
+    pub schema_version: u32,
+    pub map_name: String,
+    pub content_hash: String,
+    pub width: f32,
+    pub depth: f32,
+    pub water_level: f32,
+    pub heights: minibar::map::QuantizedGrid,
+    pub passability: Vec<ReplayPassability>,
+    pub metal_nodes: Vec<minibar::map::ResourceNode>,
+    /// Metal-field density is not converted into invented discrete nodes.
+    pub continuous_metal_present: bool,
+}
+
+impl ReplayBattlefield {
+    pub(crate) fn from_world(world: &World) -> Result<Self, AdapterError> {
+        let map = &world.map;
+        // Refuse oversized exact terrain rather than silently dropping narrow
+        // chokes through resampling. This budget is independent of frame count.
+        let cells = map
+            .passability
+            .iter()
+            .try_fold(map.heights.samples.len(), |total, layer| {
+                (layer.cols as usize)
+                    .checked_mul(layer.rows as usize)
+                    .and_then(|count| total.checked_add(count))
+            })
+            .ok_or_else(|| err("replay public battlefield grid size overflow"))?;
+        if cells > 4_194_304 {
+            return Err(err(
+                "exact replay battlefield exceeds 4,194,304 total grid samples/cells; terrain was not downsampled",
+            ));
+        }
+        Ok(Self {
+            schema_version: 1,
+            map_name: map.map_name.clone(),
+            content_hash: map.content_hash.clone(),
+            width: map.width,
+            depth: map.depth,
+            water_level: map.water_level,
+            heights: map.heights.clone(),
+            passability: map
+                .passability
+                .iter()
+                .map(|layer| ReplayPassability {
+                    movement_class: layer.movement_class.clone(),
+                    cols: layer.cols,
+                    rows: layer.rows,
+                    cell_size_x: layer.cell_size_x,
+                    cell_size_z: layer.cell_size_z,
+                    passable: (0..layer.rows)
+                        .flat_map(|row| {
+                            (0..layer.cols).map(move |col| {
+                                layer.is_passable(
+                                    (col as f32 + 0.5) * layer.cell_size_x,
+                                    (row as f32 + 0.5) * layer.cell_size_z,
+                                )
+                            })
+                        })
+                        .collect(),
+                })
+                .collect(),
+            metal_nodes: map.metal_nodes.clone(),
+            continuous_metal_present: map.metal_field.is_some(),
+        })
+    }
 }
 
 /// How a neutral feature entered the native world. This comes from the actual
@@ -429,6 +551,26 @@ fn actor_view(world: &World, snapshot: ach_core::ActorSnapshot) -> Result<ActorV
 
 /// Rebuild actual action history and check every native state hash before
 /// returning any presentation data. Sampling never skips observation history.
+pub(crate) fn capture_live_frame(world: &World) -> Result<ReplayFrame, AdapterError> {
+    let actors = [
+        actor_view(world, observation::actor_snapshot(world, 0)?)?,
+        actor_view(world, observation::actor_snapshot(world, 1)?)?,
+    ];
+    let units = world
+        .entities
+        .iter()
+        .filter(|(_, u)| u.owner < 2)
+        .map(|(id, _)| referee_unit(world, id))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(ReplayFrame {
+        tick: world.tick,
+        actors,
+        referee: RefereeView { units },
+    })
+}
+
+/// Rebuild actual action history and check every native state hash before
+/// returning any presentation data. Sampling never skips observation history.
 pub fn capture_replay(
     config: &EpisodeConfig,
     actions: &[QueuedAction],
@@ -459,12 +601,14 @@ pub fn capture_replay(
     let mut ordered = actions.to_vec();
     ordered.sort_by_key(|a| (a.apply_at_tick, a.side, a.sequence));
     let mut world = build_world(config)?;
-    let sample_stride = ticks.div_ceil(DISPLAY_INTERVALS).max(1);
+    let battlefield = ReplayBattlefield::from_world(&world)?;
+    let frame_plan = ReplayFramePlan::new(ticks, config.replay_full_rate);
+    let sample_stride = frame_plan.sample_stride;
     let mut frames = Vec::new();
     let mut action_index = 0;
     let mut features = FeatureTracker::new(&world);
     loop {
-        let retain = world.tick.is_multiple_of(sample_stride) || world.tick == ticks;
+        let retain = frame_plan.retains(world.tick);
         // This is the original actor polling order. Calling it even for
         // discarded frames preserves sensor/history semantics.
         let side_zero = world.observation(0).map_err(err)?;
@@ -509,5 +653,6 @@ pub fn capture_replay(
         verified_ticks: ticks,
         frames,
         neutral_features: Some(features.finish()),
+        battlefield: Some(battlefield),
     })
 }

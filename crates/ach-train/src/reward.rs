@@ -62,6 +62,8 @@ pub enum RewardProfile {
     Legacy,
     /// Legacy ordering plus the bounded successful-completion time bonus.
     SuccessTimeV1,
+    /// Opt-in source-cost combat preservation; metal + energy / 60.
+    ResourceValueV1,
 }
 
 impl RewardProfile {
@@ -73,6 +75,7 @@ impl RewardProfile {
         match self {
             Self::Legacy => "legacy",
             Self::SuccessTimeV1 => "success_time_v1",
+            Self::ResourceValueV1 => "resource_value_v1",
         }
     }
 }
@@ -111,6 +114,7 @@ pub enum TimeBonusStatus {
     ClockInvalid,
     /// Success tick later than the requested effective deadline.
     OutOfDeadline,
+    ResourceAccountingInvalid,
 }
 
 /// Named reward components for one side of one episode.
@@ -228,6 +232,16 @@ pub fn goal_qualified_for(
 ) -> bool {
     match profile {
         RewardProfile::Legacy => goal_qualified(outcome, requested_mission, initial_combat),
+        RewardProfile::ResourceValueV1 => {
+            resource_values(outcome).is_some_and(|(initial, lost, surviving)| {
+                outcome.success
+                    && outcome.actor_completed
+                    && outcome.actor_status == MissionStatus::Completed
+                    && outcome.mission == requested_mission
+                    && (requested_mission != MissionKind::Withdraw
+                        || surviving.min((initial - lost).max(0.0)) >= 0.75 * initial)
+            })
+        }
         RewardProfile::SuccessTimeV1 => {
             outcome.success
                 && outcome.mission == requested_mission
@@ -236,6 +250,27 @@ pub fn goal_qualified_for(
                         >= initial_combat.saturating_mul(3))
         }
     }
+}
+
+/// Cost accounting is mandatory for the resource profile. Zero initial combat
+/// value, negative values, and non-finite source costs are invalid, never counts.
+pub fn resource_accounting_valid(outcome: &SideOutcome) -> bool {
+    resource_values(outcome).is_some()
+}
+
+fn resource_values(outcome: &SideOutcome) -> Option<(f64, f64, f64)> {
+    let value = outcome.combat_value.as_ref()?;
+    let weighted = |r: &ach_minibar::ResourceTotals| {
+        (r.metal.is_finite() && r.energy.is_finite() && r.metal >= 0.0 && r.energy >= 0.0)
+            .then_some(r.metal + r.energy / 60.0)
+            .filter(|v| v.is_finite())
+    };
+    let initial = weighted(&value.initial)?;
+    (initial > 0.0
+        && value.minimum_initial_unit_value.is_finite()
+        && value.minimum_initial_unit_value >= 0.0
+        && value.minimum_initial_unit_value <= initial)
+        .then_some((initial, weighted(&value.lost)?, weighted(&value.surviving)?))
 }
 
 /// Time budget `B` for an episode.
@@ -312,6 +347,71 @@ pub fn score_components(
     );
     let capped_actions = (actions as f64 / 250.0).min(3.0);
     match profile {
+        RewardProfile::ResourceValueV1 => {
+            let Some((initial_value, lost, surviving)) = resource_values(outcome) else {
+                return RewardComponents {
+                    profile,
+                    primary: 0.0,
+                    survival: -1.0e9,
+                    protected_asset: 0.0,
+                    raid_progress: 0.0,
+                    time_bonus: 0.0,
+                    action_penalty: 0.0,
+                    total: -1.0e9,
+                    excess_loss_debt: 0.0,
+                    time_budget: 0.0,
+                    time_fraction: None,
+                    time_status: TimeBonusStatus::ResourceAccountingInvalid,
+                    credited_survivors: 0,
+                    excess_losses: 0,
+                };
+            };
+            let qualified = goal_qualified_for(profile, outcome, requested_mission, initial_combat);
+            let primary = if qualified { 1000.0 } else { 0.0 };
+            let credit = surviving.min((initial_value - lost).max(0.0));
+            let debt = 12.0 * (lost - initial_value).max(0.0) / initial_value;
+            let survival = 12.0 * (credit / initial_value).clamp(0.0, 1.0) - debt;
+            let protected_asset = 8.0 * asset_health;
+            // Completion is only a small tie-breaker after qualified mission value.
+            // The resource profile uses its own Withdraw gate before clock checks.
+            let mut clock_outcome = outcome.clone();
+            clock_outcome.surviving_units = initial_combat;
+            clock_outcome.losses = 0;
+            let (time_status, time_fraction) = if qualified {
+                assess_time(&clock_outcome, requested_mission, initial_combat, clock)
+            } else {
+                (TimeBonusStatus::NotQualified, None)
+            };
+            // Maximum timing plus action advantage is 3.75 * min / initial,
+            // strictly below one minimum-cost initial casualty (12 * min / initial).
+            let budget = 3.0
+                * outcome
+                    .combat_value
+                    .as_ref()
+                    .unwrap()
+                    .minimum_initial_unit_value
+                / initial_value;
+            let time_bonus = time_fraction.map_or(0.0, |fraction| budget * (1.0 - fraction));
+            let action_penalty = capped_actions / ACTION_PENALTY_DIVISOR * budget;
+            RewardComponents {
+                profile,
+                primary,
+                survival,
+                protected_asset,
+                raid_progress: raid_reward,
+                time_bonus,
+                action_penalty,
+                total: primary + survival + protected_asset + raid_reward + time_bonus
+                    - action_penalty,
+                excess_loss_debt: debt,
+                time_budget: budget,
+                time_fraction,
+                time_status,
+                // These remain informational count diagnostics, never the cost gate.
+                credited_survivors: credited_survivors(outcome, initial_combat),
+                excess_losses: excess_losses(outcome, initial_combat),
+            }
+        }
         RewardProfile::Legacy => {
             let surviving_fraction = (outcome.surviving_units as f64 / initial).clamp(0.0, 1.0);
             let primary = if goal_qualified(outcome, requested_mission, initial_combat) {
@@ -399,6 +499,9 @@ pub fn score_outcome_for(
 /// Report string for the gradient `reward_contract` field.
 pub fn gradient_contract(profile: RewardProfile) -> &'static str {
     match profile {
+        RewardProfile::ResourceValueV1 => {
+            "resource_value_v1: mandatory referee initial/lost/surviving combat metal + energy/60; primary qualified requested goal 1000 requires matching mission, referee success and actor completed status; Withdraw retains >=75% initial value with credit=min(surviving,max(initial-lost,0)); survival=12*credit/initial - 12*max(lost-initial,0)/initial; protected asset health 8; retained named raid damage 20; qualified Raid/Withdraw completion bonus B*(1-fraction), B=3*minimum_initial_unit_value/initial_value, action penalty <=B/4; invalid accounting scores -1e9; training terminal reward is score/1000"
+        }
         RewardProfile::Legacy => {
             "existing retained-goal score_outcome; training terminal reward is score / 1000"
         }
@@ -411,6 +514,21 @@ pub fn gradient_contract(profile: RewardProfile) -> &'static str {
 /// Report object for the ES `reward_contract` field. Legacy is the frozen shape.
 pub fn es_contract(profile: RewardProfile) -> serde_json::Value {
     match profile {
+        RewardProfile::ResourceValueV1 => serde_json::json!({
+            "schema": "ach-mission-effect-v2+resource-value-v1",
+            "profile": "resource_value_v1",
+            "combat_value": "source UnitDef metal + energy / 60, includes all Combat-role units",
+            "goal_requires": "matching requested mission, referee success, actor_completed and Completed actor status",
+            "qualified_requested_goal": 1000,
+            "withdraw_retention": "min(surviving_value,max(initial_value-lost_value,0)) >= 0.75*initial_value",
+            "survival": "12*min(surviving_value,max(initial_value-lost_value,0))/initial_value - 12*max(lost_value-initial_value,0)/initial_value",
+            "protected_asset_health_cap": 8,
+            "retained_named_raid_damage_cap": 20,
+            "time_budget": "3 * minimum_initial_unit_value / initial_value",
+            "action_penalty_cap": "time_budget / 4",
+            "invalid_accounting": "hard invalid; score -1e9",
+            "engine_rejection": "hard invalid"
+        }),
         RewardProfile::Legacy => serde_json::json!({
             "schema": "ach-mission-effect-v2",
             "qualified_requested_goal": 1000,
@@ -473,6 +591,8 @@ mod tests {
             protected_target_health_fraction: None,
             protected_target_health_deficit: None,
             raid_target_damage_fraction: (mission == MissionKind::Raid).then_some(1.0),
+            economy: None,
+            combat_value: None,
         }
     }
 

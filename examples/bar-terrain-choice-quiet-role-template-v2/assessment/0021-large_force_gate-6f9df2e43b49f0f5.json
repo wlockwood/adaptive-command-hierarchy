@@ -1,0 +1,1691 @@
+{
+  "base_storage": {
+    "energy": 18146000,
+    "metal": 1000
+  },
+  "bots": [
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "combat_execution": "coordinated",
+      "deadline": 33600,
+      "destruction_evidence": "witnessed",
+      "expires": 33630,
+      "initial_squad_size": 8,
+      "mission": "raid",
+      "platoon_policy": "coordinated",
+      "product": "legcen",
+      "rally": {
+        "x": 9216.0,
+        "z": 4224.0
+      },
+      "region": {
+        "center": {
+          "x": 5248.0,
+          "z": 4224.0
+        },
+        "radius": 6800.741051873672
+      },
+      "request_reinforcement": false,
+      "station_recovery": "supported",
+      "surround_transit": "separated"
+    },
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "combat_execution": "coordinated",
+      "deadline": 33600,
+      "destruction_evidence": "witnessed",
+      "expires": 33630,
+      "initial_squad_size": 8,
+      "mission": "defend",
+      "platoon_policy": "coordinated",
+      "product": "corak",
+      "rally": {
+        "x": 9216.0,
+        "z": 4224.0
+      },
+      "region": {
+        "center": {
+          "x": 5248.0,
+          "z": 4224.0
+        },
+        "radius": 6800.741051873672
+      },
+      "request_reinforcement": false,
+      "station_recovery": "supported",
+      "surround_transit": "separated"
+    }
+  ],
+  "catalog_path": "../inputs/catalog.json",
+  "map_path": "../inputs/map-6f9df2e43b49f0f5.json",
+  "map_size": {
+    "x": 10496,
+    "z": 8448
+  },
+  "max_ticks": 33600,
+  "mission_targets": [
+    "protected-asset",
+    "protected-asset"
+  ],
+  "name": "terrain-choice-assessment-large_force_gate-6f9df2e43b49f0f5",
+  "schema_version": 1,
+  "scout_assignments": [
+    [],
+    []
+  ],
+  "seed": 54000021,
+  "sensors": [
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    },
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    }
+  ],
+  "spawns": [
+    {
+      "definition": "leglob",
+      "name": "mobile-0-0",
+      "position": {
+        "x": 768.0,
+        "z": 4224.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legstr",
+      "name": "mobile-0-1",
+      "position": {
+        "x": 640.0,
+        "z": 4096.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-2",
+      "position": {
+        "x": 640.0,
+        "z": 4224.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-3",
+      "position": {
+        "x": 640.0,
+        "z": 4352.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-4",
+      "position": {
+        "x": 768.0,
+        "z": 4096.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-5",
+      "position": {
+        "x": 768.0,
+        "z": 4352.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leglob",
+      "name": "mobile-0-6",
+      "position": {
+        "x": 896.0,
+        "z": 4096.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legstr",
+      "name": "mobile-0-7",
+      "position": {
+        "x": 896.0,
+        "z": 4224.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-8",
+      "position": {
+        "x": 896.0,
+        "z": 4352.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-9",
+      "position": {
+        "x": 512.0,
+        "z": 3968.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-10",
+      "position": {
+        "x": 512.0,
+        "z": 4096.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-11",
+      "position": {
+        "x": 512.0,
+        "z": 4224.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leggob",
+      "name": "mobile-0-12",
+      "position": {
+        "x": 512.0,
+        "z": 4352.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legstr",
+      "name": "mobile-0-13",
+      "position": {
+        "x": 512.0,
+        "z": 4480.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-14",
+      "position": {
+        "x": 640.0,
+        "z": 3968.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leggob",
+      "name": "mobile-0-15",
+      "position": {
+        "x": 640.0,
+        "z": 4480.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leggob",
+      "name": "mobile-0-16",
+      "position": {
+        "x": 768.0,
+        "z": 3968.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-17",
+      "position": {
+        "x": 768.0,
+        "z": 4480.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-18",
+      "position": {
+        "x": 896.0,
+        "z": 3968.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-19",
+      "position": {
+        "x": 896.0,
+        "z": 4480.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-20",
+      "position": {
+        "x": 1024.0,
+        "z": 3968.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-21",
+      "position": {
+        "x": 1024.0,
+        "z": 4096.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leglob",
+      "name": "mobile-0-22",
+      "position": {
+        "x": 1024.0,
+        "z": 4224.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-23",
+      "position": {
+        "x": 1024.0,
+        "z": 4352.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-24",
+      "position": {
+        "x": 1024.0,
+        "z": 4480.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leglob",
+      "name": "mobile-0-25",
+      "position": {
+        "x": 384.0,
+        "z": 3840.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-26",
+      "position": {
+        "x": 384.0,
+        "z": 3968.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-27",
+      "position": {
+        "x": 384.0,
+        "z": 4096.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-28",
+      "position": {
+        "x": 384.0,
+        "z": 4224.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-29",
+      "position": {
+        "x": 384.0,
+        "z": 4352.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leglob",
+      "name": "mobile-0-30",
+      "position": {
+        "x": 384.0,
+        "z": 4480.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legstr",
+      "name": "mobile-0-31",
+      "position": {
+        "x": 384.0,
+        "z": 4608.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legstr",
+      "name": "mobile-0-32",
+      "position": {
+        "x": 512.0,
+        "z": 3840.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leggob",
+      "name": "mobile-0-33",
+      "position": {
+        "x": 512.0,
+        "z": 4608.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-34",
+      "position": {
+        "x": 640.0,
+        "z": 3840.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-35",
+      "position": {
+        "x": 640.0,
+        "z": 4608.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-36",
+      "position": {
+        "x": 768.0,
+        "z": 3840.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leglob",
+      "name": "mobile-0-37",
+      "position": {
+        "x": 768.0,
+        "z": 4608.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-38",
+      "position": {
+        "x": 896.0,
+        "z": 3840.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leglob",
+      "name": "mobile-0-39",
+      "position": {
+        "x": 896.0,
+        "z": 4608.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-40",
+      "position": {
+        "x": 1024.0,
+        "z": 3840.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leggob",
+      "name": "mobile-0-41",
+      "position": {
+        "x": 1024.0,
+        "z": 4608.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legstr",
+      "name": "mobile-0-42",
+      "position": {
+        "x": 1152.0,
+        "z": 3840.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legstr",
+      "name": "mobile-0-43",
+      "position": {
+        "x": 1152.0,
+        "z": 3968.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-44",
+      "position": {
+        "x": 1152.0,
+        "z": 4096.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-45",
+      "position": {
+        "x": 1152.0,
+        "z": 4224.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-46",
+      "position": {
+        "x": 1152.0,
+        "z": 4352.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leglob",
+      "name": "mobile-0-47",
+      "position": {
+        "x": 1152.0,
+        "z": 4480.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-48",
+      "position": {
+        "x": 1152.0,
+        "z": 4608.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-49",
+      "position": {
+        "x": 256.0,
+        "z": 3712.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leggob",
+      "name": "mobile-0-50",
+      "position": {
+        "x": 256.0,
+        "z": 3840.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-51",
+      "position": {
+        "x": 256.0,
+        "z": 3968.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-52",
+      "position": {
+        "x": 256.0,
+        "z": 4096.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legstr",
+      "name": "mobile-0-53",
+      "position": {
+        "x": 256.0,
+        "z": 4224.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legstr",
+      "name": "mobile-0-54",
+      "position": {
+        "x": 256.0,
+        "z": 4352.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legstr",
+      "name": "mobile-0-55",
+      "position": {
+        "x": 256.0,
+        "z": 4480.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legstr",
+      "name": "mobile-0-56",
+      "position": {
+        "x": 256.0,
+        "z": 4608.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leglob",
+      "name": "mobile-0-57",
+      "position": {
+        "x": 256.0,
+        "z": 4736.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leglob",
+      "name": "mobile-0-58",
+      "position": {
+        "x": 384.0,
+        "z": 3712.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-59",
+      "position": {
+        "x": 384.0,
+        "z": 4736.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legstr",
+      "name": "mobile-0-60",
+      "position": {
+        "x": 512.0,
+        "z": 3712.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-61",
+      "position": {
+        "x": 512.0,
+        "z": 4736.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-62",
+      "position": {
+        "x": 640.0,
+        "z": 3712.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legstr",
+      "name": "mobile-0-63",
+      "position": {
+        "x": 640.0,
+        "z": 4736.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-64",
+      "position": {
+        "x": 768.0,
+        "z": 3712.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leglob",
+      "name": "mobile-0-65",
+      "position": {
+        "x": 768.0,
+        "z": 4736.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leggob",
+      "name": "mobile-0-66",
+      "position": {
+        "x": 896.0,
+        "z": 3712.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leggob",
+      "name": "mobile-0-67",
+      "position": {
+        "x": 896.0,
+        "z": 4736.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legstr",
+      "name": "mobile-0-68",
+      "position": {
+        "x": 1024.0,
+        "z": 3712.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-69",
+      "position": {
+        "x": 1024.0,
+        "z": 4736.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leggob",
+      "name": "mobile-0-70",
+      "position": {
+        "x": 1152.0,
+        "z": 3712.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-71",
+      "position": {
+        "x": 1152.0,
+        "z": 4736.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leggob",
+      "name": "mobile-0-72",
+      "position": {
+        "x": 1280.0,
+        "z": 3712.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-73",
+      "position": {
+        "x": 1280.0,
+        "z": 3840.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leggob",
+      "name": "mobile-0-74",
+      "position": {
+        "x": 1280.0,
+        "z": 3968.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-75",
+      "position": {
+        "x": 1280.0,
+        "z": 4096.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legstr",
+      "name": "mobile-0-76",
+      "position": {
+        "x": 1280.0,
+        "z": 4224.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leggob",
+      "name": "mobile-0-77",
+      "position": {
+        "x": 1280.0,
+        "z": 4352.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-78",
+      "position": {
+        "x": 1280.0,
+        "z": 4480.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legstr",
+      "name": "mobile-0-79",
+      "position": {
+        "x": 1280.0,
+        "z": 4608.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legstr",
+      "name": "mobile-0-80",
+      "position": {
+        "x": 1280.0,
+        "z": 4736.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legkark",
+      "name": "mobile-0-81",
+      "position": {
+        "x": 128.0,
+        "z": 3584.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leglob",
+      "name": "mobile-0-82",
+      "position": {
+        "x": 128.0,
+        "z": 3712.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leglob",
+      "name": "mobile-0-83",
+      "position": {
+        "x": 128.0,
+        "z": 3840.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-84",
+      "position": {
+        "x": 128.0,
+        "z": 3968.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "legcen",
+      "name": "mobile-0-85",
+      "position": {
+        "x": 128.0,
+        "z": 4096.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "leggob",
+      "name": "mobile-0-86",
+      "position": {
+        "x": 128.0,
+        "z": 4224.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-0",
+      "position": {
+        "x": 5888,
+        "z": 4224
+      },
+      "side": 1
+    },
+    {
+      "definition": "corstorm",
+      "name": "mobile-1-1",
+      "position": {
+        "x": 5760,
+        "z": 4096
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-2",
+      "position": {
+        "x": 5760,
+        "z": 4224
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-3",
+      "position": {
+        "x": 5760,
+        "z": 4352
+      },
+      "side": 1
+    },
+    {
+      "definition": "corstorm",
+      "name": "mobile-1-4",
+      "position": {
+        "x": 5888,
+        "z": 4096
+      },
+      "side": 1
+    },
+    {
+      "definition": "corcan",
+      "name": "mobile-1-5",
+      "position": {
+        "x": 5888,
+        "z": 4352
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-6",
+      "position": {
+        "x": 6016,
+        "z": 4096
+      },
+      "side": 1
+    },
+    {
+      "definition": "corstorm",
+      "name": "mobile-1-7",
+      "position": {
+        "x": 6016,
+        "z": 4224
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-8",
+      "position": {
+        "x": 6016,
+        "z": 4352
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-9",
+      "position": {
+        "x": 5632,
+        "z": 3968
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-10",
+      "position": {
+        "x": 5632,
+        "z": 4096
+      },
+      "side": 1
+    },
+    {
+      "definition": "corak",
+      "name": "mobile-1-11",
+      "position": {
+        "x": 5632,
+        "z": 4224
+      },
+      "side": 1
+    },
+    {
+      "definition": "corak",
+      "name": "mobile-1-12",
+      "position": {
+        "x": 5632,
+        "z": 4352
+      },
+      "side": 1
+    },
+    {
+      "definition": "corpyro",
+      "name": "mobile-1-13",
+      "position": {
+        "x": 5632,
+        "z": 4480
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-14",
+      "position": {
+        "x": 5760,
+        "z": 3968
+      },
+      "side": 1
+    },
+    {
+      "definition": "corak",
+      "name": "mobile-1-15",
+      "position": {
+        "x": 5760,
+        "z": 4480
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-16",
+      "position": {
+        "x": 5888,
+        "z": 3968
+      },
+      "side": 1
+    },
+    {
+      "definition": "corstorm",
+      "name": "mobile-1-17",
+      "position": {
+        "x": 5888,
+        "z": 4480
+      },
+      "side": 1
+    },
+    {
+      "definition": "corstorm",
+      "name": "mobile-1-18",
+      "position": {
+        "x": 6016,
+        "z": 3968
+      },
+      "side": 1
+    },
+    {
+      "definition": "corstorm",
+      "name": "mobile-1-19",
+      "position": {
+        "x": 6016,
+        "z": 4480
+      },
+      "side": 1
+    },
+    {
+      "definition": "corcan",
+      "name": "mobile-1-20",
+      "position": {
+        "x": 6144,
+        "z": 3968
+      },
+      "side": 1
+    },
+    {
+      "definition": "corcan",
+      "name": "mobile-1-21",
+      "position": {
+        "x": 6144,
+        "z": 4096
+      },
+      "side": 1
+    },
+    {
+      "definition": "corstorm",
+      "name": "mobile-1-22",
+      "position": {
+        "x": 6144,
+        "z": 4224
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-23",
+      "position": {
+        "x": 6144,
+        "z": 4352
+      },
+      "side": 1
+    },
+    {
+      "definition": "corpyro",
+      "name": "mobile-1-24",
+      "position": {
+        "x": 6144,
+        "z": 4480
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-25",
+      "position": {
+        "x": 5632,
+        "z": 3840
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-26",
+      "position": {
+        "x": 5632,
+        "z": 4608
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-27",
+      "position": {
+        "x": 5760,
+        "z": 3840
+      },
+      "side": 1
+    },
+    {
+      "definition": "corak",
+      "name": "mobile-1-28",
+      "position": {
+        "x": 5760,
+        "z": 4608
+      },
+      "side": 1
+    },
+    {
+      "definition": "corpyro",
+      "name": "mobile-1-29",
+      "position": {
+        "x": 5888,
+        "z": 3840
+      },
+      "side": 1
+    },
+    {
+      "definition": "corak",
+      "name": "mobile-1-30",
+      "position": {
+        "x": 5888,
+        "z": 4608
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-31",
+      "position": {
+        "x": 6016,
+        "z": 3840
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-32",
+      "position": {
+        "x": 6016,
+        "z": 4608
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-33",
+      "position": {
+        "x": 6144,
+        "z": 3840
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-34",
+      "position": {
+        "x": 6144,
+        "z": 4608
+      },
+      "side": 1
+    },
+    {
+      "definition": "corstorm",
+      "name": "mobile-1-35",
+      "position": {
+        "x": 6272,
+        "z": 3840
+      },
+      "side": 1
+    },
+    {
+      "definition": "corpyro",
+      "name": "mobile-1-36",
+      "position": {
+        "x": 6272,
+        "z": 3968
+      },
+      "side": 1
+    },
+    {
+      "definition": "corstorm",
+      "name": "mobile-1-37",
+      "position": {
+        "x": 6272,
+        "z": 4096
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-38",
+      "position": {
+        "x": 6272,
+        "z": 4224
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-39",
+      "position": {
+        "x": 6272,
+        "z": 4352
+      },
+      "side": 1
+    },
+    {
+      "definition": "corcan",
+      "name": "mobile-1-40",
+      "position": {
+        "x": 6272,
+        "z": 4480
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-41",
+      "position": {
+        "x": 6272,
+        "z": 4608
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-42",
+      "position": {
+        "x": 5632,
+        "z": 3712
+      },
+      "side": 1
+    },
+    {
+      "definition": "corcan",
+      "name": "mobile-1-43",
+      "position": {
+        "x": 5632,
+        "z": 4736
+      },
+      "side": 1
+    },
+    {
+      "definition": "corstorm",
+      "name": "mobile-1-44",
+      "position": {
+        "x": 8704.0,
+        "z": 4992.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corstorm",
+      "name": "mobile-1-45",
+      "position": {
+        "x": 8576.0,
+        "z": 4864.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corpyro",
+      "name": "mobile-1-46",
+      "position": {
+        "x": 8576.0,
+        "z": 4992.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-47",
+      "position": {
+        "x": 8576.0,
+        "z": 5120.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-48",
+      "position": {
+        "x": 8704.0,
+        "z": 4864.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corpyro",
+      "name": "mobile-1-49",
+      "position": {
+        "x": 8704.0,
+        "z": 5120.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corpyro",
+      "name": "mobile-1-50",
+      "position": {
+        "x": 8832.0,
+        "z": 4864.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corpyro",
+      "name": "mobile-1-51",
+      "position": {
+        "x": 8832.0,
+        "z": 4992.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corcan",
+      "name": "mobile-1-52",
+      "position": {
+        "x": 8832.0,
+        "z": 5120.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corak",
+      "name": "mobile-1-53",
+      "position": {
+        "x": 8448.0,
+        "z": 4736.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corcan",
+      "name": "mobile-1-54",
+      "position": {
+        "x": 8448.0,
+        "z": 4864.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-55",
+      "position": {
+        "x": 8448.0,
+        "z": 4992.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-56",
+      "position": {
+        "x": 8448.0,
+        "z": 5120.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corpyro",
+      "name": "mobile-1-57",
+      "position": {
+        "x": 8448.0,
+        "z": 5248.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corcan",
+      "name": "mobile-1-58",
+      "position": {
+        "x": 8576.0,
+        "z": 4736.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-59",
+      "position": {
+        "x": 8576.0,
+        "z": 5248.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corcan",
+      "name": "mobile-1-60",
+      "position": {
+        "x": 8704.0,
+        "z": 4736.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-61",
+      "position": {
+        "x": 8704.0,
+        "z": 5248.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-62",
+      "position": {
+        "x": 8832.0,
+        "z": 4736.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-63",
+      "position": {
+        "x": 8832.0,
+        "z": 5248.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-64",
+      "position": {
+        "x": 8960.0,
+        "z": 4736.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corak",
+      "name": "mobile-1-65",
+      "position": {
+        "x": 8960.0,
+        "z": 4864.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corstorm",
+      "name": "mobile-1-66",
+      "position": {
+        "x": 8960.0,
+        "z": 4992.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-67",
+      "position": {
+        "x": 8960.0,
+        "z": 5120.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-68",
+      "position": {
+        "x": 8960.0,
+        "z": 5248.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corstorm",
+      "name": "mobile-1-69",
+      "position": {
+        "x": 8320.0,
+        "z": 4608.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corak",
+      "name": "mobile-1-70",
+      "position": {
+        "x": 8320.0,
+        "z": 4736.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corstorm",
+      "name": "mobile-1-71",
+      "position": {
+        "x": 8320.0,
+        "z": 4864.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corstorm",
+      "name": "mobile-1-72",
+      "position": {
+        "x": 8320.0,
+        "z": 4992.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corcan",
+      "name": "mobile-1-73",
+      "position": {
+        "x": 8320.0,
+        "z": 5120.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corak",
+      "name": "mobile-1-74",
+      "position": {
+        "x": 8320.0,
+        "z": 5248.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-75",
+      "position": {
+        "x": 8320.0,
+        "z": 5376.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "cormort",
+      "name": "mobile-1-76",
+      "position": {
+        "x": 8448.0,
+        "z": 4608.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corak",
+      "name": "mobile-1-77",
+      "position": {
+        "x": 8448.0,
+        "z": 5376.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corcan",
+      "name": "mobile-1-78",
+      "position": {
+        "x": 8576.0,
+        "z": 4608.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-79",
+      "position": {
+        "x": 8576.0,
+        "z": 5376.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corpyro",
+      "name": "mobile-1-80",
+      "position": {
+        "x": 8704.0,
+        "z": 4608.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-81",
+      "position": {
+        "x": 8704.0,
+        "z": 5376.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corthud",
+      "name": "mobile-1-82",
+      "position": {
+        "x": 8832.0,
+        "z": 4608.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corak",
+      "name": "mobile-1-83",
+      "position": {
+        "x": 8832.0,
+        "z": 5376.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corcan",
+      "name": "mobile-1-84",
+      "position": {
+        "x": 8960.0,
+        "z": 4608.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corak",
+      "name": "mobile-1-85",
+      "position": {
+        "x": 8960.0,
+        "z": 5376.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corstorm",
+      "name": "mobile-1-86",
+      "position": {
+        "x": 9088.0,
+        "z": 4736.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "corlab",
+      "name": "protected-asset",
+      "position": {
+        "x": 9216.0,
+        "z": 4224.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "legrad",
+      "name": "radar-0",
+      "position": {
+        "x": 9216.0,
+        "z": 3904.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "corrad",
+      "name": "radar-1",
+      "position": {
+        "x": 9216.0,
+        "z": 4544.0
+      },
+      "side": 1
+    }
+  ],
+  "starting_resources": {
+    "energy": 18146000,
+    "metal": 0
+  }
+}

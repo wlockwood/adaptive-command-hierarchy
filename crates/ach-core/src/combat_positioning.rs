@@ -1,11 +1,22 @@
 //! Stable platoon-wide firing and waiting stations from legal observations.
-use crate::formation_slots::{SlotRequest, allocate_slots, allocate_slots_approach};
+use crate::factory_release_witness::{
+    BatchEntry, EligibilityFacts, IngressDecision, IngressWitness, IngressWitnessBatch, RouteFacts,
+};
+use crate::formation_slots::{
+    SlotRequest, allocate_slots, allocate_slots_approach, allocate_slots_with_recovery,
+};
 use crate::*;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct CombatPositioner {
+    ingress_cohorts: BTreeMap<UnitId, crate::factory_release_ingress::IngressCohort>,
+    /// Passive ACH-1223 capture: off by default, never read by control.
+    witness_capture: bool,
+    witness_roster: BTreeSet<UnitId>,
+    witness_batch: Option<IngressWitnessBatch>,
+    release_lanes: crate::factory_release_lanes::FactoryReleaseLanes,
     physical_travel_prediction: bool,
     approach_stations: bool,
     advance_line: bool,
@@ -17,16 +28,32 @@ pub(crate) struct CombatPositioner {
     execution_cadence: u64,
     lanes: BTreeMap<UnitId, (f32, ControllerId, u64)>,
     stations: BTreeMap<UnitId, Station>,
+    terrain_mode: TerrainPositioning,
+    terrain_state: crate::terrain_positioning::TerrainState,
     mission: Option<MissionKey>,
     focus: Option<UnitId>,
+    maneuver_mode: RaidManeuverAnchor,
+    maneuver_flanks: BTreeMap<UnitId, (f32, usize)>,
+    maneuver_context: Option<(
+        MissionKey,
+        UnitId,
+        (u32, u32),
+        BTreeMap<UnitId, (ControllerId, u64, Option<String>)>,
+    )>,
     flanks: BTreeMap<UnitId, (f32, usize)>,
+    navigation_guards: BTreeMap<UnitId, crate::terrain_route_guards::RouteMovementGuard>,
+    capture_navigation_guards: bool,
+    /// Narrower formation authority; refreshed for the complete execution batch.
+    assignment_limits: BTreeMap<UnitId, Region>,
 }
+#[derive(Clone)]
 struct SightWitness {
     unit: UnitId,
     target: UnitId,
     owner: ControllerId,
     epoch: u64,
 }
+#[derive(Clone)]
 struct Station {
     point: Point2,
     requested: Point2,
@@ -38,6 +65,8 @@ struct Station {
 pub(crate) struct PositioningReport {
     pub phase: &'static str,
     pub focus: Option<UnitId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub maneuver_anchor: Option<ManeuverAnchorReport>,
     pub minimum_spacing: f32,
     pub enemy_to_own_power: Option<f32>,
     pub blocked_units: Vec<UnitId>,
@@ -46,6 +75,120 @@ pub(crate) struct PositioningReport {
     pub travel_waypoints: Vec<(UnitId, Point2)>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub travel_holds: Vec<UnitId>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub terrain_refuges: Vec<(UnitId, Point2)>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub terrain_choices: Vec<crate::terrain_station_capture::StationSelectionRecord>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub height_range_unknown: Vec<UnitId>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub release_ingress: Vec<ReleaseIngressRecord>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ManeuverAnchorReport {
+    pub objective: Option<UnitId>,
+    pub combat_focus: Option<UnitId>,
+    pub applied: bool,
+    pub reason: ManeuverAnchorReason,
+}
+#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ManeuverAnchorReason {
+    UnsupportedScope,
+    PrimaryNotCurrentExactLos,
+    UnsupportedHeightEnvelope,
+    UnsupportedTravelSteering,
+    UnsupportedRequestEnvelope,
+    IncompleteMovingGroup,
+    UnsupportedAssignmentOrWitness,
+    MissingTerrain,
+    AlreadyCombatFocus,
+    Prepared,
+    PreparedObjectiveTempo,
+    IncompatibleFullGroup,
+}
+/// Shared unchanged ordinary firing geometry. No route queries or actor work.
+fn firing_geometry(
+    u: &OwnUnit,
+    f: &Contact,
+    axis: (f32, f32),
+    range: f32,
+    radius: f32,
+    front: bool,
+    old: Option<Point2>,
+    flank: (f32, usize),
+) -> Option<(Point2, f32, (Point2, f32))> {
+    let distance = u.position.distance(f.position);
+    if front && distance >= range * 0.55 && distance <= range * 0.94 {
+        return Some((
+            old.filter(|p| p.distance(u.position) <= 24.)
+                .unwrap_or(u.position),
+            0.,
+            (f.position, range * 0.98),
+        ));
+    }
+    if range <= 0. {
+        return None;
+    }
+    let (side, ordinal) = flank;
+    let angle = if front {
+        side * (10. + ordinal as f32 * 12.).min(35.)
+    } else {
+        side * (35. + ordinal as f32 * 30.).min(110.)
+    }
+    .to_radians();
+    let (sin, cos) = angle.sin_cos();
+    let radius = (range * 0.82).max(radius + 24.);
+    Some((
+        Point2::new(
+            f.position.x + (axis.0 * cos - axis.1 * sin) * radius,
+            f.position.z + (axis.0 * sin + axis.1 * cos) * radius,
+        ),
+        range * 0.75,
+        (f.position, range * 0.98),
+    ))
+}
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct ReleaseIngressRecord {
+    pub unit: UnitId,
+    pub final_station: Point2,
+    pub path: Vec<Point2>,
+}
+
+/// A roster member the positioner received no destination CombatIntent for.
+/// The command kind is reported only when some proposal names the unit.
+fn no_proposal_witness(
+    snapshot: &ActorSnapshot,
+    order: &MissionOrder,
+    proposals: &[CommandProposal],
+    unit: UnitId,
+) -> IngressWitness {
+    let named = proposals.iter().find(|p| p.command.unit() == unit);
+    IngressWitness {
+        unit,
+        role: snapshot.own(unit).map(|u|u.role),
+        movement_class: snapshot.own_movement_classes.get(&unit).cloned(),
+        owner: named.map(|p| p.owner),
+        epoch: named.map(|p| p.epoch),
+        mission: order.key(),
+        tick: snapshot.tick,
+        proposal: named.map(|p| p.id),
+        unit_position: snapshot.own(unit).map(|u| u.position),
+        parent_authority: crate::factory_release_witness::parent_authority(order, named),
+        final_leash: order
+            .target
+            .and_then(|t| snapshot.own(t))
+            .map(|a| Region { center: a.position, radius: 256. }),
+        source_lane_factory: None,
+        eligibility: None,
+        selected_final: None,
+        decision: IngressDecision::NoProposal {
+            command: named.map(|p| crate::factory_release_witness::command_kind(&p.command)),
+        },
+        route: None,
+        unknown: vec!["source_lane_factory", "eligibility"],
+    }
 }
 
 fn supported_annulus_recovery(
@@ -79,6 +222,71 @@ fn supported_annulus_recovery(
 }
 
 impl CombatPositioner {
+    #[cfg(test)]
+    pub(crate) fn maneuver_binding_for_test(&self) -> Option<(MissionKey, UnitId)> {
+        self.maneuver_context.as_ref().map(|(m, t, _, _)| (*m, *t))
+    }
+    pub(crate) fn configure_maneuver_anchor(&mut self, mode: RaidManeuverAnchor) {
+        if self.maneuver_mode != mode {
+            self.terrain_state.clear();
+            self.maneuver_flanks.clear();
+            self.maneuver_context = None;
+            self.maneuver_mode = mode;
+        }
+    }
+
+    pub(crate) fn set_factory_release_lanes(
+        &mut self,
+        lanes: crate::factory_release_lanes::FactoryReleaseLanes,
+    ) {
+        self.release_lanes = lanes;
+    }
+    pub(crate) fn set_assignment_limits(&mut self, limits: BTreeMap<UnitId, Region>) {
+        self.assignment_limits = limits;
+    }
+
+    /// Opt-in passive witnesses for the factory station/ingress decision. The
+    /// roster only names units for which a missing proposal can be reported.
+    pub(crate) fn configure_ingress_witnesses(&mut self, enabled: bool, roster: BTreeSet<UnitId>) {
+        self.witness_capture = enabled;
+        self.witness_roster = if enabled { roster } else { BTreeSet::new() };
+        if !enabled {
+            self.witness_batch = None;
+        }
+    }
+
+    pub(crate) fn take_ingress_witnesses(&mut self) -> Option<IngressWitnessBatch> {
+        self.witness_batch.take()
+    }
+
+    pub(crate) fn configure_navigation_guards(&mut self, enabled: bool) {
+        self.capture_navigation_guards = enabled;
+        if !enabled {
+            self.navigation_guards.clear();
+        }
+    }
+
+    pub(crate) fn navigation_guards(
+        &self,
+    ) -> &BTreeMap<UnitId, crate::terrain_route_guards::RouteMovementGuard> {
+        &self.navigation_guards
+    }
+
+    pub(crate) fn configure_terrain_positioning(&mut self, mode: TerrainPositioning) {
+        if self.terrain_mode != mode {
+            self.stations.clear();
+            self.terrain_state.clear();
+            self.terrain_mode = mode;
+        }
+    }
+    pub(crate) fn configure_terrain_choice(
+        &mut self,
+        choice: crate::terrain_station_capture::TerrainStationChoice,
+    ) {
+        if self.terrain_state.configure_choice(choice) {
+            self.stations.clear();
+        }
+    }
     pub(crate) fn configure_target_sight(&mut self, enabled: bool) {
         if self.maintain_target_sight != enabled {
             self.stations.clear();
@@ -129,13 +337,34 @@ impl CombatPositioner {
         engagement_units: &BTreeSet<UnitId>,
         held_units: &BTreeSet<UnitId>,
     ) -> (Vec<CommandProposal>, Option<PositioningReport>) {
+        self.set_factory_release_lanes(self.release_lanes.current(snapshot));
+        self.navigation_guards.clear();
+        self.witness_batch = None;
         if !order.deviations.contains(&PermittedDeviation::Reposition) {
+            if self.witness_capture {
+                self.witness_batch = Some(IngressWitnessBatch::new(
+                    snapshot,
+                    order,
+                    BatchEntry::RepositionNotPermitted,
+                    !self.release_lanes.lanes.is_empty(),
+                    0,
+                    &self.witness_roster,
+                ));
+            }
+            self.ingress_cohorts.clear();
             self.stations.clear();
+            self.terrain_state.clear();
+            self.maneuver_context = None;
+            self.maneuver_flanks.clear();
             self.sight_witness = None;
             return (proposals, None);
         }
         if self.mission != Some(order.key()) {
+            self.maneuver_context = None;
+            self.maneuver_flanks.clear();
+            self.ingress_cohorts.clear();
             self.stations.clear();
+            self.terrain_state.clear();
             self.lanes.clear();
             self.line_engaged = false;
             self.flanks.clear();
@@ -158,6 +387,26 @@ impl CombatPositioner {
             })
             .collect();
         if movers.is_empty() {
+            if self.maneuver_mode.observes_objective() {
+                self.maneuver_context = None;
+                self.maneuver_flanks.clear();
+                self.terrain_state.clear();
+            }
+            if self.witness_capture {
+                let mut batch = IngressWitnessBatch::new(
+                    snapshot,
+                    order,
+                    BatchEntry::NoMoverProposals,
+                    !self.release_lanes.lanes.is_empty(),
+                    0,
+                    &self.witness_roster,
+                );
+                for unit in self.witness_roster.clone() {
+                    batch.push(no_proposal_witness(snapshot, order, &proposals, unit));
+                }
+                self.witness_batch = Some(batch);
+            }
+            self.ingress_cohorts.clear();
             self.sight_witness = None;
             return (proposals, None);
         }
@@ -615,7 +864,14 @@ impl CombatPositioner {
             self.sight_witness = None;
             None
         };
+        let range_context = crate::combat_range::CombatRangeContext::new(snapshot);
         for (u, raw, p) in &movers {
+            // A zero current reach still needs an approach objective. Candidate
+            // legality below uses its actual height even in that case.
+            let planning_range = focus
+                .and_then(|target| range_context.primary_reach_at(u, u.position, target))
+                .filter(|reach| *reach > 0.)
+                .unwrap_or(u.range);
             let facts = snapshot.profiles.get(&u.definition).map(|p| &p.combat);
             let radius = facts.map_or(16.0, |p| p.radius.max(8.0));
             let mut preferred = *raw;
@@ -643,7 +899,9 @@ impl CombatPositioner {
                     })
                     .collect();
             }
-            let movement_limit = if order.kind == MissionKind::Withdraw && !terminal {
+            let movement_limit = if let Some(region) = self.assignment_limits.get(&u.id) {
+                Some((region.center, region.radius))
+            } else if order.kind == MissionKind::Withdraw && !terminal {
                 match order.success {
                     SuccessCondition::Reach { region }
                         if raw.distance(region.center) <= region.radius + 12.0 =>
@@ -681,38 +939,36 @@ impl CombatPositioner {
                         .collect();
                     // Form a separated screen on our side of a clearly stronger line.
                     let enemy_range = snapshot.profile_for_contact(f).map_or(longest, |p| p.range);
-                    let stand = enemy_range.max(u.range) * 1.08 + radius;
+                    let stand = enemy_range.max(planning_range) * 1.08 + radius;
                     let (side, ordinal) = self.flank(u.id);
                     let offset = (ordinal as f32 + 0.5) * spacing * side;
                     preferred = Point2::new(
                         f.position.x + axis.0 * stand - axis.1 * offset,
                         f.position.z + axis.1 * stand + axis.0 * offset,
                     );
-                } else if front_limited && distance >= u.range * 0.55 && distance <= u.range * 0.94
-                {
-                    // Keep a useful artillery firing position instead of ordering a reverse.
-                    preferred = self
-                        .stations
-                        .get(&u.id)
-                        .filter(|old| old.point.distance(u.position) <= 24.0)
-                        .map_or(u.position, |old| old.point);
-                    firing_limit = Some((f.position, u.range * 0.98));
-                } else if u.range > 0.0 {
-                    let (side, ordinal) = self.flank(u.id);
-                    let angle = if front_limited {
-                        side * (10.0 + ordinal as f32 * 12.0).min(35.0)
+                } else {
+                    let keep = front_limited
+                        && distance >= planning_range * 0.55
+                        && distance <= planning_range * 0.94;
+                    let flank = if !keep && planning_range > 0. {
+                        self.flank(u.id)
                     } else {
-                        side * (35.0 + ordinal as f32 * 30.0).min(110.0)
+                        (1., 0)
+                    };
+                    if let Some((point, minimum, maximum)) = firing_geometry(
+                        u,
+                        f,
+                        axis,
+                        planning_range,
+                        radius,
+                        front_limited,
+                        self.stations.get(&u.id).map(|s| s.point),
+                        flank,
+                    ) {
+                        preferred = point;
+                        minimum_firing_distance = minimum;
+                        firing_limit = Some(maximum);
                     }
-                    .to_radians();
-                    let (sin, cos) = angle.sin_cos();
-                    minimum_firing_distance = u.range * 0.75;
-                    let reach = (u.range * 0.82).max(radius + 24.0);
-                    preferred = Point2::new(
-                        f.position.x + (axis.0 * cos - axis.1 * sin) * reach,
-                        f.position.z + (axis.0 * sin + axis.1 * cos) * reach,
-                    );
-                    firing_limit = Some((f.position, u.range * 0.98));
                 }
             }
             // Squad anchors are small rally shapes. On an advancing line,
@@ -757,7 +1013,7 @@ impl CombatPositioner {
             }
             if let Some((_, target, maximum)) = witness_limit.filter(|(id, _, _)| *id == u.id) {
                 minimum_firing_distance = minimum_firing_distance
-                    .max(u.range * 0.75)
+                    .max(planning_range * 0.75)
                     .max(radius + 24.0);
                 let search_only = sight_focus.is_some_and(|f| {
                     !f.current() || focus.is_none_or(|current| current.id != f.id)
@@ -804,6 +1060,13 @@ impl CombatPositioner {
                 old.owner == p.owner
                     && old.epoch == p.epoch
                     && old.requested.distance(preferred) < 12.0
+                    // Only quiet eligible owners revalidate a cached station.
+                    // Lane birth/removal must not erase unrelated combat leases.
+                    && (self.release_lanes.lanes.is_empty()
+                        || !(allowed && focus.is_none() && matches!(order.kind,MissionKind::Hold|MissionKind::Defend)
+                            && !held_units.contains(&u.id) && u.role==UnitRole::Combat
+                            && matches!(p.command,CoreCommand::CombatIntent {target:None,pursuit:false,..}))
+                        || self.release_lanes.allows_escape(u.position,old.point,radius))
                     && firing_limit.is_none_or(|(f, r)| {
                         old.point.distance(f) <= r
                             && old.point.distance(f) >= minimum_firing_distance
@@ -866,12 +1129,624 @@ impl CombatPositioner {
                 allow_annulus_recovery: false,
             });
         }
-        let allocate = if self.approach_stations {
-            allocate_slots_approach
+        let mut maneuver_anchor = (self.maneuver_mode.observes_objective()
+            && order.kind == MissionKind::Raid)
+            .then(|| ManeuverAnchorReport {
+                objective: None,
+                combat_focus: focus.map(|f| f.id),
+                applied: false,
+                reason: ManeuverAnchorReason::UnsupportedScope,
+            });
+        let primary = if self.maneuver_mode.observes_objective()
+            && allowed
+            && order.kind == MissionKind::Raid
+            && !superior
+        {
+            order
+                .target
+                .filter(|t| matches!(order.success,SuccessCondition::Destroy{target}if target==*t))
+                .and_then(|id| {
+                    snapshot.current_contacts().find(|c| {
+                        c.id == id
+                            && c.visibility == Visibility::LineOfSight
+                            && c.age_seconds == 0.
+                            && c.position_error == 0.
+                            && c.health_fraction.is_some_and(|h| h > 0.)
+                            && order.region.contains(c.position)
+                            && snapshot.profile_for_contact(c).is_some()
+                            && exchanging(&c)
+                    })
+                })
         } else {
-            allocate_slots
+            None
         };
-        let allocation = allocate(&requests, order.region, snapshot.map_size, spacing);
+        if let Some(report) = maneuver_anchor.as_mut() {
+            report.objective = primary.map(|p| p.id);
+            if allowed && !superior {
+                report.reason = if primary.is_some() {
+                    if self.maneuver_mode == RaidManeuverAnchor::ObservedObjectiveTempo {
+                        ManeuverAnchorReason::PreparedObjectiveTempo
+                    } else { ManeuverAnchorReason::Prepared }
+                } else {
+                    ManeuverAnchorReason::PrimaryNotCurrentExactLos
+                };
+            }
+        }
+        let mut primary = primary.filter(|_| focus.is_some());
+        if let Some(report) = maneuver_anchor.as_mut() {
+            if report.objective.is_some() && focus.is_some_and(|f| Some(f.id) == report.objective) {
+                report.reason = ManeuverAnchorReason::AlreadyCombatFocus;
+            }
+            if primary.is_some() && (engagement_units.iter().any(|id| {
+                snapshot.own(*id).is_some_and(|u| u.active && u.health > 0.)
+                    && !movers.iter().any(|(u,_,_)| u.id == *id)
+            }) || proposals.iter().any(|p| {
+                snapshot.own(p.command.unit()).is_some_and(|u| u.active && u.health > 0.)
+                    && !movers.iter().any(|(u,_,_)| u.id == p.command.unit())
+            })) {
+                report.reason = ManeuverAnchorReason::IncompleteMovingGroup;
+                primary = None;
+            }
+            if primary.is_some() && self.surround_transit {
+                // An existing transit override can replace/extend the certified
+                // station. Keep its real ordinary F pipeline until that separate
+                // final waypoint has an equally complete bounded certificate.
+                report.reason = ManeuverAnchorReason::UnsupportedTravelSteering;
+                primary = None;
+            }
+            if primary.is_some()
+                && movers.iter().any(|(u, _, _)| {
+                    snapshot
+                        .profiles
+                        .get(&u.definition)
+                        .is_some_and(|p| p.combat.range_envelope.is_some())
+                })
+            {
+                report.reason = ManeuverAnchorReason::UnsupportedHeightEnvelope;
+                primary = None;
+            }
+            if primary.is_some()
+                && (witness_limit.is_some()
+                    || !self.release_lanes.lanes.is_empty()
+                    || (movers.len() > 64
+                        || movers.iter().any(|(u, _, _)| {
+                            held_units.contains(&u.id)
+                                || !engagement_units.contains(&u.id)
+                                || self.assignment_limits.contains_key(&u.id)
+                        })))
+            {
+                report.reason = ManeuverAnchorReason::UnsupportedAssignmentOrWitness;
+                primary = None;
+            }
+            if primary.is_some() && snapshot.known_terrain.is_none() {
+                report.reason = ManeuverAnchorReason::MissingTerrain;
+                primary = None;
+            }
+        }
+        let mut maneuver_legacy = primary.map(|_| requests.clone());
+        let mut maneuver_requested = primary.map(|_| requested.clone());
+        let mut complete_maneuver_requests = true;
+        if let Some(target) = primary {
+            let key = (
+                order.key(),
+                target.id,
+                (target.position.x.to_bits(), target.position.z.to_bits()),
+                movers
+                    .iter()
+                    .map(|(u, _, p)| {
+                        (
+                            u.id,
+                            (
+                                p.owner,
+                                p.epoch,
+                                snapshot.own_movement_classes.get(&u.id).cloned(),
+                            ),
+                        )
+                    })
+                    .collect(),
+            );
+            if self.maneuver_context.as_ref() != Some(&key) {
+                self.maneuver_context = Some(key);
+                self.maneuver_flanks.clear();
+                self.terrain_state.clear();
+            }
+            self.maneuver_flanks
+                .retain(|id, _| movers.iter().any(|(u, _, _)| u.id == *id));
+            let axis = direction(target.position, order.rally);
+            // Reuse the exact bounded cohort helper on a separate table;
+            // restore fire flanks before any later fire/eligibility consumer.
+            let fire_flanks =
+                std::mem::replace(&mut self.flanks, std::mem::take(&mut self.maneuver_flanks));
+            self.prepare_flanks(
+                movers.iter().map(|(u, _, _)| (u.id, u.position)).collect(),
+                target.position,
+                axis,
+            );
+            self.maneuver_flanks = std::mem::replace(&mut self.flanks, fire_flanks);
+            for request in requests.iter_mut().filter(|r| !r.fixed) {
+                let own = snapshot.own(request.unit).expect("current mover");
+                let profile = &snapshot.profiles[&own.definition];
+                let range = range_context
+                    .primary_reach_at(own, own.position, target)
+                    .filter(|r| *r > 0.)
+                    .unwrap_or(own.range);
+                if let (Some((point, minimum, maximum)), Some((combat, outer))) = (
+                    firing_geometry(
+                        own,
+                        target,
+                        axis,
+                        range,
+                        request.radius,
+                        profile.combat.front_limited,
+                        None,
+                        self.maneuver_flanks
+                            .get(&own.id)
+                            .copied()
+                            .unwrap_or((1., 0)),
+                    ),
+                    request.firing_limit,
+                ) {
+                    // Raid activation excludes assignment limits. Reuse its free
+                    // movement disk for the COMPLETE secondary F outer/tempo cap.
+                    let secondary = if self.maneuver_mode == RaidManeuverAnchor::ObservedObjectiveTempo {
+                        outer
+                    } else {
+                        outer.min(request.preferred.distance(combat) + 64.)
+                    };
+                    request.movement_limit = Some((combat, secondary));
+                    request
+                        .exclusion_zones
+                        .push((combat, request.minimum_firing_distance));
+                    request.preferred = point;
+                    request.minimum_firing_distance = minimum;
+                    request.firing_limit =
+                        Some((maximum.0, maximum.1.min(point.distance(maximum.0) + 64.)));
+                    request.allow_annulus_recovery &= supported_annulus_recovery(
+                        own.id,
+                        Some(target.id),
+                        snapshot,
+                        engagement_units,
+                        held_units,
+                        &authorized,
+                    );
+                    requested.insert(request.unit, point);
+                } else {
+                    complete_maneuver_requests = false;
+                }
+            }
+        }
+        if !complete_maneuver_requests {
+            // No member may keep an unrewritten F-only request in a claimed
+            // P/F group. Restore the entire real ordinary executor before
+            // terrain search or candidate certification can consume it.
+            requests = maneuver_legacy.take().expect("ordinary F requests");
+            requested = maneuver_requested.take().expect("ordinary F destinations");
+            primary = None;
+            if let Some(report) = maneuver_anchor.as_mut() {
+                report.reason = ManeuverAnchorReason::UnsupportedRequestEnvelope;
+            }
+        }
+        if maneuver_anchor.is_some() && primary.is_none() {
+            self.maneuver_context = None;
+            self.maneuver_flanks.clear();
+            self.terrain_state.clear();
+        }
+        let force_ordinary = maneuver_anchor.as_ref().is_some_and(|r| {
+            primary.is_none() && r.reason != ManeuverAnchorReason::AlreadyCombatFocus
+        });
+        let preference_enabled = !self.terrain_mode.is_off() && !force_ordinary;
+        let terrain_focus=primary.or(focus).or_else(|| {
+            if order.kind!=MissionKind::Raid {return None;}
+            let target=order.target?;
+            if !matches!(order.success,SuccessCondition::Destroy {target:requested} if requested==target) {return None;}
+            snapshot.current_contacts().find(|c|c.id==target&&c.position_error<=64.0&&order.region.contains(c.position))
+        });
+        let mut terrain_pass =
+            if (preference_enabled || primary.is_some()) && allowed && terrain_focus.is_some() {
+                snapshot.known_terrain.as_deref().and_then(|terrain| {
+                    crate::terrain_positioning::TerrainPass::for_mode(terrain, self.terrain_mode)
+                })
+            } else {
+                None
+            };
+        let maneuver_compatibility = maneuver_legacy.as_ref().map(|legacy| {
+            legacy.iter().filter(|r| !r.fixed).map(|r| (r.unit,
+                crate::terrain_positioning::SecondaryCompatibility::new(r, self.maneuver_mode)))
+                .collect::<BTreeMap<_,_>>()
+        });
+        if let (Some(pass), Some(secondary)) = (terrain_pass.as_mut(), maneuver_compatibility.as_ref()) {
+            pass.conjoin_requests(secondary);
+        }
+        if terrain_pass.is_none() && self.terrain_state.choice_enabled() {
+            self.terrain_state.clear();
+        }
+        // Height-dependent reach is not a circle. Use a conservative circle
+        // only to bound search, then recheck every actual displaced candidate.
+        let mut height_rules = BTreeMap::new();
+        let mut height_range_unknown = vec![];
+        for request in &mut requests {
+            let Some(own) = snapshot.own(request.unit).filter(|own| {
+                snapshot
+                    .profiles
+                    .get(&own.definition)
+                    .is_some_and(|profile| profile.combat.range_envelope.is_some())
+            }) else {
+                continue;
+            };
+            let Some((center, _)) = request.firing_limit else {
+                continue;
+            };
+            let target = if witness_limit.is_some_and(|(id, _, _)| id == own.id) {
+                sight_focus.filter(|contact| contact.position == center)
+            } else {
+                focus.filter(|contact| contact.position == center)
+            };
+            let Some(target) = target else {
+                height_range_unknown.push(own.id);
+                continue;
+            };
+            let Some(bound) = range_context.maximum_primary_reach(own, target) else {
+                // Preserve the nominal heuristic when enabled facts are unknown;
+                // disclose it, and leave the native firing gate authoritative.
+                height_range_unknown.push(own.id);
+                continue;
+            };
+            let inner_band = request.minimum_firing_distance > 0.;
+            let mut outer = (bound * 0.98 - target.position_error).max(0.);
+            if let Some((_, _, sight_cap)) = witness_limit.filter(|(id, _, _)| *id == own.id) {
+                outer = outer.min(sight_cap);
+            }
+            request.firing_limit = Some((center, outer));
+            request.minimum_firing_distance = if inner_band { request.radius + 24. } else { 0. };
+            // The height predicate can carve a narrow, asymmetric part out of
+            // this bounding annulus. Use the existing bounded interior probes
+            // after ordinary allocation, without displacing placed peers.
+            request.allow_annulus_recovery = true;
+            height_rules.insert(own.id, (target, inner_band));
+        }
+        let approach = self.approach_stations;
+        let lane_guard = (!self.release_lanes.lanes.is_empty()).then(|| {
+            crate::factory_release_lanes::QuietStationGuard::new(snapshot, &self.release_lanes)
+        });
+        // Only existing quiet owner proposals may change their station. This
+        // never turns an engaged, scout, held or fixed peer into a utility mover.
+        let lane_units: BTreeSet<_> = movers
+            .iter()
+            .filter(|(u, _, p)| {
+                allowed
+                    && focus.is_none()
+                    && matches!(order.kind, MissionKind::Hold | MissionKind::Defend)
+                    && !held_units.contains(&u.id)
+                    && u.role == UnitRole::Combat
+                    && matches!(
+                        p.command,
+                        CoreCommand::CombatIntent {
+                            target: None,
+                            pursuit: false,
+                            ..
+                        }
+                    )
+            })
+            .map(|(u, _, _)| u.id)
+            .collect();
+        // Retain phase/ownership only, never a cached path or transit proof.
+        // A unit must complete ingress after its first vertex clears the lane.
+        self.ingress_cohorts.retain(|unit,cohort| {
+            lane_units.contains(unit) && !self.assignment_limits.contains_key(unit)
+                && movers.iter().any(|(u,_,p)|u.id==*unit && cohort.matches(snapshot,order,p))
+        });
+        let continuing: BTreeSet<UnitId> = if self.witness_capture {
+            self.ingress_cohorts.keys().copied().collect()
+        } else {
+            BTreeSet::new()
+        };
+        let cohort_full = self.ingress_cohorts.len() >= 128;
+        let ingress_units: BTreeSet<_> = movers.iter().filter(|(u,_,p)| {
+            lane_units.contains(&u.id) && !self.assignment_limits.contains_key(&u.id)
+                && (self.ingress_cohorts.contains_key(&u.id)
+                    || (self.ingress_cohorts.len()<128 && crate::factory_release_ingress::eligible(snapshot,&self.release_lanes,order,p).is_some()))
+        }).map(|(u,_,_)|u.id).take(128).collect();
+        let allocate = |requests: &[SlotRequest], region, map_size, spacing| {
+            if height_rules.is_empty()
+                && self.release_lanes.lanes.is_empty()
+                && maneuver_legacy.is_none()
+            {
+                return if approach {
+                    allocate_slots_approach(requests, region, map_size, spacing)
+                } else {
+                    allocate_slots(requests, region, map_size, spacing)
+                };
+            }
+            allocate_slots_with_recovery(
+                requests,
+                region,
+                map_size,
+                spacing,
+                approach,
+                |request, point| {
+                    if !request.fixed
+                        && maneuver_compatibility
+                            .as_ref()
+                            .and_then(|rs| rs.get(&request.unit))
+                            .is_some_and(|secondary| {
+                                !secondary.allows_endpoint(point, order.region, snapshot.map_size)
+                            })
+                    {
+                        return false;
+                    }
+                    if !request.fixed && lane_units.contains(&request.unit) {
+                        let Some(own) = snapshot.own(request.unit) else {
+                            return false;
+                        };
+                        // Unknown source radius is not proof of a clear lane.
+                        let Some(radius) = snapshot
+                            .profiles
+                            .get(&own.definition)
+                            .map(|p| p.combat.radius)
+                            .filter(|r| r.is_finite() && *r > 0.)
+                        else {
+                            return false;
+                        };
+                        if ingress_units.contains(&request.unit) {
+                            // This is only a FINAL station candidate. A complete
+                            // body/terrain/threat-cleared route is mandatory
+                            // after selection, before emitting any transit leg.
+                            if !self.release_lanes.allows_station(point,radius) {return false;}
+                        } else if !self
+                            .release_lanes
+                            .allows_escape(own.position, point, radius)
+                        {
+                            return false;
+                        }
+                        if !ingress_units.contains(&request.unit) && requested.get(&request.unit).is_some_and(|raw| {
+                            !self.release_lanes.allows_escape(own.position, *raw, radius)
+                        }) && !lane_guard
+                            .as_ref()
+                            .is_some_and(|guard| guard.allows(request.unit, point))
+                        {
+                            return false;
+                        }
+                    }
+                    let Some(&(target, inner_band)) = height_rules.get(&request.unit) else {
+                        return true;
+                    };
+                    let Some(own) = snapshot.own(request.unit) else {
+                        return false;
+                    };
+                    let Some(reach) = range_context.primary_reach_at(own, point, target) else {
+                        return false;
+                    };
+                    let distance = point.distance(target.position);
+                    distance + target.position_error <= reach * 0.98
+                        && (!inner_band
+                            || distance >= (reach * 0.75).max(request.minimum_firing_distance))
+                },
+                &ingress_units,
+            )
+        };
+        let previous_terrain: BTreeSet<_> = requests
+            .iter()
+            .filter(|r| self.terrain_state.contains(r.unit))
+            .map(|r| r.unit)
+            .collect();
+        let original_requests = terrain_pass
+            .as_ref()
+            .filter(|_| preference_enabled)
+            .map(|_| {
+                let mut originals = requests.clone();
+                for r in &mut originals {
+                    if self.terrain_state.contains(r.unit)
+                        && let Some(point) = requested.get(&r.unit)
+                    {
+                        r.preferred = *point;
+                    }
+                }
+                originals
+            });
+        // Establish an untouched ordinary fallback before trying terrain. This
+        // prevents one hill-seeking unit from cancelling a peer's native job.
+        let baseline_allocation = original_requests
+            .as_ref()
+            .map(|rs| allocate(rs, order.region, snapshot.map_size, spacing));
+        if self.terrain_mode == TerrainPositioning::TacticalHighGround
+            && let Some(originals) = &original_requests
+        {
+            requests = originals.clone();
+        }
+        let mut terrain_refuges = if let (true, Some(pass), Some(focus)) =
+            (preference_enabled, terrain_pass.as_mut(), terrain_focus)
+        {
+            let tokens = movers
+                .iter()
+                .map(|(u, _, p)| (u.id, (p.owner, p.epoch)))
+                .collect();
+            self.terrain_state.prefer_with_baselines(
+                pass,
+                snapshot,
+                order,
+                focus,
+                &mut requests,
+                &tokens,
+                engagement_units,
+                held_units,
+                original_requests.as_deref(),
+            )
+        } else {
+            BTreeMap::new()
+        };
+        for r in &mut requests {
+            if previous_terrain.contains(&r.unit)
+                && !terrain_refuges.contains_key(&r.unit)
+                && let Some(original) = original_requests
+                    .as_ref()
+                    .and_then(|rs| rs.iter().find(|original| original.unit == r.unit))
+            {
+                *r = original.clone();
+            }
+        }
+        let mut allocation = allocate(&requests, order.region, snapshot.map_size, spacing);
+        if !terrain_refuges.is_empty() {
+            let baseline = baseline_allocation.as_ref().expect("terrain baseline");
+            let rejected = terrain_refuges.iter().any(|(id, point)| {
+                allocation
+                    .positions
+                    .get(id)
+                    .is_none_or(|actual| actual.distance(*point) > 0.01)
+            });
+            let invalid = if let Some(pass) = terrain_pass.as_mut() {
+                requests.iter().filter(|r| !r.fixed).any(|r| {
+                    let changed =
+                        allocation.positions.get(&r.unit) != baseline.positions.get(&r.unit);
+                    if !changed && !terrain_refuges.contains_key(&r.unit) {
+                        return false;
+                    }
+                    let (Some(unit), Some(class), Some(&point)) = (
+                        snapshot.own(r.unit),
+                        snapshot.own_movement_classes.get(&r.unit),
+                        allocation.positions.get(&r.unit),
+                    ) else {
+                        return true;
+                    };
+                    !pass.reachable(r, class, unit.position, point)
+                })
+            } else {
+                true
+            };
+            if rejected || invalid {
+                for id in terrain_refuges.keys().copied() {
+                    self.terrain_state.forget(id);
+                }
+                terrain_refuges.clear();
+                requests = original_requests.expect("terrain originals");
+                allocation = baseline_allocation.expect("terrain fallback");
+            }
+        }
+        if let Some(legacy) = &maneuver_legacy {
+            let mut complete = true;
+            for r in requests.iter().filter(|r| !r.fixed) {
+                let own = snapshot.own(r.unit).expect("mover");
+                let maximum = (own.speed * 8.).min(384.).min(
+                    own.speed
+                        * order
+                            .deadline
+                            .min(order.expires)
+                            .0
+                            .saturating_sub(snapshot.tick.0) as f32
+                        / 30.,
+                );
+                let certified = (|| {
+                    let point = *allocation.positions.get(&r.unit)?;
+                    if !crate::terrain_positioning::geometry_legal(
+                        r,
+                        point,
+                        order.region,
+                        snapshot.map_size,
+                    ) {
+                        return None;
+                    }
+                    let class = snapshot.own_movement_classes.get(&r.unit)?;
+                    let path = terrain_pass.as_mut()?.certified_path(
+                        r,
+                        class,
+                        own.position,
+                        point,
+                        f64::from(maximum),
+                    )?;
+                    if !crate::terrain_route_guards::RouteMovementGuard::from_slot_request(
+                        r, snapshot,
+                    )
+                    .allows_path(own.position, &path)
+                    {
+                        return None;
+                    }
+                    if !order.constraints.iter().all(|c| match c {
+                        HardConstraint::StayWithin { region } => {
+                            path.iter().all(|p| region.contains(*p))
+                        }
+                        HardConstraint::NoPursuit => true,
+                        _ => false,
+                    }) {
+                        return None;
+                    }
+                    if crate::terrain_choice_facts::measure_path_shapes(
+                        snapshot, r.unit, r.radius, &path,
+                    )
+                    .admission_clear()
+                        != Some(true)
+                    {
+                        return None;
+                    }
+                    let moving: BTreeSet<_> = movers.iter().map(|(u, _, _)| u.id).collect();
+                    let mut foreign = vec![];
+                    for body in snapshot
+                        .units
+                        .iter()
+                        .filter(|u| u.health > 0. && !moving.contains(&u.id))
+                    {
+                        let radius = snapshot.profiles.get(&body.definition)?.combat.radius;
+                        if !radius.is_finite() || radius <= 0. {
+                            return None;
+                        }
+                        foreign.push(crate::static_footprint::CircleBody {
+                            center: body.position,
+                            radius,
+                        });
+                    }
+                    if crate::static_footprint::evaluate_path(
+                        &path,
+                        r.radius,
+                        &[],
+                        &foreign,
+                        None,
+                        0,
+                        0,
+                    )
+                    .admission_clear()
+                        != Some(true)
+                    {
+                        return None;
+                    }
+                    Some(())
+                })()
+                .is_some();
+                if !certified {
+                    complete = false;
+                    break;
+                }
+            }
+            if complete {
+                if let Some(report) = maneuver_anchor.as_mut() {
+                    report.applied = true;
+                }
+            } else {
+                requests = legacy.clone();
+                requested = maneuver_requested.clone().expect("legacy requests");
+                allocation = if approach {
+                    allocate_slots_approach(&requests, order.region, snapshot.map_size, spacing)
+                } else {
+                    allocate_slots(&requests, order.region, snapshot.map_size, spacing)
+                };
+                terrain_refuges.clear();
+                self.terrain_state.clear();
+                self.maneuver_context = None;
+                self.maneuver_flanks.clear();
+                if let Some(report) = maneuver_anchor.as_mut() {
+                    report.applied = false;
+                    report.reason = ManeuverAnchorReason::IncompatibleFullGroup;
+                }
+            }
+        }
+        if self.capture_navigation_guards {
+            for request in &requests {
+                self.navigation_guards.insert(
+                    request.unit,
+                    crate::terrain_route_guards::RouteMovementGuard::from_slot_request(
+                        request, snapshot,
+                    ),
+                );
+            }
+        }
+        let terrain_touched: BTreeSet<_> = terrain_refuges.keys().copied().collect();
         if witness_limit.is_some_and(|(id, _, _)| !allocation.positions.contains_key(&id)) {
             sight_conflict = Some("target_sight_station_blocked_by_existing_constraints");
         }
@@ -1087,11 +1962,22 @@ impl CombatPositioner {
         // Extend the same avoidance bearing beyond its prediction horizon so
         // native braking does not treat every local adjustment as a final stop.
         travel_waypoints.retain(|id, point| {
+            // A scalar transit annulus cannot prove a height-dependent station
+            // band. Preserve the checked allocator point for this opt-in case.
+            if height_rules.contains_key(id) {
+                return false;
+            }
             let r = requests
                 .iter()
                 .find(|r| r.unit == *id)
                 .expect("travel request");
             let u = snapshot.own(*id).expect("own travel unit");
+            if maneuver_anchor.as_ref().is_some_and(|r| r.applied)
+                && !crate::terrain_route_guards::RouteMovementGuard::from_slot_request(r, snapshot)
+                    .allows_path(u.position, &[u.position, *point])
+            {
+                return false;
+            }
             let margin = if self.supported_station_recovery {
                 r.boundary_margin
             } else {
@@ -1099,6 +1985,13 @@ impl CombatPositioner {
             };
             let valid = |p: Point2| {
                 order.region.contains(p)
+                    && (!lane_units.contains(id)
+                        || (self.release_lanes.allows_escape(u.position, p, r.radius)
+                            && (requested.get(id).is_none_or(|raw| {
+                                self.release_lanes.allows_escape(u.position, *raw, r.radius)
+                            }) || lane_guard
+                                .as_ref()
+                                .is_some_and(|guard| guard.allows(*id, p)))))
                     && witness_limit.is_none_or(|(unit, target, reach)| {
                         unit != *id
                             || (p.distance(target) <= reach.max(u.position.distance(target))
@@ -1147,6 +2040,176 @@ impl CombatPositioner {
             }
             valid(*point)
         });
+        if let Some(pass) = terrain_pass.as_mut() {
+            let invalid: Vec<_> = travel_waypoints
+                .iter()
+                .filter_map(|(&id, &point)| {
+                    if !terrain_touched.contains(&id) {
+                        return None;
+                    }
+                    let valid = requests.iter().find(|r| r.unit == id).is_some_and(|r| {
+                        snapshot
+                            .own(id)
+                            .zip(snapshot.own_movement_classes.get(&id))
+                            .is_some_and(|(unit, class)| {
+                                pass.reachable(r, class, unit.position, point)
+                            })
+                    });
+                    (!valid).then_some(id)
+                })
+                .collect();
+            for id in invalid {
+                travel_waypoints.remove(&id);
+                travel_holds.insert(id);
+            }
+        }
+        let mut release_ingress=vec![];
+        let mut witnessed: BTreeMap<UnitId,(Option<Point2>,IngressDecision,Option<RouteFacts>)> = BTreeMap::new();
+        // Copy before later route admission can remove a selected station.
+        // Instrumentation observes the real search; it never repeats it.
+        let slot_allocation_capture = if self.witness_capture
+            && ingress_units.iter().any(|unit| !allocation.positions.contains_key(unit))
+        {
+            Some(crate::factory_release_witness::SlotAllocationInputs::capture(
+                &requests, spacing, &allocation.positions, &ingress_units,
+                &self.release_lanes.lanes, &height_rules.keys().copied().collect(),
+            ))
+        } else {
+            None
+        };
+        for (own,_,proposal) in &movers {
+            if !ingress_units.contains(&own.id) {continue;}
+            let Some(&final_station)=allocation.positions.get(&own.id) else {
+                if let Some(cohort)=self.ingress_cohorts.get_mut(&own.id) {cohort.final_goal=None;}
+                if self.witness_capture {
+                    witnessed.insert(own.id,(None,IngressDecision::NoCandidate {unplaced:allocation.unplaced.contains(&own.id)},None));
+                }
+                continue;
+            };
+            let continuation=self.ingress_cohorts.get(&own.id);
+            let mut facts=RouteFacts::default();
+            let hold=travel_holds.contains(&own.id);
+            let planned=if hold {Err(None)} else {
+                crate::factory_release_ingress::plan(snapshot,&self.release_lanes,order,proposal,final_station,continuation,&mut facts).map_err(Some)
+            };
+            if self.witness_capture {
+                let decision=match &planned {
+                    Ok(ingress)=>IngressDecision::Planned {path_waypoints:ingress.path.len()},
+                    Err(None)=>IngressDecision::TravelHold,
+                    Err(Some(refusal))=>IngressDecision::IngressRefused {refusal:*refusal},
+                };
+                witnessed.insert(own.id,(Some(final_station),decision,(!hold).then_some(facts)));
+            }
+            if let Ok(ingress)=planned {
+                travel_waypoints.insert(own.id,ingress.first_waypoint);
+                self.navigation_guards.entry(own.id).or_default().prequalified_transit=Some(ingress.proof);
+                self.ingress_cohorts.insert(own.id,ingress.cohort);
+                release_ingress.push(ReleaseIngressRecord {unit:own.id,final_station:ingress.final_station,path:ingress.path});
+            } else {
+                // A previously validated goal is not silently continued when a
+                // new allocation or current geometry cannot prove its route.
+                if let Some(cohort)=self.ingress_cohorts.get_mut(&own.id) {cohort.final_goal=None;}
+                allocation.positions.remove(&own.id);
+                if !allocation.unplaced.contains(&own.id) {allocation.unplaced.push(own.id);}
+                travel_waypoints.remove(&own.id);
+                self.navigation_guards.remove(&own.id);
+            }
+        }
+        if self.witness_capture {
+            let mut batch=IngressWitnessBatch::new(snapshot,order,BatchEntry::Evaluated,!self.release_lanes.lanes.is_empty(),movers.len(),&self.witness_roster);
+            batch.slot_allocation = slot_allocation_capture;
+            let units: BTreeSet<UnitId>=self.witness_roster.iter().copied().chain(movers.iter().map(|(u,_,_)|u.id)).collect();
+            for unit in units {
+                let Some((own,_,proposal))=movers.iter().find(|(u,_,_)|u.id==unit) else {
+                    batch.push(no_proposal_witness(snapshot,order,&proposals,unit));
+                    continue;
+                };
+                let quiet=matches!(proposal.command,CoreCommand::CombatIntent {target:None,pursuit:false,..});
+                let facts=EligibilityFacts {
+                    positioning_allowed:allowed,
+                    kind_hold_or_defend:matches!(order.kind,MissionKind::Hold|MissionKind::Defend),
+                    engagement_focus:focus.is_some(),
+                    engagement_unit:engagement_units.contains(&unit),
+                    held:held_units.contains(&unit),
+                    role_combat:Some(own.role==UnitRole::Combat),
+                    quiet_intent:Some(quiet),
+                    explicit_assignment:self.assignment_limits.contains_key(&unit),
+                    lane_unit:lane_units.contains(&unit),
+                    continuing_cohort:continuing.contains(&unit),
+                    cohort_cap_reached:cohort_full,
+                };
+                let (selected, decision, route) = match witnessed.remove(&unit) {
+                    Some(recorded) => recorded,
+                    None if !facts.lane_unit || facts.explicit_assignment => {
+                        (None, IngressDecision::NotIngressUnit, None)
+                    }
+                    None => match crate::factory_release_ingress::eligible_checked(
+                        snapshot,
+                        &self.release_lanes,
+                        order,
+                        proposal,
+                    ) {
+                        Err(refusal) => (None, IngressDecision::NotEligible { refusal }, None),
+                        Ok(_) => (None, IngressDecision::CohortCapReached, None),
+                    },
+                };
+                let radius = snapshot
+                    .profiles
+                    .get(&own.definition)
+                    .map(|p| p.combat.radius)
+                    .filter(|r| r.is_finite() && *r > 0.);
+                let leash = order.target.and_then(|t| snapshot.own(t)).map(|a| Region {
+                    center: a.position,
+                    radius: 256.,
+                });
+                let lane = radius.and_then(|r| {
+                    crate::factory_release_ingress::source_lane(
+                        &self.release_lanes,
+                        own.position,
+                        r,
+                    )
+                });
+                let mut unknown = vec![];
+                if leash.is_none() {
+                    unknown.push("final_leash");
+                }
+                if radius.is_none() {
+                    unknown.push("source_lane_factory");
+                }
+                batch.push(IngressWitness {
+                    unit,
+                    role: Some(own.role),
+                    movement_class: snapshot.own_movement_classes.get(&unit).cloned(),
+                    owner:Some(proposal.owner),
+                    epoch:Some(proposal.epoch),
+                    mission:order.key(),
+                    tick:snapshot.tick,
+                    proposal:Some(proposal.id),
+                    unit_position:Some(own.position),
+                    parent_authority:crate::factory_release_witness::parent_authority(order,Some(proposal)),
+                    final_leash:leash,
+                    source_lane_factory:lane,
+                    eligibility:Some(facts),
+                    selected_final:selected,
+                    decision,
+                    route,
+                    unknown,
+                });
+            }
+            self.witness_batch=Some(batch);
+        }
+        let mut terrain_choices = self.terrain_state.take_choice_captures();
+        for row in &mut terrain_choices {
+            row.allocated_station = terrain_refuges
+                .get(&row.unit)
+                .copied()
+                .filter(|point| allocation.positions.get(&row.unit) == Some(point));
+            row.allocation_accepted =
+                row.proposed_station.is_some() && row.proposed_station == row.allocated_station;
+            if row.proposed_station.is_some() && !row.allocation_accepted {
+                row.reason = Some("station_rejected_by_final_positioner_allocation");
+            }
+        }
         let report = PositioningReport {
             phase: if superior {
                 "screen_superior"
@@ -1158,8 +2221,13 @@ impl CombatPositioner {
                 "formation"
             },
             focus: focus.map(|c| c.id),
+            maneuver_anchor,
             travel_waypoints: travel_waypoints.iter().map(|(&id, &p)| (id, p)).collect(),
             travel_holds: travel_holds.iter().copied().collect(),
+            terrain_refuges: terrain_refuges.into_iter().collect(),
+            terrain_choices,
+            height_range_unknown,
+            release_ingress,
             minimum_spacing: spacing,
             enemy_to_own_power: ratio,
             blocked_units: allocation.unplaced.clone(),
@@ -1311,8 +2379,933 @@ fn direction(from: Point2, to: Point2) -> (f32, f32) {
 }
 
 #[cfg(test)]
-mod tests {
+#[path = "factory_release_witness_tests.rs"]
+mod witness_tests;
+
+#[cfg(test)]
+pub(crate) mod tests {
     use super::*;
+
+    #[test]
+    fn codex_review_invalidated_cohort_is_not_reported_as_current_continuation() {
+        let (order,mut snapshot,mut proposals,mut lanes)=leased_release_ingress_fixture();
+        let mut positioner=CombatPositioner::default();
+        positioner.configure_ingress_witnesses(true,BTreeSet::from([UnitId(1)]));
+        positioner.configure_navigation_guards(true);
+        positioner.set_factory_release_lanes(lanes.clone());
+        positioner.process(&order,&snapshot,proposals.clone(),false,&BTreeSet::new(),&BTreeSet::new());
+        assert!(positioner.ingress_cohorts.contains_key(&UnitId(1)));
+        snapshot.tick=Tick(snapshot.tick.0+15);lanes.tick=snapshot.tick;
+        proposals[0].epoch+=1;proposals[0].id=ProposalId(36);
+        positioner.set_factory_release_lanes(lanes);
+        positioner.process(&order,&snapshot,proposals,false,&BTreeSet::new(),&BTreeSet::new());
+        let batch=positioner.take_ingress_witnesses().unwrap();
+        let row=batch.witnesses.iter().find(|r|r.unit==UnitId(1)).unwrap();
+        assert!(!row.eligibility.as_ref().unwrap().continuing_cohort,"old epoch cohort was removed before actual ingress selection");
+    }
+
+    pub(crate) fn leased_release_ingress_fixture() -> (MissionOrder, ActorSnapshot, Vec<CommandProposal>, crate::factory_release_lanes::FactoryReleaseLanes) {
+        use crate::factory_release_lanes::FactoryStaticBodyBounds;
+        let (mut order, _, _) = setup(1);
+        let (mut s, mut lanes) = crate::factory_release_lanes::tests::captured_release_fixture();
+        s.tick = Tick(2550);
+        let layer=&mut std::sync::Arc::make_mut(s.known_terrain.as_mut().unwrap()).passability[0];
+        layer.cols=64; layer.rows=64; layer.cell_size_x=64.; layer.cell_size_z=64.; layer.passable=vec![true;4096];
+        s.units[0].position = Point2::new(1195.8756, 736.);
+        s.units[1].position = Point2::new(1120., 736.);
+        s.units[2].position = Point2::new(1172.8756, 736.);
+        s.units[2].definition = "armrock".into();
+        s.profiles.get_mut("armpw").unwrap().combat.ground_movement = true;
+        let mut rocket = s.profiles["armpw"].clone();
+        rocket.name = "armrock".into();
+        rocket.combat.radius = 12.;
+        s.profiles.insert(rocket.name.clone(), rocket);
+        let mut mex = s.profiles["armlab"].clone();
+        mex.name = "armmex".into();
+        mex.role = UnitRole::Structure;
+        mex.combat.radius = 16.;
+        mex.range = 0.;
+        mex.damage = 0.;
+        s.profiles.insert(mex.name.clone(), mex);
+        let mut asset = s.units[1].clone();
+        asset.id = UnitId(30);
+        asset.definition = "armmex".into();
+        asset.role = UnitRole::Structure;
+        asset.position = Point2::new(768., 768.);
+        asset.range = 0.;
+        s.units.push(asset);
+        lanes.tick = s.tick;
+        lanes.lanes[0].start = Point2::new(1144., 736.);
+        lanes.lanes[0].end = Point2::new(1183.01, 736.);
+        lanes.lanes[0].product_radius = 15.;
+        lanes.static_bodies = Some(BTreeMap::from([
+            (UnitId(10),FactoryStaticBodyBounds {min:Point2::new(1072.,688.),max:Point2::new(1168.,784.)}),
+            (UnitId(30),FactoryStaticBodyBounds {min:Point2::new(752.,752.),max:Point2::new(784.,784.)}),
+        ]));
+        order.kind = MissionKind::Defend;
+        order.region = Region {center:Point2::new(2048.,2048.),radius:5792.6187};
+        order.constraints = vec![HardConstraint::StayWithin {region:order.region}];
+        order.rally = Point2::new(1009.32245,997.83093);
+        order.target = Some(UnitId(30));
+        order.success = SuccessCondition::ProtectUntil {target:UnitId(30),tick:Tick(6000)};
+        order.deadline = Tick(6000);
+        order.expires = Tick(6000);
+        let proposals = vec![CommandProposal {id:ProposalId(35),owner:ControllerId(1030),epoch:2,mission:Some(order.key()),valid_until:Tick(6000),command:CoreCommand::CombatIntent {unit:UnitId(1),destination:Some(Point2::new(768.,768.)),target:None,pursuit:false}}];
+        (order,s,proposals,lanes)
+    }
+
+    #[test]
+    fn release_ingress_actual_2550_leased_defender_routes_to_final_asset_leash() {
+        let (order,s,proposals,lanes)=leased_release_ingress_fixture();
+        let mut positioner=CombatPositioner::default();
+        positioner.configure_navigation_guards(true);
+        positioner.set_factory_release_lanes(lanes.clone());
+        let (commands,report)=positioner.process(&order,&s,proposals.clone(),false,&BTreeSet::new(),&BTreeSet::new());
+        let report=report.unwrap();
+        assert!(!report.blocked_units.contains(&UnitId(1)),"actual tangent-body ingress must not be treated as an impossible final station");
+        let station=report.stations.iter().find(|(id,_)|*id==UnitId(1)).expect("final station remains explicit").1;
+        assert!(station.distance(Point2::new(768.,768.))<=256.);
+        let CoreCommand::CombatIntent {destination:Some(first),target:None,pursuit:false,..}=commands[0].command else {panic!("owner must issue a proved transit leg, not cancel")};
+        assert_ne!(first,station,"the factory obstacle requires more than one straight leg");
+        assert!(crate::factory_release_lanes::quiet_segment_clear(&s,&lanes,UnitId(1),first));
+        let route=&report.release_ingress[0];
+        assert_eq!(route.final_station,station);
+        assert_eq!(route.path.first(),Some(&s.units[0].position));
+        assert_eq!(route.path.last(),Some(&station));
+        let guard=crate::factory_release_lanes::QuietStationGuard::new(&s,&lanes);
+        assert!(route.path.windows(2).all(|edge|guard.allows_segment(UnitId(1),edge[0],edge[1])
+            && lanes.allows_transit_segment(s.units[0].position,edge[0],edge[1],11.)));
+        let proof=positioner.navigation_guards()[&UnitId(1)].prequalified_transit.as_ref().unwrap();
+        assert_eq!((proof.tick,proof.unit,proof.owner,proof.epoch,proof.mission,proof.from,proof.to),(s.tick,UnitId(1),ControllerId(1030),2,order.key(),s.units[0].position,first));
+        let before=&proposals[0]; let after=&commands[0];
+        assert_eq!((before.id,before.owner,before.epoch,before.mission,before.valid_until),(after.id,after.owner,after.epoch,after.mission,after.valid_until));
+    }
+
+    #[test]
+    fn release_ingress_continues_after_capsule_exit_and_reproves_current_facts() {
+        let (order,mut s,mut proposals,mut lanes)=leased_release_ingress_fixture();
+        let mut positioner=CombatPositioner::default();
+        positioner.configure_navigation_guards(true);
+        positioner.set_factory_release_lanes(lanes.clone());
+        let (_,report)=positioner.process(&order,&s,proposals.clone(),false,&BTreeSet::new(),&BTreeSet::new());
+        let first=report.unwrap().travel_waypoints.iter().find(|(u,_)|*u==UnitId(1)).unwrap().1;
+        assert!(lanes.allows_station(first,11.),"fixture first vertex must actually leave capsule");
+        s.units[0].position=first;
+        s.tick=Tick(2565); lanes.tick=s.tick; proposals[0].id=ProposalId(36);
+        positioner.set_factory_release_lanes(lanes.clone());
+        let (_,report)=positioner.process(&order,&s,proposals.clone(),false,&BTreeSet::new(),&BTreeSet::new());
+        let report=report.unwrap();
+        assert!(!report.release_ingress.is_empty(),"still outside asset leash needs fresh multileg proof after capsule exit");
+        let proof=positioner.navigation_guards()[&UnitId(1)].prequalified_transit.as_ref().unwrap();
+        assert_eq!(proof.tick,s.tick); assert_eq!(proof.from,first);
+        // Unknown current public geometry cannot reuse the prior proof or chord.
+        s.tick=Tick(2580); lanes.tick=s.tick; lanes.public_map_rectangles=None;
+        positioner.set_factory_release_lanes(lanes.clone());
+        let (commands,report)=positioner.process(&order,&s,proposals.clone(),false,&BTreeSet::new(),&BTreeSet::new());
+        assert!(matches!(commands[0].command,CoreCommand::CancelOrders {..}));
+        assert!(report.unwrap().blocked_units.contains(&UnitId(1)));
+        assert!(positioner.navigation_guards().get(&UnitId(1)).is_none_or(|g|g.prequalified_transit.is_none()));
+        assert!(positioner.ingress_cohorts[&UnitId(1)].final_goal.is_none());
+        // The failed goal must remain pending, rather than reverting next tick
+        // to an unchecked straight command after the cohort left the capsule.
+        s.tick=Tick(2595); lanes.tick=s.tick; positioner.set_factory_release_lanes(lanes);
+        let (commands,_)=positioner.process(&order,&s,proposals,false,&BTreeSet::new(),&BTreeSet::new());
+        assert!(matches!(commands[0].command,CoreCommand::CancelOrders {..}));
+    }
+
+    #[test]
+    fn release_ingress_never_widens_actual_stay_within_or_unknown_body_proof() {
+        let (mut order,s,proposals,mut lanes)=leased_release_ingress_fixture();
+        for narrow in [true,false] {
+            let mut positioner=CombatPositioner::default();
+            positioner.configure_navigation_guards(true);
+            if narrow {order.constraints=vec![HardConstraint::StayWithin {region:Region {center:Point2::new(768.,768.),radius:256.}}];}
+            else {order.constraints.clear(); lanes.static_bodies=None;}
+            positioner.set_factory_release_lanes(lanes.clone());
+            let (commands,report)=positioner.process(&order,&s,proposals.clone(),false,&BTreeSet::new(),&BTreeSet::new());
+            let report=report.unwrap();
+            assert!(report.blocked_units.contains(&UnitId(1)));
+            assert!(report.release_ingress.is_empty());
+            assert!(report.stations.iter().all(|(u,_)|*u!=UnitId(1)));
+            assert!(matches!(commands[0].command,CoreCommand::CancelOrders {..}));
+        }
+    }
+
+    #[test]
+    fn release_ingress_preserves_role_permission_and_assignment_boundaries() {
+        let (order,s,proposals,lanes)=leased_release_ingress_fixture();
+        for mode in ["held","no reposition","assignment","targeted","terminal"] {
+            let mut order=order.clone(); let mut proposals=proposals.clone();
+            let mut positioner=CombatPositioner::default();
+            positioner.configure_navigation_guards(true); positioner.set_factory_release_lanes(lanes.clone());
+            let mut held=BTreeSet::new();
+            match mode {
+                "held" => {
+                    held.insert(UnitId(1));
+                }
+                "no reposition" => order
+                    .deviations
+                    .retain(|d| *d != PermittedDeviation::Reposition),
+                "assignment" => positioner.set_assignment_limits(BTreeMap::from([(
+                    UnitId(1),
+                    Region {
+                        center: Point2::new(768., 768.),
+                        radius: 256.,
+                    },
+                )])),
+                "targeted" => {
+                    if let CoreCommand::CombatIntent { target, .. } = &mut proposals[0].command {
+                        *target = Some(Target::Entity { unit: UnitId(99) });
+                    }
+                }
+                _ => {}
+            }
+            let (_,report)=positioner.process(&order,&s,proposals,mode=="terminal",&BTreeSet::new(),&held);
+            assert!(report.is_none_or(|r|r.release_ingress.is_empty()),"{mode}");
+            assert!(positioner.navigation_guards().values().all(|g|g.prequalified_transit.is_none()),"{mode}");
+        }
+    }
+
+    #[test]
+    fn release_lane_changes_preserve_unrelated_active_station_lease() {
+        let (order, snapshot, proposals) = terrain_setup(1);
+        let mut baseline = CombatPositioner::default();
+        let mut changed = CombatPositioner::default();
+        let engagement = BTreeSet::from([snapshot.units[0].id]);
+        for positioner in [&mut baseline, &mut changed] {
+            positioner.process(
+                &order,
+                &snapshot,
+                proposals.clone(),
+                false,
+                &engagement,
+                &BTreeSet::new(),
+            );
+        }
+        assert!(!changed.stations.is_empty());
+        let before: Vec<_> = changed
+            .stations
+            .iter()
+            .map(|(id, s)| (*id, s.point, s.requested, s.stopped, s.owner, s.epoch))
+            .collect();
+        let (_, mut lanes) = crate::factory_release_lanes::tests::captured_release_fixture();
+        lanes.tick = snapshot.tick;
+        changed.set_factory_release_lanes(lanes);
+        let after: Vec<_> = changed
+            .stations
+            .iter()
+            .map(|(id, s)| (*id, s.point, s.requested, s.stopped, s.owner, s.epoch))
+            .collect();
+        assert_eq!(
+            before, after,
+            "lane birth must preserve unrelated active lease"
+        );
+        let (a, ar) = baseline.process(
+            &order,
+            &snapshot,
+            proposals.clone(),
+            false,
+            &engagement,
+            &BTreeSet::new(),
+        );
+        let (b, br) = changed.process(
+            &order,
+            &snapshot,
+            proposals,
+            false,
+            &engagement,
+            &BTreeSet::new(),
+        );
+        assert_eq!(a, b);
+        assert_eq!(ar.unwrap().stations, br.unwrap().stations);
+        changed.set_factory_release_lanes(Default::default());
+        assert!(
+            !changed.stations.is_empty(),
+            "lane removal must preserve active lease"
+        );
+    }
+
+    #[test]
+    fn release_lane_prevents_cached_defender_station_with_owner_unchanged() {
+        let (mut order, _, _) = setup(1);
+        let (snapshot, lanes) = crate::factory_release_lanes::tests::captured_release_fixture();
+        order.kind = MissionKind::Defend;
+        order.region = Region {
+            center: Point2::new(2976., 3360.),
+            radius: 256.,
+        };
+        order.target = Some(UnitId(10));
+        order.deadline = Tick(10000);
+        order.expires = Tick(10000);
+        let proposal = CommandProposal {
+            id: ProposalId(71),
+            owner: ControllerId(11),
+            epoch: 9,
+            mission: Some(order.key()),
+            valid_until: Tick(9100),
+            command: CoreCommand::CombatIntent {
+                unit: UnitId(1),
+                destination: Some(snapshot.units[0].position),
+                target: None,
+                pursuit: false,
+            },
+        };
+        let mut positioner = CombatPositioner::default();
+        positioner.process(
+            &order,
+            &snapshot,
+            vec![proposal.clone()],
+            false,
+            &BTreeSet::new(),
+            &BTreeSet::new(),
+        );
+        positioner.set_factory_release_lanes(lanes.clone());
+        let (out, report) = positioner.process(
+            &order,
+            &snapshot,
+            vec![proposal.clone()],
+            false,
+            &BTreeSet::new(),
+            &BTreeSet::new(),
+        );
+        let station = report
+            .unwrap()
+            .stations
+            .into_iter()
+            .find(|(u, _)| *u == UnitId(1))
+            .unwrap()
+            .1;
+        assert!(
+            lanes.allows_station(station, 11.),
+            "cached defender station blocks release: {station:?}"
+        );
+        assert!(crate::factory_release_lanes::quiet_segment_clear(
+            &snapshot,
+            &lanes,
+            UnitId(1),
+            station
+        ));
+        let p = &out[0];
+        assert_eq!(
+            (p.id, p.owner, p.epoch, p.mission, p.valid_until),
+            (
+                proposal.id,
+                proposal.owner,
+                proposal.epoch,
+                proposal.mission,
+                proposal.valid_until
+            )
+        );
+        assert!(matches!(
+            p.command,
+            CoreCommand::CombatIntent {
+                destination: Some(_),
+                target: None,
+                pursuit: false,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn final_firing_station_uses_its_own_public_height_after_allocation() {
+        use crate::range_envelope::{PrimaryRangeEnvelope, RANGE_ENVELOPE_VERSION};
+        let (order, mut snapshot, proposals) = terrain_setup(1);
+        let map = std::sync::Arc::make_mut(snapshot.known_terrain.as_mut().unwrap());
+        map.heights = crate::terrain::ElevationGrid {
+            cols: 9,
+            rows: 9,
+            origin_x: 0.,
+            origin_z: 0.,
+            step_x: 64.,
+            step_z: 64.,
+            values: (0..81)
+                .map(|i| if i % 9 >= 6 { 200. } else { 0. })
+                .collect(),
+        };
+        for layer in &mut map.passability {
+            layer.passable.fill(true);
+        }
+        let own = snapshot.profiles.get_mut("line").unwrap();
+        own.combat.range_envelope = Some(PrimaryRangeEnvelope {
+            version: RANGE_ENVELOPE_VERSION,
+            ballistic: true,
+            nominal_range: 200.,
+            mount_height: 6.,
+            height_mod: 1.,
+            cylinder_targeting: 0.,
+            projectile_speed: 200.,
+            projectile_gravity: 100.,
+            height_boost_factor: -1.,
+        });
+        own.combat.aim_height = Some(6.);
+        snapshot
+            .profiles
+            .get_mut("enemy")
+            .unwrap()
+            .combat
+            .aim_height = Some(6.);
+        let mut positioner = CombatPositioner::default();
+        positioner.configure_navigation_guards(true);
+        let (_, report) = positioner.process(
+            &order,
+            &snapshot,
+            proposals.clone(),
+            false,
+            &BTreeSet::from([UnitId(1)]),
+            &BTreeSet::new(),
+        );
+        let report = report.unwrap();
+        let point = report
+            .stations
+            .iter()
+            .find(|(id, _)| *id == UnitId(1))
+            .expect("a legal high firing station exists")
+            .1;
+        let context = crate::combat_range::CombatRangeContext::new(&snapshot);
+        let target = &snapshot.contacts[0];
+        let reach = context
+            .primary_reach_at(&snapshot.units[0], point, target)
+            .unwrap();
+        let distance = point.distance(target.position);
+        assert!(
+            distance <= reach * 0.98 + 0.001,
+            "allocatedpoint {point:?}, distance{distance}, actualreach{reach}"
+        );
+        assert!(
+            distance + 0.001 >= reach * 0.75,
+            "candidate minimum standoff remains enforced"
+        );
+        assert!(positioner.navigation_guards()[&UnitId(1)].height_dependent_station);
+        let mut overlap = snapshot.contacts[0].clone();
+        overlap.id = UnitId(9999);
+        overlap.identity = Some("unknown-overlap".into());
+        snapshot.contacts.push(overlap);
+        let mut duplicate = CombatPositioner::default();
+        let (_, other) = duplicate.process(
+            &order,
+            &snapshot,
+            proposals,
+            false,
+            &BTreeSet::from([UnitId(1)]),
+            &BTreeSet::new(),
+        );
+        assert_eq!(
+            other.unwrap().stations,
+            report.stations,
+            "overlapping contacts must not change the selected target's height"
+        );
+    }
+
+    #[test]
+    fn navigation_guard_capture_preserves_final_bounds_and_clears_stale_entries() {
+        let (mut order, mut snapshot, proposals) = terrain_setup(1);
+        order.kind = MissionKind::Defend;
+        order.target = Some(UnitId(2));
+        snapshot.units[0].position = Point2::new(300.0, 256.0);
+        let mut asset = snapshot.units[0].clone();
+        asset.id = UnitId(2);
+        asset.position = Point2::new(256.0, 256.0);
+        asset.role = UnitRole::Structure;
+        asset.range = 0.0;
+        asset.speed = 0.0;
+        snapshot.units.push(asset);
+        let engaged = BTreeSet::from([UnitId(1)]);
+        let held = BTreeSet::new();
+        let mut default = CombatPositioner::default();
+        let expected =
+            default.process(&order, &snapshot, proposals.clone(), false, &engaged, &held);
+        assert!(default.navigation_guards().is_empty());
+
+        let mut captured = CombatPositioner::default();
+        captured.configure_navigation_guards(true);
+        let actual = captured.process(&order, &snapshot, proposals.clone(), false, &engaged, &held);
+        assert_eq!(
+            serde_json::to_value(&actual).unwrap(),
+            serde_json::to_value(&expected).unwrap()
+        );
+        assert_eq!(actual.1.unwrap().focus, Some(UnitId(99)));
+        let guard = &captured.navigation_guards()[&UnitId(1)];
+        assert!(!guard.fixed);
+        assert_eq!(
+            guard.movement_limit,
+            Some((Point2::new(256.0, 256.0), 256.0))
+        );
+        assert_eq!(
+            guard.maximum_distance,
+            Some((snapshot.contacts[0].position, 200.0 * 0.98))
+        );
+        assert_eq!(
+            guard.minimum_ranges,
+            vec![(snapshot.contacts[0].position, 150.0)]
+        );
+        assert!(captured.navigation_guards()[&UnitId(2)].fixed);
+
+        captured.process(&order, &snapshot, vec![], false, &engaged, &held);
+        assert!(
+            captured.navigation_guards().is_empty(),
+            "no movers must clear the previous pass"
+        );
+        captured.process(
+            &order,
+            &snapshot,
+            proposals,
+            false,
+            &engaged,
+            &BTreeSet::from([UnitId(1)]),
+        );
+        assert_eq!(
+            captured.navigation_guards()[&UnitId(1)].forward_limit,
+            Some((snapshot.units[0].position, order.region.center)),
+        );
+        captured.configure_navigation_guards(false);
+        assert!(
+            captured.navigation_guards().is_empty(),
+            "disabling capture drops retained constraints"
+        );
+    }
+
+    #[test]
+    fn general_height_prefers_accessible_hills_without_a_mobility_exclusion() {
+        let (order, mut snapshot, proposals) = terrain_setup(1);
+        let terrain = std::sync::Arc::make_mut(snapshot.known_terrain.as_mut().unwrap());
+        for layer in &mut terrain.passability {
+            layer.passable.fill(true);
+        }
+        let mode = serde_json::from_str::<TerrainPositioning>("\"tactical_high_ground\"")
+            .expect("explicit general terrain preference");
+        let mut positioner = CombatPositioner::default();
+        positioner.configure_terrain_positioning(mode);
+        let (_, report) = positioner.process(
+            &order,
+            &snapshot,
+            proposals,
+            false,
+            &BTreeSet::from([UnitId(1)]),
+            &BTreeSet::new(),
+        );
+        assert!(
+            !report.unwrap().terrain_refuges.is_empty(),
+            "an ordinary reachable hill must be useful even when every class can enter"
+        );
+    }
+
+    pub(crate) fn terrain_setup(n: u64) -> (MissionOrder, ActorSnapshot, Vec<CommandProposal>) {
+        let (mut terrain, _, region) = crate::terrain_positioning::tests::fixture();
+        // Finer movement cells keep the actual cardinal route outside the
+        // existing minimum-firing ring, not merely its endpoint/chord.
+        for layer in &mut terrain.passability {
+            layer.cols = 32;
+            layer.rows = 32;
+            layer.cell_size_x = 16.0;
+            layer.cell_size_z = 16.0;
+            layer.passable = vec![true; 1024];
+        }
+        terrain.passability[1].passable[16 * 32 + 20] = false;
+        let (mut order, mut s, mut proposals) = setup(n);
+        order.region = region;
+        order.deadline = Tick(300);
+        order.expires = Tick(600);
+        s.map_size = terrain.map_size;
+        s.known_terrain = Some(std::sync::Arc::new(terrain));
+        s.profiles.get_mut("line").unwrap().combat.ground_movement = true;
+        s.profiles.get_mut("line").unwrap().range = 200.0;
+        let mut enemy = s.profiles["line"].clone();
+        enemy.name = "enemy".into();
+        enemy.range = 100.0;
+        enemy.damage = 5.0;
+        enemy.combat.nominal_dps = 5.0;
+        s.profiles.insert("enemy".into(), enemy);
+        for (index, u) in s.units.iter_mut().enumerate() {
+            u.position = Point2::new(232.0, 256.0 - index as f32 * 80.0);
+            u.range = 200.0;
+            s.own_movement_classes
+                .insert(u.id, "arbitrary-capable".into());
+        }
+        s.contacts.push(Contact {
+            id: UnitId(99),
+            position: Point2::new(480.0, 256.0),
+            identity: Some("enemy".into()),
+            health_fraction: Some(1.0),
+            visibility: Visibility::LineOfSight,
+            age_seconds: 0.0,
+            position_error: 0.0,
+        });
+        for p in &mut proposals {
+            if let CoreCommand::CombatIntent { destination, .. } = &mut p.command {
+                *destination = Some(Point2::new(450.0, 256.0));
+            }
+        }
+        (order, s, proposals)
+    }
+    #[test]
+    fn terrain_refuge_reports_actual_safe_station_and_ordinary_peer_fallback() {
+        let (order, s, proposals) = terrain_setup(2);
+        let engaged = s.units.iter().map(|u| u.id).collect();
+        let mut positioner = CombatPositioner::default();
+        positioner.configure_terrain_positioning(TerrainPositioning::MobilityRefuge);
+        let (commands, report) =
+            positioner.process(&order, &s, proposals, false, &engaged, &BTreeSet::new());
+        let report = report.unwrap();
+        assert!(!report.terrain_refuges.is_empty(), "{report:?}");
+        assert_eq!(
+            report.stations.len(),
+            2,
+            "hill conflict should retain ordinary mission progress"
+        );
+        assert!(report.stations[0].1.distance(report.stations[1].1) >= report.minimum_spacing);
+        let service = s.known_terrain.as_ref().unwrap().service().unwrap();
+        for (id, point) in &report.stations {
+            assert_eq!(
+                service.passable("arbitrary-capable", *point, 12.0).unwrap(),
+                Some(true)
+            );
+            assert_eq!(positioner.stations[id].point, *point);
+        }
+        for (id, point) in &report.terrain_refuges {
+            assert!(report.stations.contains(&(*id, *point)));
+            assert_eq!(service.elevation(*point), Some(40.0));
+        }
+        for p in commands {
+            if let CoreCommand::CombatIntent {
+                unit,
+                destination: Some(point),
+                ..
+            } = p.command
+            {
+                assert_eq!(
+                    service
+                        .passable(&s.own_movement_classes[&unit], point, 12.0)
+                        .unwrap(),
+                    Some(true)
+                );
+            }
+        }
+    }
+    #[test]
+    fn diagnostic_station_off_keeps_legacy_commands_and_report_bytes() {
+        use crate::terrain_station_capture::TerrainStationChoice;
+        let (order, mut snapshot, proposals) = terrain_setup(1);
+        let engaged = BTreeSet::from([UnitId(1)]);
+        for mode in [
+            TerrainPositioning::Off,
+            TerrainPositioning::MobilityRefuge,
+            TerrainPositioning::TacticalHighGround,
+        ] {
+            let mut a = CombatPositioner::default();
+            let mut b = CombatPositioner::default();
+            a.configure_terrain_positioning(mode);
+            b.configure_terrain_positioning(mode);
+            b.configure_terrain_choice(TerrainStationChoice::Off);
+            for tick in [0, 15, 30] {
+                snapshot.tick = Tick(tick);
+                let aa = a.process(
+                    &order,
+                    &snapshot,
+                    proposals.clone(),
+                    false,
+                    &engaged,
+                    &BTreeSet::new(),
+                );
+                let bb = b.process(
+                    &order,
+                    &snapshot,
+                    proposals.clone(),
+                    false,
+                    &engaged,
+                    &BTreeSet::new(),
+                );
+                assert_eq!(
+                    serde_json::to_vec(&aa).unwrap(),
+                    serde_json::to_vec(&bb).unwrap()
+                );
+                if let Some(report) = aa.1 {
+                    assert!(report.terrain_choices.is_empty());
+                }
+            }
+        }
+    }
+    #[test]
+    fn diagnostic_station_selection_reaches_real_positioner_allocation_and_retains_lease() {
+        use crate::terrain_station_capture::TerrainStationChoice;
+        let (order, mut snapshot, proposals) = terrain_setup(1);
+        let engaged = BTreeSet::from([UnitId(1)]);
+        let mut positioner = CombatPositioner::default();
+        positioner.configure_terrain_positioning(TerrainPositioning::MobilityRefuge);
+        positioner.configure_terrain_choice(TerrainStationChoice::Station);
+        for tick in [0, 15] {
+            snapshot.tick = Tick(tick);
+            let (commands, report) = positioner.process(
+                &order,
+                &snapshot,
+                proposals.clone(),
+                false,
+                &engaged,
+                &BTreeSet::new(),
+            );
+            let report = report.unwrap();
+            let row = &report.terrain_choices[0];
+            assert_eq!(row.inputs.len(), 92);
+            assert_eq!(row.selected_slot, Some(crate::terrain_choice::STATION));
+            assert_eq!(row.original_mission, order);
+            assert!(row.allocation_accepted);
+            let point = row.allocated_station.unwrap();
+            assert!(report.stations.contains(&(row.unit, point)));
+            assert!(commands.iter().any(|p| p.command.unit() == row.unit));
+            assert_eq!(row.retained_lease, tick == 15);
+            assert!(!row.mask[1] && !row.mask[2] && !row.mask[4]);
+        }
+    }
+    #[test]
+    fn diagnostic_station_mode_change_clears_both_lease_layers() {
+        use crate::terrain_station_capture::TerrainStationChoice;
+        let (order, mut snapshot, proposals) = terrain_setup(1);
+        let engaged = BTreeSet::from([UnitId(1)]);
+        let mut changed = CombatPositioner::default();
+        changed.configure_terrain_positioning(TerrainPositioning::MobilityRefuge);
+        changed.configure_terrain_choice(TerrainStationChoice::Station);
+        let (_, first) = changed.process(
+            &order,
+            &snapshot,
+            proposals.clone(),
+            false,
+            &engaged,
+            &BTreeSet::new(),
+        );
+        assert!(!first.unwrap().terrain_refuges.is_empty());
+        changed.configure_terrain_choice(TerrainStationChoice::Default);
+        assert!(changed.stations.is_empty());
+        assert!(!changed.terrain_state.contains(UnitId(1)));
+        snapshot.tick = Tick(15);
+        let actual = changed.process(
+            &order,
+            &snapshot,
+            proposals.clone(),
+            false,
+            &engaged,
+            &BTreeSet::new(),
+        );
+        let mut ordinary = CombatPositioner::default();
+        ordinary.configure_terrain_positioning(TerrainPositioning::MobilityRefuge);
+        ordinary.configure_terrain_choice(TerrainStationChoice::Default);
+        let expected = ordinary.process(
+            &order,
+            &snapshot,
+            proposals,
+            false,
+            &engaged,
+            &BTreeSet::new(),
+        );
+        assert_eq!(
+            serde_json::to_value(&actual.0).unwrap(),
+            serde_json::to_value(&expected.0).unwrap()
+        );
+        assert_eq!(
+            actual.1.as_ref().unwrap().stations,
+            expected.1.as_ref().unwrap().stations
+        );
+        assert!(
+            actual
+                .1
+                .unwrap()
+                .terrain_choices
+                .iter()
+                .all(|row| !row.retained_lease)
+        );
+    }
+    #[test]
+    fn diagnostic_retained_mobility_station_keeps_raw_ordinary_baseline_facts() {
+        use crate::terrain_station_capture::TerrainStationChoice;
+        let (order, mut snapshot, proposals) = terrain_setup(1);
+        let engaged = BTreeSet::from([UnitId(1)]);
+        let mut positioner = CombatPositioner::default();
+        positioner.configure_terrain_positioning(TerrainPositioning::MobilityRefuge);
+        positioner.configure_terrain_choice(TerrainStationChoice::Station);
+        let (_, first) = positioner.process(
+            &order,
+            &snapshot,
+            proposals.clone(),
+            false,
+            &engaged,
+            &BTreeSet::new(),
+        );
+        let first = first.unwrap().terrain_choices.remove(0);
+        let station = first.allocated_station.unwrap();
+        assert_ne!(first.original_request, station);
+        snapshot.tick = Tick(15);
+        let (_, second) = positioner.process(
+            &order,
+            &snapshot,
+            proposals,
+            false,
+            &engaged,
+            &BTreeSet::new(),
+        );
+        let second = second.unwrap().terrain_choices.remove(0);
+        assert!(second.retained_lease);
+        assert_eq!(second.original_request, first.original_request);
+        assert_ne!(second.original_request, station);
+        // DEFAULT's exact length and complete-path probes remain the ordinary
+        // request's facts, rather than silently switching to the retained hill.
+        assert_eq!(second.inputs[14], first.inputs[14]);
+        assert_eq!(
+            second
+                .default_path
+                .as_ref()
+                .unwrap()
+                .guaranteed_symmetric_tube_width,
+            first
+                .default_path
+                .as_ref()
+                .unwrap()
+                .guaranteed_symmetric_tube_width
+        );
+        assert_eq!(
+            second.default_path.unwrap().nominal_disclosed_threat_cost,
+            first.default_path.unwrap().nominal_disclosed_threat_cost
+        );
+    }
+    #[test]
+    fn terrain_off_missing_class_flat_and_terminal_preserve_baseline() {
+        let (order, s, proposals) = terrain_setup(1);
+        let engaged = s.units.iter().map(|u| u.id).collect();
+        let run = |snapshot: &ActorSnapshot, mode, terminal| {
+            let mut p = CombatPositioner::default();
+            p.configure_terrain_positioning(mode);
+            let (commands, report) = p.process(
+                &order,
+                snapshot,
+                proposals.clone(),
+                terminal,
+                &engaged,
+                &BTreeSet::new(),
+            );
+            (
+                serde_json::to_value(commands).unwrap(),
+                serde_json::to_value(report).unwrap(),
+            )
+        };
+        let off = run(&s, TerrainPositioning::Off, false);
+        let mut missing = s.clone();
+        missing.own_movement_classes.clear();
+        assert_eq!(
+            off,
+            run(&missing, TerrainPositioning::MobilityRefuge, false)
+        );
+        let mut flat = s.clone();
+        std::sync::Arc::make_mut(flat.known_terrain.as_mut().unwrap())
+            .heights
+            .values
+            .fill(0.0);
+        assert_eq!(off, run(&flat, TerrainPositioning::MobilityRefuge, false));
+        assert_eq!(
+            run(&s, TerrainPositioning::Off, true),
+            run(&s, TerrainPositioning::MobilityRefuge, true)
+        );
+        assert_eq!(
+            off,
+            run(&missing, TerrainPositioning::TacticalHighGround, false)
+        );
+        assert_eq!(
+            off,
+            run(&flat, TerrainPositioning::TacticalHighGround, false)
+        );
+        assert_eq!(
+            run(&s, TerrainPositioning::Off, true),
+            run(&s, TerrainPositioning::TacticalHighGround, true)
+        );
+    }
+
+    #[test]
+    fn second_pass_occupied_refuge_restores_actual_ordinary_baseline() {
+        let (order, s, proposals) = terrain_setup(1);
+        let engaged = BTreeSet::from([UnitId(1)]);
+        let mut on = CombatPositioner::default();
+        on.configure_terrain_positioning(TerrainPositioning::MobilityRefuge);
+        let (_, first) = on.process(
+            &order,
+            &s,
+            proposals.clone(),
+            false,
+            &engaged,
+            &BTreeSet::new(),
+        );
+        let hill = first.unwrap().terrain_refuges[0].1;
+        let mut occupied = s.clone();
+        occupied.tick = Tick(6);
+        let mut peer = occupied.units[0].clone();
+        peer.id = UnitId(2);
+        peer.position = hill;
+        occupied.units.push(peer);
+        occupied
+            .own_movement_classes
+            .insert(UnitId(2), "arbitrary-capable".into());
+        let (_, actual) = on.process(
+            &order,
+            &occupied,
+            proposals.clone(),
+            false,
+            &engaged,
+            &BTreeSet::new(),
+        );
+        let actual = actual.unwrap();
+        let (_, expected) = CombatPositioner::default().process(
+            &order,
+            &occupied,
+            proposals,
+            false,
+            &engaged,
+            &BTreeSet::new(),
+        );
+        let expected = expected.unwrap();
+        assert!(actual.terrain_refuges.is_empty());
+        assert_eq!(actual.stations, expected.stations);
+        assert!(actual.blocked_units.is_empty());
+    }
+
+    #[test]
+    fn current_mission_target_supports_approach_but_ghost_does_not() {
+        let (mut order, mut s, proposals) = terrain_setup(1);
+        order.target = Some(UnitId(99));
+        order.success = SuccessCondition::Destroy { target: UnitId(99) };
+        s.units[0].position = Point2::new(208.0, 256.0);
+        let engaged = BTreeSet::from([UnitId(1)]);
+        let mut on = CombatPositioner::default();
+        on.configure_terrain_positioning(TerrainPositioning::MobilityRefuge);
+        let (_, report) = on.process(
+            &order,
+            &s,
+            proposals.clone(),
+            false,
+            &engaged,
+            &BTreeSet::new(),
+        );
+        let report = report.unwrap();
+        assert_eq!(report.focus, None, "outside ordinary exchange window");
+        assert!(!report.terrain_refuges.is_empty(), "{report:?}");
+        s.contacts[0].visibility = Visibility::Ghost;
+        s.contacts[0].age_seconds = 10.0;
+        let run = |mode| {
+            let mut p = CombatPositioner::default();
+            p.configure_terrain_positioning(mode);
+            let (commands, report) = p.process(
+                &order,
+                &s,
+                proposals.clone(),
+                false,
+                &engaged,
+                &BTreeSet::new(),
+            );
+            (
+                serde_json::to_value(commands).unwrap(),
+                serde_json::to_value(report).unwrap(),
+            )
+        };
+        assert_eq!(
+            run(TerrainPositioning::MobilityRefuge),
+            run(TerrainPositioning::Off)
+        );
+    }
 
     fn target_sight_setup() -> (
         MissionOrder,
@@ -3923,5 +5916,117 @@ mod tests {
                 assert_eq!(before.epoch, after.epoch);
             }
         }
+    }
+    fn deterministic_choice_mode() -> crate::terrain_station_capture::TerrainStationChoice {
+        #[cfg(terrain_station_red)]
+        { crate::terrain_station_capture::TerrainStationChoice::Default }
+        #[cfg(not(terrain_station_red))]
+        { serde_json::from_str("\"deterministic\"").unwrap() }
+    }
+
+    #[test]
+    fn deterministic_station_real_positioner_keeps_valid_default_and_command_authority() {
+        use crate::terrain_station_capture::TerrainStationChoice;
+        let (mut order, snapshot, proposals) = terrain_setup(1);
+        order.constraints.push(HardConstraint::NoPursuit);
+        let original_order = order.clone();
+        let mut ordinary = CombatPositioner::default();
+        ordinary.configure_terrain_positioning(TerrainPositioning::MobilityRefuge);
+        ordinary.configure_terrain_choice(TerrainStationChoice::Default);
+        let expected = ordinary.process(&order, &snapshot, proposals.clone(), false,
+            &BTreeSet::from([UnitId(1)]), &BTreeSet::new());
+        let mut automatic = CombatPositioner::default();
+        automatic.configure_terrain_positioning(TerrainPositioning::MobilityRefuge);
+        automatic.configure_terrain_choice(deterministic_choice_mode());
+        let actual = automatic.process(&order, &snapshot, proposals.clone(), false,
+            &BTreeSet::from([UnitId(1)]), &BTreeSet::new());
+        assert_eq!(serde_json::to_value(&actual.0).unwrap(), serde_json::to_value(&expected.0).unwrap());
+        let report = actual.1.unwrap();
+        assert!(report.terrain_refuges.is_empty());
+        assert!(report.terrain_choices.iter().all(|r| r.selected_slot == Some(crate::terrain_choice::DEFAULT)));
+        for command in actual.0 {
+            let before = proposals.iter().find(|p| p.command.unit() == command.command.unit()).unwrap();
+            assert_eq!((command.owner, command.epoch, command.mission), (before.owner, before.epoch, before.mission));
+            assert!(matches!(command.command, CoreCommand::CombatIntent {target: None,pursuit: false,..} | CoreCommand::CancelOrders {..}));
+        }
+        assert_eq!(order, original_order);
+    }
+
+    #[test]
+    fn deterministic_station_height_guard_still_prevents_later_route_override() {
+        let (mut order, mut snapshot, proposals) = terrain_setup(1);
+        order.constraints.push(HardConstraint::NoPursuit);
+        snapshot.profiles.get_mut("line").unwrap().combat.range_envelope = Some(crate::range_envelope::PrimaryRangeEnvelope {
+            version: 1, ballistic: false, nominal_range: 200., mount_height: 10., height_mod: 1.,
+            cylinder_targeting: 1., projectile_speed: 0., projectile_gravity: 0., height_boost_factor: 0.,
+        });
+        snapshot.profiles.get_mut("enemy").unwrap().combat.aim_height = Some(10.);
+        let mut positioner = CombatPositioner::default();
+        positioner.configure_terrain_positioning(TerrainPositioning::MobilityRefuge);
+        positioner.configure_terrain_choice(deterministic_choice_mode());
+        positioner.configure_navigation_guards(true);
+        let (commands, _) = positioner.process(&order, &snapshot, proposals, false,
+            &BTreeSet::from([UnitId(1)]), &BTreeSet::new());
+        assert!(positioner.navigation_guards()[&UnitId(1)].height_dependent_station);
+        let mut roster = Roster::default();roster.insert(UnitId(1), ControllerId(11), UnitRole::Combat).unwrap();
+        let mut nav = crate::terrain_navigation::TerrainNavigator::default();
+        let (after, report) = nav.process_with_guards(crate::terrain_navigation::TerrainNavigation::Safer,
+            None, &order, &snapshot, &roster, commands.clone(), &BTreeSet::new(), positioner.navigation_guards());
+        assert_eq!(serde_json::to_value(&after).unwrap(), serde_json::to_value(&commands).unwrap());
+        assert!(report.selections.is_empty());
+    }
+
+    #[test]
+    fn deterministic_station_real_allocator_accepts_fallback_then_rejects_peer_conflict() {
+        use crate::terrain_station_capture::TerrainStationChoice;
+        let (order, mut snapshot, proposals) = terrain_setup(1);
+        let run = |snapshot: &ActorSnapshot, mode| {
+            let mut positioner = CombatPositioner::default();
+            positioner.configure_terrain_positioning(TerrainPositioning::MobilityRefuge);
+            positioner.configure_terrain_choice(mode);
+            let result = positioner.process(&order, snapshot, proposals.clone(), false,
+                &BTreeSet::from([UnitId(1)]), &BTreeSet::new());
+            (positioner, result)
+        };
+        let (_, (_, initial)) = run(&snapshot, TerrainStationChoice::Station);
+        let ordinary = initial.unwrap().terrain_choices[0].original_request;
+        let terrain = std::sync::Arc::make_mut(snapshot.known_terrain.as_mut().unwrap());
+        let layer = &mut terrain.passability[0];
+        layer.cols = 128;layer.rows = 128;layer.cell_size_x = 4.;layer.cell_size_z = 4.;
+        layer.passable = vec![true;128*128];
+        let cell = (ordinary.z/4.).floor() as usize *128 + (ordinary.x/4.).floor() as usize;
+        layer.passable[cell] = false;
+        let (_, (_, diagnostic)) = run(&snapshot, TerrainStationChoice::Station);
+        let diagnostic = diagnostic.unwrap();
+        let producer = &diagnostic.terrain_choices[0];
+        assert!(!producer.mask[crate::terrain_choice::DEFAULT], "real ordinary endpoint must be inadmissible");
+        assert!(producer.mask[crate::terrain_choice::STATION], "real alternate must be proved");
+        assert!(producer.allocation_accepted, "real positioner must accept the alternate");
+        let station = producer.allocated_station.unwrap();
+        let (positioner, (commands, report)) = run(&snapshot, deterministic_choice_mode());
+        let report = report.unwrap();let row = &report.terrain_choices[0];
+        assert!(row.allocation_accepted, "automatic choice must survive the actual allocator");
+        assert_eq!(row.allocated_station, Some(station));
+        assert_eq!(row.original_mission, order);
+        assert_eq!(row.reason, Some("default_unavailable_station_admitted"));
+        assert!(positioner.terrain_state.contains(UnitId(1)));
+        for command in &commands {
+            assert_eq!((command.owner,command.epoch,command.mission), (ControllerId(11),1,Some(order.key())));
+            assert!(matches!(command.command,CoreCommand::CombatIntent {target:None,pursuit:false,..}|CoreCommand::CancelOrders {..}));
+        }
+        // A nonmoving actual peer reserves the station in the final allocator.
+        // The producer may propose it; proposal/lease is not final acceptance.
+        let mut peer = snapshot.own(UnitId(1)).unwrap().clone();
+        peer.id = UnitId(2);peer.position = station;snapshot.units.push(peer);
+        snapshot.own_movement_classes.insert(UnitId(2), "arbitrary-capable".into());
+        let (rejected, (actual_commands, actual)) = run(&snapshot, deterministic_choice_mode());
+        let actual = actual.unwrap();let row = &actual.terrain_choices[0];
+        assert_eq!(row.selected_slot, Some(crate::terrain_choice::STATION));
+        assert!(!row.allocation_accepted);
+        assert_eq!(row.allocated_station, None);
+        assert_eq!(row.reason, Some("station_rejected_by_final_positioner_allocation"));
+        assert!(!rejected.terrain_state.contains(UnitId(1)));
+        let (_, (fallback, _)) = run(&snapshot, TerrainStationChoice::Default);
+        assert_eq!(serde_json::to_value(actual_commands).unwrap(), serde_json::to_value(fallback).unwrap());
     }
 }

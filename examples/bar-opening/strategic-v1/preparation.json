@@ -1,0 +1,78 @@
+{
+  "cases": [
+    {
+      "assignment": "economy_first",
+      "capture_replay": true,
+      "id": "normal-economy",
+      "situation": "normal"
+    },
+    {
+      "assignment": "military_first",
+      "capture_replay": true,
+      "id": "normal-military",
+      "situation": "normal"
+    },
+    {
+      "assignment": "economy_first",
+      "capture_replay": true,
+      "id": "resource-stress-economy",
+      "situation": "resource-stress"
+    },
+    {
+      "assignment": "military_first",
+      "capture_replay": true,
+      "id": "resource-stress-military",
+      "situation": "resource-stress"
+    },
+    {
+      "assignment": null,
+      "capture_replay": false,
+      "id": "normal-disabled",
+      "situation": "normal"
+    },
+    {
+      "assignment": "military_first",
+      "capture_replay": false,
+      "id": "recovery-military",
+      "situation": "recovery"
+    }
+  ],
+  "execution": "No executable, World, Cargo, native preview, simulation or training was invoked. Root owns later finite contract and execution.",
+  "files": {
+    "criteria.json": "af7fadd573e294ec41181343b50b016078ff30cd1a5008bc4677c63a72ce778b",
+    "inputs/base-map.json": "ad7fbfeeae32c6e57f8b1ccc7cc9dde4f4e26b9cba5650f1169c55be293b9cf6",
+    "inputs/base-open-rolling.json": "f48d7c7e84b51ed347107aac4d2378987ed96aa682d968ff3167dc1096b7fd00",
+    "inputs/catalog.json": "e92377097eff2e496a5e3f9e556b232c4e5fa3be482ecb1fae24c4e3eb17c096",
+    "inputs/map-normal.json": "ce9febef092c76ab5e0ab4dd39d0cd2b92f6983bbadf17f892926de21e58b3d3",
+    "inputs/map-resource-stress.json": "8b886ed11078d11812b9fbf8377e9d51124c59ee5a00fa4e0f5b2830338339a4",
+    "inputs/wind-contract.json": "fa6f7fee8b67f41f59726996e71199b88df85055c16c1b15478ba5620313d63b",
+    "normal-disabled.json": "6b48bc3f3ade7db41d712f3ecb1059c00f20047232ee2a98c39c6f2f875fd823",
+    "normal-economy.json": "8561f8c632717ded77fa7c2fe0f41bbb840de538cdf70ae2699ddaba57c4c275",
+    "normal-military.json": "56665ecaf90dcd2d88d88f1e458992f7187665da06fca48474a3bafa7a2b7bcc",
+    "recovery-military.json": "5df625060ad4a2ad923c106aa00f0bd03c36ff83beebc33503acf729fe2549cb",
+    "resource-stress-economy.json": "3aa428d0861258c6fce48030a810a3bd39202efdf1adfe64b3324301e3363bf0",
+    "resource-stress-military.json": "ff592197d921abdc8e1d3c9df1d4f1c4e8299ba41605fec5ba374f883f0b68e6"
+  },
+  "format": "ach-strategic-v1-preparation",
+  "generator_sha256": "e6ad9c5d522df8a2be4db5da75793eb70b62d902e33e20bed2b9f303e55fc295",
+  "schema_version": 1,
+  "source_pins": {
+    "base-map.json": [
+      "examples/bar-opening/expansion/open-map.json",
+      "ad7fbfeeae32c6e57f8b1ccc7cc9dde4f4e26b9cba5650f1169c55be293b9cf6"
+    ],
+    "base-open-rolling.json": [
+      "examples/bar-opening/expansion/open-rolling.json",
+      "f48d7c7e84b51ed347107aac4d2378987ed96aa682d968ff3167dc1096b7fd00"
+    ],
+    "catalog.json": [
+      "examples/bar-opening/wind-inputs/catalog.json",
+      "e92377097eff2e496a5e3f9e556b232c4e5fa3be482ecb1fae24c4e3eb17c096"
+    ],
+    "wind-contract.json": [
+      "examples/bar-opening/wind-inputs/wind-contract.json",
+      "fa6f7fee8b67f41f59726996e71199b88df85055c16c1b15478ba5620313d63b"
+    ]
+  },
+  "status": "PROSPECTIVE_SOURCE_ONLY_NOT_REGISTERED"
+}

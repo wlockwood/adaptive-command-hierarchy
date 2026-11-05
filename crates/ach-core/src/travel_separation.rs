@@ -31,6 +31,7 @@ pub(crate) fn steer_travel(
     map_size: Point2,
     minimum_separation: f32,
 ) -> BTreeMap<UnitId, Point2> {
+    let _profile = crate::stage_profile::scope(crate::stage_profile::Stage::SteerTravel);
     let mut result = BTreeMap::new();
     if !authority.valid()
         || !map_size.finite()
@@ -160,6 +161,7 @@ pub(crate) fn firing_yields_reaction(
     spacing: f32,
     reaction_seconds: f32,
 ) -> (BTreeSet<UnitId>, BTreeSet<UnitId>) {
+    let _profile = crate::stage_profile::scope(crate::stage_profile::Stage::FiringYields);
     let mut ordered = BTreeMap::new();
     for r in requests {
         if ordered.insert(r.unit.id, r).is_some() {
@@ -470,6 +472,7 @@ fn score(
 }
 
 fn closest_approach(a: Trajectory, b: Trajectory) -> f32 {
+    crate::stage_profile::count(crate::stage_profile::Counter::ClosestApproach, 1);
     let mut times = vec![
         0.,
         a.arrival.clamp(0., HORIZON),

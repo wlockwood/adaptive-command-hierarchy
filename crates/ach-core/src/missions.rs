@@ -1,6 +1,6 @@
 use crate::*;
-#[derive(Default)]
 pub struct MissionBook {
+    recipient: ControllerId,
     order: Option<MissionOrder>,
     status: MissionStatus,
     objection: Option<(MissionKey, Option<Blocker>)>,
@@ -8,7 +8,24 @@ pub struct MissionBook {
     friendly_assets: std::collections::BTreeMap<UnitId, Point2>,
     closures: Vec<MissionClosure>,
 }
+impl Default for MissionBook {
+    fn default() -> Self {
+        Self::with_recipient(ControllerId(10))
+    }
+}
 impl MissionBook {
+    /// Mission authority is local to one platoon; the legacy recipient is 10.
+    pub fn with_recipient(recipient: ControllerId) -> Self {
+        Self {
+            recipient,
+            order: None,
+            status: MissionStatus::default(),
+            objection: None,
+            legal_targets: Default::default(),
+            friendly_assets: Default::default(),
+            closures: vec![],
+        }
+    }
     pub fn set_legal_targets(&mut self, s: &ActorSnapshot) {
         self.legal_targets = s.current_contacts().map(|c| (c.id, c.position)).collect();
         self.friendly_assets = s
@@ -17,6 +34,18 @@ impl MissionBook {
             .filter(|u| u.active && u.role != UnitRole::Combat && u.speed == 0.0)
             .map(|u| (u.id, u.position))
             .collect();
+    }
+    /// Opening-only escort authority. Normal missions retain stationary
+    /// friendly-asset validation; active builders may be protected by an
+    /// explicitly bound opening context without inventing a target asset.
+    pub(crate) fn set_opening_legal_targets(&mut self, s: &ActorSnapshot) {
+        self.set_legal_targets(s);
+        self.friendly_assets.extend(
+            s.units
+                .iter()
+                .filter(|u| u.active && u.health > 0. && u.role == UnitRole::Builder)
+                .map(|u| (u.id, u.position)),
+        );
     }
     pub fn closures(&self) -> &[MissionClosure] {
         &self.closures
@@ -36,7 +65,10 @@ impl MissionBook {
     pub fn apply(&mut self, order: MissionOrder, now: Tick) -> OrderAck {
         let proposed = order.key();
         let result = (|| {
-            if order.parent != ControllerId(2) || order.recipient != ControllerId(10) {
+            if order.parent != ControllerId(2)
+                || self.recipient.0 == 0
+                || order.recipient != self.recipient
+            {
                 return Err(CoreError::AuthorityViolation);
             }
             if order.target.is_some_and(|id| {

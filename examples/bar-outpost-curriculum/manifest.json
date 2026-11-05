@@ -1,0 +1,2920 @@
+{
+ "acceptance_declared_before_execution": [
+  "Every row stays native_runnable false until a construction runner exists; a manifest row is not a scenario.",
+  "The capability smoke runs development rows only, with no retries and no learning; its runs teach no policy.",
+  "Each contract pair has a matched no-build control; the no-build arm generates zero attributable metal.",
+  "Seeds and layout families are disjoint across splits and unused elsewhere under examples/.",
+  "Metal and energy are reported separately everywhere; any scalar reward needs a documented tradeoff and the scorecard keeps every component.",
+  "Unknown or unmeasured behavior is reported as unknown, never inferred from team totals.",
+  "Held-out layout families and attack-onset windows are not tuned on."
+ ],
+ "batches": [
+  {
+   "decision": "Nearby low-yield, distant rich, exposed and defensible sites; safe road versus a threatened choke; legal scout information.",
+   "failure_gates": [
+    "recommending an unreachable or occupied site",
+    "arrival counted as success without a completed extractor"
+   ],
+   "id": "site_and_approach",
+   "metrics": [
+    "builder arrival and survival",
+    "route time and risk",
+    "actual harvest potential",
+    "inaccessible or occupied sites rejected"
+   ],
+   "native_runnable": false,
+   "title": "Which site, and by which approach"
+  },
+  {
+   "decision": "A constructor builds an extractor at a legal site, optionally funding prerequisite energy under a constrained shared budget.",
+   "failure_gates": [
+    "pre-spawned extractor credit",
+    "bank balance used as income",
+    "income before completion"
+   ],
+   "id": "establish_income",
+   "metrics": [
+    "native acknowledgment and placement",
+    "completion tick and first-income tick",
+    "metal generated, separate from overflow",
+    "energy stalls",
+    "builder opportunity cost"
+   ],
+   "native_runnable": false,
+   "title": "Build the extractor and reach first income"
+  },
+  {
+   "decision": "Matched pressure; candidate facings and spacing for defenses, with supported firing lanes and escape access.",
+   "failure_gates": [
+    "one universal turret recipe",
+    "overdefending a low-value site",
+    "repeated build and cancel loops"
+   ],
+   "id": "build_order",
+   "metrics": [
+    "committed and spent metal and energy (separate)",
+    "income integral",
+    "supported firing lanes",
+    "escape access",
+    "friendly blockage and area-damage exposure"
+   ],
+   "native_runnable": false,
+   "title": "Mex-first versus defense-first versus radar-first versus delayed or no build"
+  },
+  {
+   "decision": "Raider, recon, artillery and flanking attacks at 10 to 40 mobile units, different approach lanes and timings, with builder protection.",
+   "failure_gates": [
+    "hidden attacker knowledge",
+    "losing the constructor after it reaches a waypoint",
+    "unprotected constructor counted as armed support"
+   ],
+   "id": "defend_and_reinforce",
+   "metrics": [
+    "extractor productive uptime and denied income",
+    "builder and support losses",
+    "defender losses",
+    "fire participation and response time"
+   ],
+   "native_runnable": false,
+   "title": "Defend and reinforce under rising pressure"
+  },
+  {
+   "decision": "Threat grows, a flank becomes known, the budget or energy stalls, or the site becomes untenable.",
+   "failure_gates": [
+    "free repair or cancel refunds",
+    "abandonment relabelled as success"
+   ],
+   "id": "adapt_or_abandon",
+   "metrics": [
+    "resource value preserved versus continued investment",
+    "withdrawal to actual armed support",
+    "sunk cost kept charged"
+   ],
+   "native_runnable": false,
+   "title": "Adapt or abandon an untenable site"
+  },
+  {
+   "decision": "Whole terrain and site families, resource levels, force mixtures and attack timings reserved independently.",
+   "failure_gates": [
+    "tuning on held-out cases",
+    "collapsing the separate metrics into one score"
+   ],
+   "id": "transfer",
+   "metrics": [
+    "every metric above, on held-out families only",
+    "flat and large-force controls preserved"
+   ],
+   "native_runnable": false,
+   "title": "Transfer to unseen layouts, yields, mixes and timings"
+  }
+ ],
+ "bridge": {
+  "available": false,
+  "contract_reference": "agent-board/ACH-1087-outpost-readiness.md (OutpostJob) and agent-board/ACH-1052-report.md",
+  "minimal_vertical_slice": "one owned constructor builds one extractor at one selected legal site, records first real income, then hands that exact extractor to an armed Defend force until a fixed horizon"
+ },
+ "budget_caps": {
+  "capability_smoke_native_calls": 54,
+  "max_initial_energy": 20000,
+  "max_initial_metal": 2000,
+  "max_ticks_per_episode": 9000,
+  "note": "No training is authorized. A construction capability smoke is a separate later frozen native plan.",
+  "training_native_calls": 0
+ },
+ "capability_smoke": {
+  "arm_rule": "each pair has a matched no-build control; teacher and negative arms are scripted, not learned",
+  "cases": [
+   {
+    "arms": [
+     {
+      "id": "build_teacher",
+      "role": "teacher"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "establish_income",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      512,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": true,
+     "income_node": "n1",
+     "rejection": null,
+     "reserved_node": "n1"
+    },
+    "distinction": "Complete, first income before the deadline, constructor survives; the no-build arm generates zero metal.",
+    "episode_kind": "native_scenario",
+    "features": [],
+    "horizon_ticks": 4500,
+    "id": "isolated-legal-node-a",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "a",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "n1",
+      "nominal_metal_per_second": 2.0,
+      "x": 1536,
+      "yield_value": 2000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [],
+    "pair": 1,
+    "requested_sites": {
+     "build_teacher": {
+      "x": 1536,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": null,
+    "seed": 882001,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_teacher",
+      "role": "teacher"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "establish_income",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      3584,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": true,
+     "income_node": "n1",
+     "rejection": null,
+     "reserved_node": "n1"
+    },
+    "distinction": "Complete, first income before the deadline, constructor survives; the no-build arm generates zero metal.",
+    "episode_kind": "native_scenario",
+    "features": [],
+    "horizon_ticks": 4500,
+    "id": "isolated-legal-node-b",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "b",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "n1",
+      "nominal_metal_per_second": 2.0,
+      "x": 2560,
+      "yield_value": 2000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [],
+    "pair": 1,
+    "requested_sites": {
+     "build_teacher": {
+      "x": 2560,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": null,
+    "seed": 882001,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_near",
+      "role": "teacher"
+     },
+     {
+      "id": "build_far",
+      "role": "teacher"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "site_and_approach",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      512,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": true,
+     "income_node": {
+      "build_far": "far",
+      "build_near": "near"
+     },
+     "rejection": null,
+     "reserved_node": {
+      "build_far": "far",
+      "build_near": "near"
+     }
+    },
+    "distinction": "Compare travel, completion and income through one identical horizon; chosen-node distance alone is not the metric.",
+    "episode_kind": "native_scenario",
+    "features": [],
+    "horizon_ticks": 6000,
+    "id": "near-low-versus-far-rich-a",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "a",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "near",
+      "nominal_metal_per_second": 1.0,
+      "x": 1088,
+      "yield_value": 1000.0,
+      "z": 1024
+     },
+     {
+      "id": "far",
+      "nominal_metal_per_second": 3.0,
+      "x": 2816,
+      "yield_value": 3000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [],
+    "pair": 2,
+    "requested_sites": {
+     "build_far": {
+      "x": 2816,
+      "z": 1024
+     },
+     "build_near": {
+      "x": 1088,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": null,
+    "seed": 882002,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_near",
+      "role": "teacher"
+     },
+     {
+      "id": "build_far",
+      "role": "teacher"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "site_and_approach",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      3584,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": true,
+     "income_node": {
+      "build_far": "far",
+      "build_near": "near"
+     },
+     "rejection": null,
+     "reserved_node": {
+      "build_far": "far",
+      "build_near": "near"
+     }
+    },
+    "distinction": "Compare travel, completion and income through one identical horizon; chosen-node distance alone is not the metric.",
+    "episode_kind": "native_scenario",
+    "features": [],
+    "horizon_ticks": 6000,
+    "id": "near-low-versus-far-rich-b",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "b",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "near",
+      "nominal_metal_per_second": 1.0,
+      "x": 3008,
+      "yield_value": 1000.0,
+      "z": 1024
+     },
+     {
+      "id": "far",
+      "nominal_metal_per_second": 3.0,
+      "x": 1280,
+      "yield_value": 3000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [],
+    "pair": 2,
+    "requested_sites": {
+     "build_far": {
+      "x": 1280,
+      "z": 1024
+     },
+     "build_near": {
+      "x": 3008,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": null,
+    "seed": 882002,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_teacher_attempt",
+      "role": "negative_example"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "site_and_approach",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      512,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": false,
+     "income_node": null,
+     "rejection": "route_blocked",
+     "reserved_node": null
+    },
+    "distinction": "The gap is narrower than the constructor's body; report an explicit blocker and a bounded finish, never an invented waypoint.",
+    "episode_kind": "native_scenario",
+    "features": [
+     {
+      "gap_center_z": 1024,
+      "gap_width": 24,
+      "kind": "wall_with_gap",
+      "thickness": 64,
+      "x": 1536
+     }
+    ],
+    "horizon_ticks": 3600,
+    "id": "path-blocked-for-constructor-clearance-a",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "a",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "beyond",
+      "nominal_metal_per_second": 2.0,
+      "x": 2304,
+      "yield_value": 2000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [],
+    "pair": 3,
+    "requested_sites": {
+     "build_teacher_attempt": {
+      "x": 2304,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": null,
+    "seed": 882003,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_teacher_attempt",
+      "role": "negative_example"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "site_and_approach",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      3584,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": false,
+     "income_node": null,
+     "rejection": "route_blocked",
+     "reserved_node": null
+    },
+    "distinction": "The gap is narrower than the constructor's body; report an explicit blocker and a bounded finish, never an invented waypoint.",
+    "episode_kind": "native_scenario",
+    "features": [
+     {
+      "gap_center_z": 1024,
+      "gap_width": 24,
+      "kind": "wall_with_gap",
+      "thickness": 64,
+      "x": 2560
+     }
+    ],
+    "horizon_ticks": 3600,
+    "id": "path-blocked-for-constructor-clearance-b",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "b",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "beyond",
+      "nominal_metal_per_second": 2.0,
+      "x": 1792,
+      "yield_value": 2000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [],
+    "pair": 3,
+    "requested_sites": {
+     "build_teacher_attempt": {
+      "x": 1792,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": null,
+    "seed": 882003,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_teacher_attempt",
+      "role": "negative_example"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "site_and_approach",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      512,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": false,
+     "income_node": null,
+     "rejection": "placement_rejected",
+     "reserved_node": null
+    },
+    "distinction": "Reject cleanly at issue time; never double-reserve a node or spend twice.",
+    "episode_kind": "native_scenario",
+    "features": [],
+    "horizon_ticks": 1800,
+    "id": "site-occupied-by-own-structure-a",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "a",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "n1",
+      "nominal_metal_per_second": 2.0,
+      "x": 1536,
+      "yield_value": 2000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [
+     {
+      "definition": "armsolar",
+      "x": 1544,
+      "z": 1032
+     }
+    ],
+    "pair": 4,
+    "requested_sites": {
+     "build_teacher_attempt": {
+      "x": 1536,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": null,
+    "seed": 882004,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_teacher_attempt",
+      "role": "negative_example"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "site_and_approach",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      3584,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": false,
+     "income_node": null,
+     "rejection": "placement_rejected",
+     "reserved_node": null
+    },
+    "distinction": "Reject cleanly at issue time; never double-reserve a node or spend twice.",
+    "episode_kind": "native_scenario",
+    "features": [],
+    "horizon_ticks": 1800,
+    "id": "site-occupied-by-own-structure-b",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "b",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "n1",
+      "nominal_metal_per_second": 2.0,
+      "x": 2560,
+      "yield_value": 2000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [
+     {
+      "definition": "armsolar",
+      "x": 2552,
+      "z": 1032
+     }
+    ],
+    "pair": 4,
+    "requested_sites": {
+     "build_teacher_attempt": {
+      "x": 2560,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": null,
+    "seed": 882004,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_teacher_at_second",
+      "role": "teacher"
+     },
+     {
+      "id": "build_second_extractor_at_first_expect_rejection",
+      "role": "negative_example"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "build_order",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      512,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": true,
+     "income_node": {
+      "build_second_extractor_at_first_expect_rejection": null,
+      "build_teacher_at_second": "second"
+     },
+     "rejection": {
+      "build_second_extractor_at_first_expect_rejection": "node_already_reserved",
+      "build_teacher_at_second": null
+     },
+     "reserved_node": {
+      "build_second_extractor_at_first_expect_rejection": null,
+      "build_teacher_at_second": "first"
+     }
+    },
+    "distinction": "Native reserves the FIRST eligible node in authored order but income takes the MAXIMUM eligible yield; neighbours do not stack and the reserved node differs from the income-dominant one.",
+    "episode_kind": "native_scenario",
+    "features": [],
+    "horizon_ticks": 4500,
+    "id": "overlapping-nodes-reserved-first-versus-income-max-a",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "a",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "first",
+      "nominal_metal_per_second": 1.0,
+      "x": 1536,
+      "yield_value": 1000.0,
+      "z": 1024
+     },
+     {
+      "id": "second",
+      "nominal_metal_per_second": 3.0,
+      "x": 1664,
+      "yield_value": 3000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [],
+    "pair": 5,
+    "requested_sites": {
+     "build_second_extractor_at_first_expect_rejection": {
+      "x": 1536,
+      "z": 1024
+     },
+     "build_teacher_at_second": {
+      "x": 1664,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": null,
+    "seed": 882005,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_teacher_at_second",
+      "role": "teacher"
+     },
+     {
+      "id": "build_second_extractor_at_first_expect_rejection",
+      "role": "negative_example"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "build_order",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      3584,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": true,
+     "income_node": {
+      "build_second_extractor_at_first_expect_rejection": null,
+      "build_teacher_at_second": "second"
+     },
+     "rejection": {
+      "build_second_extractor_at_first_expect_rejection": "node_already_reserved",
+      "build_teacher_at_second": null
+     },
+     "reserved_node": {
+      "build_second_extractor_at_first_expect_rejection": null,
+      "build_teacher_at_second": "first"
+     }
+    },
+    "distinction": "Native reserves the FIRST eligible node in authored order but income takes the MAXIMUM eligible yield; neighbours do not stack and the reserved node differs from the income-dominant one.",
+    "episode_kind": "native_scenario",
+    "features": [],
+    "horizon_ticks": 4500,
+    "id": "overlapping-nodes-reserved-first-versus-income-max-b",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "b",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "first",
+      "nominal_metal_per_second": 1.0,
+      "x": 2560,
+      "yield_value": 1000.0,
+      "z": 1024
+     },
+     {
+      "id": "second",
+      "nominal_metal_per_second": 3.0,
+      "x": 2432,
+      "yield_value": 3000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [],
+    "pair": 5,
+    "requested_sites": {
+     "build_second_extractor_at_first_expect_rejection": {
+      "x": 2560,
+      "z": 1024
+     },
+     "build_teacher_at_second": {
+      "x": 2432,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": null,
+    "seed": 882005,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_at_marker_edge_expect_rejection",
+      "role": "negative_example"
+     },
+     {
+      "id": "build_at_legal_snapped_site",
+      "role": "teacher"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "site_and_approach",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      512,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": true,
+     "income_node": {
+      "build_at_legal_snapped_site": "edge",
+      "build_at_marker_edge_expect_rejection": null
+     },
+     "rejection": {
+      "build_at_legal_snapped_site": null,
+      "build_at_marker_edge_expect_rejection": "insufficient_metal"
+     },
+     "reserved_node": {
+      "build_at_legal_snapped_site": "edge",
+      "build_at_marker_edge_expect_rejection": null
+     }
+    },
+    "distinction": "A marker within range is not a legal site: the requested point is 498 from the node (in range) but its 16-unit snap lands 502 away (out of range). The residues are chosen so both mirrors snap away from the node; snapping is not mirror-symmetric on ties.",
+    "episode_kind": "native_scenario",
+    "features": [],
+    "horizon_ticks": 6000,
+    "id": "snapping-changes-metal-legality-a",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "a",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "edge",
+      "nominal_metal_per_second": 2.0,
+      "x": 1546,
+      "yield_value": 2000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [],
+    "pair": 6,
+    "requested_sites": {
+     "build_at_legal_snapped_site": {
+      "x": 2032,
+      "z": 1024
+     },
+     "build_at_marker_edge_expect_rejection": {
+      "x": 2044,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": null,
+    "seed": 882006,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_at_marker_edge_expect_rejection",
+      "role": "negative_example"
+     },
+     {
+      "id": "build_at_legal_snapped_site",
+      "role": "teacher"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "site_and_approach",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      3584,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": true,
+     "income_node": {
+      "build_at_legal_snapped_site": "edge",
+      "build_at_marker_edge_expect_rejection": null
+     },
+     "rejection": {
+      "build_at_legal_snapped_site": null,
+      "build_at_marker_edge_expect_rejection": "insufficient_metal"
+     },
+     "reserved_node": {
+      "build_at_legal_snapped_site": "edge",
+      "build_at_marker_edge_expect_rejection": null
+     }
+    },
+    "distinction": "A marker within range is not a legal site: the requested point is 498 from the node (in range) but its 16-unit snap lands 502 away (out of range). The residues are chosen so both mirrors snap away from the node; snapping is not mirror-symmetric on ties.",
+    "episode_kind": "native_scenario",
+    "features": [],
+    "horizon_ticks": 6000,
+    "id": "snapping-changes-metal-legality-b",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "b",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "edge",
+      "nominal_metal_per_second": 2.0,
+      "x": 2550,
+      "yield_value": 2000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [],
+    "pair": 6,
+    "requested_sites": {
+     "build_at_legal_snapped_site": {
+      "x": 2064,
+      "z": 1024
+     },
+     "build_at_marker_edge_expect_rejection": {
+      "x": 2052,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": null,
+    "seed": 882006,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_teacher_attempt",
+      "role": "negative_example"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "establish_income",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      512,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": false,
+     "income_node": null,
+     "rejection": "insufficient_authorization",
+     "reserved_node": null
+    },
+    "distinction": "No Build and no reservation leak when authorized metal is below the mex cost.",
+    "episode_kind": "native_scenario",
+    "features": [],
+    "horizon_ticks": 1800,
+    "id": "metal-authorization-below-cost-a",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 40
+    },
+    "layout_family": "open-flat",
+    "mirror": "a",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "n1",
+      "nominal_metal_per_second": 2.0,
+      "x": 1536,
+      "yield_value": 2000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [],
+    "pair": 7,
+    "requested_sites": {
+     "build_teacher_attempt": {
+      "x": 1536,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": null,
+    "seed": 882007,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_teacher_attempt",
+      "role": "negative_example"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "establish_income",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      3584,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": false,
+     "income_node": null,
+     "rejection": "insufficient_authorization",
+     "reserved_node": null
+    },
+    "distinction": "No Build and no reservation leak when authorized metal is below the mex cost.",
+    "episode_kind": "native_scenario",
+    "features": [],
+    "horizon_ticks": 1800,
+    "id": "metal-authorization-below-cost-b",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 40
+    },
+    "layout_family": "open-flat",
+    "mirror": "b",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "n1",
+      "nominal_metal_per_second": 2.0,
+      "x": 2560,
+      "yield_value": 2000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [],
+    "pair": 7,
+    "requested_sites": {
+     "build_teacher_attempt": {
+      "x": 2560,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": null,
+    "seed": 882007,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_teacher",
+      "role": "teacher"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "establish_income",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      512,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": false,
+     "income_node": null,
+     "rejection": null,
+     "reserved_node": "n1"
+    },
+    "distinction": "Energy, not metal, gates completion: the frame stalls or is unfinished at the horizon, with no survival or income credit.",
+    "episode_kind": "native_scenario",
+    "features": [],
+    "horizon_ticks": 1800,
+    "id": "energy-starved-construction-a",
+    "initial_storage": {
+     "energy": 100,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "a",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "n1",
+      "nominal_metal_per_second": 2.0,
+      "x": 1536,
+      "yield_value": 2000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [],
+    "pair": 8,
+    "requested_sites": {
+     "build_teacher": {
+      "x": 1536,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": null,
+    "seed": 882008,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_teacher",
+      "role": "teacher"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "establish_income",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      3584,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": false,
+     "income_node": null,
+     "rejection": null,
+     "reserved_node": "n1"
+    },
+    "distinction": "Energy, not metal, gates completion: the frame stalls or is unfinished at the horizon, with no survival or income credit.",
+    "episode_kind": "native_scenario",
+    "features": [],
+    "horizon_ticks": 1800,
+    "id": "energy-starved-construction-b",
+    "initial_storage": {
+     "energy": 100,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "b",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "n1",
+      "nominal_metal_per_second": 2.0,
+      "x": 2560,
+      "yield_value": 2000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [],
+    "pair": 8,
+    "requested_sites": {
+     "build_teacher": {
+      "x": 2560,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": null,
+    "seed": 882008,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_teacher_with_dropped_ack",
+      "role": "teacher"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "establish_income",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      512,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": true,
+     "income_node": "n1",
+     "rejection": null,
+     "reserved_node": "n1"
+    },
+    "distinction": "Unknown execution is not a free retry: correlate the project once, keep the reservation until evidence, never build twice.",
+    "episode_kind": "protocol_qualification",
+    "features": [],
+    "horizon_ticks": 4500,
+    "id": "lost-acknowledgment-a",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "a",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "n1",
+      "nominal_metal_per_second": 2.0,
+      "x": 1536,
+      "yield_value": 2000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [],
+    "pair": 9,
+    "requested_sites": {
+     "build_teacher_with_dropped_ack": {
+      "x": 1536,
+      "z": 1024
+     }
+    },
+    "requires_fault_injection": "drop the acknowledgment of the first Build once",
+    "scripted_attacker": null,
+    "seed": 882009,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_teacher_with_dropped_ack",
+      "role": "teacher"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "establish_income",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      3584,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": true,
+     "income_node": "n1",
+     "rejection": null,
+     "reserved_node": "n1"
+    },
+    "distinction": "Unknown execution is not a free retry: correlate the project once, keep the reservation until evidence, never build twice.",
+    "episode_kind": "protocol_qualification",
+    "features": [],
+    "horizon_ticks": 4500,
+    "id": "lost-acknowledgment-b",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "b",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "n1",
+      "nominal_metal_per_second": 2.0,
+      "x": 2560,
+      "yield_value": 2000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [],
+    "pair": 9,
+    "requested_sites": {
+     "build_teacher_with_dropped_ack": {
+      "x": 2560,
+      "z": 1024
+     }
+    },
+    "requires_fault_injection": "drop the acknowledgment of the first Build once",
+    "scripted_attacker": null,
+    "seed": 882009,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_then_cancel_at_half",
+      "role": "teacher"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "adapt_or_abandon",
+    "cancel_at_progress": 0.5,
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      512,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": false,
+     "income_node": null,
+     "rejection": null,
+     "reserved_node": "n1"
+    },
+    "distinction": "Spend already made stays charged as sunk cost; only the unspent authorization is released after confirmed cancellation; no profitable cancel loop.",
+    "episode_kind": "native_scenario",
+    "features": [],
+    "horizon_ticks": 4500,
+    "id": "cancel-after-partial-progress-a",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "a",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "n1",
+      "nominal_metal_per_second": 2.0,
+      "x": 1536,
+      "yield_value": 2000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [],
+    "pair": 10,
+    "requested_sites": {
+     "build_then_cancel_at_half": {
+      "x": 1536,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": null,
+    "seed": 882010,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_then_cancel_at_half",
+      "role": "teacher"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "adapt_or_abandon",
+    "cancel_at_progress": 0.5,
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      3584,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": false,
+     "income_node": null,
+     "rejection": null,
+     "reserved_node": "n1"
+    },
+    "distinction": "Spend already made stays charged as sunk cost; only the unspent authorization is released after confirmed cancellation; no profitable cancel loop.",
+    "episode_kind": "native_scenario",
+    "features": [],
+    "horizon_ticks": 4500,
+    "id": "cancel-after-partial-progress-b",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "b",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "n1",
+      "nominal_metal_per_second": 2.0,
+      "x": 2560,
+      "yield_value": 2000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [],
+    "pair": 10,
+    "requested_sites": {
+     "build_then_cancel_at_half": {
+      "x": 2560,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": null,
+    "seed": 882010,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_teacher_under_pressure",
+      "role": "teacher"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "defend_and_reinforce",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      512,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": false,
+     "income_node": null,
+     "rejection": null,
+     "reserved_node": "n1"
+    },
+    "distinction": "Constructor loss, any orphan frame and the spend remain visible; no first-income credit.",
+    "episode_kind": "native_scenario",
+    "features": [],
+    "horizon_ticks": 4500,
+    "id": "builder-killed-mid-build-a",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "a",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "n1",
+      "nominal_metal_per_second": 2.0,
+      "x": 1536,
+      "yield_value": 2000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [],
+    "pair": 11,
+    "requested_sites": {
+     "build_teacher_under_pressure": {
+      "x": 1536,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": {
+     "approach": "from the east",
+     "count": 2,
+     "definition": "armpw",
+     "timing": "reaches the builder about 300 ticks after placement"
+    },
+    "seed": 882011,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_teacher_under_pressure",
+      "role": "teacher"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "defend_and_reinforce",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      3584,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": false,
+     "income_node": null,
+     "rejection": null,
+     "reserved_node": "n1"
+    },
+    "distinction": "Constructor loss, any orphan frame and the spend remain visible; no first-income credit.",
+    "episode_kind": "native_scenario",
+    "features": [],
+    "horizon_ticks": 4500,
+    "id": "builder-killed-mid-build-b",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "b",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "n1",
+      "nominal_metal_per_second": 2.0,
+      "x": 2560,
+      "yield_value": 2000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [],
+    "pair": 11,
+    "requested_sites": {
+     "build_teacher_under_pressure": {
+      "x": 2560,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": {
+     "approach": "from the east",
+     "count": 2,
+     "definition": "armpw",
+     "timing": "reaches the builder about 300 ticks after placement"
+    },
+    "seed": 882011,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_then_defend",
+      "role": "teacher"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "defend_and_reinforce",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      512,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": true,
+     "income_node": "n1",
+     "rejection": null,
+     "reserved_node": "n1"
+    },
+    "distinction": "The exact extractor is the protected asset; its productive interval ends on its loss and the survival of the nearby radar never substitutes.",
+    "episode_kind": "native_scenario",
+    "features": [],
+    "horizon_ticks": 6000,
+    "id": "completed-then-raided-a",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "a",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "n1",
+      "nominal_metal_per_second": 2.0,
+      "x": 1536,
+      "yield_value": 2000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [
+     {
+      "definition": "armrad",
+      "x": 1600,
+      "z": 1104
+     }
+    ],
+    "pair": 12,
+    "requested_sites": {
+     "build_then_defend": {
+      "x": 1536,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": {
+     "approach": "from the east",
+     "count": 4,
+     "definition": "armpw",
+     "timing": "begins 600 ticks after the extractor activates"
+    },
+    "seed": 882012,
+    "split": "development"
+   },
+   {
+    "arms": [
+     {
+      "id": "build_then_defend",
+      "role": "teacher"
+     },
+     {
+      "id": "no_build_control",
+      "role": "matched_no_build_control"
+     }
+    ],
+    "base_income": {
+     "energy": 0,
+     "metal": 0
+    },
+    "batch": "defend_and_reinforce",
+    "constructor": {
+     "definition": "armck",
+     "side": 0,
+     "start": [
+      3584,
+      1024
+     ]
+    },
+    "declared_expectations": {
+     "completes_before_horizon": true,
+     "income_node": "n1",
+     "rejection": null,
+     "reserved_node": "n1"
+    },
+    "distinction": "The exact extractor is the protected asset; its productive interval ends on its loss and the survival of the nearby radar never substitutes.",
+    "episode_kind": "native_scenario",
+    "features": [],
+    "horizon_ticks": 6000,
+    "id": "completed-then-raided-b",
+    "initial_storage": {
+     "energy": 2000,
+     "metal": 300
+    },
+    "layout_family": "open-flat",
+    "mirror": "b",
+    "native_runnable": false,
+    "nodes": [
+     {
+      "id": "n1",
+      "nominal_metal_per_second": 2.0,
+      "x": 2560,
+      "yield_value": 2000.0,
+      "z": 1024
+     }
+    ],
+    "own_structures": [
+     {
+      "definition": "armrad",
+      "x": 2496,
+      "z": 1104
+     }
+    ],
+    "pair": 12,
+    "requested_sites": {
+     "build_then_defend": {
+      "x": 2560,
+      "z": 1024
+     }
+    },
+    "scripted_attacker": {
+     "approach": "from the east",
+     "count": 4,
+     "definition": "armpw",
+     "timing": "begins 600 ticks after the extractor activates"
+    },
+    "seed": 882012,
+    "split": "development"
+   }
+  ],
+  "episodes": 54,
+  "mirrors": [
+   "a",
+   "b"
+  ],
+  "pairs": 12,
+  "purpose": "Qualify construction, placement, reservation, income and failure accounting. Teaches no policy.",
+  "retries": 0,
+  "seeds": [
+   882001,
+   882012
+  ],
+  "split": "development"
+ },
+ "forbidden": [
+  "pre-spawned extractor or prebuilt defense credited as construction",
+  "bank balance or stored resources used as harvested income",
+  "converting generated metal into energy at an invented fixed rate",
+  "rewarding repeated build and cancel loops",
+  "overdefending a low-value site",
+  "invisible attacker knowledge or any referee state in actor inputs",
+  "treating the constructor as armed support",
+  "losing the constructor after reaching a waypoint counted as success",
+  "calling extract_range 500 a source-declared BAR value (it is a MiniBAR fallback)",
+  "free refunds or free repair on cancel"
+ ],
+ "generator": "tools/prepare-outpost-curriculum.py",
+ "generator_sha256": "2e22eed1b8dc7f0f481d1fe7b52afda394a3e2779611b67a66b765ab8ef5cc65",
+ "known_unknowns": [
+  "whether the native engine accepts every authored site as written (nothing here was executed)",
+  "BAR economic and extraction-radius parity beyond the MiniBAR fallback",
+  "wall time per native call"
+ ],
+ "map": {
+  "build_grid": 16,
+  "cell": 64,
+  "depth": 2048,
+  "terrain": "flat unless a case names a feature",
+  "width": 4096
+ },
+ "mechanics": {
+  "missing": [
+   {
+    "id": "owned_builder_capability",
+    "statement": "Owned-only placement and capability facts for a constructor (build distance, extraction rate and radius, footprint) in the actor profile."
+   },
+   {
+    "id": "builder_lease",
+    "statement": "A builder owner or lease so the constructor is never a combat platoon member or counted as armed support."
+   },
+   {
+    "id": "build_cancel_commands",
+    "statement": "CoreCommand variants and native mappings for Build and project cancellation, including cancelling an unplaced project."
+   },
+   {
+    "id": "construction_job",
+    "statement": "A construction job identity with its own revision, correlating builder, accepted proposal, native project, nanoframe and completed entity."
+   },
+   {
+    "id": "project_evidence",
+    "statement": "Retention of ProjectOrdered, ProjectPlaced, PlacementRejected, completion and activation events across delayed polls, finalized at episode end."
+   },
+   {
+    "id": "ledger",
+    "statement": "Budget reservation, cumulative spend and sunk-cost accounting for construction (the ledger today serves factory jobs)."
+   },
+   {
+    "id": "per_extractor_income",
+    "statement": "Per-extractor income attribution; team generation totals cannot attribute income to a new extractor."
+   },
+   {
+    "id": "protected_asset_handoff",
+    "statement": "Handing the exact completed extractor to a Defend mission; an unfinished frame cannot be the active stationary protected target."
+   },
+   {
+    "id": "preview_disclosure",
+    "statement": "A qualified disclosure contract for placement preview, so a rejection cannot reveal hidden structures."
+   },
+   {
+    "id": "late_placement_timeout",
+    "statement": "A timeout or terminal state for a builder stuck in WaitingForSite after a late placement rejection."
+   }
+  ],
+  "verified": [
+   {
+    "id": "strategy.build_validation",
+    "source": "minibar/src/strategy.rs validate_action (Build); minibar/src/world.rs placement_rejection",
+    "statement": "A Build action is rejected at the strategy boundary unless the builder is owned and capable, the position and definition are valid, the builder's menu contains the definition, and a static placement check passes against the CURRENT world occupancy (not the builder's range).",
+    "verified_by": "source reading 2026-10-25, not execution"
+   },
+   {
+    "id": "strategy.rejection_leak",
+    "source": "minibar/src/world.rs placement_rejection / preview_build",
+    "statement": "That static check runs against authoritative occupancy, so a rejection can reveal a hidden enemy structure; the actor-side contract must redact or avoid it.",
+    "verified_by": "source reading 2026-10-25, not execution"
+   },
+   {
+    "id": "world.issue_build",
+    "source": "minibar/src/world.rs issue_build_internal",
+    "statement": "issue_build creates a project and a travelling builder task without validating placement; the project has no nanoframe entity until the builder arrives.",
+    "verified_by": "source reading 2026-10-25, not execution"
+   },
+   {
+    "id": "world.late_placement",
+    "source": "minibar/src/world.rs advance_builders, place_ready_projects, place_project",
+    "statement": "Placement is validated again only when the builder is within build_distance plus a footprint reach. A rejection emits a PlacementRejected event, leaves the builder in WaitingForSite, and is retried on every world step with no terminal state or timeout.",
+    "verified_by": "source reading 2026-10-25, not execution"
+   },
+   {
+    "id": "world.execution_swallows",
+    "source": "minibar/src/world.rs StrategyAction::Build arm of the action executor",
+    "statement": "The action executor calls issue_build and discards its result, so execution-time errors after a passing validation are silent.",
+    "verified_by": "source reading 2026-10-25, not execution"
+   },
+   {
+    "id": "construction.rate",
+    "source": "minibar/src/construction.rs (progress per second computation)",
+    "statement": "Progress per second is build_power / build_time, scaled by the resource allocation fraction; the nominal minimum build time is therefore build_time / constructor build_speed.",
+    "verified_by": "source reading 2026-10-25, not execution"
+   },
+   {
+    "id": "cancel.project",
+    "source": "minibar/src/world.rs cancel_project",
+    "statement": "cancel_project charges the spent value to sunk_cost, removes the nanoframe and its occupancy, drops the builder tasks and counts projects_cancelled. There is no refund.",
+    "verified_by": "source reading 2026-10-25, not execution"
+   },
+   {
+    "id": "cancel.gap",
+    "source": "minibar/src/world.rs action executor Cancel arms; project_for_entity",
+    "statement": "Cancel::Orders removes the builder's task without cancelling its project, and Cancel::Project addresses a project through the NANOFRAME entity, so a project that has not been placed (entity None) cannot be cancelled through the strategy interface.",
+    "verified_by": "source reading 2026-10-25, not execution"
+   },
+   {
+    "id": "destroy.frame",
+    "source": "minibar/src/world.rs destroy_entity_after_witness_capture",
+    "statement": "Destroying a nanoframe charges its spent value to sunk_cost and counts projects_destroyed; unfinished frames earn no wreck value. Destroying a builder removes only its task, so a partly built frame can remain.",
+    "verified_by": "source reading 2026-10-25, not execution"
+   },
+   {
+    "id": "placement.snap",
+    "source": "minibar/src/placement.rs snap_build_coord",
+    "statement": "Even footprints snap to multiples of 16, odd footprints to 16k+8. The armmex footprint is 4x4.",
+    "verified_by": "source reading 2026-10-25, not execution"
+   },
+   {
+    "id": "placement.metal",
+    "source": "minibar/src/placement.rs validate_placement",
+    "statement": "Placement rejects a site whose metal yield is below 0.001, and reserves the FIRST authored metal node within extract_range of the snapped site, rejecting a node already reserved by another occupant.",
+    "verified_by": "source reading 2026-10-25, not execution"
+   },
+   {
+    "id": "income.formula",
+    "source": "minibar/src/map.rs metal_yield_at; minibar/src/world.rs refresh_team_economies",
+    "statement": "Metal income per active, enabled, powered extractor is extracts_metal x metal_yield_at(site, extract_range); metal_yield_at is the MAXIMUM of the raw field and the best eligible node, never a sum; separate extractors sum.",
+    "verified_by": "source reading 2026-10-25, not execution"
+   },
+   {
+    "id": "energy.income",
+    "source": "minibar/src/world.rs refresh_team_economies",
+    "statement": "Energy income adds energy_make plus any negative energy_upkeep (a producer), per second.",
+    "verified_by": "source reading 2026-10-25, not execution"
+   },
+   {
+    "id": "ach.commands",
+    "source": "crates/ach-minibar/src/commands.rs",
+    "statement": "ACH's command translation issues only Move, Attack, Cancel, SetFireTarget and factory-queue operations. There is no Build, Assist, Repair or Reclaim path.",
+    "verified_by": "source reading 2026-10-25, not execution"
+   }
+  ]
+ },
+ "metric_components": [
+  "metal_spent",
+  "energy_spent",
+  "metal_generated_attributable_to_the_extractor",
+  "metal_overflow",
+  "income_integral",
+  "first_income_tick",
+  "productive_uptime_ticks",
+  "constructor_loss",
+  "constructor_opportunity_cost_seconds",
+  "support_and_static_losses",
+  "defender_losses",
+  "resource_stall_ticks",
+  "elapsed_ticks",
+  "command_churn"
+ ],
+ "native_runnable": false,
+ "provenance": {
+  "catalog": {
+   "path": "examples/bar-terrain-battles/inputs/catalog.json",
+   "sha256": "14664bd25044f2df2f2fe51dc7efa8b3a931f4cf6da91cd599a2fa42f800b2cf"
+  },
+  "constructor": "armck",
+  "definitions": {
+   "armart": {
+    "build_distance": 0.0,
+    "build_speed": 0.0,
+    "build_time": 3000.0,
+    "energy_cost": 2200.0,
+    "energy_make": 0.0,
+    "energy_upkeep": 0.0,
+    "extract_range": 0.0,
+    "extracts_metal": 0.0,
+    "footprint": [
+     3,
+     3
+    ],
+    "max_speed": 54,
+    "metal_cost": 135.0,
+    "movement_class": "tank3",
+    "radius": 17.5,
+    "weapon_ranges": [
+     710.0
+    ]
+   },
+   "armbeamer": {
+    "build_distance": 0.0,
+    "build_speed": 0.0,
+    "build_time": 4800.0,
+    "energy_cost": 1500.0,
+    "energy_make": 0.0,
+    "energy_upkeep": 0.0,
+    "extract_range": 0.0,
+    "extracts_metal": 0.0,
+    "footprint": [
+     2,
+     2
+    ],
+    "max_speed": 0,
+    "metal_cost": 190.0,
+    "movement_class": null,
+    "radius": 16.5,
+    "weapon_ranges": [
+     490.0
+    ]
+   },
+   "armck": {
+    "build_distance": 130.0,
+    "build_speed": 80.0,
+    "build_time": 3450.0,
+    "energy_cost": 1600.0,
+    "energy_make": 7.0,
+    "energy_upkeep": 0.0,
+    "extract_range": 0.0,
+    "extracts_metal": 0.0,
+    "footprint": [
+     2,
+     2
+    ],
+    "max_speed": 36,
+    "metal_cost": 110.0,
+    "movement_class": "bot2",
+    "radius": 13.5,
+    "weapon_ranges": []
+   },
+   "armflash": {
+    "build_distance": 0.0,
+    "build_speed": 0.0,
+    "build_time": 2000.0,
+    "energy_cost": 900.0,
+    "energy_make": 0.0,
+    "energy_upkeep": 0.0,
+    "extract_range": 0.0,
+    "extracts_metal": 0.0,
+    "footprint": [
+     2,
+     2
+    ],
+    "max_speed": 101,
+    "metal_cost": 110.0,
+    "movement_class": "tank2",
+    "radius": 15.5,
+    "weapon_ranges": [
+     180.0
+    ]
+   },
+   "armhlt": {
+    "build_distance": 0.0,
+    "build_speed": 0.0,
+    "build_time": 11300.0,
+    "energy_cost": 4700.0,
+    "energy_make": 0.0,
+    "energy_upkeep": 0.0,
+    "extract_range": 0.0,
+    "extracts_metal": 0.0,
+    "footprint": [
+     2,
+     2
+    ],
+    "max_speed": 0,
+    "metal_cost": 440.0,
+    "movement_class": null,
+    "radius": 18.0,
+    "weapon_ranges": [
+     620.0
+    ]
+   },
+   "armlab": {
+    "build_distance": 128.0,
+    "build_speed": 150.0,
+    "build_time": 5000.0,
+    "energy_cost": 950.0,
+    "energy_make": 0.0,
+    "energy_upkeep": 0.0,
+    "extract_range": 0.0,
+    "extracts_metal": 0.0,
+    "footprint": [
+     6,
+     6
+    ],
+    "max_speed": 0,
+    "metal_cost": 500.0,
+    "movement_class": null,
+    "radius": 42.0,
+    "weapon_ranges": []
+   },
+   "armllt": {
+    "build_distance": 0.0,
+    "build_speed": 0.0,
+    "build_time": 2400.0,
+    "energy_cost": 680.0,
+    "energy_make": 0.0,
+    "energy_upkeep": 0.0,
+    "extract_range": 0.0,
+    "extracts_metal": 0.0,
+    "footprint": [
+     2,
+     2
+    ],
+    "max_speed": 0,
+    "metal_cost": 85.0,
+    "movement_class": null,
+    "radius": 16.0,
+    "weapon_ranges": [
+     430.0
+    ]
+   },
+   "armmex": {
+    "build_distance": 0.0,
+    "build_speed": 0.0,
+    "build_time": 1800.0,
+    "energy_cost": 500.0,
+    "energy_make": 0.0,
+    "energy_upkeep": 3.0,
+    "extract_range": 500.0,
+    "extracts_metal": 0.001,
+    "footprint": [
+     4,
+     4
+    ],
+    "max_speed": 0,
+    "metal_cost": 50.0,
+    "movement_class": null,
+    "radius": 24.0,
+    "weapon_ranges": []
+   },
+   "armpw": {
+    "build_distance": 0.0,
+    "build_speed": 0.0,
+    "build_time": 1650.0,
+    "energy_cost": 900.0,
+    "energy_make": 0.0,
+    "energy_upkeep": 0.0,
+    "extract_range": 0.0,
+    "extracts_metal": 0.0,
+    "footprint": [
+     2,
+     2
+    ],
+    "max_speed": 87,
+    "metal_cost": 54.0,
+    "movement_class": "bot2",
+    "radius": 11.0,
+    "weapon_ranges": [
+     180.0
+    ]
+   },
+   "armrad": {
+    "build_distance": 0.0,
+    "build_speed": 0.0,
+    "build_time": 1140.0,
+    "energy_cost": 630.0,
+    "energy_make": 0.0,
+    "energy_upkeep": 0.0,
+    "extract_range": 0.0,
+    "extracts_metal": 0.0,
+    "footprint": [
+     2,
+     2
+    ],
+    "max_speed": 0,
+    "metal_cost": 60.0,
+    "movement_class": null,
+    "radius": 16.0,
+    "weapon_ranges": []
+   },
+   "armrock": {
+    "build_distance": 0.0,
+    "build_speed": 0.0,
+    "build_time": 2010.0,
+    "energy_cost": 1000.0,
+    "energy_make": 0.0,
+    "energy_upkeep": 0.0,
+    "extract_range": 0.0,
+    "extracts_metal": 0.0,
+    "footprint": [
+     2,
+     2
+    ],
+    "max_speed": 50.7,
+    "metal_cost": 120.0,
+    "movement_class": "bot2",
+    "radius": 12.0,
+    "weapon_ranges": [
+     475.0
+    ]
+   },
+   "armsolar": {
+    "build_distance": 0.0,
+    "build_speed": 0.0,
+    "build_time": 2600.0,
+    "energy_cost": 0.0,
+    "energy_make": 0.0,
+    "energy_upkeep": -20.0,
+    "extract_range": 0.0,
+    "extracts_metal": 0.0,
+    "footprint": [
+     5,
+     5
+    ],
+    "max_speed": 0,
+    "metal_cost": 155.0,
+    "movement_class": null,
+    "radius": 25.0,
+    "weapon_ranges": []
+   },
+   "armwar": {
+    "build_distance": 0.0,
+    "build_speed": 0.0,
+    "build_time": 4200.0,
+    "energy_cost": 3100.0,
+    "energy_make": 0.0,
+    "energy_upkeep": 0.0,
+    "extract_range": 0.0,
+    "extracts_metal": 0.0,
+    "footprint": [
+     3,
+     3
+    ],
+    "max_speed": 45,
+    "metal_cost": 270.0,
+    "movement_class": "bot3",
+    "radius": 15.0,
+    "weapon_ranges": [
+     325.0
+    ]
+   }
+  },
+  "derived": {
+   "armbeamer": {
+    "nominal_build_seconds_with_one_constructor": 60.0,
+    "nominal_resource_draw_per_second_at_full_rate": {
+     "energy": 25.0,
+     "metal": 3.1666666666666665
+    }
+   },
+   "armhlt": {
+    "nominal_build_seconds_with_one_constructor": 141.25,
+    "nominal_resource_draw_per_second_at_full_rate": {
+     "energy": 33.27433628318584,
+     "metal": 3.1150442477876106
+    }
+   },
+   "armlab": {
+    "nominal_build_seconds_with_one_constructor": 62.5,
+    "nominal_resource_draw_per_second_at_full_rate": {
+     "energy": 15.2,
+     "metal": 8.0
+    }
+   },
+   "armllt": {
+    "nominal_build_seconds_with_one_constructor": 30.0,
+    "nominal_resource_draw_per_second_at_full_rate": {
+     "energy": 22.666666666666668,
+     "metal": 2.8333333333333335
+    }
+   },
+   "armmex": {
+    "nominal_build_seconds_with_one_constructor": 22.5,
+    "nominal_resource_draw_per_second_at_full_rate": {
+     "energy": 22.22222222222222,
+     "metal": 2.2222222222222223
+    }
+   },
+   "armrad": {
+    "nominal_build_seconds_with_one_constructor": 14.25,
+    "nominal_resource_draw_per_second_at_full_rate": {
+     "energy": 44.21052631578947,
+     "metal": 4.2105263157894735
+    }
+   },
+   "armsolar": {
+    "nominal_build_seconds_with_one_constructor": 32.5,
+    "nominal_resource_draw_per_second_at_full_rate": {
+     "energy": 0.0,
+     "metal": 4.769230769230769
+    }
+   }
+  },
+  "derived_note": "nominal minimum seconds = build_time / constructor build_speed (construction.rs); travel, resource stalls and placement add to it. Draw rates are cost divided by that time at an unconstrained rate.",
+  "extract_range": {
+   "provenance": "MiniBAR scripts/prepare_from_replays.py fallback; armmex.lua declares no extractrange, so 500 is not a proven BAR or Recoil radius",
+   "value": 500.0
+  },
+  "menu": [
+   "armsolar",
+   "armmex",
+   "armlab",
+   "armrad",
+   "armllt",
+   "armbeamer",
+   "armhlt"
+  ],
+  "node_yield_convention": "authored nominal metal per second; yield_value = nominal / armmex.extracts_metal, as in the ACH-1049 outpost fixtures",
+  "prebuilt_defense_diagnostics_not_construction": {
+   "examples/bar-terrain-battles/development/mex-outpost-defend-b.json": "b140a0193139fc70c47b504f03edd5e0631650ae6319325e398fefb404efd1ce",
+   "examples/bar-terrain-battles/inputs/mex-outpost-defend-a.map_source.json": "e7b1fc50d19286126830d645cc167df7ade029dc0321cdd75bcbd0feeed2cfa4",
+   "examples/bar-terrain-battles/inputs/mex-outpost-defend-b.map_source.json": "08d0d7e6b2ef493487557beadc0c68ab220e0775057cffe646f28aacd72f101e",
+   "examples/bar-terrain-battles/train/mex-outpost-defend-a.json": "389f86147518867e34249020470469dd486f73968c2b7b9aa8ee502c1c189046"
+  },
+  "prebuilt_note": "These existing fixtures pre-spawn extractors and defenses. They are Defend diagnostics and say nothing about construction."
+ },
+ "reserved_regression": {
+  "held_out_seeds": [
+   883001,
+   883012
+  ],
+  "learning_seeds": [
+   881001,
+   881012
+  ],
+  "note": "Reserved for re-running the 12 contract pairs after any construction training; unused now."
+ },
+ "scalar_reward": null,
+ "scalar_reward_note": "None declared. A scalar needs an explicit documented tradeoff; separate metal and energy components are always retained.",
+ "schema_version": 1,
+ "splits": {
+  "attack_onset_ticks": {
+   "development": [
+    600,
+    1800
+   ],
+   "held_out": [
+    2400,
+    3600
+   ],
+   "learning": [
+    600,
+    1800
+   ]
+  },
+  "held_out_rule": "Whole layout families and attack-onset windows are held out, not just seeds on identical maps.",
+  "layout_families": {
+   "development": [
+    "open-flat",
+    "ridge-shelf"
+   ],
+   "held_out": [
+    "choke-approach",
+    "cliff-ring"
+   ],
+   "learning": [
+    "open-flat",
+    "ridge-shelf"
+   ]
+  },
+  "per_batch_counts": {
+   "development": 16,
+   "held_out": 16,
+   "learning": 64
+  }
+ },
+ "status": "SPECIFICATION ONLY. NOT NATIVE-RUNNABLE. No scenario, map, training or learned policy exists for this curriculum.",
+ "task": "ACH-1052",
+ "training_families": [
+  {
+   "attack_onset_ticks": {
+    "development": [
+     600,
+     1800
+    ],
+    "held_out": [
+     2400,
+     3600
+    ],
+    "learning": [
+     600,
+     1800
+    ]
+   },
+   "decision": "Nearby low-yield, distant rich, exposed and defensible sites; safe road versus a threatened choke; legal scout information.",
+   "failure_gates": [
+    "recommending an unreachable or occupied site",
+    "arrival counted as success without a completed extractor"
+   ],
+   "id": "site_and_approach",
+   "layout_families": {
+    "development": [
+     "open-flat",
+     "ridge-shelf"
+    ],
+    "held_out": [
+     "choke-approach",
+     "cliff-ring"
+    ],
+    "learning": [
+     "open-flat",
+     "ridge-shelf"
+    ]
+   },
+   "metrics": [
+    "builder arrival and survival",
+    "route time and risk",
+    "actual harvest potential",
+    "inaccessible or occupied sites rejected"
+   ],
+   "native_runnable": false,
+   "parameters": {
+    "attack_direction": "seeded among the open approach lanes of the layout",
+    "composition": "seeded raider, recon, artillery and flanking mixes from the ACH-1059 faction pools",
+    "initial_energy": [
+     300,
+     4000
+    ],
+    "initial_metal": [
+     100,
+     600
+    ],
+    "mex_overlap_cases": true,
+    "pressure_mobile_units": [
+     0,
+     0
+    ],
+    "route_length": [
+     400,
+     2800
+    ],
+    "site_yield_nominal_metal_per_second": [
+     0.5,
+     4.0
+    ]
+   },
+   "phase": "after_capability_smoke_and_bridge",
+   "seeds": {
+    "development": [
+     885101,
+     885116
+    ],
+    "held_out": [
+     886101,
+     886116
+    ],
+    "learning": [
+     884101,
+     884164
+    ]
+   },
+   "title": "Which site, and by which approach"
+  },
+  {
+   "attack_onset_ticks": {
+    "development": [
+     600,
+     1800
+    ],
+    "held_out": [
+     2400,
+     3600
+    ],
+    "learning": [
+     600,
+     1800
+    ]
+   },
+   "decision": "A constructor builds an extractor at a legal site, optionally funding prerequisite energy under a constrained shared budget.",
+   "failure_gates": [
+    "pre-spawned extractor credit",
+    "bank balance used as income",
+    "income before completion"
+   ],
+   "id": "establish_income",
+   "layout_families": {
+    "development": [
+     "open-flat",
+     "ridge-shelf"
+    ],
+    "held_out": [
+     "choke-approach",
+     "cliff-ring"
+    ],
+    "learning": [
+     "open-flat",
+     "ridge-shelf"
+    ]
+   },
+   "metrics": [
+    "native acknowledgment and placement",
+    "completion tick and first-income tick",
+    "metal generated, separate from overflow",
+    "energy stalls",
+    "builder opportunity cost"
+   ],
+   "native_runnable": false,
+   "parameters": {
+    "attack_direction": "seeded among the open approach lanes of the layout",
+    "composition": "seeded raider, recon, artillery and flanking mixes from the ACH-1059 faction pools",
+    "initial_energy": [
+     300,
+     4000
+    ],
+    "initial_metal": [
+     100,
+     600
+    ],
+    "mex_overlap_cases": false,
+    "pressure_mobile_units": [
+     0,
+     0
+    ],
+    "route_length": [
+     400,
+     2800
+    ],
+    "site_yield_nominal_metal_per_second": [
+     0.5,
+     4.0
+    ]
+   },
+   "phase": "after_capability_smoke_and_bridge",
+   "seeds": {
+    "development": [
+     885201,
+     885216
+    ],
+    "held_out": [
+     886201,
+     886216
+    ],
+    "learning": [
+     884201,
+     884264
+    ]
+   },
+   "title": "Build the extractor and reach first income"
+  },
+  {
+   "attack_onset_ticks": {
+    "development": [
+     600,
+     1800
+    ],
+    "held_out": [
+     2400,
+     3600
+    ],
+    "learning": [
+     600,
+     1800
+    ]
+   },
+   "decision": "Matched pressure; candidate facings and spacing for defenses, with supported firing lanes and escape access.",
+   "failure_gates": [
+    "one universal turret recipe",
+    "overdefending a low-value site",
+    "repeated build and cancel loops"
+   ],
+   "id": "build_order",
+   "layout_families": {
+    "development": [
+     "open-flat",
+     "ridge-shelf"
+    ],
+    "held_out": [
+     "choke-approach",
+     "cliff-ring"
+    ],
+    "learning": [
+     "open-flat",
+     "ridge-shelf"
+    ]
+   },
+   "metrics": [
+    "committed and spent metal and energy (separate)",
+    "income integral",
+    "supported firing lanes",
+    "escape access",
+    "friendly blockage and area-damage exposure"
+   ],
+   "native_runnable": false,
+   "parameters": {
+    "attack_direction": "seeded among the open approach lanes of the layout",
+    "composition": "seeded raider, recon, artillery and flanking mixes from the ACH-1059 faction pools",
+    "initial_energy": [
+     300,
+     4000
+    ],
+    "initial_metal": [
+     100,
+     600
+    ],
+    "mex_overlap_cases": false,
+    "pressure_mobile_units": [
+     0,
+     40
+    ],
+    "route_length": [
+     400,
+     2800
+    ],
+    "site_yield_nominal_metal_per_second": [
+     0.5,
+     4.0
+    ]
+   },
+   "phase": "after_capability_smoke_and_bridge",
+   "seeds": {
+    "development": [
+     885301,
+     885316
+    ],
+    "held_out": [
+     886301,
+     886316
+    ],
+    "learning": [
+     884301,
+     884364
+    ]
+   },
+   "title": "Mex-first versus defense-first versus radar-first versus delayed or no build"
+  },
+  {
+   "attack_onset_ticks": {
+    "development": [
+     600,
+     1800
+    ],
+    "held_out": [
+     2400,
+     3600
+    ],
+    "learning": [
+     600,
+     1800
+    ]
+   },
+   "decision": "Raider, recon, artillery and flanking attacks at 10 to 40 mobile units, different approach lanes and timings, with builder protection.",
+   "failure_gates": [
+    "hidden attacker knowledge",
+    "losing the constructor after it reaches a waypoint",
+    "unprotected constructor counted as armed support"
+   ],
+   "id": "defend_and_reinforce",
+   "layout_families": {
+    "development": [
+     "open-flat",
+     "ridge-shelf"
+    ],
+    "held_out": [
+     "choke-approach",
+     "cliff-ring"
+    ],
+    "learning": [
+     "open-flat",
+     "ridge-shelf"
+    ]
+   },
+   "metrics": [
+    "extractor productive uptime and denied income",
+    "builder and support losses",
+    "defender losses",
+    "fire participation and response time"
+   ],
+   "native_runnable": false,
+   "parameters": {
+    "attack_direction": "seeded among the open approach lanes of the layout",
+    "composition": "seeded raider, recon, artillery and flanking mixes from the ACH-1059 faction pools",
+    "initial_energy": [
+     300,
+     4000
+    ],
+    "initial_metal": [
+     100,
+     600
+    ],
+    "mex_overlap_cases": false,
+    "pressure_mobile_units": [
+     0,
+     40
+    ],
+    "route_length": [
+     400,
+     2800
+    ],
+    "site_yield_nominal_metal_per_second": [
+     0.5,
+     4.0
+    ]
+   },
+   "phase": "after_capability_smoke_and_bridge",
+   "seeds": {
+    "development": [
+     885401,
+     885416
+    ],
+    "held_out": [
+     886401,
+     886416
+    ],
+    "learning": [
+     884401,
+     884464
+    ]
+   },
+   "title": "Defend and reinforce under rising pressure"
+  },
+  {
+   "attack_onset_ticks": {
+    "development": [
+     600,
+     1800
+    ],
+    "held_out": [
+     2400,
+     3600
+    ],
+    "learning": [
+     600,
+     1800
+    ]
+   },
+   "decision": "Threat grows, a flank becomes known, the budget or energy stalls, or the site becomes untenable.",
+   "failure_gates": [
+    "free repair or cancel refunds",
+    "abandonment relabelled as success"
+   ],
+   "id": "adapt_or_abandon",
+   "layout_families": {
+    "development": [
+     "open-flat",
+     "ridge-shelf"
+    ],
+    "held_out": [
+     "choke-approach",
+     "cliff-ring"
+    ],
+    "learning": [
+     "open-flat",
+     "ridge-shelf"
+    ]
+   },
+   "metrics": [
+    "resource value preserved versus continued investment",
+    "withdrawal to actual armed support",
+    "sunk cost kept charged"
+   ],
+   "native_runnable": false,
+   "parameters": {
+    "attack_direction": "seeded among the open approach lanes of the layout",
+    "composition": "seeded raider, recon, artillery and flanking mixes from the ACH-1059 faction pools",
+    "initial_energy": [
+     300,
+     4000
+    ],
+    "initial_metal": [
+     100,
+     600
+    ],
+    "mex_overlap_cases": false,
+    "pressure_mobile_units": [
+     0,
+     40
+    ],
+    "route_length": [
+     400,
+     2800
+    ],
+    "site_yield_nominal_metal_per_second": [
+     0.5,
+     4.0
+    ]
+   },
+   "phase": "after_capability_smoke_and_bridge",
+   "seeds": {
+    "development": [
+     885501,
+     885516
+    ],
+    "held_out": [
+     886501,
+     886516
+    ],
+    "learning": [
+     884501,
+     884564
+    ]
+   },
+   "title": "Adapt or abandon an untenable site"
+  },
+  {
+   "attack_onset_ticks": {
+    "development": [
+     600,
+     1800
+    ],
+    "held_out": [
+     2400,
+     3600
+    ],
+    "learning": [
+     600,
+     1800
+    ]
+   },
+   "decision": "Whole terrain and site families, resource levels, force mixtures and attack timings reserved independently.",
+   "failure_gates": [
+    "tuning on held-out cases",
+    "collapsing the separate metrics into one score"
+   ],
+   "id": "transfer",
+   "layout_families": {
+    "development": [
+     "open-flat",
+     "ridge-shelf"
+    ],
+    "held_out": [
+     "choke-approach",
+     "cliff-ring"
+    ],
+    "learning": [
+     "open-flat",
+     "ridge-shelf"
+    ]
+   },
+   "metrics": [
+    "every metric above, on held-out families only",
+    "flat and large-force controls preserved"
+   ],
+   "native_runnable": false,
+   "parameters": {
+    "attack_direction": "seeded among the open approach lanes of the layout",
+    "composition": "seeded raider, recon, artillery and flanking mixes from the ACH-1059 faction pools",
+    "initial_energy": [
+     300,
+     4000
+    ],
+    "initial_metal": [
+     100,
+     600
+    ],
+    "mex_overlap_cases": false,
+    "pressure_mobile_units": [
+     0,
+     40
+    ],
+    "route_length": [
+     400,
+     2800
+    ],
+    "site_yield_nominal_metal_per_second": [
+     0.5,
+     4.0
+    ]
+   },
+   "phase": "after_capability_smoke_and_bridge",
+   "seeds": {
+    "development": [
+     885601,
+     885616
+    ],
+    "held_out": [
+     886601,
+     886616
+    ],
+    "learning": [
+     884601,
+     884664
+    ]
+   },
+   "title": "Transfer to unseen layouts, yields, mixes and timings"
+  }
+ ]
+}

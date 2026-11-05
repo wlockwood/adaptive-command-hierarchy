@@ -1,0 +1,494 @@
+{
+  "factions": {
+    "armada": {
+      "asset": "armlab",
+      "combat": [
+        "armpw",
+        "armrock",
+        "armham",
+        "armwar",
+        "armflash",
+        "armstump",
+        "armart",
+        "armmanni",
+        "armfast",
+        "armfido"
+      ],
+      "product": "armpw",
+      "radar": "armrad",
+      "scouts": [
+        "armflea"
+      ]
+    },
+    "cortex": {
+      "asset": "corlab",
+      "combat": [
+        "corak",
+        "corstorm",
+        "corthud",
+        "corraid",
+        "corlevlr",
+        "corwolv",
+        "corban",
+        "corsumo",
+        "corpyro",
+        "corcan",
+        "cormort"
+      ],
+      "product": "corak",
+      "radar": "corrad",
+      "scouts": [
+        "corfav"
+      ]
+    },
+    "legion": {
+      "asset": "leglab",
+      "combat": [
+        "legcen",
+        "leggob",
+        "leglob",
+        "legkark",
+        "legrail",
+        "leggat",
+        "legmrv",
+        "legstr",
+        "legaskirmtank",
+        "legaheattank",
+        "legmed",
+        "legavroc",
+        "legsrail"
+      ],
+      "product": "legcen",
+      "radar": "legrad",
+      "scouts": [
+        "legscout"
+      ]
+    }
+  },
+  "schema_version": 1,
+  "source_provenance": {
+    "catalog_path": "runs/ach-1059/export-qualified/catalog.json",
+    "catalog_sha256": "5ebdaecd03ff495ea9c8e45c741c0b9e34657324b271a77c194f1eaf0799ead6",
+    "converter_sha256": "82297bd6e060f82a0fda2f95f0b239fcd349367ea63c745c1e63e7f8c4be72dc",
+    "explicit_exclusions": {
+      "armzeus": "Source exporter rejects unsupported spark_forkdamage gadget."
+    },
+    "exporter_sha256": "d7a9a9604bf6f18729ef1650a6a96dfde5eb84e515978b9740a8ff6af0442d83",
+    "freshness": {
+      "checkout_bar_commit": null,
+      "difference_count": 0,
+      "differences": [],
+      "rebuild_command": null,
+      "saved_bar_commit": "138018b6b2005cac07b4389d750c9d1f0273c0a4",
+      "units_checked": 43,
+      "up_to_date": true
+    },
+    "limitations": [
+      "Source conversion with bounded tactical approximations, not native BAR equivalence.",
+      "Ground movement only. No air/naval/builders/commanders/shields/carriers/stockpiles in combat pools.",
+      "Radar and factory are explicit static mission assets, outside random combat pools.",
+      "Unit counts and resource parity are encounter generator decisions; pools do not guarantee equal counts or outcomes.",
+      "corcan/corsumo inert bogus mounts retain source-converter range 0; MCP engine-default range is 10. Native import bounds need validation.",
+      "legrail AA mount retains raw default damage 1 and VTOL target filter; MCP effective land damage is 0."
+    ],
+    "make_catalog_sha256": "4932b279118eed930d7ffd24a851e1ef7e989f83b1f18b116a64ce20fd23ac6b",
+    "resource_formula": "metal + energy / 60",
+    "source_revision": "138018b6b2005cac07b4389d750c9d1f0273c0a4",
+    "source_units": {
+      "armart": {
+        "sha256": "e6d245ebde2980cb5abd3091a634d78869cebf09d6f2b9b0f545528b6c6d4eac",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmVehicles\\armart.lua"
+      },
+      "armfast": {
+        "sha256": "81c018c04cbf2ba6a61640a4650e808eb97e5eb3794ae08170c4685b28b95f7e",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmBots\\T2\\armfast.lua"
+      },
+      "armfido": {
+        "sha256": "1cc847c9b596fa66b394cef2ea6c7aab691621450c3c8183147d4aaf6edd51f4",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmBots\\T2\\armfido.lua"
+      },
+      "armflash": {
+        "sha256": "294dd6b5652975ab20c6c34d86b257cb9670eff08c78f3a39473ae48f9dd00d5",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmVehicles\\armflash.lua"
+      },
+      "armflea": {
+        "sha256": "ae37386e9803b6f732913a9efd687feeafaddd815dd494be3cfa796655e63de8",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmBots\\armflea.lua"
+      },
+      "armham": {
+        "sha256": "71233423e6860ed764205e8b1dd95bc26da121dff2daca4c3b219a64cbab785c",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmBots\\armham.lua"
+      },
+      "armlab": {
+        "sha256": "04c660d90226a2c45214fa9be0aed3e14d1bb8bd4111fcdff193359b353c82e2",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmBuildings\\LandFactories\\armlab.lua"
+      },
+      "armmanni": {
+        "sha256": "22fab0c21cdae38b37dcdcaffad794b2f1cdc6342af3d3df347e147104277870",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmVehicles\\T2\\armmanni.lua"
+      },
+      "armpw": {
+        "sha256": "ab65b353d87966f83296430725a671d463534c16ff67f3df0c20b0c9da061456",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmBots\\armpw.lua"
+      },
+      "armrad": {
+        "sha256": "cb9705963ebd16b575ea5b34c5c1c6222477be793a5feb8c6267c286d47df23a",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmBuildings\\LandUtil\\armrad.lua"
+      },
+      "armrock": {
+        "sha256": "0802183b5553a7dac650b2e465e5b03355142ee131446e9b82ee97a191db13be",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmBots\\armrock.lua"
+      },
+      "armstump": {
+        "sha256": "02bba6a9bf65951764f5cb3136559b07064585601b2c07c3613f80ba5c17b5c9",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmVehicles\\armstump.lua"
+      },
+      "armwar": {
+        "sha256": "927ccbe462cabef46fd702405c1a801b6f603d1268d1960769f42a322c382c19",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\ArmBots\\armwar.lua"
+      },
+      "corak": {
+        "sha256": "ce5df94d2ba3ef94cc8148ccc565e24624be433fe282b8eb4765ae89d97cf43c",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\CorBots\\corak.lua"
+      },
+      "corban": {
+        "sha256": "ba6416d4c48ba1efeb6b0264c5b274cbe57c22908c7a979975bc79d213d2d300",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\CorVehicles\\T2\\corban.lua"
+      },
+      "corcan": {
+        "sha256": "7eee0907913bcb1d4396943872332e844137264bdc98456458665f8591e46998",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\CorBots\\T2\\corcan.lua"
+      },
+      "corfav": {
+        "sha256": "6673f1b4253ff064af8875b763416481d30e0345ae33c0b0d02ccf3c74e9e10d",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\CorVehicles\\corfav.lua"
+      },
+      "corlab": {
+        "sha256": "b1852364c278569b1c53d6687d49810137551404d7a80175ed947390f33ae399",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\CorBuildings\\LandFactories\\corlab.lua"
+      },
+      "corlevlr": {
+        "sha256": "34a09200b02d0a8703190bfaf69a3a01c6cd05b016282e0611df5b8b7234937e",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\CorVehicles\\corlevlr.lua"
+      },
+      "cormort": {
+        "sha256": "53b2e8ad63ea5d104d9edf9b266ec36453831d97d837dc80d4313cbbce1050a9",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\CorBots\\T2\\cormort.lua"
+      },
+      "corpyro": {
+        "sha256": "579703d93e0dbc71f89171be5330f60521358c4a6706ef7c1082fefe705aa38d",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\CorBots\\T2\\corpyro.lua"
+      },
+      "corrad": {
+        "sha256": "3611ee2f7624f31d172186254d97f024db356313155b3a7f620bf13b5bf5ed23",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\CorBuildings\\LandUtil\\corrad.lua"
+      },
+      "corraid": {
+        "sha256": "f522440257b6d7d43a3802f6fa277b959aa44ef396a83f3d57b66db7a250b018",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\CorVehicles\\corraid.lua"
+      },
+      "corstorm": {
+        "sha256": "f1c59b4d92e5285a60fd7b86e9fc641d976c5a78f6b05f9f74259e878421bad8",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\CorBots\\corstorm.lua"
+      },
+      "corsumo": {
+        "sha256": "d3e4d82931d6c8f7481f09534327685520be5ae6d4e34e1a2e82eeb69fbca928",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\CorBots\\T2\\corsumo.lua"
+      },
+      "corthud": {
+        "sha256": "ac1afc61e760dd6d1f9fd5fc34b12534eb212ef1b441365c2c89ddf340f8560f",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\CorBots\\corthud.lua"
+      },
+      "corwolv": {
+        "sha256": "4f5378c732d4b8fe5e4d956177b5bcbc3e0ddb40304a9eb06def9e5c3431d573",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\CorVehicles\\corwolv.lua"
+      },
+      "legaheattank": {
+        "sha256": "2eb4640bf5aedcfeb5e7ea5a4d815f78d853c4bf62add158a616b9b56ce2d923",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\Legion\\Vehicles\\T2 Vehicles\\legaheattank.lua"
+      },
+      "legaskirmtank": {
+        "sha256": "d7ff469d57c8ca27c041e8635a4050ddc5c042b9ed099110391167d6fe980378",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\Legion\\Vehicles\\T2 Vehicles\\legaskirmtank.lua"
+      },
+      "legavroc": {
+        "sha256": "3f0196bb6930b5c6aeafbf6738a7f7ce279656495dfe8ba546e6d8932bdebc07",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\Legion\\Vehicles\\T2 Vehicles\\legavroc.lua"
+      },
+      "legcen": {
+        "sha256": "d95f164476e02246188666ca6e2fb6475fd5f1669be9dadbfbf748277bbc42da",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\Legion\\Bots\\legcen.lua"
+      },
+      "leggat": {
+        "sha256": "bab283706ff0f1b85cebe2c4c221792947f863e8f861785959695d54a94755b8",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\Legion\\Vehicles\\leggat.lua"
+      },
+      "leggob": {
+        "sha256": "4cde5a26a432c556744e60e639263baf30763d0b8a232b8fd944e2e11819ab0b",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\Legion\\Bots\\leggob.lua"
+      },
+      "legkark": {
+        "sha256": "a6c121d5773d9f03ff7fc64069951b6ddcf584aeb808042c557fe924ec99ef2e",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\Legion\\Bots\\legkark.lua"
+      },
+      "leglab": {
+        "sha256": "54c209facc6e65e9eb19d8536aec88a2838ac5a4daf90387ea326f32c9812350",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\Legion\\Labs\\leglab.lua"
+      },
+      "leglob": {
+        "sha256": "3b9d0d634581400fb8d511f9a00df2453746be4a44d8a756ba273d4ecb323f09",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\Legion\\Bots\\leglob.lua"
+      },
+      "legmed": {
+        "sha256": "4b58518c2212ade03d2887c23b57d241e91fca50ce2d08fae31a16c7cbfbf6ec",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\Legion\\Vehicles\\T2 Vehicles\\legmed.lua"
+      },
+      "legmrv": {
+        "sha256": "638f71d8a79b4d252575e7f4fc311b9835820959dfe8b4bdd12e19062f1540a3",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\Legion\\Vehicles\\T2 Vehicles\\legmrv.lua"
+      },
+      "legrad": {
+        "sha256": "1d03eedd9286453dcb120cb9ddc81ccae9b35d07821bf3ce641d8674fca34097",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\Legion\\Utilities\\legrad.lua"
+      },
+      "legrail": {
+        "sha256": "e2a01f8ac32f43efd268c65abdc0e5f9dee4b4a572996fa768d95bb3d29603d1",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\Legion\\Vehicles\\legrail.lua"
+      },
+      "legscout": {
+        "sha256": "2bff724e6bcb153fdbecb0f89f79e376f5d1f4ae361b89d6e4456baa5e4ee247",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\Legion\\Vehicles\\legscout.lua"
+      },
+      "legsrail": {
+        "sha256": "66b29596c4e4c2a9a6dcf529a87821ecd119666cfacadbad4de4d1448799fca1",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\Legion\\Bots\\T2 Bots\\legsrail.lua"
+      },
+      "legstr": {
+        "sha256": "a734ee25042def163953ce30c41ab18aa443ada75cc15f8ac8c5420ecb34acaf",
+        "source_path": "D:\\code\\BAR\\Beyond-All-Reason\\units\\Legion\\Bots\\T2 Bots\\legstr.lua"
+      }
+    },
+    "unit_database": {
+      "effective_fields_checked_against_source": true,
+      "path": "D:\\code\\BAR\\minibar\\data\\units\\bar_units.json",
+      "sha256": "eba31d098af8a807edad9e4a5a33d18ca92f8d57d76ec7b51ee5078d997c5cd1"
+    }
+  },
+  "unit_metadata": {
+    "armart": {
+      "description": "Light Artillery Vehicle",
+      "name": "Shellshocker",
+      "tech_level": 1
+    },
+    "armfast": {
+      "description": "Fast Raider Bot",
+      "name": "Sprinter",
+      "tech_level": 2
+    },
+    "armfido": {
+      "description": "Mortar / Skirmish Bot",
+      "name": "Hound",
+      "tech_level": 2
+    },
+    "armflash": {
+      "description": "Fast Assault Tank",
+      "name": "Blitz",
+      "tech_level": 1
+    },
+    "armflea": {
+      "description": "Fast Scout Bot",
+      "name": "Tick",
+      "tech_level": 1
+    },
+    "armham": {
+      "description": "Light Plasma Bot",
+      "name": "Mace",
+      "tech_level": 1
+    },
+    "armlab": {
+      "description": "Produces Tech 1 Bots",
+      "name": "Bot Lab",
+      "tech_level": 1
+    },
+    "armmanni": {
+      "description": "Mobile Tachyon Weapon",
+      "name": "Starlight",
+      "tech_level": 2
+    },
+    "armpw": {
+      "description": "Fast Infantry Bot",
+      "name": "Pawn",
+      "tech_level": 1
+    },
+    "armrad": {
+      "description": "Early Warning System",
+      "name": "Radar Tower",
+      "tech_level": 1
+    },
+    "armrock": {
+      "description": "Rocket Bot - good vs. static defenses",
+      "name": "Rocketeer",
+      "tech_level": 1
+    },
+    "armstump": {
+      "description": "Medium Assault Tank",
+      "name": "Stout",
+      "tech_level": 1
+    },
+    "armwar": {
+      "description": "Anti-Swarm Bot",
+      "name": "Centurion",
+      "tech_level": 1
+    },
+    "corak": {
+      "description": "Fast Infantry Bot",
+      "name": "Grunt",
+      "tech_level": 1
+    },
+    "corban": {
+      "description": "Heavy Missile Tank",
+      "name": "Banisher",
+      "tech_level": 2
+    },
+    "corcan": {
+      "description": "Armored Assault Bot",
+      "name": "Sumo",
+      "tech_level": 2
+    },
+    "corfav": {
+      "description": "Light Scout Vehicle",
+      "name": "Rascal",
+      "tech_level": 1
+    },
+    "corlab": {
+      "description": "Produces Tech 1 Bots",
+      "name": "Bot Lab",
+      "tech_level": 1
+    },
+    "corlevlr": {
+      "description": "Anti-Swarm Tank",
+      "name": "Pounder",
+      "tech_level": 1
+    },
+    "cormort": {
+      "description": "Mobile Mortar Bot",
+      "name": "Sheldon",
+      "tech_level": 2
+    },
+    "corpyro": {
+      "description": "Fast Assault Bot",
+      "name": "Fiend",
+      "tech_level": 2
+    },
+    "corrad": {
+      "description": "Early Warning System",
+      "name": "Radar Tower",
+      "tech_level": 1
+    },
+    "corraid": {
+      "description": "Medium Assault Tank",
+      "name": "Brute",
+      "tech_level": 1
+    },
+    "corstorm": {
+      "description": "Rocket Bot - good vs. static defenses",
+      "name": "Aggravator",
+      "tech_level": 1
+    },
+    "corsumo": {
+      "description": "Heavily Armored Assault Bot",
+      "name": "Mammoth",
+      "tech_level": 2
+    },
+    "corthud": {
+      "description": "Light Plasma Bot",
+      "name": "Thug",
+      "tech_level": 1
+    },
+    "corwolv": {
+      "description": "Light Mobile Artillery",
+      "name": "Wolverine",
+      "tech_level": 1
+    },
+    "legaheattank": {
+      "description": "Heavy Assault Heatray Tank",
+      "name": "Prometheus",
+      "tech_level": 2
+    },
+    "legaskirmtank": {
+      "description": "Medium Burst-Fire Skirmisher Tank",
+      "name": "Gladiator",
+      "tech_level": 2
+    },
+    "legavroc": {
+      "description": "Stealthy Mobile Rocket Launcher",
+      "name": "Boreas",
+      "tech_level": 2
+    },
+    "legcen": {
+      "description": "Fast Assault Bot",
+      "name": "Phobos",
+      "tech_level": 1
+    },
+    "leggat": {
+      "description": "Armored Assault Tank",
+      "name": "Decurion",
+      "tech_level": 1
+    },
+    "leggob": {
+      "description": "Light Skirmish Bot",
+      "name": "Goblin",
+      "tech_level": 1
+    },
+    "legkark": {
+      "description": "Medium Dual-Weapon Infantry Bot",
+      "name": "Karkinos",
+      "tech_level": 1
+    },
+    "leglab": {
+      "description": "Bot Lab",
+      "name": "Legion Bot Lab",
+      "tech_level": 1
+    },
+    "leglob": {
+      "description": "Light Plasma Bot",
+      "name": "Satyr",
+      "tech_level": 1
+    },
+    "legmed": {
+      "description": "Heavy Long-Range Salvo Rocket Tank",
+      "name": "Medusa",
+      "tech_level": 2
+    },
+    "legmrv": {
+      "description": "Fast Burst-Fire Raiding Vehicle",
+      "name": "Quickshot",
+      "tech_level": 2
+    },
+    "legrad": {
+      "description": "Early Warning System",
+      "name": "Radar Tower",
+      "tech_level": 1
+    },
+    "legrail": {
+      "description": "Long-range Skirmisher / Anti-Air",
+      "name": "Lance",
+      "tech_level": 1
+    },
+    "legscout": {
+      "description": "Light Scout Vehicle",
+      "name": "Wheelie",
+      "tech_level": 1
+    },
+    "legsrail": {
+      "description": "All-Terrain Heavy Railgun",
+      "name": "Arquebus",
+      "tech_level": 2
+    },
+    "legstr": {
+      "description": "Fast Raider Bot",
+      "name": "Hoplite",
+      "tech_level": 2
+    }
+  }
+}

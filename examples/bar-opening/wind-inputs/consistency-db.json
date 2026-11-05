@@ -1,0 +1,2673 @@
+{
+  "errors": {},
+  "field_notes": {
+    "builder.buildpower": "workertime: build power. 0 for non-builders.",
+    "builder.can_assist/can_repair/can_reclaim": "Engine defaults to the builder flag; the def can override. Repair and reclaim also need repairspeed/reclaimspeed > 0 (default workertime).",
+    "builder.can_build": "Engine builder flag (builder and workertime > 0) and at least one build option.",
+    "builder.can_resurrect": "canresurrect defaults to false, and resurrectspeed (default workertime) must be > 0.",
+    "cloak": "cost_static = cloakcost and cost_moving = cloakcostmoving (default cloakcost), both energy per second; decloak_range = mincloakdistance (elmos). can_cloak defaults to cloakcost != 0.",
+    "combat": "dps is the sum of weapons[].vs.<type>.dps over mounts that fire on their own (excludes manual-fire, stockpiled, interceptor, shield, bogus and zero-damage mounts). max_range is the longest of those mounts' ranges per type. dps_by_range lists one band per distinct range, longest first, with that band's dps, the mounts in it, and cumulative_dps: the DPS of every counted mount that reaches that distance.",
+    "cost": "metal = metalcost, energy = energycost, buildtime = buildtime (the build power cost: seconds to build with 1 build power).",
+    "movement": "null for units that cannot move. move_type is ground, hover_air (aircraft that build, transport or have hoverattack, i.e. gunships: they steer by turn_rate at all times) or strafe_air (fighters, bombers and scouts: the engine ignores turnrate and steers them by turn_radius, in elmos; default 500, doubled for bombers). speed is elmos/s. acceleration and brake are the def values in elmos/frame^2 (engine unit) with elmos/s^2 conversions; strafe_air units with a weapon default to 0.065. turn_rate is heading units (65536 per turn) per frame and turn_rate_deg_s converts it; both are null for strafe_air, and turn_radius is null otherwise.",
+    "name": "English display name from language/en/units.json (customparams.i18nfromunit is followed).",
+    "sensors": "Radii in elmos. air_los defaults to 1.5 x los (engine).",
+    "size": "radius is the circle with the same area as the unit's XZ outline (height ignored): from the collision volume when the def sets one, otherwise from the footprint (16 elmos per square).",
+    "stealth": "radar stealth (stealth); sonar_stealth is listed separately.",
+    "summary": "One-line plain-text description for search/RAG indexing.",
+    "tech_level": "customparams.techlevel; alldefs_post.lua sets 1 when absent. 1.5 marks T1.5 units.",
+    "units": "Keyed by codename (the unit file name and UnitDefs key).",
+    "weapons": "One entry per weapons[] mount, in mount order. Death explosions and weapon defs that no mount uses are left out.",
+    "weapons[].aoe": "radius = areaofeffect / 2 (the def value is a diameter). Engine falloff at distance d from the target's surface: (R - d) / (R - d * edge). half_damage_radius is where that reaches 0.5, R / (2 - edge). effective_radius is the radius of a full-damage disc that deals the same total area damage. impact_only weapons have no splash. BeamLasers with impactonly are rewritten by alldefs_post.lua to areaofeffect 11 and edge 1.",
+    "weapons[].arc": "Mount aim limits from weapons[].maindir and maxangledif (default 360 = no limit). Angles in degrees relative to the unit's front, positive towards the unit's left (x+). Scripts may limit aim further.",
+    "weapons[].reload_s": "reloadtime rounded down to whole frames, as alldefs_post.lua does.",
+    "weapons[].turret_turn": "Present when the weapon has turret = true. yaw_deg_s and pitch_deg_s come from the unit script's AimWeapon function (COB turn speed <x> is degrees per second; accelerated turrets use MAX_AIMY<n>_VELOCITY x 30). method 'unresolved' means the script computes the speed in a way this reader does not follow.",
+    "weapons[].vs": "Per target type (land = ground and surface-water units, air = aircraft, sub = submarines). damage is per projectile hit, read from damage.<armor> with damage.default as fallback (land: default, air: vtol, sub: subs). salvo = damage x burst x projectiles. dps = salvo / reload_s. range is the weapon range (null when it cannot target that type). can_target uses onlytargetcategory, and sub also needs waterweapon (engine: non-water weapons cannot hit underwater targets from above water).",
+    "wreck": "null when the unit leaves no corpse. metal, energy and health are the corpse's (the wreck); chain lists the corpse then what it decays into (usually the heap) with each one's metal, energy, health, reclaimable and resurrectable. alldefs_post.lua sets non-commander dead/heap health to the unit's health and metal to floor(metalcost x 0.6) / floor(metalcost x 0.25); commanders keep their file values. resurrectable follows the engine: feature resurrectable -1 (default) means only the unit's own corpse."
+  },
+  "generated_by": "scripts/unit_db.py build",
+  "schema_version": 2,
+  "source": {
+    "bar_root": "D:\\code\\BAR\\Beyond-All-Reason",
+    "commit": null,
+    "commit_date": null
+  },
+  "unit_count": 14,
+  "units": {
+    "armart": {
+      "armor_class": "standard",
+      "builder": {
+        "build_distance": null,
+        "build_options": [],
+        "buildpower": 0,
+        "can_assist": false,
+        "can_build": false,
+        "can_reclaim": false,
+        "can_repair": false,
+        "can_resurrect": false
+      },
+      "cloak": {
+        "can_cloak": false,
+        "cost_moving": 0,
+        "cost_static": 0,
+        "decloak_range": 0,
+        "decloak_spherical": true
+      },
+      "codename": "armart",
+      "combat": {
+        "dps": {
+          "air": 0,
+          "land": 42.33,
+          "sub": 0
+        },
+        "dps_by_range": {
+          "air": [],
+          "land": [
+            {
+              "cumulative_dps": 42.33,
+              "dps": 42.33,
+              "mounts": [
+                1
+              ],
+              "range": 710
+            }
+          ],
+          "sub": []
+        },
+        "max_range": {
+          "air": null,
+          "land": 710,
+          "sub": null
+        }
+      },
+      "cost": {
+        "buildtime": 3000,
+        "energy": 2200,
+        "metal": 135
+      },
+      "description": "Light Artillery Vehicle",
+      "faction": "Armada",
+      "health": 620,
+      "is_commander": false,
+      "mobile": true,
+      "movement": {
+        "acceleration": 0.02727,
+        "acceleration_elmos_s2": 24.543,
+        "brake": 0.1,
+        "brake_elmos_s2": 90,
+        "can_fly": false,
+        "hover_attack": false,
+        "move_type": "ground",
+        "movement_class": "TANK3",
+        "speed": 54,
+        "turn_radius": null,
+        "turn_radius_source": null,
+        "turn_rate": 393.8,
+        "turn_rate_deg_s": 64.9
+      },
+      "name": "Shellshocker",
+      "script_file": "scripts/Units/armart.bos",
+      "sensors": {
+        "air_los": 546,
+        "los": 364,
+        "radar": 0,
+        "radar_jam": 0,
+        "seismic": 0,
+        "sonar": 0,
+        "sonar_jam": 0
+      },
+      "size": {
+        "collision_radius": 18.28,
+        "collision_type": "box",
+        "collision_x": 30,
+        "collision_z": 35,
+        "footprint_radius": 27.08,
+        "footprint_x": 3,
+        "footprint_z": 3,
+        "radius": 18.28,
+        "radius_source": "collision volume"
+      },
+      "sonar_stealth": false,
+      "source_file": "units/ArmVehicles/armart.lua",
+      "stealth": false,
+      "summary": "Shellshocker (armart): Armada T1 mobile unit, \"Light Artillery Vehicle\". costs 135 metal, 2200 energy, 3000 build time; 620 health. moves, speed 54, turn 64.9 deg/s. LOS 364. land DPS 42.33 up to range 710. wreck 81 metal, 620 health. weapons: Long-range high-trajectory g2g plasma cannon (Cannon, range 710). radius 18.28.",
+      "tech_level": 1,
+      "unit_group": "weapon",
+      "weapons": [
+        {
+          "aoe": {
+            "diameter": 75,
+            "edge_effectiveness": 0.15,
+            "effective_radius": 22.53,
+            "half_damage_radius": 20.27,
+            "impact_only": false,
+            "radius": 37.5
+          },
+          "arc": {
+            "heading_deg": 0,
+            "max_deg": 90,
+            "min_deg": -90,
+            "pitch_deg": 0,
+            "unrestricted": false,
+            "width_deg": 180
+          },
+          "bad_target_category": "VTOL",
+          "bogus": false,
+          "burst": 1,
+          "burst_rate_s": null,
+          "damage_by_armor": {
+            "default": 182,
+            "subs": 61,
+            "vtol": 20
+          },
+          "energy_per_shot": 0,
+          "interceptor": false,
+          "manual_fire": false,
+          "metal_per_shot": 0,
+          "mount": 1,
+          "name": "Long-range high-trajectory g2g plasma cannon",
+          "only_target_category": "SURFACE",
+          "paralyzer": false,
+          "projectiles": 1,
+          "range": 710,
+          "reload_s": 4.3,
+          "shield": false,
+          "stockpile": false,
+          "stockpile_time_s": null,
+          "turret": true,
+          "turret_turn": {
+            "method": "turn-speed",
+            "pitch_deg_s": 40,
+            "source": "scripts/Units/armart.bos:AimWeapon1",
+            "yaw_deg_s": 110
+          },
+          "type": "Cannon",
+          "vs": {
+            "air": {
+              "can_target": false,
+              "damage": 0,
+              "dps": 0,
+              "range": null,
+              "salvo": 0
+            },
+            "land": {
+              "can_target": true,
+              "damage": 182,
+              "dps": 42.33,
+              "range": 710,
+              "salvo": 182
+            },
+            "sub": {
+              "can_target": false,
+              "damage": 0,
+              "dps": 0,
+              "range": null,
+              "salvo": 0
+            }
+          },
+          "water_weapon": false,
+          "weapon_def": "tawf113_weapon"
+        }
+      ],
+      "wreck": {
+        "chain": [
+          {
+            "blocking": true,
+            "energy": 0,
+            "feature": "dead",
+            "health": 620,
+            "metal": 81,
+            "reclaimable": true,
+            "resurrectable": true
+          },
+          {
+            "blocking": false,
+            "energy": 0,
+            "feature": "heap",
+            "health": 620,
+            "metal": 33,
+            "reclaimable": true,
+            "resurrectable": false
+          }
+        ],
+        "energy": 0,
+        "health": 620,
+        "metal": 81
+      }
+    },
+    "armck": {
+      "armor_class": "standard",
+      "builder": {
+        "build_distance": 130,
+        "build_options": [
+          "armsolar",
+          "armadvsol",
+          "armwin",
+          "armgeo",
+          "armmstor",
+          "armestor",
+          "armmex",
+          "armamex",
+          "armmakr",
+          "armalab",
+          "armlab",
+          "armvp",
+          "armap",
+          "armhp",
+          "armnanotc",
+          "armeyes",
+          "armrad",
+          "armdrag",
+          "armclaw",
+          "armllt",
+          "armbeamer",
+          "armhlt",
+          "armguard",
+          "armrl",
+          "armferret",
+          "armcir",
+          "armdl",
+          "armjamt",
+          "armjuno",
+          "armsy"
+        ],
+        "buildpower": 80,
+        "can_assist": true,
+        "can_build": true,
+        "can_reclaim": true,
+        "can_repair": true,
+        "can_resurrect": false
+      },
+      "cloak": {
+        "can_cloak": false,
+        "cost_moving": 0,
+        "cost_static": 0,
+        "decloak_range": 0,
+        "decloak_spherical": true
+      },
+      "codename": "armck",
+      "combat": {
+        "dps": {
+          "air": 0,
+          "land": 0,
+          "sub": 0
+        },
+        "dps_by_range": {
+          "air": [],
+          "land": [],
+          "sub": []
+        },
+        "max_range": {
+          "air": null,
+          "land": null,
+          "sub": null
+        }
+      },
+      "cost": {
+        "buildtime": 3450,
+        "energy": 1600,
+        "metal": 110
+      },
+      "description": "Tech 1 Constructor",
+      "faction": "Armada",
+      "health": 760,
+      "is_commander": false,
+      "mobile": true,
+      "movement": {
+        "acceleration": 0.552,
+        "acceleration_elmos_s2": 496.8,
+        "brake": 3.45,
+        "brake_elmos_s2": 3105,
+        "can_fly": false,
+        "hover_attack": false,
+        "move_type": "ground",
+        "movement_class": "BOT2",
+        "speed": 36,
+        "turn_radius": null,
+        "turn_radius_source": null,
+        "turn_rate": 1265,
+        "turn_rate_deg_s": 208.47
+      },
+      "name": "Construction Bot",
+      "script_file": "scripts/Units/armck.bos",
+      "sensors": {
+        "air_los": 570,
+        "los": 380,
+        "radar": 0,
+        "radar_jam": 0,
+        "seismic": 0,
+        "sonar": 0,
+        "sonar_jam": 0
+      },
+      "size": {
+        "collision_radius": 13.5,
+        "collision_type": "cyly",
+        "collision_x": 27,
+        "collision_z": 27,
+        "footprint_radius": 18.05,
+        "footprint_x": 2,
+        "footprint_z": 2,
+        "radius": 13.5,
+        "radius_source": "collision volume"
+      },
+      "sonar_stealth": false,
+      "source_file": "units/ArmBots/armck.lua",
+      "stealth": false,
+      "summary": "Construction Bot (armck): Armada T1 mobile unit, \"Tech 1 Constructor\". costs 110 metal, 1600 energy, 3450 build time; 760 health. 80 build power (build, assist, repair, reclaim). moves, speed 36, turn 208.47 deg/s. LOS 380. wreck 66 metal, 760 health. radius 13.5.",
+      "tech_level": 1,
+      "unit_group": "builder",
+      "weapons": [],
+      "wreck": {
+        "chain": [
+          {
+            "blocking": true,
+            "energy": 0,
+            "feature": "dead",
+            "health": 760,
+            "metal": 66,
+            "reclaimable": true,
+            "resurrectable": true
+          },
+          {
+            "blocking": false,
+            "energy": 0,
+            "feature": "heap",
+            "health": 760,
+            "metal": 27,
+            "reclaimable": true,
+            "resurrectable": false
+          }
+        ],
+        "energy": 0,
+        "health": 760,
+        "metal": 66
+      }
+    },
+    "armcom": {
+      "armor_class": "commanders",
+      "builder": {
+        "build_distance": 145,
+        "build_options": [
+          "armsolar",
+          "armwin",
+          "armmstor",
+          "armestor",
+          "armmex",
+          "armmakr",
+          "armlab",
+          "armvp",
+          "armap",
+          "armeyes",
+          "armrad",
+          "armdrag",
+          "armllt",
+          "armrl",
+          "armdl",
+          "armtide",
+          "armuwms",
+          "armuwes",
+          "armfmkr",
+          "armsy",
+          "armfdrag",
+          "armtl",
+          "armfrt",
+          "armfrad",
+          "armhp",
+          "armfhp"
+        ],
+        "buildpower": 300,
+        "can_assist": true,
+        "can_build": true,
+        "can_reclaim": true,
+        "can_repair": true,
+        "can_resurrect": false
+      },
+      "cloak": {
+        "can_cloak": true,
+        "cost_moving": 1000,
+        "cost_static": 100,
+        "decloak_range": 50,
+        "decloak_spherical": true
+      },
+      "codename": "armcom",
+      "combat": {
+        "dps": {
+          "air": 187.5,
+          "land": 387.5,
+          "sub": 100
+        },
+        "dps_by_range": {
+          "air": [
+            {
+              "cumulative_dps": 187.5,
+              "dps": 187.5,
+              "mounts": [
+                1
+              ],
+              "range": 300
+            }
+          ],
+          "land": [
+            {
+              "cumulative_dps": 387.5,
+              "dps": 387.5,
+              "mounts": [
+                1,
+                2
+              ],
+              "range": 300
+            }
+          ],
+          "sub": [
+            {
+              "cumulative_dps": 100,
+              "dps": 100,
+              "mounts": [
+                2
+              ],
+              "range": 300
+            }
+          ]
+        },
+        "max_range": {
+          "air": 300,
+          "land": 300,
+          "sub": 300
+        }
+      },
+      "cost": {
+        "buildtime": 75000,
+        "energy": 26000,
+        "metal": 2700
+      },
+      "description": "Commander",
+      "faction": "Armada",
+      "health": 3700,
+      "is_commander": true,
+      "mobile": true,
+      "movement": {
+        "acceleration": 0.18,
+        "acceleration_elmos_s2": 162,
+        "brake": 1.125,
+        "brake_elmos_s2": 1012.5,
+        "can_fly": false,
+        "hover_attack": false,
+        "move_type": "ground",
+        "movement_class": "COMMANDERBOT",
+        "speed": 37.5,
+        "turn_radius": null,
+        "turn_radius_source": null,
+        "turn_rate": 1148,
+        "turn_rate_deg_s": 189.18
+      },
+      "name": "Armada Commander",
+      "script_file": "scripts/Units/armcom_lus.lua",
+      "sensors": {
+        "air_los": 675,
+        "los": 450,
+        "radar": 700,
+        "radar_jam": 0,
+        "seismic": 0,
+        "sonar": 450,
+        "sonar_jam": 0
+      },
+      "size": {
+        "collision_radius": 14,
+        "collision_type": "cyly",
+        "collision_x": 28,
+        "collision_z": 28,
+        "footprint_radius": 27.08,
+        "footprint_x": 3,
+        "footprint_z": 3,
+        "radius": 14,
+        "radius_source": "collision volume"
+      },
+      "sonar_stealth": false,
+      "source_file": "units/armcom.lua",
+      "stealth": false,
+      "summary": "Armada Commander (armcom): Armada T1 mobile unit, \"Commander\". costs 2700 metal, 26000 energy, 75000 build time; 3700 health. 300 build power (build, assist, repair, reclaim). moves, speed 37.5, turn 189.18 deg/s. LOS 450, radar 700, sonar 450. cloaks for 100 E/s still, 1000 E/s moving, decloak range 50. land DPS 387.5 up to range 300. air DPS 187.5 up to range 300. sub DPS 100 up to range 300. wreck 1250 metal, 10000 health. weapons: Light close-quarters g2g/g2a laser (BeamLaser, range 300); Light underwater-combat laser (BeamLaser, range 300); Disintegrator (DGun, range 250). radius 14.",
+      "tech_level": 1,
+      "unit_group": "builder",
+      "weapons": [
+        {
+          "aoe": {
+            "diameter": 11,
+            "edge_effectiveness": 1,
+            "effective_radius": 5.5,
+            "half_damage_radius": 5.5,
+            "impact_only": false,
+            "radius": 5.5
+          },
+          "arc": {
+            "heading_deg": 0,
+            "max_deg": 180,
+            "min_deg": -180,
+            "pitch_deg": 0,
+            "unrestricted": true,
+            "width_deg": 360
+          },
+          "bad_target_category": null,
+          "bogus": false,
+          "burst": 1,
+          "burst_rate_s": null,
+          "damage_by_armor": {
+            "default": 75,
+            "subs": 5
+          },
+          "energy_per_shot": 0,
+          "interceptor": false,
+          "manual_fire": false,
+          "metal_per_shot": 0,
+          "mount": 1,
+          "name": "Light close-quarters g2g/g2a laser",
+          "only_target_category": "NOTSUB",
+          "paralyzer": false,
+          "projectiles": 1,
+          "range": 300,
+          "reload_s": 0.4,
+          "shield": false,
+          "stockpile": false,
+          "stockpile_time_s": null,
+          "turret": true,
+          "turret_turn": {
+            "method": "turn-speed",
+            "note": "shared Lua AimWeapon(weapon, ...): first heading turn, may differ per weapon",
+            "pitch_deg_s": 390,
+            "source": "scripts/Units/armcom_lus.lua:AimWeapon",
+            "yaw_deg_s": 300
+          },
+          "type": "BeamLaser",
+          "vs": {
+            "air": {
+              "can_target": true,
+              "damage": 75,
+              "dps": 187.5,
+              "range": 300,
+              "salvo": 75
+            },
+            "land": {
+              "can_target": true,
+              "damage": 75,
+              "dps": 187.5,
+              "range": 300,
+              "salvo": 75
+            },
+            "sub": {
+              "can_target": false,
+              "damage": 0,
+              "dps": 0,
+              "range": null,
+              "salvo": 0
+            }
+          },
+          "water_weapon": false,
+          "weapon_def": "armcomlaser"
+        },
+        {
+          "aoe": {
+            "diameter": 11,
+            "edge_effectiveness": 1,
+            "effective_radius": 5.5,
+            "half_damage_radius": 5.5,
+            "impact_only": false,
+            "radius": 5.5
+          },
+          "arc": {
+            "heading_deg": 0,
+            "max_deg": 180,
+            "min_deg": -180,
+            "pitch_deg": 0,
+            "unrestricted": true,
+            "width_deg": 360
+          },
+          "bad_target_category": "VTOL",
+          "bogus": false,
+          "burst": 1,
+          "burst_rate_s": null,
+          "damage_by_armor": {
+            "default": 200,
+            "subs": 100
+          },
+          "energy_per_shot": 0,
+          "interceptor": false,
+          "manual_fire": false,
+          "metal_per_shot": 0,
+          "mount": 2,
+          "name": "Light underwater-combat laser",
+          "only_target_category": "NOTAIR",
+          "paralyzer": false,
+          "projectiles": 1,
+          "range": 300,
+          "reload_s": 1,
+          "shield": false,
+          "stockpile": false,
+          "stockpile_time_s": null,
+          "turret": true,
+          "turret_turn": {
+            "method": "turn-speed",
+            "note": "shared Lua AimWeapon(weapon, ...): first heading turn, may differ per weapon",
+            "pitch_deg_s": 390,
+            "source": "scripts/Units/armcom_lus.lua:AimWeapon",
+            "yaw_deg_s": 300
+          },
+          "type": "BeamLaser",
+          "vs": {
+            "air": {
+              "can_target": false,
+              "damage": 0,
+              "dps": 0,
+              "range": null,
+              "salvo": 0
+            },
+            "land": {
+              "can_target": true,
+              "damage": 200,
+              "dps": 200,
+              "range": 300,
+              "salvo": 200
+            },
+            "sub": {
+              "can_target": true,
+              "damage": 100,
+              "dps": 100,
+              "range": 300,
+              "salvo": 100
+            }
+          },
+          "water_weapon": true,
+          "weapon_def": "armcomsealaser"
+        },
+        {
+          "aoe": {
+            "diameter": 36,
+            "edge_effectiveness": 0.15,
+            "effective_radius": 10.81,
+            "half_damage_radius": 9.73,
+            "impact_only": false,
+            "radius": 18
+          },
+          "arc": {
+            "heading_deg": 0,
+            "max_deg": 180,
+            "min_deg": -180,
+            "pitch_deg": 0,
+            "unrestricted": true,
+            "width_deg": 360
+          },
+          "bad_target_category": null,
+          "bogus": false,
+          "burst": 1,
+          "burst_rate_s": null,
+          "damage_by_armor": {
+            "commanders": 0,
+            "default": 99999,
+            "raptorqueen": 10,
+            "scavboss": 10
+          },
+          "energy_per_shot": 500,
+          "interceptor": false,
+          "manual_fire": true,
+          "metal_per_shot": 0,
+          "mount": 3,
+          "name": "Disintegrator",
+          "only_target_category": "NOTSUB",
+          "paralyzer": false,
+          "projectiles": 1,
+          "range": 250,
+          "reload_s": 0.9,
+          "shield": false,
+          "stockpile": false,
+          "stockpile_time_s": null,
+          "turret": true,
+          "turret_turn": {
+            "method": "turn-speed",
+            "note": "shared Lua AimWeapon(weapon, ...): first heading turn, may differ per weapon",
+            "pitch_deg_s": 390,
+            "source": "scripts/Units/armcom_lus.lua:AimWeapon",
+            "yaw_deg_s": 300
+          },
+          "type": "DGun",
+          "vs": {
+            "air": {
+              "can_target": true,
+              "damage": 99999,
+              "dps": 111110,
+              "range": 250,
+              "salvo": 99999
+            },
+            "land": {
+              "can_target": true,
+              "damage": 99999,
+              "dps": 111110,
+              "range": 250,
+              "salvo": 99999
+            },
+            "sub": {
+              "can_target": false,
+              "damage": 0,
+              "dps": 0,
+              "range": null,
+              "salvo": 0
+            }
+          },
+          "water_weapon": true,
+          "weapon_def": "disintegrator"
+        }
+      ],
+      "wreck": {
+        "chain": [
+          {
+            "blocking": true,
+            "energy": 0,
+            "feature": "dead",
+            "health": 10000,
+            "metal": 1250,
+            "reclaimable": true,
+            "resurrectable": true
+          },
+          {
+            "blocking": false,
+            "energy": 0,
+            "feature": "heap",
+            "health": 5000,
+            "metal": 500,
+            "reclaimable": true,
+            "resurrectable": false
+          }
+        ],
+        "energy": 0,
+        "health": 10000,
+        "metal": 1250
+      }
+    },
+    "armflea": {
+      "armor_class": "standard",
+      "builder": {
+        "build_distance": null,
+        "build_options": [],
+        "buildpower": 0,
+        "can_assist": false,
+        "can_build": false,
+        "can_reclaim": false,
+        "can_repair": false,
+        "can_resurrect": false
+      },
+      "cloak": {
+        "can_cloak": false,
+        "cost_moving": 0,
+        "cost_static": 0,
+        "decloak_range": 0,
+        "decloak_spherical": true
+      },
+      "codename": "armflea",
+      "combat": {
+        "dps": {
+          "air": 3.33,
+          "land": 40,
+          "sub": 0
+        },
+        "dps_by_range": {
+          "air": [
+            {
+              "cumulative_dps": 3.33,
+              "dps": 3.33,
+              "mounts": [
+                1
+              ],
+              "range": 140
+            }
+          ],
+          "land": [
+            {
+              "cumulative_dps": 40,
+              "dps": 40,
+              "mounts": [
+                1
+              ],
+              "range": 140
+            }
+          ],
+          "sub": []
+        },
+        "max_range": {
+          "air": 140,
+          "land": 140,
+          "sub": null
+        }
+      },
+      "cost": {
+        "buildtime": 800,
+        "energy": 300,
+        "metal": 21
+      },
+      "description": "Fast Scout Bot",
+      "faction": "Armada",
+      "health": 60,
+      "is_commander": false,
+      "mobile": true,
+      "movement": {
+        "acceleration": 0.575,
+        "acceleration_elmos_s2": 517.5,
+        "brake": 1.725,
+        "brake_elmos_s2": 1552.5,
+        "can_fly": false,
+        "hover_attack": false,
+        "move_type": "ground",
+        "movement_class": "SBOT2",
+        "speed": 132,
+        "turn_radius": null,
+        "turn_radius_source": null,
+        "turn_rate": 1807,
+        "turn_rate_deg_s": 297.78
+      },
+      "name": "Tick",
+      "script_file": "scripts/Units/armflea.bos",
+      "sensors": {
+        "air_los": 900,
+        "los": 600,
+        "radar": 0,
+        "radar_jam": 0,
+        "seismic": 0,
+        "sonar": 0,
+        "sonar_jam": 0
+      },
+      "size": {
+        "collision_radius": 10,
+        "collision_type": "cyly",
+        "collision_x": 20,
+        "collision_z": 20,
+        "footprint_radius": 9.03,
+        "footprint_x": 1,
+        "footprint_z": 1,
+        "radius": 10,
+        "radius_source": "collision volume"
+      },
+      "sonar_stealth": false,
+      "source_file": "units/ArmBots/armflea.lua",
+      "stealth": false,
+      "summary": "Tick (armflea): Armada T1 mobile unit, \"Fast Scout Bot\". costs 21 metal, 300 energy, 800 build time; 60 health. moves, speed 132, turn 297.78 deg/s. LOS 600. land DPS 40 up to range 140. air DPS 3.33 up to range 140. wreck 12 metal, 60 health. weapons: Light Close-Quarters Fast-Firing g2g Laser (BeamLaser, range 140). radius 10.",
+      "tech_level": 1,
+      "unit_group": "weapon",
+      "weapons": [
+        {
+          "aoe": {
+            "diameter": 11,
+            "edge_effectiveness": 1,
+            "effective_radius": 5.5,
+            "half_damage_radius": 5.5,
+            "impact_only": false,
+            "radius": 5.5
+          },
+          "arc": {
+            "heading_deg": 0,
+            "max_deg": 180,
+            "min_deg": -180,
+            "pitch_deg": 0,
+            "unrestricted": true,
+            "width_deg": 360
+          },
+          "bad_target_category": "VTOL",
+          "bogus": false,
+          "burst": 1,
+          "burst_rate_s": null,
+          "damage_by_armor": {
+            "default": 24,
+            "vtol": 2
+          },
+          "energy_per_shot": 0,
+          "interceptor": false,
+          "manual_fire": false,
+          "metal_per_shot": 0,
+          "mount": 1,
+          "name": "Light Close-Quarters Fast-Firing g2g Laser",
+          "only_target_category": "NOTSUB",
+          "paralyzer": false,
+          "projectiles": 1,
+          "range": 140,
+          "reload_s": 0.6,
+          "shield": false,
+          "stockpile": false,
+          "stockpile_time_s": null,
+          "turret": true,
+          "turret_turn": {
+            "method": "turn-speed",
+            "pitch_deg_s": null,
+            "source": "scripts/Units/armflea.bos:AimWeapon1",
+            "yaw_deg_s": 450
+          },
+          "type": "BeamLaser",
+          "vs": {
+            "air": {
+              "can_target": true,
+              "damage": 2,
+              "dps": 3.33,
+              "range": 140,
+              "salvo": 2
+            },
+            "land": {
+              "can_target": true,
+              "damage": 24,
+              "dps": 40,
+              "range": 140,
+              "salvo": 24
+            },
+            "sub": {
+              "can_target": false,
+              "damage": 0,
+              "dps": 0,
+              "range": null,
+              "salvo": 0
+            }
+          },
+          "water_weapon": false,
+          "weapon_def": "flea_laser"
+        }
+      ],
+      "wreck": {
+        "chain": [
+          {
+            "blocking": false,
+            "energy": 0,
+            "feature": "dead",
+            "health": 60,
+            "metal": 12,
+            "reclaimable": true,
+            "resurrectable": true
+          },
+          {
+            "blocking": false,
+            "energy": 0,
+            "feature": "heap",
+            "health": 60,
+            "metal": 5,
+            "reclaimable": true,
+            "resurrectable": false
+          }
+        ],
+        "energy": 0,
+        "health": 60,
+        "metal": 12
+      }
+    },
+    "armguard": {
+      "armor_class": "standard",
+      "builder": {
+        "build_distance": null,
+        "build_options": [],
+        "buildpower": 0,
+        "can_assist": false,
+        "can_build": false,
+        "can_reclaim": false,
+        "can_repair": false,
+        "can_resurrect": false
+      },
+      "cloak": {
+        "can_cloak": false,
+        "cost_moving": 0,
+        "cost_static": 0,
+        "decloak_range": 0,
+        "decloak_spherical": true
+      },
+      "codename": "armguard",
+      "combat": {
+        "dps": {
+          "air": 0,
+          "land": 211.76,
+          "sub": 0
+        },
+        "dps_by_range": {
+          "air": [],
+          "land": [
+            {
+              "cumulative_dps": 211.76,
+              "dps": 211.76,
+              "mounts": [
+                1,
+                2
+              ],
+              "range": 1220
+            }
+          ],
+          "sub": []
+        },
+        "max_range": {
+          "air": null,
+          "land": 1220,
+          "sub": null
+        }
+      },
+      "cost": {
+        "buildtime": 19300,
+        "energy": 12500,
+        "metal": 1250
+      },
+      "description": "Area Control Plasma Artillery",
+      "faction": "Armada",
+      "health": 3050,
+      "is_commander": false,
+      "mobile": false,
+      "movement": null,
+      "name": "Gauntlet",
+      "script_file": "scripts/Units/armguard.bos",
+      "sensors": {
+        "air_los": 682.5,
+        "los": 455,
+        "radar": 0,
+        "radar_jam": 0,
+        "seismic": 0,
+        "sonar": 0,
+        "sonar_jam": 0
+      },
+      "size": {
+        "collision_radius": 27.08,
+        "collision_type": "box",
+        "collision_x": 48,
+        "collision_z": 48,
+        "footprint_radius": 36.11,
+        "footprint_x": 4,
+        "footprint_z": 4,
+        "radius": 27.08,
+        "radius_source": "collision volume"
+      },
+      "sonar_stealth": false,
+      "source_file": "units/ArmBuildings/LandDefenceOffence/armguard.lua",
+      "stealth": false,
+      "summary": "Gauntlet (armguard): Armada T1 static unit, \"Area Control Plasma Artillery\". costs 1250 metal, 12500 energy, 19300 build time; 3050 health. LOS 455. land DPS 211.76 up to range 1220. wreck 750 metal, 3050 health. weapons: Heavy g2g long range plasma cannon (Cannon, range 1220); Heavy g2g long range plasma cannon (Cannon, range 1220); Heavy g2g long range plasma cannon (Cannon, range 1220). radius 27.08.",
+      "tech_level": 1,
+      "unit_group": "weapon",
+      "weapons": [
+        {
+          "aoe": {
+            "diameter": 100,
+            "edge_effectiveness": 0.4,
+            "effective_radius": 32.48,
+            "half_damage_radius": 31.25,
+            "impact_only": false,
+            "radius": 50
+          },
+          "arc": {
+            "heading_deg": 0,
+            "max_deg": 115,
+            "min_deg": -115,
+            "pitch_deg": 90,
+            "unrestricted": false,
+            "width_deg": 230
+          },
+          "bad_target_category": "VTOL",
+          "bogus": false,
+          "burst": 1,
+          "burst_rate_s": null,
+          "damage_by_armor": {
+            "default": 300,
+            "subs": 150,
+            "vtol": 90
+          },
+          "energy_per_shot": 0,
+          "interceptor": false,
+          "manual_fire": false,
+          "metal_per_shot": 0,
+          "mount": 1,
+          "name": "Heavy g2g long range plasma cannon",
+          "only_target_category": "SURFACE",
+          "paralyzer": false,
+          "projectiles": 1,
+          "range": 1220,
+          "reload_s": 2.8333,
+          "shield": false,
+          "stockpile": false,
+          "stockpile_time_s": null,
+          "turret": true,
+          "turret_turn": {
+            "method": "turn-speed",
+            "pitch_deg_s": 45,
+            "source": "scripts/Units/armguard.bos:aimCommon",
+            "yaw_deg_s": 30
+          },
+          "type": "Cannon",
+          "vs": {
+            "air": {
+              "can_target": false,
+              "damage": 0,
+              "dps": 0,
+              "range": null,
+              "salvo": 0
+            },
+            "land": {
+              "can_target": true,
+              "damage": 300,
+              "dps": 105.88,
+              "range": 1220,
+              "salvo": 300
+            },
+            "sub": {
+              "can_target": false,
+              "damage": 0,
+              "dps": 0,
+              "range": null,
+              "salvo": 0
+            }
+          },
+          "water_weapon": false,
+          "weapon_def": "plasma"
+        },
+        {
+          "aoe": {
+            "diameter": 100,
+            "edge_effectiveness": 0.4,
+            "effective_radius": 32.48,
+            "half_damage_radius": 31.25,
+            "impact_only": false,
+            "radius": 50
+          },
+          "arc": {
+            "heading_deg": 0,
+            "max_deg": 180,
+            "min_deg": -180,
+            "pitch_deg": 0,
+            "unrestricted": true,
+            "width_deg": 360
+          },
+          "bad_target_category": null,
+          "bogus": false,
+          "burst": 1,
+          "burst_rate_s": null,
+          "damage_by_armor": {
+            "default": 300,
+            "subs": 150,
+            "vtol": 90
+          },
+          "energy_per_shot": 0,
+          "interceptor": false,
+          "manual_fire": false,
+          "metal_per_shot": 0,
+          "mount": 2,
+          "name": "Heavy g2g long range plasma cannon",
+          "only_target_category": "SURFACE",
+          "paralyzer": false,
+          "projectiles": 1,
+          "range": 1220,
+          "reload_s": 2.8333,
+          "shield": false,
+          "stockpile": false,
+          "stockpile_time_s": null,
+          "turret": true,
+          "turret_turn": {
+            "method": "turn-speed",
+            "pitch_deg_s": 45,
+            "source": "scripts/Units/armguard.bos:aimCommon",
+            "yaw_deg_s": 30
+          },
+          "type": "Cannon",
+          "vs": {
+            "air": {
+              "can_target": false,
+              "damage": 0,
+              "dps": 0,
+              "range": null,
+              "salvo": 0
+            },
+            "land": {
+              "can_target": true,
+              "damage": 300,
+              "dps": 105.88,
+              "range": 1220,
+              "salvo": 300
+            },
+            "sub": {
+              "can_target": false,
+              "damage": 0,
+              "dps": 0,
+              "range": null,
+              "salvo": 0
+            }
+          },
+          "water_weapon": false,
+          "weapon_def": "plasma_high"
+        },
+        {
+          "aoe": {
+            "diameter": 100,
+            "edge_effectiveness": 0.4,
+            "effective_radius": 32.48,
+            "half_damage_radius": 31.25,
+            "impact_only": false,
+            "radius": 50
+          },
+          "arc": {
+            "heading_deg": 0,
+            "max_deg": 115,
+            "min_deg": -115,
+            "pitch_deg": 90,
+            "unrestricted": false,
+            "width_deg": 230
+          },
+          "bad_target_category": "VTOL",
+          "bogus": true,
+          "burst": 1,
+          "burst_rate_s": null,
+          "damage_by_armor": {
+            "default": 0
+          },
+          "energy_per_shot": 0,
+          "interceptor": false,
+          "manual_fire": false,
+          "metal_per_shot": 0,
+          "mount": 3,
+          "name": "Heavy g2g long range plasma cannon",
+          "only_target_category": "SURFACE",
+          "paralyzer": false,
+          "projectiles": 1,
+          "range": 1220,
+          "reload_s": 2.8333,
+          "shield": false,
+          "stockpile": false,
+          "stockpile_time_s": null,
+          "turret": true,
+          "turret_turn": {
+            "method": "instant",
+            "pitch_deg_s": null,
+            "source": "scripts/Units/armguard.bos:AimTertiary",
+            "yaw_deg_s": null
+          },
+          "type": "Cannon",
+          "vs": {
+            "air": {
+              "can_target": false,
+              "damage": 0,
+              "dps": 0,
+              "range": null,
+              "salvo": 0
+            },
+            "land": {
+              "can_target": true,
+              "damage": 0,
+              "dps": 0,
+              "range": 1220,
+              "salvo": 0
+            },
+            "sub": {
+              "can_target": false,
+              "damage": 0,
+              "dps": 0,
+              "range": null,
+              "salvo": 0
+            }
+          },
+          "water_weapon": false,
+          "weapon_def": "smart_trajectory_dummy"
+        }
+      ],
+      "wreck": {
+        "chain": [
+          {
+            "blocking": true,
+            "energy": 0,
+            "feature": "dead",
+            "health": 3050,
+            "metal": 750,
+            "reclaimable": true,
+            "resurrectable": true
+          },
+          {
+            "blocking": false,
+            "energy": 0,
+            "feature": "heap",
+            "health": 3050,
+            "metal": 312,
+            "reclaimable": true,
+            "resurrectable": false
+          }
+        ],
+        "energy": 0,
+        "health": 3050,
+        "metal": 750
+      }
+    },
+    "armlab": {
+      "armor_class": "standard",
+      "builder": {
+        "build_distance": 128,
+        "build_options": [
+          "armck",
+          "armpw",
+          "armrectr",
+          "armrock",
+          "armham",
+          "armjeth",
+          "armwar",
+          "armflea"
+        ],
+        "buildpower": 150,
+        "can_assist": true,
+        "can_build": true,
+        "can_reclaim": false,
+        "can_repair": true,
+        "can_resurrect": false
+      },
+      "cloak": {
+        "can_cloak": false,
+        "cost_moving": 0,
+        "cost_static": 0,
+        "decloak_range": 0,
+        "decloak_spherical": true
+      },
+      "codename": "armlab",
+      "combat": {
+        "dps": {
+          "air": 0,
+          "land": 0,
+          "sub": 0
+        },
+        "dps_by_range": {
+          "air": [],
+          "land": [],
+          "sub": []
+        },
+        "max_range": {
+          "air": null,
+          "land": null,
+          "sub": null
+        }
+      },
+      "cost": {
+        "buildtime": 5000,
+        "energy": 950,
+        "metal": 500
+      },
+      "description": "Produces Tech 1 Bots",
+      "faction": "Armada",
+      "health": 2900,
+      "is_commander": false,
+      "mobile": false,
+      "movement": null,
+      "name": "Bot Lab",
+      "script_file": "scripts/Units/armlab.bos",
+      "sensors": {
+        "air_los": 435,
+        "los": 290,
+        "radar": 0,
+        "radar_jam": 0,
+        "seismic": 0,
+        "sonar": 0,
+        "sonar_jam": 0
+      },
+      "size": {
+        "collision_radius": 47.39,
+        "collision_type": "box",
+        "collision_x": 84,
+        "collision_z": 84,
+        "footprint_radius": 54.16,
+        "footprint_x": 6,
+        "footprint_z": 6,
+        "radius": 47.39,
+        "radius_source": "collision volume"
+      },
+      "sonar_stealth": false,
+      "source_file": "units/ArmBuildings/LandFactories/armlab.lua",
+      "stealth": false,
+      "summary": "Bot Lab (armlab): Armada T1 static unit, \"Produces Tech 1 Bots\". costs 500 metal, 950 energy, 5000 build time; 2900 health. 150 build power (build, assist, repair). LOS 290. wreck 300 metal, 2900 health. radius 47.39.",
+      "tech_level": 1,
+      "unit_group": "builder",
+      "weapons": [],
+      "wreck": {
+        "chain": [
+          {
+            "blocking": true,
+            "energy": 0,
+            "feature": "dead",
+            "health": 2900,
+            "metal": 300,
+            "reclaimable": true,
+            "resurrectable": true
+          },
+          {
+            "blocking": false,
+            "energy": 0,
+            "feature": "heap",
+            "health": 2900,
+            "metal": 125,
+            "reclaimable": true,
+            "resurrectable": false
+          }
+        ],
+        "energy": 0,
+        "health": 2900,
+        "metal": 300
+      }
+    },
+    "armllt": {
+      "armor_class": "standard",
+      "builder": {
+        "build_distance": null,
+        "build_options": [],
+        "buildpower": 0,
+        "can_assist": false,
+        "can_build": false,
+        "can_reclaim": false,
+        "can_repair": false,
+        "can_resurrect": false
+      },
+      "cloak": {
+        "can_cloak": false,
+        "cost_moving": 0,
+        "cost_static": 0,
+        "decloak_range": 0,
+        "decloak_spherical": true
+      },
+      "codename": "armllt",
+      "combat": {
+        "dps": {
+          "air": 10.71,
+          "land": 160.71,
+          "sub": 0
+        },
+        "dps_by_range": {
+          "air": [
+            {
+              "cumulative_dps": 10.71,
+              "dps": 10.71,
+              "mounts": [
+                1
+              ],
+              "range": 430
+            }
+          ],
+          "land": [
+            {
+              "cumulative_dps": 160.71,
+              "dps": 160.71,
+              "mounts": [
+                1
+              ],
+              "range": 430
+            }
+          ],
+          "sub": []
+        },
+        "max_range": {
+          "air": 430,
+          "land": 430,
+          "sub": null
+        }
+      },
+      "cost": {
+        "buildtime": 2400,
+        "energy": 680,
+        "metal": 85
+      },
+      "description": "Light Laser Tower",
+      "faction": "Armada",
+      "health": 620,
+      "is_commander": false,
+      "mobile": false,
+      "movement": null,
+      "name": "Sentry",
+      "script_file": "scripts/Units/armllt.bos",
+      "sensors": {
+        "air_los": 750,
+        "los": 500,
+        "radar": 0,
+        "radar_jam": 0,
+        "seismic": 0,
+        "sonar": 0,
+        "sonar_jam": 0
+      },
+      "size": {
+        "collision_radius": 16,
+        "collision_type": "cyly",
+        "collision_x": 32,
+        "collision_z": 32,
+        "footprint_radius": 18.05,
+        "footprint_x": 2,
+        "footprint_z": 2,
+        "radius": 16,
+        "radius_source": "collision volume"
+      },
+      "sonar_stealth": false,
+      "source_file": "units/ArmBuildings/LandDefenceOffence/armllt.lua",
+      "stealth": false,
+      "summary": "Sentry (armllt): Armada T1 static unit, \"Light Laser Tower\". costs 85 metal, 680 energy, 2400 build time; 620 health. LOS 500. land DPS 160.71 up to range 430. air DPS 10.71 up to range 430. wreck 51 metal, 620 health. weapons: Light g2g laser turret (BeamLaser, range 430). radius 16.",
+      "tech_level": 1,
+      "unit_group": "weapon",
+      "weapons": [
+        {
+          "aoe": {
+            "diameter": 11,
+            "edge_effectiveness": 1,
+            "effective_radius": 5.5,
+            "half_damage_radius": 5.5,
+            "impact_only": false,
+            "radius": 5.5
+          },
+          "arc": {
+            "heading_deg": 0,
+            "max_deg": 180,
+            "min_deg": -180,
+            "pitch_deg": 0,
+            "unrestricted": true,
+            "width_deg": 360
+          },
+          "bad_target_category": "VTOL",
+          "bogus": false,
+          "burst": 1,
+          "burst_rate_s": null,
+          "damage_by_armor": {
+            "commanders": 112.5,
+            "default": 75,
+            "subs": 5,
+            "vtol": 5
+          },
+          "energy_per_shot": 20,
+          "interceptor": false,
+          "manual_fire": false,
+          "metal_per_shot": 0,
+          "mount": 1,
+          "name": "Light g2g laser turret",
+          "only_target_category": "NOTSUB",
+          "paralyzer": false,
+          "projectiles": 1,
+          "range": 430,
+          "reload_s": 0.4667,
+          "shield": false,
+          "stockpile": false,
+          "stockpile_time_s": null,
+          "turret": true,
+          "turret_turn": {
+            "method": "turn-speed",
+            "pitch_deg_s": 200.044,
+            "source": "scripts/Units/armllt.bos:AimWeapon1",
+            "yaw_deg_s": 300.0714
+          },
+          "type": "BeamLaser",
+          "vs": {
+            "air": {
+              "can_target": true,
+              "damage": 5,
+              "dps": 10.71,
+              "range": 430,
+              "salvo": 5
+            },
+            "land": {
+              "can_target": true,
+              "damage": 75,
+              "dps": 160.71,
+              "range": 430,
+              "salvo": 75
+            },
+            "sub": {
+              "can_target": false,
+              "damage": 0,
+              "dps": 0,
+              "range": null,
+              "salvo": 0
+            }
+          },
+          "water_weapon": false,
+          "weapon_def": "arm_lightlaser"
+        }
+      ],
+      "wreck": {
+        "chain": [
+          {
+            "blocking": true,
+            "energy": 0,
+            "feature": "dead",
+            "health": 620,
+            "metal": 51,
+            "reclaimable": true,
+            "resurrectable": true
+          },
+          {
+            "blocking": false,
+            "energy": 0,
+            "feature": "heap",
+            "health": 620,
+            "metal": 21,
+            "reclaimable": true,
+            "resurrectable": false
+          }
+        ],
+        "energy": 0,
+        "health": 620,
+        "metal": 51
+      }
+    },
+    "armmex": {
+      "armor_class": "standard",
+      "builder": {
+        "build_distance": null,
+        "build_options": [],
+        "buildpower": 0,
+        "can_assist": false,
+        "can_build": false,
+        "can_reclaim": false,
+        "can_repair": false,
+        "can_resurrect": false
+      },
+      "cloak": {
+        "can_cloak": false,
+        "cost_moving": 0,
+        "cost_static": 0,
+        "decloak_range": 0,
+        "decloak_spherical": true
+      },
+      "codename": "armmex",
+      "combat": {
+        "dps": {
+          "air": 0,
+          "land": 0,
+          "sub": 0
+        },
+        "dps_by_range": {
+          "air": [],
+          "land": [],
+          "sub": []
+        },
+        "max_range": {
+          "air": null,
+          "land": null,
+          "sub": null
+        }
+      },
+      "cost": {
+        "buildtime": 1800,
+        "energy": 500,
+        "metal": 50
+      },
+      "description": "Extracts Metal from Metalspots",
+      "faction": "Armada",
+      "health": 270,
+      "is_commander": false,
+      "mobile": false,
+      "movement": null,
+      "name": "Metal Extractor",
+      "script_file": "scripts/Units/armmex.bos",
+      "sensors": {
+        "air_los": 409.5,
+        "los": 273,
+        "radar": 0,
+        "radar_jam": 0,
+        "seismic": 0,
+        "sonar": 0,
+        "sonar_jam": 0
+      },
+      "size": {
+        "collision_radius": 24,
+        "collision_type": "cyly",
+        "collision_x": 48,
+        "collision_z": 48,
+        "footprint_radius": 36.11,
+        "footprint_x": 4,
+        "footprint_z": 4,
+        "radius": 24,
+        "radius_source": "collision volume"
+      },
+      "sonar_stealth": false,
+      "source_file": "units/ArmBuildings/LandEconomy/armmex.lua",
+      "stealth": false,
+      "summary": "Metal Extractor (armmex): Armada T1 static unit, \"Extracts Metal from Metalspots\". costs 50 metal, 500 energy, 1800 build time; 270 health. LOS 273. wreck 30 metal, 270 health. radius 24.",
+      "tech_level": 1,
+      "unit_group": "metal",
+      "weapons": [],
+      "wreck": {
+        "chain": [
+          {
+            "blocking": true,
+            "energy": 0,
+            "feature": "dead",
+            "health": 270,
+            "metal": 30,
+            "reclaimable": true,
+            "resurrectable": true
+          },
+          {
+            "blocking": false,
+            "energy": 0,
+            "feature": "heap",
+            "health": 270,
+            "metal": 12,
+            "reclaimable": true,
+            "resurrectable": false
+          }
+        ],
+        "energy": 0,
+        "health": 270,
+        "metal": 30
+      }
+    },
+    "armpw": {
+      "armor_class": "standard",
+      "builder": {
+        "build_distance": null,
+        "build_options": [],
+        "buildpower": 0,
+        "can_assist": false,
+        "can_build": false,
+        "can_reclaim": false,
+        "can_repair": false,
+        "can_resurrect": false
+      },
+      "cloak": {
+        "can_cloak": false,
+        "cost_moving": 0,
+        "cost_static": 0,
+        "decloak_range": 0,
+        "decloak_spherical": true
+      },
+      "codename": "armpw",
+      "combat": {
+        "dps": {
+          "air": 20,
+          "land": 90,
+          "sub": 0
+        },
+        "dps_by_range": {
+          "air": [
+            {
+              "cumulative_dps": 20,
+              "dps": 20,
+              "mounts": [
+                1
+              ],
+              "range": 180
+            }
+          ],
+          "land": [
+            {
+              "cumulative_dps": 90,
+              "dps": 90,
+              "mounts": [
+                1
+              ],
+              "range": 180
+            }
+          ],
+          "sub": []
+        },
+        "max_range": {
+          "air": 180,
+          "land": 180,
+          "sub": null
+        }
+      },
+      "cost": {
+        "buildtime": 1650,
+        "energy": 900,
+        "metal": 54
+      },
+      "description": "Fast Infantry Bot",
+      "faction": "Armada",
+      "health": 370,
+      "is_commander": false,
+      "mobile": true,
+      "movement": {
+        "acceleration": 0.414,
+        "acceleration_elmos_s2": 372.6,
+        "brake": 0.69,
+        "brake_elmos_s2": 621,
+        "can_fly": false,
+        "hover_attack": false,
+        "move_type": "ground",
+        "movement_class": "BOT2",
+        "speed": 87,
+        "turn_radius": null,
+        "turn_radius_source": null,
+        "turn_rate": 1214.4,
+        "turn_rate_deg_s": 200.13
+      },
+      "name": "Pawn",
+      "script_file": "scripts/Units/armpw.bos",
+      "sensors": {
+        "air_los": 643.5,
+        "los": 429,
+        "radar": 0,
+        "radar_jam": 0,
+        "seismic": 0,
+        "sonar": 0,
+        "sonar_jam": 0
+      },
+      "size": {
+        "collision_radius": 11,
+        "collision_type": "cyly",
+        "collision_x": 22,
+        "collision_z": 22,
+        "footprint_radius": 18.05,
+        "footprint_x": 2,
+        "footprint_z": 2,
+        "radius": 11,
+        "radius_source": "collision volume"
+      },
+      "sonar_stealth": false,
+      "source_file": "units/ArmBots/armpw.lua",
+      "stealth": false,
+      "summary": "Pawn (armpw): Armada T1 mobile unit, \"Fast Infantry Bot\". costs 54 metal, 900 energy, 1650 build time; 370 health. moves, speed 87, turn 200.13 deg/s. LOS 429. land DPS 90 up to range 180. air DPS 20 up to range 180. wreck 32 metal, 370 health. weapons: Rapid-fire close-quarters g2g plasma guns (Cannon, range 180). radius 11.",
+      "tech_level": 1,
+      "unit_group": "weapon",
+      "weapons": [
+        {
+          "aoe": {
+            "diameter": 8,
+            "edge_effectiveness": 0.15,
+            "effective_radius": 2.43,
+            "half_damage_radius": 2.16,
+            "impact_only": false,
+            "radius": 4
+          },
+          "arc": {
+            "heading_deg": 0,
+            "max_deg": 180,
+            "min_deg": -180,
+            "pitch_deg": 0,
+            "unrestricted": true,
+            "width_deg": 360
+          },
+          "bad_target_category": "VTOL",
+          "bogus": false,
+          "burst": 3,
+          "burst_rate_s": 0.1,
+          "damage_by_armor": {
+            "default": 9,
+            "vtol": 2
+          },
+          "energy_per_shot": 0,
+          "interceptor": false,
+          "manual_fire": false,
+          "metal_per_shot": 0,
+          "mount": 1,
+          "name": "Rapid-fire close-quarters g2g plasma guns",
+          "only_target_category": "NOTSUB",
+          "paralyzer": false,
+          "projectiles": 1,
+          "range": 180,
+          "reload_s": 0.3,
+          "shield": false,
+          "stockpile": false,
+          "stockpile_time_s": null,
+          "turret": true,
+          "turret_turn": {
+            "method": "turn-speed",
+            "pitch_deg_s": 300,
+            "source": "scripts/Units/armpw.bos:AimWeapon1",
+            "yaw_deg_s": 300
+          },
+          "type": "Cannon",
+          "vs": {
+            "air": {
+              "can_target": true,
+              "damage": 2,
+              "dps": 20,
+              "range": 180,
+              "salvo": 6
+            },
+            "land": {
+              "can_target": true,
+              "damage": 9,
+              "dps": 90,
+              "range": 180,
+              "salvo": 27
+            },
+            "sub": {
+              "can_target": false,
+              "damage": 0,
+              "dps": 0,
+              "range": null,
+              "salvo": 0
+            }
+          },
+          "water_weapon": false,
+          "weapon_def": "emg"
+        }
+      ],
+      "wreck": {
+        "chain": [
+          {
+            "blocking": false,
+            "energy": 0,
+            "feature": "dead",
+            "health": 370,
+            "metal": 32,
+            "reclaimable": true,
+            "resurrectable": true
+          },
+          {
+            "blocking": false,
+            "energy": 0,
+            "feature": "heap",
+            "health": 370,
+            "metal": 13,
+            "reclaimable": true,
+            "resurrectable": false
+          }
+        ],
+        "energy": 0,
+        "health": 370,
+        "metal": 32
+      }
+    },
+    "armrad": {
+      "armor_class": "standard",
+      "builder": {
+        "build_distance": null,
+        "build_options": [],
+        "buildpower": 0,
+        "can_assist": false,
+        "can_build": false,
+        "can_reclaim": false,
+        "can_repair": false,
+        "can_resurrect": false
+      },
+      "cloak": {
+        "can_cloak": false,
+        "cost_moving": 0,
+        "cost_static": 0,
+        "decloak_range": 0,
+        "decloak_spherical": true
+      },
+      "codename": "armrad",
+      "combat": {
+        "dps": {
+          "air": 0,
+          "land": 0,
+          "sub": 0
+        },
+        "dps_by_range": {
+          "air": [],
+          "land": [],
+          "sub": []
+        },
+        "max_range": {
+          "air": null,
+          "land": null,
+          "sub": null
+        }
+      },
+      "cost": {
+        "buildtime": 1140,
+        "energy": 630,
+        "metal": 60
+      },
+      "description": "Early Warning System",
+      "faction": "Armada",
+      "health": 180,
+      "is_commander": false,
+      "mobile": false,
+      "movement": null,
+      "name": "Radar Tower",
+      "script_file": "scripts/Units/armrad.bos",
+      "sensors": {
+        "air_los": 1020,
+        "los": 680,
+        "radar": 2100,
+        "radar_jam": 0,
+        "seismic": 0,
+        "sonar": 0,
+        "sonar_jam": 0
+      },
+      "size": {
+        "collision_radius": 16,
+        "collision_type": "cyly",
+        "collision_x": 32,
+        "collision_z": 32,
+        "footprint_radius": 18.05,
+        "footprint_x": 2,
+        "footprint_z": 2,
+        "radius": 16,
+        "radius_source": "collision volume"
+      },
+      "sonar_stealth": false,
+      "source_file": "units/ArmBuildings/LandUtil/armrad.lua",
+      "stealth": false,
+      "summary": "Radar Tower (armrad): Armada T1 static unit, \"Early Warning System\". costs 60 metal, 630 energy, 1140 build time; 180 health. LOS 680, radar 2100. wreck 36 metal, 180 health. radius 16.",
+      "tech_level": 1,
+      "unit_group": "util",
+      "weapons": [],
+      "wreck": {
+        "chain": [
+          {
+            "blocking": true,
+            "energy": 0,
+            "feature": "dead",
+            "health": 180,
+            "metal": 36,
+            "reclaimable": true,
+            "resurrectable": true
+          },
+          {
+            "blocking": false,
+            "energy": 0,
+            "feature": "heap",
+            "health": 180,
+            "metal": 15,
+            "reclaimable": true,
+            "resurrectable": false
+          }
+        ],
+        "energy": 0,
+        "health": 180,
+        "metal": 36
+      }
+    },
+    "armrock": {
+      "armor_class": "standard",
+      "builder": {
+        "build_distance": null,
+        "build_options": [],
+        "buildpower": 0,
+        "can_assist": false,
+        "can_build": false,
+        "can_reclaim": false,
+        "can_repair": false,
+        "can_resurrect": false
+      },
+      "cloak": {
+        "can_cloak": false,
+        "cost_moving": 0,
+        "cost_static": 0,
+        "decloak_range": 0,
+        "decloak_spherical": true
+      },
+      "codename": "armrock",
+      "combat": {
+        "dps": {
+          "air": 41.32,
+          "land": 41.32,
+          "sub": 0
+        },
+        "dps_by_range": {
+          "air": [
+            {
+              "cumulative_dps": 41.32,
+              "dps": 41.32,
+              "mounts": [
+                1
+              ],
+              "range": 475
+            }
+          ],
+          "land": [
+            {
+              "cumulative_dps": 41.32,
+              "dps": 41.32,
+              "mounts": [
+                1
+              ],
+              "range": 475
+            }
+          ],
+          "sub": []
+        },
+        "max_range": {
+          "air": 475,
+          "land": 475,
+          "sub": null
+        }
+      },
+      "cost": {
+        "buildtime": 2010,
+        "energy": 1000,
+        "metal": 120
+      },
+      "description": "Rocket Bot - good vs. static defenses",
+      "faction": "Armada",
+      "health": 720,
+      "is_commander": false,
+      "mobile": true,
+      "movement": {
+        "acceleration": 0.138,
+        "acceleration_elmos_s2": 124.2,
+        "brake": 0.6486,
+        "brake_elmos_s2": 583.74,
+        "can_fly": false,
+        "hover_attack": false,
+        "move_type": "ground",
+        "movement_class": "BOT2",
+        "speed": 50.7,
+        "turn_radius": null,
+        "turn_radius_source": null,
+        "turn_rate": 1271.9,
+        "turn_rate_deg_s": 209.6
+      },
+      "name": "Rocketeer",
+      "script_file": "scripts/Units/armrock.bos",
+      "sensors": {
+        "air_los": 570,
+        "los": 380,
+        "radar": 0,
+        "radar_jam": 0,
+        "seismic": 0,
+        "sonar": 0,
+        "sonar_jam": 0
+      },
+      "size": {
+        "collision_radius": 12,
+        "collision_type": "cyly",
+        "collision_x": 24,
+        "collision_z": 24,
+        "footprint_radius": 18.05,
+        "footprint_x": 2,
+        "footprint_z": 2,
+        "radius": 12,
+        "radius_source": "collision volume"
+      },
+      "sonar_stealth": false,
+      "source_file": "units/ArmBots/armrock.lua",
+      "stealth": false,
+      "summary": "Rocketeer (armrock): Armada T1 mobile unit, \"Rocket Bot - good vs. static defenses\". costs 120 metal, 1000 energy, 2010 build time; 720 health. moves, speed 50.7, turn 209.6 deg/s. LOS 380. land DPS 41.32 up to range 475. air DPS 41.32 up to range 475. wreck 72 metal, 720 health. weapons: Medium g2g rocket launcher (MissileLauncher, range 475). radius 12.",
+      "tech_level": 1,
+      "unit_group": "weapon",
+      "weapons": [
+        {
+          "aoe": {
+            "diameter": 48,
+            "edge_effectiveness": 0.15,
+            "effective_radius": 14.42,
+            "half_damage_radius": 12.97,
+            "impact_only": false,
+            "radius": 24
+          },
+          "arc": {
+            "heading_deg": 0,
+            "max_deg": 180,
+            "min_deg": -180,
+            "pitch_deg": 0,
+            "unrestricted": true,
+            "width_deg": 360
+          },
+          "bad_target_category": "VTOL",
+          "bogus": false,
+          "burst": 1,
+          "burst_rate_s": null,
+          "damage_by_armor": {
+            "default": 157
+          },
+          "energy_per_shot": 0,
+          "interceptor": false,
+          "manual_fire": false,
+          "metal_per_shot": 0,
+          "mount": 1,
+          "name": "Medium g2g rocket launcher",
+          "only_target_category": "NOTSUB",
+          "paralyzer": false,
+          "projectiles": 1,
+          "range": 475,
+          "reload_s": 3.8,
+          "shield": false,
+          "stockpile": false,
+          "stockpile_time_s": null,
+          "turret": true,
+          "turret_turn": {
+            "method": "turn-speed",
+            "pitch_deg_s": 180.022,
+            "source": "scripts/Units/armrock.bos:AimWeapon1",
+            "yaw_deg_s": 130.0275
+          },
+          "type": "MissileLauncher",
+          "vs": {
+            "air": {
+              "can_target": true,
+              "damage": 157,
+              "dps": 41.32,
+              "range": 475,
+              "salvo": 157
+            },
+            "land": {
+              "can_target": true,
+              "damage": 157,
+              "dps": 41.32,
+              "range": 475,
+              "salvo": 157
+            },
+            "sub": {
+              "can_target": false,
+              "damage": 0,
+              "dps": 0,
+              "range": null,
+              "salvo": 0
+            }
+          },
+          "water_weapon": false,
+          "weapon_def": "arm_bot_rocket"
+        }
+      ],
+      "wreck": {
+        "chain": [
+          {
+            "blocking": true,
+            "energy": 0,
+            "feature": "dead",
+            "health": 720,
+            "metal": 72,
+            "reclaimable": true,
+            "resurrectable": true
+          },
+          {
+            "blocking": false,
+            "energy": 0,
+            "feature": "heap",
+            "health": 720,
+            "metal": 30,
+            "reclaimable": true,
+            "resurrectable": false
+          }
+        ],
+        "energy": 0,
+        "health": 720,
+        "metal": 72
+      }
+    },
+    "armsolar": {
+      "armor_class": "standard",
+      "builder": {
+        "build_distance": null,
+        "build_options": [],
+        "buildpower": 0,
+        "can_assist": false,
+        "can_build": false,
+        "can_reclaim": false,
+        "can_repair": false,
+        "can_resurrect": false
+      },
+      "cloak": {
+        "can_cloak": false,
+        "cost_moving": 0,
+        "cost_static": 0,
+        "decloak_range": 0,
+        "decloak_spherical": true
+      },
+      "codename": "armsolar",
+      "combat": {
+        "dps": {
+          "air": 0,
+          "land": 0,
+          "sub": 0
+        },
+        "dps_by_range": {
+          "air": [],
+          "land": [],
+          "sub": []
+        },
+        "max_range": {
+          "air": null,
+          "land": null,
+          "sub": null
+        }
+      },
+      "cost": {
+        "buildtime": 2600,
+        "energy": 0,
+        "metal": 155
+      },
+      "description": "Produces 20 Energy",
+      "faction": "Armada",
+      "health": 340,
+      "is_commander": false,
+      "mobile": false,
+      "movement": null,
+      "name": "Solar Collector",
+      "script_file": "scripts/Units/armsolar.bos",
+      "sensors": {
+        "air_los": 409.5,
+        "los": 273,
+        "radar": 0,
+        "radar_jam": 0,
+        "seismic": 0,
+        "sonar": 0,
+        "sonar_jam": 0
+      },
+      "size": {
+        "collision_radius": 28.21,
+        "collision_type": "ell",
+        "collision_x": 50,
+        "collision_z": 50,
+        "footprint_radius": 45.14,
+        "footprint_x": 5,
+        "footprint_z": 5,
+        "radius": 28.21,
+        "radius_source": "collision volume"
+      },
+      "sonar_stealth": false,
+      "source_file": "units/ArmBuildings/LandEconomy/armsolar.lua",
+      "stealth": false,
+      "summary": "Solar Collector (armsolar): Armada T1 static unit, \"Produces 20 Energy\". costs 155 metal, 0 energy, 2600 build time; 340 health. LOS 273. wreck 93 metal, 340 health. radius 28.21.",
+      "tech_level": 1,
+      "unit_group": "energy",
+      "weapons": [],
+      "wreck": {
+        "chain": [
+          {
+            "blocking": true,
+            "energy": 0,
+            "feature": "dead",
+            "health": 340,
+            "metal": 93,
+            "reclaimable": true,
+            "resurrectable": true
+          },
+          {
+            "blocking": false,
+            "energy": 0,
+            "feature": "heap",
+            "health": 340,
+            "metal": 38,
+            "reclaimable": true,
+            "resurrectable": false
+          }
+        ],
+        "energy": 0,
+        "health": 340,
+        "metal": 93
+      }
+    },
+    "armwar": {
+      "armor_class": "standard",
+      "builder": {
+        "build_distance": null,
+        "build_options": [],
+        "buildpower": 0,
+        "can_assist": false,
+        "can_build": false,
+        "can_reclaim": false,
+        "can_repair": false,
+        "can_resurrect": false
+      },
+      "cloak": {
+        "can_cloak": false,
+        "cost_moving": 0,
+        "cost_static": 0,
+        "decloak_range": 0,
+        "decloak_spherical": true
+      },
+      "codename": "armwar",
+      "combat": {
+        "dps": {
+          "air": 30,
+          "land": 183.33,
+          "sub": 0
+        },
+        "dps_by_range": {
+          "air": [
+            {
+              "cumulative_dps": 30,
+              "dps": 30,
+              "mounts": [
+                1
+              ],
+              "range": 325
+            }
+          ],
+          "land": [
+            {
+              "cumulative_dps": 183.33,
+              "dps": 183.33,
+              "mounts": [
+                1
+              ],
+              "range": 325
+            }
+          ],
+          "sub": []
+        },
+        "max_range": {
+          "air": 325,
+          "land": 325,
+          "sub": null
+        }
+      },
+      "cost": {
+        "buildtime": 4200,
+        "energy": 3100,
+        "metal": 270
+      },
+      "description": "Anti-Swarm Bot",
+      "faction": "Armada",
+      "health": 1590,
+      "is_commander": false,
+      "mobile": true,
+      "movement": {
+        "acceleration": 0.0828,
+        "acceleration_elmos_s2": 74.52,
+        "brake": 0.8211,
+        "brake_elmos_s2": 738.99,
+        "can_fly": false,
+        "hover_attack": false,
+        "move_type": "ground",
+        "movement_class": "BOT3",
+        "speed": 45,
+        "turn_radius": null,
+        "turn_radius_source": null,
+        "turn_rate": 885.5,
+        "turn_rate_deg_s": 145.93
+      },
+      "name": "Centurion",
+      "script_file": "scripts/Units/armwar.bos",
+      "sensors": {
+        "air_los": 570,
+        "los": 380,
+        "radar": 0,
+        "radar_jam": 0,
+        "seismic": 0,
+        "sonar": 0,
+        "sonar_jam": 0
+      },
+      "size": {
+        "collision_radius": 15,
+        "collision_type": "cyly",
+        "collision_x": 30,
+        "collision_z": 30,
+        "footprint_radius": 27.08,
+        "footprint_x": 3,
+        "footprint_z": 3,
+        "radius": 15,
+        "radius_source": "collision volume"
+      },
+      "sonar_stealth": false,
+      "source_file": "units/ArmBots/armwar.lua",
+      "stealth": false,
+      "summary": "Centurion (armwar): Armada T1 mobile unit, \"Anti-Swarm Bot\". costs 270 metal, 3100 energy, 4200 build time; 1590 health. moves, speed 45, turn 145.93 deg/s. LOS 380. land DPS 183.33 up to range 325. air DPS 30 up to range 325. wreck 162 metal, 1590 health. weapons: Dual close-quarters g2g laser (BeamLaser, range 325). radius 15.",
+      "tech_level": 1,
+      "unit_group": "weapon",
+      "weapons": [
+        {
+          "aoe": {
+            "diameter": 11,
+            "edge_effectiveness": 1,
+            "effective_radius": 5.5,
+            "half_damage_radius": 5.5,
+            "impact_only": false,
+            "radius": 5.5
+          },
+          "arc": {
+            "heading_deg": 0,
+            "max_deg": 180,
+            "min_deg": -180,
+            "pitch_deg": 0,
+            "unrestricted": true,
+            "width_deg": 360
+          },
+          "bad_target_category": "VTOL",
+          "bogus": false,
+          "burst": 1,
+          "burst_rate_s": null,
+          "damage_by_armor": {
+            "default": 55,
+            "vtol": 9
+          },
+          "energy_per_shot": 0,
+          "interceptor": false,
+          "manual_fire": false,
+          "metal_per_shot": 0,
+          "mount": 1,
+          "name": "Dual close-quarters g2g laser",
+          "only_target_category": "NOTSUB",
+          "paralyzer": false,
+          "projectiles": 1,
+          "range": 325,
+          "reload_s": 0.3,
+          "shield": false,
+          "stockpile": false,
+          "stockpile_time_s": null,
+          "turret": true,
+          "turret_turn": {
+            "method": "accelerated",
+            "pitch_deg_s": 200,
+            "source": "scripts/Units/armwar.bos:AimWeapon1",
+            "yaw_deg_s": 200
+          },
+          "type": "BeamLaser",
+          "vs": {
+            "air": {
+              "can_target": true,
+              "damage": 9,
+              "dps": 30,
+              "range": 325,
+              "salvo": 9
+            },
+            "land": {
+              "can_target": true,
+              "damage": 55,
+              "dps": 183.33,
+              "range": 325,
+              "salvo": 55
+            },
+            "sub": {
+              "can_target": false,
+              "damage": 0,
+              "dps": 0,
+              "range": null,
+              "salvo": 0
+            }
+          },
+          "water_weapon": false,
+          "weapon_def": "armwar_laser"
+        }
+      ],
+      "wreck": {
+        "chain": [
+          {
+            "blocking": true,
+            "energy": 0,
+            "feature": "dead",
+            "health": 1590,
+            "metal": 162,
+            "reclaimable": true,
+            "resurrectable": true
+          },
+          {
+            "blocking": false,
+            "energy": 0,
+            "feature": "heap",
+            "health": 1590,
+            "metal": 67,
+            "reclaimable": true,
+            "resurrectable": false
+          }
+        ],
+        "energy": 0,
+        "health": 1590,
+        "metal": 162
+      }
+    },
+    "armwin": {
+      "armor_class": "standard",
+      "builder": {
+        "build_distance": null,
+        "build_options": [],
+        "buildpower": 0,
+        "can_assist": false,
+        "can_build": false,
+        "can_reclaim": false,
+        "can_repair": false,
+        "can_resurrect": false
+      },
+      "cloak": {
+        "can_cloak": false,
+        "cost_moving": 0,
+        "cost_static": 0,
+        "decloak_range": 0,
+        "decloak_spherical": true
+      },
+      "codename": "armwin",
+      "combat": {
+        "dps": {
+          "air": 0,
+          "land": 0,
+          "sub": 0
+        },
+        "dps_by_range": {
+          "air": [],
+          "land": [],
+          "sub": []
+        },
+        "max_range": {
+          "air": null,
+          "land": null,
+          "sub": null
+        }
+      },
+      "cost": {
+        "buildtime": 1600,
+        "energy": 175,
+        "metal": 40
+      },
+      "description": "Produces Energy. Depends on wind strength.",
+      "faction": "Armada",
+      "health": 196,
+      "is_commander": false,
+      "mobile": false,
+      "movement": null,
+      "name": "Wind Turbine",
+      "script_file": "scripts/Units/armwin.bos",
+      "sensors": {
+        "air_los": 409.5,
+        "los": 273,
+        "radar": 0,
+        "radar_jam": 0,
+        "seismic": 0,
+        "sonar": 0,
+        "sonar_jam": 0
+      },
+      "size": {
+        "collision_radius": 17,
+        "collision_type": "cyly",
+        "collision_x": 34,
+        "collision_z": 34,
+        "footprint_radius": 27.08,
+        "footprint_x": 3,
+        "footprint_z": 3,
+        "radius": 17,
+        "radius_source": "collision volume"
+      },
+      "sonar_stealth": false,
+      "source_file": "units/ArmBuildings/LandEconomy/armwin.lua",
+      "stealth": false,
+      "summary": "Wind Turbine (armwin): Armada T1 static unit, \"Produces Energy. Depends on wind strength.\". costs 40 metal, 175 energy, 1600 build time; 196 health. LOS 273. wreck 24 metal, 196 health. radius 17.",
+      "tech_level": 1,
+      "unit_group": "energy",
+      "weapons": [],
+      "wreck": {
+        "chain": [
+          {
+            "blocking": true,
+            "energy": 0,
+            "feature": "dead",
+            "health": 196,
+            "metal": 24,
+            "reclaimable": true,
+            "resurrectable": true
+          },
+          {
+            "blocking": false,
+            "energy": 0,
+            "feature": "heap",
+            "health": 196,
+            "metal": 10,
+            "reclaimable": true,
+            "resurrectable": false
+          }
+        ],
+        "energy": 0,
+        "health": 196,
+        "metal": 24
+      }
+    }
+  }
+}

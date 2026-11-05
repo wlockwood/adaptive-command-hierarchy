@@ -1,5 +1,9 @@
 # Preserve hunk context lines (including a single space on blank lines).
-patches/*.patch text eol=lf whitespace=-blank-at-eol
+patches/*.patch text eol=lf whitespace=-blank-at-eol,-blank-at-eof
+# Keep the generated icon bundle byte-reproducible on Windows checkouts.
+crates/ach-runner/viewer/bar-icons.json text eol=lf
+# The outpost manifest records the generator's exact bytes.
+tools/prepare-outpost-curriculum.py text eol=lf
 # Rejected experiments keep their frozen receipt bytes, including patch context.
 design-docs/experiments/*.patch -text whitespace=-blank-at-eol
 # Frozen scenario receipts bind exact JSON bytes across Windows checkouts.
@@ -11,6 +15,10 @@ models/platoon/diverse-review-2026-10-22.json -text
 models/platoon/competence-bootstrap-v2-2026-10-23.json -text
 examples/bar-headroom-platoons/**/*.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 examples/bar-extended-platoons/**/*.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+examples/bar-radar-defense/**/*.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+examples/bar-multiple-platoons/**/*.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+examples/bar-withdrawal-purpose/**/*.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+examples/bar-withdrawal-controls/**/*.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 examples/bar-headroom-platoons-r3/**/*.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 design-docs/experiments/ach-1018/**/*.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 design-docs/experiments/ach-1018-headroom-2026-10-22.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

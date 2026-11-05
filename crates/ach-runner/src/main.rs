@@ -2,11 +2,13 @@ mod artifacts;
 mod baselines;
 mod inspector;
 mod platoon_eval;
+mod replay_refresh;
+mod viewer_payload;
 use std::{
     collections::BTreeSet,
     path::{Path, PathBuf},
 };
-const HELP: &str = "Adaptive Command Hierarchy: deterministic MiniBAR POC\nUsage: ach-runner --scenario FILE [--seed N] [--max-ticks N] [--doctrine preserve|raid|sacrifice] [--selector heuristic|tactical|charge|hold|orbit|encircle|kite] [--learner-side 0|1] [--out DIRECTORY]\n       ach-runner --inspect RUN_DIRECTORY [--out NEW_HTML_FILE]\n       ach-runner --compare-formations SCENARIO_DIRECTORY [--seed N] [--learner-side 0|1] [--out NEW_DIRECTORY]\nComparison defaults: seeds 7 and 19, learner side 0, unchanged opponent. Scenario-relative catalog/map paths are supported. Existing output paths are never overwritten.\n";
+const HELP: &str = "Adaptive Command Hierarchy: deterministic MiniBAR POC\nUsage: ach-runner --scenario FILE [--seed N] [--max-ticks N] [--doctrine preserve|raid|sacrifice] [--selector heuristic|tactical|charge|hold|orbit|encircle|kite] [--learner-side 0|1] [--out DIRECTORY]\n       ach-runner --inspect RUN_DIRECTORY [--out NEW_HTML_FILE]\n       ach-runner --refresh-replay RECORDED_HTML_OR_JSON --out NEW_HTML_FILE (no native calls)\n       ach-runner --compare-formations SCENARIO_DIRECTORY [--seed N] [--learner-side 0|1] [--out NEW_DIRECTORY]\nComparison defaults: seeds 7 and 19, learner side 0, unchanged opponent. Scenario-relative catalog/map paths are supported. Existing output paths are never overwritten.\n";
 fn main() {
     if let Err(e) = run() {
         eprintln!("ACH: {e}");
@@ -17,8 +19,19 @@ fn run() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args == ["--help"] || args == ["-h"] {
         print!(
-            "{HELP}\nEvidence: --evidence full|metrics (default full; metrics writes compact exact native results without replay artifacts)\nPlatoon policies: --platoon-policy legacy|coordinated|direct|screen|pincer|regroup\nLoad a learned platoon: --platoon-model FILE [--learner-side 0|1]\nCombat execution: --combat-execution historical|coordinated|synchronized [--learner-side 0|1] (synchronized is an experimental nonlegacy raid approach)\nWithdrawal approach control: --withdrawal-approach threat_aware|direct [--learner-side 0|1] (requires a nonlegacy platoon)\nCompare complete plans: --compare-platoons SCENARIO_DIRECTORY [--platoon-model FILE] [--seed N] [--out NEW_DIRECTORY]\nPlatoon comparison defaults to assessment seeds 53,67,79,97 and side 0. Train with the separate ach-train binary.\n"
+            "{HELP}\nEvidence: --evidence full|metrics (default full; metrics writes compact exact native results without replay artifacts)\nFull-rate poses: --replay-full-rate true|false (single full-evidence episode only; default false retains the historical display sampling)\nPlatoon policies: --platoon-policy legacy|coordinated|direct|screen|pincer|regroup\nLoad a learned platoon: --platoon-model FILE [--learner-side 0|1]\nCombat execution: --combat-execution historical|coordinated|synchronized [--learner-side 0|1] (synchronized is an experimental nonlegacy raid approach)\nWithdrawal approach control: --withdrawal-approach threat_aware|direct [--learner-side 0|1] (requires a nonlegacy platoon)\nCompare complete plans: --compare-platoons SCENARIO_DIRECTORY [--platoon-model FILE] [--seed N] [--out NEW_DIRECTORY]\nPlatoon comparison defaults to assessment seeds 53,67,79,97 and side 0. Train with the separate ach-train binary.\n"
         );
+        println!("Actor-input diagnostic trace: --team-input-trace NEW_DIRECTORY (single full team episode; bounded exact Core replay inputs)");
+        println!("Artifact format: --artifact-format viewer|machine (single full episode; default viewer; machine keeps full compact JSON and omits optional HTML)");
+        return Ok(());
+    }
+    if args.first().is_some_and(|a| a == "--refresh-replay") {
+        if args.len() != 4 || args[2] != "--out" {
+            return Err("use --refresh-replay RECORDED_HTML_OR_JSON --out NEW_HTML_FILE".into());
+        }
+        replay_refresh::refresh(Path::new(&args[1]), Path::new(&args[3]))
+            .map_err(|e| e.to_string())?;
+        println!("Refreshed replay presentation; original unchanged, no native calls.");
         return Ok(());
     }
     if args.iter().any(|a| a == "--inspect")
@@ -58,6 +71,9 @@ fn run() -> Result<(), String> {
     let mut withdrawal_approach = None;
     let mut combat_execution = None;
     let mut metrics_evidence = None;
+    let mut replay_full_rate = None;
+    let mut team_input_trace = None;
+    let mut artifact_format = None;
     let mut learner_side = 0usize;
     let mut n = 0;
     while n < args.len() {
@@ -78,6 +94,9 @@ fn run() -> Result<(), String> {
             "--withdrawal-approach",
             "--combat-execution",
             "--evidence",
+            "--replay-full-rate",
+            "--team-input-trace",
+            "--artifact-format",
         ]
         .contains(&key.as_str())
         {
@@ -94,6 +113,19 @@ fn run() -> Result<(), String> {
         }
         match key.as_str() {
             "--scenario" => scenario = Some(PathBuf::from(value)),
+            "--artifact-format" => artifact_format=Some(match value.as_str() {
+                "viewer"=>artifacts::ArtifactFormat::Viewer,
+                "machine"=>artifacts::ArtifactFormat::Machine,
+                _=>return Err("invalid artifact format; use viewer or machine".into()),
+            }),
+            "--team-input-trace" => team_input_trace=Some(PathBuf::from(value)),
+            "--replay-full-rate" => {
+                replay_full_rate = Some(match value.as_str() {
+                    "true" => true,
+                    "false" => false,
+                    _ => return Err("invalid replay-full-rate; use true or false".into()),
+                });
+            }
             "--evidence" => {
                 metrics_evidence = Some(match value.as_str() {
                     "full" => false,
@@ -170,6 +202,20 @@ fn run() -> Result<(), String> {
             "cannot combine --evidence with --inspect, --compare-formations or --compare-platoons"
                 .into(),
         );
+    }
+    if replay_full_rate.is_some()
+        && (inspect.is_some() || comparison.is_some() || platoon_comparison.is_some())
+    {
+        return Err("--replay-full-rate requires a single full-evidence episode".into());
+    }
+    if replay_full_rate == Some(true) && metrics_evidence == Some(true) {
+        return Err("--replay-full-rate true requires --evidence full".into());
+    }
+    if team_input_trace.is_some() && (inspect.is_some()||comparison.is_some()||platoon_comparison.is_some()||metrics_evidence==Some(true)) {
+        return Err("--team-input-trace requires a single full-evidence team episode".into());
+    }
+    if artifact_format.is_some() && (inspect.is_some()||comparison.is_some()||platoon_comparison.is_some()||metrics_evidence==Some(true)) {
+        return Err("--artifact-format requires a single full-evidence episode".into());
     }
     if let Some(directory) = platoon_comparison {
         if comparison.is_some()
@@ -262,6 +308,22 @@ fn run() -> Result<(), String> {
         return Err("choose either --platoon-policy or --platoon-model".into());
     }
     let mut config = baselines::load_scenario(&path).map_err(|e| e.to_string())?;
+    if let Some(full_rate) = replay_full_rate {
+        config.replay_full_rate = full_rate;
+    }
+    if config.replay_full_rate && metrics_evidence == Some(true) {
+        return Err("replay_full_rate requires --evidence full".into());
+    }
+    if (doctrine.is_some() && config.teams[0].is_some())
+        || (config.teams[learner_side].is_some()
+            && (selector.is_some()
+                || platoon_policy.is_some()
+                || platoon_model.is_some()
+                || withdrawal_approach.is_some()
+                || combat_execution.is_some()))
+    {
+        return Err("single-platoon CLI overrides do not apply to team mode; set each platoon's settings in the scenario".into());
+    }
     if let Some(n) = seed {
         config.seed = n;
     }
@@ -308,12 +370,20 @@ fn run() -> Result<(), String> {
         ));
     }
     let summary = if metrics_evidence.unwrap_or(false) {
-        let result = ach_minibar::run_episode_metrics(&config).map_err(|e| e.to_string())?;
+        // ACH-1093: opt-in, observe-only controller stage timers; no argument or default change.
+        let profiled = std::env::var_os("ACH_CONTROLLER_PROFILE").is_some_and(|v| v == "1");
+        let result = if profiled {
+            ach_minibar::run_episode_metrics_profiled(&config)
+        } else {
+            ach_minibar::run_episode_metrics(&config)
+        }
+        .map_err(|e| e.to_string())?;
         write_metrics(&output, &config, &result).map_err(|e| e.to_string())?;
         result.summary
     } else {
-        let result = ach_minibar::run_episode(&config).map_err(|e| e.to_string())?;
-        artifacts::write_artifacts(&output, &config, &result).map_err(|e| e.to_string())?;
+        let result=if let Some(directory)=&team_input_trace {ach_minibar::run_episode_with_team_input_trace(&config,directory)}
+            else {ach_minibar::run_episode(&config)}.map_err(|e|e.to_string())?;
+        artifacts::write_artifacts_with_format(&output,&config,&result,artifact_format.unwrap_or_default()).map_err(|e|e.to_string())?;
         result.summary
     };
     println!(
@@ -330,6 +400,18 @@ fn run() -> Result<(), String> {
             side.side, side.mission, side.success, side.losses, side.delivered
         );
     }
+    for outcome in &summary.platoon_outcomes {
+        println!(
+            "side {} platoon {} {:?}: physical={}, actor={:?}, success_tick={:?}, assigned_losses={}",
+            outcome.side,
+            outcome.platoon.0,
+            outcome.mission.kind,
+            outcome.success,
+            outcome.actor_status,
+            outcome.objective_success_tick,
+            outcome.losses
+        );
+    }
     Ok(())
 }
 
@@ -340,31 +422,24 @@ fn write_metrics(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let (bundle, executor) = artifacts::execution_identity(config);
     let identity = artifacts::configuration_identity_bytes(config, 2, executor)?;
-    let mut resolved = serde_json::to_value(config)?;
-    let mut model_fingerprints = Vec::new();
-    for (value, bot) in resolved["bots"]
-        .as_array_mut()
-        .expect("serialized bots")
-        .iter_mut()
-        .zip(&config.bots)
-    {
-        value["combat_execution"] = serde_json::to_value(bot.combat_execution)?;
-        value["travel_prediction"] = serde_json::to_value(bot.travel_prediction)?;
-        value["station_ordering"] = serde_json::to_value(bot.station_ordering)?;
-        value["travel_formation"] = serde_json::to_value(bot.travel_formation)?;
-        value["raid_plan_mask"] = serde_json::to_value(bot.raid_plan_mask)?;
-        value["surround_transit"] = serde_json::to_value(bot.surround_transit)?;
-        if !bot.shared_fire_target.is_off() {
-            value["shared_fire_target"] = serde_json::to_value(bot.shared_fire_target)?;
-        }
-        // Fingerprint the resolved typed model, not the source file's formatting.
-        model_fingerprints.push(
-            bot.platoon_model
-                .as_ref()
-                .map(|model| serde_json::to_vec(model).map(|bytes| artifacts::fingerprint(&bytes)))
-                .transpose()?,
-        );
-    }
+    let resolved = artifacts::effective_configuration(config)?;
+    let model_fingerprints: Vec<Option<String>> = config
+        .bots
+        .iter()
+        .enumerate()
+        .map(|(side, bot)| {
+            if config.teams[side].is_some() {
+                Ok(None)
+            } else {
+                bot.platoon_model
+                    .as_ref()
+                    .map(|model| {
+                        serde_json::to_vec(model).map(|bytes| artifacts::fingerprint(&bytes))
+                    })
+                    .transpose()
+            }
+        })
+        .collect::<Result<_, serde_json::Error>>()?;
     let external_fingerprint = |path: &Option<PathBuf>| {
         path.as_ref()
             .map(|path| std::fs::read(path).map(|bytes| artifacts::fingerprint(&bytes)))
@@ -388,13 +463,31 @@ fn write_metrics(
         "build": artifacts::build_identity(),
         "profiling": result.profile,
     });
+    if let Some(team) = artifacts::team_disclosure(config)? {
+        metrics["team_mode"] = team;
+    }
+    let action_sets = artifacts::action_set_overrides(config);
+    if !action_sets.is_empty() {
+        metrics["action_set_overrides"] = action_sets.into();
+    }
     let motion_overrides = artifacts::motion_overrides(config);
     if !motion_overrides.is_empty() {
         metrics["motion_overrides"] = motion_overrides.into();
     }
+    let terrain_navigation_overrides = artifacts::terrain_navigation_overrides(config);
+    if !terrain_navigation_overrides.is_empty() {
+        metrics["terrain_navigation_overrides"] = terrain_navigation_overrides.into();
+    }
     let fire_target_overrides = artifacts::fire_target_overrides(config);
     if !fire_target_overrides.is_empty() {
         metrics["fire_target_overrides"] = fire_target_overrides.into();
+    }
+    let idle_arc_alignment_overrides = artifacts::idle_arc_alignment_overrides(config);
+    if !idle_arc_alignment_overrides.is_empty() {
+        metrics["idle_arc_alignment_overrides"] = idle_arc_alignment_overrides.into();
+    }
+    if let Some(mechanics) = artifacts::elevation_range_mechanics(config)? {
+        metrics["elevation_range_mechanics"] = mechanics;
     }
     let scouting_overrides = artifacts::scouting_overrides(config);
     if !scouting_overrides.is_empty() {

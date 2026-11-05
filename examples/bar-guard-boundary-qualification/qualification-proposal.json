@@ -1,0 +1,230 @@
+{
+  "acceptance_criteria": {
+    "path": "acceptance-criteria.md",
+    "sha256": "79c5aa5af2d7797a8901e757229894f74ecfb4ed42a88b11a1a3e34e733814e0"
+  },
+  "budget": {
+    "max_captures": 3,
+    "max_native_calls": 3,
+    "note": "root registers and freezes a NEW contract; no ACH-1179/1184 budget is reused",
+    "one_process_at_a_time": true
+  },
+  "cases": [
+    {
+      "config_sha256": "e1f3f3b8b41a36b26808bbdd41dcb3f68bcebe16bfaaf05a52458967d8259c59",
+      "escorts": [
+        "armpw",
+        "armrock"
+      ],
+      "file": "guard-hold-local-distant.json",
+      "guarded_side": 0,
+      "harassers": [
+        "armpw",
+        "armrock"
+      ],
+      "id": "guard-hold-local-distant",
+      "max_expansions": 1,
+      "prospective": {
+        "declared_metal_slack_side0": 100.0,
+        "declared_metal_slack_side1": 386.0,
+        "declared_production": [
+          [
+            "armck",
+            "armflea",
+            "armpw",
+            "armrock"
+          ],
+          [
+            "armpw",
+            "armrock"
+          ]
+        ],
+        "enemy_base_nearest_distance": 2609.447,
+        "escort_ranges": [
+          180.0,
+          475.0
+        ],
+        "escort_selection_note": "construction demand is 70 (protected_sites.rs:447) and, per the ACH-1195 review of fill_combat, two healthy armpw (source value 69 each) already satisfy it, so produced != selected: the gate requires the SELECTED count to be observed (2)",
+        "legal_contact_sources": {
+          "line_of_sight": "own unit sight_distance, catalog: armflea=600, armpw=429, armrock=380",
+          "radar": "only from an own radar structure; none is planned",
+          "referee": "never a legal contact source"
+        },
+        "metal_limit": 1575.0,
+        "own_start_to_enemy_base": 3712.0,
+        "scope_radius_mixed": 795.0,
+        "scope_radius_short_only": 500.0,
+        "site": [
+          1920,
+          768
+        ],
+        "site_radius": 320.0,
+        "threat_ranges": [
+          180.0,
+          475.0
+        ]
+      },
+      "role": "guard",
+      "selected_members_required": 2
+    },
+    {
+      "config_sha256": "c93faef853c89a92cc6e6a41d303524b0616c3c30d3e5cf73983e53082e961d1",
+      "escorts": [
+        "armpw",
+        "armpw",
+        "armrock"
+      ],
+      "file": "guard-mirror-crowded.json",
+      "guarded_side": 1,
+      "harassers": [
+        "armpw",
+        "armrock"
+      ],
+      "id": "guard-mirror-crowded",
+      "max_expansions": 1,
+      "prospective": {
+        "declared_metal_slack_side0": 440.0,
+        "declared_metal_slack_side1": 100.0,
+        "declared_production": [
+          [
+            "armpw",
+            "armrock"
+          ],
+          [
+            "armck",
+            "armflea",
+            "armpw",
+            "armpw",
+            "armrock"
+          ]
+        ],
+        "enemy_base_nearest_distance": 2609.447,
+        "escort_ranges": [
+          180.0,
+          475.0
+        ],
+        "escort_selection_note": "construction demand is 70 (protected_sites.rs:447) and, per the ACH-1195 review of fill_combat, two healthy armpw (source value 69 each) already satisfy it, so produced != selected: the gate requires the SELECTED count to be observed (3)",
+        "legal_contact_sources": {
+          "line_of_sight": "own unit sight_distance, catalog: armflea=600, armpw=429, armrock=380",
+          "radar": "only from an own radar structure; none is planned",
+          "referee": "never a legal contact source"
+        },
+        "metal_limit": 1629.0,
+        "own_start_to_enemy_base": 3712.0,
+        "scope_radius_mixed": 795.0,
+        "scope_radius_short_only": 500.0,
+        "site": [
+          2176,
+          3328
+        ],
+        "site_radius": 320.0,
+        "threat_ranges": [
+          180.0,
+          475.0
+        ]
+      },
+      "role": "guard",
+      "selected_members_required": 3
+    },
+    {
+      "config_sha256": "c243d3be987c778f65bd8f6c8eb2009b15736c2519347d495adc923c75fbc6b9",
+      "escorts": [
+        "armpw",
+        "armrock"
+      ],
+      "file": "raid-pursuit-control.json",
+      "guarded_side": 0,
+      "harassers": [
+        "armpw",
+        "armrock"
+      ],
+      "id": "raid-pursuit-control",
+      "max_expansions": 0,
+      "prospective": {
+        "declared_metal_slack_side0": 100.0,
+        "declared_metal_slack_side1": 386.0,
+        "declared_production": [
+          [
+            "armck",
+            "armflea",
+            "armpw",
+            "armrock"
+          ],
+          [
+            "armpw",
+            "armrock"
+          ]
+        ],
+        "enemy_base_nearest_distance": 2609.447,
+        "escort_ranges": [
+          180.0,
+          475.0
+        ],
+        "escort_selection_note": "construction demand is 70 (protected_sites.rs:447) and, per the ACH-1195 review of fill_combat, two healthy armpw (source value 69 each) already satisfy it, so produced != selected: the gate requires the SELECTED count to be observed (0)",
+        "legal_contact_sources": {
+          "line_of_sight": "own unit sight_distance, catalog: armflea=600, armpw=429, armrock=380",
+          "radar": "only from an own radar structure; none is planned",
+          "referee": "never a legal contact source"
+        },
+        "metal_limit": 1575.0,
+        "own_start_to_enemy_base": 3712.0,
+        "scope_radius_mixed": 795.0,
+        "scope_radius_short_only": 500.0,
+        "site": [
+          1920,
+          768
+        ],
+        "site_radius": 320.0,
+        "threat_ranges": [
+          180.0,
+          475.0
+        ]
+      },
+      "role": "raid_control",
+      "selected_members_required": 0
+    }
+  ],
+  "criteria_version": 3,
+  "format": "guard-boundary-qualification-proposal",
+  "gate_identity": {
+    "path": "guard_boundary.py",
+    "sha256": "125268f544cc3d8f799a60d6e53c2cad439987e821b8987259fe8aa95e3146f3"
+  },
+  "host": "ach-opening --scenario CASE --out DIR (new frozen build)",
+  "inputs": {
+    "base_example": {
+      "path": "../bar-opening/expansion/open-protected.json",
+      "sha256": "01deb51825f6b3add25039e09353c65001822094c4b67c6c8825511180b07455"
+    },
+    "catalog": {
+      "path": "../bar-opening/wind-inputs/catalog.json",
+      "sha256": "e92377097eff2e496a5e3f9e556b232c4e5fa3be482ecb1fae24c4e3eb17c096"
+    },
+    "map_side0": {
+      "path": "../bar-opening/pressure-v2/pressure-v2-map.json",
+      "sha256": "ff2e8a27155e1059038c2a3732331939e2eb9e7c7ac29a9577f101d13c176926"
+    },
+    "map_side1_mirror": {
+      "path": "guard-mirror-map.json",
+      "sha256": "4d8686eceaf66a0dbb615ecbf08f809421a9848949fd17d21728a2a7ab51b60e"
+    },
+    "wind_contract": {
+      "path": "../bar-opening/wind-inputs/wind-contract.json",
+      "sha256": "fa6f7fee8b67f41f59726996e71199b88df85055c16c1b15478ba5620313d63b"
+    }
+  },
+  "not_claimed": [
+    "pressure was created",
+    "the guard boundary prevents historical losses",
+    "any training benefit",
+    "native feasibility: no preview or World was run for these inputs"
+  ],
+  "root_preflight": [
+    "freeze a NEW ach-opening build and pin its sha256 (a mutable Cargo target is refused)",
+    "root verifies full_rate_replay capture-on/off semantic parity; exact command-tick actor frames required",
+    "per case: `ach-opening --preview CASE` then guard_boundary.check_preview must return []",
+    "run each case once: `ach-opening --scenario CASE --out DIR`, then `python -I guard_boundary.py gate CASE_ID DIR`",
+    "never re-run, reseed or re-plan a case after its first observation"
+  ],
+  "schema_version": 1
+}

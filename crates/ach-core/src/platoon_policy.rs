@@ -99,6 +99,23 @@ pub(crate) fn sample_action(probabilities: &[f32], random: &mut u64) -> usize {
 
 pub const FEATURE_SCHEMA: &str = "ach-platoon-features-v1";
 pub const FEATURE_SCHEMA_V2: &str = "ach-platoon-features-v2";
+pub const FEATURE_SCHEMA_V3: &str = "ach-platoon-features-v3";
+/// Fixed valuation convention, not an exchange rate or a referee reward.
+pub const VALUE_ENERGY_PER_METAL: f64 = 60.0;
+pub const EXTRA_INPUT_NAMES_V3: [&str; 12] = [
+    "own_combat_count_scale",
+    "current_contacts_scale",
+    "live_squads_scale",
+    "own_combat_value_scale",
+    "identified_enemy_combat_value_scale",
+    "identified_enemy_combat_value_share",
+    "own_combat_cost_known_fraction",
+    "current_enemy_cost_known_fraction",
+    "combat_value_share_known",
+    "own_resource_metal_scale",
+    "own_resource_energy_scale",
+    "unknown_current_contacts_scale",
+];
 pub const EXTRA_INPUT_NAMES_V2: [&str; 21] = [
     "target_position_known",
     "target_current_los",
@@ -205,6 +222,11 @@ pub fn validate_model(model: &DensePolicy) -> Result<(), CoreError> {
             .iter()
             .chain(EXTRA_INPUT_NAMES_V2.iter())
             .copied()),
+        FEATURE_SCHEMA_V3 => model.input_names.iter().map(String::as_str).eq(INPUT_NAMES
+            .iter()
+            .chain(EXTRA_INPUT_NAMES_V2.iter())
+            .chain(EXTRA_INPUT_NAMES_V3.iter())
+            .copied()),
         _ => false,
     };
     if !compatible || model.action_names != ACTION_NAMES {
@@ -230,6 +252,9 @@ pub fn new_model_v2(hidden: usize) -> Result<DensePolicy, CoreError> {
 /// Newly exposed facts initially have zero weight, preserving legacy logits.
 pub fn upgrade_model_v2(model: &DensePolicy) -> Result<DensePolicy, CoreError> {
     validate_model(model)?;
+    if model.feature_schema == FEATURE_SCHEMA_V3 {
+        return Err(CoreError::UnsupportedSchema);
+    }
     if model.feature_schema == FEATURE_SCHEMA_V2 {
         return Ok(model.clone());
     }
@@ -240,6 +265,46 @@ pub fn upgrade_model_v2(model: &DensePolicy) -> Result<DensePolicy, CoreError> {
         model.hidden
     };
     let old_stride = INPUT_NAMES.len() + 1;
+    let new_stride = upgraded.input_names.len() + 1;
+    for row in 0..rows {
+        upgraded.parameters[row * new_stride..row * new_stride + old_stride]
+            .copy_from_slice(&model.parameters[row * old_stride..(row + 1) * old_stride]);
+    }
+    if model.hidden > 0 {
+        upgraded.parameters[rows * new_stride..]
+            .copy_from_slice(&model.parameters[rows * old_stride..]);
+    }
+    Ok(upgraded)
+}
+
+pub fn new_model_v3(hidden: usize) -> Result<DensePolicy, CoreError> {
+    DensePolicy::zeroed(
+        FEATURE_SCHEMA_V3,
+        INPUT_NAMES
+            .iter()
+            .chain(EXTRA_INPUT_NAMES_V2.iter())
+            .chain(EXTRA_INPUT_NAMES_V3.iter())
+            .map(|s| (*s).into())
+            .collect(),
+        ACTION_NAMES.iter().map(|s| (*s).into()).collect(),
+        hidden,
+    )
+}
+
+/// Keep the original bias, every existing input coefficient, and output rows;
+/// append zero input coefficients so upgrading preserves the old logits.
+pub fn upgrade_model_v3(model: &DensePolicy) -> Result<DensePolicy, CoreError> {
+    validate_model(model)?;
+    if model.feature_schema == FEATURE_SCHEMA_V3 {
+        return Ok(model.clone());
+    }
+    let mut upgraded = new_model_v3(model.hidden)?;
+    let rows = if model.hidden == 0 {
+        ACTION_NAMES.len()
+    } else {
+        model.hidden
+    };
+    let old_stride = model.input_names.len() + 1;
     let new_stride = upgraded.input_names.len() + 1;
     for row in 0..rows {
         upgraded.parameters[row * new_stride..row * new_stride + old_stride]
@@ -263,10 +328,86 @@ pub fn model_features(
 ) -> Result<Vec<f32>, CoreError> {
     validate_model(model)?;
     let mut x = features(order, s, members, context).to_vec();
-    if model.feature_schema == FEATURE_SCHEMA_V2 {
+    if model.feature_schema == FEATURE_SCHEMA_V2 || model.feature_schema == FEATURE_SCHEMA_V3 {
         x.extend(features_v2_extra(order, s, members));
     }
+    if model.feature_schema == FEATURE_SCHEMA_V3 {
+        x.extend(features_v3_extra(s, members));
+    }
     Ok(x)
+}
+
+fn features_v3_extra(s: &ActorSnapshot, members: &BTreeMap<SquadId, Vec<UnitId>>) -> [f32; 12] {
+    let live = |u: &&OwnUnit| u.active && u.health > 0.0;
+    let ids: std::collections::BTreeSet<_> = members.values().flatten().copied().collect();
+    let own: Vec<_> = ids
+        .iter()
+        .filter_map(|id| s.own(*id))
+        .filter(live)
+        .filter(|u| u.role == UnitRole::Combat)
+        .collect();
+    let current: Vec<_> = s.current_contacts().collect();
+    let live_squads = members
+        .values()
+        .filter(|ids| {
+            ids.iter()
+                .any(|id| s.own(*id).is_some_and(|u| u.active && u.health > 0.0))
+        })
+        .count();
+    // Identified noncombat units are excluded by the public physical profile
+    // role. Unknown identities remain explicit unknown potential combatants.
+    let enemies: Vec<_> = current
+        .iter()
+        .filter(|c| {
+            s.profile_for_contact(c)
+                .is_none_or(|p| p.role == UnitRole::Combat)
+        })
+        .collect();
+    let cost = |p: &UnitProfile| {
+        p.cost
+            .valid()
+            .then_some(p.cost.metal + p.cost.energy / VALUE_ENERGY_PER_METAL)
+    };
+    let own_values: Vec<_> = own
+        .iter()
+        .filter_map(|u| s.profiles.get(&u.definition))
+        .filter_map(cost)
+        .collect();
+    let enemy_values: Vec<_> = enemies
+        .iter()
+        .filter_map(|c| s.profile_for_contact(c))
+        .filter_map(cost)
+        .collect();
+    let own_value: f64 = own_values.iter().sum();
+    let enemy_value: f64 = enemy_values.iter().sum();
+    let fraction = |n: usize, d: usize| n as f32 / d.max(1) as f32;
+    // Smooth bounded counts: no global hard cap at 16, 128, or 512.
+    let count_scale = |n: usize, half: f64| (n as f64 / (n as f64 + half)) as f32;
+    // Bounded log resource/value scale, half-height at 10,000 metal-equivalent.
+    let value_scale = |v: f64| {
+        let log = v.max(0.0).ln_1p();
+        (log / (log + 10000.0_f64.ln_1p())) as f32
+    };
+    let complete =
+        !own.is_empty() && own_values.len() == own.len() && enemy_values.len() == enemies.len();
+    [
+        count_scale(own.len(), 16.0),
+        count_scale(current.len(), 16.0),
+        count_scale(live_squads, 8.0),
+        value_scale(own_value),
+        value_scale(enemy_value),
+        if enemy_value + own_value > 0.0 {
+            (enemy_value / (enemy_value + own_value)) as f32
+        } else {
+            0.0
+        },
+        fraction(own_values.len(), own.len()),
+        fraction(enemy_values.len(), enemies.len()),
+        f32::from(complete),
+        value_scale(s.resources.metal),
+        value_scale(s.resources.energy / VALUE_ENERGY_PER_METAL),
+        count_scale(enemies.len() - enemy_values.len(), 16.0),
+    ]
 }
 
 fn features_v2_extra(

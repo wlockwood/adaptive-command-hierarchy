@@ -394,6 +394,8 @@ fn reinforced_win(mission: MissionKind, alive: usize, losses: usize) -> SideOutc
         protected_target_health_fraction: None,
         protected_target_health_deficit: None,
         raid_target_damage_fraction: (mission == MissionKind::Raid).then_some(1.0),
+        economy: None,
+        combat_value: None,
     }
 }
 

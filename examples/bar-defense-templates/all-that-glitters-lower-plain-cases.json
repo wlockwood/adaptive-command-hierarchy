@@ -1,0 +1,152 @@
+[
+  {
+    "anchor": [
+      1664,
+      1968
+    ],
+    "attack_goal": [
+      1664,
+      1488
+    ],
+    "attackers": [
+      {
+        "definition": "armpw",
+        "facing": "west",
+        "position": [
+          2304,
+          2176
+        ]
+      },
+      {
+        "definition": "armpw",
+        "facing": "west",
+        "position": [
+          2304,
+          2240
+        ]
+      },
+      {
+        "definition": "armpw",
+        "facing": "west",
+        "position": [
+          2304,
+          2304
+        ]
+      },
+      {
+        "definition": "armpw",
+        "facing": "west",
+        "position": [
+          2304,
+          2368
+        ]
+      }
+    ],
+    "defender_facing": "east",
+    "display_metal_per_second": [
+      1.836799964427948,
+      1.836799964427948
+    ],
+    "extractor_radius": 50,
+    "family": "all-that-glitters-v3-lower-plain",
+    "frontage": 512,
+    "id": "all-that-glitters-lower-plain-protect_extractors",
+    "map": "map.json",
+    "max_ticks": 9000,
+    "mission": "protect_extractors",
+    "protected_nodes": [
+      12,
+      16
+    ],
+    "region": {
+      "max": [
+        1728,
+        2144
+      ],
+      "min": [
+        896,
+        1264
+      ]
+    },
+    "seeds": [
+      31
+    ],
+    "split": "train",
+    "enhanced_attacker": true
+  },
+  {
+    "anchor": [
+      1664,
+      1968
+    ],
+    "attack_goal": [
+      1664,
+      1488
+    ],
+    "attackers": [
+      {
+        "definition": "armpw",
+        "facing": "west",
+        "position": [
+          2304,
+          2176
+        ]
+      },
+      {
+        "definition": "armpw",
+        "facing": "west",
+        "position": [
+          2304,
+          2240
+        ]
+      },
+      {
+        "definition": "armpw",
+        "facing": "west",
+        "position": [
+          2304,
+          2304
+        ]
+      },
+      {
+        "definition": "armpw",
+        "facing": "west",
+        "position": [
+          2304,
+          2368
+        ]
+      }
+    ],
+    "defender_facing": "east",
+    "display_metal_per_second": [
+      1.836799964427948,
+      1.836799964427948
+    ],
+    "extractor_radius": 50,
+    "family": "all-that-glitters-v3-lower-plain",
+    "frontage": 512,
+    "id": "all-that-glitters-lower-plain-deny_region",
+    "map": "map.json",
+    "max_ticks": 9000,
+    "mission": "deny_region",
+    "protected_nodes": [
+      12,
+      16
+    ],
+    "region": {
+      "max": [
+        1728,
+        2144
+      ],
+      "min": [
+        896,
+        1264
+      ]
+    },
+    "seeds": [
+      31
+    ],
+    "split": "train",
+    "enhanced_attacker": true
+  }
+]

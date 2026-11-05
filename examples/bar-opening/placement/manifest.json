@@ -1,0 +1,378 @@
+{
+  "approximations": [
+    "Synthetic bilinear height field; no BAR terrain-normal, leveling or pathfinding parity claim.",
+    "Cell passability is the maximum experienced bilinear gradient at its four 64-unit corner samples, not an elevation ban.",
+    "Mobile source max_slope degrees convert via tan; source >=90 degrees gets ratio 1e9 for all-terrain.",
+    "Shared movement classes use the most restrictive member slope; this is a conservative class-mask approximation.",
+    "Static max_slope in terrain-inputs is already a native footprint ratio and is not converted again.",
+    "Flat 96-unit aprons preserve existing near-ridge mex footprints; narrow public notches remain part of both maps.",
+    "Node order preserved; 500-unit extraction radius remains an exported approximation; node separations exceed 1000.",
+    "Coverage/approach are actor candidate requests; native placement, route access and actual fire remain final authority."
+  ],
+  "comparison_limits": [
+    "Eight bounded deterministic contrasts, not a defense tournament or generalization result.",
+    "Layout1 changes the whole public gap layout and mirrors the variant side; seed remains fixed, not selected from outcomes.",
+    "Uniform authorization is permission, not native cash; stock/storage remain 1000 metal and energy."
+  ],
+  "episode_count": 8,
+  "episodes": [
+    {
+      "baseline_side": 1,
+      "capture_replay": false,
+      "contrast": "no-defense",
+      "expected_checks": [
+        "complete registered 9000 ticks; no early objective-terminal stop",
+        "report rejected/unresolved jobs, ideally zero; retain failures and repeats",
+        "record actual chosen sites, owned lifecycle, production handoffs and legal routing",
+        "report real firing pressure and exact actor/referee asset outcomes separately",
+        "no scalar fitness, winner selection or outcome-conditioned fixture changes"
+      ],
+      "held_out_layout": false,
+      "horizon_ticks": 9000,
+      "id": "D-layout0-no-defense",
+      "layout": 0,
+      "planned_source_cost_by_side": [
+        {
+          "energy": 11780.0,
+          "metal": 2013.0
+        },
+        {
+          "energy": 12460.0,
+          "metal": 2098.0
+        }
+      ],
+      "scenario": "layout0-no-defense.json",
+      "scenario_sha256": "fceddc43f74ea23ae2fbc00e217d17a2972e8963f7f48a4c28b896784d9c931c",
+      "seed": 1104,
+      "variant_side": 0
+    },
+    {
+      "baseline_side": 1,
+      "capture_replay": false,
+      "contrast": "greed",
+      "expected_checks": [
+        "complete registered 9000 ticks; no early objective-terminal stop",
+        "report rejected/unresolved jobs, ideally zero; retain failures and repeats",
+        "record actual chosen sites, owned lifecycle, production handoffs and legal routing",
+        "report real firing pressure and exact actor/referee asset outcomes separately",
+        "no scalar fitness, winner selection or outcome-conditioned fixture changes"
+      ],
+      "held_out_layout": false,
+      "horizon_ticks": 9000,
+      "id": "D-layout0-greed",
+      "layout": 0,
+      "planned_source_cost_by_side": [
+        {
+          "energy": 12280.0,
+          "metal": 2063.0
+        },
+        {
+          "energy": 12460.0,
+          "metal": 2098.0
+        }
+      ],
+      "scenario": "layout0-greed.json",
+      "scenario_sha256": "586c88a7065c438eb2fcae7ab1eea9bc9e857128b4139513b6a23f956d750bfb",
+      "seed": 1104,
+      "variant_side": 0
+    },
+    {
+      "baseline_side": 1,
+      "capture_replay": true,
+      "contrast": "choke",
+      "expected_checks": [
+        "complete registered 9000 ticks; no early objective-terminal stop",
+        "report rejected/unresolved jobs, ideally zero; retain failures and repeats",
+        "record actual chosen sites, owned lifecycle, production handoffs and legal routing",
+        "report real firing pressure and exact actor/referee asset outcomes separately",
+        "no scalar fitness, winner selection or outcome-conditioned fixture changes"
+      ],
+      "held_out_layout": false,
+      "horizon_ticks": 9000,
+      "id": "D-layout0-choke",
+      "layout": 0,
+      "planned_source_cost_by_side": [
+        {
+          "energy": 13140.0,
+          "metal": 2183.0
+        },
+        {
+          "energy": 12460.0,
+          "metal": 2098.0
+        }
+      ],
+      "scenario": "layout0-choke.json",
+      "scenario_sha256": "d21290bd432b6283c85075221c9095f3e32761fd8179d239e53a92deed8744cc",
+      "seed": 1104,
+      "variant_side": 0
+    },
+    {
+      "baseline_side": 1,
+      "capture_replay": false,
+      "contrast": "fortress",
+      "expected_checks": [
+        "complete registered 9000 ticks; no early objective-terminal stop",
+        "report rejected/unresolved jobs, ideally zero; retain failures and repeats",
+        "record actual chosen sites, owned lifecycle, production handoffs and legal routing",
+        "report real firing pressure and exact actor/referee asset outcomes separately",
+        "no scalar fitness, winner selection or outcome-conditioned fixture changes"
+      ],
+      "held_out_layout": false,
+      "horizon_ticks": 9000,
+      "id": "D-layout0-fortress",
+      "layout": 0,
+      "planned_source_cost_by_side": [
+        {
+          "energy": 14500.0,
+          "metal": 2353.0
+        },
+        {
+          "energy": 12460.0,
+          "metal": 2098.0
+        }
+      ],
+      "scenario": "layout0-fortress.json",
+      "scenario_sha256": "273d3fc284b3f4f12d965dab00156410bb1cf88c19e5151a8f3aaa24428fd501",
+      "seed": 1104,
+      "variant_side": 0
+    },
+    {
+      "baseline_side": 0,
+      "capture_replay": false,
+      "contrast": "no-defense",
+      "expected_checks": [
+        "complete registered 9000 ticks; no early objective-terminal stop",
+        "report rejected/unresolved jobs, ideally zero; retain failures and repeats",
+        "record actual chosen sites, owned lifecycle, production handoffs and legal routing",
+        "report real firing pressure and exact actor/referee asset outcomes separately",
+        "no scalar fitness, winner selection or outcome-conditioned fixture changes"
+      ],
+      "held_out_layout": true,
+      "horizon_ticks": 9000,
+      "id": "D-layout1-no-defense",
+      "layout": 1,
+      "planned_source_cost_by_side": [
+        {
+          "energy": 12460.0,
+          "metal": 2098.0
+        },
+        {
+          "energy": 11780.0,
+          "metal": 2013.0
+        }
+      ],
+      "scenario": "layout1-no-defense.json",
+      "scenario_sha256": "8e35c1c0931fc881895e4f28539c7fc9cd16d399989bbb21c94988a68c84fc50",
+      "seed": 1104,
+      "variant_side": 1
+    },
+    {
+      "baseline_side": 0,
+      "capture_replay": false,
+      "contrast": "greed",
+      "expected_checks": [
+        "complete registered 9000 ticks; no early objective-terminal stop",
+        "report rejected/unresolved jobs, ideally zero; retain failures and repeats",
+        "record actual chosen sites, owned lifecycle, production handoffs and legal routing",
+        "report real firing pressure and exact actor/referee asset outcomes separately",
+        "no scalar fitness, winner selection or outcome-conditioned fixture changes"
+      ],
+      "held_out_layout": true,
+      "horizon_ticks": 9000,
+      "id": "D-layout1-greed",
+      "layout": 1,
+      "planned_source_cost_by_side": [
+        {
+          "energy": 12460.0,
+          "metal": 2098.0
+        },
+        {
+          "energy": 12280.0,
+          "metal": 2063.0
+        }
+      ],
+      "scenario": "layout1-greed.json",
+      "scenario_sha256": "1bd15ca9e56f607650e99fb662bc90bf55cca0380e3e7091923ee10120f4f5ca",
+      "seed": 1104,
+      "variant_side": 1
+    },
+    {
+      "baseline_side": 0,
+      "capture_replay": false,
+      "contrast": "choke",
+      "expected_checks": [
+        "complete registered 9000 ticks; no early objective-terminal stop",
+        "report rejected/unresolved jobs, ideally zero; retain failures and repeats",
+        "record actual chosen sites, owned lifecycle, production handoffs and legal routing",
+        "report real firing pressure and exact actor/referee asset outcomes separately",
+        "no scalar fitness, winner selection or outcome-conditioned fixture changes"
+      ],
+      "held_out_layout": true,
+      "horizon_ticks": 9000,
+      "id": "D-layout1-choke",
+      "layout": 1,
+      "planned_source_cost_by_side": [
+        {
+          "energy": 12460.0,
+          "metal": 2098.0
+        },
+        {
+          "energy": 13140.0,
+          "metal": 2183.0
+        }
+      ],
+      "scenario": "layout1-choke.json",
+      "scenario_sha256": "23db693b6435acec6417111a3e8ab1befe8f593edbc277e5fcf39a0c3169a338",
+      "seed": 1104,
+      "variant_side": 1
+    },
+    {
+      "baseline_side": 0,
+      "capture_replay": true,
+      "contrast": "fortress",
+      "expected_checks": [
+        "complete registered 9000 ticks; no early objective-terminal stop",
+        "report rejected/unresolved jobs, ideally zero; retain failures and repeats",
+        "record actual chosen sites, owned lifecycle, production handoffs and legal routing",
+        "report real firing pressure and exact actor/referee asset outcomes separately",
+        "no scalar fitness, winner selection or outcome-conditioned fixture changes"
+      ],
+      "held_out_layout": true,
+      "horizon_ticks": 9000,
+      "id": "D-layout1-fortress",
+      "layout": 1,
+      "planned_source_cost_by_side": [
+        {
+          "energy": 12460.0,
+          "metal": 2098.0
+        },
+        {
+          "energy": 14500.0,
+          "metal": 2353.0
+        }
+      ],
+      "scenario": "layout1-fortress.json",
+      "scenario_sha256": "1562e113445beff7a18a06d0342fcc4005cbe8f571d3fd5fa16a07efc2b90f40",
+      "seed": 1104,
+      "variant_side": 1
+    }
+  ],
+  "frozen_before_native_outcomes": true,
+  "inputs": {
+    "catalog": {
+      "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-opening\\terrain-inputs\\catalog.json",
+      "sha256": "c5ed7e56228281c24a1d4cd86f85fa374a4a354beed7b8ec8c8390de22bbd719"
+    },
+    "flat_map": {
+      "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-opening\\terrain-inputs\\flat-map.json",
+      "sha256": "4f8e2010640dfe1bf53f4789f34609361e7b61087ee06e8ca96d878c926c8bd1"
+    },
+    "generator": {
+      "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\tools\\prepare-opening-placement.py",
+      "sha256": "bf1e91e7c34229ef35b4e4577edaf210422db46f9c389e9078ac6ca1a524d0f7"
+    },
+    "scenario": {
+      "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-opening\\scenarios\\opening-selfplay.json",
+      "sha256": "38d220e71b2eabda5762a5070bdd9604f66ab903d4eb36e220a4c27083fc5368"
+    }
+  },
+  "map_contract": {
+    "flat_gap_width": 256,
+    "fourth_nodes": [
+      [
+        1024,
+        3264
+      ],
+      [
+        3072,
+        832
+      ]
+    ],
+    "gap_centers_z": [
+      2048,
+      1408
+    ],
+    "grid_step": 64,
+    "minimum_node_separation": 1152.0,
+    "movement_class_limits": {
+      "bot2": {
+        "ratio": 0.24932800284318068,
+        "source_units": [
+          {
+            "definition": "armck",
+            "max_slope_degrees": 20.0,
+            "ratio": 0.36397023426620234
+          },
+          {
+            "definition": "armpw",
+            "max_slope_degrees": 17.0,
+            "ratio": 0.3057306814586604
+          },
+          {
+            "definition": "armrock",
+            "max_slope_degrees": 14.0,
+            "ratio": 0.24932800284318068
+          }
+        ]
+      },
+      "bot3": {
+        "ratio": 0.3057306814586604,
+        "source_units": [
+          {
+            "definition": "armwar",
+            "max_slope_degrees": 17.0,
+            "ratio": 0.3057306814586604
+          }
+        ]
+      },
+      "commanderbot": {
+        "ratio": 0.36397023426620234,
+        "source_units": [
+          {
+            "definition": "armcom",
+            "max_slope_degrees": 20.0,
+            "ratio": 0.36397023426620234
+          }
+        ]
+      },
+      "sbot2": {
+        "ratio": 1000000000.0,
+        "source_units": [
+          {
+            "definition": "armflea",
+            "max_slope_degrees": 255.0,
+            "ratio": 1000000000.0
+          }
+        ]
+      }
+    },
+    "near_ridge_mex_flat_apron_radius": 96,
+    "node_yield": 2000,
+    "plateau_x": [
+      1984,
+      2112
+    ],
+    "ridge_center_x": 2048,
+    "ridge_rise": 256,
+    "size": 4096
+  },
+  "native_calls_authorized_by_this_generator": 0,
+  "native_execution_owner": "root; existing Stage D allocation at most 8",
+  "optional_plasma": {
+    "approximate_five_minute_metal_available": 2600,
+    "baseline_source_cost": {
+      "energy": 12460.0,
+      "metal": 2098.0
+    },
+    "constructor_build_seconds": 241.25,
+    "deferred": true,
+    "definition": "armguard",
+    "reason": "Baseline 2098 metal plus 1250 for plasma exceeds the approximately 2600-metal opening estimate, before extra sensing and travel; one constructor also needs 241.25 build-seconds. No unaffordable MRPC completion or hill victory is fabricated.",
+    "source_cost": {
+      "energy": 12500.0,
+      "metal": 1250.0
+    }
+  },
+  "schema_version": 1,
+  "stage": "D"
+}

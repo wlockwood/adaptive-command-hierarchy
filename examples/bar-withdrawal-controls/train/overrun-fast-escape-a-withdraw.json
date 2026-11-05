@@ -1,0 +1,202 @@
+{
+  "bots": [
+    {
+      "arrival_radius": 128.0,
+      "cadences": {
+        "execution": 15
+      },
+      "combat_execution": "coordinated",
+      "deadline": 1350,
+      "destruction_evidence": "witnessed",
+      "expires": 1380,
+      "mission": "withdraw",
+      "platoon_policy": "coordinated",
+      "product": "armpw",
+      "rally": {
+        "x": 300.0,
+        "z": 768.0
+      },
+      "region": {
+        "center": {
+          "x": 1536,
+          "z": 768
+        },
+        "radius": 2100
+      },
+      "station_recovery": "supported",
+      "surround_transit": "separated"
+    },
+    {
+      "cadences": {
+        "execution": 15
+      },
+      "combat_execution": "coordinated",
+      "deadline": 1350,
+      "destruction_evidence": "witnessed",
+      "expires": 1380,
+      "mission": "raid",
+      "platoon_policy": "legacy",
+      "product": "armpw",
+      "rally": {
+        "x": 2760,
+        "z": 768
+      },
+      "region": {
+        "center": {
+          "x": 1536,
+          "z": 768
+        },
+        "radius": 2100
+      }
+    }
+  ],
+  "catalog_path": "../inputs/catalog.json",
+  "map_path": "../inputs/map.json",
+  "map_size": {
+    "x": 3072,
+    "z": 1536
+  },
+  "max_ticks": 1380,
+  "mission_targets": [
+    null,
+    "pursuit-target"
+  ],
+  "name": "overrun-fast-escape-a-withdraw",
+  "schema_version": 1,
+  "seed": 611,
+  "sensors": [
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    },
+    {
+      "error": 8,
+      "radar": 0,
+      "sight": 0
+    }
+  ],
+  "spawns": [
+    {
+      "definition": "armwar",
+      "name": "pursuit-target",
+      "position": {
+        "x": 1500.0,
+        "z": 700.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 1600.0,
+        "z": 520.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armpw",
+      "position": {
+        "x": 1600.0,
+        "z": 920.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armflash",
+      "position": {
+        "x": 1550.0,
+        "z": 760.0
+      },
+      "side": 0
+    },
+    {
+      "definition": "armrad",
+      "name": "hold-asset",
+      "position": {
+        "x": 1382.6,
+        "z": 731.1
+      },
+      "side": 0
+    },
+    {
+      "definition": "armrock",
+      "name": "counterattack-target",
+      "position": {
+        "x": 1950.0,
+        "z": 650.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armrock",
+      "position": {
+        "x": 1980.0,
+        "z": 780.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armrock",
+      "position": {
+        "x": 2010.0,
+        "z": 900.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armrock",
+      "position": {
+        "x": 2040.0,
+        "z": 1000.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armart",
+      "position": {
+        "x": 2100.0,
+        "z": 720.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armart",
+      "position": {
+        "x": 2120.0,
+        "z": 860.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armwar",
+      "position": {
+        "x": 2050.0,
+        "z": 560.0
+      },
+      "side": 1
+    },
+    {
+      "definition": "armrad",
+      "name": "pursuer-radar",
+      "position": {
+        "x": 2270.0,
+        "z": 781.4
+      },
+      "side": 1
+    },
+    {
+      "definition": "armflea",
+      "name": "recon-side-1",
+      "position": {
+        "x": 1930.2,
+        "z": 487.0
+      },
+      "side": 1
+    }
+  ],
+  "starting_resources": {
+    "energy": 10000,
+    "metal": 2000
+  }
+}

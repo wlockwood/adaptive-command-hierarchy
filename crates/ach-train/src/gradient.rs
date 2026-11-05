@@ -175,6 +175,72 @@ pub fn ppo_loss_and_gradient(
     Ok((loss, gradient))
 }
 
+/// Opening PPO loss using the learner's f64 forward distribution throughout.
+/// Log probabilities remain finite for tails that underflow an f32 probability;
+/// gradients narrow only after backpropagation. The legacy PPO helper is unchanged.
+#[allow(clippy::too_many_arguments)]
+pub fn ppo_loss_and_gradient_precise(
+    model: &DensePolicy,
+    inputs: &[f32],
+    mask: &[bool],
+    action: usize,
+    old_log_prob: f32,
+    advantage: f32,
+    clip: f32,
+    entropy_coefficient: f32,
+) -> Result<(f64, Vec<f32>), String> {
+    if !old_log_prob.is_finite()
+        || !advantage.is_finite()
+        || !clip.is_finite()
+        || clip < 0.0
+        || !entropy_coefficient.is_finite()
+        || entropy_coefficient < 0.0
+    {
+        return Err("PPO inputs must be finite and coefficients nonnegative".into());
+    }
+    let cache = forward(model, inputs)?;
+    validate_mask(mask, cache.logits.len())?;
+    if action >= mask.len() || !mask[action] {
+        return Err("PPO action is masked or out of range".into());
+    }
+    let (log_probabilities, probabilities) = masked_log_softmax(&cache.logits, mask)?;
+    let ratio = (log_probabilities[action] - f64::from(old_log_prob)).exp();
+    if !ratio.is_finite() {
+        return Err("PPO probability ratio is non-finite".into());
+    }
+    let adv = f64::from(advantage);
+    let clipped_ratio = ratio.clamp(1.0 - f64::from(clip), 1.0 + f64::from(clip));
+    let unclipped_objective = ratio * adv;
+    let clipped_objective = clipped_ratio * adv;
+    let clipped_branch = clipped_objective < unclipped_objective;
+    let policy_loss = -unclipped_objective.min(clipped_objective);
+    // Skip masked entries explicitly: their log probabilities are -infinity.
+    let expected_log_probability: f64 = probabilities
+        .iter()
+        .zip(&log_probabilities)
+        .zip(mask)
+        .filter_map(|((&p, &lp), &enabled)| enabled.then_some(p * lp))
+        .sum();
+    let loss = policy_loss + f64::from(entropy_coefficient) * expected_log_probability;
+    if !loss.is_finite() {
+        return Err("PPO loss is non-finite".into());
+    }
+    let policy_log_derivative = if clipped_branch { 0.0 } else { -adv * ratio };
+    let mut dlogits = vec![0.0; probabilities.len()];
+    for i in 0..probabilities.len() {
+        if mask[i] {
+            let p = probabilities[i];
+            let policy = policy_log_derivative * (if i == action { 1.0 } else { 0.0 } - p);
+            let entropy_loss = f64::from(entropy_coefficient)
+                * p
+                * (log_probabilities[i] - expected_log_probability);
+            dlogits[i] = policy + entropy_loss;
+        }
+    }
+    let gradient = backward(model, inputs, &cache, &dlogits)?;
+    Ok((loss, gradient))
+}
+
 /// Half squared error for a one-output value network.
 pub fn value_loss_and_gradient(
     model: &DensePolicy,

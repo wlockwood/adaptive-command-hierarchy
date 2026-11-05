@@ -614,6 +614,7 @@ fn survey_area(order: &MissionOrder, job: Option<Region>, s: &ActorSnapshot, sig
     }
     match order.success {
         SuccessCondition::Reach { region }
+        | SuccessCondition::SettleFormation { region, .. }
         | SuccessCondition::OccupyUntil { region, .. }
         | SuccessCondition::Attrition { region, .. }
             if region.radius < order.region.radius =>

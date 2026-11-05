@@ -5,6 +5,11 @@ python tools/run-safe-campaign.py --resume OUT_ROOT
 
 Limits apply per seed (generations/patience) and across the campaign (wall/disk).
 Only the standard library is used. No policy is qualified by this controller.
+A launched chunk whose owned receipt never appears is never relaunched; once the
+campaign wall limit plus ORPHAN_GRACE_SECONDS has passed the controller stops with
+the failed reason unreconciled_launch_past_deadline and records the helper launch
+evidence in status.json for the operator. A later resume still reconciles a
+receipt that appears afterward.
 Patience measures strict incumbent-key improvements at completed chunk boundaries;
 equal-key reward adoptions remain diagnostic only. The first completed chunk is
 the initial key boundary. Legacy controller states without that boundary use
@@ -28,6 +33,9 @@ CHECKPOINT = "safe-tempo-checkpoint.json"
 PROGRESS = "safe-tempo-progress.json"
 KEY_FIELDS = ("case_violations", "excess_loss_units", "casualty_violating_cases", "timing_ticks")
 HELPER = Path(__file__).with_name("supervise-training.py").resolve()
+# A launched chunk with no final-process.json is reported as unreconciled once the
+# campaign wall limit plus this grace has passed. Nothing is killed or relaunched.
+ORPHAN_GRACE_SECONDS = 3600
 
 
 def read_json(path):
@@ -234,6 +242,7 @@ class Campaign:
         self.root = Path(root).resolve()
         self.clock, self.sleep, self.disk_free, self.launch = clock, sleep, disk_free, launch
         self.poll_seconds, self.console, self.last_console = poll_seconds, console, -math.inf
+        self.orphan_grace_seconds = ORPHAN_GRACE_SECONDS
         self._lock = None
         try:
             self.initialize(plan_path)
@@ -315,6 +324,8 @@ class Campaign:
             observed += max(0, self.clock() - pending["started_epoch"])
         value = {"schema_version": 1, "stage": self.state["stage"], "stop_reason": self.state["stop_reason"], "updated_utc": datetime.datetime.fromtimestamp(self.clock(), datetime.timezone.utc).isoformat(), "elapsed_seconds": elapsed, "limits": {name: self.plan[name] for name in ("chunk_generations", "max_generations", "max_hours", "patience_generations", "minimum_free_bytes")}, "current_chunk": pending, "seeds": seeds, "completed_episodes": episodes, "native_ticks": sum(s["native_ticks"] for s in seeds), "candidate_evaluations": sum(s["candidate_evaluations"] for s in seeds), "episodes_per_observed_child_second": episodes / observed if observed > 0 else None, "last_child_exit": self.state["last_child_exit"], "qualification": "No policy qualification is inferred; infeasible incumbents are bootstrap search artifacts.",
                  "patience_semantics": "Strict constraint-key improvements at completed chunk boundaries; equal-key reward adoptions do not reset patience. First completed chunk initializes key progress; legacy states use their completed generation once."}
+        if self.state.get("unreconciled_launch") is not None:
+            value["unreconciled_launch"] = self.state["unreconciled_launch"]
         if any("last_reference_guarded_proposals" in seed for seed in seeds):
             value["reference_guard_semantics"] = (
                 "Counts reference-preserving proposals: existing per-case casualty caps and already-qualified "
@@ -337,6 +348,26 @@ class Campaign:
         self.state.update(stage="failed" if code else "stopped", stop_reason=reason)
         self.save(); self.event("campaign_stopped", reason=reason); self.status()
         return code
+
+    def stop_unreconciled(self, pending, folder, reason="past_deadline"):
+        """Fail closed on a launch with no receipt; never kill or relaunch anything.
+
+        reason is `past_deadline` (wall limit plus grace) or `low_disk` (free space already below the floor, so
+        waiting for a receipt can only make things worse); both keep the pending reservation and helper evidence."""
+        evidence = {"reason": reason, "folder": str(folder), "seed": pending["seed"], "chunk": pending["chunk"],
+                    "planned_epoch": pending["started_epoch"], "observed_epoch": self.clock(),
+                    "files": {name: (folder / name).exists() for name in ("job.json", "prelaunch.json", "supervisor-launch.json", "final-process.json")},
+                    "deadline_seconds": self.plan["max_hours"] * 3600 + self.orphan_grace_seconds,
+                    "action": "No process was killed or relaunched. Verify the helper and trainer processes manually; resume reconciles final-process.json if it appears."}
+        try:
+            evidence["supervisor_launch"] = read_json(folder / "supervisor-launch.json")
+        except (OSError, ValueError):
+            evidence["supervisor_launch"] = None
+        if reason == "low_disk":
+            evidence["available_bytes"] = self.disk_free(self.root)
+            evidence["minimum_free_bytes"] = self.plan["minimum_free_bytes"]
+        self.state["unreconciled_launch"] = evidence
+        return self.stop(f"unreconciled_launch_{reason}", 1)
 
     def verify_inputs(self):
         for path, expected in self.state["inputs"].items():
@@ -384,6 +415,7 @@ class Campaign:
             except (OSError, ValueError, KeyError, TypeError) as error:
                 self.state["last_child_exit"]["checkpoint_read_error"] = repr(error)
             self.state["pending"] = None
+            self.state["unreconciled_launch"] = None
             self.state["failure_exit_code"] = code
             return self.stop("child_exit_or_supervision_failure", code)
         current = snapshot(self.inside(self.root / "runs" / seed["id"]))
@@ -401,7 +433,7 @@ class Campaign:
             seed["last_key_progress_generation"] = current["generation"]
         seed.update(current)
         self.state["observed_child_seconds"] += max(0, self.clock() - pending["started_epoch"])
-        self.state.update(pending=None, next_index=(pending["index"] + 1) % len(self.state["seeds"]), stage="ready")
+        self.state.update(pending=None, next_index=(pending["index"] + 1) % len(self.state["seeds"]), stage="ready", unreconciled_launch=None)
         self.save(); self.status()
         return None
 
@@ -432,6 +464,12 @@ class Campaign:
                             self.state["pending"] = None
                             return self.stop(reason)
                         self.launch(pending["job"], folder)
+                    elif self.clock() - self.state["started_epoch"] >= self.plan["max_hours"] * 3600 + self.orphan_grace_seconds:
+                        return self.stop_unreconciled(pending, folder)
+                    elif self.disk_free(self.root) < self.plan["minimum_free_bytes"]:
+                        # A receipt, if one exists, was reconciled above. Without one, do not keep a launched
+                        # chunk running toward the deadline while the disk is already below the floor.
+                        return self.stop_unreconciled(pending, folder, "low_disk")
                     self.state["stage"] = "pending_receipt"
                     self.status(); self.sleep(self.poll_seconds)
                     continue

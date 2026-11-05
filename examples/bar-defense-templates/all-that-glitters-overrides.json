@@ -1,0 +1,15 @@
+{
+  "declared_map_options": {
+    "dry": 0,
+    "roads": null,
+    "waterdamage": null,
+    "waterlevel": null
+  },
+  "format": "ach.archive_override_review",
+  "map_archive": "all_that_glitters_v3.0.sd7",
+  "review_notes": "Reviewed source: mapoptions exposes Dry default0, while override height branch requires waterlevel1. waterlevel is absent, so source SMF min100/max800 is unchanged; no metal modification. Waterdamage defaults0. Roads affects omitted terrain-type modifiers only. No arbitrary Lua execution; changed override hashes are refused.",
+  "script_hashes": {
+    "mapconfig/mapinfo/0_apply_options.lua": "2ac662563b728b7d772bfdd97dfbafc98b2cf1c922c2e9f65a1c9bec96231050"
+  },
+  "version": 1
+}

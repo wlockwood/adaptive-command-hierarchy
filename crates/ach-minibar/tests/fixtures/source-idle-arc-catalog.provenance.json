@@ -1,0 +1,13 @@
+{
+  "purpose": "Source-backed native idle arc contract fixture; frozen subset with exact unit stats, not a balance/training case",
+  "source_catalog": "runs\\ach-1059\\export-qualified\\catalog.json",
+  "source_catalog_sha256": "5ebdaecd03ff495ea9c8e45c741c0b9e34657324b271a77c194f1eaf0799ead6",
+  "fixture_sha256": "8affefcd5d069aa49e6a54bd2684fb16a4747dd01b789484a0fd3f31472e108a",
+  "units": [
+    "legrail",
+    "armart",
+    "armlab",
+    "armpw"
+  ],
+  "source_game_version": "BAR source 138018b6b2005cac07b4389d750c9d1f0273c0a4; bounded tactical approximations"
+}

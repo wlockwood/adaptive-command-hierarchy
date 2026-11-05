@@ -1,0 +1,39 @@
+{
+  "source": "runs/ach-board-20261103/supply-comparison-v2/resource-stress-supply/result/replay.json",
+  "source_sha256": "ebca1c01e10609c792f74c1655616ebbe907ce03a0452f9f508dea99596fa4ac",
+  "scope": "existing legal actor contacts only; scheduling identity, no presence or native readiness claim",
+  "records": [
+    {
+      "tick": 5346,
+      "side": 0,
+      "contact": {
+        "age_seconds": 0.0,
+        "health_fraction": 1.0,
+        "id": 4294967300,
+        "identity": "armmex",
+        "position": {
+          "x": 1984.0,
+          "z": 1088.0
+        },
+        "position_error": 0.0,
+        "visibility": "line_of_sight"
+      }
+    },
+    {
+      "tick": 5532,
+      "side": 0,
+      "contact": {
+        "age_seconds": 0.06666667014360428,
+        "health_fraction": null,
+        "id": 4294967300,
+        "identity": "armmex",
+        "position": {
+          "x": 1984.0,
+          "z": 1088.0
+        },
+        "position_error": 0.0,
+        "visibility": "ghost"
+      }
+    }
+  ]
+}

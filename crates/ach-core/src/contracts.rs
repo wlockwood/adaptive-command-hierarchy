@@ -218,6 +218,14 @@ pub enum HardConstraint {
     WithinAuthorization { authorization: AuthorizationId },
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FormationStation {
+    pub unit: UnitId,
+    pub definition: String,
+    pub radius: f32,
+    pub position: Point2,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SuccessCondition {
     ProtectUntil {
@@ -230,6 +238,14 @@ pub enum SuccessCondition {
     },
     Reach {
         region: Region,
+    },
+    /// Explicit named body/formation deployment; ordinary Reach stays center-based.
+    SettleFormation {
+        region: Region,
+        stations: Vec<FormationStation>,
+        spacing: f32,
+        tolerance: f32,
+        max_speed: f32,
     },
     Destroy {
         target: UnitId,
@@ -366,6 +382,15 @@ impl MissionOrder {
                 Some(region)
             }
             SuccessCondition::Reach { region } => Some(region),
+            SuccessCondition::SettleFormation { region, ref stations, spacing, tolerance, max_speed } => {
+                if self.kind != MissionKind::Withdraw || self.target.is_some()
+                    || !self.deviations.contains(&PermittedDeviation::Reposition)
+                    || !self.deviations.contains(&PermittedDeviation::ChangeFormation)
+                    || !crate::brains::refuge_formation::valid_contract(region, stations, spacing, tolerance, max_speed) {
+                    return Err(CoreError::InvalidInput);
+                }
+                Some(region)
+            },
             SuccessCondition::Attrition {
                 region,
                 min_enemy_losses,
@@ -488,9 +513,38 @@ pub enum Target {
     Entity { unit: UnitId },
     Ground { position: Point2 },
 }
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum BuilderWorkKind {
+    Assist { target: UnitId },
+    Repair { target: UnitId },
+    Reclaim { target: UnitId },
+}
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum CoreCommand {
+    SetBuildPriority {
+        builder: UnitId,
+        project: crate::opening::ConstructionId,
+        high: bool,
+        expires: Tick,
+    },
+    BuilderWork {
+        builder: UnitId,
+        work: BuilderWorkKind,
+    },
+    Build {
+        builder: UnitId,
+        definition: String,
+        position: Point2,
+        facing: crate::opening::BuildFacing,
+        job: JobId,
+    },
+    CancelConstruction {
+        builder: UnitId,
+        project: crate::opening::ConstructionId,
+        job: JobId,
+    },
     CombatIntent {
         unit: UnitId,
         destination: Option<Point2>,
@@ -519,6 +573,10 @@ pub enum CoreCommand {
 impl CoreCommand {
     pub fn unit(&self) -> UnitId {
         match self {
+            Self::Build { builder, .. }
+            | Self::SetBuildPriority { builder, .. }
+            | Self::CancelConstruction { builder, .. }
+            | Self::BuilderWork { builder, .. } => *builder,
             Self::CombatIntent { unit, .. }
             | Self::CancelOrders { unit }
             | Self::SetFireTarget { unit, .. } => *unit,
@@ -569,6 +627,10 @@ pub struct AdapterFeedback {
     pub production: Vec<ProductionEvent>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub destructions: Vec<WitnessedDestruction>,
+    /// Explicit own-unit lifecycle events the adapter disclosed (ACH-1222). Distinct from `destructions`, which
+    /// are HOSTILE witnessed losses; omitted when empty so legacy wire is unchanged.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub own_lifecycle: Vec<crate::own_lifecycle::OwnLifecycleEvent>,
 }
 
 /// Trusted adapter evidence that a hostile unit was destroyed while visible
@@ -622,6 +684,9 @@ pub struct DecisionRecord {
     pub order_acks: Vec<OrderAck>,
     pub closures: Vec<MissionClosure>,
     pub ownership: Vec<OwnershipRecord>,
+    /// Optional team context; legacy records retain their exact encoded shape.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team: Option<Box<crate::team::TeamDecision>>,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct OwnershipRecord {

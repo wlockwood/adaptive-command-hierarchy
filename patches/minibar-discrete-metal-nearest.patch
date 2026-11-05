@@ -1,0 +1,171 @@
+--- a/src/map.rs
++++ b/src/map.rs
+@@ -994,20 +994,37 @@
+         })
+     }
+ 
+-    /// Best estimate from the raw field or BAR's discrete spot finder. These
+-    /// normally describe the same metal, so they are not added together.
++    /// Closest discrete metal node within extraction reach, independent of any
++    /// dynamic reservation. Equal squared distances use the source node index.
++    /// This is the simulator's one-extractor-per-discrete-node approximation;
++    /// raw metal-field extraction retains its separate sampled-field contract.
++    pub fn nearest_metal_node(&self, x: f32, z: f32, node_radius: f32) -> Option<usize> {
++        let radius_sq = node_radius.max(0.0).powi(2);
++        self.metal_nodes
++            .iter()
++            .enumerate()
++            .filter_map(|(index, spot)| {
++                let distance_sq = (spot.x - x).powi(2) + (spot.z - z).powi(2);
++                (distance_sq <= radius_sq).then_some((index, distance_sq))
++            })
++            .min_by(|left, right| {
++                left.1.total_cmp(&right.1).then_with(|| left.0.cmp(&right.0))
++            })
++            .map(|(index, _)| index)
++    }
++
++    /// Best estimate from the raw field or the nearest discrete node that
++    /// placement would reserve. These normally describe the same metal, so
++    /// they are not added together. A farther richer node cannot substitute
++    /// for the selected discrete node's yield.
+     pub fn metal_yield_at(&self, x: f32, z: f32, node_radius: f32) -> f32 {
+         let field = self
+             .metal_field
+             .as_ref()
+             .map_or(0.0, |metal| metal.extractor_yield_at(x, z));
+-        let radius_sq = node_radius.max(0.0).powi(2);
+         let node = self
+-            .metal_nodes
+-            .iter()
+-            .filter(|spot| (spot.x - x).powi(2) + (spot.z - z).powi(2) <= radius_sq)
+-            .map(|spot| spot.yield_value)
+-            .fold(0.0, f32::max);
++            .nearest_metal_node(x, z, node_radius)
++            .map_or(0.0, |index| self.metal_nodes[index].yield_value);
+         field.max(node)
+     }
+ 
+--- a/src/placement.rs
++++ b/src/placement.rs
+@@ -666,13 +666,13 @@
+             });
+         }
+ 
+-        // Check if there is a discrete spot in range
+-        let discrete_spot = map.metal_nodes.iter().enumerate().find(|(_, node)| {
+-            let d_sq = (node.x - snapped.x).powi(2) + (node.z - snapped.z).powi(2);
+-            d_sq <= request.resources.extract_range * request.resources.extract_range
+-        });
+-
+-        if let Some((spot_idx, _)) = discrete_spot {
++        // Bind to the nearest discrete node before consulting reservations.
++        // A reserved nearest node must reject; never silently choose a farther
++        // unreserved node, even when both lie within extraction reach.
++        let discrete_spot =
++            map.nearest_metal_node(snapped.x, snapped.z, request.resources.extract_range);
++
++        if let Some(spot_idx) = discrete_spot {
+             if let Some(reserved_by) = grid.is_metal_spot_reserved(spot_idx)
+                 && reserved_by != request.occupant_id
+             {
+@@ -1118,4 +1118,98 @@
+             Err(PlacementRejection::ExtractorRangeOverlap { .. })
+         ));
+     }
+-}
++
++    // Pure map/grid fixtures: no World construction or physical stepping.
++    fn nearest_discrete_map() -> CompiledMap {
++        let json = r#"{
++            "map_name":"nearest-discrete-metal", "map_size":[4096,4096], "water_level":0,
++            "terrain":{"heights":[[10,10],[10,10]],
++                "movement_classes":{"default":[[true,true],[true,true]]}},
++            "metal_spots":[
++                {"x":3328,"z":3328,"worth":2},
++                {"x":2944,"z":3328,"worth":3}
++            ],
++            "geothermal_spots":[]
++        }"#;
++        CompiledMap::compile(
++            MapSource::from_hello_json(json, HelloMapOptions::default()).unwrap(),
++        ).unwrap()
++    }
++
++    fn nearest_discrete_request(id: u64, x: f32) -> PlacementRequest {
++        PlacementRequest {
++            occupant_id: OccupantId(id), owner: Some(0), unit_name: Some("discrete_mex".into()),
++            position: Vec2::new(x, 3328.0), facing: BuildFacing::South,
++            footprint: [2, 2], yardmap: None, movement_class: None, builder: None,
++            resources: ResourceRequirements {
++                extracts_metal: true, extract_range: 500.0, min_metal_yield: 0.001,
++                ..Default::default()
++            },
++            constraints: PlacementConstraints::default(),
++        }
++    }
++
++    #[test]
++    fn discrete_metal_nearest_distinct_spot_remains_legal_inside_reserved_spot_reach() {
++        let map = nearest_discrete_map();
++        let mut grid = OccupancyGrid::new(map.width, map.depth, 16.0).unwrap();
++        let initial = validate_placement(&map, &grid, &nearest_discrete_request(1, 3328.0), CellLayers::building(10.0)).unwrap();
++        assert_eq!(initial.metal_spot, Some(0));
++        assert!(execute_placement(&mut grid, &initial));
++        // Both nodes are within radius 500; exact public node 1 is 384 away
++        // from reserved node 0, and must still bind/reserve its own identity.
++        let expansion = validate_placement(&map, &grid, &nearest_discrete_request(2, 2944.0), CellLayers::building(10.0)).unwrap();
++        assert_eq!(expansion.metal_spot, Some(1));
++        assert!(execute_placement(&mut grid, &expansion));
++        assert_eq!(grid.is_metal_spot_reserved(0), Some(OccupantId(1)));
++        assert_eq!(grid.is_metal_spot_reserved(1), Some(OccupantId(2)));
++        assert_eq!(map.metal_yield_at(3328.0, 3328.0, 500.0), 2.0);
++        assert_eq!(map.metal_yield_at(2944.0, 3328.0, 500.0), 3.0);
++    }
++
++    #[test]
++    fn discrete_metal_nearest_duplicate_rejects_without_falling_back_to_free_farther_spot() {
++        let map = nearest_discrete_map();
++        let mut grid = OccupancyGrid::new(map.width, map.depth, 16.0).unwrap();
++        let initial = validate_placement(&map, &grid, &nearest_discrete_request(1, 3328.0), CellLayers::building(10.0)).unwrap();
++        assert!(execute_placement(&mut grid, &initial));
++        // A separate footprint 64 units away still selects the reserved node.
++        // The other node is 448 away and unreserved, but is never a fallback.
++        let duplicate = nearest_discrete_request(2, 3392.0);
++        assert!(matches!(validate_placement(&map, &grid, &duplicate, CellLayers::building(10.0)),
++            Err(PlacementRejection::MetalSpotAlreadyReserved { spot_index: 0, reserved_by: OccupantId(1) })));
++        assert_eq!(grid.is_metal_spot_reserved(1), None);
++        assert!(grid.remove_occupant(OccupantId(1)));
++        assert_eq!(validate_placement(&map, &grid, &duplicate, CellLayers::building(10.0)).unwrap().metal_spot, Some(0));
++    }
++
++    #[test]
++    fn discrete_metal_nearest_equal_distance_uses_source_index_even_if_reserved() {
++        let map = nearest_discrete_map();
++        let mut grid = OccupancyGrid::new(map.width, map.depth, 16.0).unwrap();
++        let request = nearest_discrete_request(2, 3136.0);
++        // This snapped midpoint is exactly 192 units from each source node.
++        assert_eq!(map.nearest_metal_node(3136.0, 3328.0, 500.0), Some(0));
++        assert_eq!(validate_placement(&map, &grid, &request, CellLayers::building(10.0)).unwrap().metal_spot, Some(0));
++        assert!(grid.add_occupant(OccupantId(1), Some(0), std::iter::empty()));
++        assert!(grid.reserve_metal_spot(OccupantId(1), 0));
++        assert!(matches!(validate_placement(&map, &grid, &request, CellLayers::building(10.0)),
++            Err(PlacementRejection::MetalSpotAlreadyReserved { spot_index: 0, reserved_by: OccupantId(1) })));
++        assert_eq!(map.metal_yield_at(3136.0, 3328.0, 500.0), 2.0);
++    }
++
++    #[test]
++    fn discrete_metal_nearest_yield_cannot_borrow_a_farther_richer_nodes_yield() {
++        let map = nearest_discrete_map();
++        let grid = OccupancyGrid::new(map.width, map.depth, 16.0).unwrap();
++        let mut request = nearest_discrete_request(1, 3392.0);
++        request.resources.min_metal_yield = 2.5;
++        assert_eq!(map.nearest_metal_node(3392.0, 3328.0, 500.0), Some(0));
++        assert_eq!(map.metal_yield_at(3392.0, 3328.0, 500.0), 2.0);
++        assert!(matches!(validate_placement(&map, &grid, &request, CellLayers::building(10.0)),
++            Err(PlacementRejection::InsufficientMetal { yield_value: 2.0, min_required: 2.5 })));
++        assert_eq!(map.nearest_metal_node(3392.0, 3328.0, 16.0), None);
++        assert_eq!(map.metal_yield_at(3392.0, 3328.0, 16.0), 0.0);
++    }
++
++}

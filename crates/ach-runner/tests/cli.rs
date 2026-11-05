@@ -80,6 +80,7 @@ fn valid_cli_writes_complete_artifacts_and_refuses_overwrite() {
         "decisions",
         "summary",
         "neutral_features",
+        "battlefield",
     ]
     .into_iter()
     .collect();
@@ -95,6 +96,9 @@ fn valid_cli_writes_complete_artifacts_and_refuses_overwrite() {
     assert_eq!(replay["schema_version"], 1);
     // The default scenario has no native features: a recorded empty set.
     assert_eq!(replay["neutral_features"], serde_json::json!([]));
+    assert_eq!(replay["battlefield"]["schema_version"], 1);
+    assert!(replay["battlefield"]["heights"]["samples"].is_array());
+    assert!(replay["battlefield"].get("static_blockers").is_none());
     assert_eq!(replay["ticks_per_second"], 30);
     assert_eq!(replay["seed"], "9007199254740993");
     assert_eq!(replay["summary"]["seed"], "9007199254740993");

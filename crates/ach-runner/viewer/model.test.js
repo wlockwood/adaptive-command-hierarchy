@@ -397,3 +397,310 @@ test("feature health histories cover creation and strictly increase within the n
     assert.deepEqual(state.present.map(f => f.id), tick < 10 ? [] : [wreckId]);
   }
 });
+
+test("damage pulses bracket observed net HP drops and share the launch simulation clock", () => {
+  const data = launchFixture();
+  [50, 38, 45, 40].forEach((health, i) => { data.frames[i].actors[0].units[0].health = health; });
+  const prepared = M.prepare(data);
+  const evidence = tick => M.select(M.snapshot(prepared, tick, "side0"), { kind: "unit", id: big }).damage;
+  assert.equal(evidence(9).recent, false, "no future damage before sampled endpoint");
+  assert.deepEqual(evidence(10), { lastTick: 10, fromTick: 0, amount: 12, recent: true });
+  assert.equal(evidence(16).recent, true);
+  assert.equal(evidence(17).recent, false, "pulse expires even while world sample remains unchanged");
+  assert.equal(evidence(20).lastTick, 10, "healing is not damage");
+  assert.equal(evidence(30).amount, 5);
+  assert.equal(evidence(9).lastTick, null, "backward seek cannot retain a later pulse");
+  const state = M.snapshot(prepared, 10, "side0");
+  assert.equal(state.launches[big].recent, true);
+  assert.equal(state.damage[big].recent, true, "launch and damage can coexist");
+});
+
+test("HP comparison resets on missing samples, absence, max HP changes and identity changes", () => {
+  for (const mutation of [
+    data => { delete data.frames[1].actors[0].units[0].health; },
+    data => { data.frames[1].actors[0].units = []; },
+    data => { data.frames[1].actors[0].units[0].max_health = 80; },
+    data => { data.frames[1].actors[0].units[0].definition = "replacement"; },
+    data => { data.frames[1].actors[0].units[0].health = null; },
+    data => { data.frames[1].actors[0].units[0].active = false; }
+  ]) {
+    const data = launchFixture();
+    [50, 40, 30, 30].forEach((health, i) => { data.frames[i].actors[0].units[0].health = health; });
+    mutation(data);
+    const prepared = M.prepare(data);
+    assert.equal(M.snapshot(prepared, 20, "side0").damage[big].recent, false);
+    assert.equal(M.snapshot(prepared, 20, "side0").damage[big].lastTick, null);
+  }
+});
+
+test("actor damage never borrows referee HP or flashes enemy rediscovery and fog contacts", () => {
+  const data = launchFixture();
+  data.frames[1].referee.units = data.frames[1].referee.units.map(u => ({ ...u, health: 1 }));
+  data.frames[1].actors[0].contacts[0].health_fraction = 0.1;
+  data.frames[1].actors[0].contacts[0].damage = { recent: true };
+  data.frames[1].actors[1].units[0].health = 25;
+  const prepared = M.prepare(data), actor = M.snapshot(prepared, 10, "side0");
+  assert.equal(actor.damage[big].recent, false);
+  assert.equal("enemy" in actor.damage, false);
+  const contact = M.select(actor, { kind: "contact", id: "enemy" });
+  assert.equal(contact.damage.recent, false);
+  assert.equal("damage" in contact.item, false);
+  assert.equal(M.snapshot(prepared, 10, "side1").damage.enemy.amount, 25);
+  const referee = M.snapshot(prepared, 10, "referee");
+  assert.equal(referee.damage[big].amount, 49);
+  assert.equal(referee.damage.enemy.amount, 49);
+});
+
+test("rediscovery cannot replay a still-recent HP pulse from before an observation gap", () => {
+  const data = launchFixture();
+  data.frames.forEach((f, i) => { f.tick = i; f.actors[0].units[0].health = i ? 40 : 50; });
+  data.frames[2].actors[0].units = [];
+  const prepared = M.prepare(data);
+  assert.equal(M.snapshot(prepared, 1, "side0").damage[big].recent, true);
+  assert.equal(M.snapshot(prepared, 3, "side0").damage[big].lastTick, null);
+});
+
+test("continuous identified LOS contacts pulse only on legally disclosed net health-fraction loss", () => {
+  const data = launchFixture();
+  data.frames.forEach((f, i) => Object.assign(f.actors[0].contacts[0], { identity: "flash", visibility: "line_of_sight", health_fraction: [0.8, 0.6, 0.7, 0.5][i] }));
+  const p = M.prepare(data), selected = t => M.select(M.snapshot(p, t, "side0"), { kind: "contact", id: "enemy" }).damage;
+  assert.equal(selected(9).recent, false);
+  assert.equal(selected(10).recent, true);
+  assert.ok(Math.abs(selected(10).amount - 0.2) < 1e-12);
+  assert.equal(selected(10).fromTick, 0);
+  assert.equal(selected(17).recent, false);
+  assert.equal(selected(20).lastTick, 10, "healing is not new damage");
+  assert.equal(selected(9).lastTick, null, "backward seek does not see future HP");
+  assert.equal("enemy" in M.snapshot(p, 10, "side0").damage, false);
+});
+
+test("contact fog, missing health, identity changes and rediscovery reset comparisons without referee borrowing", () => {
+  for (const mutation of [
+    c => { c.visibility = "radar"; }, c => { c.visibility = "ghost"; }, c => { c.visibility = "remembered"; },
+    c => { delete c.health_fraction; }, c => { c.health_fraction = null; }, c => { c.health_fraction = NaN; },
+    c => { c.health_fraction = 1.1; }, c => { c.identity = "replacement"; }, c => { c.identity = null; },
+    (_, f) => { f.actors[0].contacts = []; }
+  ]) {
+    const data = launchFixture();
+    data.frames.forEach((f, i) => { f.tick = i; Object.assign(f.actors[0].contacts[0], { identity: "flash", visibility: "line_of_sight", health_fraction: [0.8, 0.7, 0.6, 0.5][i] }); });
+    mutation(data.frames[2].actors[0].contacts[0], data.frames[2]);
+    const p = M.prepare(data);
+    assert.equal(M.snapshot(p, 1, "side0").contactDamage.enemy.recent, true);
+    assert.equal(M.snapshot(p, 3, "side0").contactDamage.enemy.lastTick, null);
+  }
+});
+
+function battlefieldFixture() {
+  return { schema_version: 1, map_name: "asymmetric", content_hash: "test", width: 100, depth: 100, water_level: 0,
+    heights: { cols: 3, rows: 2, origin_x: 0, origin_z: 0, step_x: 50, step_z: 100, offset: 10, scale: 2, samples: [0, 1, 2, 10, 11, 12] },
+    passability: [{ movement_class: "BOT", cols: 2, rows: 2, cell_size_x: 50, cell_size_z: 50, passable: [true, false, false, true] },
+      { movement_class: "HOVER", cols: 2, rows: 2, cell_size_x: 50, cell_size_z: 50, passable: [false, true, true, false] }],
+    metal_nodes: [{ x: 20, y: 30, z: 80, yield_value: 2.75 }], continuous_metal_present: false };
+}
+
+test("public battlefield preserves asymmetric X-fast row orientation and per-class cell geometry", () => {
+  const data = fixture(); data.battlefield = battlefieldFixture(); const p = M.prepare(data);
+  const t = M.snapshot(p, 0, "side0").battlefield;
+  assert.equal(t.valid, true);
+  assert.equal(M.terrainHeight(t, 100, 0), 14);
+  assert.equal(M.terrainHeight(t, 0, 100), 30);
+  assert.equal(M.terrainHeight(t, 25, 50), 21);
+  assert.equal(M.terrainPassable(t, "BOT", 75, 25), false);
+  assert.equal(M.terrainPassable(t, "HOVER", 75, 25), true);
+  assert.equal(M.terrainPassable(t, "UNKNOWN", 75, 25), null);
+  assert.equal(M.terrainPassable(t, "BOT", 100, 25), null, "outside native cell extent is not a sampled cell");
+  assert.equal(t.metal_nodes[0].yield_value, 2.75);
+});
+
+test("public terrain is shared by actor/referee views without exposing neutral feature state", () => {
+  const data = fixture(); data.battlefield = battlefieldFixture(); data.neutral_features = [];
+  data.battlefield.units = [{ id: "hidden-enemy", health: 1 }];
+  data.battlefield.static_blockers = [{ id: "hidden-wreck" }];
+  const p = M.prepare(data), a = M.snapshot(p, 0, "side0"), b = M.snapshot(p, 20, "side1"), ref = M.snapshot(p, 0, "referee");
+  assert.equal(a.battlefield, ref.battlefield);
+  assert.equal(a.battlefield, b.battlefield, "static data prepared once, not copied per frame");
+  assert.equal(a.features, null);
+  assert.equal(b.features, null);
+  assert.equal("units" in a.battlefield, false);
+  assert.equal("static_blockers" in a.battlefield, false);
+  assert.equal(M.prepare(fixture()).battlefield.recorded, false);
+});
+
+test("invalid public grids and geometry are explicitly rejected rather than transposed or guessed", () => {
+  for (const mutate of [
+    t => t.heights.samples.pop(), t => t.heights.step_x = 0, t => t.heights.samples[0] = -1,
+    t => t.heights.offset = NaN, t => t.passability[0].passable[0] = 1,
+    t => t.passability[0].cell_size_z = 20, t => t.passability.push(t.passability[0]),
+    t => t.metal_nodes[0].yield_value = -1, t => t.width = 99
+  ]) {
+    const data = fixture(); data.battlefield = battlefieldFixture(); mutate(data.battlefield);
+    assert.equal(M.prepare(data).battlefield.valid, false);
+  }
+});
+
+const raidPlatoon = "18446744073709551612", defendPlatoon = "42";
+function teamFixture() {
+  const data = fixture();
+  const base = data.decisions[0].mission;
+  const raid = { ...base, id: "9007199254740995", kind: "raid", success: { kind: "destroy", target: "enemy" } };
+  const defend = { ...base, id: "9007199254740996", kind: "defend", success: { kind: "protect_until", target: "asset", tick: 20 } };
+  const ownership = [{ unit: big, owner: "501", epoch: 7 }, { unit: "guard", owner: "731", epoch: 4 },
+    { unit: "reserve", owner: "499", epoch: 1 }, { unit: "moving", owner: "731", epoch: 2 }];
+  const decision = (tick, mission, owner, event) => ({ tick, side: 0, mission,
+    ownership, reports: [{ mission: { id: mission.id, revision: 1 }, status: tick === 20 && mission.kind === "raid" ? "completed" : "active" }],
+    squads: [{ squad: "1", assignment: { id: mission.id, revision: 1 }, executing: "hold" }],
+    issued: [], events: [{ tier: "platoon", event, detail: mission.kind }] });
+  data.frames.forEach(f => {
+    const members = [unit(big, 0), unit("guard", 0), unit("reserve", 0), unit("moving", 0), unit("asset", 0)];
+    f.actors[0].units = members;
+    f.actors[0].contacts.push({ id: "sibling-scout-contact", position: { x: 80, z: 90 }, identity: "target", visibility: "line_of_sight", health_fraction: 0.8 });
+    f.referee.units = [...members, unit("enemy", 1)];
+  });
+  data.decisions = [0, 10, 20].map(tick => ({ tick, side: 0, mission: null, ownership, reports: [], squads: [],
+    issued: [{ id: "18446744073709551610", owner: "501", epoch: 7, command: { kind: "combat_intent", unit: big } }],
+    feedback: { commands: [{ proposal: "18446744073709551610", accepted: true }] }, events: [],
+    team: { tick, side: 0, operations: [{ tier: "operations", event: "allocation_blocked", detail: "no qualified route" }],
+      platoons: [{ platoon: raidPlatoon, squad_owners: [{ squad: "1", owner: "501" }], scout_owner: "502", decision: decision(tick, raid, "501", "raid_decision") },
+        { platoon: defendPlatoon, squad_owners: [{ squad: "1", owner: "731" }], scout_owner: "732", decision: decision(tick, defend, "731", "defend_decision") }],
+      assignments: [{ unit: big, platoon: raidPlatoon, state: "assigned" }, { unit: "guard", platoon: defendPlatoon, state: "assigned" },
+        { unit: "reserve", platoon: null, state: "reserve" }, { unit: "moving", platoon: defendPlatoon, state: "transferring" },
+        { unit: "casualty", platoon: raidPlatoon, state: "lost" }], transfers: [] } }));
+  addPlanEvent(data.decisions[0].team.platoons[0].decision, platoonPlan(raid));
+  data.decisions[0].team.platoons[0].decision.issued = data.decisions[0].issued;
+  return data;
+}
+
+test("team replay exposes simultaneous Raid and Defend without choosing an implicit platoon", () => {
+  const state = M.snapshot(M.prepare(teamFixture()), 0, "side0");
+  assert.deepEqual(state.team?.platoons.map(p => [p.id, p.mission.kind]), [[raidPlatoon, "raid"], [defendPlatoon, "defend"]]);
+  assert.deepEqual(state.objectives.map(m => [m.platoon, m.kind]), [[raidPlatoon, "raid"], [defendPlatoon, "defend"]]);
+  assert.equal(state.selectedPlatoon, null);
+  assert.equal(state.mission, null);
+  assert.equal(state.report, null);
+  assert.equal(state.platoonPlan, null);
+  assert.equal(state.hierarchy.platoons.length, 2);
+});
+
+test("team local squad IDs do not merge dynamic controller ownership or enroll siblings", () => {
+  const state = M.snapshot(M.prepare(teamFixture()), 0, "side0");
+  const platoons = state.team?.platoons || [];
+  assert.equal(platoons.length, 2);
+  assert.deepEqual(platoons[0].hierarchy.squads.map(s => [s.id, s.owner, s.units.map(u => u.id)]), [["1", "501", [big]]]);
+  assert.deepEqual(platoons[1].hierarchy.squads.map(s => [s.id, s.owner, s.units.map(u => u.id)]), [["1", "731", ["guard"]]]);
+  assert.deepEqual(platoons[0].units.map(u => u.id), [big]);
+  assert.deepEqual(state.team.reserve.map(u => u.id), ["reserve"]);
+  assert.deepEqual(state.team.transferring.map(u => u.id), ["moving"]);
+  assert.deepEqual(state.team.lost, [{ unit: "casualty", platoon: raidPlatoon, state: "lost" }]);
+});
+
+test("platoon context preserves team contacts and selects globally aggregated commands once", () => {
+  const prepared = M.prepare(teamFixture());
+  const root = M.snapshot(prepared, 10, "side0");
+  const selected = M.snapshot(prepared, 10, "side0", 0, raidPlatoon);
+  assert.equal(selected.selectedPlatoon, raidPlatoon);
+  assert.equal(selected.mission.kind, "raid");
+  assert.equal(selected.report.status, "active");
+  assert.equal(selected.platoonPlan.plan, "pincer");
+  assert.deepEqual(selected.ownUnits, root.ownUnits);
+  assert.deepEqual(selected.contacts, root.contacts);
+  assert.ok(selected.contacts.some(c => c.id === "sibling-scout-contact"));
+  assert.ok(selected.ownUnits.some(u => u.id === "asset"));
+  assert.ok(selected.events.some(e => e.event === "raid_decision" && e.platoon === raidPlatoon));
+  assert.ok(!selected.events.some(e => e.event === "defend_decision"));
+  assert.ok(selected.events.some(e => e.event === "allocation_blocked"));
+  assert.equal(selected.events.filter(e => e.event === "command_accepted").length, 2);
+  const unitSelection = M.select(selected, { kind: "unit", id: big });
+  assert.equal(unitSelection.command.id, "18446744073709551610");
+  assert.equal(unitSelection.result.accepted, true);
+  assert.equal(unitSelection.ownership.owner, "501");
+  assert.equal(M.snapshot(prepared, 0, "side0", 0, "missing").selectedPlatoon, null);
+});
+
+test("assignment transfers and independent mission completion scrub backward without future membership", () => {
+  const data = teamFixture(), mid = data.decisions[1].team, end = data.decisions[2].team;
+  mid.assignments[0] = { unit: big, platoon: defendPlatoon, state: "transferring" };
+  const transfer = { unit: big, from: raidPlatoon, to: defendPlatoon, old_owner: "501", new_owner: "731", old_epoch: 7, new_epoch: 8, tick: 10 };
+  mid.transfers = [transfer];
+  end.assignments[0] = { unit: big, platoon: defendPlatoon, state: "assigned" };
+  end.platoons.forEach(p => { p.decision.ownership = p.decision.ownership.map(o => o.unit === big ? { ...o, owner: "731", epoch: 8 } : o); });
+  data.decisions[2].ownership = end.platoons[0].decision.ownership;
+  const prepared = M.prepare(data), at = tick => M.snapshot(prepared, tick, "side0");
+  assert.deepEqual(at(9).team?.platoons[0].units.map(u => u.id), [big]);
+  assert.deepEqual(at(10).team.platoons[0].units, []);
+  assert.deepEqual(at(10).team.transfers, [transfer]);
+  assert.ok(at(10).team.transferring.some(u => u.id === big));
+  assert.deepEqual(at(20).team.platoons[1].units.map(u => u.id), [big, "guard"]);
+  assert.equal(at(20).team.platoons[0].report.status, "completed");
+  assert.equal(at(20).team.platoons[1].report.status, "active");
+  assert.deepEqual(at(0).team.platoons[0].units.map(u => u.id), [big]);
+  assert.deepEqual(at(0).team.transfers, []);
+});
+
+test("team malformed nested side tick duplicate and recursive records cannot pollute context", () => {
+  const data = teamFixture(), team = data.decisions[0].team;
+  const child = team.platoons[0];
+  team.platoons.push({ platoon: "wrong-side", decision: { ...child.decision, side: 1 } },
+    { platoon: "wrong-tick", decision: { ...child.decision, tick: 3 } },
+    { platoon: "recursive", decision: { ...child.decision, team: {} } },
+    { platoon: "duplicate", decision: child.decision }, { platoon: "duplicate", decision: child.decision },
+    { platoon: 999, decision: child.decision }, null);
+  const state = M.snapshot(M.prepare(data), 0, "side0");
+  assert.deepEqual(state.team?.platoons.map(p => p.id), [raidPlatoon, defendPlatoon]);
+  assert.deepEqual(state.events.filter(e => e.platoon).map(e => e.platoon), [raidPlatoon, raidPlatoon, defendPlatoon]);
+  for (const invalid of [{ ...team, side: 1 }, { ...team, tick: 4 }, { ...team, platoons: null }]) {
+    const copy = teamFixture(); copy.decisions[0].team = invalid;
+    assert.equal(M.snapshot(M.prepare(copy), 0, "side0").team, null);
+  }
+});
+
+test("team grouping with no explicit squad binding never guesses owner arithmetic", () => {
+  const data = teamFixture();
+  delete data.decisions[0].team.platoons[0].squad_owners;
+  const state = M.snapshot(M.prepare(data), 0, "side0", 0, raidPlatoon);
+  assert.equal(state.selectedPlatoon, raidPlatoon);
+  const owned = state.hierarchy.squads.find(s => s.owner === "501");
+  assert.equal(owned.id, null);
+  assert.deepEqual(owned.units.map(u => u.id), [big]);
+  assert.equal(state.hierarchy.squads.some(s => s.id === "491"), false);
+});
+
+test("team explicit bindings separate two local squads and scout without controller arithmetic", () => {
+  const data = teamFixture(), team = data.decisions[0].team, child = team.platoons[0];
+  child.squad_owners.push({ squad: "2", owner: "901" });
+  child.decision.squads.push({ squad: "2", assignment: { id: child.decision.mission.id, revision: 1 }, executing: "line" });
+  for (const [unitId, owner] of [["wing", "901"], ["scout", "502"]]) {
+    team.assignments.push({ unit: unitId, platoon: raidPlatoon, state: "assigned" });
+    child.decision.ownership.push({ unit: unitId, owner, epoch: 1 });
+    data.frames[0].actors[0].units.push(unit(unitId, 0));
+  }
+  const hierarchy = M.snapshot(M.prepare(data), 0, "side0", 0, raidPlatoon).hierarchy;
+  assert.deepEqual(hierarchy.squads.map(s => [s.id, s.owner, s.units.map(u => u.id)]), [["1", "501", [big]], ["2", "901", ["wing"]]]);
+  assert.deepEqual(hierarchy.scout.units.map(u => u.id), ["scout"]);
+  assert.equal(hierarchy.scout.owner, "502");
+});
+
+test("malformed optional nested decision arrays and mission payloads are ignored safely", () => {
+  for (const invalid of [{ order_acks: 7 }, { closures: {} }, { mission: "raid" }]) {
+    const data = teamFixture(), child = data.decisions[0].team.platoons[0];
+    Object.assign(child.decision, invalid);
+    const state = M.snapshot(M.prepare(data), 0, "side0");
+    assert.deepEqual(state.team.platoons.map(p => p.id), [defendPlatoon]);
+  }
+});
+
+test("team contexts keep sparse report and plan histories bounded by mission revision", () => {
+  const data = teamFixture();
+  const next = data.decisions[1].team.platoons[0].decision;
+  next.reports = [];
+  const end = data.decisions[2].team.platoons[0].decision;
+  end.mission = { ...end.mission, revision: 2 }; end.reports = [];
+  data.decisions[2].team.assignments = data.decisions[2].team.assignments.filter(a => a.state !== "reserve");
+  const prepared = M.prepare(data), at = t => M.snapshot(prepared, t, "side0", 0, raidPlatoon);
+  assert.equal(at(10).report.status, "active");
+  assert.equal(at(10).platoonPlan.plan, "pincer");
+  assert.equal(at(20).report, null);
+  assert.equal(at(20).platoonPlan, null);
+  assert.deepEqual(at(20).team.reserve, []);
+  assert.equal(at(0).mission.revision, 1);
+  assert.equal(at(0).platoonPlan.plan, "pincer");
+});

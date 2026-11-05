@@ -1,0 +1,130 @@
+{
+  "acceptance_criteria": {
+    "path": "acceptance-criteria.md",
+    "sha256": "037039a9b537fdd90fc48709bf8793e6530aa3f23b879ac5514b4d8dafde694f"
+  },
+  "base_example": {
+    "path": "../expansion/open-protected.json",
+    "sha256": "01deb51825f6b3add25039e09353c65001822094c4b67c6c8825511180b07455"
+  },
+  "cases": [
+    {
+      "capture_replay": true,
+      "config": "fe-calibration-risk-on.json",
+      "config_sha256": "e175d09be5232c390ac3da0f5a9ce47ac4598ed5c155adf6f6f92c434a125da2",
+      "id": "fe-calibration-risk-on",
+      "matched_to": null,
+      "preview_plan_sha256": "c08ebd883459ce740fbbc568ebb5f923ac4136702941f65c558737bc8bc80761",
+      "risk_priced_continuation": true,
+      "seed": 1168,
+      "side1_combat": false,
+      "stage": 1
+    },
+    {
+      "capture_replay": true,
+      "config": "fe-pressure-risk-off.json",
+      "config_sha256": "39fe86adedd9b25575f3e0af75086e961644ac69b76eac8f865425fb46464a22",
+      "id": "fe-pressure-risk-off",
+      "matched_to": null,
+      "preview_plan_sha256": "5d58b97bd8c90d9550b49ab0a638380530c75045ca6f3c1b56dade2ef335cf2c",
+      "risk_priced_continuation": false,
+      "seed": 1168,
+      "side1_combat": true,
+      "stage": 1
+    },
+    {
+      "capture_replay": true,
+      "config": "fe-pressure-risk-on.json",
+      "config_sha256": "48dd8298e7fae224a2eb21001ec7620de63932f086407d949ac10db119ba5cf7",
+      "id": "fe-pressure-risk-on",
+      "matched_to": "fe-pressure-risk-off",
+      "preview_plan_sha256": "8bf00a14b263effca86adc718cf79f352495f78e910c06314cc311ca747d8268",
+      "risk_priced_continuation": true,
+      "seed": 1168,
+      "side1_combat": true,
+      "stage": 1
+    },
+    {
+      "capture_replay": false,
+      "config": "fe-pressure-risk-off-repeat.json",
+      "config_sha256": "4d2a5551331aed17b8dd8d9ecf79bc384077abb59cf144bcdd7c17cc37dd200d",
+      "id": "fe-pressure-risk-off-repeat",
+      "matched_to": null,
+      "preview_plan_sha256": "3a03b970bd05d1e50b5c83c5f6acf48184384c46c09429c13744aa63ff085309",
+      "risk_priced_continuation": false,
+      "seed": 1169,
+      "side1_combat": true,
+      "stage": 2
+    },
+    {
+      "capture_replay": false,
+      "config": "fe-pressure-risk-on-repeat.json",
+      "config_sha256": "2290fa3eb83b71360a60985902cec0c37b084df4c20c6e78f788cc57a812ae6e",
+      "id": "fe-pressure-risk-on-repeat",
+      "matched_to": "fe-pressure-risk-off-repeat",
+      "preview_plan_sha256": "74c3c64f32da3848bac460c699b97992199997644b062f22e39391455ee10701",
+      "risk_priced_continuation": true,
+      "seed": 1169,
+      "side1_combat": true,
+      "stage": 2
+    }
+  ],
+  "catalog_sha256": "e92377097eff2e496a5e3f9e556b232c4e5fa3be482ecb1fae24c4e3eb17c096",
+  "derived_from_map": {
+    "path": "../expansion/open-map.json",
+    "sha256": "ad7fbfeeae32c6e57f8b1ccc7cc9dde4f4e26b9cba5650f1169c55be293b9cf6"
+  },
+  "executable": null,
+  "executable_sha256": null,
+  "expectations": [
+    "Each matched pair differs only in name and adaptive_economy.risk_priced_continuation; seed, plans, map, catalog and limits are identical.",
+    "Stage-0 invariants (acceptance-criteria.md) must hold on each case's effective preview before any native call; a violation means the case is not launched.",
+    "Cases are classified only by the pre-written gates; a case that does not create its conditions stays failed and unsuitable teaching data.",
+    "Prior ACH-1133/1136 cases and their not_created status are untouched; no outcome of these cases tunes another case.",
+    "One native process at a time; no promotion, no training, no claim from static fixtures."
+  ],
+  "horizon_ticks": 6000,
+  "intended_intervention": "adaptive_economy.risk_priced_continuation (the only difference between each matched pair)",
+  "investment_limit": {
+    "energy": 100000,
+    "metal": 1250
+  },
+  "map": {
+    "path": "pressure-v2-map.json",
+    "sha256": "ff2e8a27155e1059038c2a3732331939e2eb9e7c7ac29a9577f101d13c176926"
+  },
+  "max_calls": 5,
+  "max_captures": 3,
+  "preserved_prior_cases": {
+    "risk-pressure/acceptance-criteria.md": "bc6fafdc4f5a20d797895b0e955c81aa0e4f2a06d2b1c55f8f7f2fb75961f997",
+    "risk-pressure/qualification-proposal.json": "071f2da3a86ed188d97e83ba6c51946f880b05a611c10f202e09664c0fbcba58",
+    "risk-pressure/weak-raid-control.json": "6416760e5b7d9d9b29d953c9fa9ee0a272ae2d2f290a01a074ea79829e7d4a20",
+    "risk-pressure/weak-raid-enabled.json": "09056481a244f05deeb1ea1ec0347456296ce1a18d575bf744c6c132dbf2e98d"
+  },
+  "preview": {
+    "capability": "ach-opening-preview-v1",
+    "executable_sha256": "3da0b208b6a49de5372096a931161355ac661223adefee76a4f8c9459f9f8b4c",
+    "receipts": "preview-receipts.json"
+  },
+  "schema_version": 1,
+  "seeds": [
+    1168,
+    1169
+  ],
+  "stages": {
+    "1": [
+      "fe-calibration-risk-on",
+      "fe-pressure-risk-off",
+      "fe-pressure-risk-on"
+    ],
+    "2": {
+      "cases": [
+        "fe-pressure-risk-off-repeat",
+        "fe-pressure-risk-on-repeat"
+      ],
+      "runs_only_if": "both stage-1 pressure cases are conditions_created"
+    }
+  },
+  "status": "proposal; unregistered; root supplies executable/source hashes and the ledger at registration; no native call made",
+  "wind_contract_sha256": "fa6f7fee8b67f41f59726996e71199b88df85055c16c1b15478ba5620313d63b"
+}

@@ -1,0 +1,1118 @@
+{
+  "inputs": {
+    "catalog_sha256": "e92377097eff2e496a5e3f9e556b232c4e5fa3be482ecb1fae24c4e3eb17c096",
+    "config_sha256": "7410e32d8c03c7b1c22abbd04794236478a27e0b726feb5fee15452a659473bf",
+    "map_sha256": "ff2e8a27155e1059038c2a3732331939e2eb9e7c7ac29a9577f101d13c176926",
+    "wind_contract_sha256": "fa6f7fee8b67f41f59726996e71199b88df85055c16c1b15478ba5620313d63b"
+  },
+  "plan_sha256": "74c3c64f32da3848bac460c699b97992199997644b062f22e39391455ee10701",
+  "schema_version": 1,
+  "sides": [
+    {
+      "bootstrap_jobs": [
+        {
+          "after": [],
+          "deadline_ticks": 6000,
+          "definition": "armmex",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 768.0,
+            "z": 768.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            0
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armsolar",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 776.0,
+            "z": 872.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            1
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armwin",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 680.0,
+            "z": 680.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            2
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armwin",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 776.0,
+            "z": 680.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            3
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armlab",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 1120.0,
+            "z": 736.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            4
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armck",
+          "facing": "east",
+          "kind": "produce",
+          "position": {
+            "x": 1120.0,
+            "z": 736.0
+          },
+          "producer_definition": "armlab",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            4
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armwin",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 664.0,
+            "z": 888.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            6
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armwin",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 584.0,
+            "z": 680.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            7
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armwin",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 584.0,
+            "z": 776.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            5
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armpw",
+          "facing": "east",
+          "kind": "produce",
+          "position": {
+            "x": 1120.0,
+            "z": 736.0
+          },
+          "producer_definition": "armlab",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            9
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armpw",
+          "facing": "east",
+          "kind": "produce",
+          "position": {
+            "x": 1120.0,
+            "z": 736.0
+          },
+          "producer_definition": "armlab",
+          "require_previous_productive": false,
+          "siting": null
+        }
+      ],
+      "declared_jobs": [
+        {
+          "after": [],
+          "deadline_ticks": 6000,
+          "definition": "armmex",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 768.0,
+            "z": 768.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            0
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armsolar",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 584.0,
+            "z": 1032.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            1
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armsolar",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 936.0,
+            "z": 1032.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            2
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armlab",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 1120.0,
+            "z": 736.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            3
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armck",
+          "facing": "east",
+          "kind": "produce",
+          "position": {
+            "x": 1120.0,
+            "z": 736.0
+          },
+          "producer_definition": "armlab",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            3
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armsolar",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 584.0,
+            "z": 1320.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            5
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armsolar",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 936.0,
+            "z": 1320.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            4
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armpw",
+          "facing": "east",
+          "kind": "produce",
+          "position": {
+            "x": 1120.0,
+            "z": 736.0
+          },
+          "producer_definition": "armlab",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            7
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armpw",
+          "facing": "east",
+          "kind": "produce",
+          "position": {
+            "x": 1120.0,
+            "z": 736.0
+          },
+          "producer_definition": "armlab",
+          "require_previous_productive": false,
+          "siting": null
+        }
+      ],
+      "energy": {
+        "cluster_radius": 237.90192,
+        "early_power": [
+          "armsolar",
+          "armwin",
+          "armwin"
+        ],
+        "estimated_builder_travel": 0.0,
+        "expected_wind_output": 14.9,
+        "later_power": [
+          "armwin",
+          "armwin",
+          "armwin"
+        ],
+        "reason": "Bounded 96/112-grid beam search: 0.0 total commander route distance including first mex and LLT, 237.9 mex-relative cluster radius; 16-unit footprint gaps; source-sized factory aprons and cumulative exterior routes retained. At most 64 ranked egress checks per beam depth and 64 final defense checks. Source LLT range/arc and public static line checks cover every proposed power footprint plus mex. This is static coverage/access evidence, not native steering, wind output or future shots. Public enemy prior (3456,3328) is not observed enemy state.; travel estimate covers mex/power/LLT subsequence only, excludes interleaved factory/radar jobs and utility; expected-wind model, no gust simulation; mex then 40 E/s initial and 80 E/s later target",
+        "wind_build_allowed": true,
+        "wind_max": 20.0,
+        "wind_min": 0.0
+      },
+      "host_jobs": [
+        {
+          "after": [],
+          "deadline_ticks": 6000,
+          "definition": "armmex",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 768.0,
+            "z": 768.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            0
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armsolar",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 776.0,
+            "z": 872.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            1
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armwin",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 680.0,
+            "z": 680.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            2
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armwin",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 776.0,
+            "z": 680.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            3
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armlab",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 1120.0,
+            "z": 736.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            4
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armck",
+          "facing": "east",
+          "kind": "produce",
+          "position": {
+            "x": 1120.0,
+            "z": 736.0
+          },
+          "producer_definition": "armlab",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            4
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armwin",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 664.0,
+            "z": 888.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            6
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armwin",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 584.0,
+            "z": 680.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            7
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armwin",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 584.0,
+            "z": 776.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            5
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armpw",
+          "facing": "east",
+          "kind": "produce",
+          "position": {
+            "x": 1120.0,
+            "z": 736.0
+          },
+          "producer_definition": "armlab",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            9
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armpw",
+          "facing": "east",
+          "kind": "produce",
+          "position": {
+            "x": 1120.0,
+            "z": 736.0
+          },
+          "producer_definition": "armlab",
+          "require_previous_productive": false,
+          "siting": null
+        }
+      ],
+      "required_initial_jobs": 11,
+      "side": 0,
+      "stages": [
+        {
+          "after_jobs": 9,
+          "after_sha256": "55268e9d9c620c0a09806a7bf88c70b224dc82edcf2e0395963242283a03c3dc",
+          "before_jobs": 9,
+          "before_sha256": "55268e9d9c620c0a09806a7bf88c70b224dc82edcf2e0395963242283a03c3dc",
+          "stage": "factory_egress"
+        },
+        {
+          "after_jobs": 11,
+          "after_sha256": "01cee6fcaf56eb111b7925483637bf30dc13efcef9e842b12e5d18e671e7334b",
+          "before_jobs": 9,
+          "before_sha256": "55268e9d9c620c0a09806a7bf88c70b224dc82edcf2e0395963242283a03c3dc",
+          "stage": "energy"
+        },
+        {
+          "after_jobs": 11,
+          "after_sha256": "01cee6fcaf56eb111b7925483637bf30dc13efcef9e842b12e5d18e671e7334b",
+          "before_jobs": 11,
+          "before_sha256": "01cee6fcaf56eb111b7925483637bf30dc13efcef9e842b12e5d18e671e7334b",
+          "stage": "rolling_bootstrap"
+        },
+        {
+          "after_jobs": 11,
+          "after_sha256": "01cee6fcaf56eb111b7925483637bf30dc13efcef9e842b12e5d18e671e7334b",
+          "before_jobs": 11,
+          "before_sha256": "01cee6fcaf56eb111b7925483637bf30dc13efcef9e842b12e5d18e671e7334b",
+          "stage": "continued_production"
+        }
+      ]
+    },
+    {
+      "bootstrap_jobs": [
+        {
+          "after": [],
+          "deadline_ticks": 6000,
+          "definition": "armmex",
+          "facing": "west",
+          "kind": "build",
+          "position": {
+            "x": 3328.0,
+            "z": 3328.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            0
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armsolar",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 3336.0,
+            "z": 3224.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            1
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armwin",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 3336.0,
+            "z": 3432.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            2
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armwin",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 3432.0,
+            "z": 3240.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            3
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armlab",
+          "facing": "west",
+          "kind": "build",
+          "position": {
+            "x": 2976.0,
+            "z": 3360.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            4
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armflea",
+          "facing": "west",
+          "kind": "produce",
+          "position": {
+            "x": 2968.0,
+            "z": 3352.0
+          },
+          "producer_definition": "armlab",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            4
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armwin",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 3432.0,
+            "z": 3432.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            6
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armwin",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 3528.0,
+            "z": 3336.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            7
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armwin",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 3528.0,
+            "z": 3240.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            5
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armpw",
+          "facing": "west",
+          "kind": "produce",
+          "position": {
+            "x": 2976.0,
+            "z": 3360.0
+          },
+          "producer_definition": "armlab",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            9
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armpw",
+          "facing": "west",
+          "kind": "produce",
+          "position": {
+            "x": 2976.0,
+            "z": 3360.0
+          },
+          "producer_definition": "armlab",
+          "require_previous_productive": false,
+          "siting": null
+        }
+      ],
+      "declared_jobs": [
+        {
+          "after": [],
+          "deadline_ticks": 6000,
+          "definition": "armmex",
+          "facing": "west",
+          "kind": "build",
+          "position": {
+            "x": 3328.0,
+            "z": 3328.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            0
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armsolar",
+          "facing": "west",
+          "kind": "build",
+          "position": {
+            "x": 3512.0,
+            "z": 3064.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            1
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armsolar",
+          "facing": "west",
+          "kind": "build",
+          "position": {
+            "x": 3160.0,
+            "z": 3064.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            2
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armlab",
+          "facing": "west",
+          "kind": "build",
+          "position": {
+            "x": 2976.0,
+            "z": 3360.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            3
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armflea",
+          "facing": "west",
+          "kind": "produce",
+          "position": {
+            "x": 2968.0,
+            "z": 3352.0
+          },
+          "producer_definition": "armlab",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            3
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armsolar",
+          "facing": "west",
+          "kind": "build",
+          "position": {
+            "x": 3512.0,
+            "z": 2776.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            5
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armsolar",
+          "facing": "west",
+          "kind": "build",
+          "position": {
+            "x": 3160.0,
+            "z": 2776.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            4
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armpw",
+          "facing": "west",
+          "kind": "produce",
+          "position": {
+            "x": 2976.0,
+            "z": 3360.0
+          },
+          "producer_definition": "armlab",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            7
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armpw",
+          "facing": "west",
+          "kind": "produce",
+          "position": {
+            "x": 2976.0,
+            "z": 3360.0
+          },
+          "producer_definition": "armlab",
+          "require_previous_productive": false,
+          "siting": null
+        }
+      ],
+      "energy": {
+        "cluster_radius": 252.44513,
+        "early_power": [
+          "armsolar",
+          "armwin",
+          "armwin"
+        ],
+        "estimated_builder_travel": 0.0,
+        "expected_wind_output": 14.9,
+        "later_power": [
+          "armwin",
+          "armwin",
+          "armwin"
+        ],
+        "reason": "Bounded 96/112-grid beam search: 0.0 total commander route distance including first mex and LLT, 252.4 mex-relative cluster radius; 16-unit footprint gaps; source-sized factory aprons and cumulative exterior routes retained. At most 64 ranked egress checks per beam depth and 64 final defense checks. Source LLT range/arc and public static line checks cover every proposed power footprint plus mex. This is static coverage/access evidence, not native steering, wind output or future shots. Public enemy prior (640,768) is not observed enemy state.; travel estimate covers mex/power/LLT subsequence only, excludes interleaved factory/radar jobs and utility; expected-wind model, no gust simulation; mex then 40 E/s initial and 80 E/s later target",
+        "wind_build_allowed": true,
+        "wind_max": 20.0,
+        "wind_min": 0.0
+      },
+      "host_jobs": [
+        {
+          "after": [],
+          "deadline_ticks": 6000,
+          "definition": "armmex",
+          "facing": "west",
+          "kind": "build",
+          "position": {
+            "x": 3328.0,
+            "z": 3328.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            0
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armsolar",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 3336.0,
+            "z": 3224.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            1
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armwin",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 3336.0,
+            "z": 3432.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            2
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armwin",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 3432.0,
+            "z": 3240.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            3
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armlab",
+          "facing": "west",
+          "kind": "build",
+          "position": {
+            "x": 2976.0,
+            "z": 3360.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            4
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armflea",
+          "facing": "west",
+          "kind": "produce",
+          "position": {
+            "x": 2968.0,
+            "z": 3352.0
+          },
+          "producer_definition": "armlab",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            4
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armwin",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 3432.0,
+            "z": 3432.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            6
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armwin",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 3528.0,
+            "z": 3336.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            7
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armwin",
+          "facing": "east",
+          "kind": "build",
+          "position": {
+            "x": 3528.0,
+            "z": 3240.0
+          },
+          "producer_definition": "armcom",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            5
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armpw",
+          "facing": "west",
+          "kind": "produce",
+          "position": {
+            "x": 2976.0,
+            "z": 3360.0
+          },
+          "producer_definition": "armlab",
+          "require_previous_productive": false,
+          "siting": null
+        },
+        {
+          "after": [
+            9
+          ],
+          "deadline_ticks": 6000,
+          "definition": "armpw",
+          "facing": "west",
+          "kind": "produce",
+          "position": {
+            "x": 2976.0,
+            "z": 3360.0
+          },
+          "producer_definition": "armlab",
+          "require_previous_productive": false,
+          "siting": null
+        }
+      ],
+      "required_initial_jobs": 11,
+      "side": 1,
+      "stages": [
+        {
+          "after_jobs": 9,
+          "after_sha256": "e017f04472218bc6f16697de68040711abc83617f7d51eb2322d983e49fc73fa",
+          "before_jobs": 9,
+          "before_sha256": "e017f04472218bc6f16697de68040711abc83617f7d51eb2322d983e49fc73fa",
+          "stage": "factory_egress"
+        },
+        {
+          "after_jobs": 11,
+          "after_sha256": "dd1447afc46523d698234863a4028eb807993b5d4a135dc95898055a513916da",
+          "before_jobs": 9,
+          "before_sha256": "e017f04472218bc6f16697de68040711abc83617f7d51eb2322d983e49fc73fa",
+          "stage": "energy"
+        },
+        {
+          "after_jobs": 11,
+          "after_sha256": "dd1447afc46523d698234863a4028eb807993b5d4a135dc95898055a513916da",
+          "before_jobs": 11,
+          "before_sha256": "dd1447afc46523d698234863a4028eb807993b5d4a135dc95898055a513916da",
+          "stage": "rolling_bootstrap"
+        },
+        {
+          "after_jobs": 11,
+          "after_sha256": "dd1447afc46523d698234863a4028eb807993b5d4a135dc95898055a513916da",
+          "before_jobs": 11,
+          "before_sha256": "dd1447afc46523d698234863a4028eb807993b5d4a135dc95898055a513916da",
+          "stage": "continued_production"
+        }
+      ]
+    }
+  ],
+  "wind": {
+    "contract_applied": true,
+    "host_build_allowed": true,
+    "host_expected_output": 14.9,
+    "map_max": 20.0,
+    "map_min": 0.0,
+    "world_output": 14.899999618530273
+  }
+}

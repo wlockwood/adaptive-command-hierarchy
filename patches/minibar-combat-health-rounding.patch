@@ -1,0 +1,14 @@
+diff --git a/src/world.rs b/src/world.rs
+--- a/src/world.rs
++++ b/src/world.rs
+@@ -4952,7 +4952,9 @@
+                 let Some(entity) = self.entities.get_mut(id) else {
+                     continue;
+                 };
+-                let previous_health = entity.health;
++                // Compare against the same f32 health sent by sync_combatants;
++                // f64 -> f32 ingress rounding is not physical combat damage.
++                let previous_health = f64::from(entity.health as f32);
+                 entity.position = state.position;
+                 entity.heading = state.heading;
+                 entity.health = f64::from(state.hp.max(0.0));

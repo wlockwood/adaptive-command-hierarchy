@@ -1,0 +1,1174 @@
+{
+  "briefing": "Initial target disclosure comes from each side's physical radar tower (inside 95 percent of its radar radius of the opposing lab); side sensors are the catalog defaults. Choke radars sit on the ridge plateau so terrain does not screen the opposing lab.",
+  "generator_sha256": "2f2b1dc6f5dfda9d34204e0acaace7d6ef2fa5e4e2163434842e0aac0cbcc48a",
+  "generator_version": "ach-multiple-platoons-v1",
+  "legacy_controls": [
+    {
+      "control": "raid",
+      "path": "examples/bar-retention-guards/scenarios/00-raid-westbound-stagger.json",
+      "sha256": "686713e663370058ec2726daec4b4cd2e0d0871620585e180572ebb2e7f1d62a"
+    },
+    {
+      "control": "defend",
+      "path": "examples/bar-retention-guards/scenarios/03-defend-reflected-yard.json",
+      "sha256": "bd7d9f7f86492cd836702bccdd3426485f593fb9abe04b1ce388ce7ed0e39248"
+    },
+    {
+      "control": "withdraw",
+      "path": "examples/bar-retention-guards/scenarios/07-withdraw-east-column.json",
+      "sha256": "192a1c4894cd9bb57bcf2cde74a403015db8e2072fc7ec3c6f126ff63e34ea53"
+    },
+    {
+      "control": "scout_final",
+      "path": "examples/bar-multiple-platoons/legacy/scout-final-raid.json",
+      "sha256": "e30f76530dbbed74ff0c7f3af3027027055caa6a3713a90abc07e6baa1859238"
+    }
+  ],
+  "limitations": [
+    "Ground subset below the demonstration value cap; source pools are not all faction units.",
+    "Binary corner-gradient slope masks; no claim of Recoil terrain resampling parity. Routes are static eight-connected reachability, not native steering.",
+    "The choke map keeps the generator's open northern strip in addition to its wall gap.",
+    "bots[side] on team sides is an inert placeholder copy of the Raid platoon settings (the runner validates only team platoons).",
+    "The scout-final legacy control is a new scenario derived by copy from the 00 Raid control; the other three legacy controls are unmodified existing files."
+  ],
+  "outputs": {
+    ".gitattributes": "9e8f041ed812cb5288282cc6b187de804e96b688d56647fdae181c49fec71863",
+    "README.md": "f3558de799c36a0850c5e6c9b0b7be74fc0bda2f3fd00bdc9182e01137abb26f",
+    "inputs/catalog.json": "5ebdaecd03ff495ea9c8e45c741c0b9e34657324b271a77c194f1eaf0799ead6",
+    "inputs/faction-pools.json": "557742be3c131cc843afa8afa23af4a403a9eaf2b8271b81d81df90b2a8acb59",
+    "inputs/map-A-m1-s1.json": "7dd8db4f65a203ccde39d9eedf8ae0c121873b4d68f63a32bd68a7d7f32f4fe0",
+    "inputs/map-A-m1-s2.json": "7dd8db4f65a203ccde39d9eedf8ae0c121873b4d68f63a32bd68a7d7f32f4fe0",
+    "inputs/map-A-m2-s1.json": "4c1036ec6408a6297b1c83f13896fe2a0b1fc1e828bde855260df918f6b25ac1",
+    "inputs/map-A-m2-s2.json": "7dd8db4f65a203ccde39d9eedf8ae0c121873b4d68f63a32bd68a7d7f32f4fe0",
+    "inputs/map-B-m1-s1.json": "31f9d5d0b6f256bfbc7224cd0f508bd7a69663f780834f5b911bce2394db2680",
+    "inputs/map-B-m1-s2.json": "d82359a080f2ebf4d57b953e64e56211712c1575272d9ed7db11f0de4a5a0c7d",
+    "inputs/map-B-m2-s1.json": "29ce7fb864d084a1321aadfc5da3734692f7f0c515b418a50c24c09b9dba96e4",
+    "inputs/map-B-m2-s2.json": "5ad1517363c2dac5ce371b00c97c938289a15dfe092880a1c1d3abeff692e388",
+    "inputs/map-N1-blocked-route.json": "b4a08287f97c616c21c9ef90f881d4fdc753e71c633ac0fb62fd6f4ead0538c7",
+    "inputs/map-N2-late.json": "7dd8db4f65a203ccde39d9eedf8ae0c121873b4d68f63a32bd68a7d7f32f4fe0",
+    "inputs/map-N3-empty.json": "7dd8db4f65a203ccde39d9eedf8ae0c121873b4d68f63a32bd68a7d7f32f4fe0",
+    "inputs/map-N4-early.json": "7dd8db4f65a203ccde39d9eedf8ae0c121873b4d68f63a32bd68a7d7f32f4fe0",
+    "legacy/inputs/catalog.json": "7fe015b5d22c26afd409c7526a0156cb0ac018d01f5e60322f027a9ab8d75acc",
+    "legacy/inputs/map.json": "a6cfe2c14378c44ab693187b71931591662ea45f5c6167d8b45a543de4449a12",
+    "legacy/scout-final-raid.json": "e30f76530dbbed74ff0c7f3af3027027055caa6a3713a90abc07e6baa1859238",
+    "scenarios/A-m1-s1-adaptive.json": "217d15fce52f07b407e62791f10bab0e92f0404f2379dff8a63ec821a899ccbb",
+    "scenarios/A-m1-s1-fixed.json": "e7bdae5945763d1917f871dfe321fadcb928dc1da7d31d2a451ed8b29eeb11c8",
+    "scenarios/A-m1-s2-adaptive.json": "a7b49de065b69f8bffde2905d52e2e3643cf158f573c6b40d275186ec1eda140",
+    "scenarios/A-m1-s2-fixed.json": "94718ca43ac84ba43d602e43aeea68ed155a87658dee8ebdcccf1207e43716a6",
+    "scenarios/A-m2-s1-adaptive.json": "cb5d2ccd383b08829265568fcd40eaedd37ac44f54041f5ff97eac449b8b21b7",
+    "scenarios/A-m2-s1-fixed.json": "19a21b012915af4b54bca4ee3d540e6c495d8e0c9fce55f6023617c2f8fd31ac",
+    "scenarios/A-m2-s2-adaptive.json": "113c73f6e2211186b49b5e826ebb57750dc3275ef364a77f5968a0037b110644",
+    "scenarios/A-m2-s2-fixed.json": "ec250c396a442872ef5955e4ee34d254a5a76ca49286817aa2adb4fc512f1146",
+    "scenarios/B-m1-s1-adaptive.json": "2a584162604c2e7eda0ade77f3a082b70e7b003bf49bec482860ce9af79c1163",
+    "scenarios/B-m1-s1-fixed.json": "874f1709b985d8bb1482584898ab064225e226d5e3ea7353ccde429089b80744",
+    "scenarios/B-m1-s2-adaptive.json": "64c940d7bb628b083de80b496640c89eb300168a298842d956cd3c2e61f19040",
+    "scenarios/B-m1-s2-fixed.json": "90c340a9e56d0a8324ccdedf22f4811b93409612117ecdb717afd9a57a21a1bd",
+    "scenarios/B-m2-s1-adaptive.json": "fcb2a93b6bb7bda81da7e4a6994c414988f27de7c7f8a4d5833a419f31a6617f",
+    "scenarios/B-m2-s1-fixed.json": "74fedac5a763713c9d3da03773448db8c0b9f3adf1d68cff42baf7ad56ffc742",
+    "scenarios/B-m2-s2-adaptive.json": "b222ea3bbf1ea7aca242a9d3b087e4ed753e62aed3be3ed138c890fdf798cf45",
+    "scenarios/B-m2-s2-fixed.json": "5ebdca166c1ea3573f4bde76182f5024fd046e5630bd0d8ef6743e43bd4bb055",
+    "scenarios/N1-blocked-route.json": "b43a9cc9b9a188b508e9818a7178f871dcd5cb3e0a82b0c26b4f41d577308c31",
+    "scenarios/N2-late-eta.json": "1776445857d96e9abeff2583777a971c5f4e03465c6560e39b46f35e9033dbcd",
+    "scenarios/N3-empty-reserve.json": "df3d038e673de53dca696f93b7ea20c59e15d9f3f5c95f3d1d2366f3347f51a5",
+    "scenarios/N4-early-raid.json": "9d4682cda81c4e402d1668b98da36130ff9a6f150ee657dbaeded0f5af2c1d3b"
+  },
+  "preregistration": {
+    "captures": [
+      "A-m1-s1-fixed",
+      "A-m1-s1-adaptive",
+      "B-m1-s1-adaptive",
+      "N4-early-raid"
+    ],
+    "ceiling": 32,
+    "legacy_parity": [
+      {
+        "binary": "frozen_v7",
+        "control": "raid",
+        "scenario": "examples/bar-retention-guards/scenarios/00-raid-westbound-stagger.json"
+      },
+      {
+        "binary": "new",
+        "control": "raid",
+        "scenario": "examples/bar-retention-guards/scenarios/00-raid-westbound-stagger.json"
+      },
+      {
+        "binary": "frozen_v7",
+        "control": "defend",
+        "scenario": "examples/bar-retention-guards/scenarios/03-defend-reflected-yard.json"
+      },
+      {
+        "binary": "new",
+        "control": "defend",
+        "scenario": "examples/bar-retention-guards/scenarios/03-defend-reflected-yard.json"
+      },
+      {
+        "binary": "frozen_v7",
+        "control": "withdraw",
+        "scenario": "examples/bar-retention-guards/scenarios/07-withdraw-east-column.json"
+      },
+      {
+        "binary": "new",
+        "control": "withdraw",
+        "scenario": "examples/bar-retention-guards/scenarios/07-withdraw-east-column.json"
+      },
+      {
+        "binary": "frozen_v7",
+        "control": "scout_final",
+        "scenario": "examples/bar-multiple-platoons/legacy/scout-final-raid.json"
+      },
+      {
+        "binary": "new",
+        "control": "scout_final",
+        "scenario": "examples/bar-multiple-platoons/legacy/scout-final-raid.json"
+      }
+    ],
+    "negative_cases": [
+      "N1-blocked-route",
+      "N2-late-eta",
+      "N3-empty-reserve",
+      "N4-early-raid"
+    ],
+    "no_retry_no_extra_search": true,
+    "note": "Captures re-run cases already counted above and must match their compact final state hash. Root freezes binary, config, model, map and catalog hashes and the acceptance text before collecting.",
+    "team_comparisons": [
+      "A-m1-s1-fixed",
+      "A-m1-s1-adaptive",
+      "A-m1-s2-fixed",
+      "A-m1-s2-adaptive",
+      "A-m2-s1-fixed",
+      "A-m2-s1-adaptive",
+      "A-m2-s2-fixed",
+      "A-m2-s2-adaptive",
+      "B-m1-s1-fixed",
+      "B-m1-s1-adaptive",
+      "B-m1-s2-fixed",
+      "B-m1-s2-adaptive",
+      "B-m2-s1-fixed",
+      "B-m2-s1-adaptive",
+      "B-m2-s2-fixed",
+      "B-m2-s2-adaptive"
+    ]
+  },
+  "python_version": "3.10.11",
+  "scenarios": [
+    {
+      "arm": "fixed",
+      "declared_value_ratio_range": [
+        0.9,
+        1.1
+      ],
+      "enemy_own_value_ratio": 1.0996610790510213,
+      "expected_conditions": [
+        "Both objectives on side 0 are active together for at least 300 consecutive ticks with disjoint membership.",
+        "Any reserve transfer follows a legal shortfall report for the receiving platoon, happens once per unchanged request, never takes from a Defend platoon, and both reset acknowledgments precede the unit's first tactical order.",
+        "Zero rejected native actions; every capture reconstructs its compact final state hash exactly.",
+        "Per-objective physical result, actor confirmation, success tick and assigned losses are reported separately; platoon plus reserve losses equal the side total.",
+        "Every unmet request is listed with a reason; a path failure is never counted as arrival."
+      ],
+      "factions": [
+        "armada",
+        "cortex"
+      ],
+      "file": "scenarios/A-m1-s1-fixed.json",
+      "generation_seed": 9047029789460953524,
+      "group_sizes": [
+        {
+          "defend": 6,
+          "raid": 7,
+          "reserve": 7
+        },
+        {
+          "defend": 12,
+          "raid": 8,
+          "reserve": 0
+        }
+      ],
+      "id": "A-m1-s1-fixed",
+      "kind": "team_comparison",
+      "layout": "flat",
+      "map_file": "map-A-m1-s1.json",
+      "mix": "m1",
+      "mobile_counts": [
+        20,
+        20
+      ],
+      "mobile_values": [
+        3638.9999999999995,
+        4001.666666666666
+      ],
+      "seed_index": 1,
+      "terrain_gap_z": null
+    },
+    {
+      "arm": "adaptive",
+      "declared_value_ratio_range": [
+        0.9,
+        1.1
+      ],
+      "enemy_own_value_ratio": 1.0996610790510213,
+      "expected_conditions": [
+        "Both objectives on side 0 are active together for at least 300 consecutive ticks with disjoint membership.",
+        "Any reserve transfer follows a legal shortfall report for the receiving platoon, happens once per unchanged request, never takes from a Defend platoon, and both reset acknowledgments precede the unit's first tactical order.",
+        "Zero rejected native actions; every capture reconstructs its compact final state hash exactly.",
+        "Per-objective physical result, actor confirmation, success tick and assigned losses are reported separately; platoon plus reserve losses equal the side total.",
+        "Every unmet request is listed with a reason; a path failure is never counted as arrival."
+      ],
+      "factions": [
+        "armada",
+        "cortex"
+      ],
+      "file": "scenarios/A-m1-s1-adaptive.json",
+      "generation_seed": 9047029789460953524,
+      "group_sizes": [
+        {
+          "defend": 6,
+          "raid": 7,
+          "reserve": 7
+        },
+        {
+          "defend": 12,
+          "raid": 8,
+          "reserve": 0
+        }
+      ],
+      "id": "A-m1-s1-adaptive",
+      "kind": "team_comparison",
+      "layout": "flat",
+      "map_file": "map-A-m1-s1.json",
+      "mix": "m1",
+      "mobile_counts": [
+        20,
+        20
+      ],
+      "mobile_values": [
+        3638.9999999999995,
+        4001.666666666666
+      ],
+      "seed_index": 1,
+      "terrain_gap_z": null
+    },
+    {
+      "arm": "fixed",
+      "declared_value_ratio_range": [
+        0.9,
+        1.1
+      ],
+      "enemy_own_value_ratio": 0.9403439507494648,
+      "expected_conditions": [
+        "Both objectives on side 0 are active together for at least 300 consecutive ticks with disjoint membership.",
+        "Any reserve transfer follows a legal shortfall report for the receiving platoon, happens once per unchanged request, never takes from a Defend platoon, and both reset acknowledgments precede the unit's first tactical order.",
+        "Zero rejected native actions; every capture reconstructs its compact final state hash exactly.",
+        "Per-objective physical result, actor confirmation, success tick and assigned losses are reported separately; platoon plus reserve losses equal the side total.",
+        "Every unmet request is listed with a reason; a path failure is never counted as arrival."
+      ],
+      "factions": [
+        "armada",
+        "cortex"
+      ],
+      "file": "scenarios/A-m1-s2-fixed.json",
+      "generation_seed": 8428325968099688831,
+      "group_sizes": [
+        {
+          "defend": 6,
+          "raid": 8,
+          "reserve": 6
+        },
+        {
+          "defend": 11,
+          "raid": 9,
+          "reserve": 0
+        }
+      ],
+      "id": "A-m1-s2-fixed",
+      "kind": "team_comparison",
+      "layout": "flat",
+      "map_file": "map-A-m1-s2.json",
+      "mix": "m1",
+      "mobile_counts": [
+        20,
+        20
+      ],
+      "mobile_values": [
+        4981.333333333333,
+        4684.166666666667
+      ],
+      "seed_index": 2,
+      "terrain_gap_z": null
+    },
+    {
+      "arm": "adaptive",
+      "declared_value_ratio_range": [
+        0.9,
+        1.1
+      ],
+      "enemy_own_value_ratio": 0.9403439507494648,
+      "expected_conditions": [
+        "Both objectives on side 0 are active together for at least 300 consecutive ticks with disjoint membership.",
+        "Any reserve transfer follows a legal shortfall report for the receiving platoon, happens once per unchanged request, never takes from a Defend platoon, and both reset acknowledgments precede the unit's first tactical order.",
+        "Zero rejected native actions; every capture reconstructs its compact final state hash exactly.",
+        "Per-objective physical result, actor confirmation, success tick and assigned losses are reported separately; platoon plus reserve losses equal the side total.",
+        "Every unmet request is listed with a reason; a path failure is never counted as arrival."
+      ],
+      "factions": [
+        "armada",
+        "cortex"
+      ],
+      "file": "scenarios/A-m1-s2-adaptive.json",
+      "generation_seed": 8428325968099688831,
+      "group_sizes": [
+        {
+          "defend": 6,
+          "raid": 8,
+          "reserve": 6
+        },
+        {
+          "defend": 11,
+          "raid": 9,
+          "reserve": 0
+        }
+      ],
+      "id": "A-m1-s2-adaptive",
+      "kind": "team_comparison",
+      "layout": "flat",
+      "map_file": "map-A-m1-s2.json",
+      "mix": "m1",
+      "mobile_counts": [
+        20,
+        20
+      ],
+      "mobile_values": [
+        4981.333333333333,
+        4684.166666666667
+      ],
+      "seed_index": 2,
+      "terrain_gap_z": null
+    },
+    {
+      "arm": "fixed",
+      "declared_value_ratio_range": [
+        0.9,
+        1.1
+      ],
+      "enemy_own_value_ratio": 0.9422966944984558,
+      "expected_conditions": [
+        "Both objectives on side 0 are active together for at least 300 consecutive ticks with disjoint membership.",
+        "Any reserve transfer follows a legal shortfall report for the receiving platoon, happens once per unchanged request, never takes from a Defend platoon, and both reset acknowledgments precede the unit's first tactical order.",
+        "Zero rejected native actions; every capture reconstructs its compact final state hash exactly.",
+        "Per-objective physical result, actor confirmation, success tick and assigned losses are reported separately; platoon plus reserve losses equal the side total.",
+        "Every unmet request is listed with a reason; a path failure is never counted as arrival."
+      ],
+      "factions": [
+        "legion",
+        "armada"
+      ],
+      "file": "scenarios/A-m2-s1-fixed.json",
+      "generation_seed": 4869442042543904583,
+      "group_sizes": [
+        {
+          "defend": 7,
+          "raid": 7,
+          "reserve": 6
+        },
+        {
+          "defend": 11,
+          "raid": 9,
+          "reserve": 0
+        }
+      ],
+      "id": "A-m2-s1-fixed",
+      "kind": "team_comparison",
+      "layout": "flat",
+      "map_file": "map-A-m2-s1.json",
+      "mix": "m2",
+      "mobile_counts": [
+        20,
+        20
+      ],
+      "mobile_values": [
+        5828.666666666667,
+        5492.333333333333
+      ],
+      "seed_index": 1,
+      "terrain_gap_z": null
+    },
+    {
+      "arm": "adaptive",
+      "declared_value_ratio_range": [
+        0.9,
+        1.1
+      ],
+      "enemy_own_value_ratio": 0.9422966944984558,
+      "expected_conditions": [
+        "Both objectives on side 0 are active together for at least 300 consecutive ticks with disjoint membership.",
+        "Any reserve transfer follows a legal shortfall report for the receiving platoon, happens once per unchanged request, never takes from a Defend platoon, and both reset acknowledgments precede the unit's first tactical order.",
+        "Zero rejected native actions; every capture reconstructs its compact final state hash exactly.",
+        "Per-objective physical result, actor confirmation, success tick and assigned losses are reported separately; platoon plus reserve losses equal the side total.",
+        "Every unmet request is listed with a reason; a path failure is never counted as arrival."
+      ],
+      "factions": [
+        "legion",
+        "armada"
+      ],
+      "file": "scenarios/A-m2-s1-adaptive.json",
+      "generation_seed": 4869442042543904583,
+      "group_sizes": [
+        {
+          "defend": 7,
+          "raid": 7,
+          "reserve": 6
+        },
+        {
+          "defend": 11,
+          "raid": 9,
+          "reserve": 0
+        }
+      ],
+      "id": "A-m2-s1-adaptive",
+      "kind": "team_comparison",
+      "layout": "flat",
+      "map_file": "map-A-m2-s1.json",
+      "mix": "m2",
+      "mobile_counts": [
+        20,
+        20
+      ],
+      "mobile_values": [
+        5828.666666666667,
+        5492.333333333333
+      ],
+      "seed_index": 1,
+      "terrain_gap_z": null
+    },
+    {
+      "arm": "fixed",
+      "declared_value_ratio_range": [
+        0.9,
+        1.1
+      ],
+      "enemy_own_value_ratio": 0.9300601367493205,
+      "expected_conditions": [
+        "Both objectives on side 0 are active together for at least 300 consecutive ticks with disjoint membership.",
+        "Any reserve transfer follows a legal shortfall report for the receiving platoon, happens once per unchanged request, never takes from a Defend platoon, and both reset acknowledgments precede the unit's first tactical order.",
+        "Zero rejected native actions; every capture reconstructs its compact final state hash exactly.",
+        "Per-objective physical result, actor confirmation, success tick and assigned losses are reported separately; platoon plus reserve losses equal the side total.",
+        "Every unmet request is listed with a reason; a path failure is never counted as arrival."
+      ],
+      "factions": [
+        "legion",
+        "armada"
+      ],
+      "file": "scenarios/A-m2-s2-fixed.json",
+      "generation_seed": 17570865841258616530,
+      "group_sizes": [
+        {
+          "defend": 7,
+          "raid": 7,
+          "reserve": 6
+        },
+        {
+          "defend": 11,
+          "raid": 9,
+          "reserve": 0
+        }
+      ],
+      "id": "A-m2-s2-fixed",
+      "kind": "team_comparison",
+      "layout": "flat",
+      "map_file": "map-A-m2-s2.json",
+      "mix": "m2",
+      "mobile_counts": [
+        20,
+        20
+      ],
+      "mobile_values": [
+        6069.500000000001,
+        5645.000000000002
+      ],
+      "seed_index": 2,
+      "terrain_gap_z": null
+    },
+    {
+      "arm": "adaptive",
+      "declared_value_ratio_range": [
+        0.9,
+        1.1
+      ],
+      "enemy_own_value_ratio": 0.9300601367493205,
+      "expected_conditions": [
+        "Both objectives on side 0 are active together for at least 300 consecutive ticks with disjoint membership.",
+        "Any reserve transfer follows a legal shortfall report for the receiving platoon, happens once per unchanged request, never takes from a Defend platoon, and both reset acknowledgments precede the unit's first tactical order.",
+        "Zero rejected native actions; every capture reconstructs its compact final state hash exactly.",
+        "Per-objective physical result, actor confirmation, success tick and assigned losses are reported separately; platoon plus reserve losses equal the side total.",
+        "Every unmet request is listed with a reason; a path failure is never counted as arrival."
+      ],
+      "factions": [
+        "legion",
+        "armada"
+      ],
+      "file": "scenarios/A-m2-s2-adaptive.json",
+      "generation_seed": 17570865841258616530,
+      "group_sizes": [
+        {
+          "defend": 7,
+          "raid": 7,
+          "reserve": 6
+        },
+        {
+          "defend": 11,
+          "raid": 9,
+          "reserve": 0
+        }
+      ],
+      "id": "A-m2-s2-adaptive",
+      "kind": "team_comparison",
+      "layout": "flat",
+      "map_file": "map-A-m2-s2.json",
+      "mix": "m2",
+      "mobile_counts": [
+        20,
+        20
+      ],
+      "mobile_values": [
+        6069.500000000001,
+        5645.000000000002
+      ],
+      "seed_index": 2,
+      "terrain_gap_z": null
+    },
+    {
+      "arm": "fixed",
+      "declared_value_ratio_range": [
+        1.0,
+        1.5
+      ],
+      "enemy_own_value_ratio": 1.294495412844037,
+      "expected_conditions": [
+        "Both objectives on side 0 are active together for at least 300 consecutive ticks with disjoint membership.",
+        "Any reserve transfer follows a legal shortfall report for the receiving platoon, happens once per unchanged request, never takes from a Defend platoon, and both reset acknowledgments precede the unit's first tactical order.",
+        "Zero rejected native actions; every capture reconstructs its compact final state hash exactly.",
+        "Per-objective physical result, actor confirmation, success tick and assigned losses are reported separately; platoon plus reserve losses equal the side total.",
+        "Every unmet request is listed with a reason; a path failure is never counted as arrival."
+      ],
+      "factions": [
+        "cortex",
+        "legion"
+      ],
+      "file": "scenarios/B-m1-s1-fixed.json",
+      "generation_seed": 14940472355964348394,
+      "group_sizes": [
+        {
+          "defend": 5,
+          "raid": 3,
+          "reserve": 4
+        },
+        {
+          "defend": 9,
+          "raid": 9,
+          "reserve": 0
+        }
+      ],
+      "id": "B-m1-s1-fixed",
+      "kind": "team_comparison",
+      "layout": "choke",
+      "map_file": "map-B-m1-s1.json",
+      "mix": "m1",
+      "mobile_counts": [
+        12,
+        18
+      ],
+      "mobile_values": [
+        3996.666666666666,
+        5173.666666666667
+      ],
+      "seed_index": 1,
+      "terrain_gap_z": 1408.0
+    },
+    {
+      "arm": "adaptive",
+      "declared_value_ratio_range": [
+        1.0,
+        1.5
+      ],
+      "enemy_own_value_ratio": 1.294495412844037,
+      "expected_conditions": [
+        "Both objectives on side 0 are active together for at least 300 consecutive ticks with disjoint membership.",
+        "Any reserve transfer follows a legal shortfall report for the receiving platoon, happens once per unchanged request, never takes from a Defend platoon, and both reset acknowledgments precede the unit's first tactical order.",
+        "Zero rejected native actions; every capture reconstructs its compact final state hash exactly.",
+        "Per-objective physical result, actor confirmation, success tick and assigned losses are reported separately; platoon plus reserve losses equal the side total.",
+        "Every unmet request is listed with a reason; a path failure is never counted as arrival."
+      ],
+      "factions": [
+        "cortex",
+        "legion"
+      ],
+      "file": "scenarios/B-m1-s1-adaptive.json",
+      "generation_seed": 14940472355964348394,
+      "group_sizes": [
+        {
+          "defend": 5,
+          "raid": 3,
+          "reserve": 4
+        },
+        {
+          "defend": 9,
+          "raid": 9,
+          "reserve": 0
+        }
+      ],
+      "id": "B-m1-s1-adaptive",
+      "kind": "team_comparison",
+      "layout": "choke",
+      "map_file": "map-B-m1-s1.json",
+      "mix": "m1",
+      "mobile_counts": [
+        12,
+        18
+      ],
+      "mobile_values": [
+        3996.666666666666,
+        5173.666666666667
+      ],
+      "seed_index": 1,
+      "terrain_gap_z": 1408.0
+    },
+    {
+      "arm": "fixed",
+      "declared_value_ratio_range": [
+        1.0,
+        1.5
+      ],
+      "enemy_own_value_ratio": 1.394904137235116,
+      "expected_conditions": [
+        "Both objectives on side 0 are active together for at least 300 consecutive ticks with disjoint membership.",
+        "Any reserve transfer follows a legal shortfall report for the receiving platoon, happens once per unchanged request, never takes from a Defend platoon, and both reset acknowledgments precede the unit's first tactical order.",
+        "Zero rejected native actions; every capture reconstructs its compact final state hash exactly.",
+        "Per-objective physical result, actor confirmation, success tick and assigned losses are reported separately; platoon plus reserve losses equal the side total.",
+        "Every unmet request is listed with a reason; a path failure is never counted as arrival."
+      ],
+      "factions": [
+        "cortex",
+        "legion"
+      ],
+      "file": "scenarios/B-m1-s2-fixed.json",
+      "generation_seed": 4955482862856370089,
+      "group_sizes": [
+        {
+          "defend": 4,
+          "raid": 4,
+          "reserve": 4
+        },
+        {
+          "defend": 9,
+          "raid": 9,
+          "reserve": 0
+        }
+      ],
+      "id": "B-m1-s2-fixed",
+      "kind": "team_comparison",
+      "layout": "choke",
+      "map_file": "map-B-m1-s2.json",
+      "mix": "m1",
+      "mobile_counts": [
+        12,
+        18
+      ],
+      "mobile_values": [
+        3303.3333333333335,
+        4607.833333333334
+      ],
+      "seed_index": 2,
+      "terrain_gap_z": 1344.0
+    },
+    {
+      "arm": "adaptive",
+      "declared_value_ratio_range": [
+        1.0,
+        1.5
+      ],
+      "enemy_own_value_ratio": 1.394904137235116,
+      "expected_conditions": [
+        "Both objectives on side 0 are active together for at least 300 consecutive ticks with disjoint membership.",
+        "Any reserve transfer follows a legal shortfall report for the receiving platoon, happens once per unchanged request, never takes from a Defend platoon, and both reset acknowledgments precede the unit's first tactical order.",
+        "Zero rejected native actions; every capture reconstructs its compact final state hash exactly.",
+        "Per-objective physical result, actor confirmation, success tick and assigned losses are reported separately; platoon plus reserve losses equal the side total.",
+        "Every unmet request is listed with a reason; a path failure is never counted as arrival."
+      ],
+      "factions": [
+        "cortex",
+        "legion"
+      ],
+      "file": "scenarios/B-m1-s2-adaptive.json",
+      "generation_seed": 4955482862856370089,
+      "group_sizes": [
+        {
+          "defend": 4,
+          "raid": 4,
+          "reserve": 4
+        },
+        {
+          "defend": 9,
+          "raid": 9,
+          "reserve": 0
+        }
+      ],
+      "id": "B-m1-s2-adaptive",
+      "kind": "team_comparison",
+      "layout": "choke",
+      "map_file": "map-B-m1-s2.json",
+      "mix": "m1",
+      "mobile_counts": [
+        12,
+        18
+      ],
+      "mobile_values": [
+        3303.3333333333335,
+        4607.833333333334
+      ],
+      "seed_index": 2,
+      "terrain_gap_z": 1344.0
+    },
+    {
+      "arm": "fixed",
+      "declared_value_ratio_range": [
+        1.0,
+        1.5
+      ],
+      "enemy_own_value_ratio": 1.3741110503282281,
+      "expected_conditions": [
+        "Both objectives on side 0 are active together for at least 300 consecutive ticks with disjoint membership.",
+        "Any reserve transfer follows a legal shortfall report for the receiving platoon, happens once per unchanged request, never takes from a Defend platoon, and both reset acknowledgments precede the unit's first tactical order.",
+        "Zero rejected native actions; every capture reconstructs its compact final state hash exactly.",
+        "Per-objective physical result, actor confirmation, success tick and assigned losses are reported separately; platoon plus reserve losses equal the side total.",
+        "Every unmet request is listed with a reason; a path failure is never counted as arrival."
+      ],
+      "factions": [
+        "armada",
+        "legion"
+      ],
+      "file": "scenarios/B-m2-s1-fixed.json",
+      "generation_seed": 792658531641946239,
+      "group_sizes": [
+        {
+          "defend": 4,
+          "raid": 4,
+          "reserve": 4
+        },
+        {
+          "defend": 11,
+          "raid": 7,
+          "reserve": 0
+        }
+      ],
+      "id": "B-m2-s1-fixed",
+      "kind": "team_comparison",
+      "layout": "choke",
+      "map_file": "map-B-m2-s1.json",
+      "mix": "m2",
+      "mobile_counts": [
+        12,
+        18
+      ],
+      "mobile_values": [
+        2437.333333333333,
+        3349.1666666666674
+      ],
+      "seed_index": 1,
+      "terrain_gap_z": 1344.0
+    },
+    {
+      "arm": "adaptive",
+      "declared_value_ratio_range": [
+        1.0,
+        1.5
+      ],
+      "enemy_own_value_ratio": 1.3741110503282281,
+      "expected_conditions": [
+        "Both objectives on side 0 are active together for at least 300 consecutive ticks with disjoint membership.",
+        "Any reserve transfer follows a legal shortfall report for the receiving platoon, happens once per unchanged request, never takes from a Defend platoon, and both reset acknowledgments precede the unit's first tactical order.",
+        "Zero rejected native actions; every capture reconstructs its compact final state hash exactly.",
+        "Per-objective physical result, actor confirmation, success tick and assigned losses are reported separately; platoon plus reserve losses equal the side total.",
+        "Every unmet request is listed with a reason; a path failure is never counted as arrival."
+      ],
+      "factions": [
+        "armada",
+        "legion"
+      ],
+      "file": "scenarios/B-m2-s1-adaptive.json",
+      "generation_seed": 792658531641946239,
+      "group_sizes": [
+        {
+          "defend": 4,
+          "raid": 4,
+          "reserve": 4
+        },
+        {
+          "defend": 11,
+          "raid": 7,
+          "reserve": 0
+        }
+      ],
+      "id": "B-m2-s1-adaptive",
+      "kind": "team_comparison",
+      "layout": "choke",
+      "map_file": "map-B-m2-s1.json",
+      "mix": "m2",
+      "mobile_counts": [
+        12,
+        18
+      ],
+      "mobile_values": [
+        2437.333333333333,
+        3349.1666666666674
+      ],
+      "seed_index": 1,
+      "terrain_gap_z": 1344.0
+    },
+    {
+      "arm": "fixed",
+      "declared_value_ratio_range": [
+        1.0,
+        1.5
+      ],
+      "enemy_own_value_ratio": 1.2951551442569407,
+      "expected_conditions": [
+        "Both objectives on side 0 are active together for at least 300 consecutive ticks with disjoint membership.",
+        "Any reserve transfer follows a legal shortfall report for the receiving platoon, happens once per unchanged request, never takes from a Defend platoon, and both reset acknowledgments precede the unit's first tactical order.",
+        "Zero rejected native actions; every capture reconstructs its compact final state hash exactly.",
+        "Per-objective physical result, actor confirmation, success tick and assigned losses are reported separately; platoon plus reserve losses equal the side total.",
+        "Every unmet request is listed with a reason; a path failure is never counted as arrival."
+      ],
+      "factions": [
+        "armada",
+        "legion"
+      ],
+      "file": "scenarios/B-m2-s2-fixed.json",
+      "generation_seed": 10695143611787306186,
+      "group_sizes": [
+        {
+          "defend": 4,
+          "raid": 4,
+          "reserve": 4
+        },
+        {
+          "defend": 9,
+          "raid": 9,
+          "reserve": 0
+        }
+      ],
+      "id": "B-m2-s2-fixed",
+      "kind": "team_comparison",
+      "layout": "choke",
+      "map_file": "map-B-m2-s2.json",
+      "mix": "m2",
+      "mobile_counts": [
+        12,
+        18
+      ],
+      "mobile_values": [
+        3061.6666666666665,
+        3965.3333333333335
+      ],
+      "seed_index": 2,
+      "terrain_gap_z": 1408.0
+    },
+    {
+      "arm": "adaptive",
+      "declared_value_ratio_range": [
+        1.0,
+        1.5
+      ],
+      "enemy_own_value_ratio": 1.2951551442569407,
+      "expected_conditions": [
+        "Both objectives on side 0 are active together for at least 300 consecutive ticks with disjoint membership.",
+        "Any reserve transfer follows a legal shortfall report for the receiving platoon, happens once per unchanged request, never takes from a Defend platoon, and both reset acknowledgments precede the unit's first tactical order.",
+        "Zero rejected native actions; every capture reconstructs its compact final state hash exactly.",
+        "Per-objective physical result, actor confirmation, success tick and assigned losses are reported separately; platoon plus reserve losses equal the side total.",
+        "Every unmet request is listed with a reason; a path failure is never counted as arrival."
+      ],
+      "factions": [
+        "armada",
+        "legion"
+      ],
+      "file": "scenarios/B-m2-s2-adaptive.json",
+      "generation_seed": 10695143611787306186,
+      "group_sizes": [
+        {
+          "defend": 4,
+          "raid": 4,
+          "reserve": 4
+        },
+        {
+          "defend": 9,
+          "raid": 9,
+          "reserve": 0
+        }
+      ],
+      "id": "B-m2-s2-adaptive",
+      "kind": "team_comparison",
+      "layout": "choke",
+      "map_file": "map-B-m2-s2.json",
+      "mix": "m2",
+      "mobile_counts": [
+        12,
+        18
+      ],
+      "mobile_values": [
+        3061.6666666666665,
+        3965.3333333333335
+      ],
+      "seed_index": 2,
+      "terrain_gap_z": 1408.0
+    },
+    {
+      "arm": "adaptive",
+      "declared_value_ratio_range": [
+        0.9,
+        1.1
+      ],
+      "enemy_own_value_ratio": 1.0996610790510213,
+      "expected_conditions": [
+        "The reserve has no static route to the Defend assembly region; any request for it is recorded unmet with a no-qualified-route blocker, and no transfer occurs.",
+        "A path failure is never counted as arrival."
+      ],
+      "factions": [
+        "armada",
+        "cortex"
+      ],
+      "file": "scenarios/N1-blocked-route.json",
+      "generation_seed": 9047029789460953524,
+      "group_sizes": [
+        {
+          "defend": 6,
+          "raid": 7,
+          "reserve": 7
+        },
+        {
+          "defend": 12,
+          "raid": 8,
+          "reserve": 0
+        }
+      ],
+      "id": "N1-blocked-route",
+      "kind": "negative",
+      "layout": "flat",
+      "map_file": "map-N1-blocked-route.json",
+      "mix": "m1",
+      "mobile_counts": [
+        20,
+        20
+      ],
+      "mobile_values": [
+        3638.9999999999995,
+        4001.666666666666
+      ],
+      "seed_index": 1,
+      "static_checks": {
+        "pocket_radius": 224.0,
+        "reserve_enclosed_by_steep_ring": true
+      }
+    },
+    {
+      "arm": "adaptive",
+      "declared_value_ratio_range": [
+        0.9,
+        1.1
+      ],
+      "enemy_own_value_ratio": 1.0996610790510213,
+      "expected_conditions": [
+        "The shortened Defend deadline leaves less time than the reserve's straight-line ETA after the earliest plausible threat; no transfer is expected to be qualified and the request is recorded unmet for insufficient time."
+      ],
+      "factions": [
+        "armada",
+        "cortex"
+      ],
+      "file": "scenarios/N2-late-eta.json",
+      "generation_seed": 9047029789460953524,
+      "group_sizes": [
+        {
+          "defend": 6,
+          "raid": 7,
+          "reserve": 7
+        },
+        {
+          "defend": 12,
+          "raid": 8,
+          "reserve": 0
+        }
+      ],
+      "id": "N2-late-eta",
+      "kind": "negative",
+      "layout": "flat",
+      "map_file": "map-N2-late.json",
+      "mix": "m1",
+      "mobile_counts": [
+        20,
+        20
+      ],
+      "mobile_values": [
+        3638.9999999999995,
+        4001.666666666666
+      ],
+      "seed_index": 1,
+      "static_checks": {
+        "defend_deadline": 1710,
+        "earliest_plausible_threat_tick": 1188.2,
+        "minimum_reserve_eta_ticks": 625.7,
+        "minimum_reserve_eta_ticks_exceeds_remaining": true
+      }
+    },
+    {
+      "arm": "adaptive",
+      "declared_value_ratio_range": [
+        0.9,
+        1.1
+      ],
+      "enemy_own_value_ratio": 1.0996610790510213,
+      "expected_conditions": [
+        "Reserve is empty; any shortfall request is recorded unmet with an empty-reserve blocker and no transfer occurs."
+      ],
+      "factions": [
+        "armada",
+        "cortex"
+      ],
+      "file": "scenarios/N3-empty-reserve.json",
+      "generation_seed": 9047029789460953524,
+      "group_sizes": [
+        {
+          "defend": 13,
+          "raid": 7,
+          "reserve": 0
+        },
+        {
+          "defend": 12,
+          "raid": 8,
+          "reserve": 0
+        }
+      ],
+      "id": "N3-empty-reserve",
+      "kind": "negative",
+      "layout": "flat",
+      "map_file": "map-N3-empty.json",
+      "mix": "m1",
+      "mobile_counts": [
+        20,
+        20
+      ],
+      "mobile_values": [
+        3638.9999999999995,
+        4001.666666666666
+      ],
+      "seed_index": 1,
+      "static_checks": {
+        "reserve_members": 0
+      }
+    },
+    {
+      "arm": "adaptive",
+      "declared_value_ratio_range": [
+        0.9,
+        1.1
+      ],
+      "enemy_own_value_ratio": 1.0996610790510213,
+      "expected_conditions": [
+        "If the Raid completes or its deadline passes first, the episode must not end while the Defend objective is pending, and the Raid latch must not reset.",
+        "This case does not assume the Raid succeeds; a failed Raid before the Defend deadline is equally informative."
+      ],
+      "factions": [
+        "armada",
+        "cortex"
+      ],
+      "file": "scenarios/N4-early-raid.json",
+      "generation_seed": 9047029789460953524,
+      "group_sizes": [
+        {
+          "defend": 6,
+          "raid": 7,
+          "reserve": 7
+        },
+        {
+          "defend": 12,
+          "raid": 8,
+          "reserve": 0
+        }
+      ],
+      "id": "N4-early-raid",
+      "kind": "negative",
+      "layout": "flat",
+      "map_file": "map-N4-early.json",
+      "mix": "m1",
+      "mobile_counts": [
+        20,
+        20
+      ],
+      "mobile_values": [
+        3638.9999999999995,
+        4001.666666666666
+      ],
+      "seed_index": 1,
+      "static_checks": {
+        "defend_deadline": 6600,
+        "defend_minus_raid_ticks": 3300,
+        "raid_deadline": 3300
+      }
+    }
+  ],
+  "schema_version": 1,
+  "scope": "static fixtures only; no episode executed, no outcome read; sizing uses metal + energy/60 as a heuristic, not combat power",
+  "settings": {
+    "demo_value_cap": 700.0,
+    "energy_per_metal": 60.0,
+    "layouts": {
+      "choke": {
+        "counts": [
+          12,
+          18
+        ],
+        "mixes": {
+          "m1": [
+            "cortex",
+            "legion"
+          ],
+          "m2": [
+            "armada",
+            "legion"
+          ]
+        },
+        "ratio": 1.25,
+        "size": [
+          4864,
+          2688
+        ],
+        "tolerance": 0.15
+      },
+      "flat": {
+        "counts": [
+          20,
+          20
+        ],
+        "mixes": {
+          "m1": [
+            "armada",
+            "cortex"
+          ],
+          "m2": [
+            "legion",
+            "armada"
+          ]
+        },
+        "ratio": 1.0,
+        "size": [
+          6400,
+          3840
+        ],
+        "tolerance": 0.1
+      }
+    },
+    "master_seed": 2026102601
+  },
+  "source_sha256": {
+    "catalog": "5ebdaecd03ff495ea9c8e45c741c0b9e34657324b271a77c194f1eaf0799ead6",
+    "movement_helper": "59d2ea957c0e91083b47a41ea3006ffaec8b77181ad6e470e63fee9ca279ede1",
+    "pools": "557742be3c131cc843afa8afa23af4a403a9eaf2b8271b81d81df90b2a8acb59",
+    "procedural_generator": "1f47f5a07470d453170c0ea05efdea38044f693fee5334fc4b7b78598e488547"
+  }
+}

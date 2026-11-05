@@ -160,6 +160,7 @@ impl Rig {
             }],
             production: vec![],
             destructions: vec![],
+            ..Default::default()
         })
     }
     fn production(&mut self, events: Vec<ProductionEvent>) -> SupplyOutput {
@@ -167,6 +168,7 @@ impl Rig {
             commands: vec![],
             production: events,
             destructions: vec![],
+            ..Default::default()
         })
     }
     fn run_to(&mut self, tick: u64) -> Vec<SupplyOutput> {
@@ -1017,6 +1019,7 @@ fn spending_reported_alongside_a_terminal_event_is_still_charged() {
             spent: half(),
         }],
         destructions: vec![],
+        ..Default::default()
     });
     let job = rig.q.job.as_ref().unwrap();
     assert_eq!(job.stage, JobStage::Canceled);
@@ -1135,6 +1138,7 @@ fn an_accepted_cancel_and_a_release_in_one_feedback_still_record_the_orphan() {
             unit: PRODUCT,
         }],
         destructions: vec![],
+        ..Default::default()
     });
     assert!(out.delivered.is_empty());
     let job = rig.q.job.as_ref().unwrap();

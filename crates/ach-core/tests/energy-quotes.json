@@ -1,0 +1,233 @@
+{
+  "source": {
+    "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-investment-opportunities-20261103\\proposal-generation2-v1\\native\\energy-deficit\\result\\result.json",
+    "sha256": "58cf9a236abb9245cd2630d4a615ed831ff994fc1a1b2b813fd8a3eff018a9cc"
+  },
+  "note": "Actual retained cap/charge vectors and44source-wind refusals; donor feedback/producer availability is NOT recorded and remains unknown. Tests change that fact only as explicit conditional synthetic feedback.",
+  "rows": [
+    {
+      "tick": 6660,
+      "observations": 8,
+      "limit": {
+        "metal": 2200.0,
+        "energy": 100000.0
+      },
+      "baseline": {
+        "metal": 1663.0000000000002,
+        "energy": 6850.000000000001
+      },
+      "charges": {
+        "economy": {
+          "metal": 249.22102789722402,
+          "energy": 2492.2102789722403
+        },
+        "military": {
+          "metal": 162.0,
+          "energy": 2700.0
+        }
+      },
+      "caps": {
+        "economy": {
+          "metal": 280.66577092291794,
+          "energy": 24481.65770922918
+        },
+        "military": {
+          "metal": 256.3342290770818,
+          "energy": 68668.34229077082
+        }
+      }
+    },
+    {
+      "tick": 6750,
+      "observations": 8,
+      "limit": {
+        "metal": 2200.0,
+        "energy": 100000.0
+      },
+      "baseline": {
+        "metal": 1663.0000000000002,
+        "energy": 6850.000000000001
+      },
+      "charges": {
+        "economy": {
+          "metal": 249.22102789722402,
+          "energy": 2492.2102789722403
+        },
+        "military": {
+          "metal": 162.0,
+          "energy": 2700.0
+        }
+      },
+      "caps": {
+        "economy": {
+          "metal": 280.66577092291794,
+          "energy": 24481.65770922918
+        },
+        "military": {
+          "metal": 256.3342290770818,
+          "energy": 68668.34229077082
+        }
+      }
+    },
+    {
+      "tick": 6930,
+      "observations": 7,
+      "limit": {
+        "metal": 2200.0,
+        "energy": 100000.0
+      },
+      "baseline": {
+        "metal": 1663.0000000000002,
+        "energy": 6850.000000000001
+      },
+      "charges": {
+        "economy": {
+          "metal": 249.22102789722402,
+          "energy": 2492.2102789722403
+        },
+        "military": {
+          "metal": 216.0,
+          "energy": 3600.0
+        }
+      },
+      "caps": {
+        "economy": {
+          "metal": 267.16577092291794,
+          "energy": 24256.65770922918
+        },
+        "military": {
+          "metal": 269.8342290770818,
+          "energy": 68893.34229077082
+        }
+      }
+    },
+    {
+      "tick": 7290,
+      "observations": 7,
+      "limit": {
+        "metal": 2284.133438500458,
+        "energy": 100000.0
+      },
+      "baseline": {
+        "metal": 1663.0000000000002,
+        "energy": 6850.000000000001
+      },
+      "charges": {
+        "economy": {
+          "metal": 249.22102789722402,
+          "energy": 2492.2102789722403
+        },
+        "military": {
+          "metal": 216.0,
+          "energy": 3600.0
+        }
+      },
+      "caps": {
+        "economy": {
+          "metal": 288.19913054803243,
+          "energy": 24256.65770922918
+        },
+        "military": {
+          "metal": 332.93430795242523,
+          "energy": 68893.34229077082
+        }
+      }
+    },
+    {
+      "tick": 7380,
+      "observations": 6,
+      "limit": {
+        "metal": 2344.133444004575,
+        "energy": 100000.0
+      },
+      "baseline": {
+        "metal": 1663.0000000000002,
+        "energy": 6850.0
+      },
+      "charges": {
+        "economy": {
+          "metal": 249.22102789722402,
+          "energy": 2492.2102789722403
+        },
+        "military": {
+          "metal": 378.0,
+          "energy": 6300.0
+        }
+      },
+      "caps": {
+        "economy": {
+          "metal": 276.19913192406165,
+          "energy": 23806.65770922918
+        },
+        "military": {
+          "metal": 404.9343120805129,
+          "energy": 69343.34229077082
+        }
+      }
+    },
+    {
+      "tick": 7470,
+      "observations": 5,
+      "limit": {
+        "metal": 2344.133444004575,
+        "energy": 100000.0
+      },
+      "baseline": {
+        "metal": 1663.0000000000002,
+        "energy": 6850.0
+      },
+      "charges": {
+        "economy": {
+          "metal": 249.22102789722402,
+          "energy": 2492.2102789722403
+        },
+        "military": {
+          "metal": 378.0,
+          "energy": 6300.0
+        }
+      },
+      "caps": {
+        "economy": {
+          "metal": 276.19913192406165,
+          "energy": 23806.65770922918
+        },
+        "military": {
+          "metal": 404.9343120805129,
+          "energy": 69343.34229077082
+        }
+      }
+    },
+    {
+      "tick": 7650,
+      "observations": 3,
+      "limit": {
+        "metal": 2404.13344950869,
+        "energy": 100000.0
+      },
+      "baseline": {
+        "metal": 1663.0000000000002,
+        "energy": 6850.0
+      },
+      "charges": {
+        "economy": {
+          "metal": 249.22102789722402,
+          "energy": 2492.2102789722403
+        },
+        "military": {
+          "metal": 378.0,
+          "energy": 6300.0
+        }
+      },
+      "caps": {
+        "economy": {
+          "metal": 277.6991333000904,
+          "energy": 23581.65770922918
+        },
+        "military": {
+          "metal": 463.43431620859917,
+          "energy": 69568.34229077082
+        }
+      }
+    }
+  ]
+}

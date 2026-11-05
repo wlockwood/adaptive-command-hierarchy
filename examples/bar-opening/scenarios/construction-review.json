@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "name": "Armada construction and actual income review",
+  "catalog_path": "../inputs/catalog.json",
+  "map_path": "../inputs/flat-map.json",
+  "map_size": {
+    "x": 4096,
+    "z": 4096
+  },
+  "seed": 1104,
+  "max_ticks": 1800,
+  "starting_resources": {
+    "metal": 1000,
+    "energy": 1000
+  },
+  "total_starting_storage": {
+    "metal": 1000,
+    "energy": 1000
+  },
+  "investment_limit": {
+    "metal": 10000,
+    "energy": 100000
+  },
+  "decision_interval_ticks": 10,
+  "starts": [
+    {
+      "definition": "armcom",
+      "position": {
+        "x": 640,
+        "z": 768
+      }
+    },
+    {
+      "definition": "armcom",
+      "position": {
+        "x": 3456,
+        "z": 3328
+      }
+    }
+  ],
+  "plans": [
+    [
+      {
+        "definition": "armmex",
+        "position": {
+          "x": 768,
+          "z": 768
+        },
+        "facing": "east",
+        "deadline_ticks": 900
+      },
+      {
+        "definition": "armsolar",
+        "position": {
+          "x": 576,
+          "z": 1024
+        },
+        "facing": "east",
+        "deadline_ticks": 900,
+        "require_previous_productive": true
+      }
+    ],
+    [
+      {
+        "definition": "armmex",
+        "position": {
+          "x": 3328,
+          "z": 3328
+        },
+        "facing": "west",
+        "deadline_ticks": 900
+      },
+      {
+        "definition": "armsolar",
+        "position": {
+          "x": 3520,
+          "z": 3072
+        },
+        "facing": "west",
+        "deadline_ticks": 900,
+        "require_previous_productive": true
+      }
+    ]
+  ],
+  "capture_replay": true
+}
