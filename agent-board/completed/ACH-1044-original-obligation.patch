@@ -1,0 +1,757 @@
+--- a/crates/ach-core/src/team/assignments.rs
++++ b/crates/ach-core/src/team/assignments.rs
+@@ -90,6 +90,11 @@
+             .iter()
+             .filter_map(|(&unit, &membership)| (membership == platoon).then_some(unit))
+             .collect()
++    }
++
++    /// Exact registered controller binding; None means unregistered.
++    pub fn controller_platoon(&self, owner: ControllerId) -> Option<Option<PlatoonId>> {
++        self.controllers.get(&owner).copied()
+     }
+ 
+     pub fn history(&self) -> &[AssignmentTransfer] {
+--- a/crates/ach-core/src/team/rescue_evidence.rs
++++ b/crates/ach-core/src/team/rescue_evidence.rs
+@@ -252,3 +252,7 @@
+         Ok(())
+     }
+ }
++
++#[path = "rescue_obligation.rs"]
++mod obligation;
++pub use obligation::{OriginalRescueObligation, ObligationRefusal, SealedReplacementUnit};
+--- /dev/null
++++ b/crates/ach-core/src/team/rescue_obligation.rs
+@@ -0,0 +1,293 @@
++//! Immutable named replacement-price basis, not executable rescue authority.
++//! Keep one seal for the lifetime of the ORIGINAL obligation. Reviews and new
++//! authorization IDs do not create additional replacement capacity. Exact
++//! evidence currency, loss enforcement, replay, native reset and child commit
++//! remain separate requirements; this module neither advances nor spends them.
++use super::*;
++use crate::team::{TeamAssignments, rescue_parent::ParentResponse};
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum ObligationRefusal {
++    Bound,
++    Stale,
++    OriginalScopeChanged,
++    PopulationChanged,
++    SourcePricesChanged,
++    BudgetNotExactFullReplacement,
++    MissionCap,
++    UnsupportedOriginal,
++    InvalidSource,
++}
++
++#[derive(Clone, Debug, PartialEq)]
++pub struct SealedReplacementUnit {
++    pub binding: RescueUnitBinding,
++    pub definition: String,
++    pub replacement: ResourceAmount,
++}
++
++/// Constructed only from complete legal capture plus the authoritative mission,
++/// assignment registry and roster. The private seal has no renewal/reprice API.
++#[derive(Debug)]
++pub struct OriginalRescueObligation {
++    original: MissionOrder,
++    platoon: PlatoonId,
++    units: Vec<SealedReplacementUnit>,
++    total: ResourceAmount,
++}
++
++impl OriginalRescueObligation {
++    pub fn seal(
++        evidence: &CapturedRescueEvidence,
++        book: &MissionBook,
++        assignments: &TeamAssignments,
++        roster: &Roster,
++        now: Tick,
++    ) -> Result<Self, ObligationRefusal> {
++        Self::fresh_capture(evidence, now)?;
++        let original = evidence.original();
++        if original != evidence.active() {
++            // Never manufacture the original promise from an already revised
++            // or reduced current roster. Capture at initial scope acceptance.
++            return Err(ObligationRefusal::OriginalScopeChanged);
++        }
++        if original.kind != MissionKind::Withdraw
++            || !matches!(
++                original.success,
++                SuccessCondition::Reach { .. } | SuccessCondition::OccupyUntil { .. }
++            )
++        {
++            return Err(ObligationRefusal::UnsupportedOriginal);
++        }
++        original
++            .validate(now)
++            .map_err(|_| ObligationRefusal::UnsupportedOriginal)?;
++        let cohort = evidence.cohort();
++        if cohort.is_empty()
++            || cohort.len() > MAX_RESCUE_COHORT
++            || !cohort.windows(2).all(|w| w[0].unit < w[1].unit)
++        {
++            return Err(ObligationRefusal::Bound);
++        }
++        let platoon = cohort[0]
++            .platoon
++            .ok_or(ObligationRefusal::UnsupportedOriginal)?;
++        if platoon.0 == 0
++            || cohort
++                .iter()
++                .any(|b| b.platoon != Some(platoon) || b.mission_recipient != original.recipient)
++        {
++            return Err(ObligationRefusal::PopulationChanged);
++        }
++        let units = Self::source_units(evidence)?;
++        // Sum once in canonical full-ID order. No tolerant comparison or
++        // health discount: replacement price is separate from current health.
++        let total = units
++            .iter()
++            .fold(ResourceAmount::default(), |sum, u| sum.plus(u.replacement));
++        if !total.valid() {
++            return Err(ObligationRefusal::InvalidSource);
++        }
++        if original.max_expected_loss_metal < total.metal {
++            return Err(ObligationRefusal::MissionCap);
++        }
++        let seal = Self {
++            original: original.clone(),
++            platoon,
++            units,
++            total,
++        };
++        seal.validate_population(book, assignments, roster, now)?;
++        Ok(seal)
++    }
++
++    pub fn original(&self) -> &MissionOrder {
++        &self.original
++    }
++    pub fn total(&self) -> ResourceAmount {
++        self.total
++    }
++    pub fn units(&self) -> &[SealedReplacementUnit] {
++        &self.units
++    }
++
++    /// Current membership gate for a host to call AFTER any delivery/reconcile
++    /// and immediately before generation/dispatch. It is scope validation only,
++    /// not evidence currency or native stop/cleanup authorization.
++    pub fn validate_population(
++        &self,
++        book: &MissionBook,
++        assignments: &TeamAssignments,
++        roster: &Roster,
++        now: Tick,
++    ) -> Result<(), ObligationRefusal> {
++        let active = book
++            .active()
++            .ok_or(ObligationRefusal::OriginalScopeChanged)?;
++        if book.state().terminal() {
++            return Err(ObligationRefusal::Stale);
++        }
++        self.validate_order(active, now)?;
++        let ids = self.units.iter().map(|u| u.binding.unit).collect();
++        if assignments.members(Some(self.platoon)) != ids
++            || assignments.controller_platoon(active.recipient) != Some(Some(self.platoon))
++            || self.units.iter().any(|u| {
++                let b = u.binding;
++                assignments.assignment(b.unit) != Some(Some(self.platoon))
++                    || assignments.controller_platoon(b.token.owner) != Some(Some(self.platoon))
++                    || roster.token(b.unit) != Some(b.token)
++                    || roster.role(b.unit) != Some(UnitRole::Combat)
++            })
++        {
++            return Err(ObligationRefusal::PopulationChanged);
++        }
++        Ok(())
++    }
++
++    /// Validate one NEW parent round against the SAME original price basis.
++    /// The caller still must use the ledger's actual authorization/replay gates
++    /// and exact capture revalidation. Passing this never sets enforceable flags.
++    #[allow(clippy::too_many_arguments)]
++    pub fn validate_round(
++        &self,
++        evidence: &CapturedRescueEvidence,
++        book: &MissionBook,
++        assignments: &TeamAssignments,
++        roster: &Roster,
++        response: &ParentResponse,
++        now: Tick,
++    ) -> Result<(), ObligationRefusal> {
++        if response.cohort.len() > MAX_RESCUE_COHORT || response.prices.len() > MAX_RESCUE_COHORT {
++            return Err(ObligationRefusal::Bound);
++        }
++        Self::fresh_capture(evidence, now)?;
++        if evidence.original() != &self.original || book.active() != Some(evidence.active()) {
++            return Err(ObligationRefusal::OriginalScopeChanged);
++        }
++        self.validate_population(book, assignments, roster, now)?;
++        if evidence.cohort() != self.units.iter().map(|u| u.binding).collect::<Vec<_>>() {
++            return Err(ObligationRefusal::PopulationChanged);
++        }
++        let current =
++            Self::source_units(evidence).map_err(|_| ObligationRefusal::SourcePricesChanged)?;
++        let prices = self
++            .units
++            .iter()
++            .map(|u| (u.binding.unit, u.replacement))
++            .collect::<Vec<_>>();
++        if current != self.units || response.prices != prices {
++            return Err(ObligationRefusal::SourcePricesChanged);
++        }
++        if response.authorization_id.0 == 0
++            || response.directive_revision == 0
++            || response.parent != self.original.parent
++            || response.mission != evidence.active().key()
++            || response.roster_revision != self.original.roster_revision
++            || response.cohort != evidence.cohort()
++            || response.mission_expires != self.original.expires
++            || response.mission_deadline != self.original.deadline
++            || response.objective.success != self.original.success
++            || !response.objective.cohort_retained
++        {
++            return Err(ObligationRefusal::OriginalScopeChanged);
++        }
++        if response.evidence_observed_at != evidence.observed_at()
++            || response.evidence_expires != evidence.expires()
++            || response.authorization_expires > evidence.expires()
++            || response.authorization_expires > self.original.expires.min(self.original.deadline)
++            || response.authorization_expires <= now
++            || response.review_tick <= now
++            || response.review_tick > response.authorization_expires
++        {
++            return Err(ObligationRefusal::Stale);
++        }
++        if !response.loss_budget.valid() || response.loss_budget != self.total {
++            return Err(ObligationRefusal::BudgetNotExactFullReplacement);
++        }
++        Ok(())
++    }
++
++    fn validate_order(&self, active: &MissionOrder, now: Tick) -> Result<(), ObligationRefusal> {
++        if now >= self.original.expires.min(self.original.deadline) {
++            return Err(ObligationRefusal::Stale);
++        }
++        active
++            .validate(now)
++            .map_err(|_| ObligationRefusal::UnsupportedOriginal)?;
++        if active.revision < self.original.revision
++            || !active.region.valid()
++            || active.region.center.distance(self.original.region.center) + active.region.radius
++                > self.original.region.radius
++        {
++            return Err(ObligationRefusal::OriginalScopeChanged);
++        }
++        // Allow precisely the already-supported acknowledged same-cohort
++        // narrowing. No cap, expiry, doctrine, goal, roster or parent changes.
++        let mut allowed = self.original.clone();
++        allowed.revision = active.revision;
++        allowed.region = active.region;
++        allowed.rally = active.rally;
++        for c in &mut allowed.constraints {
++            if let HardConstraint::StayWithin { region } = c {
++                if *region == self.original.region {
++                    *region = active.region;
++                }
++            }
++        }
++        if &allowed != active {
++            return Err(ObligationRefusal::OriginalScopeChanged);
++        }
++        if active.max_expected_loss_metal < self.total.metal {
++            return Err(ObligationRefusal::MissionCap);
++        }
++        Ok(())
++    }
++
++    fn fresh_capture(e: &CapturedRescueEvidence, now: Tick) -> Result<(), ObligationRefusal> {
++        if e.observed_at() != now || now >= e.expires() {
++            return Err(ObligationRefusal::Stale);
++        }
++        if e.cohort().len() > MAX_RESCUE_COHORT {
++            return Err(ObligationRefusal::Bound);
++        }
++        Ok(())
++    }
++    fn source_units(
++        e: &CapturedRescueEvidence,
++    ) -> Result<Vec<SealedReplacementUnit>, ObligationRefusal> {
++        e.cohort()
++            .iter()
++            .map(|binding| {
++                let own = e
++                    .substance
++                    .snapshot
++                    .own(binding.unit)
++                    .ok_or(ObligationRefusal::InvalidSource)?;
++                let profile = e
++                    .substance
++                    .snapshot
++                    .profiles
++                    .get(&own.definition)
++                    .ok_or(ObligationRefusal::InvalidSource)?;
++                if own.definition.is_empty()
++                    || own.definition.len() > 128
++                    || !profile.cost.valid()
++                    || own.role != UnitRole::Combat
++                    || !own.active
++                    || own.health <= 0.
++                {
++                    return Err(ObligationRefusal::InvalidSource);
++                }
++                Ok(SealedReplacementUnit {
++                    binding: *binding,
++                    definition: own.definition.clone(),
++                    replacement: profile.cost,
++                })
++            })
++            .collect()
++    }
++}
++
++#[cfg(test)]
++#[path = "rescue_obligation_tests.rs"]
++mod tests;
+--- /dev/null
++++ b/crates/ach-core/src/team/rescue_obligation_tests.rs
+@@ -0,0 +1,434 @@
++use super::*;
++use crate::brains::orderly_withdrawal::{OrderlyWithdrawalReport, WithdrawalRole};
++use crate::team::rescue_parent::{OriginalObjective, ParentDecision};
++use std::collections::BTreeMap;
++
++struct Fixture {
++    evidence: CapturedRescueEvidence,
++    book: MissionBook,
++    assignments: TeamAssignments,
++    roster: Roster,
++    response: ParentResponse,
++}
++fn fixture() -> Fixture {
++    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
++    let catalog: serde_json::Value = serde_json::from_str(
++        &std::fs::read_to_string(root.join("examples/bar-opening/wind-inputs/catalog.json"))
++            .unwrap(),
++    )
++    .unwrap();
++    let region = Region {
++        center: Point2::new(250., 250.),
++        radius: 300.,
++    };
++    let mut order = MissionOrder::new(
++        MissionId(7),
++        1,
++        MissionKind::Withdraw,
++        Tick(0),
++        Tick(300),
++        region,
++    );
++    order.roster_revision = u64::from(u32::MAX) + 2;
++    order.success = SuccessCondition::Reach {
++        region: Region {
++            center: Point2::new(100., 100.),
++            radius: 20.,
++        },
++    };
++    let mut snapshot = ActorSnapshot::empty(0, Tick(10), Point2::new(500., 500.));
++    let mut roster = Roster::default();
++    let mut assignments = TeamAssignments::default();
++    assignments
++        .bind_controller(order.recipient, Some(PlatoonId(1)))
++        .unwrap();
++    let mut cohort = vec![];
++    let mut prices = vec![];
++    for (id, name) in [(1, "armpw"), (2, "armwar")] {
++        let d = &catalog["unit_catalog"][name];
++        let cost = ResourceAmount::new(
++            d["metal_cost"].as_f64().unwrap(),
++            d["energy_cost"].as_f64().unwrap(),
++        );
++        let health = d["health"].as_f64().unwrap() as f32;
++        snapshot.profiles.insert(
++            name.into(),
++            UnitProfile {
++                name: name.into(),
++                cost,
++                health,
++                build_time: 1.,
++                build_power: 0.,
++                speed: 50.,
++                range: 100.,
++                damage: 10.,
++                role: UnitRole::Combat,
++                build_options: vec![],
++                combat: CombatProfile {
++                    radius: 5.,
++                    ..Default::default()
++                },
++            },
++        );
++        snapshot.units.push(OwnUnit {
++            id: UnitId(id),
++            definition: name.into(),
++            position: Point2::new(110. + id as f32, 100.),
++            health,
++            max_health: health,
++            active: true,
++            role: UnitRole::Combat,
++            range: 100.,
++            speed: 50.,
++        });
++        let owner = ControllerId(10 + id);
++        assignments
++            .bind_controller(owner, Some(PlatoonId(1)))
++            .unwrap();
++        roster.insert(UnitId(id), owner, UnitRole::Combat).unwrap();
++        assignments
++            .register(UnitId(id), Some(PlatoonId(1)), &roster)
++            .unwrap();
++        cohort.push(RescueUnitBinding {
++            unit: UnitId(id),
++            token: roster.token(UnitId(id)).unwrap(),
++            platoon: Some(PlatoonId(1)),
++            mission_recipient: order.recipient,
++        });
++        prices.push((UnitId(id), cost));
++    }
++    let total = prices
++        .iter()
++        .fold(ResourceAmount::default(), |sum, (_, p)| sum.plus(*p));
++    order.max_expected_loss_metal = total.metal;
++    let report = OrderlyWithdrawalReport {
++        mission: Some(order.key()),
++        tick: Tick(10),
++        active: true,
++        roles: BTreeMap::from([
++            (UnitId(1), WithdrawalRole::Protected),
++            (UnitId(2), WithdrawalRole::Escort),
++        ]),
++        ..Default::default()
++    };
++    let evidence = CapturedRescueEvidence::capture(
++        &order,
++        &order,
++        &snapshot,
++        &report,
++        &cohort,
++        Default::default(),
++        Tick(100),
++    )
++    .unwrap();
++    let mut book = MissionBook::with_recipient(order.recipient);
++    assert_eq!(
++        book.apply(order.clone(), Tick(10)).result,
++        AckResult::Accepted
++    );
++    let response = ParentResponse {
++        authorization_id: AuthorizationId(1),
++        directive_revision: 1,
++        assessment_digest: 11,
++        parent: order.parent,
++        mission: order.key(),
++        roster_revision: order.roster_revision,
++        cohort,
++        mission_expires: order.expires,
++        mission_deadline: order.deadline,
++        evidence_observed_at: Tick(10),
++        evidence_expires: Tick(100),
++        authorization_expires: Tick(80),
++        review_tick: Tick(70),
++        decision: ParentDecision::Continue,
++        objective: OriginalObjective {
++            success: order.success,
++            cohort_retained: true,
++        },
++        prices,
++        loss_budget: total,
++    };
++    Fixture {
++        evidence,
++        book,
++        assignments,
++        roster,
++        response,
++    }
++}
++fn seal(f: &Fixture) -> OriginalRescueObligation {
++    OriginalRescueObligation::seal(&f.evidence, &f.book, &f.assignments, &f.roster, Tick(10))
++        .unwrap()
++}
++fn check(s: &OriginalRescueObligation, f: &Fixture) -> Result<(), ObligationRefusal> {
++    s.validate_round(
++        &f.evidence,
++        &f.book,
++        &f.assignments,
++        &f.roster,
++        &f.response,
++        Tick(10),
++    )
++}
++
++#[test]
++fn actual_source_prices_form_one_immutable_separate_resource_basis_across_authorizations() {
++    let mut f = fixture();
++    let s = seal(&f);
++    assert_eq!(s.total(), ResourceAmount::new(324., 4000.));
++    assert_eq!(check(&s, &f), Ok(()));
++    for id in 2..=20 {
++        f.response.authorization_id = AuthorizationId(id);
++        f.response.directive_revision = id as u32;
++        assert_eq!(check(&s, &f), Ok(()));
++        assert_eq!(s.total(), ResourceAmount::new(324., 4000.));
++        assert_eq!(s.original(), f.evidence.original());
++    }
++    assert_eq!(f.assignments.history().len(), 0);
++    assert_eq!(f.book.active(), Some(s.original()));
++}
++#[test]
++fn every_smaller_or_larger_budget_component_refuses_without_tolerance() {
++    let mut f = fixture();
++    let s = seal(&f);
++    let total = s.total();
++    for bad in [
++        ResourceAmount::new(total.metal - 0.0000001, total.energy),
++        ResourceAmount::new(total.metal, total.energy - 0.0000001),
++        ResourceAmount::new(total.metal, 0.),
++        ResourceAmount::new(total.metal + 1., total.energy),
++        ResourceAmount::new(total.metal, total.energy + 1.),
++    ] {
++        f.response.loss_budget = bad;
++        assert_eq!(
++            check(&s, &f),
++            Err(ObligationRefusal::BudgetNotExactFullReplacement)
++        );
++        assert_eq!(s.total(), total);
++    }
++}
++#[test]
++fn source_repricing_definition_substitution_and_missing_price_do_not_reopen_capacity() {
++    for change in 0..4 {
++        let mut f = fixture();
++        let s = seal(&f);
++        match change {
++            0 => {
++                f.evidence
++                    .substance
++                    .snapshot
++                    .profiles
++                    .get_mut("armpw")
++                    .unwrap()
++                    .cost
++                    .metal -= 1.
++            }
++            1 => f.evidence.substance.snapshot.units[0].definition = "armwar".into(),
++            2 => {
++                f.evidence.substance.snapshot.profiles.remove("armpw");
++            }
++            _ => f.response.prices[0].1.energy -= 1.,
++        }
++        assert_eq!(
++            check(&s, &f),
++            Err(ObligationRefusal::SourcePricesChanged),
++            "change {change}"
++        );
++        assert_eq!(s.total(), ResourceAmount::new(324., 4000.));
++    }
++}
++#[test]
++fn late_new_member_stale_epoch_or_wrong_registered_source_refuses_the_dispatch_population() {
++    for change in 0..3 {
++        let mut f = fixture();
++        let s = seal(&f);
++        match change {
++            0 => {
++                f.roster
++                    .insert(UnitId(3), ControllerId(11), UnitRole::Combat)
++                    .unwrap();
++                f.assignments
++                    .register(UnitId(3), Some(PlatoonId(1)), &f.roster)
++                    .unwrap();
++            }
++            1 => {
++                let token = f.roster.token(UnitId(1)).unwrap();
++                f.roster
++                    .transfer(UnitId(1), token, ControllerId(12), Tick(10))
++                    .unwrap();
++            }
++            _ => {
++                f.assignments
++                    .bind_controller(ControllerId(99), Some(PlatoonId(2)))
++                    .unwrap();
++                let token = f.roster.token(UnitId(1)).unwrap();
++                f.assignments
++                    .transfer(
++                        UnitId(1),
++                        token,
++                        Some(PlatoonId(2)),
++                        ControllerId(99),
++                        Tick(10),
++                        &mut f.roster,
++                    )
++                    .unwrap();
++            }
++        }
++        assert_eq!(
++            s.validate_population(&f.book, &f.assignments, &f.roster, Tick(10)),
++            Err(ObligationRefusal::PopulationChanged)
++        );
++    }
++}
++#[test]
++fn zero_original_mission_cap_and_changed_cap_goal_or_authority_stay_refused() {
++    let mut f = fixture();
++    let mut order = f.evidence.active().clone();
++    order.max_expected_loss_metal = 0.;
++    order.revision += 1;
++    assert_eq!(
++        f.book.apply(order.clone(), Tick(10)).result,
++        AckResult::Accepted
++    );
++    f.evidence.substance.original = order.clone();
++    f.evidence.substance.active = order;
++    assert_eq!(
++        OriginalRescueObligation::seal(&f.evidence, &f.book, &f.assignments, &f.roster, Tick(10))
++            .err(),
++        Some(ObligationRefusal::MissionCap)
++    );
++    for change in 0..5 {
++        let mut f = fixture();
++        let s = seal(&f);
++        let mut order = f.evidence.active().clone();
++        order.revision += 1;
++        match change {
++            0 => order.max_expected_loss_metal += 1.,
++            1 => {
++                order.success = SuccessCondition::Reach {
++                    region: order.region,
++                }
++            }
++            2 => order.roster_revision += 1,
++            3 => order.expires = Tick(400),
++            _ => order.region.radius += 1.,
++        };
++        if change == 4 {
++            order.constraints = vec![HardConstraint::StayWithin {
++                region: order.region,
++            }];
++        }
++        assert_eq!(
++            f.book.apply(order.clone(), Tick(10)).result,
++            AckResult::Accepted
++        );
++        f.evidence.substance.active = order;
++        assert_eq!(
++            check(&s, &f),
++            Err(ObligationRefusal::OriginalScopeChanged),
++            "change {change}"
++        );
++    }
++}
++#[test]
++fn acknowledged_narrowing_can_preserve_scope_but_never_proves_exact_physical_currency() {
++    let mut f = fixture();
++    let s = seal(&f);
++    let old = f.evidence.clone();
++    let mut order = f.evidence.active().clone();
++    order.revision += 1;
++    order.region.radius -= 10.;
++    order.constraints = vec![HardConstraint::StayWithin {
++        region: order.region,
++    }];
++    assert_eq!(
++        f.book.apply(order.clone(), Tick(10)).result,
++        AckResult::Accepted
++    );
++    f.evidence.substance.active = order.clone();
++    f.evidence.substance.withdrawal.mission = Some(order.key());
++    f.response.mission = order.key();
++    assert_eq!(check(&s, &f), Ok(()));
++    f.evidence.substance.snapshot.units[0].position.x += 1.;
++    f.evidence.substance.snapshot.units[0].health -= 1.;
++    assert_eq!(
++        check(&s, &f),
++        Ok(()),
++        "replacement scope is not full evidence currency"
++    );
++    assert_eq!(
++        old.revalidate(&f.evidence, Tick(10)),
++        Err(EvidenceRefusal::Changed)
++    );
++    assert_eq!(s.original().success, old.original().success);
++    assert_eq!(s.total(), ResourceAmount::new(324., 4000.));
++}
++#[test]
++fn stale_terminal_unsupported_or_reduced_original_inputs_do_not_create_a_seal() {
++    for change in 0..4 {
++        let mut f = fixture();
++        match change {
++            0 => f.evidence.expires = Tick(10),
++            1 => {
++                f.book
++                    .report(MissionReport::status(
++                        f.evidence.active().key(),
++                        MissionStatus::Completed,
++                    ))
++                    .unwrap();
++            }
++            2 => f
++                .evidence
++                .substance
++                .original
++                .constraints
++                .push(HardConstraint::Preserve { unit: UnitId(1) }),
++            _ => {
++                f.evidence.substance.cohort.pop();
++            }
++        }
++        assert!(
++            OriginalRescueObligation::seal(
++                &f.evidence,
++                &f.book,
++                &f.assignments,
++                &f.roster,
++                Tick(10)
++            )
++            .is_err()
++        );
++    }
++}
++
++#[test]
++fn absent_or_dead_member_never_discounts_original_replacement_and_oversized_rounds_refuse() {
++    let mut f = fixture();
++    let s = seal(&f);
++    let total = s.total();
++    for dead in [false, true] {
++        let mut snapshot = f.evidence.substance.snapshot.clone();
++        snapshot.tick = Tick(10);
++        if dead {
++            snapshot.units[0].health = 0.;
++        } else {
++            snapshot.units.remove(0);
++        }
++        let mut report = f.evidence.substance.withdrawal.clone();
++        report.tick = Tick(10);
++        assert!(
++            CapturedRescueEvidence::capture(
++                s.original(),
++                s.original(),
++                &snapshot,
++                &report,
++                f.evidence.cohort(),
++                Default::default(),
++                Tick(100)
++            )
++            .is_err()
++        );
++        assert_eq!(s.total(), total);
++    }
++    f.response.cohort.resize(129, f.response.cohort[0]);
++    assert_eq!(check(&s, &f), Err(ObligationRefusal::Bound));
++}

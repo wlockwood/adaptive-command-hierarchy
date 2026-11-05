@@ -1,0 +1,1648 @@
+diff --git a/crates/ach-core/src/armed_refuge_adapter.rs b/crates/ach-core/src/armed_refuge_adapter.rs
+index e11b981..3856e70 100644
+--- a/crates/ach-core/src/armed_refuge_adapter.rs
++++ b/crates/ach-core/src/armed_refuge_adapter.rs
+@@ -1,6 +1,7 @@
+ //! Conditional route evidence from public passability and disclosed bodies.
+-//! Public static blockers are absent from ActorSnapshot; no full-world route,
+-//! safe journey, future occupancy or actual arrival is certified here.
++//! Public static blockers are consulted only when the snapshot carries an inventory (ACH-1219): absent is the
++//! legacy unknown, an unknown inventory never reads as clear. No full-world route, safe journey, future occupancy
++//! or actual arrival is certified here.
+ use crate::armed_refuge::*;
+ use crate::static_footprint::PhysicalShapeFacts;
+ use crate::terrain::{TerrainError, TerrainObstacle};
+@@ -42,7 +43,11 @@ pub fn measure_site_route(
+         observed_at: snapshot.tick,
+         route: RefugeRoute::Unknown,
+         scope: "modeled public passability and current disclosed body shapes; nominal disclosed-threat guards",
+-        public_static_blockers_known: false,
++        // True only for a KNOWN inventory (known-empty or bounded-complete); absent or unknown stays false.
++        public_static_blockers_known: snapshot
++            .known_static_blockers
++            .as_ref()
++            .is_some_and(|inventory| inventory.kind() != crate::static_blockers::InventoryKind::Unknown),
+         exposure_unknown: true,
+         unknown_current_threats: 0,
+         units: vec![],
+@@ -161,7 +166,7 @@ fn query_route(
+         path.extend(route.waypoints);
+         let shapes =
+             crate::terrain_choice_facts::measure_path_shapes(snapshot, unit.id, radius, &path);
+-        let clear = shapes.clear;
++        let clear = shapes.admission_clear();
+         evidence.units.push(RefugeUnitRouteEvidence {
+             unit: unit.id,
+             nominal_disclosed_threat_cost: crate::terrain::path_threat_cost(&path, &threats).ok(),
+diff --git a/crates/ach-core/src/brains/unit.rs b/crates/ach-core/src/brains/unit.rs
+index a2184ac..7f79154 100644
+--- a/crates/ach-core/src/brains/unit.rs
++++ b/crates/ach-core/src/brains/unit.rs
+@@ -128,6 +128,7 @@ mod waypoint_settler_tests {
+             known_terrain: None,
+             own_movement_classes: Default::default(),
+             known_movement_classes: Default::default(),
++            known_static_blockers: None,
+             tick: Tick(tick),
+             side: 0,
+             map_size: Point2::new(200.0, 200.0),
+diff --git a/crates/ach-core/src/lib.rs b/crates/ach-core/src/lib.rs
+index dc24b69..621b0df 100644
+--- a/crates/ach-core/src/lib.rs
++++ b/crates/ach-core/src/lib.rs
+@@ -16,6 +16,7 @@ pub mod terrain_route_guards;
+ pub mod terrain_choice;
+ pub mod terrain_choice_capture;
+ pub mod static_footprint;
++pub mod static_blockers;
+ pub mod terrain_route_policy;
+ pub use terrain_navigation::TerrainNavigation;
+ pub mod evidence;
+diff --git a/crates/ach-core/src/observation.rs b/crates/ach-core/src/observation.rs
+index d713de1..0f3f784 100644
+--- a/crates/ach-core/src/observation.rs
++++ b/crates/ach-core/src/observation.rs
+@@ -190,6 +190,9 @@ pub struct ActorSnapshot {
+     /// build options and disclosed contact identities). Absence means unknown.
+     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+     pub known_movement_classes: BTreeMap<String, String>,
++    /// Immutable public map feature footprints (ACH-1219). Absent is UNKNOWN (legacy), never "no blockers".
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub known_static_blockers: Option<std::sync::Arc<crate::static_blockers::StaticBlockerInventory>>,
+ }
+ impl ActorSnapshot {
+     pub fn empty(side: u8, tick: Tick, map_size: Point2) -> Self {
+@@ -207,6 +210,7 @@ impl ActorSnapshot {
+             known_terrain: None,
+             own_movement_classes: BTreeMap::new(),
+             known_movement_classes: BTreeMap::new(),
++            known_static_blockers: None,
+         }
+     }
+     pub fn current_contacts(&self) -> impl Iterator<Item = &Contact> {
+@@ -267,6 +271,12 @@ impl ActorSnapshot {
+         {
+             return Err(CoreError::InvalidInput);
+         }
++        if let Some(blockers) = &self.known_static_blockers {
++            if blockers.map_size != self.map_size {
++                return Err(CoreError::InvalidInput);
++            }
++            blockers.validate()?;
++        }
+         for (id, class) in &self.own_movement_classes {
+             if !ids.contains(id) || class.trim().is_empty() {
+                 return Err(CoreError::InvalidInput);
+diff --git b/crates/ach-core/src/static_blockers.rs b/crates/ach-core/src/static_blockers.rs
+new file mode 100644
+index 0000000..08e2c0f
+--- /dev/null
++++ b/crates/ach-core/src/static_blockers.rs
+@@ -0,0 +1,147 @@
++//! Public static map blockers for physical path facts (ACH-1219).
++//!
++//! The native map records its initial feature occupancy (`CompiledMap::static_blockers`: trees, rocks, wrecks and
++//! other features with a footprint). Those features are deliberately kept OUT of the passability masks because a trial
++//! may crush, reclaim or destroy them, so a path through a "passable" cell centre can still run through one. The terrain
++//! context therefore cannot say a route is physically clear. This module carries the missing facts and keeps three
++//! inventory states apart, because they mean different things:
++//! * `Unknown`: the adapter could not or would not enumerate them (overflow, unsupported map). Never clear.
++//! * `Known` with no blockers: the map was enumerated and has none. Clear of THIS inventory.
++//! * `Known` with blockers: a bounded, complete list. Each is a closed axis-aligned rectangle.
++//!
++//! Scope, stated once and repeated in every fact built from it: the inventory is the map's INITIAL feature occupancy.
++//! A feature destroyed, crushed or reclaimed later still appears here (a "blocked" answer can be stale), and a wreck
++//! created later never appears (a "clear" answer cannot see it). The inventory is a public, immutable map fact: no enemy
++//! or dynamic entity state participates.
++use crate::{CoreError, Point2};
++use serde::{Deserialize, Serialize};
++
++/// Hard bound on carried rectangles. Beyond it the adapter reports `Unknown`, never a truncated list.
++pub const MAX_PUBLIC_BLOCKERS: usize = 4096;
++
++pub const PUBLIC_BLOCKER_SCOPE: &str = "initial immutable map feature footprints; later destruction, crushing or reclaim is not observed and wrecks created later are not included";
++
++/// One closed axis-aligned footprint, in absolute world units.
++#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
++#[serde(deny_unknown_fields)]
++pub struct PublicBlocker {
++    pub min: Point2,
++    pub max: Point2,
++    /// The feature obstructs ground movement. A feature that only blocks fire is carried as false and never blocks a path.
++    pub blocks_movement: bool,
++    /// The feature may be crushed by a unit with enough crush strength. The mover's strength is not disclosed, so a
++    /// crushable movement blocker is treated as blocking.
++    pub crushable: bool,
++}
++
++#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
++#[serde(tag = "state", rename_all = "snake_case")]
++pub enum BlockerInventory {
++    Unknown { reason: String },
++    /// A complete, bounded list. An empty list is a KNOWN-EMPTY inventory, not an unknown one.
++    Known { blockers: Vec<PublicBlocker> },
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
++#[serde(rename_all = "snake_case")]
++pub enum InventoryKind {
++    Unknown,
++    KnownEmpty,
++    BoundedComplete,
++}
++
++#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
++#[serde(deny_unknown_fields)]
++pub struct StaticBlockerInventory {
++    pub schema_version: u32,
++    pub map_size: Point2,
++    pub inventory: BlockerInventory,
++}
++
++impl StaticBlockerInventory {
++    pub fn unknown(map_size: Point2, reason: impl Into<String>) -> Self {
++        Self {
++            schema_version: 1,
++            map_size,
++            inventory: BlockerInventory::Unknown {
++                reason: reason.into(),
++            },
++        }
++    }
++    pub fn known(map_size: Point2, blockers: Vec<PublicBlocker>) -> Self {
++        Self {
++            schema_version: 1,
++            map_size,
++            inventory: BlockerInventory::Known { blockers },
++        }
++    }
++    pub fn kind(&self) -> InventoryKind {
++        match &self.inventory {
++            BlockerInventory::Unknown { .. } => InventoryKind::Unknown,
++            BlockerInventory::Known { blockers } if blockers.is_empty() => InventoryKind::KnownEmpty,
++            BlockerInventory::Known { .. } => InventoryKind::BoundedComplete,
++        }
++    }
++    pub fn blockers(&self) -> &[PublicBlocker] {
++        match &self.inventory {
++            BlockerInventory::Known { blockers } => blockers,
++            BlockerInventory::Unknown { .. } => &[],
++        }
++    }
++    /// Deserialization bypasses constructors, so the adapter and the snapshot validator both call this.
++    pub fn validate(&self) -> Result<(), CoreError> {
++        if self.schema_version != 1 || !self.map_size.finite() || self.map_size.x <= 0.0 || self.map_size.z <= 0.0 {
++            return Err(CoreError::InvalidInput);
++        }
++        match &self.inventory {
++            BlockerInventory::Unknown { reason } if reason.is_empty() || reason.len() > 256 => {
++                Err(CoreError::InvalidInput)
++            }
++            BlockerInventory::Unknown { .. } => Ok(()),
++            BlockerInventory::Known { blockers } => {
++                if blockers.len() > MAX_PUBLIC_BLOCKERS {
++                    return Err(CoreError::InvalidInput);
++                }
++                let valid = blockers.iter().all(|b| {
++                    b.min.finite()
++                        && b.max.finite()
++                        && b.min.x >= 0.0
++                        && b.min.z >= 0.0
++                        && b.max.x > b.min.x
++                        && b.max.z > b.min.z
++                        && b.max.x <= self.map_size.x
++                        && b.max.z <= self.map_size.z
++                });
++                if valid { Ok(()) } else { Err(CoreError::InvalidInput) }
++            }
++        }
++    }
++    /// Order-independent identity of the carried rectangles (FNV-1a over sorted exact bit patterns).
++    pub fn content_hash(&self) -> u64 {
++        let mut words: Vec<[u32; 6]> = self
++            .blockers()
++            .iter()
++            .map(|b| {
++                [
++                    b.min.x.to_bits(),
++                    b.min.z.to_bits(),
++                    b.max.x.to_bits(),
++                    b.max.z.to_bits(),
++                    u32::from(b.blocks_movement),
++                    u32::from(b.crushable),
++                ]
++            })
++            .collect();
++        words.sort_unstable();
++        let mut hash = 0xcbf2_9ce4_8422_2325_u64;
++        for row in words {
++            for word in row {
++                for byte in word.to_le_bytes() {
++                    hash ^= u64::from(byte);
++                    hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
++                }
++            }
++        }
++        hash
++    }
++}
+diff --git a/crates/ach-core/src/static_footprint.rs b/crates/ach-core/src/static_footprint.rs
+index 9f27450..6d03bb7 100644
+--- a/crates/ach-core/src/static_footprint.rs
++++ b/crates/ach-core/src/static_footprint.rs
+@@ -11,6 +11,7 @@
+ //! caller proves a cardinal facing, the conservative union of both orientations is used. Nothing here reveals a hidden
+ //! unit or infers a footprint from a radius.
+ use crate::Point2;
++use crate::static_blockers::{InventoryKind, PUBLIC_BLOCKER_SCOPE, StaticBlockerInventory};
+ use serde::{Deserialize, Serialize};
+ 
+ /// One footprint cell contributes this many world units to each half-extent.
+@@ -216,6 +217,53 @@ pub struct PhysicalShapeFacts {
+     pub circle_model_understates: bool,
+     pub provenance: Vec<String>,
+     pub unavailable: Vec<String>,
++    /// Public map blockers (ACH-1219). `None` is a legacy snapshot that carried no inventory: the old "unavailable"
++    /// statement stands and `clear` keeps its known-body meaning.
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub public_blockers: Option<PublicBlockerFacts>,
++}
++
++impl PhysicalShapeFacts {
++    /// What a consumer may treat as a positive physical answer. A legacy snapshot (no inventory supplied) keeps the
++    /// old known-body meaning. When an inventory WAS supplied, a positive answer also needs that inventory to be
++    /// complete and to leave the path clear; an unknown inventory (for example overflow) can never be positive.
++    pub fn admission_clear(&self) -> Option<bool> {
++        match (self.clear, &self.public_blockers) {
++            (Some(false), _) => Some(false),
++            (clear, None) => clear,
++            (Some(true), Some(public)) => public.blocked.map(|blocked| !blocked),
++            (None, Some(public)) => (public.blocked == Some(true)).then_some(false),
++        }
++    }
++}
++
++/// The public map inventory and whether the movement class is a known ground class, as the evaluator receives them.
++#[derive(Clone, Copy, Debug)]
++pub struct PublicBlockerInput<'a> {
++    pub inventory: &'a StaticBlockerInventory,
++    pub class_known: bool,
++}
++
++/// Whole-path result against the public map blockers. Every field states what was and was not checked.
++#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
++pub struct PublicBlockerFacts {
++    pub kind: InventoryKind,
++    pub inventory_count: usize,
++    pub inventory_hash: Option<u64>,
++    pub class_known: bool,
++    /// Movement blockers actually tested against every segment.
++    pub movement_blockers_checked: usize,
++    /// Crushable movement blockers, treated as blocking because the mover's crush strength is not disclosed.
++    pub crushable_treated_blocking: usize,
++    /// Carried features that do not block movement (fire-only), skipped.
++    pub nonblocking_ignored: usize,
++    /// `Some(true)` as soon as any known movement blocker touches the swept path; `Some(false)` only for a known
++    /// complete inventory, a known ground class and a valid complete polyline; otherwise `None`.
++    pub blocked: Option<bool>,
++    /// Smallest (segment distance - mover radius) over the movement blockers; negative means overlap.
++    pub min_margin: Option<f32>,
++    pub scope: String,
++    pub reason: Option<String>,
+ }
+ 
+ /// Evaluate a COMPLETE polyline for a mover of `radius` against the supplied bodies. Pure geometry.
+@@ -228,6 +276,30 @@ pub fn evaluate_path(
+     structure_circles: Option<&[CircleBody]>,
+     unknown_shape_bodies: usize,
+     union_orientation_bodies: usize,
++) -> PhysicalShapeFacts {
++    evaluate_path_with_blockers(
++        path,
++        radius,
++        rectangles,
++        circles,
++        structure_circles,
++        unknown_shape_bodies,
++        union_orientation_bodies,
++        None,
++    )
++}
++
++/// `evaluate_path` plus the immutable public map blockers. With `None` it is byte-identical to the legacy result.
++#[allow(clippy::too_many_arguments)]
++pub fn evaluate_path_with_blockers(
++    path: &[Point2],
++    radius: f32,
++    rectangles: &[Rect],
++    circles: &[CircleBody],
++    structure_circles: Option<&[CircleBody]>,
++    unknown_shape_bodies: usize,
++    union_orientation_bodies: usize,
++    public: Option<PublicBlockerInput<'_>>,
+ ) -> PhysicalShapeFacts {
+     let mut facts = PhysicalShapeFacts {
+         rectangle_bodies: rectangles.len(),
+@@ -239,7 +311,12 @@ pub fn evaluate_path(
+         circle_model_clear: None,
+         circle_model_understates: false,
+         provenance: vec!["structures: catalog footprint cells x 8 per half-extent; mobile bodies: profile radius".into()],
+-        unavailable: vec!["immutable public map blockers are not part of the actor snapshot".into()],
++        unavailable: if public.is_none() {
++            vec!["immutable public map blockers are not part of the actor snapshot".into()]
++        } else {
++            vec![]
++        },
++        public_blockers: None,
+     };
+     if union_orientation_bodies > 0 {
+         facts
+@@ -256,6 +333,9 @@ pub fn evaluate_path(
+         facts
+             .unavailable
+             .push("invalid or unsupported complete polyline, radius or body count".into());
++        if let Some(input) = public {
++            facts.public_blockers = Some(public_blocker_facts(&[], radius, input, false));
++        }
+         return facts;
+     }
+     let mut margin = f64::INFINITY;
+@@ -278,6 +358,14 @@ pub fn evaluate_path(
+             blocked |= d <= 0.0;
+         }
+     }
++    if let Some(input) = public {
++        let public_facts = public_blocker_facts(path, radius, input, true);
++        if let Some(public_margin) = public_facts.min_margin {
++            margin = margin.min(f64::from(public_margin));
++        }
++        blocked |= public_facts.blocked == Some(true);
++        facts.public_blockers = Some(public_facts);
++    }
+     if margin.is_finite() {
+         facts.min_margin = Some(margin as f32);
+     }
+@@ -310,6 +398,69 @@ pub fn evaluate_path(
+     facts
+ }
+ 
++/// The mover is a circle of `radius` swept along the closed polyline; a blocker blocks when the closed rectangle
++/// comes within that radius (closed tangency blocks). Pure geometry over the supplied inventory.
++fn public_blocker_facts(
++    path: &[Point2],
++    radius: f32,
++    input: PublicBlockerInput<'_>,
++    path_valid: bool,
++) -> PublicBlockerFacts {
++    let inventory = input.inventory;
++    let kind = inventory.kind();
++    let mut facts = PublicBlockerFacts {
++        kind,
++        inventory_count: inventory.blockers().len(),
++        inventory_hash: (kind != InventoryKind::Unknown).then(|| inventory.content_hash()),
++        class_known: input.class_known,
++        movement_blockers_checked: 0,
++        crushable_treated_blocking: 0,
++        nonblocking_ignored: 0,
++        blocked: None,
++        min_margin: None,
++        scope: PUBLIC_BLOCKER_SCOPE.into(),
++        reason: None,
++    };
++    if let crate::static_blockers::BlockerInventory::Unknown { reason } = &inventory.inventory {
++        facts.reason = Some(format!("inventory unknown: {reason}"));
++        return facts;
++    }
++    if !input.class_known {
++        facts.reason = Some("movement class is not a known ground class: blockers cannot be applied".into());
++        return facts;
++    }
++    if !path_valid {
++        facts.reason = Some("invalid or unsupported complete polyline or radius".into());
++        return facts;
++    }
++    let mut margin = f64::INFINITY;
++    let mut blocked = false;
++    for blocker in inventory.blockers() {
++        if !blocker.blocks_movement {
++            facts.nonblocking_ignored += 1;
++            continue;
++        }
++        facts.movement_blockers_checked += 1;
++        if blocker.crushable {
++            facts.crushable_treated_blocking += 1;
++        }
++        let rect = Rect {
++            min: blocker.min,
++            max: blocker.max,
++        };
++        for segment in path.windows(2) {
++            let d = segment_rect_distance(segment[0], segment[1], &rect) - f64::from(radius);
++            margin = margin.min(d);
++            blocked |= d <= 0.0;
++        }
++    }
++    if margin.is_finite() {
++        facts.min_margin = Some(margin as f32);
++    }
++    facts.blocked = Some(blocked);
++    facts
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+diff --git a/crates/ach-core/src/terrain_choice_facts.rs b/crates/ach-core/src/terrain_choice_facts.rs
+index 26ceb65..adab108 100644
+--- a/crates/ach-core/src/terrain_choice_facts.rs
++++ b/crates/ach-core/src/terrain_choice_facts.rs
+@@ -1,6 +1,7 @@
+ //! Bounded conservative swept-tube facts. Never a total corridor/capacity claim.
+ use crate::static_footprint::{
+-    CircleBody, Orientation, PhysicalShapeFacts, body_rect, evaluate_path,
++    CircleBody, Orientation, PhysicalShapeFacts, PublicBlockerInput, body_rect,
++    evaluate_path_with_blockers,
+ };
+ use crate::{ActorSnapshot, Point2, Tick, UnitId, UnitRole, terrain::TerrainObstacle};
+ use serde::{Deserialize, Serialize};
+@@ -301,7 +302,15 @@ pub fn measure_path_shapes(
+         }
+     }
+     let union_orientation_bodies = rectangles.len();
+-    evaluate_path(
++    // A movement class is a KNOWN ground class only when the actor's own class for this unit names a terrain layer.
++    let class_known = snapshot
++        .own_movement_classes
++        .get(&unit)
++        .zip(snapshot.known_terrain.as_ref())
++        .is_some_and(|(class, terrain)| {
++            terrain.passability.iter().any(|layer| layer.movement_class == *class)
++        });
++    evaluate_path_with_blockers(
+         path,
+         radius,
+         &rectangles,
+@@ -309,6 +318,13 @@ pub fn measure_path_shapes(
+         structure_circles_known.then_some(structure_circles.as_slice()),
+         unknown,
+         union_orientation_bodies,
++        snapshot
++            .known_static_blockers
++            .as_deref()
++            .map(|inventory| PublicBlockerInput {
++                inventory,
++                class_known,
++            }),
+     )
+ }
+ 
+diff --git a/crates/ach-core/src/terrain_station_capture.rs b/crates/ach-core/src/terrain_station_capture.rs
+index 28035ba..0b0bed1 100644
+--- a/crates/ach-core/src/terrain_station_capture.rs
++++ b/crates/ach-core/src/terrain_station_capture.rs
+@@ -65,7 +65,7 @@ pub fn capture(
+             if proof.is_some_and(|p| {
+                 p.own_structure_clear == Some(true)
+                     && p.disclosed_static_bodies_clear == Some(true)
+-                    && p.physical_static_shapes.as_ref().is_some_and(|s| s.clear == Some(true))
++                    && p.physical_static_shapes.as_ref().is_some_and(|s| s.admission_clear() == Some(true))
+                     && p.nominal_disclosed_threat_cost.is_some()
+             }) {
+                 facts[slot] = CandidateFacts {
+diff --git a/crates/ach-core/tests/assault_navigation.rs b/crates/ach-core/tests/assault_navigation.rs
+index 3b60a4b..ca92e74 100644
+--- a/crates/ach-core/tests/assault_navigation.rs
++++ b/crates/ach-core/tests/assault_navigation.rs
+@@ -50,6 +50,7 @@ fn snapshot(contacts: Vec<Contact>, cap: f32) -> ActorSnapshot {
+         known_terrain: None,
+         own_movement_classes: Default::default(),
+         known_movement_classes: Default::default(),
++        known_static_blockers: None,
+         tick: Tick(8),
+         side: 0,
+         map_size: Point2::new(512.0, 512.0),
+diff --git a/crates/ach-core/tests/navigation_intent.rs b/crates/ach-core/tests/navigation_intent.rs
+index fd1a14e..4a7fda9 100644
+--- a/crates/ach-core/tests/navigation_intent.rs
++++ b/crates/ach-core/tests/navigation_intent.rs
+@@ -49,6 +49,7 @@ fn snapshot() -> ActorSnapshot {
+         known_terrain: None,
+         own_movement_classes: Default::default(),
+         known_movement_classes: Default::default(),
++        known_static_blockers: None,
+         tick: Tick(8),
+         side: 0,
+         map_size: Point2::new(512.0, 512.0),
+diff --git b/crates/ach-core/tests/public_blockers_refuge.rs b/crates/ach-core/tests/public_blockers_refuge.rs
+new file mode 100644
+index 0000000..0c91c63
+--- /dev/null
++++ b/crates/ach-core/tests/public_blockers_refuge.rs
+@@ -0,0 +1,140 @@
++//! ACH-1219: the armed-refuge route label honours the public map blockers. The terrain route service plans over the
++//! passability mask (which omits features), so the planned line can run through one; the refuge label must then be
++//! `Blocked`, and an unknown inventory must never read as `KnownClear`.
++use ach_core::armed_refuge::*;
++use ach_core::armed_refuge_adapter::*;
++use ach_core::static_blockers::*;
++use ach_core::terrain::*;
++use ach_core::*;
++use std::sync::Arc;
++
++fn fixture() -> (ActorSnapshot, MissionOrder, RefugeSite) {
++    let mut snapshot = ActorSnapshot::empty(0, Tick(10), Point2::new(1000., 1000.));
++    snapshot.units.push(OwnUnit {
++        id: UnitId(1),
++        definition: "walker".into(),
++        position: Point2::new(100., 500.),
++        health: 100.,
++        max_health: 100.,
++        active: true,
++        role: UnitRole::Combat,
++        range: 100.,
++        speed: 2.,
++    });
++    snapshot.profiles.insert(
++        "walker".into(),
++        UnitProfile {
++            name: "walker".into(),
++            health: 100.,
++            cost: ResourceAmount::new(10., 100.),
++            build_time: 1.,
++            build_power: 0.,
++            speed: 2.,
++            range: 100.,
++            damage: 10.,
++            role: UnitRole::Combat,
++            build_options: vec![],
++            combat: CombatProfile {
++                radius: 8.,
++                ..Default::default()
++            },
++        },
++    );
++    snapshot
++        .own_movement_classes
++        .insert(UnitId(1), "ground".into());
++    snapshot.known_terrain = Some(Arc::new(TerrainKnowledge {
++        schema_version: 1,
++        map_size: snapshot.map_size,
++        heights: ElevationGrid {
++            cols: 2,
++            rows: 2,
++            origin_x: 0.,
++            origin_z: 0.,
++            step_x: 1000.,
++            step_z: 1000.,
++            values: vec![0.; 4],
++        },
++        passability: vec![MovementLayer {
++            movement_class: "ground".into(),
++            cols: 10,
++            rows: 10,
++            cell_size_x: 100.,
++            cell_size_z: 100.,
++            passable: vec![true; 100],
++        }],
++        metal_nodes: vec![],
++    }));
++    let order = MissionOrder::new(
++        MissionId(1),
++        1,
++        MissionKind::Withdraw,
++        Tick(0),
++        Tick(100),
++        Region {
++            center: Point2::new(500., 500.),
++            radius: 500.,
++        },
++    );
++    let site = RefugeSite {
++        support: UnitId(3),
++        arrival: Region {
++            center: Point2::new(900., 500.),
++            radius: 24.,
++        },
++        entry: Point2::new(880., 500.),
++        stations: vec![RefugeStation {
++            unit: UnitId(1),
++            position: Point2::new(900., 500.),
++            radius: 8.,
++        }],
++        route: RefugeRoute::KnownClear,
++    };
++    (snapshot, order, site)
++}
++
++fn feature(min: (f32, f32), max: (f32, f32)) -> PublicBlocker {
++    PublicBlocker {
++        min: Point2::new(min.0, min.1),
++        max: Point2::new(max.0, max.1),
++        blocks_movement: true,
++        crushable: false,
++    }
++}
++
++#[test]
++fn the_refuge_route_label_follows_the_public_blocker_inventory() {
++    let map = Point2::new(1000., 1000.);
++    let (mut snapshot, order, site) = fixture();
++    // Legacy snapshot (no inventory): unchanged behaviour, and the evidence says blockers are not known.
++    assert_eq!(assess_site_route(&snapshot, &order, &site), RefugeRoute::KnownClear);
++    assert!(!measure_site_route(&snapshot, &order, &site).public_static_blockers_known);
++    // Known-empty inventory: still clear, and now the blockers are known.
++    snapshot.known_static_blockers = Some(Arc::new(StaticBlockerInventory::known(map, vec![])));
++    assert_eq!(assess_site_route(&snapshot, &order, &site), RefugeRoute::KnownClear);
++    assert!(measure_site_route(&snapshot, &order, &site).public_static_blockers_known);
++    // A feature far from the planned line: still clear.
++    snapshot.known_static_blockers = Some(Arc::new(StaticBlockerInventory::known(
++        map,
++        vec![feature((400., 800.), (440., 840.))],
++    )));
++    assert_eq!(assess_site_route(&snapshot, &order, &site), RefugeRoute::KnownClear);
++    // A feature ON the planned polyline (it runs along cell centres, z=550; the mask never saw the feature): blocked.
++    snapshot.known_static_blockers = Some(Arc::new(StaticBlockerInventory::known(
++        map,
++        vec![feature((480., 540.), (520., 560.))],
++    )));
++    assert_eq!(assess_site_route(&snapshot, &order, &site), RefugeRoute::Blocked);
++    // An unknown inventory (overflow) is never a clear certificate.
++    snapshot.known_static_blockers = Some(Arc::new(StaticBlockerInventory::unknown(
++        map,
++        "5000 blockers exceed the carried bound 4096",
++    )));
++    assert_eq!(assess_site_route(&snapshot, &order, &site), RefugeRoute::Unknown);
++    assert!(!measure_site_route(&snapshot, &order, &site).public_static_blockers_known);
++    // A fire-only feature on the line does not block movement.
++    let mut fire_only = feature((480., 540.), (520., 560.));
++    fire_only.blocks_movement = false;
++    snapshot.known_static_blockers = Some(Arc::new(StaticBlockerInventory::known(map, vec![fire_only])));
++    assert_eq!(assess_site_route(&snapshot, &order, &site), RefugeRoute::KnownClear);
++}
+diff --git b/crates/ach-core/tests/public_static_blockers.rs b/crates/ach-core/tests/public_static_blockers.rs
+new file mode 100644
+index 0000000..804e820
+--- /dev/null
++++ b/crates/ach-core/tests/public_static_blockers.rs
+@@ -0,0 +1,534 @@
++//! ACH-1219: public static-map blockers in the physical path facts. Pure geometry plus synthetic snapshots; no World.
++use ach_core::static_blockers::*;
++use ach_core::static_footprint::*;
++use ach_core::terrain::*;
++use ach_core::terrain_choice_facts::measure_path_shapes;
++use ach_core::*;
++use std::sync::Arc;
++
++const MAP: Point2 = Point2 { x: 1000.0, z: 1000.0 };
++
++fn p(x: f32, z: f32) -> Point2 {
++    Point2 { x, z }
++}
++fn blocker(min: (f32, f32), max: (f32, f32)) -> PublicBlocker {
++    PublicBlocker {
++        min: p(min.0, min.1),
++        max: p(max.0, max.1),
++        blocks_movement: true,
++        crushable: false,
++    }
++}
++fn known(blockers: Vec<PublicBlocker>) -> StaticBlockerInventory {
++    StaticBlockerInventory::known(MAP, blockers)
++}
++fn facts(
++    path: &[Point2],
++    radius: f32,
++    inventory: Option<&StaticBlockerInventory>,
++    class_known: bool,
++) -> PhysicalShapeFacts {
++    evaluate_path_with_blockers(
++        path,
++        radius,
++        &[],
++        &[],
++        None,
++        0,
++        0,
++        inventory.map(|inventory| PublicBlockerInput {
++            inventory,
++            class_known,
++        }),
++    )
++}
++fn public(f: &PhysicalShapeFacts) -> &PublicBlockerFacts {
++    f.public_blockers.as_ref().expect("public blocker facts")
++}
++
++#[test]
++fn a_path_over_passable_cell_centres_is_blocked_by_a_public_feature_it_runs_through() {
++    // Terrain is passable everywhere (the mask omits features); a 20x20 feature sits on the straight line.
++    let inventory = known(vec![blocker((490.0, 490.0), (510.0, 510.0))]);
++    let path = [p(100.0, 500.0), p(900.0, 500.0)];
++    let with = facts(&path, 12.0, Some(&inventory), true);
++    assert_eq!(with.clear, Some(false));
++    assert_eq!(public(&with).blocked, Some(true));
++    assert_eq!(with.admission_clear(), Some(false));
++    assert!(public(&with).min_margin.unwrap() < 0.0);
++    // The legacy answer for the same bodies had no way to know.
++    let legacy = facts(&path, 12.0, None, true);
++    assert_eq!(legacy.clear, Some(true));
++    assert!(legacy.public_blockers.is_none());
++}
++
++#[test]
++fn diagonal_chord_and_corner_geometry_uses_the_exact_segment_rectangle_distance_and_closed_tangency() {
++    let inventory = known(vec![blocker((100.0, 100.0), (200.0, 200.0))]);
++    // Diagonal chord through the rectangle.
++    let diagonal = facts(&[p(50.0, 50.0), p(250.0, 250.0)], 1.0, Some(&inventory), true);
++    assert_eq!(public(&diagonal).blocked, Some(true));
++    // A segment that clips only the corner region within the mover radius: closest point is the corner (100,100).
++    // Segment x + z = 190 passes at distance |100+100-190|/sqrt(2) = 7.07 from the corner.
++    let near = [p(0.0, 190.0), p(190.0, 0.0)];
++    assert_eq!(public(&facts(&near, 7.0, Some(&inventory), true)).blocked, Some(false));
++    assert_eq!(public(&facts(&near, 7.2, Some(&inventory), true)).blocked, Some(true));
++    // Closed tangency: a 3-4-5 corner offset at exactly the mover radius blocks.
++    let tangent = [p(97.0, 0.0), p(97.0, 96.0)]; // distance from corner (100,100) end is hypot(3,4)=5
++    assert_eq!(public(&facts(&tangent, 5.0, Some(&inventory), true)).blocked, Some(true));
++    assert_eq!(public(&facts(&tangent, 4.99, Some(&inventory), true)).blocked, Some(false));
++    // A face tangent: a horizontal segment 10 above the top face with radius exactly 10 blocks.
++    let face = [p(0.0, 90.0), p(300.0, 90.0)];
++    assert_eq!(public(&facts(&face, 10.0, Some(&inventory), true)).blocked, Some(true));
++    assert_eq!(public(&facts(&face, 9.99, Some(&inventory), true)).blocked, Some(false));
++}
++
++#[test]
++fn the_full_mover_radius_decides_a_gap_not_the_centre_line() {
++    // Two features leave a 20-wide gap at x in (200,220). The centre line passes through the middle.
++    let inventory = known(vec![
++        blocker((100.0, 0.0), (200.0, 400.0)),
++        blocker((220.0, 0.0), (320.0, 400.0)),
++    ]);
++    let path = [p(210.0, 500.0), p(210.0, 100.0)];
++    assert_eq!(public(&facts(&path, 9.0, Some(&inventory), true)).blocked, Some(false));
++    assert_eq!(public(&facts(&path, 10.0, Some(&inventory), true)).blocked, Some(true));
++    assert_eq!(public(&facts(&path, 12.0, Some(&inventory), true)).blocked, Some(true));
++}
++
++#[test]
++fn a_blocker_on_any_later_segment_of_the_complete_polyline_blocks() {
++    let inventory = known(vec![blocker((600.0, 600.0), (640.0, 640.0))]);
++    // The first two segments are far away; only the final one crosses the feature.
++    let path = [p(50.0, 50.0), p(50.0, 400.0), p(400.0, 400.0), p(620.0, 620.0)];
++    let result = facts(&path, 5.0, Some(&inventory), true);
++    assert_eq!(public(&result).blocked, Some(true));
++    // The same polyline minus the last segment is clear.
++    assert_eq!(public(&facts(&path[..3], 5.0, Some(&inventory), true)).blocked, Some(false));
++    // Endpoint inside a feature blocks.
++    let inside = [p(50.0, 50.0), p(620.0, 620.0)];
++    assert_eq!(public(&facts(&inside, 1.0, Some(&inventory), true)).blocked, Some(true));
++}
++
++#[test]
++fn unknown_known_empty_and_bounded_inventories_are_distinct_and_only_a_known_one_can_be_clear() {
++    let path = [p(100.0, 100.0), p(900.0, 900.0)];
++    let empty = known(vec![]);
++    assert_eq!(empty.kind(), InventoryKind::KnownEmpty);
++    let empty_facts = facts(&path, 10.0, Some(&empty), true);
++    assert_eq!(public(&empty_facts).blocked, Some(false));
++    assert_eq!(public(&empty_facts).kind, InventoryKind::KnownEmpty);
++    assert_eq!(empty_facts.admission_clear(), Some(true));
++
++    let far = known(vec![blocker((10.0, 900.0), (30.0, 950.0))]);
++    assert_eq!(far.kind(), InventoryKind::BoundedComplete);
++    let far_facts = facts(&path, 10.0, Some(&far), true);
++    assert_eq!(public(&far_facts).blocked, Some(false));
++    assert_eq!(public(&far_facts).movement_blockers_checked, 1);
++    assert_eq!(public(&far_facts).inventory_hash, Some(far.content_hash()));
++
++    // Overflow or an unsupported map: UNKNOWN. The known-body `clear` stays the legacy value, but nothing positive
++    // is admitted and no hash is claimed.
++    let unknown = StaticBlockerInventory::unknown(MAP, "5000 blockers exceed the carried bound 4096");
++    assert_eq!(unknown.kind(), InventoryKind::Unknown);
++    let unknown_facts = facts(&path, 10.0, Some(&unknown), true);
++    assert_eq!(public(&unknown_facts).blocked, None);
++    assert_eq!(public(&unknown_facts).inventory_hash, None);
++    assert!(public(&unknown_facts).reason.as_deref().unwrap().contains("unknown"));
++    assert_eq!(unknown_facts.admission_clear(), None);
++}
++
++#[test]
++fn an_unknown_movement_class_or_an_invalid_polyline_can_never_be_positive_or_blocked_by_inference() {
++    let inventory = known(vec![blocker((490.0, 490.0), (510.0, 510.0))]);
++    let path = [p(100.0, 500.0), p(900.0, 500.0)];
++    let unknown_class = facts(&path, 5.0, Some(&inventory), false);
++    // The class might be air: a ground blocker is not applied, and nothing is called clear.
++    assert_eq!(public(&unknown_class).blocked, None);
++    assert_eq!(unknown_class.admission_clear(), None);
++    for bad in [vec![p(1.0, 1.0)], vec![p(1.0, 1.0), p(f32::NAN, 2.0)]] {
++        let result = facts(&bad, 5.0, Some(&inventory), true);
++        assert_eq!(result.clear, None);
++        assert_eq!(public(&result).blocked, None);
++        assert_eq!(result.admission_clear(), None);
++    }
++    assert_eq!(facts(&path, 0.0, Some(&inventory), true).admission_clear(), None);
++}
++
++#[test]
++fn fire_only_features_never_block_and_crushable_movement_features_are_treated_as_blocking() {
++    let mut fire_only = blocker((490.0, 490.0), (510.0, 510.0));
++    fire_only.blocks_movement = false;
++    let mut crushable = blocker((690.0, 490.0), (710.0, 510.0));
++    crushable.crushable = true;
++    let path = [p(100.0, 500.0), p(600.0, 500.0)];
++    let only_fire = facts(&path, 5.0, Some(&known(vec![fire_only])), true);
++    assert_eq!(public(&only_fire).blocked, Some(false));
++    assert_eq!(public(&only_fire).nonblocking_ignored, 1);
++    assert_eq!(public(&only_fire).movement_blockers_checked, 0);
++    let through = [p(100.0, 500.0), p(900.0, 500.0)];
++    let result = facts(&through, 5.0, Some(&known(vec![fire_only, crushable])), true);
++    assert_eq!(public(&result).blocked, Some(true));
++    assert_eq!(public(&result).crushable_treated_blocking, 1);
++}
++
++#[test]
++fn a_footprint_larger_than_its_radius_and_a_public_blocker_are_both_enforced_together() {
++    // armlab (6x6 cells, radius 42): half extents 48. A static body rectangle blocks a path the circle model
++    // calls clear, AND a public feature blocks a different part of the same path.
++    let lab = body_rect(
++        p(300.0, 500.0),
++        StaticFootprint::from_catalog_cells(6, 6).unwrap(),
++        Orientation::UnionOfCardinals,
++        0.0,
++    )
++    .unwrap();
++    let circle = CircleBody {
++        center: p(300.0, 500.0),
++        radius: 42.0,
++    };
++    let inventory = known(vec![blocker((700.0, 490.0), (720.0, 510.0))]);
++    let corner_path = [p(244.0, 440.0), p(244.0, 560.0)]; // 56 from centre: clear of the 42+8 circle, 8 from the 48 box face (tangent)
++    let result = evaluate_path_with_blockers(
++        &corner_path,
++        8.0,
++        &[lab],
++        &[],
++        Some(&[circle]),
++        0,
++        1,
++        Some(PublicBlockerInput {
++            inventory: &inventory,
++            class_known: true,
++        }),
++    );
++    assert_eq!(result.clear, Some(false));
++    assert!(result.circle_model_understates);
++    assert_eq!(public(&result).blocked, Some(false), "this path misses the public feature");
++    let far_path = [p(600.0, 500.0), p(800.0, 500.0)];
++    let hits_feature = evaluate_path_with_blockers(
++        &far_path,
++        8.0,
++        &[lab],
++        &[],
++        Some(&[circle]),
++        0,
++        1,
++        Some(PublicBlockerInput {
++            inventory: &inventory,
++            class_known: true,
++        }),
++    );
++    assert_eq!(hits_feature.clear, Some(false));
++    assert_eq!(public(&hits_feature).blocked, Some(true));
++}
++
++#[test]
++fn without_an_inventory_the_result_is_byte_identical_to_the_legacy_evaluator() {
++    let rect = body_rect(
++        p(300.0, 300.0),
++        StaticFootprint::from_catalog_cells(4, 2).unwrap(),
++        Orientation::UnionOfCardinals,
++        0.0,
++    )
++    .unwrap();
++    let path = [p(0.0, 0.0), p(500.0, 500.0)];
++    let legacy = evaluate_path(&path, 10.0, &[rect], &[], None, 0, 1);
++    let new = evaluate_path_with_blockers(&path, 10.0, &[rect], &[], None, 0, 1, None);
++    assert_eq!(legacy, new);
++    assert!(legacy
++        .unavailable
++        .iter()
++        .any(|u| u.contains("public map blockers")));
++    let json = serde_json::to_value(&legacy).unwrap();
++    assert!(json.get("public_blockers").is_none(), "omitted when absent");
++    let old: PhysicalShapeFacts = serde_json::from_value(json).unwrap();
++    assert_eq!(old, legacy);
++}
++
++#[test]
++fn admission_clear_truth_table() {
++    let base = |clear, blocked: Option<bool>| {
++        let mut f = evaluate_path(&[p(0.0, 0.0), p(1.0, 1.0)], 1.0, &[], &[], None, 0, 0);
++        f.clear = clear;
++        f.public_blockers = blocked.map(|blocked| PublicBlockerFacts {
++            kind: InventoryKind::BoundedComplete,
++            inventory_count: 0,
++            inventory_hash: None,
++            class_known: true,
++            movement_blockers_checked: 0,
++            crushable_treated_blocking: 0,
++            nonblocking_ignored: 0,
++            blocked: Some(blocked),
++            min_margin: None,
++            scope: PUBLIC_BLOCKER_SCOPE.into(),
++            reason: None,
++        });
++        f
++    };
++    assert_eq!(base(Some(true), None).admission_clear(), Some(true), "legacy");
++    assert_eq!(base(None, None).admission_clear(), None);
++    assert_eq!(base(Some(false), None).admission_clear(), Some(false));
++    assert_eq!(base(Some(true), Some(false)).admission_clear(), Some(true));
++    assert_eq!(base(Some(true), Some(true)).admission_clear(), Some(false));
++    assert_eq!(base(None, Some(true)).admission_clear(), Some(false));
++    assert_eq!(base(None, Some(false)).admission_clear(), None);
++    let mut unknown = base(Some(true), Some(false));
++    unknown.public_blockers.as_mut().unwrap().blocked = None;
++    assert_eq!(unknown.admission_clear(), None, "an unknown inventory is never positive");
++}
++
++#[test]
++fn the_inventory_is_bounded_validated_and_hashed_independent_of_order() {
++    let a = blocker((1.0, 1.0), (2.0, 2.0));
++    let b = blocker((10.0, 10.0), (20.0, 20.0));
++    assert_eq!(known(vec![a, b]).content_hash(), known(vec![b, a]).content_hash());
++    assert_ne!(known(vec![a]).content_hash(), known(vec![a, b]).content_hash());
++    assert!(known(vec![a, b]).validate().is_ok());
++    let too_many = known(vec![a; MAX_PUBLIC_BLOCKERS + 1]);
++    assert!(too_many.validate().is_err());
++    assert!(known(vec![a; MAX_PUBLIC_BLOCKERS]).validate().is_ok());
++    for bad in [
++        blocker((5.0, 5.0), (5.0, 9.0)),       // zero width
++        blocker((-1.0, 0.0), (4.0, 4.0)),      // outside the map
++        blocker((0.0, 0.0), (1001.0, 4.0)),    // beyond the far edge
++        blocker((f32::NAN, 0.0), (4.0, 4.0)),  // not finite
++    ] {
++        assert!(known(vec![bad]).validate().is_err());
++    }
++    assert!(StaticBlockerInventory::unknown(MAP, "").validate().is_err());
++    // The wire is tagged: unknown and known-empty never collapse into each other.
++    let json = serde_json::to_value(known(vec![])).unwrap();
++    assert_eq!(json["inventory"]["state"], "known");
++    let json = serde_json::to_value(StaticBlockerInventory::unknown(MAP, "why")).unwrap();
++    assert_eq!(json["inventory"]["state"], "unknown");
++}
++
++fn snapshot_with(inventory: Option<StaticBlockerInventory>, class: Option<&str>) -> ActorSnapshot {
++    let mut s = ActorSnapshot::empty(0, Tick(10), MAP);
++    s.units.push(OwnUnit {
++        id: UnitId(1),
++        definition: "walker".into(),
++        position: p(100.0, 500.0),
++        health: 10.0,
++        max_health: 10.0,
++        active: true,
++        role: UnitRole::Combat,
++        range: 10.0,
++        speed: 10.0,
++    });
++    s.profiles.insert(
++        "walker".into(),
++        UnitProfile {
++            name: "walker".into(),
++            health: 10.0,
++            cost: ResourceAmount::new(1.0, 1.0),
++            build_time: 1.0,
++            build_power: 0.0,
++            speed: 10.0,
++            range: 10.0,
++            damage: 1.0,
++            role: UnitRole::Combat,
++            build_options: vec![],
++            combat: CombatProfile {
++                radius: 8.0,
++                nominal_dps: 1.0,
++                ..Default::default()
++            },
++        },
++    );
++    if let Some(class) = class {
++        s.own_movement_classes.insert(UnitId(1), class.into());
++    }
++    s.known_terrain = Some(Arc::new(TerrainKnowledge {
++        schema_version: 1,
++        map_size: MAP,
++        heights: ElevationGrid {
++            cols: 11,
++            rows: 11,
++            origin_x: 0.0,
++            origin_z: 0.0,
++            step_x: 100.0,
++            step_z: 100.0,
++            values: vec![0.0; 121],
++        },
++        passability: vec![MovementLayer {
++            movement_class: "bot".into(),
++            cols: 10,
++            rows: 10,
++            cell_size_x: 100.0,
++            cell_size_z: 100.0,
++            passable: vec![true; 100],
++        }],
++        metal_nodes: vec![],
++    }));
++    s.known_static_blockers = inventory.map(Arc::new);
++    s
++}
++
++#[test]
++fn measure_path_shapes_threads_the_snapshot_inventory_and_the_actual_movement_class() {
++    let path = [p(100.0, 500.0), p(900.0, 500.0)];
++    let feature = known(vec![blocker((490.0, 490.0), (510.0, 510.0))]);
++    // Legacy snapshot: no inventory field at all.
++    let legacy = measure_path_shapes(&snapshot_with(None, Some("bot")), UnitId(1), 8.0, &path);
++    assert!(legacy.public_blockers.is_none());
++    assert_eq!(legacy.admission_clear(), Some(true));
++    // Inventory present, known ground class: the feature blocks.
++    let blocked = measure_path_shapes(&snapshot_with(Some(feature.clone()), Some("bot")), UnitId(1), 8.0, &path);
++    assert_eq!(public(&blocked).blocked, Some(true));
++    assert_eq!(blocked.admission_clear(), Some(false));
++    // A class that names no terrain layer is unknown: nothing positive, nothing blocked by inference.
++    let other = measure_path_shapes(&snapshot_with(Some(feature.clone()), Some("hover")), UnitId(1), 8.0, &path);
++    assert_eq!(public(&other).blocked, None);
++    assert_eq!(other.admission_clear(), None);
++    let absent = measure_path_shapes(&snapshot_with(Some(feature), None), UnitId(1), 8.0, &path);
++    assert_eq!(public(&absent).blocked, None);
++    // Known-empty with a known class: positive.
++    let empty = measure_path_shapes(&snapshot_with(Some(known(vec![])), Some("bot")), UnitId(1), 8.0, &path);
++    assert_eq!(empty.admission_clear(), Some(true));
++}
++
++#[test]
++fn the_snapshot_wire_and_validation_treat_an_absent_inventory_as_unknown_and_refuse_a_wrong_map() {
++    let plain = snapshot_with(None, Some("bot"));
++    let json = serde_json::to_value(&plain).unwrap();
++    assert!(json.get("known_static_blockers").is_none(), "omitted when absent");
++    assert!(plain.validate().is_ok());
++    let with = snapshot_with(Some(known(vec![blocker((1.0, 1.0), (2.0, 2.0))])), Some("bot"));
++    let round: ActorSnapshot = serde_json::from_value(serde_json::to_value(&with).unwrap()).unwrap();
++    assert_eq!(round.known_static_blockers, with.known_static_blockers);
++    assert!(with.validate().is_ok());
++    let mut wrong_map = with.clone();
++    wrong_map.known_static_blockers = Some(Arc::new(StaticBlockerInventory::known(
++        p(500.0, 500.0),
++        vec![],
++    )));
++    assert!(wrong_map.validate().is_err());
++    let mut invalid = with.clone();
++    invalid.known_static_blockers = Some(Arc::new(known(vec![blocker((5.0, 5.0), (5.0, 9.0))])));
++    assert!(invalid.validate().is_err());
++}
++
++// ----- the station admission consumer -----
++
++fn station_scene(inventory: Option<StaticBlockerInventory>) -> (ActorSnapshot, MissionOrder) {
++    let mut s = ActorSnapshot::empty(0, Tick(10), p(1024., 768.));
++    s.units.push(OwnUnit {
++        id: UnitId(1),
++        definition: "mover".into(),
++        position: p(100., 500.),
++        health: 100.,
++        max_health: 100.,
++        active: true,
++        role: UnitRole::Combat,
++        range: 100.,
++        speed: 50.,
++    });
++    s.profiles.insert(
++        "mover".into(),
++        UnitProfile {
++            name: "mover".into(),
++            health: 100.,
++            cost: ResourceAmount::default(),
++            build_time: 0.,
++            build_power: 0.,
++            speed: 50.,
++            range: 100.,
++            damage: 10.,
++            role: UnitRole::Combat,
++            build_options: vec![],
++            combat: CombatProfile {
++                radius: 4.,
++                ground_movement: true,
++                ..Default::default()
++            },
++        },
++    );
++    s.own_movement_classes.insert(UnitId(1), "BOT".into());
++    s.known_terrain = Some(Arc::new(TerrainKnowledge {
++        schema_version: 1,
++        map_size: s.map_size,
++        heights: ElevationGrid {
++            cols: 2,
++            rows: 2,
++            origin_x: 0.,
++            origin_z: 0.,
++            step_x: 1024.,
++            step_z: 768.,
++            values: vec![0.; 4],
++        },
++        passability: vec![MovementLayer {
++            movement_class: "BOT".into(),
++            cols: 8,
++            rows: 6,
++            cell_size_x: 128.,
++            cell_size_z: 128.,
++            passable: vec![true; 48],
++        }],
++        metal_nodes: vec![],
++    }));
++    s.known_static_blockers = inventory.map(|i| {
++        Arc::new(StaticBlockerInventory {
++            map_size: s.map_size,
++            ..i
++        })
++    });
++    let order = MissionOrder::new(
++        MissionId(1),
++        1,
++        MissionKind::Raid,
++        Tick(0),
++        Tick(3000),
++        Region {
++            center: p(512., 384.),
++            radius: 1000.,
++        },
++    );
++    (s, order)
++}
++
++fn station_mask(inventory: Option<StaticBlockerInventory>) -> bool {
++    use ach_core::terrain_station_capture::*;
++    let (s, order) = station_scene(inventory);
++    let path = [p(100., 500.), p(900., 500.)];
++    let proof = ach_core::terrain_choice_facts::measure_path(&s, UnitId(1), "BOT", 4., &path, 2000);
++    let row = capture(
++        &s,
++        &order,
++        &s.units[0],
++        ControllerId(1),
++        1,
++        TerrainStationChoice::Station,
++        path[0],
++        Some(path[1]),
++        [Some(800.), Some(800.)],
++        [Some(proof.clone()), Some(proof)],
++        false,
++    )
++    .unwrap();
++    row.mask[ach_core::terrain_choice::STATION]
++}
++
++#[test]
++fn station_admission_requires_a_complete_inventory_whenever_one_was_supplied() {
++    let map = p(1024., 768.);
++    // Legacy snapshot (no inventory): the old known-body meaning, unchanged.
++    assert!(station_mask(None));
++    // Known-empty and a far feature: admitted.
++    assert!(station_mask(Some(StaticBlockerInventory::known(map, vec![]))));
++    assert!(station_mask(Some(StaticBlockerInventory::known(
++        map,
++        vec![blocker((600., 100.), (640., 140.))]
++    ))));
++    // A feature on the straight path: not admitted.
++    assert!(!station_mask(Some(StaticBlockerInventory::known(
++        map,
++        vec![blocker((480., 490.), (520., 510.))]
++    ))));
++    // An UNKNOWN inventory (overflow) leaves the known-body `clear` at its legacy value but must never admit.
++    assert!(!station_mask(Some(StaticBlockerInventory::unknown(
++        map,
++        "5000 blockers exceed the carried bound 4096"
++    ))));
++}
+diff --git a/crates/ach-minibar/src/observation.rs b/crates/ach-minibar/src/observation.rs
+index eabd19f..69e7bf2 100644
+--- a/crates/ach-minibar/src/observation.rs
++++ b/crates/ach-minibar/src/observation.rs
+@@ -14,6 +14,20 @@ pub fn from_observation_with_terrain(
+     snapshot.known_terrain = Some(terrain);
+     Ok(snapshot)
+ }
++/// Terrain plus the public static-blocker inventory (ACH-1219). Both are immutable prepared-scenario facts.
++pub fn from_observation_with_public_map(
++    world: &minibar::World,
++    observation: &minibar::StrategyObservation,
++    terrain: std::sync::Arc<TerrainKnowledge>,
++    blockers: std::sync::Arc<ach_core::static_blockers::StaticBlockerInventory>,
++) -> Result<ActorSnapshot, AdapterError> {
++    let mut snapshot = from_observation_with_terrain(world, observation, terrain)?;
++    if blockers.map_size != snapshot.map_size || blockers.validate().is_err() {
++        return Err(err("public blocker inventory does not match actor map"));
++    }
++    snapshot.known_static_blockers = Some(blockers);
++    Ok(snapshot)
++}
+ pub fn actor_snapshot(world: &minibar::World, side: u8) -> Result<ActorSnapshot, AdapterError> {
+     let observation = world.observation(side).map_err(err)?;
+     from_observation(world, &observation)
+diff --git a/crates/ach-minibar/src/runner.rs b/crates/ach-minibar/src/runner.rs
+index a0786b2..1acebd0 100644
+--- a/crates/ach-minibar/src/runner.rs
++++ b/crates/ach-minibar/src/runner.rs
+@@ -396,6 +396,8 @@ pub struct PreparedEpisode {
+     map: Arc<minibar::CompiledMap>,
+     catalog: Arc<WorldCatalog>,
+     known_terrain: Arc<TerrainKnowledge>,
++    /// Immutable public map feature footprints, built once with the terrain (ACH-1219).
++    known_blockers: Arc<ach_core::static_blockers::StaticBlockerInventory>,
+ }
+ 
+ impl PreparedEpisode {
+@@ -434,6 +436,7 @@ impl PreparedEpisode {
+         let catalog = Arc::new(WorldCatalog::new(defs).map_err(err)?);
+         validate_catalog_inputs(c, &catalog)?;
+         let known_terrain = crate::terrain_knowledge::from_compiled_map(&map)?;
++        let known_blockers = crate::terrain_knowledge::static_blocker_inventory(&map);
+         Ok(Self {
+             map_size: c.map_size,
+             catalog_path: c.catalog_path.clone(),
+@@ -442,6 +445,7 @@ impl PreparedEpisode {
+             map,
+             catalog,
+             known_terrain,
++            known_blockers,
+         })
+     }
+ 
+@@ -1007,6 +1011,7 @@ fn run_prepared(
+     let minimum_initial_unit_value: [f64; 2] =
+         std::array::from_fn(|side| crate::evaluation::minimum_combat_value(&w, side as u8));
+     let known_terrain = Arc::clone(&prepared.known_terrain);
++    let known_blockers = Arc::clone(&prepared.known_blockers);
+     let mut controllers = vec![];
+     for side in 0..2 {
+         let mut config = c.bots[side as usize].clone();
+@@ -1091,7 +1096,12 @@ fn run_prepared(
+             host.stop(0, h);
+             let h = host.start();
+             let snapshot =
+-                observation::from_observation_with_terrain(&w, &o, Arc::clone(&known_terrain))?;
++                observation::from_observation_with_public_map(
++                    &w,
++                    &o,
++                    Arc::clone(&known_terrain),
++                    Arc::clone(&known_blockers),
++                )?;
+             if w.tick == 0
+                 && c.teams[side].is_none()
+                 && c.bots[side].mission == MissionKind::Raid
+diff --git a/crates/ach-minibar/src/terrain_knowledge.rs b/crates/ach-minibar/src/terrain_knowledge.rs
+index 965b5cc..10dc077 100644
+--- a/crates/ach-minibar/src/terrain_knowledge.rs
++++ b/crates/ach-minibar/src/terrain_knowledge.rs
+@@ -1,95 +1,251 @@
+-//! Immutable public static-map supplement. Enemy entities and dynamic occupancy
+-//! are deliberately absent; this is not a referee observation.
+-use crate::{AdapterError, err};
+-use ach_core::{
+-    Point2, TerrainKnowledge,
+-    terrain::{ElevationGrid, MovementLayer, PublicMetalNode},
+-};
+-use std::sync::Arc;
+-
+-/// Convert the actual compiled map once per prepared scenario, then share it
+-/// between both actors and all native polls. Never infer passability from height.
+-pub fn from_compiled_map(
+-    map: &minibar::CompiledMap,
+-) -> Result<Arc<TerrainKnowledge>, AdapterError> {
+-    use ach_core::terrain::{
+-        MAX_METAL_NODES, MAX_TERRAIN_CELLS, MAX_TERRAIN_LAYERS, MAX_TERRAIN_TOTAL_CELLS,
+-    };
+-    let cells = |cols: u32, rows: u32| {
+-        (cols as usize)
+-            .checked_mul(rows as usize)
+-            .filter(|count| *count > 0 && *count <= MAX_TERRAIN_CELLS)
+-            .ok_or_else(|| err("public terrain grid exceeds validated dimensions/cell limit"))
+-    };
+-    let mut total = cells(map.heights.cols, map.heights.rows)?;
+-    if total != map.heights.samples.len()
+-        || map.passability.len() > MAX_TERRAIN_LAYERS
+-        || map.metal_nodes.len() > MAX_METAL_NODES
+-    {
+-        return Err(err(
+-            "public terrain has inconsistent samples or excessive layers/nodes",
+-        ));
+-    }
+-    for layer in &map.passability {
+-        total = total
+-            .checked_add(cells(layer.cols, layer.rows)?)
+-            .filter(|count| *count <= MAX_TERRAIN_TOTAL_CELLS)
+-            .ok_or_else(|| err("public terrain exceeds total cell limit"))?;
+-    }
+-    // Native mask bits are intentionally private. Use the native checked cache
+-    // decoder once during preparation to validate them before is_passable can
+-    // index them. Never serialize/validate the map inside a 30 Hz actor poll.
+-    let verified = minibar::CompiledMap::from_cache_bytes(&map.to_cache_bytes()).map_err(err)?;
+-    let map = &verified;
+-    let heights = &map.heights;
+-    let mut layers = Vec::with_capacity(map.passability.len());
+-    for layer in &map.passability {
+-        let mut passable = Vec::with_capacity(layer.cols as usize * layer.rows as usize);
+-        for z in 0..layer.rows {
+-            for x in 0..layer.cols {
+-                passable.push(layer.is_passable(
+-                    (x as f32 + 0.5) * layer.cell_size_x,
+-                    (z as f32 + 0.5) * layer.cell_size_z,
+-                ));
+-            }
+-        }
+-        layers.push(MovementLayer {
+-            movement_class: layer.movement_class.clone(),
+-            cols: layer.cols,
+-            rows: layer.rows,
+-            cell_size_x: layer.cell_size_x,
+-            cell_size_z: layer.cell_size_z,
+-            passable,
+-        });
+-    }
+-    let knowledge = TerrainKnowledge {
+-        schema_version: 1,
+-        map_size: Point2::new(map.width, map.depth),
+-        heights: ElevationGrid {
+-            cols: heights.cols,
+-            rows: heights.rows,
+-            origin_x: heights.origin_x,
+-            origin_z: heights.origin_z,
+-            step_x: heights.step_x,
+-            step_z: heights.step_z,
+-            values: heights
+-                .samples
+-                .iter()
+-                .map(|value| heights.offset + *value as f32 * heights.scale)
+-                .collect(),
+-        },
+-        passability: layers,
+-        metal_nodes: map
+-            .metal_nodes
+-            .iter()
+-            .map(|node| PublicMetalNode {
+-                x: node.x,
+-                y: node.y,
+-                z: node.z,
+-                yield_value: node.yield_value,
+-            })
+-            .collect(),
+-    };
+-    knowledge.validate().map_err(err)?;
+-    Ok(Arc::new(knowledge))
+-}
++//! Immutable public static-map supplement. Enemy entities and dynamic occupancy
++//! are deliberately absent; this is not a referee observation.
++use crate::{AdapterError, err};
++use ach_core::{
++    Point2, TerrainKnowledge,
++    static_blockers::{MAX_PUBLIC_BLOCKERS, PublicBlocker, StaticBlockerInventory},
++    terrain::{ElevationGrid, MovementLayer, PublicMetalNode},
++};
++use std::sync::Arc;
++
++/// The map's initial feature footprints (`CompiledMap::static_blockers`) as one bounded inventory (ACH-1219).
++/// More than `MAX_PUBLIC_BLOCKERS` is reported `Unknown`, never truncated; an empty map is KNOWN-EMPTY. Build once per
++/// prepared scenario and share the `Arc`, like the terrain.
++pub fn static_blocker_inventory(map: &minibar::CompiledMap) -> Arc<StaticBlockerInventory> {
++    let size = Point2::new(map.width, map.depth);
++    let count = map.static_blockers.len();
++    if count > MAX_PUBLIC_BLOCKERS {
++        return Arc::new(StaticBlockerInventory::unknown(
++            size,
++            format!("{count} static blockers exceed the carried bound {MAX_PUBLIC_BLOCKERS}"),
++        ));
++    }
++    let inventory = StaticBlockerInventory::known(
++        size,
++        map.static_blockers
++            .iter()
++            .map(|b| PublicBlocker {
++                min: Point2::new(b.min_x, b.min_z),
++                max: Point2::new(b.max_x, b.max_z),
++                blocks_movement: b.blocks_movement,
++                crushable: b.crushable,
++            })
++            .collect(),
++    );
++    match inventory.validate() {
++        Ok(()) => Arc::new(inventory),
++        Err(_) => Arc::new(StaticBlockerInventory::unknown(
++            size,
++            "a static blocker footprint failed validation",
++        )),
++    }
++}
++
++/// Convert the actual compiled map once per prepared scenario, then share it
++/// between both actors and all native polls. Never infer passability from height.
++pub fn from_compiled_map(
++    map: &minibar::CompiledMap,
++) -> Result<Arc<TerrainKnowledge>, AdapterError> {
++    use ach_core::terrain::{
++        MAX_METAL_NODES, MAX_TERRAIN_CELLS, MAX_TERRAIN_LAYERS, MAX_TERRAIN_TOTAL_CELLS,
++    };
++    let cells = |cols: u32, rows: u32| {
++        (cols as usize)
++            .checked_mul(rows as usize)
++            .filter(|count| *count > 0 && *count <= MAX_TERRAIN_CELLS)
++            .ok_or_else(|| err("public terrain grid exceeds validated dimensions/cell limit"))
++    };
++    let mut total = cells(map.heights.cols, map.heights.rows)?;
++    if total != map.heights.samples.len()
++        || map.passability.len() > MAX_TERRAIN_LAYERS
++        || map.metal_nodes.len() > MAX_METAL_NODES
++    {
++        return Err(err(
++            "public terrain has inconsistent samples or excessive layers/nodes",
++        ));
++    }
++    for layer in &map.passability {
++        total = total
++            .checked_add(cells(layer.cols, layer.rows)?)
++            .filter(|count| *count <= MAX_TERRAIN_TOTAL_CELLS)
++            .ok_or_else(|| err("public terrain exceeds total cell limit"))?;
++    }
++    // Native mask bits are intentionally private. Use the native checked cache
++    // decoder once during preparation to validate them before is_passable can
++    // index them. Never serialize/validate the map inside a 30 Hz actor poll.
++    let verified = minibar::CompiledMap::from_cache_bytes(&map.to_cache_bytes()).map_err(err)?;
++    let map = &verified;
++    let heights = &map.heights;
++    let mut layers = Vec::with_capacity(map.passability.len());
++    for layer in &map.passability {
++        let mut passable = Vec::with_capacity(layer.cols as usize * layer.rows as usize);
++        for z in 0..layer.rows {
++            for x in 0..layer.cols {
++                passable.push(layer.is_passable(
++                    (x as f32 + 0.5) * layer.cell_size_x,
++                    (z as f32 + 0.5) * layer.cell_size_z,
++                ));
++            }
++        }
++        layers.push(MovementLayer {
++            movement_class: layer.movement_class.clone(),
++            cols: layer.cols,
++            rows: layer.rows,
++            cell_size_x: layer.cell_size_x,
++            cell_size_z: layer.cell_size_z,
++            passable,
++        });
++    }
++    let knowledge = TerrainKnowledge {
++        schema_version: 1,
++        map_size: Point2::new(map.width, map.depth),
++        heights: ElevationGrid {
++            cols: heights.cols,
++            rows: heights.rows,
++            origin_x: heights.origin_x,
++            origin_z: heights.origin_z,
++            step_x: heights.step_x,
++            step_z: heights.step_z,
++            values: heights
++                .samples
++                .iter()
++                .map(|value| heights.offset + *value as f32 * heights.scale)
++                .collect(),
++        },
++        passability: layers,
++        metal_nodes: map
++            .metal_nodes
++            .iter()
++            .map(|node| PublicMetalNode {
++                x: node.x,
++                y: node.y,
++                z: node.z,
++                yield_value: node.yield_value,
++            })
++            .collect(),
++    };
++    knowledge.validate().map_err(err)?;
++    Ok(Arc::new(knowledge))
++}
++
++#[cfg(test)]
++mod blocker_inventory_tests {
++    use super::*;
++    use ach_core::static_blockers::{InventoryKind, MAX_PUBLIC_BLOCKERS};
++
++    fn feature(
++        id: u32,
++        min: (f32, f32),
++        max: (f32, f32),
++        blocks_movement: bool,
++        crushable: bool,
++    ) -> minibar::StaticBlocker {
++        minibar::StaticBlocker {
++            feature_id: id,
++            definition: "rock".into(),
++            x: (min.0 + max.0) / 2.0,
++            y: 0.0,
++            z: (min.1 + max.1) / 2.0,
++            min_x: min.0,
++            min_z: min.1,
++            max_x: max.0,
++            max_z: max.1,
++            blocks_movement,
++            blocks_fire: false,
++            fire_height: 0.0,
++            crushable,
++            reclaimable: false,
++            reclaim_time: 0.0,
++            metal: 0.0,
++            energy: 0.0,
++            geothermal: false,
++        }
++    }
++    fn map_with(blockers: Vec<minibar::StaticBlocker>) -> minibar::CompiledMap {
++        let mut map = (*crate::fixtures::test_world().map).clone();
++        map.static_blockers = blockers;
++        map
++    }
++
++    #[test]
++    fn known_empty_bounded_and_overflow_inventories_stay_distinct() {
++        let empty = static_blocker_inventory(&map_with(vec![]));
++        assert_eq!(empty.kind(), InventoryKind::KnownEmpty);
++        assert!(empty.validate().is_ok());
++
++        let map = map_with(vec![
++            feature(1, (10.0, 10.0), (30.0, 40.0), true, false),
++            feature(2, (50.0, 50.0), (60.0, 60.0), false, true),
++        ]);
++        let inventory = static_blocker_inventory(&map);
++        assert_eq!(inventory.kind(), InventoryKind::BoundedComplete);
++        let carried = inventory.blockers();
++        assert_eq!(carried.len(), 2);
++        assert_eq!(carried[0].min, Point2::new(10.0, 10.0));
++        assert_eq!(carried[0].max, Point2::new(30.0, 40.0));
++        assert!(carried[0].blocks_movement && !carried[0].crushable);
++        assert!(!carried[1].blocks_movement && carried[1].crushable);
++        assert_eq!(inventory.map_size, Point2::new(map.width, map.depth));
++
++        // One past the bound is reported UNKNOWN, never truncated to the first 4096.
++        let many: Vec<_> = (0..=MAX_PUBLIC_BLOCKERS as u32)
++            .map(|id| feature(id + 1, (1.0, 1.0), (2.0, 2.0), true, false))
++            .collect();
++        let overflow = static_blocker_inventory(&map_with(many));
++        assert_eq!(overflow.kind(), InventoryKind::Unknown);
++        match &overflow.inventory {
++            ach_core::static_blockers::BlockerInventory::Unknown { reason } => {
++                assert!(reason.contains("exceed"), "{reason}")
++            }
++            other => panic!("expected an unknown inventory, got {other:?}"),
++        }
++        assert!(overflow.blockers().is_empty());
++        // Exactly the bound is complete.
++        let at_bound: Vec<_> = (0..MAX_PUBLIC_BLOCKERS as u32)
++            .map(|id| feature(id + 1, (1.0, 1.0), (2.0, 2.0), true, false))
++            .collect();
++        assert_eq!(
++            static_blocker_inventory(&map_with(at_bound)).kind(),
++            InventoryKind::BoundedComplete
++        );
++    }
++
++    #[test]
++    fn a_footprint_that_fails_validation_makes_the_whole_inventory_unknown() {
++        let bad = map_with(vec![
++            feature(1, (10.0, 10.0), (30.0, 40.0), true, false),
++            feature(2, (50.0, 50.0), (50.0, 60.0), true, false), // zero width
++        ]);
++        assert_eq!(static_blocker_inventory(&bad).kind(), InventoryKind::Unknown);
++    }
++
++    #[test]
++    fn the_public_map_snapshot_attaches_the_inventory_and_refuses_a_different_map() {
++        let world = crate::fixtures::test_world();
++        let terrain = from_compiled_map(&world.map).unwrap();
++        let blockers = static_blocker_inventory(&world.map);
++        let observation = world.observation(0).unwrap();
++        let snapshot = crate::observation::from_observation_with_public_map(
++            &world,
++            &observation,
++            Arc::clone(&terrain),
++            Arc::clone(&blockers),
++        )
++        .unwrap();
++        assert_eq!(snapshot.known_static_blockers.as_deref(), Some(&*blockers));
++        assert!(snapshot.validate().is_ok());
++        // The terrain-only path leaves the inventory UNKNOWN (absent), exactly as before.
++        let legacy =
++            crate::observation::from_observation_with_terrain(&world, &observation, terrain.clone())
++                .unwrap();
++        assert!(legacy.known_static_blockers.is_none());
++        let other = Arc::new(ach_core::static_blockers::StaticBlockerInventory::known(
++            Point2::new(1.0, 1.0),
++            vec![],
++        ));
++        assert!(
++            crate::observation::from_observation_with_public_map(&world, &observation, terrain, other)
++                .is_err()
++        );
++    }
++}

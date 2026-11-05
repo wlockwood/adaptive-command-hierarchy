@@ -1,0 +1,321 @@
+{
+  "task": "ACH-1057",
+  "scope": "Procedural faction/size/value sampling and opt-in initial squad configuration. No new learning run or promotion.",
+  "source_manifest_sha256": "975cdfd5131a28e9fa06dc8b47a93362e6c01040931aac4eaecb59112bdb52d4",
+  "canonical_bundle": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1057\\final\\generated",
+  "generated_cases": 24,
+  "both_sides_count_range": [
+    1,
+    295
+  ],
+  "faction_matchups": [
+    [
+      "armada",
+      "armada"
+    ],
+    [
+      "armada",
+      "cortex"
+    ],
+    [
+      "armada",
+      "legion"
+    ],
+    [
+      "cortex",
+      "armada"
+    ],
+    [
+      "cortex",
+      "cortex"
+    ],
+    [
+      "cortex",
+      "legion"
+    ],
+    [
+      "legion",
+      "armada"
+    ],
+    [
+      "legion",
+      "cortex"
+    ],
+    [
+      "legion",
+      "legion"
+    ]
+  ],
+  "regimes": {
+    "parity": 17,
+    "advantage": 4,
+    "disadvantage": 3
+  },
+  "required_outnumbered_cases": 8,
+  "actual_outnumbered_cases": 15,
+  "new_core_option": "initial_squad_size,default2,range1..32; generated1..16",
+  "rust_tests": {
+    "passed": 813,
+    "ignored": 1,
+    "failed": 0
+  },
+  "focused_python_tests": 25,
+  "clippy": true,
+  "fmt": true,
+  "release": true,
+  "native": {
+    "all_turn_calls": 61,
+    "preserved_composition_prototype_calls": 28,
+    "final_construction_calls": 24,
+    "final_cutoff_performance_calls": 4,
+    "full_horizon_sampled_calls": 3,
+    "unchanged_default_controls": 2,
+    "all_exits_zero": true,
+    "all_rejected_zero": true,
+    "all_disagreements_zero": true
+  },
+  "performance_cutoff_120_ticks": [
+    {
+      "mobile_counts": [
+        1,
+        4
+      ],
+      "seconds": 0.030999999959021807
+    },
+    {
+      "mobile_counts": [
+        14,
+        39
+      ],
+      "seconds": 0.06299999996554106
+    },
+    {
+      "mobile_counts": [
+        108,
+        182
+      ],
+      "seconds": 0.46799999999348074
+    },
+    {
+      "mobile_counts": [
+        295,
+        204
+      ],
+      "seconds": 1.1559999999590218
+    }
+  ],
+  "full_sampled": [
+    {
+      "id": "sampled-1",
+      "mobile_counts": [
+        1,
+        4
+      ],
+      "seconds": 0.0940000000409782,
+      "outcomes": [
+        {
+          "actor_completed": false,
+          "actor_reason": "lost_force",
+          "actor_status": "failed",
+          "delivered": false,
+          "delivered_on_time": false,
+          "economy": {
+            "energy_generated": 0.0,
+            "energy_overflow": 0.0,
+            "energy_spent": 0.0,
+            "energy_stored": 1000.0,
+            "idle_builder_seconds": 0.0,
+            "metal_generated": 0.0,
+            "metal_overflow": 0.0,
+            "metal_spent": 0.0,
+            "metal_stored": 0.0,
+            "stalled_build_power_seconds": 0.0
+          },
+          "losses": 1,
+          "mission": "raid",
+          "raid_target_damage_fraction": 0.08812811225652695,
+          "side": 0,
+          "success": false,
+          "surviving_units": 0
+        },
+        {
+          "actor_completed": true,
+          "actor_reason": "objective_met",
+          "actor_status": "completed",
+          "delivered": false,
+          "delivered_on_time": false,
+          "economy": {
+            "energy_generated": 0.0,
+            "energy_overflow": 0.0,
+            "energy_spent": 0.0,
+            "energy_stored": 1000.0,
+            "idle_builder_seconds": 110.00000573694706,
+            "metal_generated": 0.0,
+            "metal_overflow": 0.0,
+            "metal_spent": 0.0,
+            "metal_stored": 0.0,
+            "stalled_build_power_seconds": 0.0
+          },
+          "losses": 2,
+          "mission": "defend",
+          "protected_target": 4294967301,
+          "protected_target_health_deficit": 0.08812808990478516,
+          "protected_target_health_fraction": 0.9118719100952148,
+          "side": 1,
+          "success": true,
+          "surviving_units": 2
+        }
+      ]
+    },
+    {
+      "id": "sampled-14",
+      "mobile_counts": [
+        14,
+        39
+      ],
+      "seconds": 0.7820000000065193,
+      "outcomes": [
+        {
+          "actor_completed": false,
+          "actor_reason": "evidence_unavailable",
+          "actor_status": "failed",
+          "delivered": false,
+          "delivered_on_time": false,
+          "economy": {
+            "energy_generated": 0.0,
+            "energy_overflow": 0.0,
+            "energy_spent": 1000.0,
+            "energy_stored": 0.0,
+            "idle_builder_seconds": 0.0,
+            "metal_generated": 0.0,
+            "metal_overflow": 0.0,
+            "metal_spent": 0.0,
+            "metal_stored": 0.0,
+            "stalled_build_power_seconds": 0.0
+          },
+          "losses": 13,
+          "mission": "raid",
+          "raid_target_damage_fraction": 0.0,
+          "side": 0,
+          "success": false,
+          "surviving_units": 1
+        },
+        {
+          "actor_completed": true,
+          "actor_reason": "objective_met",
+          "actor_status": "completed",
+          "delivered": false,
+          "delivered_on_time": false,
+          "economy": {
+            "energy_generated": 0.0,
+            "energy_overflow": 0.0,
+            "energy_spent": 800.0,
+            "energy_stored": 200.0,
+            "idle_builder_seconds": 180.00000938773155,
+            "metal_generated": 0.0,
+            "metal_overflow": 0.0,
+            "metal_spent": 0.0,
+            "metal_stored": 0.0,
+            "stalled_build_power_seconds": 0.0
+          },
+          "losses": 31,
+          "mission": "defend",
+          "protected_target": 4294967349,
+          "protected_target_health_deficit": 0.0,
+          "protected_target_health_fraction": 1.0,
+          "side": 1,
+          "success": true,
+          "surviving_units": 8
+        }
+      ]
+    },
+    {
+      "id": "sampled-295",
+      "mobile_counts": [
+        295,
+        204
+      ],
+      "seconds": 79.93700000003446,
+      "outcomes": [
+        {
+          "actor_completed": true,
+          "actor_reason": "objective_met",
+          "actor_status": "completed",
+          "delivered": false,
+          "delivered_on_time": false,
+          "economy": {
+            "energy_generated": 0.0,
+            "energy_overflow": 0.0,
+            "energy_spent": 1000.0,
+            "energy_stored": 0.0,
+            "idle_builder_seconds": 280.00001460313797,
+            "metal_generated": 0.0,
+            "metal_overflow": 0.0,
+            "metal_spent": 0.0,
+            "metal_stored": 0.0,
+            "stalled_build_power_seconds": 0.0
+          },
+          "losses": 155,
+          "mission": "defend",
+          "protected_target": 4294967795,
+          "protected_target_health_deficit": 0.0,
+          "protected_target_health_fraction": 1.0,
+          "side": 0,
+          "success": true,
+          "surviving_units": 140
+        },
+        {
+          "actor_completed": false,
+          "actor_reason": "evidence_unavailable",
+          "actor_status": "failed",
+          "delivered": false,
+          "delivered_on_time": false,
+          "economy": {
+            "energy_generated": 0.0,
+            "energy_overflow": 0.0,
+            "energy_spent": 1000.0,
+            "energy_stored": 0.0,
+            "idle_builder_seconds": 0.0,
+            "metal_generated": 0.0,
+            "metal_overflow": 0.0,
+            "metal_spent": 0.0,
+            "metal_stored": 0.0,
+            "stalled_build_power_seconds": 0.0
+          },
+          "losses": 159,
+          "mission": "raid",
+          "raid_target_damage_fraction": 0.0,
+          "side": 1,
+          "success": false,
+          "surviving_units": 45
+        }
+      ]
+    }
+  ],
+  "default_controls": [
+    {
+      "id": "control-20v20-raid-a",
+      "matches": {
+        "summary": true,
+        "objective_success_ticks": true,
+        "final_state_hash": true
+      }
+    },
+    {
+      "id": "control-10v40-supported-withdraw-a",
+      "matches": {
+        "summary": true,
+        "objective_success_ticks": true,
+        "final_state_hash": true
+      }
+    }
+  ],
+  "limits": [
+    "Ground subset only; source-backed pools are extensible, not all faction units.",
+    "Terrain masks are authored geometry, not a BAR movement-slope parity claim.",
+    "Existing v2 learned count slots saturate at16 units/8 squads; unchanged.",
+    "Existing rewards remain count-weighted; value parity here is encounter generation only.",
+    "initial_squad_size changes initial grouping only; squad controllers remain heuristic.",
+    "Construction and armed-refuge withdrawal are separate missing generators."
+  ]
+}

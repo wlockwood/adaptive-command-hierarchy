@@ -1,0 +1,138 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index c54ea0f..d41da77 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -105,9 +105,9 @@ pub use viewer_protocol::{
+     ViewerFrameHeader, ViewerMap, ViewerMode, ViewerProtocolError,
+ };
+ pub use world::{
+-    BuildPreview, BuilderTask, BuilderTaskState, EntityLifecycle, EntityRole, ReclaimState,
+-    UnitDefId, World, WorldCatalog, WorldConfig, WorldEntity, WorldError, WorldEvent, WorldMetrics,
+-    WorldTeam,
++    BuildPreview, BuilderTask, BuilderTaskState, EntityLifecycle, EntityRole, MountFacts,
++    OwnWeaponFacts, ReclaimState, UnitDefId, World, WorldCatalog, WorldConfig, WorldEntity, WorldError,
++    WorldEvent, WorldMetrics, WorldTeam,
+ };
+ 
+ #[cfg(test)]
+diff --git a/src/world.rs b/src/world.rs
+index 511a118..5231812 100644
+--- a/src/world.rs
++++ b/src/world.rs
+@@ -509,6 +509,50 @@ pub struct WitnessedDestruction {
+     pub definition: String,
+ }
+ 
++/// Recorded state of one weapon mount (ACH-1218). Every value is read from the combat runtime exactly as it is; no
++/// readiness judgement is made here.
++#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
++pub struct MountFacts {
++    /// Index into the definition's weapon list, the same index the catalog export uses.
++    pub index: usize,
++    pub name: String,
++    pub range: f32,
++    pub manual_fire: bool,
++    pub stockpile: bool,
++    pub shield: bool,
++    pub interceptor: bool,
++    /// Per-shot resource spend the firing path takes from the owning team's pool.
++    pub energy_cost: f32,
++    pub metal_cost: f32,
++    /// Seconds until `reload_until` (0 when the mount has reloaded). Shared reload groups are already folded in.
++    pub reload_remaining: f32,
++    /// Rounds still queued in a burst; a mount with `shots_left > 0` is mid-burst.
++    pub shots_left: u16,
++    /// Ready rounds of a stockpiled mount; zero for every other mount.
++    pub stockpiled_rounds: u16,
++}
++
++/// Own-side, read-only combat facts for one entity at `tick` (ACH-1218). `None` from the accessor means unknown, never
++/// "not ready".
++#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
++pub struct OwnWeaponFacts {
++    pub tick: u64,
++    pub owner: u8,
++    pub definition: String,
++    /// Entity lifecycle is `Active` (not under construction, not pending activation).
++    pub active: bool,
++    pub enabled: bool,
++    pub powered: bool,
++    /// The entity is assigned a builder task; combat orders are not taken while it is.
++    pub building: bool,
++    pub alive: bool,
++    /// Paralyzed: stunned units neither reload nor fire.
++    pub stunned: bool,
++    /// The combat clock the reload times are measured against, seconds.
++    pub combat_time: f32,
++    pub mounts: Vec<MountFacts>,
++}
++
+ /// One deterministic strategic trial. Parallelism belongs around `World`, not
+ /// within `step`, so action and resource ordering remain reproducible.
+ pub struct World {
+@@ -605,6 +649,65 @@ impl World {
+             .unwrap_or_default()
+     }
+ 
++    /// Read-only weapon facts of ONE OWN entity (ACH-1218). Returns `None`, which means unknown, when combat is not
++    /// enabled, the entity is absent or not owned by `side`, or the combat runtime does not track it. An entity owned
++    /// by the other side is never described: this API cannot be used to read hidden enemy state.
++    pub fn own_weapon_facts(&self, side: u8, entity: EntityId) -> Option<OwnWeaponFacts> {
++        let combat = self.combat.as_ref()?;
++        let record = self.entities.get(entity)?;
++        if side >= 2 || record.owner != side {
++            return None;
++        }
++        let definition = self.catalog.get(record.definition)?;
++        let unit = combat.stepper.combatant(entity.to_raw())?;
++        if unit.definition.weapons.len() != unit.weapons.len() {
++            return None;
++        }
++        let time = combat.stepper.time();
++        let mounts = unit
++            .definition
++            .weapons
++            .iter()
++            .zip(&unit.weapons)
++            .enumerate()
++            .map(|(index, (weapon, state))| MountFacts {
++                index,
++                name: weapon.name.clone(),
++                range: weapon.range,
++                manual_fire: weapon.manual_fire,
++                stockpile: weapon.stockpile,
++                shield: weapon.is_shield,
++                interceptor: weapon.interceptor != 0,
++                energy_cost: weapon.energy_cost,
++                metal_cost: weapon.metal_cost,
++                reload_remaining: if time + 1e-6 >= state.reload_until {
++                    0.0
++                } else {
++                    state.reload_until - time
++                },
++                shots_left: state.shots_left,
++                stockpiled_rounds: if weapon.stockpile {
++                    state.stockpiled_rounds
++                } else {
++                    0
++                },
++            })
++            .collect();
++        Some(OwnWeaponFacts {
++            tick: self.tick,
++            owner: record.owner,
++            definition: definition.name.clone(),
++            active: record.is_active(),
++            enabled: record.enabled,
++            powered: record.powered,
++            building: self.builder_tasks.contains_key(&entity),
++            alive: unit.alive,
++            stunned: unit.stunned,
++            combat_time: time,
++            mounts,
++        })
++    }
++
+     /// Number of oldest events discarded at the per-side 1024-event bound.
+     pub fn witnessed_destruction_overflow(&self, side: u8) -> u64 {
+         self.witnessed_destruction_overflow

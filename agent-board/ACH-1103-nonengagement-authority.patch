@@ -1,0 +1,321 @@
+diff --git a/crates/ach-core/src/team/reserve_runtime.rs b/crates/ach-core/src/team/reserve_runtime.rs
+--- a/crates/ach-core/src/team/reserve_runtime.rs
++++ b/crates/ach-core/src/team/reserve_runtime.rs
+@@ -353,5 +353,5 @@
+     }
+ 
+-    fn authority(
++    fn non_engagement_authority(
+         s: &ActorSnapshot,
+         ctx: &MissionCtx,
+@@ -363,6 +363,5 @@
+             .own(unit)
+             .ok_or(DeliveryError(DeliveryReason::OwnObservationUnavailable))?;
+-        let profile = s
+-            .profiles
++        s.profiles
+             .get(&own.definition)
+             .ok_or(DeliveryError(DeliveryReason::GuardUnknown))?;
+@@ -371,9 +370,11 @@
+         // the current legal facts, without running the gated positioner.
+         // combat_positioning.rs retains the exact Defend target's 256-unit cap
+-        // and threat exclusions for non-engaged members. Height bands require
+-        // a richer proof than this supplied-force adapter can provide.
+-        if profile.combat.range_envelope.is_some() || profile.combat.primary_ballistic {
+-            return Err(DeliveryError(DeliveryReason::GuardUnknown));
+-        }
++        // and threat exclusions for non-engaged members. An own weapon envelope
++        // is not itself a firing station: this path imports no engagement,
++        // target-sight, held/scout or fixed-station assignment. It serves only
++        // free reserves and pre-generation-gated delivery episodes, with an
++        // acknowledged native reset before target-free, nonpursuing movement.
++        // Thus no own height-dependent firing band exists here. Actual such
++        // guards still fail D3; enemy reach uncertainty is checked below.
+         let mut minimum_ranges = vec![];
+         for contact in &s.contacts {
+@@ -526,5 +527,5 @@
+                 observation.anchor = self.delivery_anchor(s, ctx, &eligible);
+                 let authority =
+-                    match Self::authority(s, ctx, key.unit, key.receiver_token, guard_origin) {
++                    match Self::non_engagement_authority(s, ctx, key.unit, key.receiver_token, guard_origin) {
+                         Ok(authority) => authority,
+                         Err(DeliveryError(reason)) => {
+@@ -666,5 +667,5 @@
+                 };
+                 let Some(own) = s.own(unit) else { continue };
+-                let authority = match Self::authority(s, ctx, unit, token, own.position) {
++                let authority = match Self::non_engagement_authority(s, ctx, unit, token, own.position) {
+                     Ok(authority) => authority,
+                     Err(DeliveryError(reason)) => {
+diff --git a/crates/ach-core/tests/reserve_delivery_geometry.rs b/crates/ach-core/tests/reserve_delivery_geometry.rs
+--- a/crates/ach-core/tests/reserve_delivery_geometry.rs
++++ b/crates/ach-core/tests/reserve_delivery_geometry.rs
+@@ -129,4 +129,24 @@
+     );
+ }
++
++#[test]
++fn an_actual_height_dependent_firing_station_guard_remains_unsupported() {
++    let (s, mut authority) = fixture();
++    authority.guard.height_dependent_station = true;
++    assert_eq!(
++        qualify(&GeometryInput {
++            snapshot: &s,
++            authority: &authority,
++            source_token: authority.token,
++            eligible_members: &[UnitId(2)],
++            protected_asset: None
++        }),
++        Err(DeliveryError(DeliveryReason::GuardUnknown))
++    );
++    assert_eq!(
++        validate_step(&step(&s, &authority)),
++        Err(DeliveryError(DeliveryReason::GuardUnknown))
++    );
++}
+ #[test]
+ fn checks_full_chord_static_body_and_current_guard() {
+diff --git a/crates/ach-minibar/tests/reserve_current_catalog_authority.rs b/crates/ach-minibar/tests/reserve_current_catalog_authority.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/ach-minibar/tests/reserve_current_catalog_authority.rs
+@@ -0,0 +1,239 @@
++//! Current source profiles and pure actor snapshots; zero World construction.
++use ach_core::{team::*, *};
++use ach_minibar::{EpisodeConfig, PreparedEpisode};
++use std::{collections::BTreeMap, path::PathBuf};
++
++fn fixture(definition: &str) -> (TeamConfig, ActorSnapshot) {
++    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
++    let mut config: EpisodeConfig = serde_json::from_slice(
++        &std::fs::read(
++            root.join("runs/ach-board-20261103/reserve-current-catalog-inputs/scenario.json"),
++        )
++        .unwrap(),
++    )
++    .unwrap();
++    let catalog = minibar::catalog::load_catalog(config.catalog_path.as_ref().unwrap()).unwrap();
++    let native = &catalog.units[definition];
++    let source = ach_minibar::observation::profile(native);
++    assert!(
++        source.combat.range_envelope.is_some(),
++        "positive input must retain current source reach metadata"
++    );
++    assert_eq!(source.combat.primary_ballistic, definition == "armpw");
++    let value = source.cost.metal + source.cost.energy / 60.;
++    for spawn in &mut config.spawns {
++        if spawn.definition == "armpw" {
++            spawn.definition = definition.into();
++        }
++    }
++    for bot in &mut config.bots {
++        bot.product = definition.into();
++    }
++    for platoon in &mut config.teams[0].as_mut().unwrap().platoons {
++        platoon.settings.product = definition.into();
++        platoon.desired_combat_value = value * if platoon.id == PlatoonId(1) { 2. } else { 1. };
++    }
++    PreparedEpisode::new(&config).unwrap(); // Pure capability/map/catalog preflight.
++    let json = std::fs::read_to_string(config.map_path.as_ref().unwrap()).unwrap();
++    let (map, _) = minibar::MapSource::from_json(&json, Default::default()).unwrap();
++    let map = minibar::CompiledMap::compile(map).unwrap();
++    let mut snapshot = ActorSnapshot::empty(0, Tick(0), config.map_size);
++    snapshot.resources = config.starting_resources;
++    snapshot.known_terrain = Some(ach_minibar::terrain_knowledge::from_compiled_map(&map).unwrap());
++    snapshot.known_static_blockers = Some(
++        ach_minibar::terrain_knowledge::static_blocker_inventory(&map),
++    );
++    snapshot.profiles = catalog
++        .units
++        .iter()
++        .map(|(name, definition)| (name.clone(), ach_minibar::observation::profile(definition)))
++        .collect();
++    let mut names = BTreeMap::new();
++    for (index, spawn) in config.spawns.iter().enumerate() {
++        let id = UnitId(index as u64 + 1);
++        names.insert(spawn.name.clone().unwrap(), (spawn.side, id));
++        if spawn.side != 0 {
++            continue;
++        }
++        let native = &catalog.units[&spawn.definition];
++        let profile = &snapshot.profiles[&spawn.definition];
++        snapshot.units.push(OwnUnit {
++            id,
++            definition: spawn.definition.clone(),
++            position: spawn.position,
++            health: native.health,
++            max_health: native.health,
++            active: true,
++            role: profile.role,
++            range: profile.range,
++            speed: profile.speed,
++        });
++        if profile.role == UnitRole::Combat {
++            let class = native.strategic.movement_class.clone().unwrap();
++            assert!(
++                snapshot
++                    .known_terrain
++                    .as_ref()
++                    .unwrap()
++                    .passability
++                    .iter()
++                    .any(|m| m.movement_class == class),
++                "source class must have explicit map mask"
++            );
++            snapshot.own_movement_classes.insert(id, class);
++        }
++    }
++    snapshot.validate().unwrap();
++    let team = config.teams[0]
++        .as_ref()
++        .unwrap()
++        .resolve(&names, &snapshot)
++        .unwrap();
++    (team, snapshot)
++}
++
++fn contact(definition: Option<&str>) -> Contact {
++    Contact {
++        id: UnitId(9000),
++        position: Point2::new(2390., 2048.),
++        identity: definition.map(str::to_owned),
++        health_fraction: Some(1.),
++        visibility: Visibility::LineOfSight,
++        age_seconds: 0.,
++        position_error: 0.,
++    }
++}
++
++#[test]
++fn current_recoil_own_profiles_can_enter_nonengagement_delivery_without_inventing_a_firing_station()
++{
++    for definition in ["armpw", "armrock"] {
++        for unarmed in [false, true] {
++            let (config, mut snapshot) = fixture(definition);
++            if unarmed {
++                snapshot.contacts.push(contact(Some("armsolar")));
++            }
++            let original = snapshot.profiles[definition].clone();
++            let mut runtime = TeamRuntime::new(config).unwrap();
++            let first = runtime.step(&snapshot, &Default::default()).unwrap();
++            let report = first.decision.reserve_delivery.as_ref().unwrap();
++            assert_eq!(
++                report.admitted_this_tick, 1,
++                "{definition},unarmed={unarmed}: {report:?}"
++            );
++            assert_eq!(report.counts, [1, 0, 0, 0, 0]);
++            assert_eq!(first.decision.transfers.len(), 1);
++            let transfer = &first.decision.transfers[0];
++            assert_eq!(transfer.unit, UnitId(2));
++            assert_eq!(transfer.new_epoch, transfer.old_epoch + 1);
++            let reset = first
++                .commands
++                .iter()
++                .filter(|p| p.command.unit() == UnitId(2))
++                .collect::<Vec<_>>();
++            assert_eq!(reset.len(), 2);
++            assert!(reset.iter().all(|p| matches!(
++                p.command,
++                CoreCommand::CancelOrders { .. } | CoreCommand::SetFireTarget { target: None, .. }
++            )));
++            let feedback = AdapterFeedback {
++                commands: first
++                    .commands
++                    .iter()
++                    .map(|p| CommandResult {
++                        proposal: p.id,
++                        accepted: true,
++                        reason: None,
++                    })
++                    .collect(),
++                ..Default::default()
++            };
++            snapshot.tick = Tick(1);
++            let second = runtime.step(&snapshot, &feedback).unwrap();
++            assert!(
++                second.commands.iter().any(|p| p.command.unit() == UnitId(2)
++                    && matches!(
++                        p.command,
++                        CoreCommand::CombatIntent {
++                            destination: Some(_),
++                            target: None,
++                            pursuit: false,
++                            ..
++                        }
++                    )),
++                "acknowledged pending path must emit real source command"
++            );
++            assert!(
++                second
++                    .decision
++                    .reserve_delivery
++                    .unwrap()
++                    .gated_units
++                    .contains(&UnitId(2))
++            );
++            assert_eq!(
++                snapshot.profiles[definition], original,
++                "source weapon metadata must remain intact"
++            );
++        }
++    }
++}
++
++#[test]
++fn enemy_reach_unknown_source_and_missing_movement_facts_still_refuse() {
++    for case in 0..4 {
++        let (config, mut snapshot) = fixture("armpw");
++        match case {
++            0 => snapshot.contacts.push(contact(None)),
++            1 => snapshot.contacts.push(contact(Some("armwar"))),
++            2 => {
++                snapshot.profiles.remove("armpw");
++            }
++            _ => {
++                snapshot.own_movement_classes.remove(&UnitId(2));
++            }
++        }
++        let result = TeamRuntime::new(config)
++            .unwrap()
++            .step(&snapshot, &Default::default())
++            .unwrap();
++        let report = result.decision.reserve_delivery.unwrap();
++        assert_eq!(report.transfers, 0, "case{case}");
++        if case < 2 {
++            assert!(report.defers.iter().any(|d| d.reason == "guard_unknown"));
++        }
++    }
++}
++
++#[test]
++fn already_assigned_sources_and_asset_authority_are_never_released_by_own_weapon_metadata() {
++    let (mut config, snapshot) = fixture("armpw");
++    config.reserve.clear();
++    config.platoons[0].members.push(UnitId(2));
++    config.platoons[0].desired_combat_value = 207.;
++    let result = TeamRuntime::new(config)
++        .unwrap()
++        .step(&snapshot, &Default::default())
++        .unwrap();
++    assert_eq!(
++        result.decision.reserve_delivery.unwrap().transfers,
++        0,
++        "assigned tactical/engaged source is not free reserve"
++    );
++    let (config, mut snapshot) = fixture("armpw");
++    snapshot
++        .units
++        .iter_mut()
++        .find(|u| u.id == UnitId(1))
++        .unwrap()
++        .position = Point2::new(2650., 2048.);
++    let result = TeamRuntime::new(config)
++        .unwrap()
++        .step(&snapshot, &Default::default())
++        .unwrap();
++    assert_eq!(
++        result.decision.reserve_delivery.unwrap().transfers,
++        0,
++        "reserve inside asset leash cannot pursue a receiver beyond it"
++    );
++}

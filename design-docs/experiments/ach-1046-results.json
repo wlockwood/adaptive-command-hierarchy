@@ -1,0 +1,1541 @@
+{
+  "schema_version": 1,
+  "scope": "22 standalone native calls; exposed cases, no training or promotion",
+  "runner_sha256": "e688da8af4137e847ab9ad3eae00dc324adb64cf3dc7a94456f52decd32a3af2",
+  "bundle_manifest_sha256": "e7e1ca342881887fc857df663a08af02216790bb0f0adcb70399c30e71cb0686",
+  "build": {
+    "ach": {
+      "content_fingerprint": "7b9f87784dee3449",
+      "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+      "source_files": 159
+    },
+    "minibar": {
+      "content_fingerprint": "c66ab00f98ca2d39",
+      "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+      "source_files": 61
+    },
+    "source_identity_stage": "cargo-build"
+  },
+  "calls": 22,
+  "all_exit_zero": true,
+  "rejected": 0,
+  "completion_disagreements": 0,
+  "full_capture_bytes": 392692857,
+  "rows": [
+    {
+      "id": "20v20-raid-a-default",
+      "case": "20v20-raid-a",
+      "arm": "default",
+      "seed": 701,
+      "seconds": 0.5,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 1018,
+        "name": "20v20-raid-a",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 12,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 8
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 19,
+            "mission": "defend",
+            "protected_target": 4294967336,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 1
+          }
+        ],
+        "proposed": 4667,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 701,
+        "suppressed": 3649,
+        "terminated": true,
+        "ticks": 2485,
+        "tiers": {
+          "operations": 2,
+          "platoon": 3352,
+          "quartermaster": 2,
+          "squad": 332,
+          "strategy": 34,
+          "unit": 664
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        2484,
+        null
+      ],
+      "final_state_hash": 11382426902474760302
+    },
+    {
+      "id": "20v20-raid-a-experimental",
+      "case": "20v20-raid-a",
+      "arm": "experimental",
+      "seed": 701,
+      "seconds": 0.5,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 1018,
+        "name": "20v20-raid-a",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 12,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 8
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 19,
+            "mission": "defend",
+            "protected_target": 4294967336,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 1
+          }
+        ],
+        "proposed": 4667,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 701,
+        "suppressed": 3649,
+        "terminated": true,
+        "ticks": 2485,
+        "tiers": {
+          "operations": 2,
+          "platoon": 3352,
+          "quartermaster": 2,
+          "squad": 332,
+          "strategy": 34,
+          "unit": 664
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        2484,
+        null
+      ],
+      "final_state_hash": 11382426902474760302
+    },
+    {
+      "id": "20v20-raid-b-default",
+      "case": "20v20-raid-b",
+      "arm": "default",
+      "seed": 709,
+      "seconds": 0.48400000005494803,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 1020,
+        "name": "20v20-raid-b",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 13,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 7
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 16,
+            "mission": "defend",
+            "protected_target": 4294967336,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 4
+          }
+        ],
+        "proposed": 5010,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 709,
+        "suppressed": 3990,
+        "terminated": true,
+        "ticks": 2629,
+        "tiers": {
+          "operations": 2,
+          "platoon": 3545,
+          "quartermaster": 2,
+          "squad": 352,
+          "strategy": 36,
+          "unit": 704
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        2624,
+        null
+      ],
+      "final_state_hash": 2733632664950657440
+    },
+    {
+      "id": "20v20-raid-b-experimental",
+      "case": "20v20-raid-b",
+      "arm": "experimental",
+      "seed": 709,
+      "seconds": 0.4690000000409782,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 1020,
+        "name": "20v20-raid-b",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 13,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 7
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 16,
+            "mission": "defend",
+            "protected_target": 4294967336,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 4
+          }
+        ],
+        "proposed": 5010,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 709,
+        "suppressed": 3990,
+        "terminated": true,
+        "ticks": 2629,
+        "tiers": {
+          "operations": 2,
+          "platoon": 3545,
+          "quartermaster": 2,
+          "squad": 352,
+          "strategy": 36,
+          "unit": 704
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        2624,
+        null
+      ],
+      "final_state_hash": 2733632664950657440
+    },
+    {
+      "id": "20v20-defend-a-default",
+      "case": "20v20-defend-a",
+      "arm": "default",
+      "seed": 701,
+      "seconds": 0.4530000000959262,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 2167,
+        "name": "20v20-defend-a",
+        "outcomes": [
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 14,
+            "mission": "defend",
+            "protected_target": 4294967336,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 0,
+            "success": false,
+            "surviving_units": 6
+          },
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 14,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 1,
+            "success": true,
+            "surviving_units": 6
+          }
+        ],
+        "proposed": 4943,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 701,
+        "suppressed": 2776,
+        "terminated": true,
+        "ticks": 2491,
+        "tiers": {
+          "operations": 2,
+          "platoon": 3383,
+          "quartermaster": 2,
+          "squad": 334,
+          "strategy": 34,
+          "unit": 668
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        null,
+        2490
+      ],
+      "final_state_hash": 5447644493842099810
+    },
+    {
+      "id": "20v20-defend-a-experimental",
+      "case": "20v20-defend-a",
+      "arm": "experimental",
+      "seed": 701,
+      "seconds": 0.43700000003445894,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 1593,
+        "name": "20v20-defend-a",
+        "outcomes": [
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 15,
+            "mission": "defend",
+            "protected_target": 4294967336,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 0,
+            "success": false,
+            "surviving_units": 5
+          },
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 14,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 1,
+            "success": true,
+            "surviving_units": 6
+          }
+        ],
+        "proposed": 4772,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 701,
+        "suppressed": 3179,
+        "terminated": true,
+        "ticks": 2491,
+        "tiers": {
+          "operations": 2,
+          "platoon": 3557,
+          "quartermaster": 2,
+          "squad": 334,
+          "strategy": 34,
+          "unit": 668
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        null,
+        2488
+      ],
+      "final_state_hash": 4636301445076715931
+    },
+    {
+      "id": "20v20-defend-b-default",
+      "case": "20v20-defend-b",
+      "arm": "default",
+      "seed": 709,
+      "seconds": 0.375,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 1769,
+        "name": "20v20-defend-b",
+        "outcomes": [
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 16,
+            "mission": "defend",
+            "protected_target": 4294967336,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 0,
+            "success": false,
+            "surviving_units": 4
+          },
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 12,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 1,
+            "success": true,
+            "surviving_units": 8
+          }
+        ],
+        "proposed": 4338,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 709,
+        "suppressed": 2569,
+        "terminated": true,
+        "ticks": 2143,
+        "tiers": {
+          "operations": 2,
+          "platoon": 2905,
+          "quartermaster": 2,
+          "squad": 286,
+          "strategy": 30,
+          "unit": 572
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        null,
+        2137
+      ],
+      "final_state_hash": 1799983873975133940
+    },
+    {
+      "id": "20v20-defend-b-experimental",
+      "case": "20v20-defend-b",
+      "arm": "experimental",
+      "seed": 709,
+      "seconds": 0.5929999999934807,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 2412,
+        "name": "20v20-defend-b",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 13,
+            "mission": "defend",
+            "protected_target": 4294967336,
+            "protected_target_health_deficit": 0.7830997705459595,
+            "protected_target_health_fraction": 0.21690019965171814,
+            "side": 0,
+            "success": true,
+            "surviving_units": 7
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 16,
+            "mission": "raid",
+            "raid_target_damage_fraction": 0.7830998301506042,
+            "side": 1,
+            "success": false,
+            "surviving_units": 4
+          }
+        ],
+        "proposed": 5947,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 709,
+        "suppressed": 3535,
+        "terminated": true,
+        "ticks": 3900,
+        "tiers": {
+          "operations": 2,
+          "platoon": 5565,
+          "quartermaster": 2,
+          "squad": 520,
+          "strategy": 52,
+          "unit": 1040
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        3900,
+        null
+      ],
+      "final_state_hash": 5850332348302234551
+    },
+    {
+      "id": "10v40-supported-withdraw-a-default",
+      "case": "10v40-supported-withdraw-a",
+      "arm": "default",
+      "seed": 701,
+      "seconds": 0.75,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 1980,
+        "name": "10v40-supported-withdraw-a",
+        "outcomes": [
+          {
+            "actor_completed": false,
+            "actor_reason": "deadline_exceeded",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 1,
+            "mission": "withdraw",
+            "side": 0,
+            "success": false,
+            "surviving_units": 9
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 2,
+            "mission": "raid",
+            "raid_target_damage_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 38
+          }
+        ],
+        "proposed": 11357,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 701,
+        "suppressed": 9377,
+        "terminated": true,
+        "ticks": 3600,
+        "tiers": {
+          "operations": 2,
+          "platoon": 1207,
+          "quartermaster": 2,
+          "squad": 480,
+          "strategy": 48,
+          "unit": 960
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        null,
+        null
+      ],
+      "final_state_hash": 6462142436763719999
+    },
+    {
+      "id": "10v40-supported-withdraw-a-experimental",
+      "case": "10v40-supported-withdraw-a",
+      "arm": "experimental",
+      "seed": 701,
+      "seconds": 0.7339999999385327,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 1858,
+        "name": "10v40-supported-withdraw-a",
+        "outcomes": [
+          {
+            "actor_completed": false,
+            "actor_reason": "deadline_exceeded",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 5,
+            "mission": "withdraw",
+            "side": 0,
+            "success": false,
+            "surviving_units": 5
+          },
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 6,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 1,
+            "success": true,
+            "surviving_units": 34
+          }
+        ],
+        "proposed": 9724,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 701,
+        "suppressed": 7866,
+        "terminated": true,
+        "ticks": 3600,
+        "tiers": {
+          "operations": 2,
+          "platoon": 987,
+          "quartermaster": 2,
+          "squad": 480,
+          "strategy": 48,
+          "unit": 807
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        null,
+        798
+      ],
+      "final_state_hash": 10885942963525127838
+    },
+    {
+      "id": "10v40-supported-withdraw-b-default",
+      "case": "10v40-supported-withdraw-b",
+      "arm": "default",
+      "seed": 709,
+      "seconds": 0.75,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 2504,
+        "name": "10v40-supported-withdraw-b",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 0,
+            "mission": "withdraw",
+            "side": 0,
+            "success": true,
+            "surviving_units": 10
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 4,
+            "mission": "raid",
+            "raid_target_damage_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 36
+          }
+        ],
+        "proposed": 11209,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 709,
+        "suppressed": 8705,
+        "terminated": true,
+        "ticks": 3600,
+        "tiers": {
+          "operations": 2,
+          "platoon": 768,
+          "quartermaster": 2,
+          "squad": 480,
+          "strategy": 48,
+          "unit": 960
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        966,
+        null
+      ],
+      "final_state_hash": 2484568959260223710
+    },
+    {
+      "id": "10v40-supported-withdraw-b-experimental",
+      "case": "10v40-supported-withdraw-b",
+      "arm": "experimental",
+      "seed": 709,
+      "seconds": 0.8439999999245629,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 3187,
+        "name": "10v40-supported-withdraw-b",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 8,
+            "mission": "withdraw",
+            "side": 0,
+            "success": true,
+            "surviving_units": 2
+          },
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 13,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 1,
+            "success": true,
+            "surviving_units": 27
+          }
+        ],
+        "proposed": 4608,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 709,
+        "suppressed": 1421,
+        "terminated": true,
+        "ticks": 1645,
+        "tiers": {
+          "operations": 2,
+          "platoon": 674,
+          "quartermaster": 2,
+          "squad": 220,
+          "strategy": 22,
+          "unit": 452
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        1644,
+        1644
+      ],
+      "final_state_hash": 5702246727504651065
+    },
+    {
+      "id": "20v40-supported-withdraw-a-default",
+      "case": "20v40-supported-withdraw-a",
+      "arm": "default",
+      "seed": 701,
+      "seconds": 0.7959999999729916,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 2090,
+        "name": "20v40-supported-withdraw-a",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 0,
+            "mission": "withdraw",
+            "side": 0,
+            "success": true,
+            "surviving_units": 20
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 2,
+            "mission": "raid",
+            "raid_target_damage_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 38
+          }
+        ],
+        "proposed": 13978,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 701,
+        "suppressed": 11888,
+        "terminated": true,
+        "ticks": 3600,
+        "tiers": {
+          "operations": 2,
+          "platoon": 739,
+          "quartermaster": 2,
+          "squad": 480,
+          "strategy": 48,
+          "unit": 960
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        794,
+        null
+      ],
+      "final_state_hash": 3437943162434437654
+    },
+    {
+      "id": "20v40-supported-withdraw-a-experimental",
+      "case": "20v40-supported-withdraw-a",
+      "arm": "experimental",
+      "seed": 701,
+      "seconds": 1.0,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 3074,
+        "name": "20v40-supported-withdraw-a",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 19,
+            "mission": "withdraw",
+            "side": 0,
+            "success": true,
+            "surviving_units": 1
+          },
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 20,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 1,
+            "success": true,
+            "surviving_units": 20
+          }
+        ],
+        "proposed": 5639,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 701,
+        "suppressed": 2565,
+        "terminated": true,
+        "ticks": 2119,
+        "tiers": {
+          "operations": 2,
+          "platoon": 862,
+          "quartermaster": 2,
+          "squad": 284,
+          "strategy": 30,
+          "unit": 553
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        2116,
+        2024
+      ],
+      "final_state_hash": 1232804683154944530
+    },
+    {
+      "id": "20v40-supported-withdraw-b-default",
+      "case": "20v40-supported-withdraw-b",
+      "arm": "default",
+      "seed": 709,
+      "seconds": 0.7809999999590218,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 2450,
+        "name": "20v40-supported-withdraw-b",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 0,
+            "mission": "withdraw",
+            "side": 0,
+            "success": true,
+            "surviving_units": 20
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 1,
+            "mission": "raid",
+            "raid_target_damage_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 39
+          }
+        ],
+        "proposed": 14187,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 709,
+        "suppressed": 11737,
+        "terminated": true,
+        "ticks": 3600,
+        "tiers": {
+          "operations": 2,
+          "platoon": 729,
+          "quartermaster": 2,
+          "squad": 480,
+          "strategy": 48,
+          "unit": 960
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        729,
+        null
+      ],
+      "final_state_hash": 4449094700978393518
+    },
+    {
+      "id": "20v40-supported-withdraw-b-experimental",
+      "case": "20v40-supported-withdraw-b",
+      "arm": "experimental",
+      "seed": 709,
+      "seconds": 0.875,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 2025,
+        "name": "20v40-supported-withdraw-b",
+        "outcomes": [
+          {
+            "actor_completed": false,
+            "actor_reason": "deadline_exceeded",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 15,
+            "mission": "withdraw",
+            "side": 0,
+            "success": false,
+            "surviving_units": 5
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 10,
+            "mission": "raid",
+            "raid_target_damage_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 30
+          }
+        ],
+        "proposed": 9320,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 709,
+        "suppressed": 7295,
+        "terminated": true,
+        "ticks": 3600,
+        "tiers": {
+          "operations": 2,
+          "platoon": 1466,
+          "quartermaster": 2,
+          "squad": 480,
+          "strategy": 48,
+          "unit": 782
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        null,
+        null
+      ],
+      "final_state_hash": 791461101709734216
+    },
+    {
+      "id": "40v10-raid-a-default",
+      "case": "40v10-raid-a",
+      "arm": "default",
+      "seed": 701,
+      "seconds": 0.6879999999655411,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 2564,
+        "name": "40v10-raid-a",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 16,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 24
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 6,
+            "mission": "defend",
+            "protected_target": 4294967346,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 4
+          }
+        ],
+        "proposed": 4845,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 701,
+        "suppressed": 2281,
+        "terminated": true,
+        "ticks": 1687,
+        "tiers": {
+          "operations": 2,
+          "platoon": 2320,
+          "quartermaster": 2,
+          "squad": 226,
+          "strategy": 24,
+          "unit": 538
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        1685,
+        null
+      ],
+      "final_state_hash": 11470599734125941407
+    },
+    {
+      "id": "40v10-raid-a-experimental",
+      "case": "40v10-raid-a",
+      "arm": "experimental",
+      "seed": 701,
+      "seconds": 0.6869999999180436,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 2564,
+        "name": "40v10-raid-a",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 16,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 24
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 6,
+            "mission": "defend",
+            "protected_target": 4294967346,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 4
+          }
+        ],
+        "proposed": 4845,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 701,
+        "suppressed": 2281,
+        "terminated": true,
+        "ticks": 1687,
+        "tiers": {
+          "operations": 2,
+          "platoon": 2320,
+          "quartermaster": 2,
+          "squad": 226,
+          "strategy": 24,
+          "unit": 538
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        1685,
+        null
+      ],
+      "final_state_hash": 11470599734125941407
+    },
+    {
+      "id": "40v10-raid-b-default",
+      "case": "40v10-raid-b",
+      "arm": "default",
+      "seed": 709,
+      "seconds": 0.7810000000754371,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 2736,
+        "name": "40v10-raid-b",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 17,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 23
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 7,
+            "mission": "defend",
+            "protected_target": 4294967346,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 3
+          }
+        ],
+        "proposed": 5222,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 709,
+        "suppressed": 2486,
+        "terminated": true,
+        "ticks": 1873,
+        "tiers": {
+          "operations": 2,
+          "platoon": 2560,
+          "quartermaster": 2,
+          "squad": 250,
+          "strategy": 26,
+          "unit": 500
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        1870,
+        null
+      ],
+      "final_state_hash": 10144328292011361616
+    },
+    {
+      "id": "40v10-raid-b-experimental",
+      "case": "40v10-raid-b",
+      "arm": "experimental",
+      "seed": 709,
+      "seconds": 0.7820000000065193,
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 2736,
+        "name": "40v10-raid-b",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 17,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 23
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "losses": 7,
+            "mission": "defend",
+            "protected_target": 4294967346,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 3
+          }
+        ],
+        "proposed": 5222,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 709,
+        "suppressed": 2486,
+        "terminated": true,
+        "ticks": 1873,
+        "tiers": {
+          "operations": 2,
+          "platoon": 2560,
+          "quartermaster": 2,
+          "squad": 250,
+          "strategy": 26,
+          "unit": 500
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        1870,
+        null
+      ],
+      "final_state_hash": 10144328292011361616
+    }
+  ],
+  "canonical_parity": {
+    "full_compact_parity": [
+      {
+        "capture": "20v20-raid-a-default-full",
+        "summary_equal": true,
+        "final_hash_equal": true,
+        "full_verified_ticks": 2485,
+        "metrics_final_hash": 11382426902474760302
+      },
+      {
+        "capture": "10v40-supported-withdraw-a-default-full",
+        "summary_equal": true,
+        "final_hash_equal": true,
+        "full_verified_ticks": 3600,
+        "metrics_final_hash": 6462142436763719999
+      }
+    ],
+    "raid_duplicate_parity": [
+      {
+        "case": "20v20-raid-a",
+        "summary_equal": true,
+        "final_hash_equal": true,
+        "objective_ticks_equal": true
+      },
+      {
+        "case": "20v20-raid-b",
+        "summary_equal": true,
+        "final_hash_equal": true,
+        "objective_ticks_equal": true
+      },
+      {
+        "case": "40v10-raid-a",
+        "summary_equal": true,
+        "final_hash_equal": true,
+        "objective_ticks_equal": true
+      },
+      {
+        "case": "40v10-raid-b",
+        "summary_equal": true,
+        "final_hash_equal": true,
+        "objective_ticks_equal": true
+      }
+    ],
+    "captures": [
+      "20v20-raid-a-default-full",
+      "10v40-supported-withdraw-a-default-full"
+    ]
+  },
+  "full_capture_scorecard": [
+    {
+      "case": "20v20-raid-a",
+      "sample_stride": 2,
+      "rows": [
+        {
+          "side": 0,
+          "role": "combat",
+          "initial": 20,
+          "lost": 12,
+          "surviving": 8,
+          "metal_lost": 1436.0,
+          "energy_lost": 15400.0,
+          "surviving_hp": 4859.327896118164,
+          "surviving_max_hp": 7100.0,
+          "units_with_launch": 17,
+          "launches": 448
+        },
+        {
+          "side": 0,
+          "role": "structure",
+          "initial": 1,
+          "lost": 0,
+          "surviving": 1,
+          "metal_lost": 0,
+          "energy_lost": 0,
+          "surviving_hp": 180.0,
+          "surviving_max_hp": 180.0,
+          "units_with_launch": 0,
+          "launches": 0
+        },
+        {
+          "side": 0,
+          "role": "factory",
+          "initial": 0,
+          "lost": 0,
+          "surviving": 0,
+          "metal_lost": 0,
+          "energy_lost": 0,
+          "surviving_hp": 0,
+          "surviving_max_hp": 0,
+          "units_with_launch": 0,
+          "launches": 0
+        },
+        {
+          "side": 0,
+          "role": "builder",
+          "initial": 0,
+          "lost": 0,
+          "surviving": 0,
+          "metal_lost": 0,
+          "energy_lost": 0,
+          "surviving_hp": 0,
+          "surviving_max_hp": 0,
+          "units_with_launch": 0,
+          "launches": 0
+        },
+        {
+          "side": 1,
+          "role": "combat",
+          "initial": 20,
+          "lost": 19,
+          "surviving": 1,
+          "metal_lost": 2636.0,
+          "energy_lost": 31400.0,
+          "surviving_hp": 498.87371826171875,
+          "surviving_max_hp": 720.0,
+          "units_with_launch": 18,
+          "launches": 329
+        },
+        {
+          "side": 1,
+          "role": "structure",
+          "initial": 1,
+          "lost": 1,
+          "surviving": 0,
+          "metal_lost": 60.0,
+          "energy_lost": 630.0,
+          "surviving_hp": 0,
+          "surviving_max_hp": 0,
+          "units_with_launch": 0,
+          "launches": 0
+        },
+        {
+          "side": 1,
+          "role": "factory",
+          "initial": 1,
+          "lost": 1,
+          "surviving": 0,
+          "metal_lost": 500.0,
+          "energy_lost": 950.0,
+          "surviving_hp": 0,
+          "surviving_max_hp": 0,
+          "units_with_launch": 0,
+          "launches": 0
+        },
+        {
+          "side": 1,
+          "role": "builder",
+          "initial": 0,
+          "lost": 0,
+          "surviving": 0,
+          "metal_lost": 0,
+          "energy_lost": 0,
+          "surviving_hp": 0,
+          "surviving_max_hp": 0,
+          "units_with_launch": 0,
+          "launches": 0
+        }
+      ],
+      "final_own_min_center_spacing": 99.9153466742059
+    },
+    {
+      "case": "10v40-supported-withdraw-a",
+      "sample_stride": 2,
+      "rows": [
+        {
+          "side": 0,
+          "role": "combat",
+          "initial": 10,
+          "lost": 1,
+          "surviving": 9,
+          "metal_lost": 135.0,
+          "energy_lost": 2200.0,
+          "surviving_hp": 7316.007141113281,
+          "surviving_max_hp": 7440.0,
+          "units_with_launch": 5,
+          "launches": 17
+        },
+        {
+          "side": 0,
+          "role": "structure",
+          "initial": 6,
+          "lost": 1,
+          "surviving": 5,
+          "metal_lost": 60.0,
+          "energy_lost": 630.0,
+          "surviving_hp": 10580.0,
+          "surviving_max_hp": 10580.0,
+          "units_with_launch": 3,
+          "launches": 3
+        },
+        {
+          "side": 0,
+          "role": "factory",
+          "initial": 0,
+          "lost": 0,
+          "surviving": 0,
+          "metal_lost": 0,
+          "energy_lost": 0,
+          "surviving_hp": 0,
+          "surviving_max_hp": 0,
+          "units_with_launch": 0,
+          "launches": 0
+        },
+        {
+          "side": 0,
+          "role": "builder",
+          "initial": 0,
+          "lost": 0,
+          "surviving": 0,
+          "metal_lost": 0,
+          "energy_lost": 0,
+          "surviving_hp": 0,
+          "surviving_max_hp": 0,
+          "units_with_launch": 0,
+          "launches": 0
+        },
+        {
+          "side": 1,
+          "role": "combat",
+          "initial": 40,
+          "lost": 2,
+          "surviving": 38,
+          "metal_lost": 164.0,
+          "energy_lost": 1800.0,
+          "surviving_hp": 31140.0,
+          "surviving_max_hp": 31140.0,
+          "units_with_launch": 6,
+          "launches": 64
+        },
+        {
+          "side": 1,
+          "role": "structure",
+          "initial": 1,
+          "lost": 0,
+          "surviving": 1,
+          "metal_lost": 0,
+          "energy_lost": 0,
+          "surviving_hp": 180.0,
+          "surviving_max_hp": 180.0,
+          "units_with_launch": 0,
+          "launches": 0
+        },
+        {
+          "side": 1,
+          "role": "factory",
+          "initial": 0,
+          "lost": 0,
+          "surviving": 0,
+          "metal_lost": 0,
+          "energy_lost": 0,
+          "surviving_hp": 0,
+          "surviving_max_hp": 0,
+          "units_with_launch": 0,
+          "launches": 0
+        },
+        {
+          "side": 1,
+          "role": "builder",
+          "initial": 0,
+          "lost": 0,
+          "surviving": 0,
+          "metal_lost": 0,
+          "energy_lost": 0,
+          "surviving_hp": 0,
+          "surviving_max_hp": 0,
+          "units_with_launch": 0,
+          "launches": 0
+        }
+      ],
+      "final_own_min_center_spacing": 107.0579743073188
+    }
+  ],
+  "limitations": [
+    "No per-unit resources or opposing launches in compact cells.",
+    "Only two preselected default arms have full capture evidence.",
+    "Withdraw opponent stalls late; six of forty fire in the captured case.",
+    "Operations rally selection remains authored; static armed support is not an independent mobile relief force.",
+    "Experimental goal count ties default but losses rise; options remain off."
+  ]
+}

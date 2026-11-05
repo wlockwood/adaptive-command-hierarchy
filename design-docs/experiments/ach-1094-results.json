@@ -1,0 +1,275 @@
+{
+  "date": "2026-10-25",
+  "qualification": "Exposed research selection only; no production promotion",
+  "overnight": {
+    "committed_updates": 123,
+    "committed_episodes": 13600,
+    "sampled_training_rollouts": 5100,
+    "native_ticks": 76027578
+  },
+  "selected_actor": "models/platoon/procedural-parallel-update32-2026-10-25.json",
+  "anchor": [
+    {
+      "candidate": "parallel-032",
+      "cases": 12,
+      "complete": 12,
+      "confirmed": 9,
+      "referee_success": 9,
+      "lost_value": 80421.33333333333,
+      "initial_value": 115365.16666666667,
+      "loss_fraction": 0.697102389369408,
+      "losses": 139,
+      "common_success_ticks": 18000,
+      "rejected": 0
+    },
+    {
+      "candidate": "bootstrap",
+      "cases": 12,
+      "complete": 12,
+      "confirmed": 9,
+      "referee_success": 9,
+      "lost_value": 81163.16666666667,
+      "initial_value": 115365.16666666667,
+      "loss_fraction": 0.7035326954554452,
+      "losses": 144,
+      "common_success_ticks": 18000,
+      "rejected": 0
+    },
+    {
+      "candidate": "parallel-008",
+      "cases": 12,
+      "complete": 12,
+      "confirmed": 8,
+      "referee_success": 8,
+      "lost_value": 76268.33333333333,
+      "initial_value": 115365.16666666667,
+      "loss_fraction": 0.6611036549160564,
+      "losses": 138,
+      "common_success_ticks": 18000,
+      "rejected": 0
+    },
+    {
+      "candidate": "parallel-037",
+      "cases": 12,
+      "complete": 12,
+      "confirmed": 8,
+      "referee_success": 8,
+      "lost_value": 77113.33333333331,
+      "initial_value": 115365.16666666667,
+      "loss_fraction": 0.6684282228460062,
+      "losses": 138,
+      "common_success_ticks": 18000,
+      "rejected": 0
+    },
+    {
+      "candidate": "slope-064",
+      "cases": 12,
+      "complete": 12,
+      "confirmed": 8,
+      "referee_success": 8,
+      "lost_value": 80031.83333333333,
+      "initial_value": 115365.16666666667,
+      "loss_fraction": 0.6937261536194489,
+      "losses": 134,
+      "common_success_ticks": 18000,
+      "rejected": 0
+    },
+    {
+      "candidate": "parallel-016",
+      "cases": 12,
+      "complete": 12,
+      "confirmed": 8,
+      "referee_success": 8,
+      "lost_value": 80162.0,
+      "initial_value": 115365.16666666667,
+      "loss_fraction": 0.6948544549120113,
+      "losses": 143,
+      "common_success_ticks": 18000,
+      "rejected": 0
+    },
+    {
+      "candidate": "slope-032",
+      "cases": 12,
+      "complete": 12,
+      "confirmed": 6,
+      "referee_success": 6,
+      "lost_value": 44690.666666666664,
+      "initial_value": 115365.16666666667,
+      "loss_fraction": 0.3873844069050305,
+      "losses": 88,
+      "common_success_ticks": 18000,
+      "rejected": 0
+    },
+    {
+      "candidate": "slope-008",
+      "cases": 12,
+      "complete": 12,
+      "confirmed": 6,
+      "referee_success": 6,
+      "lost_value": 47150.166666666664,
+      "initial_value": 115365.16666666667,
+      "loss_fraction": 0.4087036670514352,
+      "losses": 88,
+      "common_success_ticks": 18000,
+      "rejected": 0
+    },
+    {
+      "candidate": "slope-final-batch-best",
+      "cases": 12,
+      "complete": 12,
+      "confirmed": 6,
+      "referee_success": 6,
+      "lost_value": 82726.0,
+      "initial_value": 115365.16666666667,
+      "loss_fraction": 0.717079534405966,
+      "losses": 134,
+      "common_success_ticks": 18000,
+      "rejected": 0
+    },
+    {
+      "candidate": "slope-016",
+      "cases": 12,
+      "complete": 12,
+      "confirmed": 5,
+      "referee_success": 5,
+      "lost_value": 14186.833333333334,
+      "initial_value": 115365.16666666667,
+      "loss_fraction": 0.12297328338565512,
+      "losses": 39,
+      "common_success_ticks": 18000,
+      "rejected": 0
+    },
+    {
+      "candidate": "slope-086",
+      "cases": 12,
+      "complete": 12,
+      "confirmed": 5,
+      "referee_success": 5,
+      "lost_value": 63356.5,
+      "initial_value": 115365.16666666667,
+      "loss_fraction": 0.5491822343832844,
+      "losses": 113,
+      "common_success_ticks": 18000,
+      "rejected": 0
+    }
+  ],
+  "fresh": [
+    {
+      "candidate": "parallel-032",
+      "cases": 32,
+      "complete": 32,
+      "confirmed": 20,
+      "referee_success": 21,
+      "lost_value": 148562.83333333334,
+      "initial_value": 441777.5,
+      "loss_fraction": 0.33628429092322115,
+      "losses": 348,
+      "common_success_ticks": 94200,
+      "rejected": 0
+    },
+    {
+      "candidate": "parallel-037",
+      "cases": 32,
+      "complete": 32,
+      "confirmed": 20,
+      "referee_success": 20,
+      "lost_value": 154506.66666666666,
+      "initial_value": 441777.5,
+      "loss_fraction": 0.34973865048959407,
+      "losses": 354,
+      "common_success_ticks": 94200,
+      "rejected": 0
+    },
+    {
+      "candidate": "slope-064",
+      "cases": 32,
+      "complete": 32,
+      "confirmed": 19,
+      "referee_success": 19,
+      "lost_value": 166180.33333333334,
+      "initial_value": 441777.5,
+      "loss_fraction": 0.3761629628791266,
+      "losses": 341,
+      "common_success_ticks": 94200,
+      "rejected": 0
+    },
+    {
+      "candidate": "bootstrap",
+      "cases": 32,
+      "complete": 32,
+      "confirmed": 18,
+      "referee_success": 18,
+      "lost_value": 188567.0,
+      "initial_value": 441777.5,
+      "loss_fraction": 0.42683703900719255,
+      "losses": 422,
+      "common_success_ticks": 94200,
+      "rejected": 0
+    },
+    {
+      "candidate": "slope-086",
+      "cases": 32,
+      "complete": 32,
+      "confirmed": 16,
+      "referee_success": 16,
+      "lost_value": 104773.83333333333,
+      "initial_value": 441777.5,
+      "loss_fraction": 0.23716425878034378,
+      "losses": 289,
+      "common_success_ticks": 94200,
+      "rejected": 0
+    }
+  ],
+  "evidence": {
+    "compact_calls": 292,
+    "captures": [
+      {
+        "label": "capture-rescue-bootstrap",
+        "exit": 0,
+        "exact_final_state_hash": 16800942182965011571,
+        "replay": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1094\\result-capture-rescue-bootstrap\\replay.html"
+      },
+      {
+        "label": "capture-rescue-parallel-032",
+        "exit": 0,
+        "exact_final_state_hash": 719929407459709594,
+        "replay": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1094\\result-capture-rescue-parallel-032\\replay.html"
+      },
+      {
+        "label": "capture-regression-bootstrap",
+        "exit": 0,
+        "exact_final_state_hash": 11488197117772698912,
+        "replay": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1094\\result-capture-regression-bootstrap\\replay.html"
+      },
+      {
+        "label": "capture-regression-parallel-032",
+        "exit": 0,
+        "exact_final_state_hash": 12574793739469296260,
+        "replay": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1094\\result-capture-regression-parallel-032\\replay.html"
+      },
+      {
+        "label": "capture-common-raid-bootstrap",
+        "exit": 0,
+        "exact_final_state_hash": 17177775310057288638,
+        "replay": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1094\\result-capture-common-raid-bootstrap\\replay.html"
+      },
+      {
+        "label": "capture-common-raid-parallel-032",
+        "exit": 0,
+        "exact_final_state_hash": 13923146568284959120,
+        "replay": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1094\\result-capture-common-raid-parallel-032\\replay.html"
+      }
+    ],
+    "smoke": {
+      "committed_episodes": 4,
+      "updates": 1,
+      "native_ticks": 12712,
+      "eligible_actor_samples": 63,
+      "finite": true
+    },
+    "total_native_episode_budget_consumed": 302,
+    "artifact_bytes": 839362058
+  },
+  "prepared_campaign": "runs/parallel-continuation-2026-10-25",
+  "training_started": false
+}

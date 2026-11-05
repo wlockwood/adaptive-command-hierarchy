@@ -1,0 +1,31 @@
+# Strategic supply integration under ACH-1226
+
+The user requested all open board work be reviewed and pushed forward by 07:00 where possible. ACH-1226's remaining useful-concurrency gate is real: exact-asset defenses consume existing combat units while the fixed production recipe can wait for an unaffordable Rocket. ACH-1227 now supplies a reviewed pure advisor. This bounded follow-up connects it to the existing host, behind an explicit default-off option. It does not implement regional shared defense, a learned Strategy actor or full-game M7.
+
+## Design
+
+Strategy remains the parent of Operations and Quartermaster peers. Operations supplies actual mission-key-bound unmet force demand; Quartermaster enumerates legal products and uses the one existing job/bridge/budget/streaming executor. The advisor creates no reservation, queue or transfer. Existing per-asset objectives, construction guards, reset/delivery authority and resource accounting remain intact.
+
+- Add `feasible_supply` to the existing strategic opening config, default false and omitted when false. Require BuilderWork, Operations, adaptive economy and continued production for the configured side. Off retains the exact existing preparation and fixed recipe.
+- For an enabled side, preserve the exact mandatory bootstrap program and remove only the discretionary repeated recipe augmentation. After actual bootstrap completion/activation/release, request products from real active Operations objectives. Readiness/reset-gated current member value is measured by the same helper as strategic shortfalls. Unknown facts defer; no empty Raid is counted as supported.
+- Requests have stable IDs, captured MissionKey, bounded revisions, original expiry and current force gap. A changed mission/demand requires a new revision; priority/expiry cannot silently renew. Existing construction guards remain protected. Requests are currently ordinary ground combat only. Do not infer artillery or AA substitution from DPS or a convenient unit name.
+- Product capabilities come from actual public catalog metadata and weapon/target facts. Explicit `GROUNDSCOUT` products are recon and cannot satisfy an ordinary ground-combat request. Missing or ambiguous capability/prerequisite facts stay unknown. Actual owned producer menus, activation, roster token and bridge queue/busy state are authoritative. No faction-wide hardcoded recipe.
+- The advisor reads the existing authorization, actual lifetime used amount, current military allowance and observed streaming cash flow. It offers one product per available factory per cycle for this integration; compositions remain advisory future capability. Native reservations occur only through the existing final admission path. Authorization is not native cash escrow.
+- Append a fresh uniquely identified dynamic Produce job, bound to the exact selected factory/token and request/offer. Never rewrite an existing authored job or mark a blocked Rocket completed. Dynamic production has no dependency on unrelated discretionary construction; real producer activation and the preserved bootstrap latch gate it.
+- Before submitting, revalidate the entire current request/offer/producer and existing final budget/cash/priority rules. If a same-tick proposed job does not submit, retire it explicitly without spend; do not leave an unbound zombie job or schedule it after a request expires. Existing submitted work retains its original identity and accounting. Bounded choices do not automatically authorize cancellation of live construction/production.
+- Pending work is separate from ready/assigned force. An open production job suppresses duplicate scheduling for that request, with explicit pending value; it never increases Operations joined/ready value. Completion, native release, ownership enrollment and actual mission participation remain separate observed events.
+- Bound the new production jobs to the old continuation ceiling (24, total plan <=64), cadence 30 ticks, finite request/report collections, mission deadline and original authorization. Emit bounded typed decision/defer/pending/submission records. No second scheduler or automatic promotion.
+
+## Implementation ownership
+
+Root owns config validation, preparation gating, actual Operations demand views, the shared host loop/producer filter and module registration. A helper owns a new `opening/capability_runner.rs` and focused host tests after architecture review. Existing ledger/advisor authority is reused. Other helpers retain rescue/route/authority claims; serialize Cargo only after all registered source is held.
+
+## Acceptance
+
+Source checks must demonstrate off-wire/preparation parity; exact bootstrap preservation; real producer and scout/ground-role filtering; stale/wrong owner/mission/offer refusal; no lifetime/category/cash overcommit; unique jobs; no mutation of an authored recipe; no duplicate production while pending; actual final dispatch through the original bridge; canceled/expired/unsubmitted cleanup; and bounded scheduling/history. A future pose or queue entry is never a delivery receipt.
+
+Register a NEW finite native development comparison only after source review and a frozen executable: normal and resource-stress cases, fixed-recipe off versus feasible-supply on, at most four 9,000-tick episodes, no retries, bounded outputs and owned cutoffs. Existing exposed macro cases are diagnostic development ancestry, not a sealed evaluation. Freeze criteria before outcomes. Require physical jobs/releases and actual damaging members in simultaneous Defend/Raid contexts for useful concurrency. Report failure if all units remain defensive or a source capability is unavailable. Compare goal/resource/time outcomes honestly; no tactical improvement, upper-layer training or policy promotion follows merely from advisor traffic or an earlier queue time.
+
+## Explicit limits
+
+Regional multi-asset sharing and parent-approved obligation retirement remain the ACH-1228 design; no silent sharing or abandonment is introduced. Recoil enemy-threat delivery uncertainty remains independent. Rescue release and new objective-success semantics are not bypassed. This is an opt-in deterministic factory integration baseline, intended to make the existing upper-layer feedback loop executable and measurable.

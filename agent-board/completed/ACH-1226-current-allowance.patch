@@ -1,0 +1,328 @@
+diff --git a/crates/ach-core/src/strategic_opening.rs b/crates/ach-core/src/strategic_opening.rs
+--- a/crates/ach-core/src/strategic_opening.rs
++++ b/crates/ach-core/src/strategic_opening.rs
+@@ -394,8 +394,49 @@
+         }
+         Ok(self.record(input, DecisionOutcome::Decided, reason))
+     }
++    fn new_work_authority(&self, tick: Tick) -> Result<&StrategicIntent, AdmissionReason> {
++        if let Some(reason) = self.blocked {
++            return Err(reason);
++        }
++        let intent = self.intent.as_ref().ok_or(AdmissionReason::NoIntent)?;
++        if tick >= intent.valid_until {
++            return Err(AdmissionReason::Expired);
++        }
++        if self.last_tick.is_none_or(|last| tick < last)
++            || self.decision_tick.is_none_or(|last| {
++                tick.0.saturating_sub(last.0) >= self.config.decision_interval_ticks
++            })
++        {
++            return Err(AdmissionReason::StaleDecision);
++        }
++        Ok(intent)
++    }
++    /// Read current permission for NEW work without issuing a decision, grant,
++    /// reservation or epoch. Existing job identities retain their own fate.
++    pub fn available_new_allowance(
++        &self,
++        category: MacroCategory,
++        tick: Tick,
++    ) -> Option<ResourceAmount> {
++        let intent = self.new_work_authority(tick).ok()?;
++        let charges = self.current_charges();
++        let used = self.baseline_charge.plus(charges.total());
++        let limit = self.lifetime_limit?;
++        let cap = intent.caps.get(category);
++        if !used.valid() || !limit.covers(used) || !cap.covers(charges.get(category)) {
++            return None;
++        }
++        let category_free = cap.minus(charges.get(category));
++        let lifetime_free = limit.minus(used);
++        let available = ResourceAmount::new(
++            category_free.metal.min(lifetime_free.metal),
++            category_free.energy.min(lifetime_free.energy),
++        );
++        available.valid().then_some(available)
++    }
+     /// Preflight immediately before the existing ledger reserve. Call `admit`
+-    /// only after successful reserve/commit/submission; failed host work is not charged.
++    /// only after successful reserve/commit/native emission. A later bridge
++    /// registration failure cannot erase already emitted work or its charge.
+     pub fn check_admission(
+         &self,
+         job: JobId,
+@@ -414,22 +455,10 @@
+                 defer(AdmissionReason::ConflictingJob)
+             };
+         }
+-        if let Some(reason) = self.blocked {
+-            return defer(reason);
+-        }
+-        let Some(intent) = &self.intent else {
+-            return defer(AdmissionReason::NoIntent);
++        let intent = match self.new_work_authority(tick) {
++            Ok(intent) => intent,
++            Err(reason) => return defer(reason),
+         };
+-        if tick >= intent.valid_until {
+-            return defer(AdmissionReason::Expired);
+-        }
+-        if self.last_tick.is_none_or(|last| tick < last)
+-            || self.decision_tick.is_none_or(|last| {
+-                tick.0.saturating_sub(last.0) >= self.config.decision_interval_ticks
+-            })
+-        {
+-            return defer(AdmissionReason::StaleDecision);
+-        }
+         let charges = self.current_charges();
+         if !intent
+             .caps
+diff --git a/crates/ach-core/tests/strategic_new_allowance.rs b/crates/ach-core/tests/strategic_new_allowance.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/ach-core/tests/strategic_new_allowance.rs
+@@ -0,0 +1,105 @@
++use ach_core::{strategic_opening::*, *};
++fn amount(n: f64) -> ResourceAmount {
++    ResourceAmount::new(n, n)
++}
++fn input(tick: u64) -> StrategicInput {
++    StrategicInput {
++        tick: Tick(tick),
++        horizon: Tick(9000),
++        stocks: amount(100.),
++        net_energy_flow: 10.,
++        lifetime_limit: amount(1000.),
++        lifetime_used: amount(200.),
++        baseline_charge: Some(amount(200.)),
++        category_charges: Some(CategoryAmounts::default()),
++        bootstrap_ready: true,
++        defense_shortfall: Some(0.),
++        raid_shortfall: Some(0.),
++        visible_opportunity: true,
++        urgent_defense: false,
++        anonymous_contacts: 0,
++    }
++}
++fn controller() -> StrategicController {
++    StrategicController::new(StrategicOpeningConfig::default()).unwrap()
++}
++
++#[test]
++fn unknown_feedback_blocks_new_allowance_even_while_the_old_intent_is_valid() {
++    let mut c = controller();
++    let original = c.decide(input(0)).unwrap().intent.unwrap();
++    assert!(
++        c.available_new_allowance(MacroCategory::Military, Tick(0))
++            .is_some()
++    );
++    let mut unknown = input(1);
++    unknown.defense_shortfall = None;
++    let deferred = c.decide(unknown).unwrap();
++    assert_eq!(deferred.reason, StrategicReason::UnknownFeedback);
++    assert_eq!(c.intent(), Some(&original));
++    assert!(original.validate(Tick(1)).is_ok());
++    assert!(matches!(
++        c.check_admission(JobId(1), MacroCategory::Military, amount(1.), Tick(1)),
++        AdmissionOutcome::Deferred {
++            reason: AdmissionReason::UnknownFeedback
++        }
++    ));
++    assert_eq!(
++        c.available_new_allowance(MacroCategory::Military, Tick(1)),
++        None
++    );
++    assert_eq!(c.intent(), Some(&original));
++}
++#[test]
++fn allowance_reuses_stale_expired_and_no_intent_guards_without_renewing() {
++    let mut c = controller();
++    assert_eq!(
++        c.available_new_allowance(MacroCategory::Military, Tick(0)),
++        None
++    );
++    let intent = c.decide(input(0)).unwrap().intent.unwrap();
++    assert!(
++        c.available_new_allowance(MacroCategory::Military, Tick(149))
++            .is_some()
++    );
++    assert_eq!(
++        c.available_new_allowance(MacroCategory::Military, Tick(150)),
++        None
++    );
++    assert_eq!(
++        c.available_new_allowance(MacroCategory::Military, intent.valid_until),
++        None
++    );
++    assert_eq!(c.intent(), Some(&intent));
++}
++#[test]
++fn actual_admission_charge_reduces_allowance_and_block_does_not_cancel_existing_job() {
++    let mut c = controller();
++    c.decide(input(0)).unwrap();
++    let cost = amount(50.);
++    let initial = c
++        .available_new_allowance(MacroCategory::Military, Tick(0))
++        .unwrap();
++    assert!(
++        c.admit(JobId(1), MacroCategory::Military, cost, Tick(0))
++            .allowed()
++    );
++    assert_eq!(
++        c.available_new_allowance(MacroCategory::Military, Tick(0)),
++        Some(initial.minus(cost))
++    );
++    let mut unknown = input(1);
++    unknown.category_charges = Some(c.current_charges());
++    unknown.lifetime_used = amount(250.);
++    unknown.raid_shortfall = None;
++    c.decide(unknown).unwrap();
++    assert_eq!(
++        c.available_new_allowance(MacroCategory::Military, Tick(1)),
++        None
++    );
++    assert!(matches!(
++        c.check_admission(JobId(1), MacroCategory::Military, cost, Tick(1)),
++        AdmissionOutcome::AlreadyAdmitted { .. }
++    ));
++    assert_eq!(c.current_charges().military, cost);
++}
+diff --git a/crates/ach-minibar/src/opening/capability_allowance_host_tests.rs b/crates/ach-minibar/src/opening/capability_allowance_host_tests.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/ach-minibar/src/opening/capability_allowance_host_tests.rs
+@@ -0,0 +1,79 @@
++//! Child of capability_host_tests; uses its real host fixture, never World.
++use super::*;
++
++fn feedback_blocked_host() -> (OpeningHost, ActorSnapshot) {
++    let (mut h, mut s) = fixture();
++    let platoon = h.capability_views(&s).unwrap()[0].platoon;
++    let profile = s.profiles["armrock"].clone();
++    s.units.push(OwnUnit {
++        id: UnitId(99),
++        definition: "armrock".into(),
++        position: s.units[0].position,
++        health: profile.health,
++        max_health: profile.health,
++        active: true,
++        role: UnitRole::Combat,
++        range: profile.range,
++        speed: profile.speed,
++    });
++    s.tick = Tick(2);
++    h.team.step(&s, &AdapterFeedback::default()).unwrap();
++    h.team
++        .transfer_reserve(UnitId(99), platoon, s.tick)
++        .unwrap();
++    // Missing source facts for an actually assigned member must remain unknown.
++    // The other objective and offered armpw/factory/cash facts remain known.
++    s.profiles.remove("armrock");
++    h.operations
++        .as_mut()
++        .unwrap()
++        .update(&mut h.team, &s)
++        .unwrap();
++    h.refresh_strategic(&s).unwrap();
++    let report = h.macro_planner.as_ref().unwrap().report();
++    assert_eq!(
++        report.decisions.last().unwrap().reason,
++        ach_core::strategic_opening::StrategicReason::UnknownFeedback
++    );
++    assert!(
++        report
++            .current_intent
++            .as_ref()
++            .unwrap()
++            .validate(s.tick)
++            .is_ok()
++    );
++    (h, s)
++}
++#[test]
++fn blocked_current_feedback_cannot_quote_from_old_valid_caps_or_burn_dynamic_indices() {
++    let (mut h, s) = feedback_blocked_host();
++    let len = h.plans.len();
++    assert!(
++        h.capability_military_remaining(s.tick).is_none(),
++        "old still-valid caps are not current new-work authority"
++    );
++    assert!(h.append_capability_work(&s).unwrap().is_empty());
++    assert_eq!(h.plans.len(), len);
++    assert!(h.capability_supply.as_ref().unwrap().work.is_empty());
++}
++#[test]
++fn quote_gate_cannot_reuse_a_job_index_already_charged_to_another_definition() {
++    let (mut h, s) = fixture();
++    let index = h.plans.len();
++    let job = JobId(1 + index as u64);
++    // Simulate an already charged registry entry at the predicted identity.
++    // This is a direct identity-conflict negative, not a native dispatch.
++    let mut charged = h.plans[0].clone();
++    charged.kind = OpeningStepKind::Produce;
++    charged.definition = "armrock".into();
++    h.plans.push(charged);
++    h.record_strategic_dispatch(&s, index, job).unwrap();
++    h.plans.pop();
++    let len = h.plans.len();
++    assert!(
++        h.append_capability_work(&s).unwrap().is_empty(),
++        "conflicting predicted id must be refused before append"
++    );
++    assert_eq!(h.plans.len(), len);
++}
+diff --git a/crates/ach-minibar/src/opening/capability_runner.rs b/crates/ach-minibar/src/opening/capability_runner.rs
+--- a/crates/ach-minibar/src/opening/capability_runner.rs
++++ b/crates/ach-minibar/src/opening/capability_runner.rs
+@@ -557,7 +557,7 @@
+                     .own(key.producer)
+                     .ok_or_else(|| err("quoted producer absent"))?;
+                 let index = self.plans.len();
+-                self.plans.push(OpeningBuildStep {
++                let step = OpeningBuildStep {
+                     kind: OpeningStepKind::Produce,
+                     definition: key.definition.clone(),
+                     position: producer.position,
+@@ -568,7 +568,14 @@
+                     after: Some(vec![]),
+                     siting: None,
+                     not_before_tick: None,
+-                });
++                };
++                // Exact predicted identity/cost passes the existing parent gate
++                // before an immutable plan slot is consumed. No admission or
++                // charge is created here; the original executor remains final.
++                if !self.strategic_job_allowed(s, index, &step)? {
++                    continue;
++                }
++                self.plans.push(step);
+                 runtime.work.insert(
+                     index,
+                     BoundWork {
+diff --git a/crates/ach-minibar/src/opening/strategic_runner.rs b/crates/ach-minibar/src/opening/strategic_runner.rs
+--- a/crates/ach-minibar/src/opening/strategic_runner.rs
++++ b/crates/ach-minibar/src/opening/strategic_runner.rs
+@@ -106,6 +106,9 @@
+         if !runtime.bootstrap_ready {
+             return None;
+         }
++        let permitted = runtime
++            .controller
++            .available_new_allowance(macro_core::MacroCategory::Military, now)?;
+         let intent = runtime.controller.intent()?;
+         intent.validate(now).ok()?;
+         let mut military = ResourceAmount::default();
+@@ -125,7 +128,11 @@
+         if !military.valid() || !intent.caps.military.covers(military) {
+             return None;
+         }
+-        let remaining = intent.caps.military.minus(military);
++        let current = intent.caps.military.minus(military);
++        let remaining = ResourceAmount::new(
++            current.metal.min(permitted.metal),
++            current.energy.min(permitted.energy),
++        );
+         remaining.valid().then_some(remaining)
+     }
+ 

@@ -1,0 +1,2047 @@
+--- a/crates/ach-core/src/strategic_opening.rs
++++ b/crates/ach-core/src/strategic_opening.rs
+@@ -21,6 +21,9 @@
+     /// Opt-in ordinary-ground factory offers through the existing job executor.
+     #[serde(skip_serializing_if = "supply_disabled")]
+     pub feasible_supply: bool,
++    /// Explicit parent permission to defer quiet-asset reinforcements for one legal Raid.
++    #[serde(skip_serializing_if = "supply_disabled")]
++    pub selective_commitment: bool,
+ }
+ impl Default for StrategicOpeningConfig {
+     fn default() -> Self {
+@@ -30,6 +33,7 @@
+             minimum_posture_hold_ticks: 300,
+             max_records: 256,
+             feasible_supply: false,
++            selective_commitment: false,
+         }
+     }
+ }
+@@ -41,6 +45,7 @@
+         if !(1..=9000).contains(&self.decision_interval_ticks)
+             || self.minimum_posture_hold_ticks > 90000
+             || !(1..=4096).contains(&self.max_records)
++            || (self.selective_commitment && !self.feasible_supply)
+         {
+             return Err(CoreError::InvalidInput);
+         }
+--- /dev/null
++++ b/crates/ach-minibar/src/opening/commitment_facts.rs
+@@ -0,0 +1,252 @@
++//! Actor-legal priority facts, not safety or interception certificates.
++//! Child of construction_risk_facts: reuse its validated public height bounds.
++use super::*;
++use serde::{Deserialize, Serialize};
++use std::collections::{BTreeMap, BTreeSet};
++
++#[derive(Clone, Copy, Debug)]
++pub struct CommitmentAsset {
++    pub unit: UnitId,
++    pub approach_radius: f32,
++}
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
++#[serde(rename_all = "snake_case")]
++pub enum CommitmentExposureKind {
++    ObservedQuiet,
++    Threatened,
++    Uncertain,
++}
++#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
++pub struct CommitmentExposure {
++    pub kind: CommitmentExposureKind,
++    pub contact: Option<UnitId>,
++    pub reason: String,
++}
++fn exposure(
++    kind: CommitmentExposureKind,
++    contact: Option<UnitId>,
++    reason: &str,
++) -> CommitmentExposure {
++    CommitmentExposure {
++        kind,
++        contact,
++        reason: reason.into(),
++    }
++}
++fn valid_reach_source(unit: &UnitDef) -> bool {
++    [
++        unit.movement.max_speed,
++        unit.movement.radius,
++        unit.movement.height,
++        unit.strategic.build_distance,
++    ]
++    .into_iter()
++    .all(|v| v.is_finite() && v >= 0.)
++        && unit.movement.collision_mid_y.is_none_or(f32::is_finite)
++        && unit.weapons.iter().all(|w| {
++            [
++                w.damage,
++                w.range,
++                w.reload,
++                w.area_of_effect,
++                w.projectile_speed,
++                w.projectile_gravity,
++            ]
++            .into_iter()
++            .all(|v| v.is_finite() && v >= 0.)
++                && w.damage_by_armor
++                    .values()
++                    .all(|v| v.is_finite() && *v >= 0.)
++                && w.firing_origin
++                    .is_none_or(|o| o.into_iter().all(f32::is_finite))
++                && w.height_mod.is_none_or(|v| v.is_finite() && v >= 0.)
++                && w.cylinder_targeting
++                    .is_none_or(|v| v.is_finite() && (0.0..=128.0).contains(&v))
++                && w.height_boost_factor.is_none_or(f32::is_finite)
++        })
++}
++impl ConstructionRiskObserver {
++    /// All-mount reach plus finite stale-contact travel and one supply interval
++    /// of lookahead. No native query, occlusion test or future coverage credit.
++    pub fn commitment_exposure(
++        &self,
++        s: &ActorSnapshot,
++        assets: &[CommitmentAsset],
++    ) -> Result<BTreeMap<UnitId, CommitmentExposure>, CoreError> {
++        s.validate()?;
++        if assets.len() > 32
++            || assets.iter().map(|a| a.unit).collect::<BTreeSet<_>>().len() != assets.len()
++            || assets
++                .iter()
++                .any(|a| a.unit.0 == 0 || !a.approach_radius.is_finite() || a.approach_radius < 0.)
++        {
++            return Err(CoreError::InvalidInput);
++        }
++        let uncertain = |contact, reason: &str| {
++            assets
++                .iter()
++                .map(|a| {
++                    (
++                        a.unit,
++                        exposure(CommitmentExposureKind::Uncertain, contact, reason),
++                    )
++                })
++                .collect()
++        };
++        if !self.valid
++            || s.contacts.len() > 128
++            || s.map_size != Point2::new(self.map.width, self.map.depth)
++        {
++            return Ok(uncertain(None, "public_source_or_contact_bound"));
++        }
++        let mut out = assets
++            .iter()
++            .map(|a| {
++                (
++                    a.unit,
++                    exposure(
++                        CommitmentExposureKind::ObservedQuiet,
++                        None,
++                        "no_observed_threat_within_source_bound",
++                    ),
++                )
++            })
++            .collect::<BTreeMap<_, _>>();
++        for asset in assets {
++            if !s.own(asset.unit).is_some_and(|u| u.active && u.health > 0.) {
++                out.insert(
++                    asset.unit,
++                    exposure(CommitmentExposureKind::Uncertain, None, "asset_unavailable"),
++                );
++            }
++        }
++        // A known remembered source is not made globally unknown merely for
++        // being old. Its source speed expands its possible-position disk.
++        for contact in &s.contacts {
++            let Some(source) = contact
++                .identity
++                .as_ref()
++                .and_then(|name| self.catalog.get_by_name(name))
++                .map(|(_, d)| d)
++            else {
++                return Ok(uncertain(Some(contact.id), "anonymous_or_unknown_source"));
++            };
++            if source.weapons.len() > 64 {
++                return Ok(uncertain(Some(contact.id), "weapon_bound"));
++            }
++            if !valid_reach_source(source) {
++                return Ok(uncertain(Some(contact.id), "malformed_source_reach"));
++            }
++            let damaging = source
++                .weapons
++                .iter()
++                .any(|w| w.damage > 0. || w.damage_by_armor.values().any(|d| *d > 0.));
++            let reclaim = source.strategic.is_builder;
++            if !damaging && !reclaim {
++                continue;
++            }
++            let speed = source.movement.max_speed;
++            let travel = speed * (contact.age_seconds + 1.) + contact.position_error;
++            if !speed.is_finite()
++                || speed < 0.
++                || !travel.is_finite()
++                || travel < 0.
++                || source.flight.is_some()
++            {
++                return Ok(uncertain(
++                    Some(contact.id),
++                    "unsupported_source_motion_or_flight",
++                ));
++            }
++            if source.weapons.iter().any(|w| {
++                (w.damage > 0. || w.damage_by_armor.values().any(|d| *d > 0.))
++                    && (w.manual_fire || w.stockpile || w.is_shield || w.interceptor != 0)
++            }) {
++                return Ok(uncertain(Some(contact.id), "unsupported_damaging_mount"));
++            }
++            let source_body = source.movement.radius.max(
++                (source.strategic.footprint[0] as f32).hypot(source.strategic.footprint[1] as f32)
++                    * 8.,
++            );
++            if reclaim
++                && (!source.strategic.build_distance.is_finite()
++                    || source.strategic.build_distance < 0.
++                    || !source_body.is_finite())
++            {
++                return Ok(uncertain(Some(contact.id), "unknown_builder_reach"));
++            }
++            for asset in assets {
++                let Some(own) = s.own(asset.unit) else {
++                    continue;
++                };
++                let Some(target) = self.catalog.get_by_name(&own.definition).map(|(_, d)| d) else {
++                    out.insert(
++                        asset.unit,
++                        exposure(
++                            CommitmentExposureKind::Uncertain,
++                            None,
++                            "unknown_asset_source",
++                        ),
++                    );
++                    continue;
++                };
++                if !valid_reach_source(target) || target.strategic.target_categories.is_empty() {
++                    out.insert(
++                        asset.unit,
++                        exposure(
++                            CommitmentExposureKind::Uncertain,
++                            None,
++                            "unknown_asset_source_or_taxonomy",
++                        ),
++                    );
++                    continue;
++                }
++                if out[&asset.unit].kind == CommitmentExposureKind::Uncertain {
++                    continue;
++                }
++                let target_body = target.movement.radius.max(
++                    (target.strategic.footprint[0] as f32)
++                        .hypot(target.strategic.footprint[1] as f32)
++                        * 8.,
++                );
++                let target_y = self.min_height + target.movement.collision_mid_y();
++                let mut reach = if reclaim {
++                    source.strategic.build_distance + source_body
++                } else {
++                    0.
++                };
++                let mut potential = reclaim;
++                for weapon in &source.weapons {
++                    if !automatic(weapon)
++                        || !(weapon.only_target_categories.is_empty()
++                            || weapon.only_target_categories.iter().any(|allowed| {
++                                target.strategic.target_categories.contains(allowed)
++                            }))
++                        || weapon.damage_against(&target.strategic.armor_class) <= 0.
++                    {
++                        continue;
++                    }
++                    potential = true;
++                    // Same conservative all-public-height reach used by the
++                    // existing construction risk observer, including splash.
++                    reach = reach.max(self.range_bound(source, weapon, target_y));
++                }
++                let bound = reach + travel + target_body + asset.approach_radius;
++                if !bound.is_finite() || bound < 0. {
++                    return Ok(uncertain(Some(contact.id), "nonfinite_reach_bound"));
++                }
++                if potential && contact.position.distance(own.position) <= bound {
++                    out.insert(
++                        asset.unit,
++                        exposure(
++                            CommitmentExposureKind::Threatened,
++                            Some(contact.id),
++                            "source_reach_motion_and_uncertainty",
++                        ),
++                    );
++                }
++            }
++        }
++        Ok(out)
++    }
++}
+--- /dev/null
++++ b/crates/ach-minibar/src/opening/commitment_policy.rs
+@@ -0,0 +1,607 @@
++//! Strategy-authorized ranking of NEW force only. No mission/lease mutations.
++use super::*;
++use crate::opening::{
++    CommitmentAsset, CommitmentExposure, CommitmentExposureKind, ConstructionRiskObserver,
++};
++use ach_core::strategic_opening::StrategicPosture;
++use minibar::{CompiledMap, WorldCatalog};
++use serde::{Deserialize, Serialize};
++
++#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
++pub struct CommitmentChoice {
++    pub tick: Tick,
++    pub parent_epoch: Option<u64>,
++    pub platoon: PlatoonId,
++    pub mission: MissionKey,
++    pub target: Option<UnitId>,
++    pub primary_factory: Option<UnitId>,
++    pub base_priority: u8,
++    pub effective_new_allocation_priority: u8,
++    pub desired_source_value: f64,
++    pub raw_ready_shortfall: Option<f64>,
++    pub ready_ground_source_value: Option<f64>,
++    /// Positively known ground credit already leased, including reset pending.
++    /// This is a nominal scheduling commitment, never reset-ready strength.
++    pub nominal_ground_commitment: f64,
++    pub reset_pending_nominal_ground_commitment: f64,
++    /// Historical membership count; live/lost/unavailable are separate below.
++    pub assigned_members: usize,
++    pub live_assigned_members: usize,
++    pub reset_pending_members: usize,
++    pub certified_destroyed_members: usize,
++    pub unavailable_members: usize,
++    pub exposure: Option<CommitmentExposure>,
++    pub evidence_expires: Tick,
++    pub reason: String,
++}
++#[derive(Clone, Debug, Serialize, Deserialize)]
++pub struct OpeningCommitmentReport {
++    pub primary_factory: Option<UnitId>,
++    pub current: Vec<CommitmentChoice>,
++    pub history: Vec<CommitmentChoice>,
++    pub history_truncated: bool,
++    pub authority: String,
++    pub bounded_input_fallback: Option<String>,
++}
++pub(super) struct CommitmentPolicy {
++    observer: ConstructionRiskObserver,
++    primary: Option<UnitId>,
++    quiet_since: BTreeMap<(PlatoonId, MissionKey, Option<UnitId>), Tick>,
++    current: BTreeMap<PlatoonId, CommitmentChoice>,
++    pub(super) history: Vec<CommitmentChoice>,
++    truncated: bool,
++    last_tick: Option<Tick>,
++    bounded_input_fallback: Option<String>,
++}
++#[derive(Clone)]
++struct Objective {
++    platoon: PlatoonId,
++    mission: MissionKey,
++    target: Option<UnitId>,
++    kind: MissionKind,
++    base_priority: u8,
++    desired: f64,
++    expires: Tick,
++    gap: Option<f64>,
++    ready: Option<f64>,
++    nominal: f64,
++    pending_nominal: f64,
++    members: usize,
++    live: usize,
++    reset: usize,
++    destroyed: usize,
++    unavailable: usize,
++    approach: f32,
++    raid_eligible: bool,
++}
++
++#[cfg(test)]
++mod commitment_policy_tests {
++    use super::*;
++    #[test]
++    fn thirty_two_defenses_plus_raid_fall_back_without_aborting_the_episode() {
++        let (map, catalog) = super::super::commitment_policy_tests::sources();
++        let (ops, _, mut s) = super::super::commitment_policy_tests::fixture();
++        let template = s.own(UnitId(2)).unwrap().clone();
++        for i in 2..=32 {
++            let mut asset = template.clone();
++            asset.id = UnitId(1000 + i);
++            asset.position = Point2::new(400. + i as f32 * 80., 1000.);
++            s.units.push(asset);
++        }
++        let mut policy = CommitmentPolicy::new(map, catalog);
++        let objectives = (1..=33)
++            .map(|i| Objective {
++                platoon: PlatoonId(i),
++                mission: MissionKey {
++                    id: MissionId(i),
++                    revision: 1,
++                },
++                target: Some(if i == 33 {
++                    UnitId(900)
++                } else if i == 1 {
++                    UnitId(1)
++                } else {
++                    UnitId(1000 + i)
++                }),
++                kind: if i == 33 {
++                    MissionKind::Raid
++                } else {
++                    MissionKind::Defend
++                },
++                base_priority: 200,
++                desired: 100.,
++                expires: Tick(900),
++                gap: Some(100.),
++                ready: Some(0.),
++                nominal: 0.,
++                pending_nominal: 0.,
++                members: 0,
++                live: 0,
++                reset: 0,
++                destroyed: 0,
++                unavailable: 0,
++                approach: 350.,
++                raid_eligible: true,
++            })
++            .collect();
++        assert!(
++            policy
++                .evaluate(&s, objectives, ops.strategic_intent.as_ref(), None)
++                .is_ok(),
++            "bounded policy cannot abort a valid growing game"
++        );
++        assert!(policy.current.is_empty());
++        assert!(policy.report().bounded_input_fallback.is_some());
++    }
++
++    #[test]
++    fn changed_target_or_mission_key_restarts_the_quiet_window() {
++        let (map, catalog) = super::super::commitment_policy_tests::sources();
++        let (ops, _, mut s) = super::super::commitment_policy_tests::fixture();
++        let mut other = s.own(UnitId(2)).unwrap().clone();
++        other.id = UnitId(99);
++        other.position = Point2::new(1800., 400.);
++        s.units.push(other);
++        let make = |target, revision| {
++            vec![
++                Objective {
++                    platoon: PlatoonId(2),
++                    mission: MissionKey {
++                        id: MissionId(2),
++                        revision,
++                    },
++                    target: Some(target),
++                    kind: MissionKind::Defend,
++                    base_priority: 200,
++                    desired: 100.,
++                    expires: Tick(900),
++                    gap: Some(100.),
++                    ready: Some(0.),
++                    nominal: 0.,
++                    pending_nominal: 0.,
++                    members: 0,
++                    live: 0,
++                    reset: 0,
++                    destroyed: 0,
++                    unavailable: 0,
++                    approach: 350.,
++                    raid_eligible: false,
++                },
++                Objective {
++                    platoon: PlatoonId(3),
++                    mission: MissionKey {
++                        id: MissionId(3),
++                        revision: 1,
++                    },
++                    target: Some(UnitId(900)),
++                    kind: MissionKind::Raid,
++                    base_priority: 100,
++                    desired: 200.,
++                    expires: Tick(900),
++                    gap: Some(200.),
++                    ready: Some(0.),
++                    nominal: 0.,
++                    pending_nominal: 0.,
++                    members: 0,
++                    live: 0,
++                    reset: 0,
++                    destroyed: 0,
++                    unavailable: 0,
++                    approach: 350.,
++                    raid_eligible: true,
++                },
++            ]
++        };
++        let mut policy = CommitmentPolicy::new(map, catalog);
++        for tick in 0..=30 {
++            s.tick = Tick(tick);
++            policy
++                .evaluate(&s, make(UnitId(2), 1), ops.strategic_intent.as_ref(), None)
++                .unwrap();
++        }
++        assert_eq!(
++            policy.current[&PlatoonId(2)].effective_new_allocation_priority,
++            99
++        );
++        s.tick = Tick(31);
++        policy
++            .evaluate(&s, make(UnitId(99), 1), ops.strategic_intent.as_ref(), None)
++            .unwrap();
++        assert_eq!(
++            policy.current[&PlatoonId(2)].effective_new_allocation_priority,
++            200
++        );
++        for tick in 32..=61 {
++            s.tick = Tick(tick);
++            policy
++                .evaluate(&s, make(UnitId(99), 1), ops.strategic_intent.as_ref(), None)
++                .unwrap();
++        }
++        assert_eq!(
++            policy.current[&PlatoonId(2)].effective_new_allocation_priority,
++            99
++        );
++        s.tick = Tick(62);
++        policy
++            .evaluate(&s, make(UnitId(99), 2), ops.strategic_intent.as_ref(), None)
++            .unwrap();
++        assert_eq!(
++            policy.current[&PlatoonId(2)].effective_new_allocation_priority,
++            200
++        );
++    }
++}
++impl CommitmentPolicy {
++    fn new(map: Arc<CompiledMap>, catalog: Arc<WorldCatalog>) -> Self {
++        Self {
++            observer: ConstructionRiskObserver::new(map, catalog),
++            primary: None,
++            quiet_since: BTreeMap::new(),
++            current: BTreeMap::new(),
++            history: vec![],
++            truncated: false,
++            last_tick: None,
++            bounded_input_fallback: None,
++        }
++    }
++    fn report(&self) -> OpeningCommitmentReport {
++        OpeningCommitmentReport{primary_factory:self.primary,current:self.current.values().cloned().collect(),history:self.history.clone(),
++            history_truncated:self.truncated,bounded_input_fallback:self.bounded_input_fallback.clone(),authority:"explicit per-side Strategy selective_commitment config; existing valid intent; partial-observation exposure accepted".into()}
++    }
++    fn priority(&self, id: PlatoonId, mission: MissionKey, tick: Tick) -> Option<u8> {
++        self.current
++            .get(&id)
++            .filter(|v| v.tick == tick && v.mission == mission)
++            .map(|v| v.effective_new_allocation_priority)
++    }
++    fn evaluate(
++        &mut self,
++        s: &ActorSnapshot,
++        objectives: Vec<Objective>,
++        intent: Option<&StrategicIntent>,
++        losses: Option<&ach_core::own_lifecycle::OwnLossLedger>,
++    ) -> Result<(), CoreError> {
++        s.validate()?;
++        if self.last_tick.is_some_and(|last| s.tick < last) {
++            return Err(CoreError::StaleRevision);
++        }
++        let consecutive = self
++            .last_tick
++            .is_none_or(|last| s.tick == last || s.tick.0 == last.0.saturating_add(1));
++        if !consecutive {
++            self.quiet_since.clear();
++        }
++        self.last_tick = Some(s.tick);
++        if objectives.len() > 32 {
++            self.current.clear();
++            self.quiet_since.clear();
++            self.bounded_input_fallback =
++                Some("objective_bound; baseline allocation retained".into());
++            return Ok(());
++        }
++        self.bounded_input_fallback = None;
++        if self
++            .primary
++            .is_some_and(|id| losses.is_some_and(|l| l.is_destroyed(id)))
++        {
++            self.primary = None;
++        }
++        if self.primary.is_none() {
++            self.primary = s
++                .units
++                .iter()
++                .filter(|u| u.active && u.health > 0. && u.role == UnitRole::Factory)
++                .map(|u| u.id)
++                .min();
++        }
++        let primary_known = self.primary.is_some_and(|id| {
++            s.own(id)
++                .is_some_and(|u| u.active && u.health > 0. && u.role == UnitRole::Factory)
++        });
++        let intent = intent.filter(|i| i.validate(s.tick).is_ok());
++        let active = intent.is_some_and(|i| {
++            matches!(
++                i.posture,
++                StrategicPosture::ReinforceDefense | StrategicPosture::ApplyPressure
++            )
++        });
++        let bands = intent.and_then(|i| {
++            let raid = i.raid_priority;
++            if !(1..=218).contains(&raid) {
++                return None;
++            }
++            let high = i.defense_priority.max(raid.checked_add(1)?);
++            (high < 220).then_some((high, raid, i.defense_priority.min(raid - 1)))
++        });
++        let selected_raid = objectives
++            .iter()
++            .filter(|o| {
++                o.kind == MissionKind::Raid && o.raid_eligible && o.gap.is_some_and(|g| g > 0.)
++            })
++            .map(|o| o.platoon)
++            .min();
++        // Reuse only exact-asset danger facts across duplicate obligations;
++        // force demand and independent mission truth are never shared.
++        let mut asset_radii = BTreeMap::<UnitId, f32>::new();
++        for o in objectives.iter().filter(|o| o.kind == MissionKind::Defend) {
++            if let Some(unit) = o.target {
++                asset_radii
++                    .entry(unit)
++                    .and_modify(|r| *r = r.max(o.approach))
++                    .or_insert(o.approach);
++            }
++        }
++        let assets = asset_radii
++            .into_iter()
++            .map(|(unit, approach_radius)| CommitmentAsset {
++                unit,
++                approach_radius,
++            })
++            .collect::<Vec<_>>();
++        let exposures = self.observer.commitment_exposure(s, &assets)?;
++        let mut next = BTreeMap::new();
++        let mut live = BTreeSet::new();
++        for o in objectives {
++            let key = (o.platoon, o.mission, o.target);
++            live.insert(key);
++            let quiet = o
++                .target
++                .and_then(|id| exposures.get(&id))
++                .is_some_and(|e| e.kind == CommitmentExposureKind::ObservedQuiet);
++            if quiet {
++                self.quiet_since.entry(key).or_insert(s.tick);
++            } else {
++                self.quiet_since.remove(&key);
++            }
++            let mut priority = o.base_priority;
++            let reason = if !active {
++                "parent_mode_inactive"
++            } else if bands.is_none() {
++                "priority_bands_unavailable"
++            } else if selected_raid.is_none() {
++                "no_competing_legal_raid"
++            } else if o.kind == MissionKind::Raid {
++                if Some(o.platoon) == selected_raid {
++                    priority = bands.unwrap().1;
++                    "one_legal_raid"
++                } else {
++                    "raid_not_selected_or_unknown"
++                }
++            } else if o.kind != MissionKind::Defend {
++                "ordinary_noncombat_objective"
++            } else if o.target == self.primary {
++                priority = bands.unwrap().0;
++                "primary_factory"
++            } else if !primary_known {
++                priority = bands.unwrap().0;
++                "primary_factory_uncertain"
++            } else if o.gap.is_none() {
++                priority = bands.unwrap().0;
++                "readiness_unknown"
++            } else if !quiet {
++                priority = bands.unwrap().0;
++                if o.target
++                    .and_then(|id| exposures.get(&id))
++                    .is_some_and(|e| e.kind == CommitmentExposureKind::Threatened)
++                {
++                    "currently_threatened"
++                } else {
++                    "threat_facts_uncertain"
++                }
++            } else if selected_raid.is_none() {
++                "no_competing_legal_raid"
++            } else if o.gap.is_some_and(|g| g <= 0.) {
++                "ready_demand_satisfied"
++            } else if self
++                .quiet_since
++                .get(&key)
++                .is_some_and(|first| s.tick.0.saturating_sub(first.0) >= 30)
++            {
++                priority = bands.unwrap().2;
++                "quiet_understrength_reinforcement_deferred"
++            } else {
++                "quiet_hysteresis"
++            };
++            let row = CommitmentChoice {
++                tick: s.tick,
++                parent_epoch: intent.map(|i| i.epoch),
++                platoon: o.platoon,
++                mission: o.mission,
++                target: o.target,
++                primary_factory: self.primary,
++                base_priority: o.base_priority,
++                effective_new_allocation_priority: priority,
++                desired_source_value: o.desired,
++                raw_ready_shortfall: o.gap,
++                ready_ground_source_value: o.ready,
++                nominal_ground_commitment: o.nominal,
++                reset_pending_nominal_ground_commitment: o.pending_nominal,
++                assigned_members: o.members,
++                live_assigned_members: o.live,
++                reset_pending_members: o.reset,
++                certified_destroyed_members: o.destroyed,
++                unavailable_members: o.unavailable,
++                exposure: o.target.and_then(|id| exposures.get(&id)).cloned(),
++                evidence_expires: Tick(s.tick.0.saturating_add(30))
++                    .min(o.expires)
++                    .min(intent.map_or(Tick(s.tick.0.saturating_add(30)), |i| i.valid_until)),
++                reason: reason.into(),
++            };
++            let changed = self.current.get(&row.platoon).is_none_or(|old| {
++                old.mission != row.mission
++                    || old.reason != row.reason
++                    || old.effective_new_allocation_priority
++                        != row.effective_new_allocation_priority
++                    || old.primary_factory != row.primary_factory
++            });
++            if changed {
++                if self.history.len() < 256 {
++                    self.history.push(row.clone())
++                } else {
++                    self.truncated = true
++                }
++            }
++            next.insert(row.platoon, row);
++        }
++        self.quiet_since.retain(|key, _| live.contains(key));
++        self.current = next;
++        Ok(())
++    }
++}
++
++impl OpeningOperations {
++    pub(crate) fn configure_selective_commitment(
++        &mut self,
++        map: Arc<CompiledMap>,
++        catalog: Arc<WorldCatalog>,
++    ) {
++        self.commitment = Some(CommitmentPolicy::new(map, catalog));
++    }
++    pub fn commitment_report(&self) -> Option<OpeningCommitmentReport> {
++        self.commitment.as_ref().map(CommitmentPolicy::report)
++    }
++    pub(super) fn refresh_commitment(
++        &mut self,
++        team: &TeamRuntime,
++        s: &ActorSnapshot,
++    ) -> Result<(), CoreError> {
++        let Some(mut policy) = self.commitment.take() else {
++            return Ok(());
++        };
++        let result = (|| {
++            let mut objectives = vec![];
++            for (id, order, status, _) in team.missions() {
++                if self.is_construction_guard(id)
++                    || status.terminal()
++                    || s.tick >= order.deadline.min(order.expires)
++                {
++                    continue;
++                }
++                let Some(spec) = self.specs.get(&id) else {
++                    continue;
++                };
++                let members = team.assignments().members(Some(id));
++                let ready = members
++                    .iter()
++                    .try_fold(0., |sum, u| {
++                        Some(sum + self.ready_source_value(team, s, *u)?)
++                    })
++                    .filter(|v| v.is_finite() && *v >= 0.);
++                let gap = ready.and_then(|v| {
++                    let gap = (spec.desired_combat_value - v).max(0.);
++                    gap.is_finite().then_some(gap)
++                });
++                let live = members
++                    .iter()
++                    .filter_map(|id| s.own(*id))
++                    .filter(|u| u.active && u.health > 0.)
++                    .count();
++                let destroyed = members
++                    .iter()
++                    .filter(|id| {
++                        s.own(**id).is_none()
++                            && self
++                                .supply_readiness
++                                .as_ref()
++                                .is_some_and(|f| f.losses.is_destroyed(**id))
++                    })
++                    .count();
++                let nominal = members
++                    .iter()
++                    .filter_map(|id| s.own(*id))
++                    .filter_map(|u| self.ordinary_ground_value(u, s))
++                    .sum();
++                let pending_nominal = members
++                    .iter()
++                    .filter(|id| !team.opening_member_ready(**id))
++                    .filter_map(|id| s.own(*id))
++                    .filter_map(|u| self.ordinary_ground_value(u, s))
++                    .sum();
++                let raid_eligible = order.kind == MissionKind::Raid
++                    && order.target.is_some_and(|id| {
++                        s.current_contacts()
++                            .find(|c| {
++                                c.id == id
++                                    && c.visibility == Visibility::LineOfSight
++                                    && c.age_seconds <= 1. / 30.
++                            })
++                            .and_then(|c| s.profile_for_contact(c))
++                            .is_some_and(|p| {
++                                p.combat.ground_movement
++                                    || matches!(p.role, UnitRole::Factory | UnitRole::Structure)
++                            })
++                    });
++                objectives.push(Objective {
++                    platoon: id,
++                    mission: order.key(),
++                    target: order.target,
++                    kind: order.kind,
++                    base_priority: spec.priority,
++                    desired: spec.desired_combat_value,
++                    expires: order.deadline.min(order.expires),
++                    gap,
++                    ready,
++                    nominal,
++                    pending_nominal,
++                    members: members.len(),
++                    live,
++                    reset: members
++                        .iter()
++                        .filter(|u| {
++                            s.own(**u).is_some_and(|own| own.active && own.health > 0.)
++                                && !team.opening_member_ready(**u)
++                        })
++                        .count(),
++                    destroyed,
++                    unavailable: members.len().saturating_sub(live + destroyed),
++                    approach: spec.objective_region.radius,
++                    raid_eligible,
++                });
++            }
++            policy.evaluate(
++                s,
++                objectives,
++                self.active_strategic_intent(s.tick),
++                self.supply_readiness.as_ref().map(|f| &f.losses),
++            )
++        })();
++        self.commitment = Some(policy);
++        result
++    }
++    pub(super) fn new_allocation_priority(
++        &self,
++        id: PlatoonId,
++        mission: MissionKey,
++        base: u8,
++        tick: Tick,
++    ) -> u8 {
++        self.commitment
++            .as_ref()
++            .and_then(|p| p.priority(id, mission, tick))
++            .unwrap_or(base)
++    }
++    pub(super) fn ordinary_allocation_specs(
++        &self,
++        team: &TeamRuntime,
++        s: &ActorSnapshot,
++    ) -> Vec<PlatoonSpec> {
++        let mut result = self
++            .specs
++            .values()
++            .filter(|p| !self.is_construction_guard(p.id))
++            .cloned()
++            .collect::<Vec<_>>();
++        if self.commitment.is_some() {
++            let missions = team.missions();
++            for spec in &mut result {
++                if let Some((_, mission, _, _)) = missions.iter().find(|(id, ..)| *id == spec.id) {
++                    spec.priority =
++                        self.new_allocation_priority(spec.id, mission.key(), spec.priority, s.tick);
++                }
++            }
++        }
++        result.sort_by_key(|p| (std::cmp::Reverse(p.priority), p.id));
++        result
++    }
++}
+--- /dev/null
++++ b/crates/ach-minibar/src/opening/commitment_policy_tests.rs
+@@ -0,0 +1,920 @@
++//! Actual Operations/free-reserve path under legal synthetic observations.
++//! legacy_red executes the V4 baseline without the not-yet-existing opt-in.
++use super::*;
++use ach_core::strategic_opening::{
++    StrategicAssignment, StrategicController, StrategicInput, StrategicOpeningConfig,
++};
++use minibar::{CompiledMap, MapSource, WorldCatalog};
++
++pub(super) fn sources() -> (Arc<CompiledMap>, Arc<WorldCatalog>) {
++    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
++    let catalog = WorldCatalog::new(
++        minibar::catalog::load_catalog(&root.join("examples/bar-opening/wind-inputs/catalog.json"))
++            .unwrap()
++            .units
++            .into_values()
++            .collect(),
++    )
++    .unwrap();
++    let map_text = std::fs::read_to_string(
++        root.join("runs/ach-board-20261103/delivery-smoke-v1/inputs/map.json"),
++    )
++    .unwrap();
++    let (map, _) = MapSource::from_json(&map_text, Default::default()).unwrap();
++    (
++        Arc::new(CompiledMap::compile(map).unwrap()),
++        Arc::new(catalog),
++    )
++}
++fn actor(s: &mut ActorSnapshot, id: u64, name: &str, x: f32, z: f32) {
++    let p = &s.profiles[name];
++    s.units.push(OwnUnit {
++        id: UnitId(id),
++        definition: name.into(),
++        position: Point2::new(x, z),
++        health: p.health,
++        max_health: p.health,
++        active: true,
++        role: p.role,
++        range: p.range,
++        speed: p.speed,
++    });
++    if p.role == UnitRole::Combat {
++        s.own_movement_classes.insert(UnitId(id), "bot2".into());
++    }
++}
++pub(super) fn fixture() -> (OpeningOperations, TeamRuntime, ActorSnapshot) {
++    let (map, catalog) = sources();
++    fixture_with_sources(map, catalog)
++}
++fn fixture_with_sources(
++    map: Arc<CompiledMap>,
++    catalog: Arc<WorldCatalog>,
++) -> (OpeningOperations, TeamRuntime, ActorSnapshot) {
++    fixture_with_initial_sources(map, catalog, &[])
++}
++fn fixture_with_initial_sources(
++    map: Arc<CompiledMap>,
++    catalog: Arc<WorldCatalog>,
++    extra: &[&str],
++) -> (OpeningOperations, TeamRuntime, ActorSnapshot) {
++    let mut s = ActorSnapshot::empty(0, Tick(0), Point2::new(map.width, map.depth));
++    s.resources = ResourceAmount::new(1000., 1000.);
++    s.known_terrain = Some(crate::terrain_knowledge::from_compiled_map(&map).unwrap());
++    s.known_static_blockers = Some(crate::terrain_knowledge::static_blocker_inventory(&map));
++    for d in catalog.definitions() {
++        s.profiles
++            .insert(d.name.clone(), crate::observation::profile(d));
++    }
++    actor(&mut s, 1, "armlab", 400., 400.);
++    actor(&mut s, 2, "armmex", 1500., 400.);
++    actor(&mut s, 3, "armpw", 600., 400.);
++    actor(&mut s, 4, "armpw", 620., 400.);
++    for (index, name) in extra.iter().enumerate() {
++        actor(
++            &mut s,
++            5 + index as u64,
++            name,
++            700. + index as f32 * 25.,
++            400.,
++        );
++    }
++    if !extra.is_empty() {
++        actor(&mut s, 50, "armcom", 2500., 2000.);
++    }
++    s.contacts.push(Contact {
++        id: UnitId(900),
++        identity: Some("armsolar".into()),
++        position: Point2::new(3400., 3400.),
++        health_fraction: Some(1.),
++        visibility: Visibility::LineOfSight,
++        age_seconds: 0.,
++        position_error: 0.,
++    });
++    let caps = Arc::new(
++        catalog
++            .definitions()
++            .iter()
++            .map(|d| {
++                (
++                    d.name.clone(),
++                    ConstructionCapability {
++                        build_distance: d.strategic.build_distance,
++                        footprint: [
++                            d.strategic.footprint[0] as u32,
++                            d.strategic.footprint[1] as u32,
++                        ],
++                        extracts_metal: d.strategic.extracts_metal,
++                        extract_range: d.strategic.extract_range,
++                        upkeep: ResourceAmount::default(),
++                    },
++                )
++            })
++            .collect(),
++    );
++    let mut ops = OpeningOperations::new(
++        OpeningOperationsConfig {
++            authority: Region {
++                center: Point2::new(2048., 2048.),
++                radius: 5792.,
++            },
++            enemy_survey: Region {
++                center: Point2::new(3400., 3400.),
++                radius: 200.,
++            },
++            deadline: Tick(900),
++            scout_definitions: vec!["armflea".into()],
++            defend_value: 69.,
++            raid_value: 400.,
++            seed: 7,
++        },
++        caps,
++    )
++    .unwrap();
++    ops.configure_supply_readiness(&crate::opening::source_capability_products(&catalog));
++    #[cfg(not(legacy_red))]
++    ops.configure_selective_commitment(map.clone(), catalog.clone());
++    let mut team = TeamRuntime::new_opening(TeamConfig {
++        schema_version: 1,
++        platoons: vec![],
++        reserve: vec![],
++        reserve_region: Region {
++            center: Point2::new(500., 500.),
++            radius: 300.,
++        },
++        allocation: AllocationPolicy::Fixed,
++        operations_interval: 30,
++        budget: ResourceAmount::default(),
++    })
++    .unwrap();
++    team.step(&s, &Default::default()).unwrap();
++    let mut parent = StrategicController::new(StrategicOpeningConfig {
++        assignment: StrategicAssignment::MilitaryFirst,
++        ..Default::default()
++    })
++    .unwrap();
++    let intent = parent
++        .decide(StrategicInput {
++            tick: s.tick,
++            horizon: Tick(900),
++            stocks: s.resources,
++            net_energy_flow: 10.,
++            lifetime_limit: s.resources,
++            lifetime_used: ResourceAmount::default(),
++            baseline_charge: Some(ResourceAmount::default()),
++            category_charges: Some(Default::default()),
++            bootstrap_ready: true,
++            defense_shortfall: Some(100.),
++            raid_shortfall: Some(200.),
++            visible_opportunity: true,
++            urgent_defense: false,
++            anonymous_contacts: 0,
++        })
++        .unwrap()
++        .intent
++        .unwrap();
++    ops.set_strategic_intent(&mut team, &s, &intent).unwrap();
++    ops.update(&mut team, &s).unwrap();
++    (ops, team, s)
++}
++
++#[test]
++fn new_free_ground_member_prefers_one_raid_without_stealing_existing_primary_defenders() {
++    let (mut ops, mut team, mut s) = fixture();
++    let primary = team
++        .missions()
++        .into_iter()
++        .find(|(_, m, _, _)| m.kind == MissionKind::Defend && m.target == Some(UnitId(1)))
++        .unwrap()
++        .0;
++    let raid = team
++        .missions()
++        .into_iter()
++        .find(|(_, m, _, _)| m.kind == MissionKind::Raid)
++        .unwrap()
++        .0;
++    assert_eq!(
++        team.assignments().assignment(UnitId(3)),
++        Some(Some(primary))
++    );
++    assert_eq!(
++        team.assignments().assignment(UnitId(4)),
++        Some(Some(primary))
++    );
++    #[cfg(not(legacy_red))]
++    {
++        let row = ops
++            .commitment_report()
++            .unwrap()
++            .current
++            .into_iter()
++            .find(|r| r.platoon == primary)
++            .unwrap();
++        assert_eq!(row.nominal_ground_commitment, 138.);
++        assert_eq!(row.reset_pending_nominal_ground_commitment, 138.);
++        assert_eq!(row.ready_ground_source_value, Some(0.));
++        assert_eq!(
++            (
++                row.assigned_members,
++                row.live_assigned_members,
++                row.reset_pending_members
++            ),
++            (2, 2, 2)
++        );
++    }
++    s.tick = Tick(1);
++    let reset = team.step(&s, &Default::default()).unwrap();
++    let acknowledgments = reset
++        .commands
++        .iter()
++        .filter(|p| {
++            matches!(
++                p.command,
++                CoreCommand::CancelOrders { .. } | CoreCommand::SetFireTarget { target: None, .. }
++            )
++        })
++        .map(|p| CommandResult {
++            proposal: p.id,
++            accepted: true,
++            reason: None,
++        })
++        .collect::<Vec<_>>();
++    assert_eq!(acknowledgments.len(), 4);
++    ops.update(&mut team, &s).unwrap();
++    s.tick = Tick(2);
++    team.step(
++        &s,
++        &AdapterFeedback {
++            commands: acknowledgments,
++            ..Default::default()
++        },
++    )
++    .unwrap();
++    ops.update(&mut team, &s).unwrap();
++    assert!(team.opening_member_ready(UnitId(3)) && team.opening_member_ready(UnitId(4)));
++    #[cfg(not(legacy_red))]
++    {
++        let row = ops
++            .commitment_report()
++            .unwrap()
++            .current
++            .into_iter()
++            .find(|r| r.platoon == primary)
++            .unwrap();
++        assert_eq!(row.nominal_ground_commitment, 138.);
++        assert_eq!(row.reset_pending_nominal_ground_commitment, 0.);
++        assert_eq!(row.ready_ground_source_value, Some(138.));
++    }
++    let missions = team
++        .missions()
++        .into_iter()
++        .map(|(id, m, _, _)| (id, m))
++        .collect::<BTreeMap<_, _>>();
++    let goals = ops
++        .specs
++        .iter()
++        .map(|(id, p)| (*id, (p.priority, p.desired_combat_value)))
++        .collect::<BTreeMap<_, _>>();
++    let tokens = [
++        team.roster().token(UnitId(3)).unwrap(),
++        team.roster().token(UnitId(4)).unwrap(),
++    ];
++    for tick in 3..30 {
++        s.tick = Tick(tick);
++        team.step(&s, &Default::default()).unwrap();
++        ops.update(&mut team, &s).unwrap();
++    }
++    s.tick = Tick(30);
++    actor(&mut s, 5, "armpw", 650., 400.);
++    team.step(&s, &Default::default()).unwrap();
++    ops.update(&mut team, &s).unwrap();
++    assert_eq!(
++        team.assignments().assignment(UnitId(5)),
++        Some(Some(raid)),
++        "legacy high-priority quiet Defend must not consume the new force"
++    );
++    assert_eq!(
++        team.assignments().assignment(UnitId(3)),
++        Some(Some(primary))
++    );
++    assert_eq!(
++        team.assignments().assignment(UnitId(4)),
++        Some(Some(primary))
++    );
++    assert_eq!(
++        [
++            team.roster().token(UnitId(3)).unwrap(),
++            team.roster().token(UnitId(4)).unwrap()
++        ],
++        tokens
++    );
++    for (id, m, _, _) in team.missions() {
++        assert_eq!(&m, &missions[&id]);
++    }
++    for (id, p) in &ops.specs {
++        assert_eq!((p.priority, p.desired_combat_value), goals[id]);
++    }
++    assert!(
++        !team.opening_member_ready(UnitId(5)),
++        "new transfer remains reset-gated"
++    );
++    #[cfg(not(legacy_red))]
++    {
++        let views = ops.supply_demand_views(&team, &s).unwrap();
++        let quiet = views
++            .iter()
++            .find(|v| v.platoon != primary && v.platoon != raid)
++            .unwrap();
++        assert_eq!(quiet.priority, 99);
++        assert!(quiet.ready_shortfall.unwrap() > 0.);
++        assert_eq!(
++            views.iter().find(|v| v.platoon == raid).unwrap().priority,
++            100
++        );
++    }
++}
++
++#[cfg(not(legacy_red))]
++mod facts_tests {
++    use super::*;
++    use crate::opening::{CommitmentAsset, CommitmentExposureKind, ConstructionRiskObserver};
++    fn case(
++        age: f32,
++        visibility: Visibility,
++        long_secondary: bool,
++    ) -> (ConstructionRiskObserver, ActorSnapshot) {
++        let (map, catalog) = sources();
++        let mut definitions = catalog.definitions().to_vec();
++        let enemy = definitions.iter_mut().find(|u| u.name == "armpw").unwrap();
++        if long_secondary {
++            let mut short = enemy.weapons[0].clone();
++            short.range = 100.;
++            short.damage = 1000.;
++            let mut long = short.clone();
++            long.range = 1500.;
++            long.damage = 1.;
++            enemy.weapons = vec![short, long];
++        }
++        let catalog = Arc::new(WorldCatalog::new(definitions).unwrap());
++        let mut s = ActorSnapshot::empty(0, Tick(100), Point2::new(map.width, map.depth));
++        for d in catalog.definitions() {
++            s.profiles
++                .insert(d.name.clone(), crate::observation::profile(d));
++        }
++        actor(&mut s, 1, "armmex", 400., 400.);
++        s.contacts.push(Contact {
++            id: UnitId(901),
++            identity: Some("armpw".into()),
++            position: Point2::new(if long_secondary { 1200. } else { 3000. }, 400.),
++            health_fraction: Some(1.),
++            visibility,
++            age_seconds: age,
++            position_error: 0.,
++        });
++        (ConstructionRiskObserver::new(map, catalog), s)
++    }
++    #[test]
++    fn secondary_mount_and_known_remembered_motion_are_bounded_without_flat_primary_substitution() {
++        let assets = [CommitmentAsset {
++            unit: UnitId(1),
++            approach_radius: 0.,
++        }];
++        let (observer, s) = case(0., Visibility::LineOfSight, true);
++        assert_eq!(
++            observer.commitment_exposure(&s, &assets).unwrap()[&UnitId(1)].kind,
++            CommitmentExposureKind::Threatened
++        );
++        let (observer, mut s) = case(1., Visibility::Remembered, false);
++        assert_eq!(
++            observer.commitment_exposure(&s, &assets).unwrap()[&UnitId(1)].kind,
++            CommitmentExposureKind::ObservedQuiet,
++            "known remembered source can be bounded far away without blanket uncertainty"
++        );
++        s.contacts[0].age_seconds = 100.;
++        assert_eq!(
++            observer.commitment_exposure(&s, &assets).unwrap()[&UnitId(1)].kind,
++            CommitmentExposureKind::Threatened
++        );
++    }
++    #[test]
++    fn anonymous_and_unbounded_sources_are_globally_uncertain() {
++        let (observer, mut s) = case(0., Visibility::Radar, false);
++        let assets = [CommitmentAsset {
++            unit: UnitId(1),
++            approach_radius: 0.,
++        }];
++        s.contacts[0].identity = None;
++        assert_eq!(
++            observer.commitment_exposure(&s, &assets).unwrap()[&UnitId(1)].kind,
++            CommitmentExposureKind::Uncertain
++        );
++        s.contacts[0].identity = Some("armpw".into());
++        s.contacts[0].age_seconds = f32::MAX;
++        assert_eq!(
++            observer.commitment_exposure(&s, &assets).unwrap()[&UnitId(1)].kind,
++            CommitmentExposureKind::Uncertain
++        );
++        s.contacts = (0..129)
++            .map(|i| Contact {
++                id: UnitId(1000 + i),
++                identity: None,
++                position: Point2::new(3000., 3000.),
++                health_fraction: None,
++                visibility: Visibility::Radar,
++                age_seconds: 0.,
++                position_error: 0.,
++            })
++            .collect();
++        assert!(
++            observer
++                .commitment_exposure(&s, &assets)
++                .unwrap()
++                .values()
++                .all(|v| v.kind == CommitmentExposureKind::Uncertain)
++        );
++    }
++
++    #[test]
++    fn exact_target_tags_and_malformed_mounts_do_not_create_false_priority_facts() {
++        let (map, catalog) = sources();
++        let mut s = ActorSnapshot::empty(0, Tick(100), Point2::new(map.width, map.depth));
++        for d in catalog.definitions() {
++            s.profiles
++                .insert(d.name.clone(), crate::observation::profile(d));
++        }
++        actor(&mut s, 1, "armmex", 400., 400.);
++        s.contacts.push(Contact {
++            id: UnitId(901),
++            identity: Some("armpw".into()),
++            position: Point2::new(500., 400.),
++            health_fraction: Some(1.),
++            visibility: Visibility::LineOfSight,
++            age_seconds: 0.,
++            position_error: 0.,
++        });
++        let mut defs = catalog.definitions().to_vec();
++        let enemy = defs.iter_mut().find(|u| u.name == "armpw").unwrap();
++        enemy.weapons[0].only_target_categories = vec!["surface".into()];
++        let observer =
++            ConstructionRiskObserver::new(map.clone(), Arc::new(WorldCatalog::new(defs).unwrap()));
++        let assets = [CommitmentAsset {
++            unit: UnitId(1),
++            approach_radius: 0.,
++        }];
++        assert_eq!(
++            observer.commitment_exposure(&s, &assets).unwrap()[&UnitId(1)].kind,
++            CommitmentExposureKind::ObservedQuiet
++        );
++        let mut defs = catalog.definitions().to_vec();
++        defs.iter_mut().find(|u| u.name == "armpw").unwrap().weapons[0].range = f32::NAN;
++        let observer =
++            ConstructionRiskObserver::new(map, Arc::new(WorldCatalog::new(defs).unwrap()));
++        assert_eq!(
++            observer.commitment_exposure(&s, &assets).unwrap()[&UnitId(1)].kind,
++            CommitmentExposureKind::Uncertain,
++            "malformed source range must not disappear through >0 filtering"
++        );
++    }
++}
++
++#[cfg(not(legacy_red))]
++mod rules_tests {
++    use super::*;
++    fn step(ops: &mut OpeningOperations, team: &mut TeamRuntime, s: &mut ActorSnapshot, tick: u64) {
++        s.tick = Tick(tick);
++        team.step(s, &Default::default()).unwrap();
++        ops.update(team, s).unwrap();
++    }
++    fn choice(ops: &OpeningOperations, target: u64) -> CommitmentChoice {
++        ops.commitment_report()
++            .unwrap()
++            .current
++            .into_iter()
++            .find(|c| c.target == Some(UnitId(target)))
++            .unwrap()
++    }
++    #[test]
++    fn quiet_delay_threat_interrupt_and_primary_pinning_have_finite_truthful_priorities() {
++        let (mut ops, mut team, mut s) = fixture();
++        assert_eq!(choice(&ops, 2).effective_new_allocation_priority, 200);
++        for tick in 1..=29 {
++            step(&mut ops, &mut team, &mut s, tick);
++        }
++        assert_eq!(choice(&ops, 2).effective_new_allocation_priority, 200);
++        step(&mut ops, &mut team, &mut s, 30);
++        assert_eq!(choice(&ops, 2).effective_new_allocation_priority, 99);
++        assert_eq!(choice(&ops, 1).effective_new_allocation_priority, 200);
++        assert_eq!(choice(&ops, 900).effective_new_allocation_priority, 100);
++        let goals = ops
++            .specs
++            .iter()
++            .map(|(id, p)| (*id, (p.priority, p.desired_combat_value)))
++            .collect::<BTreeMap<_, _>>();
++        s.contacts.push(Contact {
++            id: UnitId(901),
++            identity: None,
++            position: Point2::new(3500., 3500.),
++            health_fraction: None,
++            visibility: Visibility::Radar,
++            age_seconds: 0.,
++            position_error: 1.,
++        });
++        step(&mut ops, &mut team, &mut s, 31);
++        assert_eq!(choice(&ops, 2).effective_new_allocation_priority, 200);
++        assert_eq!(choice(&ops, 2).reason, "threat_facts_uncertain");
++        for (id, p) in &ops.specs {
++            assert_eq!((p.priority, p.desired_combat_value), goals[id]);
++        }
++        s.contacts.retain(|c| c.id != UnitId(901));
++        actor(&mut s, 9, "armlab", 2500., 400.);
++        step(&mut ops, &mut team, &mut s, 32);
++        assert_eq!(
++            ops.commitment_report().unwrap().primary_factory,
++            Some(UnitId(1))
++        );
++        for tick in 33..=61 {
++            step(&mut ops, &mut team, &mut s, tick);
++        }
++        assert_eq!(choice(&ops, 2).effective_new_allocation_priority, 200);
++        step(&mut ops, &mut team, &mut s, 62);
++        assert_eq!(choice(&ops, 2).effective_new_allocation_priority, 99);
++    }
++    #[test]
++    fn missing_or_reclaimed_primary_never_selects_an_unapproved_replacement() {
++        let (mut ops, mut team, mut s) = fixture();
++        actor(&mut s, 9, "armlab", 2500., 400.);
++        s.units.retain(|u| u.id != UnitId(1));
++        s.tick = Tick(1);
++        ops.observe_supply_lifecycle(
++            &s,
++            &AdapterFeedback {
++                own_lifecycle: vec![OwnLifecycleEvent {
++                    unit: UnitId(1),
++                    side: 0,
++                    tick: s.tick,
++                    kind: OwnLifecycleKind::Reclaimed,
++                }],
++                ..Default::default()
++            },
++        );
++        team.step(&s, &Default::default()).unwrap();
++        ops.update(&mut team, &s).unwrap();
++        assert_eq!(
++            ops.commitment_report().unwrap().primary_factory,
++            Some(UnitId(1))
++        );
++        // Use a distinct valid alternative event stream for destruction.
++        let (mut ops, mut team, mut s) = fixture();
++        actor(&mut s, 9, "armlab", 2500., 400.);
++        s.units.retain(|u| u.id != UnitId(1));
++        s.tick = Tick(1);
++        ops.observe_supply_lifecycle(
++            &s,
++            &AdapterFeedback {
++                own_lifecycle: vec![OwnLifecycleEvent {
++                    unit: UnitId(1),
++                    side: 0,
++                    tick: s.tick,
++                    kind: OwnLifecycleKind::Destroyed,
++                }],
++                ..Default::default()
++            },
++        );
++        team.step(&s, &Default::default()).unwrap();
++        ops.update(&mut team, &s).unwrap();
++        assert_eq!(
++            ops.commitment_report().unwrap().primary_factory,
++            Some(UnitId(9))
++        );
++    }
++    #[test]
++    fn unsupported_posture_invalid_bands_and_illegal_raid_leave_baseline_ordering() {
++        let (mut ops, mut team, mut s) = fixture();
++        step(&mut ops, &mut team, &mut s, 30);
++        let mut intent = ops.strategic_intent.clone().unwrap();
++        intent.epoch += 1;
++        intent.revision += 1;
++        intent.posture = ach_core::strategic_opening::StrategicPosture::RecoverEnergy;
++        ops.set_strategic_intent(&mut team, &s, &intent).unwrap();
++        assert_eq!(
++            choice(&ops, 2).effective_new_allocation_priority,
++            choice(&ops, 2).base_priority
++        );
++        intent.epoch += 1;
++        intent.revision += 1;
++        intent.posture = ach_core::strategic_opening::StrategicPosture::ReinforceDefense;
++        intent.raid_priority = 219;
++        ops.set_strategic_intent(&mut team, &s, &intent).unwrap();
++        assert_eq!(
++            choice(&ops, 2).effective_new_allocation_priority,
++            choice(&ops, 2).base_priority
++        );
++        intent.epoch += 1;
++        intent.revision += 1;
++        intent.raid_priority = 180;
++        intent.defense_priority = 140;
++        intent.posture = ach_core::strategic_opening::StrategicPosture::ApplyPressure;
++        ops.set_strategic_intent(&mut team, &s, &intent).unwrap();
++        s.contacts[0].visibility = Visibility::Remembered;
++        ops.refresh_commitment(&team, &s).unwrap();
++        assert!(
++            ops.commitment_report()
++                .unwrap()
++                .current
++                .iter()
++                .all(|c| c.effective_new_allocation_priority == c.base_priority),
++            "no legal competing Raid means baseline for primary and threat bands too"
++        );
++    }
++    #[test]
++    fn history_capacity_cannot_change_the_current_force_ranking() {
++        let (mut a, mut ta, mut sa) = fixture();
++        let (mut b, mut tb, mut sb) = fixture();
++        let row = b.commitment_report().unwrap().current[0].clone();
++        b.commitment.as_mut().unwrap().history = vec![row; 256];
++        for tick in 1..=30 {
++            step(&mut a, &mut ta, &mut sa, tick);
++            step(&mut b, &mut tb, &mut sb, tick);
++        }
++        assert_eq!(
++            a.commitment_report().unwrap().current,
++            b.commitment_report().unwrap().current
++        );
++        assert!(b.commitment_report().unwrap().history_truncated);
++    }
++    #[test]
++    fn parent_permission_is_default_off_and_requires_feasible_supply() {
++        let default = StrategicOpeningConfig::default();
++        let value = serde_json::to_value(&default).unwrap();
++        assert!(value.get("selective_commitment").is_none());
++        let restored: StrategicOpeningConfig = serde_json::from_value(value).unwrap();
++        assert!(!restored.selective_commitment);
++        assert!(
++            StrategicOpeningConfig {
++                selective_commitment: true,
++                ..Default::default()
++            }
++            .validate()
++            .is_err()
++        );
++        assert!(
++            StrategicOpeningConfig {
++                selective_commitment: true,
++                feasible_supply: true,
++                ..Default::default()
++            }
++            .validate()
++            .is_ok()
++        );
++    }
++
++    #[test]
++    fn aa_only_ground_movers_remain_free_and_cannot_consume_ordinary_ground_demand() {
++        let (map, catalog) = sources();
++        let mut defs = catalog.definitions().to_vec();
++        let mut aa = catalog.get_by_name("armpw").unwrap().1.clone();
++        aa.name = "source_aa_only".into();
++        for weapon in &mut aa.weapons {
++            weapon.only_target_categories = vec!["AIR".into()];
++        }
++        defs.push(aa);
++        let catalog = Arc::new(WorldCatalog::new(defs).unwrap());
++        let (mut ops, mut team, mut s) = fixture_with_sources(map, catalog);
++        s.tick = Tick(1);
++        let reset = team.step(&s, &Default::default()).unwrap();
++        let acks = reset
++            .commands
++            .iter()
++            .map(|p| CommandResult {
++                proposal: p.id,
++                accepted: true,
++                reason: None,
++            })
++            .collect();
++        ops.update(&mut team, &s).unwrap();
++        s.tick = Tick(2);
++        team.step(
++            &s,
++            &AdapterFeedback {
++                commands: acks,
++                ..Default::default()
++            },
++        )
++        .unwrap();
++        ops.update(&mut team, &s).unwrap();
++        for tick in 3..30 {
++            step(&mut ops, &mut team, &mut s, tick);
++        }
++        actor(&mut s, 5, "source_aa_only", 650., 400.);
++        actor(&mut s, 6, "source_aa_only", 680., 400.);
++        step(&mut ops, &mut team, &mut s, 30);
++        assert_eq!(
++            team.assignments().assignment(UnitId(5)),
++            Some(None),
++            "AA-only source is not GroundCombat despite a damaging mount"
++        );
++        assert_eq!(team.assignments().assignment(UnitId(6)), Some(None));
++    }
++
++    #[test]
++    fn observation_gaps_and_duplicate_ticks_never_manufacture_continuous_quiet() {
++        let (mut ops, mut team, mut s) = fixture();
++        step(&mut ops, &mut team, &mut s, 30);
++        assert_eq!(
++            choice(&ops, 2).effective_new_allocation_priority,
++            200,
++            "quiet endpoints are not30 consecutive observations"
++        );
++        for _ in 0..40 {
++            ops.refresh_commitment(&team, &s).unwrap();
++        }
++        assert_eq!(choice(&ops, 2).effective_new_allocation_priority, 200);
++        for tick in 31..=59 {
++            step(&mut ops, &mut team, &mut s, tick);
++        }
++        assert_eq!(choice(&ops, 2).effective_new_allocation_priority, 200);
++        step(&mut ops, &mut team, &mut s, 60);
++        assert_eq!(choice(&ops, 2).effective_new_allocation_priority, 99);
++        step(&mut ops, &mut team, &mut s, 62);
++        assert_eq!(
++            choice(&ops, 2).effective_new_allocation_priority,
++            200,
++            "gap resets quiet clock"
++        );
++    }
++
++    #[test]
++    fn active_220_guard_tail_uses_same_new_force_ranking_and_preserves_legacy_guard_credit() {
++        let (map, catalog) = sources();
++        let mut defs = catalog.definitions().to_vec();
++        let mut aa = catalog.get_by_name("armpw").unwrap().1.clone();
++        aa.name = "source_aa_only".into();
++        for w in &mut aa.weapons {
++            w.only_target_categories = vec!["AIR".into()];
++        }
++        defs.push(aa);
++        let catalog = Arc::new(WorldCatalog::new(defs).unwrap());
++        let (mut ops, mut team, mut s) = fixture_with_initial_sources(
++            map,
++            catalog,
++            &[
++                "armpw",
++                "armpw",
++                "armpw",
++                "armpw",
++                "armpw",
++                "source_aa_only",
++            ],
++        );
++        s.units
++            .iter_mut()
++            .find(|u| u.id == UnitId(50))
++            .unwrap()
++            .position = Point2::new(1000., 1000.);
++        let request = ProtectedSiteRequest {
++            job: JobId(77),
++            builder: UnitId(50),
++            definition: "armmex".into(),
++            position: Point2::new(1000., 1000.),
++            frame: None,
++            finished: false,
++            completed: false,
++        };
++        let security = ConstructionSecurityConfig {
++            home_center: Point2::new(400., 400.),
++            home_radius: 0.,
++            escort_radius: 200.,
++            min_escort_value: 69.,
++            deadline_ticks: 900,
++        };
++        ops.update_construction_security(&mut team, &s, std::slice::from_ref(&request), &security)
++            .unwrap();
++        let guard = ops.specs.values().find(|p| p.priority == 220).unwrap().id;
++        let raid = ops
++            .specs
++            .values()
++            .find(|p| p.settings.mission == MissionKind::Raid)
++            .unwrap()
++            .id;
++        s.tick = Tick(1);
++        let reset = team.step(&s, &Default::default()).unwrap();
++        let acks = reset
++            .commands
++            .iter()
++            .map(|p| CommandResult {
++                proposal: p.id,
++                accepted: true,
++                reason: None,
++            })
++            .collect();
++        ops.update(&mut team, &s).unwrap();
++        ops.update_construction_security(&mut team, &s, std::slice::from_ref(&request), &security)
++            .unwrap();
++        s.tick = Tick(2);
++        team.step(
++            &s,
++            &AdapterFeedback {
++                commands: acks,
++                ..Default::default()
++            },
++        )
++        .unwrap();
++        ops.update(&mut team, &s).unwrap();
++        ops.update_construction_security(&mut team, &s, std::slice::from_ref(&request), &security)
++            .unwrap();
++        let guard_members = team.assignments().members(Some(guard));
++        assert_eq!(guard_members.len(), 1);
++        assert_eq!(
++            s.own(*guard_members.iter().next().unwrap())
++                .unwrap()
++                .definition,
++            "source_aa_only",
++            "ordinary-only filter must leave existing guard valuation unchanged"
++        );
++        let mut intent = ops.strategic_intent.clone().unwrap();
++        intent.epoch += 1;
++        intent.revision += 1;
++        intent.raid_demand_multiplier = 1.5;
++        ops.set_strategic_intent(&mut team, &s, &intent).unwrap();
++        let guard_order = team
++            .missions()
++            .into_iter()
++            .find(|(id, ..)| *id == guard)
++            .unwrap()
++            .1;
++        let guard_goal = (
++            ops.specs[&guard].priority,
++            ops.specs[&guard].desired_combat_value,
++        );
++        let tokens = guard_members
++            .iter()
++            .map(|id| (*id, team.roster().token(*id).unwrap()))
++            .collect::<BTreeMap<_, _>>();
++        actor(&mut s, 60, "armmex", 1800., 1200.);
++        for tick in 3..=33 {
++            step(&mut ops, &mut team, &mut s, tick);
++            ops.update_construction_security(
++                &mut team,
++                &s,
++                std::slice::from_ref(&request),
++                &security,
++            )
++            .unwrap();
++        }
++        actor(&mut s, 99, "armpw", 650., 400.);
++        step(&mut ops, &mut team, &mut s, 34);
++        assert_eq!(
++            team.assignments().assignment(UnitId(99)),
++            Some(None),
++            "active guard skips the first ordinary-fill path"
++        );
++        let events = ops
++            .update_construction_security(&mut team, &s, std::slice::from_ref(&request), &security)
++            .unwrap();
++        assert_eq!(
++            team.assignments().assignment(UnitId(99)),
++            Some(Some(raid)),
++            "security tail must prefer Raid over new quiet asset"
++        );
++        assert!(
++            !events
++                .iter()
++                .any(|e| e.event == "construction_security_raid_retasked"
++                    || e.event == "construction_security_defense_retasked")
++        );
++        assert_eq!(team.assignments().members(Some(guard)), guard_members);
++        for (id, token) in tokens {
++            assert_eq!(team.roster().token(id), Some(token));
++        }
++        assert_eq!(
++            team.missions()
++                .into_iter()
++                .find(|(id, ..)| *id == guard)
++                .unwrap()
++                .1,
++            guard_order
++        );
++        assert_eq!(
++            (
++                ops.specs[&guard].priority,
++                ops.specs[&guard].desired_combat_value
++            ),
++            guard_goal
++        );
++        let views = ops.supply_demand_views(&team, &s).unwrap();
++        assert_eq!(
++            views.iter().find(|v| v.platoon == raid).unwrap().priority,
++            100
++        );
++        let quiet = ops
++            .specs
++            .values()
++            .find(|p| p.settings.target == Some(UnitId(60)))
++            .unwrap()
++            .id;
++        assert_eq!(
++            views.iter().find(|v| v.platoon == quiet).unwrap().priority,
++            99
++        );
++    }
++}
+--- a/crates/ach-minibar/src/opening/construction_risk_facts.rs
++++ b/crates/ach-minibar/src/opening/construction_risk_facts.rs
+@@ -7,6 +7,10 @@
+     range_envelope::{TargetKind, horizontal_reach},
+ };
+ use std::sync::Arc;
++
++#[path = "commitment_facts.rs"]
++mod commitment_facts;
++pub use commitment_facts::{CommitmentAsset, CommitmentExposure, CommitmentExposureKind};
+ 
+ const MAX_CONTACTS: usize = 128;
+ const MAX_OWN: usize = 512;
+--- a/crates/ach-minibar/src/opening/operations.rs
++++ b/crates/ach-minibar/src/opening/operations.rs
+@@ -8,10 +8,16 @@
+ #[path = "protected_sites.rs"]
+ mod protected_sites;
+ pub use protected_sites::{ConstructionSecurityConfig, ProtectedSiteRequest};
++#[path = "commitment_policy.rs"]
++mod commitment_policy;
+ #[path = "strategic_operations.rs"]
+ mod strategic_operations;
+ #[path = "supply_readiness.rs"]
+ mod supply_readiness;
++pub use commitment_policy::{CommitmentChoice, OpeningCommitmentReport};
++#[cfg(test)]
++#[path = "commitment_policy_tests.rs"]
++mod commitment_policy_tests;
+ 
+ /// Current ready force shortfall of one actual objective. Pending factory or
+ /// reset work is deliberately absent from this value.
+@@ -51,6 +57,7 @@
+     strategic_planning: bool,
+     ingress_witness_capture: bool,
+     supply_readiness: Option<supply_readiness::SupplyReadiness>,
++    commitment: Option<commitment_policy::CommitmentPolicy>,
+ }
+ 
+ impl OpeningOperations {
+@@ -95,6 +102,7 @@
+             strategic_planning: false,
+             ingress_witness_capture: false,
+             supply_readiness: None,
++            commitment: None,
+         })
+     }
+ 
+@@ -330,17 +338,12 @@
+         if self.active_strategic_intent(s.tick).is_some()
+             && !self.protected_sites.values().any(|site| !site.stopped)
+         {
+-            let mut ordinary: Vec<_> = self
+-                .specs
+-                .values()
+-                .filter(|p| !self.is_construction_guard(p.id))
+-                .cloned()
+-                .collect();
+-            ordinary.sort_by_key(|p| (std::cmp::Reverse(p.priority), p.id));
++            let ordinary = self.ordinary_allocation_specs(team, s);
+             for spec in ordinary {
+-                self.fill_combat(team, s, &spec, &mut events)?;
+-            }
+-        }
++                self.fill_ordinary_combat(team, s, &spec, &mut events)?;
++            }
++        }
++        self.refresh_commitment(team, s)?;
+         Ok(events)
+     }
+ 
+--- a/crates/ach-minibar/src/opening/protected_sites.rs
++++ b/crates/ach-minibar/src/opening/protected_sites.rs
+@@ -274,16 +274,11 @@
+         events.extend(self.reapply_strategic_allocation(team, s)?);
+         // Guarded-mode explicit allocation also keeps ordinary objectives
+         // supplied when the caller selects Fixed to preserve scout exclusions.
+-        let mut normal: Vec<_> = self
+-            .specs
+-            .values()
+-            .filter(|spec| !self.is_construction_guard(spec.id))
+-            .cloned()
+-            .collect();
+-        normal.sort_by_key(|spec| (std::cmp::Reverse(spec.priority), spec.id));
++        let normal = self.ordinary_allocation_specs(team, s);
+         for spec in normal {
+-            self.fill_combat(team, s, &spec, &mut events)?;
+-        }
++            self.fill_ordinary_combat(team, s, &spec, &mut events)?;
++        }
++        self.refresh_commitment(team, s)?;
+         Ok(events)
+     }
+ 
+@@ -638,12 +633,47 @@
+             .sum()
+     }
+ 
++    /// Positively source-qualified ordinary ground commitment. Pending reset
++    /// remains nominal commitment here, never ready strength.
++    pub(super) fn ordinary_ground_value(&self, own: &OwnUnit, s: &ActorSnapshot) -> Option<f64> {
++        if !self
++            .supply_readiness
++            .as_ref()?
++            .ground_definitions
++            .contains(&own.definition)
++        {
++            return None;
++        }
++        self.combat_value(own, s)
++    }
++
+     pub(super) fn fill_combat(
+         &self,
+         team: &mut TeamRuntime,
+         s: &ActorSnapshot,
+         spec: &PlatoonSpec,
+         events: &mut Vec<DecisionEvent>,
++    ) -> Result<(), CoreError> {
++        self.fill_combat_inner(team, s, spec, events, false)
++    }
++
++    pub(super) fn fill_ordinary_combat(
++        &self,
++        team: &mut TeamRuntime,
++        s: &ActorSnapshot,
++        spec: &PlatoonSpec,
++        events: &mut Vec<DecisionEvent>,
++    ) -> Result<(), CoreError> {
++        self.fill_combat_inner(team, s, spec, events, true)
++    }
++
++    fn fill_combat_inner(
++        &self,
++        team: &mut TeamRuntime,
++        s: &ActorSnapshot,
++        spec: &PlatoonSpec,
++        events: &mut Vec<DecisionEvent>,
++        ordinary: bool,
+     ) -> Result<(), CoreError> {
+         if team
+             .missions()
+@@ -655,12 +685,31 @@
+         {
+             return Ok(());
+         }
+-        let mut value = self.assigned_value(team, s, spec.id);
++        let selective = self.commitment.is_some() && ordinary;
++        let mut value = if selective {
++            team.assignments()
++                .members(Some(spec.id))
++                .iter()
++                .filter_map(|id| s.own(*id))
++                .filter_map(|own| self.ordinary_ground_value(own, s))
++                .sum()
++        } else {
++            self.assigned_value(team, s, spec.id)
++        };
+         let mut candidates: Vec<_> = s
+             .units
+             .iter()
+             .filter(|own| team.assignments().assignment(own.id) == Some(None))
+-            .filter_map(|own| Some((own, self.combat_value(own, s)?)))
++            .filter_map(|own| {
++                Some((
++                    own,
++                    if selective {
++                        self.ordinary_ground_value(own, s)?
++                    } else {
++                        self.combat_value(own, s)?
++                    },
++                ))
++            })
+             .filter_map(|(own, value)| Some((own.id, value, qualified_eta(own, spec, s)?)))
+             .collect();
+         candidates.sort_by(|a, b| a.2.total_cmp(&b.2).then_with(|| a.0.cmp(&b.0)));
+--- a/crates/ach-minibar/src/opening/runner.rs
++++ b/crates/ach-minibar/src/opening/runner.rs
+@@ -455,6 +455,8 @@
+     pub macro_strategy: Option<StrategicOpeningReport>,
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub capability_supply: Option<CapabilitySupplyReport>,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub selective_commitment: Option<super::OpeningCommitmentReport>,
+ }
+ #[derive(Clone, Debug, Serialize, Deserialize)]
+ pub struct EconomicDecisionRecord {
+@@ -802,6 +804,13 @@
+             let products = super::source_capability_products(&siting.catalog);
+             if let Some(operations) = &mut operations {
+                 operations.configure_supply_readiness(&products);
++                if config
++                    .macro_for(side as usize)
++                    .is_some_and(|c| c.selective_commitment)
++                {
++                    operations
++                        .configure_selective_commitment(siting.map.clone(), siting.catalog.clone());
++                }
+             }
+             Some(capability_runner::CapabilitySupplyRuntime::new(
+                 products, revision,
+@@ -2681,6 +2690,10 @@
+                 .capability_supply
+                 .as_ref()
+                 .map(|supply| supply.report()),
++            selective_commitment: host
++                .operations
++                .as_ref()
++                .and_then(OpeningOperations::commitment_report),
+         });
+     }
+     let decisions = controllers
+--- a/crates/ach-minibar/src/opening/strategic_operations.rs
++++ b/crates/ach-minibar/src/opening/strategic_operations.rs
+@@ -56,7 +56,7 @@
+             views.push(OpeningSupplyDemandView {
+                 platoon: id,
+                 mission: order.key(),
+-                priority: spec.priority,
++                priority: self.new_allocation_priority(id, order.key(), spec.priority, s.tick),
+                 expires: order.deadline.min(order.expires),
+                 ready_shortfall: gap,
+             });
+@@ -186,6 +186,7 @@
+             events.push(event("opening_strategic_allocation", Some(key), None,
+                 format!("platoon {}: effective allocation priority {}; desired source value {:.3}; mission order unchanged", id.0, priority, desired)));
+         }
++        self.refresh_commitment(team, s)?;
+         Ok(events)
+     }
+ 

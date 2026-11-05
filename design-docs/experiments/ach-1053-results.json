@@ -1,0 +1,2268 @@
+{
+  "flat_controls": [
+    {
+      "id": "flat-20v20-raid-a",
+      "legacy_summary_equal": true,
+      "final_hash_equal": true,
+      "objective_ticks_equal": true
+    },
+    {
+      "id": "flat-20v20-raid-b",
+      "legacy_summary_equal": true,
+      "final_hash_equal": true,
+      "objective_ticks_equal": true
+    },
+    {
+      "id": "flat-10v40-supported-withdraw-a",
+      "legacy_summary_equal": true,
+      "final_hash_equal": true,
+      "objective_ticks_equal": true
+    },
+    {
+      "id": "flat-10v40-supported-withdraw-b",
+      "legacy_summary_equal": true,
+      "final_hash_equal": true,
+      "objective_ticks_equal": true
+    }
+  ],
+  "full_compact_parity": [
+    {
+      "id": "mex-outpost-defend-a-full",
+      "raw_summary_equal": true,
+      "final_hash_equal": true,
+      "verified_world_ticks": 4200
+    },
+    {
+      "id": "high-ground-raid-a-full",
+      "raw_summary_equal": true,
+      "final_hash_equal": true,
+      "verified_world_ticks": 4500
+    }
+  ],
+  "captures": [
+    {
+      "id": "mex-outpost-defend-a-full",
+      "sample_stride": 3,
+      "rows": [
+        {
+          "side": 0,
+          "role": "combat",
+          "initial": 20,
+          "lost": 2,
+          "survivors": 18,
+          "metal_lost": 255.0,
+          "energy_lost": 3200.0,
+          "surviving_hp": 14780.0,
+          "surviving_max_hp": 14780.0,
+          "launches": 38,
+          "units_with_launch": 8
+        },
+        {
+          "side": 0,
+          "role": "structure",
+          "initial": 8,
+          "lost": 0,
+          "survivors": 8,
+          "metal_lost": 0,
+          "energy_lost": 0,
+          "surviving_hp": 6870.0,
+          "surviving_max_hp": 6870.0,
+          "launches": 9,
+          "units_with_launch": 2
+        },
+        {
+          "side": 0,
+          "role": "factory",
+          "initial": 0,
+          "lost": 0,
+          "survivors": 0,
+          "metal_lost": 0,
+          "energy_lost": 0,
+          "surviving_hp": 0,
+          "surviving_max_hp": 0,
+          "launches": 0,
+          "units_with_launch": 0
+        },
+        {
+          "side": 0,
+          "role": "builder",
+          "initial": 0,
+          "lost": 0,
+          "survivors": 0,
+          "metal_lost": 0,
+          "energy_lost": 0,
+          "surviving_hp": 0,
+          "surviving_max_hp": 0,
+          "launches": 0,
+          "units_with_launch": 0
+        },
+        {
+          "side": 1,
+          "role": "combat",
+          "initial": 20,
+          "lost": 8,
+          "survivors": 12,
+          "metal_lost": 656.0,
+          "energy_lost": 7200.0,
+          "surviving_hp": 11720.0,
+          "surviving_max_hp": 11720.0,
+          "launches": 137,
+          "units_with_launch": 5
+        },
+        {
+          "side": 1,
+          "role": "structure",
+          "initial": 1,
+          "lost": 1,
+          "survivors": 0,
+          "metal_lost": 60.0,
+          "energy_lost": 630.0,
+          "surviving_hp": 0,
+          "surviving_max_hp": 0,
+          "launches": 0,
+          "units_with_launch": 0
+        },
+        {
+          "side": 1,
+          "role": "factory",
+          "initial": 0,
+          "lost": 0,
+          "survivors": 0,
+          "metal_lost": 0,
+          "energy_lost": 0,
+          "surviving_hp": 0,
+          "surviving_max_hp": 0,
+          "launches": 0,
+          "units_with_launch": 0
+        },
+        {
+          "side": 1,
+          "role": "builder",
+          "initial": 0,
+          "lost": 0,
+          "survivors": 0,
+          "metal_lost": 0,
+          "energy_lost": 0,
+          "surviving_hp": 0,
+          "surviving_max_hp": 0,
+          "launches": 0,
+          "units_with_launch": 0
+        }
+      ],
+      "public_map": {
+        "width": 6144.0,
+        "depth": 3072.0,
+        "height_cols": 97,
+        "height_rows": 49,
+        "classes": [
+          "BOT",
+          "bot2",
+          "bot3",
+          "sbot2",
+          "tank2",
+          "tank3"
+        ],
+        "metal_nodes": [
+          {
+            "x": 4300.0,
+            "y": 160.0,
+            "yield_value": 2000.0,
+            "z": 1536.0
+          },
+          {
+            "x": 4300.0,
+            "y": 160.0,
+            "yield_value": 2000.0,
+            "z": 928.0
+          },
+          {
+            "x": 4300.0,
+            "y": 160.0,
+            "yield_value": 2000.0,
+            "z": 2144.0
+          }
+        ]
+      },
+      "summary": {
+        "schema_version": 1,
+        "name": "mex-outpost-defend-a",
+        "seed": 751,
+        "ticks": 4200,
+        "terminated": true,
+        "truncated": false,
+        "outcomes": [
+          {
+            "side": 0,
+            "mission": "defend",
+            "success": true,
+            "actor_completed": true,
+            "actor_status": "completed",
+            "actor_reason": "objective_met",
+            "surviving_units": 18,
+            "losses": 2,
+            "delivered": false,
+            "delivered_on_time": false,
+            "protected_target": 4294967336,
+            "protected_target_health_fraction": 1.0,
+            "protected_target_health_deficit": 0.0,
+            "economy": {
+              "metal_generated": 840.000083707219,
+              "energy_generated": 5600.000292062759,
+              "metal_spent": 0.0,
+              "energy_spent": 1935.0000657141209,
+              "metal_overflow": 690.000083707219,
+              "energy_overflow": 3565.3002263642848,
+              "metal_stored": 1150.0,
+              "energy_stored": 1099.6999999843538,
+              "idle_builder_seconds": 0.0,
+              "stalled_build_power_seconds": 0.0
+            }
+          },
+          {
+            "side": 1,
+            "mission": "raid",
+            "success": false,
+            "actor_completed": false,
+            "actor_status": "failed",
+            "actor_reason": "evidence_unavailable",
+            "surviving_units": 12,
+            "losses": 8,
+            "delivered": false,
+            "delivered_on_time": false,
+            "raid_target_damage_fraction": 0.0,
+            "economy": {
+              "metal_generated": 0.0,
+              "energy_generated": 0.0,
+              "metal_spent": 0.0,
+              "energy_spent": 0.0,
+              "metal_overflow": 0.0,
+              "energy_overflow": 0.0,
+              "metal_stored": 1000.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 0.0,
+              "stalled_build_power_seconds": 0.0
+            }
+          }
+        ],
+        "issued_actions": 1175,
+        "proposed": 8840,
+        "suppressed": 7665,
+        "rejected": 0,
+        "completion_disagreements": 0,
+        "tiers": {
+          "strategy": 56,
+          "operations": 2,
+          "quartermaster": 2,
+          "platoon": 5623,
+          "squad": 560,
+          "unit": 1120
+        }
+      }
+    },
+    {
+      "id": "high-ground-raid-a-full",
+      "sample_stride": 3,
+      "rows": [
+        {
+          "side": 0,
+          "role": "combat",
+          "initial": 20,
+          "lost": 18,
+          "survivors": 2,
+          "metal_lost": 2351.0,
+          "energy_lost": 27100.0,
+          "surviving_hp": 2210.0,
+          "surviving_max_hp": 2210.0,
+          "launches": 348,
+          "units_with_launch": 16
+        },
+        {
+          "side": 0,
+          "role": "structure",
+          "initial": 1,
+          "lost": 0,
+          "survivors": 1,
+          "metal_lost": 0,
+          "energy_lost": 0,
+          "surviving_hp": 180.0,
+          "surviving_max_hp": 180.0,
+          "launches": 0,
+          "units_with_launch": 0
+        },
+        {
+          "side": 0,
+          "role": "factory",
+          "initial": 0,
+          "lost": 0,
+          "survivors": 0,
+          "metal_lost": 0,
+          "energy_lost": 0,
+          "surviving_hp": 0,
+          "surviving_max_hp": 0,
+          "launches": 0,
+          "units_with_launch": 0
+        },
+        {
+          "side": 0,
+          "role": "builder",
+          "initial": 0,
+          "lost": 0,
+          "survivors": 0,
+          "metal_lost": 0,
+          "energy_lost": 0,
+          "surviving_hp": 0,
+          "surviving_max_hp": 0,
+          "launches": 0,
+          "units_with_launch": 0
+        },
+        {
+          "side": 1,
+          "role": "combat",
+          "initial": 20,
+          "lost": 17,
+          "survivors": 3,
+          "metal_lost": 2381.0,
+          "energy_lost": 28200.0,
+          "surviving_hp": 1665.2445678710938,
+          "surviving_max_hp": 2060.0,
+          "launches": 345,
+          "units_with_launch": 13
+        },
+        {
+          "side": 1,
+          "role": "structure",
+          "initial": 1,
+          "lost": 0,
+          "survivors": 1,
+          "metal_lost": 0,
+          "energy_lost": 0,
+          "surviving_hp": 180.0,
+          "surviving_max_hp": 180.0,
+          "launches": 0,
+          "units_with_launch": 0
+        },
+        {
+          "side": 1,
+          "role": "factory",
+          "initial": 1,
+          "lost": 0,
+          "survivors": 1,
+          "metal_lost": 0,
+          "energy_lost": 0,
+          "surviving_hp": 2900.0,
+          "surviving_max_hp": 2900.0,
+          "launches": 0,
+          "units_with_launch": 0
+        },
+        {
+          "side": 1,
+          "role": "builder",
+          "initial": 0,
+          "lost": 0,
+          "survivors": 0,
+          "metal_lost": 0,
+          "energy_lost": 0,
+          "surviving_hp": 0,
+          "surviving_max_hp": 0,
+          "launches": 0,
+          "units_with_launch": 0
+        }
+      ],
+      "public_map": {
+        "width": 6144.0,
+        "depth": 3072.0,
+        "height_cols": 97,
+        "height_rows": 49,
+        "classes": [
+          "BOT",
+          "bot2",
+          "bot3",
+          "sbot2",
+          "tank2",
+          "tank3"
+        ],
+        "metal_nodes": []
+      },
+      "summary": {
+        "schema_version": 1,
+        "name": "high-ground-raid-a",
+        "seed": 751,
+        "ticks": 4500,
+        "terminated": true,
+        "truncated": false,
+        "outcomes": [
+          {
+            "side": 0,
+            "mission": "raid",
+            "success": false,
+            "actor_completed": false,
+            "actor_status": "failed",
+            "actor_reason": "evidence_unavailable",
+            "surviving_units": 2,
+            "losses": 18,
+            "delivered": false,
+            "delivered_on_time": false,
+            "raid_target_damage_fraction": 0.0,
+            "economy": {
+              "metal_generated": 0.0,
+              "energy_generated": 0.0,
+              "metal_spent": 0.0,
+              "energy_spent": 0.0,
+              "metal_overflow": 0.0,
+              "energy_overflow": 0.0,
+              "metal_stored": 1000.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 0.0,
+              "stalled_build_power_seconds": 0.0
+            }
+          },
+          {
+            "side": 1,
+            "mission": "defend",
+            "success": true,
+            "actor_completed": true,
+            "actor_status": "completed",
+            "actor_reason": "objective_met",
+            "surviving_units": 3,
+            "losses": 17,
+            "delivered": false,
+            "delivered_on_time": false,
+            "protected_target": 4294967336,
+            "protected_target_health_fraction": 1.0,
+            "protected_target_health_deficit": 0.0,
+            "economy": {
+              "metal_generated": 0.0,
+              "energy_generated": 0.0,
+              "metal_spent": 0.0,
+              "energy_spent": 0.0,
+              "metal_overflow": 0.0,
+              "energy_overflow": 0.0,
+              "metal_stored": 1000.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 150.00000782310963,
+              "stalled_build_power_seconds": 0.0
+            }
+          }
+        ],
+        "issued_actions": 2042,
+        "proposed": 6148,
+        "suppressed": 4106,
+        "rejected": 0,
+        "completion_disagreements": 0,
+        "tiers": {
+          "strategy": 60,
+          "operations": 2,
+          "quartermaster": 2,
+          "platoon": 6061,
+          "squad": 600,
+          "unit": 1229
+        }
+      }
+    }
+  ],
+  "initial_construction_failures": [
+    {
+      "id": "high-ground-raid-a-construction",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\train\\high-ground-raid-a.json",
+      "seed": 751,
+      "evidence": "metrics",
+      "max_ticks": 2,
+      "scenario_sha256": "7246298e273947a9f2afa35764545319859e14649ee1b5a6ee028842f977bf0a",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\train\\high-ground-raid-a.json",
+        "--seed",
+        "751",
+        "--evidence",
+        "metrics",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\high-ground-raid-a-construction",
+        "--max-ticks",
+        "2"
+      ],
+      "seconds": 0.10999999998603016,
+      "exit_code": 0,
+      "stdout": "high-ground-raid-a: 2 ticks, 40 engine actions, 0 rejected; evidence: D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\high-ground-raid-a-construction\nside 0 Raid: success=false, losses=0, reinforcement=false\nside 1 Defend: success=false, losses=0, reinforcement=false\n",
+      "stderr": "",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\high-ground-raid-a-construction"
+    },
+    {
+      "id": "high-ground-raid-b-construction",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\development\\high-ground-raid-b.json",
+      "seed": 757,
+      "evidence": "metrics",
+      "max_ticks": 2,
+      "scenario_sha256": "5e51175140eb05bae83af5316ae9f21e9be1138b2ebee3fd864eb56a7a7371f5",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\development\\high-ground-raid-b.json",
+        "--seed",
+        "757",
+        "--evidence",
+        "metrics",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\high-ground-raid-b-construction",
+        "--max-ticks",
+        "2"
+      ],
+      "seconds": 0.10999999998603016,
+      "exit_code": 0,
+      "stdout": "high-ground-raid-b: 2 ticks, 40 engine actions, 0 rejected; evidence: D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\high-ground-raid-b-construction\nside 0 Raid: success=false, losses=0, reinforcement=false\nside 1 Defend: success=false, losses=0, reinforcement=false\n",
+      "stderr": "",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\high-ground-raid-b-construction"
+    },
+    {
+      "id": "choke-exit-defend-a-construction",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\train\\choke-exit-defend-a.json",
+      "seed": 751,
+      "evidence": "metrics",
+      "max_ticks": 2,
+      "scenario_sha256": "59dc684bee6b4b75dcd5473baba01b842b52a498a72953b9d60bb5666d2abfb7",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\train\\choke-exit-defend-a.json",
+        "--seed",
+        "751",
+        "--evidence",
+        "metrics",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\choke-exit-defend-a-construction",
+        "--max-ticks",
+        "2"
+      ],
+      "seconds": 0.0470000000204891,
+      "exit_code": 0,
+      "stdout": "choke-exit-defend-a: 2 ticks, 40 engine actions, 0 rejected; evidence: D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\choke-exit-defend-a-construction\nside 0 Defend: success=false, losses=0, reinforcement=false\nside 1 Raid: success=false, losses=0, reinforcement=false\n",
+      "stderr": "",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\choke-exit-defend-a-construction"
+    },
+    {
+      "id": "choke-exit-defend-b-construction",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\development\\choke-exit-defend-b.json",
+      "seed": 757,
+      "evidence": "metrics",
+      "max_ticks": 2,
+      "scenario_sha256": "ee36b970f990aa115f40fefa60e9415b541c1a2c6ea203d667cfc99d0766a489",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\development\\choke-exit-defend-b.json",
+        "--seed",
+        "757",
+        "--evidence",
+        "metrics",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\choke-exit-defend-b-construction",
+        "--max-ticks",
+        "2"
+      ],
+      "seconds": 0.0470000000204891,
+      "exit_code": 0,
+      "stdout": "choke-exit-defend-b: 2 ticks, 40 engine actions, 0 rejected; evidence: D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\choke-exit-defend-b-construction\nside 0 Defend: success=false, losses=0, reinforcement=false\nside 1 Raid: success=false, losses=0, reinforcement=false\n",
+      "stderr": "",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\choke-exit-defend-b-construction"
+    },
+    {
+      "id": "supported-bypass-withdraw-a-construction",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\train\\supported-bypass-withdraw-a.json",
+      "seed": 751,
+      "evidence": "metrics",
+      "max_ticks": 2,
+      "scenario_sha256": "8ae0c0f63461f4a9fa99e89e8694d6dbaa645a4bd742d0e6d28c851ed4cf889e",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\train\\supported-bypass-withdraw-a.json",
+        "--seed",
+        "751",
+        "--evidence",
+        "metrics",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\supported-bypass-withdraw-a-construction",
+        "--max-ticks",
+        "2"
+      ],
+      "seconds": 0.03100000007543713,
+      "exit_code": 0,
+      "stdout": "supported-bypass-withdraw-a: 2 ticks, 50 engine actions, 0 rejected; evidence: D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\supported-bypass-withdraw-a-construction\nside 0 Withdraw: success=false, losses=0, reinforcement=false\nside 1 Raid: success=false, losses=0, reinforcement=false\n",
+      "stderr": "",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\supported-bypass-withdraw-a-construction"
+    },
+    {
+      "id": "supported-bypass-withdraw-b-construction",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\development\\supported-bypass-withdraw-b.json",
+      "seed": 757,
+      "evidence": "metrics",
+      "max_ticks": 2,
+      "scenario_sha256": "a255221213bd0b7a30e85a54a318ba8f20d105f22db5a55d93a47687e5565780",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\development\\supported-bypass-withdraw-b.json",
+        "--seed",
+        "757",
+        "--evidence",
+        "metrics",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\supported-bypass-withdraw-b-construction",
+        "--max-ticks",
+        "2"
+      ],
+      "seconds": 0.03100000007543713,
+      "exit_code": 0,
+      "stdout": "supported-bypass-withdraw-b: 2 ticks, 50 engine actions, 0 rejected; evidence: D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\supported-bypass-withdraw-b-construction\nside 0 Withdraw: success=false, losses=0, reinforcement=false\nside 1 Raid: success=false, losses=0, reinforcement=false\n",
+      "stderr": "",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\supported-bypass-withdraw-b-construction"
+    },
+    {
+      "id": "mex-outpost-defend-a-construction",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\train\\mex-outpost-defend-a.json",
+      "seed": 751,
+      "evidence": "metrics",
+      "max_ticks": 2,
+      "scenario_sha256": "a4708b89bbd0115156c494d2a01645c114fdcebb451b6543073410d125b14793",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\train\\mex-outpost-defend-a.json",
+        "--seed",
+        "751",
+        "--evidence",
+        "metrics",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\mex-outpost-defend-a-construction",
+        "--max-ticks",
+        "2"
+      ],
+      "seconds": 0.015999999945051968,
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "ACH: Placement(MetalSpotAlreadyReserved { spot_index: 0, reserved_by: OccupantId(4294967336) })\n",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\mex-outpost-defend-a-construction"
+    },
+    {
+      "id": "mex-outpost-defend-b-construction",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\development\\mex-outpost-defend-b.json",
+      "seed": 757,
+      "evidence": "metrics",
+      "max_ticks": 2,
+      "scenario_sha256": "dfb2ff35577edb3e7e161ac1cea5cd18fac9106533c6d072302782d1294c6e93",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\development\\mex-outpost-defend-b.json",
+        "--seed",
+        "757",
+        "--evidence",
+        "metrics",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\mex-outpost-defend-b-construction",
+        "--max-ticks",
+        "2"
+      ],
+      "seconds": 0.015999999945051968,
+      "exit_code": 2,
+      "stdout": "",
+      "stderr": "ACH: Placement(MetalSpotAlreadyReserved { spot_index: 0, reserved_by: OccupantId(4294967336) })\n",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\native\\mex-outpost-defend-b-construction"
+    }
+  ],
+  "actual_calls": 24,
+  "final_manifest_sha256": "96e5d6455fbf2780fd1274759000895dfedd4782e92c66dd90dff4d73c0df7be",
+  "capture_bytes": 311529927,
+  "current_receipts": [
+    {
+      "id": "high-ground-raid-a",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\train\\high-ground-raid-a.json",
+      "seed": 751,
+      "evidence": "metrics",
+      "scenario_sha256": "7246298e273947a9f2afa35764545319859e14649ee1b5a6ee028842f977bf0a",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\train\\high-ground-raid-a.json",
+        "--seed",
+        "751",
+        "--evidence",
+        "metrics",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\high-ground-raid-a"
+      ],
+      "seconds": 0.7339999999385327,
+      "exit_code": 0,
+      "stdout": "high-ground-raid-a: 4500 ticks, 2042 engine actions, 0 rejected; evidence: D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\high-ground-raid-a\nside 0 Raid: success=false, losses=18, reinforcement=false\nside 1 Defend: success=true, losses=17, reinforcement=false\n",
+      "stderr": "",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\high-ground-raid-a",
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 2042,
+        "name": "high-ground-raid-a",
+        "outcomes": [
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 0.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 0.0,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 18,
+            "mission": "raid",
+            "raid_target_damage_fraction": 0.0,
+            "side": 0,
+            "success": false,
+            "surviving_units": 2
+          },
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 0.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 150.00000782310963,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 17,
+            "mission": "defend",
+            "protected_target": 4294967336,
+            "protected_target_health_deficit": 0.0,
+            "protected_target_health_fraction": 1.0,
+            "side": 1,
+            "success": true,
+            "surviving_units": 3
+          }
+        ],
+        "proposed": 6148,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 751,
+        "suppressed": 4106,
+        "terminated": true,
+        "ticks": 4500,
+        "tiers": {
+          "operations": 2,
+          "platoon": 6061,
+          "quartermaster": 2,
+          "squad": 600,
+          "strategy": 60,
+          "unit": 1229
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        null,
+        4500
+      ],
+      "final_state_hash": 4660644954686095132,
+      "build": {
+        "ach": {
+          "content_fingerprint": "818fe55f95b45b46",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 165
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "artifact_bytes": 18725
+    },
+    {
+      "id": "high-ground-raid-b",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\development\\high-ground-raid-b.json",
+      "seed": 757,
+      "evidence": "metrics",
+      "scenario_sha256": "5e51175140eb05bae83af5316ae9f21e9be1138b2ebee3fd864eb56a7a7371f5",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\development\\high-ground-raid-b.json",
+        "--seed",
+        "757",
+        "--evidence",
+        "metrics",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\high-ground-raid-b"
+      ],
+      "seconds": 0.7339999999385327,
+      "exit_code": 0,
+      "stdout": "high-ground-raid-b: 4500 ticks, 1536 engine actions, 0 rejected; evidence: D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\high-ground-raid-b\nside 0 Raid: success=false, losses=17, reinforcement=false\nside 1 Defend: success=true, losses=17, reinforcement=false\n",
+      "stderr": "",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\high-ground-raid-b",
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 1536,
+        "name": "high-ground-raid-b",
+        "outcomes": [
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 0.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 0.0,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 17,
+            "mission": "raid",
+            "raid_target_damage_fraction": 0.5927474498748779,
+            "side": 0,
+            "success": false,
+            "surviving_units": 3
+          },
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 0.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 150.00000782310963,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 17,
+            "mission": "defend",
+            "protected_target": 4294967336,
+            "protected_target_health_deficit": 0.5927474498748779,
+            "protected_target_health_fraction": 0.40725257992744446,
+            "side": 1,
+            "success": true,
+            "surviving_units": 3
+          }
+        ],
+        "proposed": 6337,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 757,
+        "suppressed": 4801,
+        "terminated": true,
+        "ticks": 4500,
+        "tiers": {
+          "operations": 2,
+          "platoon": 6070,
+          "quartermaster": 2,
+          "squad": 600,
+          "strategy": 60,
+          "unit": 1246
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        null,
+        4500
+      ],
+      "final_state_hash": 6527595873511974304,
+      "build": {
+        "ach": {
+          "content_fingerprint": "818fe55f95b45b46",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 165
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "artifact_bytes": 18772
+    },
+    {
+      "id": "choke-exit-defend-a",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\train\\choke-exit-defend-a.json",
+      "seed": 751,
+      "evidence": "metrics",
+      "scenario_sha256": "59dc684bee6b4b75dcd5473baba01b842b52a498a72953b9d60bb5666d2abfb7",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\train\\choke-exit-defend-a.json",
+        "--seed",
+        "751",
+        "--evidence",
+        "metrics",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\choke-exit-defend-a"
+      ],
+      "seconds": 2.297000000020489,
+      "exit_code": 0,
+      "stdout": "choke-exit-defend-a: 7200 ticks, 1941 engine actions, 0 rejected; evidence: D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\choke-exit-defend-a\nside 0 Defend: success=true, losses=0, reinforcement=false\nside 1 Raid: success=false, losses=2, reinforcement=false\n",
+      "stderr": "",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\choke-exit-defend-a",
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 1941,
+        "name": "choke-exit-defend-a",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 0.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 240.0000125169754,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 0,
+            "mission": "defend",
+            "protected_target": 4294967336,
+            "protected_target_health_deficit": 0.0,
+            "protected_target_health_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 20
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 0.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 0.0,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 2,
+            "mission": "raid",
+            "raid_target_damage_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 18
+          }
+        ],
+        "proposed": 18425,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 751,
+        "suppressed": 16484,
+        "terminated": true,
+        "ticks": 7200,
+        "tiers": {
+          "operations": 2,
+          "platoon": 9605,
+          "quartermaster": 2,
+          "squad": 960,
+          "strategy": 96,
+          "unit": 1920
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        7200,
+        null
+      ],
+      "final_state_hash": 6988991338009611503,
+      "build": {
+        "ach": {
+          "content_fingerprint": "818fe55f95b45b46",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 165
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "artifact_bytes": 18732
+    },
+    {
+      "id": "choke-exit-defend-b",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\development\\choke-exit-defend-b.json",
+      "seed": 757,
+      "evidence": "metrics",
+      "scenario_sha256": "ee36b970f990aa115f40fefa60e9415b541c1a2c6ea203d667cfc99d0766a489",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\development\\choke-exit-defend-b.json",
+        "--seed",
+        "757",
+        "--evidence",
+        "metrics",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\choke-exit-defend-b"
+      ],
+      "seconds": 2.155999999959022,
+      "exit_code": 0,
+      "stdout": "choke-exit-defend-b: 7200 ticks, 2142 engine actions, 0 rejected; evidence: D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\choke-exit-defend-b\nside 0 Defend: success=true, losses=0, reinforcement=false\nside 1 Raid: success=false, losses=0, reinforcement=false\n",
+      "stderr": "",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\choke-exit-defend-b",
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 2142,
+        "name": "choke-exit-defend-b",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 0.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 240.0000125169754,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 0,
+            "mission": "defend",
+            "protected_target": 4294967336,
+            "protected_target_health_deficit": 0.0,
+            "protected_target_health_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 20
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 0.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 0.0,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 0,
+            "mission": "raid",
+            "raid_target_damage_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 20
+          }
+        ],
+        "proposed": 19200,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 757,
+        "suppressed": 17058,
+        "terminated": true,
+        "ticks": 7200,
+        "tiers": {
+          "operations": 2,
+          "platoon": 9603,
+          "quartermaster": 2,
+          "squad": 960,
+          "strategy": 96,
+          "unit": 1920
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        7200,
+        null
+      ],
+      "final_state_hash": 15190365182658208654,
+      "build": {
+        "ach": {
+          "content_fingerprint": "818fe55f95b45b46",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 165
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "artifact_bytes": 18734
+    },
+    {
+      "id": "supported-bypass-withdraw-a",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\train\\supported-bypass-withdraw-a.json",
+      "seed": 751,
+      "evidence": "metrics",
+      "scenario_sha256": "8ae0c0f63461f4a9fa99e89e8694d6dbaa645a4bd742d0e6d28c851ed4cf889e",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\train\\supported-bypass-withdraw-a.json",
+        "--seed",
+        "751",
+        "--evidence",
+        "metrics",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\supported-bypass-withdraw-a"
+      ],
+      "seconds": 1.5150000000139698,
+      "exit_code": 0,
+      "stdout": "supported-bypass-withdraw-a: 7200 ticks, 539 engine actions, 0 rejected; evidence: D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\supported-bypass-withdraw-a\nside 0 Withdraw: success=false, losses=7, reinforcement=false\nside 1 Raid: success=true, losses=0, reinforcement=false\n",
+      "stderr": "",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\supported-bypass-withdraw-a",
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 539,
+        "name": "supported-bypass-withdraw-a",
+        "outcomes": [
+          {
+            "actor_completed": false,
+            "actor_reason": "deadline_exceeded",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 0.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 0.0,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 7,
+            "mission": "withdraw",
+            "side": 0,
+            "success": false,
+            "surviving_units": 3
+          },
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 975.0,
+              "energy_stored": 25.0,
+              "idle_builder_seconds": 0.0,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 0,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 1,
+            "success": true,
+            "surviving_units": 40
+          }
+        ],
+        "proposed": 20735,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 751,
+        "suppressed": 20196,
+        "terminated": true,
+        "ticks": 7200,
+        "tiers": {
+          "operations": 2,
+          "platoon": 1242,
+          "quartermaster": 2,
+          "squad": 960,
+          "strategy": 96,
+          "unit": 1966
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        null,
+        186
+      ],
+      "final_state_hash": 9661281664866368828,
+      "build": {
+        "ach": {
+          "content_fingerprint": "818fe55f95b45b46",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 165
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "artifact_bytes": 21974
+    },
+    {
+      "id": "supported-bypass-withdraw-b",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\development\\supported-bypass-withdraw-b.json",
+      "seed": 757,
+      "evidence": "metrics",
+      "scenario_sha256": "a255221213bd0b7a30e85a54a318ba8f20d105f22db5a55d93a47687e5565780",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\development\\supported-bypass-withdraw-b.json",
+        "--seed",
+        "757",
+        "--evidence",
+        "metrics",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\supported-bypass-withdraw-b"
+      ],
+      "seconds": 6.859000000054948,
+      "exit_code": 0,
+      "stdout": "supported-bypass-withdraw-b: 7200 ticks, 7377 engine actions, 0 rejected; evidence: D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\supported-bypass-withdraw-b\nside 0 Withdraw: success=true, losses=7, reinforcement=false\nside 1 Raid: success=false, losses=2, reinforcement=false\n",
+      "stderr": "",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\supported-bypass-withdraw-b",
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 7377,
+        "name": "supported-bypass-withdraw-b",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 0.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 0.0,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 7,
+            "mission": "withdraw",
+            "side": 0,
+            "success": true,
+            "surviving_units": 3
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 975.0,
+              "energy_stored": 25.0,
+              "idle_builder_seconds": 0.0,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 2,
+            "mission": "raid",
+            "raid_target_damage_fraction": 0.7514586448669434,
+            "side": 1,
+            "success": false,
+            "surviving_units": 38
+          }
+        ],
+        "proposed": 19915,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 757,
+        "suppressed": 12538,
+        "terminated": true,
+        "ticks": 7200,
+        "tiers": {
+          "operations": 2,
+          "platoon": 1463,
+          "quartermaster": 2,
+          "squad": 960,
+          "strategy": 96,
+          "unit": 1967
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        1487,
+        null
+      ],
+      "final_state_hash": 10090161534967346683,
+      "build": {
+        "ach": {
+          "content_fingerprint": "818fe55f95b45b46",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 165
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "artifact_bytes": 21985
+    },
+    {
+      "id": "mex-outpost-defend-a",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\train\\mex-outpost-defend-a.json",
+      "seed": 751,
+      "evidence": "metrics",
+      "scenario_sha256": "389f86147518867e34249020470469dd486f73968c2b7b9aa8ee502c1c189046",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\train\\mex-outpost-defend-a.json",
+        "--seed",
+        "751",
+        "--evidence",
+        "metrics",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\mex-outpost-defend-a"
+      ],
+      "seconds": 0.5,
+      "exit_code": 0,
+      "stdout": "mex-outpost-defend-a: 4200 ticks, 1175 engine actions, 0 rejected; evidence: D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\mex-outpost-defend-a\nside 0 Defend: success=true, losses=2, reinforcement=false\nside 1 Raid: success=false, losses=8, reinforcement=false\n",
+      "stderr": "",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\mex-outpost-defend-a",
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 1175,
+        "name": "mex-outpost-defend-a",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 5600.000292062759,
+              "energy_overflow": 3565.3002263642848,
+              "energy_spent": 1935.0000657141209,
+              "energy_stored": 1099.6999999843538,
+              "idle_builder_seconds": 0.0,
+              "metal_generated": 840.000083707219,
+              "metal_overflow": 690.000083707219,
+              "metal_spent": 0.0,
+              "metal_stored": 1150.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 2,
+            "mission": "defend",
+            "protected_target": 4294967336,
+            "protected_target_health_deficit": 0.0,
+            "protected_target_health_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 18
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 0.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 0.0,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 8,
+            "mission": "raid",
+            "raid_target_damage_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 12
+          }
+        ],
+        "proposed": 8840,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 751,
+        "suppressed": 7665,
+        "terminated": true,
+        "ticks": 4200,
+        "tiers": {
+          "operations": 2,
+          "platoon": 5623,
+          "quartermaster": 2,
+          "squad": 560,
+          "strategy": 56,
+          "unit": 1120
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        4200,
+        null
+      ],
+      "final_state_hash": 4543327408155418800,
+      "build": {
+        "ach": {
+          "content_fingerprint": "818fe55f95b45b46",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 165
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "artifact_bytes": 20066
+    },
+    {
+      "id": "mex-outpost-defend-b",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\development\\mex-outpost-defend-b.json",
+      "seed": 757,
+      "evidence": "metrics",
+      "scenario_sha256": "b140a0193139fc70c47b504f03edd5e0631650ae6319325e398fefb404efd1ce",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\development\\mex-outpost-defend-b.json",
+        "--seed",
+        "757",
+        "--evidence",
+        "metrics",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\mex-outpost-defend-b"
+      ],
+      "seconds": 0.609000000054948,
+      "exit_code": 0,
+      "stdout": "mex-outpost-defend-b: 4200 ticks, 2092 engine actions, 0 rejected; evidence: D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\mex-outpost-defend-b\nside 0 Defend: success=true, losses=2, reinforcement=false\nside 1 Raid: success=false, losses=10, reinforcement=false\n",
+      "stderr": "",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\mex-outpost-defend-b",
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 2092,
+        "name": "mex-outpost-defend-b",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 5600.000292062759,
+              "energy_overflow": 3040.3002263642848,
+              "energy_spent": 2460.000065714121,
+              "energy_stored": 1099.6999999843538,
+              "idle_builder_seconds": 0.0,
+              "metal_generated": 840.000083707219,
+              "metal_overflow": 690.000083707219,
+              "metal_spent": 0.0,
+              "metal_stored": 1150.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 2,
+            "mission": "defend",
+            "protected_target": 4294967336,
+            "protected_target_health_deficit": 0.0,
+            "protected_target_health_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 18
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 0.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 0.0,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 10,
+            "mission": "raid",
+            "raid_target_damage_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 10
+          }
+        ],
+        "proposed": 8933,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 757,
+        "suppressed": 6841,
+        "terminated": true,
+        "ticks": 4200,
+        "tiers": {
+          "operations": 2,
+          "platoon": 5624,
+          "quartermaster": 2,
+          "squad": 560,
+          "strategy": 56,
+          "unit": 1120
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        4200,
+        null
+      ],
+      "final_state_hash": 4803559531626213149,
+      "build": {
+        "ach": {
+          "content_fingerprint": "818fe55f95b45b46",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 165
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "artifact_bytes": 20068
+    },
+    {
+      "id": "flat-20v20-raid-a",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-scale-battles\\train\\20v20-raid-a.json",
+      "seed": 701,
+      "evidence": "metrics",
+      "scenario_sha256": "03dd56dfd7a720237b50d40dd68a1bcc77ed862bb786f06e10eeb3fba32890df",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-scale-battles\\train\\20v20-raid-a.json",
+        "--seed",
+        "701",
+        "--evidence",
+        "metrics",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\flat-20v20-raid-a"
+      ],
+      "seconds": 0.40600000007543713,
+      "exit_code": 0,
+      "stdout": "20v20-raid-a: 2485 ticks, 1018 engine actions, 0 rejected; evidence: D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\flat-20v20-raid-a\nside 0 Raid: success=true, losses=12, reinforcement=false\nside 1 Defend: success=false, losses=19, reinforcement=false\n",
+      "stderr": "",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\flat-20v20-raid-a",
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 1018,
+        "name": "20v20-raid-a",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 0.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 0.0,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 12,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 8
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 0.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 82.76667098328471,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 19,
+            "mission": "defend",
+            "protected_target": 4294967336,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 1
+          }
+        ],
+        "proposed": 4667,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 701,
+        "suppressed": 3649,
+        "terminated": true,
+        "ticks": 2485,
+        "tiers": {
+          "operations": 2,
+          "platoon": 3352,
+          "quartermaster": 2,
+          "squad": 332,
+          "strategy": 34,
+          "unit": 664
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        2484,
+        null
+      ],
+      "final_state_hash": 11382426902474760302,
+      "build": {
+        "ach": {
+          "content_fingerprint": "818fe55f95b45b46",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 165
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "artifact_bytes": 18680
+    },
+    {
+      "id": "flat-20v20-raid-b",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-scale-battles\\development\\20v20-raid-b.json",
+      "seed": 709,
+      "evidence": "metrics",
+      "scenario_sha256": "2526c7edf4d0f2b2c342a661bff608bde542a46152baa89c294387dbb9868bbf",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-scale-battles\\development\\20v20-raid-b.json",
+        "--seed",
+        "709",
+        "--evidence",
+        "metrics",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\flat-20v20-raid-b"
+      ],
+      "seconds": 0.48400000005494803,
+      "exit_code": 0,
+      "stdout": "20v20-raid-b: 2629 ticks, 1020 engine actions, 0 rejected; evidence: D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\flat-20v20-raid-b\nside 0 Raid: success=true, losses=13, reinforcement=false\nside 1 Defend: success=false, losses=16, reinforcement=false\n",
+      "stderr": "",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\flat-20v20-raid-b",
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 1020,
+        "name": "20v20-raid-b",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 0.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 0.0,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 13,
+            "mission": "raid",
+            "raid_target_damage_fraction": 1.0,
+            "side": 0,
+            "success": true,
+            "surviving_units": 7
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "target_lost",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 0.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 87.43333789333701,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 16,
+            "mission": "defend",
+            "protected_target": 4294967336,
+            "protected_target_health_deficit": 1.0,
+            "protected_target_health_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 4
+          }
+        ],
+        "proposed": 5010,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 709,
+        "suppressed": 3990,
+        "terminated": true,
+        "ticks": 2629,
+        "tiers": {
+          "operations": 2,
+          "platoon": 3545,
+          "quartermaster": 2,
+          "squad": 352,
+          "strategy": 36,
+          "unit": 704
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        2624,
+        null
+      ],
+      "final_state_hash": 2733632664950657440,
+      "build": {
+        "ach": {
+          "content_fingerprint": "818fe55f95b45b46",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 165
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "artifact_bytes": 18681
+    },
+    {
+      "id": "flat-10v40-supported-withdraw-a",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-scale-battles\\train\\10v40-supported-withdraw-a.json",
+      "seed": 701,
+      "evidence": "metrics",
+      "scenario_sha256": "1ccba90f34049d237cb3fa8d52ca47157128966c58b87efcc635fac8ee5c4414",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-scale-battles\\train\\10v40-supported-withdraw-a.json",
+        "--seed",
+        "701",
+        "--evidence",
+        "metrics",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\flat-10v40-supported-withdraw-a"
+      ],
+      "seconds": 0.7809999999590218,
+      "exit_code": 0,
+      "stdout": "10v40-supported-withdraw-a: 3600 ticks, 1980 engine actions, 0 rejected; evidence: D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\flat-10v40-supported-withdraw-a\nside 0 Withdraw: success=false, losses=1, reinforcement=false\nside 1 Raid: success=false, losses=2, reinforcement=false\n",
+      "stderr": "",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\flat-10v40-supported-withdraw-a",
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 1980,
+        "name": "10v40-supported-withdraw-a",
+        "outcomes": [
+          {
+            "actor_completed": false,
+            "actor_reason": "deadline_exceeded",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 225.0,
+              "energy_stored": 775.0,
+              "idle_builder_seconds": 0.0,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 1,
+            "mission": "withdraw",
+            "side": 0,
+            "success": false,
+            "surviving_units": 9
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 0.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 0.0,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 2,
+            "mission": "raid",
+            "raid_target_damage_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 38
+          }
+        ],
+        "proposed": 11357,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 701,
+        "suppressed": 9377,
+        "terminated": true,
+        "ticks": 3600,
+        "tiers": {
+          "operations": 2,
+          "platoon": 1207,
+          "quartermaster": 2,
+          "squad": 480,
+          "strategy": 48,
+          "unit": 960
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        null,
+        null
+      ],
+      "final_state_hash": 6462142436763719999,
+      "build": {
+        "ach": {
+          "content_fingerprint": "818fe55f95b45b46",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 165
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "artifact_bytes": 21569
+    },
+    {
+      "id": "flat-10v40-supported-withdraw-b",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-scale-battles\\development\\10v40-supported-withdraw-b.json",
+      "seed": 709,
+      "evidence": "metrics",
+      "scenario_sha256": "3d25af698d3d3bb4b9252daa2efc26c0f5ba9aec227d8343551d75a502543978",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-scale-battles\\development\\10v40-supported-withdraw-b.json",
+        "--seed",
+        "709",
+        "--evidence",
+        "metrics",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\flat-10v40-supported-withdraw-b"
+      ],
+      "seconds": 0.7970000000204891,
+      "exit_code": 0,
+      "stdout": "10v40-supported-withdraw-b: 3600 ticks, 2504 engine actions, 0 rejected; evidence: D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\flat-10v40-supported-withdraw-b\nside 0 Withdraw: success=true, losses=0, reinforcement=false\nside 1 Raid: success=false, losses=4, reinforcement=false\n",
+      "stderr": "",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\flat-10v40-supported-withdraw-b",
+      "summary": {
+        "completion_disagreements": 0,
+        "issued_actions": 2504,
+        "name": "10v40-supported-withdraw-b",
+        "outcomes": [
+          {
+            "actor_completed": true,
+            "actor_reason": "objective_met",
+            "actor_status": "completed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 525.0,
+              "energy_stored": 475.0,
+              "idle_builder_seconds": 0.0,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 0,
+            "mission": "withdraw",
+            "side": 0,
+            "success": true,
+            "surviving_units": 10
+          },
+          {
+            "actor_completed": false,
+            "actor_reason": "evidence_unavailable",
+            "actor_status": "failed",
+            "delivered": false,
+            "delivered_on_time": false,
+            "economy": {
+              "energy_generated": 0.0,
+              "energy_overflow": 0.0,
+              "energy_spent": 0.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 0.0,
+              "metal_generated": 0.0,
+              "metal_overflow": 0.0,
+              "metal_spent": 0.0,
+              "metal_stored": 1000.0,
+              "stalled_build_power_seconds": 0.0
+            },
+            "losses": 4,
+            "mission": "raid",
+            "raid_target_damage_fraction": 0.0,
+            "side": 1,
+            "success": false,
+            "surviving_units": 36
+          }
+        ],
+        "proposed": 11209,
+        "rejected": 0,
+        "schema_version": 1,
+        "seed": 709,
+        "suppressed": 8705,
+        "terminated": true,
+        "ticks": 3600,
+        "tiers": {
+          "operations": 2,
+          "platoon": 768,
+          "quartermaster": 2,
+          "squad": 480,
+          "strategy": 48,
+          "unit": 960
+        },
+        "truncated": false
+      },
+      "objective_success_ticks": [
+        966,
+        null
+      ],
+      "final_state_hash": 2484568959260223710,
+      "build": {
+        "ach": {
+          "content_fingerprint": "818fe55f95b45b46",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 165
+        },
+        "minibar": {
+          "content_fingerprint": "c66ab00f98ca2d39",
+          "fingerprint_algorithm": "fnv1a64-path-and-content-v1",
+          "source_files": 61
+        },
+        "source_identity_stage": "cargo-build"
+      },
+      "artifact_bytes": 21566
+    },
+    {
+      "id": "mex-outpost-defend-a-full",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\train\\mex-outpost-defend-a.json",
+      "seed": 751,
+      "evidence": "full",
+      "scenario_sha256": "389f86147518867e34249020470469dd486f73968c2b7b9aa8ee502c1c189046",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\train\\mex-outpost-defend-a.json",
+        "--seed",
+        "751",
+        "--evidence",
+        "full",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\mex-outpost-defend-a-full"
+      ],
+      "seconds": 2.51500000001397,
+      "exit_code": 0,
+      "stdout": "mex-outpost-defend-a: 4200 ticks, 1175 engine actions, 0 rejected; evidence: D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\mex-outpost-defend-a-full\nside 0 Defend: success=true, losses=2, reinforcement=false\nside 1 Raid: success=false, losses=8, reinforcement=false\n",
+      "stderr": "",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\mex-outpost-defend-a-full",
+      "summary": {
+        "schema_version": 1,
+        "name": "mex-outpost-defend-a",
+        "seed": 751,
+        "ticks": 4200,
+        "terminated": true,
+        "truncated": false,
+        "outcomes": [
+          {
+            "side": 0,
+            "mission": "defend",
+            "success": true,
+            "actor_completed": true,
+            "actor_status": "completed",
+            "actor_reason": "objective_met",
+            "surviving_units": 18,
+            "losses": 2,
+            "delivered": false,
+            "delivered_on_time": false,
+            "protected_target": 4294967336,
+            "protected_target_health_fraction": 1.0,
+            "protected_target_health_deficit": 0.0,
+            "economy": {
+              "metal_generated": 840.000083707219,
+              "energy_generated": 5600.000292062759,
+              "metal_spent": 0.0,
+              "energy_spent": 1935.0000657141209,
+              "metal_overflow": 690.000083707219,
+              "energy_overflow": 3565.3002263642848,
+              "metal_stored": 1150.0,
+              "energy_stored": 1099.6999999843538,
+              "idle_builder_seconds": 0.0,
+              "stalled_build_power_seconds": 0.0
+            }
+          },
+          {
+            "side": 1,
+            "mission": "raid",
+            "success": false,
+            "actor_completed": false,
+            "actor_status": "failed",
+            "actor_reason": "evidence_unavailable",
+            "surviving_units": 12,
+            "losses": 8,
+            "delivered": false,
+            "delivered_on_time": false,
+            "raid_target_damage_fraction": 0.0,
+            "economy": {
+              "metal_generated": 0.0,
+              "energy_generated": 0.0,
+              "metal_spent": 0.0,
+              "energy_spent": 0.0,
+              "metal_overflow": 0.0,
+              "energy_overflow": 0.0,
+              "metal_stored": 1000.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 0.0,
+              "stalled_build_power_seconds": 0.0
+            }
+          }
+        ],
+        "issued_actions": 1175,
+        "proposed": 8840,
+        "suppressed": 7665,
+        "rejected": 0,
+        "completion_disagreements": 0,
+        "tiers": {
+          "strategy": 56,
+          "operations": 2,
+          "quartermaster": 2,
+          "platoon": 5623,
+          "squad": 560,
+          "unit": 1120
+        }
+      },
+      "artifact_bytes": 176121761
+    },
+    {
+      "id": "high-ground-raid-a-full",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\train\\high-ground-raid-a.json",
+      "seed": 751,
+      "evidence": "full",
+      "scenario_sha256": "7246298e273947a9f2afa35764545319859e14649ee1b5a6ee028842f977bf0a",
+      "command": [
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\frozen\\ach-runner.exe",
+        "--scenario",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-terrain-battles\\train\\high-ground-raid-a.json",
+        "--seed",
+        "751",
+        "--evidence",
+        "full",
+        "--out",
+        "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\high-ground-raid-a-full"
+      ],
+      "seconds": 2.562999999965541,
+      "exit_code": 0,
+      "stdout": "high-ground-raid-a: 4500 ticks, 2042 engine actions, 0 rejected; evidence: D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\high-ground-raid-a-full\nside 0 Raid: success=false, losses=18, reinforcement=false\nside 1 Defend: success=true, losses=17, reinforcement=false\n",
+      "stderr": "",
+      "output": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1053\\revision2\\native\\high-ground-raid-a-full",
+      "summary": {
+        "schema_version": 1,
+        "name": "high-ground-raid-a",
+        "seed": 751,
+        "ticks": 4500,
+        "terminated": true,
+        "truncated": false,
+        "outcomes": [
+          {
+            "side": 0,
+            "mission": "raid",
+            "success": false,
+            "actor_completed": false,
+            "actor_status": "failed",
+            "actor_reason": "evidence_unavailable",
+            "surviving_units": 2,
+            "losses": 18,
+            "delivered": false,
+            "delivered_on_time": false,
+            "raid_target_damage_fraction": 0.0,
+            "economy": {
+              "metal_generated": 0.0,
+              "energy_generated": 0.0,
+              "metal_spent": 0.0,
+              "energy_spent": 0.0,
+              "metal_overflow": 0.0,
+              "energy_overflow": 0.0,
+              "metal_stored": 1000.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 0.0,
+              "stalled_build_power_seconds": 0.0
+            }
+          },
+          {
+            "side": 1,
+            "mission": "defend",
+            "success": true,
+            "actor_completed": true,
+            "actor_status": "completed",
+            "actor_reason": "objective_met",
+            "surviving_units": 3,
+            "losses": 17,
+            "delivered": false,
+            "delivered_on_time": false,
+            "protected_target": 4294967336,
+            "protected_target_health_fraction": 1.0,
+            "protected_target_health_deficit": 0.0,
+            "economy": {
+              "metal_generated": 0.0,
+              "energy_generated": 0.0,
+              "metal_spent": 0.0,
+              "energy_spent": 0.0,
+              "metal_overflow": 0.0,
+              "energy_overflow": 0.0,
+              "metal_stored": 1000.0,
+              "energy_stored": 1000.0,
+              "idle_builder_seconds": 150.00000782310963,
+              "stalled_build_power_seconds": 0.0
+            }
+          }
+        ],
+        "issued_actions": 2042,
+        "proposed": 6148,
+        "suppressed": 4106,
+        "rejected": 0,
+        "completion_disagreements": 0,
+        "tiers": {
+          "strategy": 60,
+          "operations": 2,
+          "quartermaster": 2,
+          "platoon": 6061,
+          "squad": 600,
+          "unit": 1229
+        }
+      },
+      "artifact_bytes": 135408166
+    }
+  ]
+}

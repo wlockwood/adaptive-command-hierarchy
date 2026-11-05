@@ -1,0 +1,35 @@
+# ACH-1013: Predeclared diverse platoon scenarios
+
+Final portability review added a fourth static test: execute the generator in an isolated layout containing only the tool and tracked archive, then compare every frozen JSON byte. It failed while resources still came from the old curriculum, whose checkout line endings could vary. The generator now reads the archive's own relative map/catalog paths, and all four tests pass. Exact frozen JSON bytes remain unchanged; Git attributes preserve them and the selected model across checkouts. Episode/evaluation results belong to the [completed study](../../design-docs/ACH-Diverse-Training-Results-2026-10-22.md); this authoring record's earlier untouched-evaluation statements describe the freeze stage.
+
+The new scenarios in `examples/bar-diverse-platoons` were frozen together before any episode execution. Authoring and static qualification do not establish mission success. The executor owns baseline runs, replay review, campaign configuration, and training. No old assessment or transfer scenario was opened for this task.
+
+Run `python tools/prepare-diverse-platoon-curriculum.py --out <new-directory>` to reproduce the bundle. The generator uses only Python's standard library and refuses to overwrite an existing directory. `python -m unittest discover -s tools -p test_prepare_diverse_platoon_curriculum.py` checks frozen bytes, spatial bounds and collision separation, catalog definitions, legal asset reconnaissance, split identities, unchanged guards, and reproducibility. It never executes an episode.
+
+| Partition | Scenarios | Seeds | Cells | Use |
+| --- | --- | --- | --- | --- |
+| Diagnostic | 4 | 101, 103 | 8 | Fresh exposed probes; report separately |
+| Training | 4 | 7, 19 | 8 | New optimization scenarios |
+| Regression | 4 | 31, 43 | 8 | New exposed development guards |
+| Existing guards | 6 | Original 7/19 or 31/43 | 12 | Both original partitions are exposed optimization data |
+| Evaluation | 4 | 211, 223 | 8 | Untouched until final model selection |
+
+The combined optimization comparison is 28 cells per model. The diagnostic eight cells are separate. The evaluation eight cells must never enter `TrainerConfig.train` or `TrainerConfig.development`. Choose the final model before executing evaluation and do not resume selection or training from evaluation results. Native initializer checks must demonstrate both referee success and actor completion on every new optimization cell before training; include fresh diagnostic results in the competence report. If competence fails, preserve and report the failed case rather than removing it or changing its goal, cap, geometry, or roster after seeing the outcome. Evaluation remains untouched by this prerequisite.
+
+`split-manifest.json` lists every filename, transform, source hash, output hash, seed pair, mission pair, unit count, and summed catalog metal/energy costs by side. Its guard references point at the six unchanged ACH-1007 frozen scenarios. Their original physical goals and tick caps remain binding. The manifest itself is excluded from its output hash map. No model or TrainingConfig is produced, and no reward or runtime behavior changes.
+
+The four diagnostic probes isolate westbound travel, a second rocket skirmisher, an initially hidden flank, and northeast withdrawal. New training combines westbound stagger, an oblique guard-led roster, reflected flank contact with another fast raider, and a reflected defensive yard. Regression adds a rocket screen, an infantry replacement on an oblique crossfire approach, a guard with south-flank contact, and an eastbound withdrawal column. Evaluation separately declares twin guards, a larger rocket component, artillery-supported flank contact, and a rocket/guard defensive reserve. Each evaluation case changes geometry and composition relative to exposed cases; none is an exposed case with only a different seed.
+
+The catalog roles are choices for this curriculum, not stat changes: Pawn infantry (`armpw`), Centurion guard (`armwar`), Blitz raider (`armflash`), Rocketeer skirmisher (`armrock`), Shellshocker artillery (`armart`), and Flea scout (`armflea`). The manifest records current catalog sight, speed, and weapon ranges rather than inventing statistics. Starting resources and per-scenario tick caps are inherited unchanged. Mixed bots and vehicles have no production claims; the Bot Lab is a mission asset.
+
+All spawn positions, bot rallies, and region centers undergo the declared reflections and z shear/translation inside the unchanged 3072 by 1536 flat map. Region radii remain the inherited 2100 world units. The terrain has no directional obstacles requiring rotation. `SpawnConfig` in `crates/ach-minibar/src/runner.rs` supports neither heading nor delayed insertion: no such fields are emitted. Surprise cases relocate one existing defender to an initially unseen flank, preserving enemy counts. These are fog-of-war contact candidates, not scheduled reinforcements. Actual contact timing and useful tactical surprise require replay inspection; static LOS checks alone do not prove either.
+
+Asset-target knowledge remains legal: a named Flea is placed 460 units outward in x and 90 in z from the mission asset, within its catalog sight of 600. This explicitly declared scout adjustment follows the geometry transform. It does not grant global sight, radar, or hidden enemy identifiers. The flank starts outside every friendly unit's catalog sight. Raid opposes Defend; Withdraw faces a pursuing Raid. No opponent uses Hold.
+
+Learner options retain Supported station recovery, Nominal travel prediction, Assigned travel formation, Separated surround transit, and shared fire off from the qualified source scenarios. Opponent options, physics, reward, architecture, and loop flags are inherited. Source paths are exclusively the already exposed ACH-1007 train/development scenarios and the existing BAR-role flat-map/catalog inputs. The author ran no native/build/train command and read no assessment/transfer suite.
+
+## Portable source archive
+
+`examples/bar-diverse-platoon-sources` now tracks byte-identical copies of the six original exposed scenarios and their two resources, plus a small source index. The generator resolves authoring inputs from this archive and preserves the frozen manifest's historical source/guard paths and hashes exactly. It no longer needs ignored `runs/ach-1007/frozen` files. `archived_guard_path()` resolves a historical manifest guard reference to its tracked archival copy on a clean checkout. Each archived guard's relative map/catalog paths resolve inside the archive, allowing independent runner invocation without altering scenario bytes.
+
+The focused tests verify source and guard SHA-256 values against the existing manifest, validate archived resource resolution/hashes, and regenerate all 19 frozen JSON outputs byte for byte. The portability amendment leaves the current frozen curriculum, manifest, training inputs, and runtime unchanged; it adds about 56 KiB of source material, without another build or native execution.

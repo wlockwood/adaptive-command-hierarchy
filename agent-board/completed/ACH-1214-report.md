@@ -1,0 +1,41 @@
+# ACH-1214 report: compact factory-release and owner-decision trace (patch)
+
+Written for: root, who reviews, applies and compiles the patch in the shared source window. Status: delivered for review. Files (NEW): [ACH-1214-release-trace.patch](ACH-1214-release-trace.patch) and this report. Nothing was applied to the repository or to `runs/ach-1208/frozen-source-v5`; no Cargo, preview, native process, World, optimizer or budget was used, and the shared index and every old artifact are untouched. No new episode is implied: this is evidence preparation for a future finite run, not the tactical fix and not permission to rerun the exhausted comparison.
+
+## Base and what the patch changes
+Base: immutable `runs/ach-1208/frozen-source-v5/ach/` (apply with `git apply -p1` from that root).
+
+| Path | Change | Base SHA256 |
+|---|---|---|
+| `crates/ach-minibar/src/opening/runner.rs` | +112 / -2 lines of narrow integration (below) | `4661b1d5811ce457eb11ffe1c77ea6f946daee974f38ca4e2cd3e58ab77670ff` |
+| `crates/ach-minibar/src/opening/release_trace.rs` | NEW, 1,705 lines including 19 tests, rustfmt-clean, LF; sha256 `e17801560b6d0c2ee2b4b8755349b2d3baee9c7106a519753af2218dc74127b1` | n/a |
+| `crates/ach-minibar/tests/opening_release_trace_wire.rs` | NEW, 2 wire-default tests; sha256 `17273b951c652ebb893da0ed2345acca09c969a8b6d192cd0843eff9acd21f9d` | n/a |
+
+The patch is 73,289 bytes, sha256 `41f9fa4d8b6a5d6504b27692f5c562eabdac4fcb8437eed621ac9d06b9262338`, no CR bytes. It does not touch factory-ingress code, controllers, RNG, observations, rewards, config defaults or any existing test.
+
+## What it records (and what it refuses to infer)
+New opt-in config flag `capture_release_trace` (default false, omitted from the wire when false); new optional result field `release_trace` (omitted when absent). It needs **no replay and no construction trace**. It keeps three clearly separated layers:
+- **Recorded native facts**: for every product placed by a factory, the exact job, project, frame and factory; last progress and its tick; the first tick progress reached 1.0; Completed and Activated ticks; the engine's own `FactoryReleased` tick for that frame, kept separate from the construction witness; Canceled/Lost. A product is `ReleasedWitnessed` only with exact Placed, Completed (same project and frame) and Activated history. Progress 1.0 alone is `FullProgressUnreleased`, never a release.
+- **Own-side geometry**: from the actor snapshot, the product body and every own **active** body (excluding the product and the factory) within contact distance plus a margin, with the gap computed from the public unit profile's body radius (`None` when the profile states none; then only an overlapping center is listed).
+- **Controller context as recorded**: per unit owner, epoch, platoon and mission key, mission kind and status from the team runtime; and from the decision record (when one exists) the final top-level issued commands (id, owner, epoch, mission, kind, destination), child-platoon proposals that did **not** reach the final list, positioning blocked units, stations, travel waypoints (`Some(empty)` is "reported empty", `None` is "no report") and phase.
+- **Unavailable**: each row lists, by name, the facts it could not provide (no product body, no radius, no controller context, no decision context).
+
+It never infers a branch (held, engaged, no-route), a collision reason, a shooter or an enemy fact, never uses the referee block or a hidden-state query, and has no yield authority: nothing it records reaches a controller. Decision records are only built for the trace while a full-work product is unreleased, and the existing replay retention (`self.trace.retain`) is touched only when replay retains decisions, exactly as before.
+
+**Bounds and truncation.** Settings default to a 30-tick sample interval, 4,096 rows and 1 MiB of estimated row bytes (all validated, hard-capped), and at most 512 compact `ProductRecord`s that are never dropped by row truncation. Rows are written on first full progress, when the blocker set changes, when a blocker's owner/epoch/mission changes, periodically while the product stays unreleased, at the witness and at closure. After truncation `truncated` and `rows_dropped` are set and the report states that missing rows are unavailable, not proof of no blockage; the exact witness survives in the compact record even if its row was dropped.
+
+## Runner integration (the unexecuted part)
+Eight exact edits: the module declaration and re-export; the flag; the result field; the host field and its initialisation (`ReleaseTrace::new(default).ok()` only when the flag is set); the decision tap; collecting each tick's drained construction events; the `feed_release_trace` method (reads the snapshot, roster tokens, assignments, missions and the bridge's job builders); and per-side report merging at result assembly. The runner passes no end-of-run input, so no `Final` row is written; the last row is at most one sample interval old and the compact product record carries the final phase.
+
+## Verification, and exactly what it is
+- `git apply --check` and an actual apply to a copy of the frozen `opening/` directory succeed; the result is byte-identical to the verified files.
+- The module and its **19 tests were compiled and run standalone with `rustc` 1.95 (not Cargo)** against a stub `ach_core` crate that copies the few definitions it uses (ids, `MissionKey`, `Point2`, `ResourceAmount`, `ConstructionEvent`/`Kind`/`Id`, from the frozen sources with the same serde attributes) and the **real `serde` and `serde_json` rlibs from the existing release build**: **19 passed, no warnings**. They cover progress 1.0 without release, the exact owned witness, a loss not erasing it, completion alone or activation alone not witnessing, other project/frame/side events, non-factory jobs ignored, missing optional facts, inactive and out-of-contact bodies never listed, owner/epoch change rows, periodic rows, row and byte caps, the product cap, the engine release kept separate, decision context (final versus child-only, related-unit filtering, age, future records not attached), no fabricated attribution words, JSON round trip, input gating and merging.
+- A mutation check of 22 breakages on the module is 21 killed. T22 (the same-tick loss guard) is an **equivalent mutant**: the witness check in `sample` re-evaluates the phase, so the guard is defensive and does not change the outcome. Three survivors early on (inactive bodies listed, completion alone treated as a witness, an unfixed mutant that did not compile) led to new tests. The mutation run used the pre-rustfmt text; formatting is semantics-preserving and the 19 tests pass on the formatted file.
+- The patched `runner.rs` was parsed by `rustfmt` against the full `opening/` tree with 0 parse errors, and the new files are rustfmt-clean (the frozen `runner.rs` itself is not, so it was not reformatted).
+
+**Unexecuted:** the runner integration is NOT type-checked. It touches types I could not stub (`World`, `ActorSnapshot`, `TeamRuntime`, the bridge); the exact calls used (`bridge.job(..).builder()`, `team.roster().token`, `team.assignments().assignment`, `team.missions()`, `MissionOrder::key`, `p.combat.radius`, `WorldEvent::FactoryReleased`) were copied from existing uses in the same file and crate, but root must apply and compile, then run, for example, `cargo test -p ach-minibar --test opening_release_trace_wire` under the shared lock with `-j2` and a named filter. The two wire tests and the module tests inside the crate (`release_trace::tests`) are also unexecuted there. No native run has exercised the trace, so it is not shown to catch the real job-18 case; it is built to make that case diagnosable.
+
+## Limits
+- The jam's branch (hold, engaged, no-route) can only be read from the recorded positioning report and issued commands when a decision record exists; where none exists the row says so.
+- Radii are the public profile's, not the engine's collision shape, and the product's footprint-versus-radius gap is exactly the kind of fact ACH-1215 addresses.
+- Only the first and last semantics above are retained: a row is not written for every tick, so onset between rows is bounded by the sample interval, not pinpointed.

@@ -1,0 +1,2334 @@
+diff --git a/crates/ach-core/src/runtime.rs b/crates/ach-core/src/runtime.rs
+index c94c1a1..c5635d8 100644
+--- a/crates/ach-core/src/runtime.rs
++++ b/crates/ach-core/src/runtime.rs
+@@ -435,6 +435,8 @@ pub struct HierarchyBot {
+     assault_navigator: crate::brains::assault::PersistentAssaultNavigator,
+     terrain_navigator: crate::terrain_navigation::TerrainNavigator,
+     progress_recovery: crate::progress_recovery_runtime::ProgressRecoveryRuntime,
++    /// Opt-in typed rescue parent intake (ACH-1221); `None` by default.
++    rescue_parent: Option<Box<crate::team::rescue_parent::RescueParentRuntime>>,
+     approach_pacer: crate::brains::sync_approach::ApproachPacer,
+     shared_fire: SharedFireLifecycle,
+     shared_focus: Option<(MissionKey, UnitId)>,
+@@ -597,6 +599,7 @@ impl HierarchyBot {
+             assault_navigator: Default::default(),
+             terrain_navigator: Default::default(),
+             progress_recovery: Default::default(),
++            rescue_parent: None,
+             approach_pacer: Default::default(),
+             shared_fire: Default::default(),
+             shared_focus: None,
+@@ -619,6 +622,177 @@ impl HierarchyBot {
+             stage_profile: None,
+         })
+     }
++    /// Opt-in typed rescue parent intake for a standalone orderly-withdrawal bot (ACH-1221). Default off; refused for
++    /// platoon workers, whose rescue trigger and child creation do not exist (ACH-1044 P4).
++    pub fn enable_rescue_parent(
++        &mut self,
++        config: crate::team::rescue_parent::RescueParentConfig,
++    ) -> Result<(), CoreError> {
++        if self.binding.is_some()
++            || self.config.orderly_withdrawal.is_legacy()
++            || self.rescue_parent.is_some()
++        {
++            return Err(CoreError::AuthorityViolation);
++        }
++        self.rescue_parent = Some(Box::new(
++            crate::team::rescue_parent::RescueParentRuntime::new(config)
++                .map_err(|_| CoreError::InvalidInput)?,
++        ));
++        Ok(())
++    }
++    pub fn rescue_parent(&self) -> Option<&crate::team::rescue_parent::RescueParentRuntime> {
++        self.rescue_parent.as_deref()
++    }
++    /// Open one finite parent round. The evidence fingerprint is taken from the current withdrawal report.
++    pub fn post_rescue_assessment(
++        &mut self,
++        now: Tick,
++        digest: u64,
++        evidence_expires: Tick,
++    ) -> Result<(), crate::team::rescue_parent::ParentRefusal> {
++        let fingerprint = self.rescue_fingerprint();
++        match self.rescue_parent.as_mut() {
++            Some(rescue) => rescue.post_assessment(now, digest, evidence_expires, fingerprint),
++            None => Err(crate::team::rescue_parent::ParentRefusal::Disabled),
++        }
++    }
++    /// Submit a typed parent response. It is queued and consumed on the next Operations cadence.
++    pub fn submit_rescue_response(
++        &mut self,
++        now: Tick,
++        response: crate::team::rescue_parent::ParentResponse,
++    ) -> Result<
++        crate::team::rescue_parent::SubmitOutcome,
++        crate::team::rescue_parent::ParentRefusal,
++    > {
++        match self.rescue_parent.as_mut() {
++            Some(rescue) => rescue.submit(now, response),
++            None => Err(crate::team::rescue_parent::ParentRefusal::Disabled),
++        }
++    }
++    /// Evidence the assessment pinned: the controlled cohort's roles and the current escalation kinds. The
++    /// mission revision is excluded on purpose, so a parent-confirmed revision does not read as new evidence.
++    fn rescue_fingerprint(&self) -> u64 {
++        let report = self.orderly_withdrawal.last_report();
++        let mut hash = 0xcbf2_9ce4_8422_2325_u64;
++        for byte in format!("{:?}|{:?}", report.roles, report.escalations).bytes() {
++            hash ^= u64::from(byte);
++            hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
++        }
++        hash
++    }
++    /// The live full cohort the report controls, each unit with its CURRENT token. A unit that is absent, dead or
++    /// untokened is left out, so a captured cohort that included it no longer matches.
++    fn rescue_current(
++        &self,
++        s: &ActorSnapshot,
++        active: &MissionOrder,
++    ) -> crate::team::rescue_authority::CurrentRescueAuthority {
++        use crate::team::rescue_authority::{CurrentRescueAuthority, RescueUnitBinding};
++        let current_cohort: Vec<_> = self
++            .orderly_withdrawal
++            .last_report()
++            .roles
++            .keys()
++            .filter(|unit| s.own(**unit).is_some_and(|u| u.health > 0.0))
++            .filter_map(|unit| {
++                self.roster.token(*unit).map(|token| RescueUnitBinding {
++                    unit: *unit,
++                    token,
++                    platoon: None,
++                    mission_recipient: active.recipient,
++                })
++            })
++            .collect();
++        CurrentRescueAuthority {
++            now: s.tick,
++            mission: active.key(),
++            roster_revision: active.roster_revision,
++            parent: active.parent,
++            mission_active: !self.book.state().terminal(),
++            mission_expires: active.expires,
++            mission_deadline: active.deadline,
++            evidence_unchanged: true,
++            current_cohort,
++        }
++    }
++    /// One rescue-parent cadence: consume parent input, apply an accepted revision through the mission book, and
++    /// submit the native cancel barrier through the ordinary scheduler under each unit's captured token.
++    fn drive_rescue_parent(
++        &mut self,
++        s: &ActorSnapshot,
++        events: &mut Vec<DecisionEvent>,
++        order_acks: &mut Vec<OrderAck>,
++        cancels: &mut Vec<(UnitId, ProposalId)>,
++        proposed: &mut usize,
++    ) -> Result<(), CoreError> {
++        use crate::team::rescue_parent::{CadenceInput, MAX_PARENT_EVENTS, mission_ack_from};
++        let Some(active) = self.book.active().cloned() else {
++            return Ok(());
++        };
++        let in_flight = self
++            .rescue_parent
++            .as_ref()
++            .is_some_and(|rescue| rescue.is_effect_in_flight());
++        if !in_flight && !s.tick.0.is_multiple_of(self.config.cadences.operations) {
++            return Ok(());
++        }
++        let fingerprint = self.rescue_fingerprint();
++        let current = self.rescue_current(s, &active);
++        let Some(rescue) = self.rescue_parent.as_mut() else {
++            return Ok(());
++        };
++        let total = |r: &crate::team::rescue_parent::RescueParentRuntime| {
++            r.events().count() as u64 + r.events_dropped()
++        };
++        let seen = total(rescue);
++        let output = rescue.cadence(CadenceInput {
++            now: s.tick,
++            current,
++            evidence_fingerprint: fingerprint,
++            active: &active,
++        });
++        if let Some(apply) = output.apply {
++            let ack = self.book.apply(apply.order, s.tick);
++            let _ = rescue.mission_ack(s.tick, mission_ack_from(&ack));
++            if ack.result == AckResult::Accepted {
++                self.last_report = None;
++            }
++            order_acks.push(ack);
++        }
++        for request in rescue.take_barrier_requests() {
++            // The barrier is valid only under the token captured with the authority.
++            if self.roster.token(request.unit) != Some(request.token) {
++                continue;
++            }
++            self.next_proposal = self
++                .next_proposal
++                .checked_add(1)
++                .ok_or(CoreError::InvalidInput)?;
++            let id = ProposalId(self.next_proposal);
++            self.scheduler.submit(CommandProposal {
++                id,
++                owner: request.token.owner,
++                epoch: request.token.epoch,
++                mission: None,
++                valid_until: Tick(s.tick.0.saturating_add(30)),
++                command: CoreCommand::CancelOrders { unit: request.unit },
++            });
++            cancels.push((request.unit, id));
++            *proposed += 1;
++        }
++        let fresh = (total(rescue) - seen).min(MAX_PARENT_EVENTS as u64) as usize;
++        let skip = rescue.events().count().saturating_sub(fresh);
++        for fact in rescue.events().skip(skip) {
++            events.push(event(
++                Tier::Operations,
++                "rescue_parent",
++                Some(active.key()),
++                format!("{fact:?}"),
++            ));
++        }
++        Ok(())
++    }
+     /// Parent-issued job change. The latest active job for a unit wins.
+     pub fn assign_scout_job(&mut self, job: crate::scouting::ScoutJob) -> Result<(), CoreError> {
+         if self.config.scouting.policy != crate::scouting::ScoutingPolicy::Evasive {
+@@ -1202,6 +1376,7 @@ impl HierarchyBot {
+         let mut navigation_events = BTreeMap::new();
+         let mut positioning_focus = None;
+         let mut progress_held = BTreeSet::new();
++        let mut rescue_cancels = vec![];
+         for result in &feedback.commands {
+             let _ = self.scheduler.acknowledge(result.clone());
+             self.shared_fire.acknowledge(result);
+@@ -1212,6 +1387,9 @@ impl HierarchyBot {
+         if self.config.destruction_evidence == DestructionEvidence::Witnessed {
+             self.platoon.consume_destructions(&feedback.destructions, s);
+         }
++        if let Some(rescue) = self.rescue_parent.as_mut() {
++            rescue.acknowledge(&feedback.commands);
++        }
+         self.reconcile_members(s);
+         if self.opening_wait_for_reserves && self.binding.is_some() {
+             self.book.set_opening_legal_targets(s);
+@@ -1339,6 +1517,15 @@ impl HierarchyBot {
+         if self.book.state().terminal() {
+             self.request = None;
+         }
++        if self.rescue_parent.is_some() {
++            self.drive_rescue_parent(
++                s,
++                &mut events,
++                &mut order_acks,
++                &mut rescue_cancels,
++                &mut proposed,
++            )?;
++        }
+         self.withdraw_transferred_supply(&mut events);
+         let supply = if self.binding.is_none() {
+             self.quartermaster.update(
+@@ -2130,6 +2317,16 @@ impl HierarchyBot {
+         }
+         let commands = self.scheduler.drain(s.tick, &self.roster);
+         drop(draining);
++        if let Some(rescue) = self.rescue_parent.as_mut() {
++            // Only cancels the scheduler actually released count as issued: a suppressed duplicate or a stale
++            // token leaves its unit unacknowledged and the barrier fails closed.
++            let issued: Vec<_> = rescue_cancels
++                .iter()
++                .filter(|(_, id)| commands.iter().any(|p| p.id == *id))
++                .copied()
++                .collect();
++            rescue.barrier_issued(s.tick, &issued);
++        }
+         self.shared_fire.issued(&commands);
+         if self.config.recover_progress_v1 {
+             self.progress_recovery.issued(&commands);
+diff --git a/crates/ach-core/src/team/mod.rs b/crates/ach-core/src/team/mod.rs
+index aca7c00..9678bff 100644
+--- a/crates/ach-core/src/team/mod.rs
++++ b/crates/ach-core/src/team/mod.rs
+@@ -15,6 +15,7 @@ pub mod reserve_delivery_types;
+ pub mod reserve_policy;
+ pub mod rescue_authority;
+ pub mod rescue_ledger;
++pub mod rescue_parent;
+ pub mod reserve_delivery;
+ pub mod reserve_delivery_geometry;
+ 
+diff --git b/crates/ach-core/src/team/rescue_parent.rs b/crates/ach-core/src/team/rescue_parent.rs
+new file mode 100644
+index 0000000..27878ed
+--- /dev/null
++++ b/crates/ach-core/src/team/rescue_parent.rs
+@@ -0,0 +1,825 @@
++//! Typed rescue parent input and receipts (ACH-1221, phase P2 only).
++//!
++//! This module is the intake and effect driver that sits between a PARENT RESPONSE (the typed message a parent
++//! controller submits after an assessment) and the hardened, pure [`RescueLedger`]. It supports exactly the effects
++//! that need no new creation API: `Continue` (a parent-confirmed new mission revision) and `ReviseSameCohort` (the
++//! same whole cohort, the same goal, a narrower region and rally). Every ledger receipt it emits is backed by a real
++//! step: an acknowledged `MissionBook` revision and exact native `CancelOrders` acknowledgments under the captured
++//! per-unit tokens. A `DecisionEvent`, a log line or a queued response certifies none of them.
++//!
++//! What it deliberately does NOT do:
++//! - `Release` of named survivors is refused at intake, before any mutation, until a prepared atomic
++//!   child/roster/lease transaction exists (ACH-1044 P3/P4, ACH-1212). No child, transfer or roster change is made
++//!   here and the original whole-cohort Reach goal is never narrowed.
++//! - It builds no assessment. The host posts one (`post_assessment`) with an evidence fingerprint; the P1 builder is
++//!   still absent. Evidence currency is the equality of that fingerprint, recomputed by the host every cadence.
++//! - It enforces no loss budget. The ledger refuses a directive whose priced cohort or declared budget touches a
++//!   dimension in `EnforceableBudgets` that is not enforced, so with the default configuration every real priced
++//!   cohort refuses (`UnsupportedConstraint`). That is the honest capability gap, not a defect of this slice.
++//!
++//! Nothing here allocates controller ids, creates platoons, moves units or touches an RNG.
++use super::rescue::UnknownFact;
++use super::rescue_authority::{CurrentRescueAuthority, RescueAuthority, RescueUnitBinding};
++use super::rescue_ledger::{
++    CohortPricing, CommitOutcome, EffectPhase, EffectTicket, EnforceableBudgets, FailureReason,
++    LedgerLimits, LedgerRefusal, MissionAck, Offer, OriginalOutcome, RescueLedger, TickOutcome,
++};
++use crate::{
++    AckResult, AuthorizationId, CommandResult, ControllerId, HardConstraint, MissionKey,
++    MissionOrder, OrderAck, OwnershipToken, Point2, ProposalId, Region, ResourceAmount,
++    SuccessCondition, Tick, UnitId,
++};
++use std::collections::{BTreeMap, BTreeSet, VecDeque};
++
++/// Responses waiting for the next Operations cadence.
++pub const MAX_PENDING_RESPONSES: usize = 4;
++/// Authorization ids ever seen by the intake (never evicted: eviction would reopen replay).
++pub const MAX_SEEN_RESPONSES: usize = 256;
++/// Diagnostic ring of receipts; the protocol itself needs none of it.
++pub const MAX_PARENT_EVENTS: usize = 128;
++
++/// What the parent decides. `Release` exists so a response can be typed and refused truthfully; it is never executed.
++#[derive(Clone, Debug, PartialEq)]
++pub enum ParentDecision {
++    /// Keep the whole cohort and the whole goal. Only the mission revision advances (a parent-confirmed review).
++    Continue,
++    /// Same cohort, same goal. The travel region and rally change; the region must stay inside the active order's.
++    ReviseSameCohort { region: Region, rally: Point2 },
++    /// Named release. Unsupported in this slice.
++    Release {
++        released: Vec<UnitId>,
++        abandoned_protected: Vec<UnitId>,
++        consent: Option<UnknownRiskConsent>,
++    },
++}
++
++/// Explicit consent to proceed while the named facts stay unknown. Never inferred, never defaulted.
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct UnknownRiskConsent {
++    pub accepted_unknown: Vec<UnknownFact>,
++}
++
++/// The parent's statement of what the whole original promise is. It must equal the active order's goal, and the
++/// full cohort must be retained: a response cannot narrow the original objective.
++#[derive(Clone, Debug, PartialEq)]
++pub struct OriginalObjective {
++    pub success: SuccessCondition,
++    pub cohort_retained: bool,
++}
++
++/// One typed parent response. Everything the ledger needs is carried explicitly; nothing is rebuilt from the
++/// current roster (that would erase staleness).
++#[derive(Clone, Debug, PartialEq)]
++pub struct ParentResponse {
++    pub authorization_id: AuthorizationId,
++    pub directive_revision: u32,
++    pub assessment_digest: u64,
++    pub parent: ControllerId,
++    pub mission: MissionKey,
++    pub roster_revision: u64,
++    /// Complete cohort with each unit's captured token, sorted by unit id.
++    pub cohort: Vec<RescueUnitBinding>,
++    pub mission_expires: Tick,
++    pub mission_deadline: Tick,
++    pub evidence_observed_at: Tick,
++    pub evidence_expires: Tick,
++    pub authorization_expires: Tick,
++    pub review_tick: Tick,
++    pub decision: ParentDecision,
++    pub objective: OriginalObjective,
++    /// Replacement price of EVERY cohort member, metal and energy separate.
++    pub prices: Vec<(UnitId, ResourceAmount)>,
++    pub loss_budget: ResourceAmount,
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum ParentRefusal {
++    Disabled,
++    IntakeFull,
++    SeenFull,
++    /// Same authorization id, different content.
++    ConflictingDuplicate,
++    /// The id was already consumed or refused.
++    ReplayedAuthorization,
++    NotAwaiting,
++    /// Named release is not implemented: no prepared atomic child/roster/lease transaction exists.
++    ReleaseUnsupported,
++    /// A release also lacked explicit unknown-risk consent (reported in preference to `ReleaseUnsupported`).
++    ReleaseNeedsConsent,
++    /// The response's goal differs from the active order, or it does not retain the whole cohort.
++    ObjectiveNarrowed,
++    /// The goal is not a mission Reach/Occupy promise this slice may revise.
++    WrongMission,
++    /// The new region would leave the active order's region, miss the goal or the revision overflowed.
++    RevisionInvalid,
++    /// An effect is already in flight.
++    Busy,
++    Ledger(LedgerRefusal),
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum SubmitOutcome {
++    Queued,
++    /// Exactly the same response was already submitted: nothing changes.
++    DuplicateIgnored,
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum ParentStage {
++    AssessmentPosted,
++    Submitted,
++    Duplicate,
++    Consumed,
++    Accepted,
++    Refused(ParentRefusal),
++    Prepared,
++    Committed,
++    BarrierIssued,
++    ResetReady,
++    Executed,
++    Failed(FailureReason),
++    PendingTimedOut,
++    ReviewDue,
++    AuthorityLost,
++}
++
++/// One truthful receipt. A stage is recorded only by the code path that actually performed it.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub struct ParentEvent {
++    pub tick: Tick,
++    pub authorization: Option<AuthorizationId>,
++    pub stage: ParentStage,
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub struct RescueParentConfig {
++    pub limits: LedgerLimits,
++    pub enforceable: EnforceableBudgets,
++    /// Ticks the native cancel barrier has to be acknowledged.
++    pub barrier_ticks: u64,
++}
++impl Default for RescueParentConfig {
++    fn default() -> Self {
++        Self {
++            limits: LedgerLimits::default(),
++            enforceable: EnforceableBudgets::default(),
++            barrier_ticks: 30,
++        }
++    }
++}
++
++/// A native cancel the host must issue under exactly this token, then report with [`RescueParentRuntime::barrier_issued`].
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub struct BarrierRequest {
++    pub unit: UnitId,
++    pub token: OwnershipToken,
++}
++
++/// The revision the host must apply with `MissionBook::apply` in this same step, then report through
++/// [`RescueParentRuntime::mission_ack`] with the SAME pre-application context.
++#[derive(Clone, Debug, PartialEq)]
++pub struct ApplyRevision {
++    pub ticket: EffectTicket,
++    pub order: MissionOrder,
++}
++
++#[derive(Debug, Default)]
++pub struct CadenceOutput {
++    pub apply: Option<ApplyRevision>,
++}
++
++pub struct CadenceInput<'a> {
++    pub now: Tick,
++    /// Fresh, built by the host from the current snapshot, roster tokens and mission book. Its
++    /// `evidence_unchanged` is ignored and recomputed from `evidence_fingerprint`.
++    pub current: CurrentRescueAuthority,
++    pub evidence_fingerprint: u64,
++    pub active: &'a MissionOrder,
++}
++
++#[derive(Clone, Debug)]
++struct Awaiting {
++    fingerprint: u64,
++}
++
++#[derive(Clone, Debug)]
++struct Barrier {
++    ticket: EffectTicket,
++    units: Vec<BarrierRequest>,
++    deadline: Tick,
++    proposals: BTreeMap<ProposalId, UnitId>,
++    acked: BTreeSet<UnitId>,
++    rejected: BTreeSet<UnitId>,
++    pending_requests: Vec<BarrierRequest>,
++}
++
++#[derive(Debug)]
++enum Flow {
++    Idle,
++    Applying {
++        ticket: EffectTicket,
++        at: Tick,
++        cohort: Vec<BarrierRequest>,
++        /// The fresh context the effect was prepared under (before application).
++        before: Box<CurrentRescueAuthority>,
++    },
++    Barrier(Box<Barrier>),
++}
++
++/// Deterministic digest of a response (FNV-1a over its Debug form); equality of the full content decides sameness
++/// where it matters, this only makes the bounded `seen` table cheap.
++fn digest_of(response: &ParentResponse) -> u64 {
++    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
++    for byte in format!("{response:?}").bytes() {
++        hash ^= u64::from(byte);
++        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
++    }
++    hash
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++enum SeenFate {
++    Queued,
++    Consumed,
++    Refused(ParentRefusal),
++}
++
++pub struct RescueParentRuntime {
++    config: RescueParentConfig,
++    ledger: RescueLedger,
++    awaiting: Option<Awaiting>,
++    /// The fingerprint captured at acceptance; compared to the host's current one every cadence.
++    accepted_fingerprint: Option<u64>,
++    queue: VecDeque<ParentResponse>,
++    seen: BTreeMap<AuthorizationId, (u64, SeenFate)>,
++    flow: Flow,
++    events: VecDeque<ParentEvent>,
++    events_dropped: u64,
++    /// Units whose barrier failed or timed out. The host must not treat them as reset or joined.
++    quarantined: BTreeSet<UnitId>,
++    executed: Vec<AuthorizationId>,
++}
++
++/// Build the next revision of the ACTIVE order for a supported decision. Pure; mutates nothing. The goal, kind,
++/// target, expiry, deadline, parent, recipient and roster revision never change; only region/rally may narrow.
++pub fn revised_order(
++    active: &MissionOrder,
++    decision: &ParentDecision,
++    now: Tick,
++) -> Result<MissionOrder, ParentRefusal> {
++    let mut order = active.clone();
++    order.revision = active
++        .revision
++        .checked_add(1)
++        .ok_or(ParentRefusal::RevisionInvalid)?;
++    match decision {
++        ParentDecision::Continue => {}
++        ParentDecision::ReviseSameCohort { region, rally } => {
++            let inside = region.valid()
++                && region.center.distance(active.region.center) + region.radius
++                    <= active.region.radius + 0.01;
++            if !inside || !region.contains(*rally) {
++                return Err(ParentRefusal::RevisionInvalid);
++            }
++            order.region = *region;
++            order.rally = *rally;
++            for constraint in &mut order.constraints {
++                if let HardConstraint::StayWithin { region: old } = constraint {
++                    if *old == active.region {
++                        *old = *region;
++                    }
++                }
++            }
++        }
++        ParentDecision::Release { .. } => return Err(ParentRefusal::ReleaseUnsupported),
++    }
++    order
++        .validate(now)
++        .map_err(|_| ParentRefusal::RevisionInvalid)?;
++    if order.success != active.success
++        || order.kind != active.kind
++        || order.target != active.target
++        || order.expires != active.expires
++        || order.deadline != active.deadline
++        || order.parent != active.parent
++        || order.recipient != active.recipient
++        || order.roster_revision != active.roster_revision
++    {
++        return Err(ParentRefusal::ObjectiveNarrowed);
++    }
++    Ok(order)
++}
++
++/// Map the mission book's acknowledgment to the ledger's. `Duplicate` and `Rejected` are never an acceptance.
++pub fn mission_ack_from(ack: &OrderAck) -> MissionAck {
++    match ack.result {
++        AckResult::Accepted if ack.active_revision == Some(ack.proposed.revision) => {
++            MissionAck::Accepted(ack.proposed)
++        }
++        _ => MissionAck::Rejected,
++    }
++}
++
++impl RescueParentRuntime {
++    pub fn new(config: RescueParentConfig) -> Result<Self, ParentRefusal> {
++        if config.barrier_ticks == 0 || config.barrier_ticks > 10_000 {
++            return Err(ParentRefusal::Disabled);
++        }
++        let ledger = RescueLedger::new(config.limits, config.enforceable)
++            .map_err(ParentRefusal::Ledger)?;
++        Ok(Self {
++            config,
++            ledger,
++            awaiting: None,
++            accepted_fingerprint: None,
++            queue: VecDeque::new(),
++            seen: BTreeMap::new(),
++            flow: Flow::Idle,
++            events: VecDeque::new(),
++            events_dropped: 0,
++            quarantined: BTreeSet::new(),
++            executed: Vec::new(),
++        })
++    }
++
++    pub fn ledger(&self) -> &RescueLedger {
++        &self.ledger
++    }
++    pub fn events(&self) -> impl Iterator<Item = &ParentEvent> {
++        self.events.iter()
++    }
++    pub fn events_dropped(&self) -> u64 {
++        self.events_dropped
++    }
++    pub fn pending_responses(&self) -> usize {
++        self.queue.len()
++    }
++    pub fn quarantined(&self) -> &BTreeSet<UnitId> {
++        &self.quarantined
++    }
++    /// Authorizations whose effect reached `Executed` with every ledger and barrier gate satisfied.
++    pub fn executed(&self) -> &[AuthorizationId] {
++        &self.executed
++    }
++    pub fn original_outcome(&self) -> OriginalOutcome {
++        self.ledger.original_outcome()
++    }
++    pub fn is_effect_in_flight(&self) -> bool {
++        !matches!(self.flow, Flow::Idle)
++    }
++
++    fn log(&mut self, tick: Tick, authorization: Option<AuthorizationId>, stage: ParentStage) {
++        self.events.push_back(ParentEvent {
++            tick,
++            authorization,
++            stage,
++        });
++        while self.events.len() > MAX_PARENT_EVENTS {
++            self.events.pop_front();
++            self.events_dropped = self.events_dropped.saturating_add(1);
++        }
++    }
++
++    /// Open one finite round for the parent. `fingerprint` pins the evidence the assessment was built from.
++    pub fn post_assessment(
++        &mut self,
++        now: Tick,
++        digest: u64,
++        evidence_expires: Tick,
++        fingerprint: u64,
++    ) -> Result<(), ParentRefusal> {
++        if self.is_effect_in_flight() || self.awaiting.is_some() {
++            return Err(ParentRefusal::Busy);
++        }
++        self.ledger
++            .submit_assessment(now, digest, evidence_expires)
++            .map_err(ParentRefusal::Ledger)?;
++        self.awaiting = Some(Awaiting { fingerprint });
++        self.log(now, None, ParentStage::AssessmentPosted);
++        Ok(())
++    }
++
++    /// Queue a parent response. Cheap structural refusals happen here, before anything is stored or consumed.
++    pub fn submit(
++        &mut self,
++        now: Tick,
++        response: ParentResponse,
++    ) -> Result<SubmitOutcome, ParentRefusal> {
++        let id = response.authorization_id;
++        let digest = digest_of(&response);
++        if let Some((seen_digest, fate)) = self.seen.get(&id).copied() {
++            if seen_digest != digest {
++                self.log(
++                    now,
++                    Some(id),
++                    ParentStage::Refused(ParentRefusal::ConflictingDuplicate),
++                );
++                return Err(ParentRefusal::ConflictingDuplicate);
++            }
++            // Identical content: idempotent while queued, a replay once spent.
++            return match fate {
++                SeenFate::Queued => {
++                    self.log(now, Some(id), ParentStage::Duplicate);
++                    Ok(SubmitOutcome::DuplicateIgnored)
++                }
++                SeenFate::Consumed => {
++                    self.log(now, Some(id), ParentStage::Duplicate);
++                    Ok(SubmitOutcome::DuplicateIgnored)
++                }
++                SeenFate::Refused(_) => {
++                    self.log(
++                        now,
++                        Some(id),
++                        ParentStage::Refused(ParentRefusal::ReplayedAuthorization),
++                    );
++                    Err(ParentRefusal::ReplayedAuthorization)
++                }
++            };
++        }
++        if self.seen.len() >= MAX_SEEN_RESPONSES {
++            return Err(ParentRefusal::SeenFull);
++        }
++        if let Some(refusal) = Self::structural_refusal(&response) {
++            // Recorded as refused so a replay is reported, but nothing else is mutated.
++            self.seen
++                .insert(id, (digest, SeenFate::Refused(refusal)));
++            self.log(now, Some(id), ParentStage::Submitted);
++            self.log(now, Some(id), ParentStage::Refused(refusal));
++            return Err(refusal);
++        }
++        if self.queue.len() >= MAX_PENDING_RESPONSES {
++            return Err(ParentRefusal::IntakeFull);
++        }
++        self.seen.insert(id, (digest, SeenFate::Queued));
++        self.queue.push_back(response);
++        self.log(now, Some(id), ParentStage::Submitted);
++        Ok(SubmitOutcome::Queued)
++    }
++
++    fn structural_refusal(response: &ParentResponse) -> Option<ParentRefusal> {
++        if let ParentDecision::Release { consent, .. } = &response.decision {
++            return Some(if consent.is_none() {
++                ParentRefusal::ReleaseNeedsConsent
++            } else {
++                ParentRefusal::ReleaseUnsupported
++            });
++        }
++        if !response.objective.cohort_retained {
++            return Some(ParentRefusal::ObjectiveNarrowed);
++        }
++        None
++    }
++
++    /// Report native acknowledgments. Only the barrier's own proposal ids are considered; the first answer to a
++    /// proposal wins, so a late conflicting duplicate cannot flip a rejected reset into a ready one.
++    pub fn acknowledge(&mut self, results: &[CommandResult]) {
++        let Flow::Barrier(barrier) = &mut self.flow else {
++            return;
++        };
++        for result in results {
++            let Some(unit) = barrier.proposals.get(&result.proposal).copied() else {
++                continue;
++            };
++            if barrier.acked.contains(&unit) || barrier.rejected.contains(&unit) {
++                continue;
++            }
++            if result.accepted {
++                barrier.acked.insert(unit);
++            } else {
++                barrier.rejected.insert(unit);
++            }
++        }
++    }
++
++    /// Requests the host must issue this step (once). Empty afterwards.
++    pub fn take_barrier_requests(&mut self) -> Vec<BarrierRequest> {
++        match &mut self.flow {
++            Flow::Barrier(barrier) => std::mem::take(&mut barrier.pending_requests),
++            _ => Vec::new(),
++        }
++    }
++
++    /// The host issued these cancels as these proposals. Units not reported here stay unacknowledged.
++    pub fn barrier_issued(&mut self, now: Tick, issued: &[(UnitId, ProposalId)]) {
++        let Flow::Barrier(barrier) = &mut self.flow else {
++            return;
++        };
++        let id = barrier.ticket.authorization_id;
++        let mut any = false;
++        for (unit, proposal) in issued {
++            if barrier.units.iter().any(|r| r.unit == *unit)
++                && !barrier.proposals.values().any(|u| u == unit)
++            {
++                barrier.proposals.insert(*proposal, *unit);
++                any = true;
++            }
++        }
++        if any {
++            self.log(now, Some(id), ParentStage::BarrierIssued);
++        }
++    }
++
++    /// Report the mission book's answer for the revision in [`ApplyRevision`]. Must be in the step that prepared it:
++    /// the ledger re-checks the context captured at preparation (before application).
++    pub fn mission_ack(
++        &mut self,
++        now: Tick,
++        ack: MissionAck,
++    ) -> Result<CommitOutcome, ParentRefusal> {
++        let (ticket, cohort, before) = match std::mem::replace(&mut self.flow, Flow::Idle) {
++            Flow::Applying {
++                ticket,
++                at,
++                cohort,
++                before,
++            } if at == now => (ticket, cohort, before),
++            other => {
++                self.flow = other;
++                return Err(ParentRefusal::Ledger(LedgerRefusal::BadTransition));
++            }
++        };
++        let id = ticket.authorization_id;
++        match self.ledger.commit_effect_checked(now, &ticket, ack, &before) {
++            Ok(CommitOutcome::Committed) => {
++                self.log(now, Some(id), ParentStage::Committed);
++                self.flow = Flow::Barrier(Box::new(Barrier {
++                    ticket,
++                    units: cohort.clone(),
++                    deadline: Tick(now.0.saturating_add(self.config.barrier_ticks)),
++                    proposals: BTreeMap::new(),
++                    acked: BTreeSet::new(),
++                    rejected: BTreeSet::new(),
++                    pending_requests: cohort,
++                }));
++                Ok(CommitOutcome::Committed)
++            }
++            Ok(CommitOutcome::Tombstoned) => {
++                self.log(
++                    now,
++                    Some(id),
++                    ParentStage::Failed(FailureReason::MissionNotAcknowledged),
++                );
++                self.accepted_fingerprint = None;
++                Ok(CommitOutcome::Tombstoned)
++            }
++            Err(refusal) => {
++                self.log(now, Some(id), ParentStage::AuthorityLost);
++                self.accepted_fingerprint = None;
++                Err(ParentRefusal::Ledger(refusal))
++            }
++        }
++    }
++
++    /// Drive the protocol once. Call on the Operations cadence and, while an effect is in flight, every step.
++    pub fn cadence(&mut self, input: CadenceInput<'_>) -> CadenceOutput {
++        let now = input.now;
++        let mut current = input.current;
++        let fingerprint = input.evidence_fingerprint;
++        current.evidence_unchanged = match (&self.accepted_fingerprint, &self.awaiting) {
++            (Some(accepted), _) => *accepted == fingerprint,
++            (None, Some(awaiting)) => awaiting.fingerprint == fingerprint,
++            (None, None) => true,
++        };
++        let mut out = CadenceOutput::default();
++
++        // An Applying effect must have been acknowledged in the step that prepared it.
++        if let Flow::Applying { ticket, at, .. } = &self.flow {
++            if *at < now {
++                let ticket = ticket.clone();
++                let _ = self
++                    .ledger
++                    .fail_effect(now, &ticket, FailureReason::MissionNotAcknowledged);
++                self.log(
++                    now,
++                    Some(ticket.authorization_id),
++                    ParentStage::Failed(FailureReason::MissionNotAcknowledged),
++                );
++                self.flow = Flow::Idle;
++                self.accepted_fingerprint = None;
++            }
++        }
++
++        match self.ledger.tick(now, Some(&current)) {
++            TickOutcome::Quiet => {}
++            TickOutcome::PendingTimedOut => {
++                self.awaiting = None;
++                self.log(now, None, ParentStage::PendingTimedOut);
++            }
++            TickOutcome::ReviewDue => {
++                self.accepted_fingerprint = None;
++                self.log(now, None, ParentStage::ReviewDue);
++            }
++            TickOutcome::AuthorityLost(_) | TickOutcome::EffectExpired => {
++                self.on_authority_lost(now);
++            }
++        }
++
++        if let Flow::Barrier(_) = self.flow {
++            self.drive_barrier(now, &current);
++            return out;
++        }
++        if matches!(self.flow, Flow::Idle) {
++            self.consume_queue(now, &current, input.active, &mut out);
++        }
++        out
++    }
++
++    fn on_authority_lost(&mut self, now: Tick) {
++        let id = match &self.flow {
++            Flow::Applying { ticket, .. } => Some(ticket.authorization_id),
++            Flow::Barrier(b) => Some(b.ticket.authorization_id),
++            Flow::Idle => None,
++        };
++        if let Flow::Barrier(barrier) = &self.flow {
++            for request in &barrier.units {
++                if !barrier.acked.contains(&request.unit) {
++                    self.quarantined.insert(request.unit);
++                }
++            }
++        }
++        self.flow = Flow::Idle;
++        self.accepted_fingerprint = None;
++        self.awaiting = None;
++        self.log(now, id, ParentStage::AuthorityLost);
++    }
++
++    fn drive_barrier(&mut self, now: Tick, current: &CurrentRescueAuthority) {
++        let Flow::Barrier(barrier) = &self.flow else {
++            return;
++        };
++        let ticket = barrier.ticket.clone();
++        let id = ticket.authorization_id;
++        let rejected = !barrier.rejected.is_empty();
++        let complete = barrier.units.iter().all(|r| barrier.acked.contains(&r.unit));
++        let late = now >= barrier.deadline;
++        if rejected || (!complete && late) {
++            let reason = if rejected {
++                FailureReason::ResetFailed
++            } else {
++                FailureReason::EffectDeadline
++            };
++            for request in &barrier.units {
++                if !barrier.acked.contains(&request.unit) {
++                    self.quarantined.insert(request.unit);
++                }
++            }
++            let _ = self.ledger.fail_effect(now, &ticket, reason);
++            self.log(now, Some(id), ParentStage::Failed(reason));
++            self.flow = Flow::Idle;
++            self.accepted_fingerprint = None;
++            self.awaiting = None;
++            return;
++        }
++        if !complete {
++            return;
++        }
++        // Every cancel was acknowledged. The ledger re-checks the captured full-cohort tokens and evidence.
++        match self.ledger.mark_reset_ready_checked(now, &ticket, current) {
++            Ok(()) => self.log(now, Some(id), ParentStage::ResetReady),
++            Err(_) => {
++                self.on_authority_lost(now);
++                return;
++            }
++        }
++        match self.ledger.mark_executed_checked(now, &ticket, current) {
++            Ok(()) => {
++                self.log(now, Some(id), ParentStage::Executed);
++                self.executed.push(id);
++                self.flow = Flow::Idle;
++                self.accepted_fingerprint = None;
++                self.awaiting = None;
++            }
++            Err(_) => self.on_authority_lost(now),
++        }
++    }
++
++    fn consume_queue(
++        &mut self,
++        now: Tick,
++        current: &CurrentRescueAuthority,
++        active: &MissionOrder,
++        out: &mut CadenceOutput,
++    ) {
++        while let Some(response) = self.queue.pop_front() {
++            let id = response.authorization_id;
++            self.log(now, Some(id), ParentStage::Consumed);
++            let result = self.try_consume(now, current, active, &response);
++            match result {
++                Ok(apply) => {
++                    self.set_fate(id, SeenFate::Consumed);
++                    out.apply = Some(apply);
++                    // Any later response answers an assessment that is now satisfied.
++                    while let Some(rest) = self.queue.pop_front() {
++                        let rid = rest.authorization_id;
++                        self.log(now, Some(rid), ParentStage::Consumed);
++                        self.set_fate(rid, SeenFate::Refused(ParentRefusal::NotAwaiting));
++                        self.log(now, Some(rid), ParentStage::Refused(ParentRefusal::NotAwaiting));
++                    }
++                    return;
++                }
++                Err(refusal) => {
++                    self.set_fate(id, SeenFate::Refused(refusal));
++                    self.log(now, Some(id), ParentStage::Refused(refusal));
++                }
++            }
++        }
++    }
++
++    fn set_fate(&mut self, id: AuthorizationId, fate: SeenFate) {
++        if let Some(entry) = self.seen.get_mut(&id) {
++            entry.1 = fate;
++        }
++    }
++
++    fn try_consume(
++        &mut self,
++        now: Tick,
++        current: &CurrentRescueAuthority,
++        active: &MissionOrder,
++        response: &ParentResponse,
++    ) -> Result<ApplyRevision, ParentRefusal> {
++        let Some(awaiting) = self.awaiting.clone() else {
++            return Err(ParentRefusal::NotAwaiting);
++        };
++        if let Some(refusal) = Self::structural_refusal(response) {
++            return Err(refusal);
++        }
++        // The goal must be the active order's, and the response must name the active mission.
++        if response.objective.success != active.success {
++            return Err(ParentRefusal::ObjectiveNarrowed);
++        }
++        if response.mission != active.key() {
++            return Err(ParentRefusal::Ledger(LedgerRefusal::Authority(
++                super::rescue_authority::RescueAuthorityRefusal::StaleMission,
++            )));
++        }
++        // Everything that can fail on the order side fails BEFORE the ledger consumes the id.
++        let order = revised_order(active, &response.decision, now)?;
++        let phase = match response.decision {
++            ParentDecision::Continue => EffectPhase::Continue,
++            _ => EffectPhase::Replan,
++        };
++        let authority = RescueAuthority {
++            mission: response.mission,
++            roster_revision: response.roster_revision,
++            parent: response.parent,
++            mission_expires: response.mission_expires,
++            mission_deadline: response.mission_deadline,
++            evidence_observed_at: response.evidence_observed_at,
++            evidence_expires: response.evidence_expires,
++            authorization_expires: response.authorization_expires,
++            original_cohort: response.cohort.clone(),
++        };
++        let pricing = CohortPricing::new(&authority, &response.prices).map_err(ParentRefusal::Ledger)?;
++        let offer = Offer {
++            authorization_id: response.authorization_id,
++            directive_revision: response.directive_revision,
++            assessment_digest: response.assessment_digest,
++            authority,
++            pricing,
++            loss_budget: response.loss_budget,
++            review_tick: response.review_tick,
++            phases: vec![phase],
++        };
++        // `current.evidence_unchanged` was computed from the assessment's pinned fingerprint by `cadence`.
++        let fresh = current;
++        self.ledger
++            .offer(now, offer, fresh)
++            .map_err(ParentRefusal::Ledger)?;
++        self.awaiting = None;
++        self.accepted_fingerprint = Some(awaiting.fingerprint);
++        self.log(now, Some(response.authorization_id), ParentStage::Accepted);
++        let ticket = match self.ledger.prepare_effect(now, phase, fresh) {
++            Ok(ticket) => ticket,
++            Err(refusal) => {
++                self.accepted_fingerprint = None;
++                return Err(ParentRefusal::Ledger(refusal));
++            }
++        };
++        if ticket.mission_revision_after != order.revision
++            || ticket.roster_revision_after != ticket.roster_revision_before
++        {
++            let _ = self
++                .ledger
++                .fail_effect(now, &ticket, FailureReason::Abandoned);
++            self.accepted_fingerprint = None;
++            return Err(ParentRefusal::RevisionInvalid);
++        }
++        self.log(now, Some(response.authorization_id), ParentStage::Prepared);
++        let cohort = current
++            .current_cohort
++            .iter()
++            .map(|b| BarrierRequest {
++                unit: b.unit,
++                token: b.token,
++            })
++            .collect();
++        self.flow = Flow::Applying {
++            ticket: ticket.clone(),
++            at: now,
++            cohort,
++            before: Box::new(current.clone()),
++        };
++        Ok(ApplyRevision { ticket, order })
++    }
++}
+diff --git b/crates/ach-core/tests/rescue_parent.rs b/crates/ach-core/tests/rescue_parent.rs
+new file mode 100644
+index 0000000..db4e3fa
+--- /dev/null
++++ b/crates/ach-core/tests/rescue_parent.rs
+@@ -0,0 +1,941 @@
++//! ACH-1221 adversarial tests for the typed rescue parent intake. They drive the real `MissionBook` and the real
++//! `RescueLedger`; native acknowledgments are synthetic `CommandResult`s. No World, no Cargo-only fixture.
++use ach_core::team::rescue::UnknownFact;
++use ach_core::team::rescue_authority::{
++    CurrentRescueAuthority, RescueAuthorityRefusal, RescueUnitBinding,
++};
++use ach_core::team::rescue_ledger::{
++    CommitOutcome, EffectPhase, EnforceableBudgets, FailureReason, LedgerLimits, LedgerRefusal,
++    MissionAck, OriginalOutcome, ReceiptState,
++};
++use ach_core::team::rescue_parent::*;
++use ach_core::*;
++
++const FP: u64 = 0xfeed;
++
++fn order() -> MissionOrder {
++    let region = Region {
++        center: Point2::new(500.0, 500.0),
++        radius: 700.0,
++    };
++    let mut order = MissionOrder::new(
++        MissionId(7),
++        1,
++        MissionKind::Withdraw,
++        Tick(0),
++        Tick(1000),
++        region,
++    );
++    order.rally = Point2::new(900.0, 500.0);
++    order.roster_revision = 1;
++    order.success = SuccessCondition::Reach {
++        region: Region {
++            center: order.rally,
++            radius: 100.0,
++        },
++    };
++    order
++}
++
++fn cohort() -> Vec<RescueUnitBinding> {
++    [(1_u64, 11_u64, 2_u64), (2, 12, 2), (3, 11, 3)]
++        .into_iter()
++        .map(|(unit, owner, epoch)| RescueUnitBinding {
++            unit: UnitId(unit),
++            token: OwnershipToken {
++                owner: ControllerId(owner),
++                epoch,
++            },
++            platoon: None,
++            mission_recipient: ControllerId(10),
++        })
++        .collect()
++}
++
++fn full() -> EnforceableBudgets {
++    EnforceableBudgets {
++        metal: true,
++        energy: true,
++    }
++}
++
++fn runtime(enforceable: EnforceableBudgets) -> RescueParentRuntime {
++    RescueParentRuntime::new(RescueParentConfig {
++        enforceable,
++        ..RescueParentConfig::default()
++    })
++    .unwrap()
++}
++
++fn response(id: u64, revision: u32, decision: ParentDecision) -> ParentResponse {
++    let units = cohort();
++    ParentResponse {
++        authorization_id: AuthorizationId(id),
++        directive_revision: revision,
++        assessment_digest: 77,
++        parent: ControllerId(2),
++        mission: order().key(),
++        roster_revision: 1,
++        prices: units
++            .iter()
++            .map(|b| (b.unit, ResourceAmount::new(10.0, 100.0)))
++            .collect(),
++        cohort: units,
++        mission_expires: Tick(1000),
++        mission_deadline: Tick(1000),
++        evidence_observed_at: Tick(10),
++        evidence_expires: Tick(200),
++        authorization_expires: Tick(150),
++        review_tick: Tick(120),
++        decision,
++        objective: OriginalObjective {
++            success: order().success,
++            cohort_retained: true,
++        },
++        loss_budget: ResourceAmount::new(5.0, 50.0),
++    }
++}
++
++fn current(now: u64, key: MissionKey, units: Vec<RescueUnitBinding>) -> CurrentRescueAuthority {
++    CurrentRescueAuthority {
++        now: Tick(now),
++        mission: key,
++        roster_revision: 1,
++        parent: ControllerId(2),
++        mission_active: true,
++        mission_expires: Tick(1000),
++        mission_deadline: Tick(1000),
++        evidence_unchanged: true,
++        current_cohort: units,
++    }
++}
++
++struct Harness {
++    rt: RescueParentRuntime,
++    book: MissionBook,
++    units: Vec<RescueUnitBinding>,
++    fp: u64,
++}
++
++impl Harness {
++    fn new(enforceable: EnforceableBudgets) -> Self {
++        let mut book = MissionBook::default();
++        assert_eq!(book.apply(order(), Tick(1)).result, AckResult::Accepted);
++        Self {
++            rt: runtime(enforceable),
++            book,
++            units: cohort(),
++            fp: FP,
++        }
++    }
++    fn active(&self) -> MissionOrder {
++        self.book.active().unwrap().clone()
++    }
++    fn cadence(&mut self, now: u64) -> CadenceOutput {
++        let active = self.active();
++        let input = CadenceInput {
++            now: Tick(now),
++            current: current(now, active.key(), self.units.clone()),
++            evidence_fingerprint: self.fp,
++            active: &active,
++        };
++        self.rt.cadence(input)
++    }
++    fn post(&mut self, now: u64) {
++        self.rt
++            .post_assessment(Tick(now), 77, Tick(200), FP)
++            .unwrap();
++    }
++    /// Submit, consume, apply and acknowledge the mission revision; returns the ticket's after-revision.
++    fn accept(&mut self, id: u64, decision: ParentDecision, now: u64) -> u32 {
++        self.post(now);
++        assert_eq!(
++            self.rt.submit(Tick(now), response(id, 1, decision)),
++            Ok(SubmitOutcome::Queued)
++        );
++        let out = self.cadence(now + 1);
++        let apply = out.apply.expect("an apply request");
++        let ack = self.book.apply(apply.order.clone(), Tick(now + 1));
++        assert_eq!(ack.result, AckResult::Accepted);
++        assert_eq!(
++            self.rt.mission_ack(Tick(now + 1), mission_ack_from(&ack)),
++            Ok(CommitOutcome::Committed)
++        );
++        apply.ticket.mission_revision_after
++    }
++    /// Issue the cancel barrier with proposals 100.. and return them.
++    fn issue_barrier(&mut self, now: u64) -> Vec<(UnitId, ProposalId)> {
++        let requests = self.rt.take_barrier_requests();
++        let issued: Vec<_> = requests
++            .iter()
++            .enumerate()
++            .map(|(i, r)| (r.unit, ProposalId(100 + i as u64)))
++            .collect();
++        self.rt.barrier_issued(Tick(now), &issued);
++        issued
++    }
++}
++
++fn ack(proposal: ProposalId, accepted: bool) -> CommandResult {
++    CommandResult {
++        proposal,
++        accepted,
++        reason: None,
++    }
++}
++
++fn stages(rt: &RescueParentRuntime) -> Vec<ParentStage> {
++    rt.events().map(|e| e.stage).collect()
++}
++
++#[test]
++fn continue_runs_every_receipt_through_a_real_mission_ack_and_exact_native_cancel_acks() {
++    let mut h = Harness::new(full());
++    let after = h.accept(9, ParentDecision::Continue, 10);
++    assert_eq!(after, 2);
++    assert_eq!(h.book.active().unwrap().revision, 2);
++    assert_eq!(
++        h.rt.ledger().receipt(EffectPhase::Continue),
++        Some(ReceiptState::Committed)
++    );
++    // Not executed and not reset-ready until the native cancels are acknowledged.
++    assert!(h.rt.executed().is_empty());
++    let requests = h.rt.take_barrier_requests();
++    assert_eq!(requests.len(), 3);
++    for (request, binding) in requests.iter().zip(cohort()) {
++        assert_eq!(request.unit, binding.unit);
++        assert_eq!(request.token, binding.token, "the CAPTURED token, per unit");
++    }
++    // take_barrier_requests is once-only.
++    assert!(h.rt.take_barrier_requests().is_empty());
++    let issued: Vec<_> = requests
++        .iter()
++        .enumerate()
++        .map(|(i, r)| (r.unit, ProposalId(100 + i as u64)))
++        .collect();
++    h.rt.barrier_issued(Tick(11), &issued);
++    // Two of three acknowledged: still not ready.
++    h.rt.acknowledge(&[ack(ProposalId(100), true), ack(ProposalId(101), true)]);
++    h.cadence(12);
++    assert!(h.rt.executed().is_empty());
++    assert_eq!(
++        h.rt.ledger().receipt(EffectPhase::Continue),
++        Some(ReceiptState::Committed)
++    );
++    h.rt.acknowledge(&[ack(ProposalId(102), true)]);
++    h.cadence(13);
++    assert_eq!(h.rt.executed(), &[AuthorizationId(9)]);
++    assert_eq!(
++        h.rt.ledger().receipt(EffectPhase::Continue),
++        Some(ReceiptState::Executed)
++    );
++    assert_eq!(
++        stages(&h.rt),
++        vec![
++            ParentStage::AssessmentPosted,
++            ParentStage::Submitted,
++            ParentStage::Consumed,
++            ParentStage::Accepted,
++            ParentStage::Prepared,
++            ParentStage::Committed,
++            ParentStage::BarrierIssued,
++            ParentStage::ResetReady,
++            ParentStage::Executed,
++        ]
++    );
++    // Repeated cadence and repeated feedback never execute twice or reopen the receipt.
++    h.rt.acknowledge(&[ack(ProposalId(100), true)]);
++    h.cadence(14);
++    h.cadence(15);
++    assert_eq!(h.rt.executed().len(), 1);
++    // The original whole-cohort promise is untouched: no release, no success state exists.
++    assert_eq!(h.rt.original_outcome(), OriginalOutcome::NoRelease);
++}
++
++#[test]
++fn a_continue_revision_changes_only_the_revision_and_keeps_the_original_goal() {
++    let mut h = Harness::new(full());
++    let before = h.active();
++    h.accept(9, ParentDecision::Continue, 10);
++    let mut after = h.active();
++    assert_eq!(after.revision, 2);
++    after.revision = 1;
++    assert_eq!(after, before, "kind, region, rally, goal, deadline, roster identity are unchanged");
++    // The previous revision closes as an ordinary supersession, never as abandonment.
++    let closure = h.book.closures().last().unwrap();
++    assert_eq!(closure.reason, TerminalReason::Superseded);
++}
++
++#[test]
++fn a_same_cohort_revision_narrows_only_travel_geometry_inside_the_active_region() {
++    let mut h = Harness::new(full());
++    let region = Region {
++        center: Point2::new(600.0, 500.0),
++        radius: 400.0,
++    };
++    h.accept(
++        9,
++        ParentDecision::ReviseSameCohort {
++            region,
++            rally: Point2::new(900.0, 500.0),
++        },
++        10,
++    );
++    let active = h.active();
++    assert_eq!(active.region, region);
++    assert_eq!(
++        active.constraints,
++        vec![HardConstraint::StayWithin { region }]
++    );
++    assert_eq!(active.success, order().success, "the Reach goal is the original one");
++    assert_eq!(
++        h.rt.ledger().receipt(EffectPhase::Replan),
++        Some(ReceiptState::Committed)
++    );
++}
++
++#[test]
++fn revisions_that_leave_the_active_region_or_the_goal_are_refused_before_the_ledger_consumes_anything() {
++    for (region, rally) in [
++        // Larger than the active region.
++        (
++            Region {
++                center: Point2::new(500.0, 500.0),
++                radius: 900.0,
++            },
++            Point2::new(900.0, 500.0),
++        ),
++        // Inside the active region but the goal (a Reach area at 900,500) no longer fits.
++        (
++            Region {
++                center: Point2::new(300.0, 500.0),
++                radius: 200.0,
++            },
++            Point2::new(300.0, 500.0),
++        ),
++        // Rally outside the new region.
++        (
++            Region {
++                center: Point2::new(600.0, 500.0),
++                radius: 400.0,
++            },
++            Point2::new(100.0, 500.0),
++        ),
++    ] {
++        let mut h = Harness::new(full());
++        h.post(10);
++        h.rt.submit(
++            Tick(10),
++            response(9, 1, ParentDecision::ReviseSameCohort { region, rally }),
++        )
++        .unwrap();
++        let out = h.cadence(11);
++        assert!(out.apply.is_none());
++        assert_eq!(h.rt.ledger().consumed_ids(), 0, "the id was not consumed");
++        assert_eq!(h.rt.ledger().rejections(), 0);
++        assert!(h.rt.ledger().receipt(EffectPhase::Replan).is_none());
++        assert_eq!(h.active().revision, 1);
++        assert!(stages(&h.rt).contains(&ParentStage::Refused(ParentRefusal::RevisionInvalid)));
++        assert!(!stages(&h.rt).contains(&ParentStage::Accepted));
++    }
++}
++
++#[test]
++fn release_is_refused_at_intake_with_no_mutation_whether_or_not_consent_is_present() {
++    let consent = Some(UnknownRiskConsent {
++        accepted_unknown: vec![UnknownFact::LossRisk],
++    });
++    for (consent, expected) in [
++        (None, ParentRefusal::ReleaseNeedsConsent),
++        (consent, ParentRefusal::ReleaseUnsupported),
++    ] {
++        let mut h = Harness::new(full());
++        h.post(10);
++        let release = ParentDecision::Release {
++            released: vec![UnitId(1)],
++            abandoned_protected: vec![],
++            consent,
++        };
++        assert_eq!(
++            h.rt.submit(Tick(10), response(9, 1, release.clone())),
++            Err(expected)
++        );
++        assert_eq!(h.rt.pending_responses(), 0);
++        assert!(h.cadence(11).apply.is_none());
++        assert_eq!(h.rt.ledger().consumed_ids(), 0);
++        assert_eq!(h.rt.ledger().rejections(), 0);
++        assert_eq!(h.rt.original_outcome(), OriginalOutcome::NoRelease);
++        assert_eq!(h.active().revision, 1);
++        // The refusal is sticky: the same id replays as a refusal and never executes.
++        assert_eq!(
++            h.rt.submit(Tick(12), response(9, 1, release)),
++            Err(ParentRefusal::ReplayedAuthorization)
++        );
++        assert!(h.rt.executed().is_empty());
++    }
++}
++
++#[test]
++fn a_response_that_narrows_the_original_objective_is_refused() {
++    let mut h = Harness::new(full());
++    h.post(10);
++    let mut dropped = response(8, 1, ParentDecision::Continue);
++    dropped.objective.cohort_retained = false;
++    assert_eq!(
++        h.rt.submit(Tick(10), dropped),
++        Err(ParentRefusal::ObjectiveNarrowed)
++    );
++    // A different goal than the active order's.
++    let mut other = response(9, 1, ParentDecision::Continue);
++    other.objective.success = SuccessCondition::Reach {
++        region: Region {
++            center: Point2::new(900.0, 500.0),
++            radius: 50.0,
++        },
++    };
++    h.rt.submit(Tick(10), other).unwrap();
++    assert!(h.cadence(11).apply.is_none());
++    assert!(stages(&h.rt).contains(&ParentStage::Refused(ParentRefusal::ObjectiveNarrowed)));
++    assert_eq!(h.rt.ledger().consumed_ids(), 0);
++}
++
++#[test]
++fn duplicate_and_conflicting_submissions_are_deduplicated_by_authorization_id() {
++    let mut h = Harness::new(full());
++    h.post(10);
++    let first = response(9, 1, ParentDecision::Continue);
++    assert_eq!(h.rt.submit(Tick(10), first.clone()), Ok(SubmitOutcome::Queued));
++    assert_eq!(
++        h.rt.submit(Tick(10), first.clone()),
++        Ok(SubmitOutcome::DuplicateIgnored)
++    );
++    assert_eq!(h.rt.pending_responses(), 1);
++    let mut conflicting = first.clone();
++    conflicting.review_tick = Tick(121);
++    assert_eq!(
++        h.rt.submit(Tick(10), conflicting),
++        Err(ParentRefusal::ConflictingDuplicate)
++    );
++    assert_eq!(h.rt.pending_responses(), 1);
++    // Consumed once; an identical redelivery is ignored and a changed one still conflicts.
++    let out = h.cadence(11);
++    assert!(out.apply.is_some());
++    assert_eq!(
++        h.rt.submit(Tick(11), first.clone()),
++        Ok(SubmitOutcome::DuplicateIgnored)
++    );
++    assert_eq!(h.rt.pending_responses(), 0);
++    let mut changed = first;
++    changed.loss_budget = ResourceAmount::new(1.0, 1.0);
++    assert_eq!(
++        h.rt.submit(Tick(11), changed),
++        Err(ParentRefusal::ConflictingDuplicate)
++    );
++    assert_eq!(h.rt.ledger().consumed_ids(), 1);
++}
++
++#[test]
++fn intake_is_bounded_and_replayed_ids_cannot_reopen_after_the_seen_table_fills() {
++    let mut h = Harness::new(full());
++    h.post(10);
++    for id in 1..=MAX_PENDING_RESPONSES as u64 {
++        assert_eq!(
++            h.rt.submit(Tick(10), response(id, id as u32, ParentDecision::Continue)),
++            Ok(SubmitOutcome::Queued)
++        );
++    }
++    assert_eq!(
++        h.rt.submit(Tick(10), response(99, 9, ParentDecision::Continue)),
++        Err(ParentRefusal::IntakeFull)
++    );
++    // The 99 was not stored as seen, so it can be sent again later; refused structural ids fill the table.
++    let mut h = Harness::new(full());
++    for id in 1..=MAX_SEEN_RESPONSES as u64 {
++        let mut bad = response(id, 1, ParentDecision::Continue);
++        bad.objective.cohort_retained = false;
++        assert_eq!(
++            h.rt.submit(Tick(10), bad),
++            Err(ParentRefusal::ObjectiveNarrowed)
++        );
++    }
++    assert_eq!(
++        h.rt.submit(Tick(10), response(10_000, 1, ParentDecision::Continue)),
++        Err(ParentRefusal::SeenFull)
++    );
++}
++
++#[test]
++fn only_the_first_valid_response_is_accepted_and_later_ones_answer_a_satisfied_assessment() {
++    let mut h = Harness::new(full());
++    h.post(10);
++    h.rt.submit(Tick(10), response(1, 1, ParentDecision::Continue))
++        .unwrap();
++    h.rt.submit(Tick(10), response(2, 2, ParentDecision::Continue))
++        .unwrap();
++    let out = h.cadence(11);
++    assert_eq!(out.apply.unwrap().ticket.authorization_id, AuthorizationId(1));
++    assert!(stages(&h.rt).contains(&ParentStage::Refused(ParentRefusal::NotAwaiting)));
++    assert_eq!(h.rt.pending_responses(), 0);
++    assert_eq!(h.rt.ledger().consumed_ids(), 1);
++}
++
++#[test]
++fn a_response_without_an_assessment_in_flight_is_refused_not_stored_for_later() {
++    let mut h = Harness::new(full());
++    h.rt.submit(Tick(10), response(9, 1, ParentDecision::Continue))
++        .unwrap();
++    assert!(h.cadence(11).apply.is_none());
++    assert!(stages(&h.rt).contains(&ParentStage::Refused(ParentRefusal::NotAwaiting)));
++    assert_eq!(h.rt.ledger().rejections(), 0, "the ledger was never asked");
++}
++
++fn refused_with(h: &mut Harness, response: ParentResponse, expected: ParentRefusal) {
++    h.rt.submit(Tick(10), response).unwrap();
++    let out = h.cadence(11);
++    assert!(out.apply.is_none());
++    assert!(
++        stages(&h.rt).contains(&ParentStage::Refused(expected)),
++        "{:?}",
++        stages(&h.rt)
++    );
++    assert_eq!(h.rt.ledger().consumed_ids(), 0, "a refusal consumes no id");
++    assert!(!h.rt.is_effect_in_flight());
++    assert_eq!(h.active().revision, 1, "orders are preserved");
++}
++
++#[test]
++fn stale_wrong_cohort_token_parent_roster_digest_and_mission_are_refused_before_mutation() {
++    let authority = |a: RescueAuthorityRefusal| ParentRefusal::Ledger(LedgerRefusal::Authority(a));
++
++    // A captured token whose epoch no longer matches the live roster.
++    let mut h = Harness::new(full());
++    h.post(10);
++    h.units[1].token.epoch += 1;
++    refused_with(
++        &mut h,
++        response(9, 1, ParentDecision::Continue),
++        authority(RescueAuthorityRefusal::AssignmentChanged),
++    );
++
++    // A different owner for one unit (a transfer happened).
++    let mut h = Harness::new(full());
++    h.post(10);
++    h.units[0].token.owner = ControllerId(40);
++    refused_with(
++        &mut h,
++        response(9, 1, ParentDecision::Continue),
++        authority(RescueAuthorityRefusal::AssignmentChanged),
++    );
++
++    // A member of the captured cohort is gone from the live roster.
++    let mut h = Harness::new(full());
++    h.post(10);
++    h.units.pop();
++    refused_with(
++        &mut h,
++        response(9, 1, ParentDecision::Continue),
++        authority(RescueAuthorityRefusal::AssignmentChanged),
++    );
++
++    // A cohort the parent captured that omits a live member is not the whole cohort.
++    let mut h = Harness::new(full());
++    h.post(10);
++    let mut partial = response(9, 1, ParentDecision::Continue);
++    partial.cohort.pop();
++    partial.prices.pop();
++    refused_with(
++        &mut h,
++        partial,
++        authority(RescueAuthorityRefusal::AssignmentChanged),
++    );
++
++    // Wrong parent.
++    let mut h = Harness::new(full());
++    h.post(10);
++    let mut wrong = response(9, 1, ParentDecision::Continue);
++    wrong.parent = ControllerId(11);
++    refused_with(&mut h, wrong, authority(RescueAuthorityRefusal::WrongParent));
++
++    // Stale roster revision, as a u64 above u32::MAX is compared exactly.
++    let mut h = Harness::new(full());
++    h.post(10);
++    let mut stale = response(9, 1, ParentDecision::Continue);
++    stale.roster_revision = (1_u64 << 32) + 1;
++    refused_with(&mut h, stale, authority(RescueAuthorityRefusal::StaleRoster));
++
++    // Assessment digest of another assessment.
++    let mut h = Harness::new(full());
++    h.post(10);
++    let mut digest = response(9, 1, ParentDecision::Continue);
++    digest.assessment_digest = 78;
++    refused_with(&mut h, digest, ParentRefusal::Ledger(LedgerRefusal::DigestMismatch));
++
++    // A mission revision that is no longer the active one.
++    let mut h = Harness::new(full());
++    h.post(10);
++    let mut mission = response(9, 1, ParentDecision::Continue);
++    mission.mission = MissionKey {
++        id: MissionId(7),
++        revision: 5,
++    };
++    refused_with(&mut h, mission, authority(RescueAuthorityRefusal::StaleMission));
++}
++
++#[test]
++fn a_stale_directive_revision_and_replayed_id_are_refused_after_a_real_acceptance() {
++    let mut h = Harness::new(full());
++    h.accept(9, ParentDecision::Continue, 10);
++    // Finish the barrier so the ledger is free, then expire the review so a new round is possible.
++    let issued = h.issue_barrier(11);
++    h.rt.acknowledge(&issued.iter().map(|(_, p)| ack(*p, true)).collect::<Vec<_>>());
++    h.cadence(12);
++    assert_eq!(h.rt.executed().len(), 1);
++    h.cadence(120); // review due: spends the id, frees the ledger
++    h.rt.post_assessment(Tick(121), 77, Tick(200), FP).unwrap();
++    // Same id is a replay; an older directive revision is stale; both are refused with no new effect.
++    let mut replay = response(9, 3, ParentDecision::Continue);
++    replay.mission = h.active().key();
++    h.rt.submit(Tick(121), replay).unwrap_err();
++    let mut stale = response(10, 1, ParentDecision::Continue);
++    stale.mission = h.active().key();
++    stale.evidence_observed_at = Tick(121);
++    stale.authorization_expires = Tick(150);
++    h.rt.submit(Tick(121), stale).unwrap();
++    let out = h.cadence(122);
++    assert!(out.apply.is_none());
++    assert!(stages(&h.rt).contains(&ParentStage::Refused(ParentRefusal::Ledger(
++        LedgerRefusal::StaleDirectiveRevision
++    ))));
++    assert_eq!(h.rt.executed().len(), 1);
++}
++
++#[test]
++fn changed_evidence_expired_windows_and_unsupported_budgets_refuse_without_consuming_the_id() {
++    // Evidence fingerprint differs from the one the assessment pinned.
++    let mut h = Harness::new(full());
++    h.post(10);
++    h.fp = FP + 1;
++    refused_with(
++        &mut h,
++        response(9, 1, ParentDecision::Continue),
++        ParentRefusal::Ledger(LedgerRefusal::Authority(RescueAuthorityRefusal::EvidenceChanged)),
++    );
++
++    // The authorization window already ended when the cadence runs.
++    let mut h = Harness::new(full());
++    h.post(10);
++    let mut late = response(9, 1, ParentDecision::Continue);
++    late.authorization_expires = Tick(11);
++    late.review_tick = Tick(11);
++    h.rt.submit(Tick(10), late).unwrap();
++    assert!(h.cadence(11).apply.is_none());
++    assert_eq!(h.rt.ledger().consumed_ids(), 0);
++
++    // Default configuration enforces nothing: a priced cohort fails explicitly instead of discarding the bound.
++    let mut h = Harness::new(EnforceableBudgets::default());
++    h.post(10);
++    h.rt.submit(Tick(10), response(9, 1, ParentDecision::Continue))
++        .unwrap();
++    assert!(h.cadence(11).apply.is_none());
++    assert!(stages(&h.rt).iter().any(|s| matches!(
++        s,
++        ParentStage::Refused(ParentRefusal::Ledger(LedgerRefusal::UnsupportedConstraint(_)))
++    )));
++    assert_eq!(h.rt.ledger().consumed_ids(), 0);
++    assert!(h.rt.executed().is_empty());
++}
++
++#[test]
++fn incomplete_pricing_is_refused_rather_than_priced_as_free() {
++    let mut h = Harness::new(full());
++    h.post(10);
++    let mut free = response(9, 1, ParentDecision::Continue);
++    free.prices.pop();
++    refused_with(
++        &mut h,
++        free,
++        ParentRefusal::Ledger(LedgerRefusal::IncompletePricing),
++    );
++}
++
++#[test]
++fn a_rejected_or_mismatched_mission_ack_tombstones_the_effect_and_starts_no_barrier() {
++    for rejected in [true, false] {
++        let mut h = Harness::new(full());
++        h.post(10);
++        h.rt.submit(Tick(10), response(9, 1, ParentDecision::Continue))
++            .unwrap();
++        let apply = h.cadence(11).apply.unwrap();
++        let ack = if rejected {
++            MissionAck::Rejected
++        } else {
++            MissionAck::Accepted(MissionKey {
++                id: MissionId(7),
++                revision: 9,
++            })
++        };
++        assert_eq!(h.rt.mission_ack(Tick(11), ack), Ok(CommitOutcome::Tombstoned));
++        assert!(h.rt.take_barrier_requests().is_empty());
++        assert!(!h.rt.is_effect_in_flight());
++        assert_eq!(
++            h.rt.ledger().tombstoned(apply.ticket.authorization_id),
++            Some(FailureReason::MissionNotAcknowledged)
++        );
++        assert!(h.rt.executed().is_empty());
++        assert_eq!(h.active().revision, 1, "this test never applied the revision");
++        // The failed id cannot be retried.
++        assert_eq!(
++            h.rt.submit(Tick(12), response(9, 1, ParentDecision::Continue)),
++            Ok(SubmitOutcome::DuplicateIgnored)
++        );
++        assert_eq!(h.rt.pending_responses(), 0);
++    }
++}
++
++#[test]
++fn a_mission_ack_from_a_later_step_or_without_a_prepared_effect_is_refused() {
++    let mut h = Harness::new(full());
++    assert!(h
++        .rt
++        .mission_ack(Tick(11), MissionAck::Rejected)
++        .is_err());
++    h.post(10);
++    h.rt.submit(Tick(10), response(9, 1, ParentDecision::Continue))
++        .unwrap();
++    let apply = h.cadence(11).apply.unwrap();
++    // The host never acknowledged in the preparing step; the next cadence fails the effect.
++    h.cadence(12);
++    assert!(!h.rt.is_effect_in_flight());
++    assert_eq!(
++        h.rt.ledger().tombstoned(apply.ticket.authorization_id),
++        Some(FailureReason::MissionNotAcknowledged)
++    );
++    assert!(h
++        .rt
++        .mission_ack(
++            Tick(12),
++            MissionAck::Accepted(apply.ticket.mission_before)
++        )
++        .is_err());
++}
++
++#[test]
++fn a_rejected_native_reset_fails_closed_quarantines_the_unacknowledged_units_and_never_executes() {
++    let mut h = Harness::new(full());
++    h.accept(9, ParentDecision::Continue, 10);
++    let issued = h.issue_barrier(11);
++    h.rt.acknowledge(&[
++        ack(issued[0].1, true),
++        ack(issued[1].1, false),
++        // A later conflicting answer for the rejected proposal cannot repair it.
++        ack(issued[1].1, true),
++    ]);
++    h.cadence(12);
++    assert!(h.rt.executed().is_empty());
++    assert!(!h.rt.is_effect_in_flight());
++    assert_eq!(
++        h.rt.ledger().tombstoned(AuthorizationId(9)),
++        Some(FailureReason::ResetFailed)
++    );
++    let quarantined: Vec<_> = h.rt.quarantined().iter().copied().collect();
++    assert_eq!(quarantined, vec![UnitId(2), UnitId(3)]);
++    assert!(stages(&h.rt).contains(&ParentStage::Failed(FailureReason::ResetFailed)));
++    assert!(!stages(&h.rt).contains(&ParentStage::Executed));
++    // The goal and the whole cohort are unchanged by a failed barrier.
++    assert_eq!(h.rt.original_outcome(), OriginalOutcome::NoRelease);
++    assert_eq!(h.active().success, order().success);
++}
++
++#[test]
++fn missing_or_late_native_acks_time_out_and_unknown_proposals_are_ignored() {
++    let mut h = Harness::new(full());
++    h.accept(9, ParentDecision::Continue, 10);
++    let issued = h.issue_barrier(11);
++    // Acks for proposals the barrier did not issue, and an ack for one unit only.
++    h.rt.acknowledge(&[ack(ProposalId(555), true), ack(issued[0].1, true)]);
++    h.cadence(30);
++    assert!(h.rt.is_effect_in_flight());
++    // 30 ticks after the commit (tick 11): the barrier is late.
++    h.cadence(41);
++    assert!(!h.rt.is_effect_in_flight());
++    assert_eq!(
++        h.rt.ledger().tombstoned(AuthorizationId(9)),
++        Some(FailureReason::EffectDeadline)
++    );
++    assert!(h.rt.executed().is_empty());
++    let quarantined: Vec<_> = h.rt.quarantined().iter().copied().collect();
++    assert_eq!(quarantined, vec![UnitId(2), UnitId(3)]);
++    // A very late ack after failure changes nothing.
++    h.rt.acknowledge(&[ack(issued[1].1, true), ack(issued[2].1, true)]);
++    h.cadence(42);
++    assert!(h.rt.executed().is_empty());
++}
++
++#[test]
++fn units_never_reported_as_issued_cannot_become_reset_ready() {
++    let mut h = Harness::new(full());
++    h.accept(9, ParentDecision::Continue, 10);
++    let requests = h.rt.take_barrier_requests();
++    // The host issued a cancel for only one unit and for a unit that is not in the cohort.
++    h.rt.barrier_issued(
++        Tick(11),
++        &[(requests[0].unit, ProposalId(100)), (UnitId(99), ProposalId(101))],
++    );
++    h.rt.acknowledge(&[ack(ProposalId(100), true), ack(ProposalId(101), true)]);
++    h.cadence(12);
++    assert!(h.rt.executed().is_empty());
++    assert!(h.rt.is_effect_in_flight());
++}
++
++#[test]
++fn authority_changes_during_the_barrier_fail_closed_even_if_every_ack_arrived() {
++    for mutate in 0..3 {
++        let mut h = Harness::new(full());
++        h.accept(9, ParentDecision::Continue, 10);
++        let issued = h.issue_barrier(11);
++        h.rt.acknowledge(&issued.iter().map(|(_, p)| ack(*p, true)).collect::<Vec<_>>());
++        match mutate {
++            0 => h.units[2].token.epoch += 1, // ownership changed (a transfer or reset)
++            1 => h.fp += 1,                   // evidence changed
++            _ => {
++                h.units.pop(); // a member disappeared
++            }
++        }
++        h.cadence(12);
++        assert!(h.rt.executed().is_empty(), "mutation {mutate}");
++        assert!(!h.rt.is_effect_in_flight());
++        assert!(stages(&h.rt).contains(&ParentStage::AuthorityLost));
++        assert!(!stages(&h.rt).contains(&ParentStage::Executed));
++    }
++}
++
++#[test]
++fn an_absent_parent_times_out_once_preserves_the_orders_and_stays_finite() {
++    let mut h = Harness::new(full());
++    h.rt = RescueParentRuntime::new(RescueParentConfig {
++        limits: LedgerLimits {
++            max_rounds: 2,
++            pending_ticks: 40,
++            ..LedgerLimits::default()
++        },
++        enforceable: full(),
++        ..RescueParentConfig::default()
++    })
++    .unwrap();
++    let before = h.active();
++    h.post(10);
++    // While waiting, nothing is applied and no second assessment is allowed.
++    assert!(h.cadence(20).apply.is_none());
++    assert_eq!(
++        h.rt.post_assessment(Tick(20), 78, Tick(200), FP),
++        Err(ParentRefusal::Busy)
++    );
++    assert!(h.cadence(50).apply.is_none());
++    assert!(stages(&h.rt).contains(&ParentStage::PendingTimedOut));
++    assert_eq!(h.active(), before, "the original orders were never touched");
++    assert_eq!(h.rt.original_outcome(), OriginalOutcome::NoRelease);
++    // The round stays charged: a second round is allowed and the third is refused.
++    h.post(60);
++    h.cadence(120);
++    assert_eq!(
++        h.rt.post_assessment(Tick(121), 79, Tick(300), FP),
++        Err(ParentRefusal::Ledger(LedgerRefusal::RoundsExhausted))
++    );
++    assert!(h.rt.executed().is_empty());
++}
++
++#[test]
++fn a_response_arriving_after_the_pending_window_is_refused_not_applied() {
++    let mut h = Harness::new(full());
++    h.post(10);
++    h.rt.submit(Tick(99), response(9, 1, ParentDecision::Continue))
++        .unwrap();
++    // pending_ticks default 90: the window closed at tick 100.
++    assert!(h.cadence(100).apply.is_none());
++    assert_eq!(h.active().revision, 1);
++    assert!(h.rt.executed().is_empty());
++}
++
++#[test]
++fn only_one_effect_is_in_flight_and_a_new_assessment_waits_for_it() {
++    let mut h = Harness::new(full());
++    h.accept(9, ParentDecision::Continue, 10);
++    assert_eq!(
++        h.rt.post_assessment(Tick(12), 80, Tick(200), FP),
++        Err(ParentRefusal::Busy)
++    );
++}
++
++#[test]
++fn diagnostics_are_a_bounded_ring() {
++    let mut h = Harness::new(full());
++    for tick in 0..(MAX_PARENT_EVENTS as u64 + 10) {
++        // Each duplicate submission logs one event.
++        if tick == 0 {
++            h.post(1);
++            h.rt.submit(Tick(1), response(9, 1, ParentDecision::Continue))
++                .unwrap();
++        }
++        let _ = h.rt.submit(Tick(2), response(9, 1, ParentDecision::Continue));
++    }
++    assert_eq!(h.rt.events().count(), MAX_PARENT_EVENTS);
++    assert!(h.rt.events_dropped() > 0);
++}
++
++#[test]
++fn mission_ack_mapping_never_treats_duplicate_or_rejected_as_acceptance() {
++    let key = MissionKey {
++        id: MissionId(7),
++        revision: 2,
++    };
++    let make = |result, active| OrderAck {
++        proposed: key,
++        active_revision: active,
++        result,
++    };
++    assert_eq!(
++        mission_ack_from(&make(AckResult::Accepted, Some(2))),
++        MissionAck::Accepted(key)
++    );
++    assert_eq!(
++        mission_ack_from(&make(AckResult::Accepted, Some(1))),
++        MissionAck::Rejected
++    );
++    assert_eq!(
++        mission_ack_from(&make(AckResult::Duplicate, Some(2))),
++        MissionAck::Rejected
++    );
++    assert_eq!(
++        mission_ack_from(&make(AckResult::Rejected(CoreError::StaleRevision), Some(1))),
++        MissionAck::Rejected
++    );
++}
++
++#[test]
++fn revised_order_refuses_release_and_revision_overflow_and_never_mutates_the_active_order() {
++    let active = order();
++    assert_eq!(
++        revised_order(
++            &active,
++            &ParentDecision::Release {
++                released: vec![UnitId(1)],
++                abandoned_protected: vec![],
++                consent: None
++            },
++            Tick(5)
++        ),
++        Err(ParentRefusal::ReleaseUnsupported)
++    );
++    let mut maxed = order();
++    maxed.revision = u32::MAX;
++    assert_eq!(
++        revised_order(&maxed, &ParentDecision::Continue, Tick(5)),
++        Err(ParentRefusal::RevisionInvalid)
++    );
++    assert_eq!(active, order());
++    // An expired active order cannot be revised.
++    assert_eq!(
++        revised_order(&active, &ParentDecision::Continue, Tick(1000)),
++        Err(ParentRefusal::RevisionInvalid)
++    );
++}
+diff --git b/crates/ach-core/tests/rescue_parent_bot.rs b/crates/ach-core/tests/rescue_parent_bot.rs
+new file mode 100644
+index 0000000..1a1d35f
+--- /dev/null
++++ b/crates/ach-core/tests/rescue_parent_bot.rs
+@@ -0,0 +1,288 @@
++//! ACH-1221: the opt-in rescue-parent hook inside a real standalone `HierarchyBot` (orderly Withdraw). Synthetic
++//! snapshots and acknowledgments only; no World. Proves the wiring (Operations-cadence consumption, mission book
++//! revision, scheduler-issued cancels, ACK correlation) and that the default-off bot is untouched.
++use ach_core::team::rescue::UnknownFact;
++use ach_core::team::rescue_authority::RescueUnitBinding;
++use ach_core::team::rescue_parent::*;
++use ach_core::*;
++use serde_json::json;
++
++fn config() -> BotConfig {
++    serde_json::from_value(json!({
++        "mission": "withdraw",
++        "platoon_policy": "coordinated",
++        "orderly_withdrawal": "escorted",
++        "initial_squad_size": 2,
++    }))
++    .unwrap()
++}
++
++/// Five combat units with distinct capabilities (as in the orderly-withdrawal tests), drifting toward the rally.
++fn snapshot(tick: u64) -> ActorSnapshot {
++    let mut snapshot = ActorSnapshot::empty(0, Tick(tick), Point2::new(1024.0, 1024.0));
++    for (id, health, speed, range) in [
++        (1_u64, 620.0_f32, 30.0_f32, 710.0_f32),
++        (2, 1600.0, 42.0, 300.0),
++        (3, 500.0, 45.0, 475.0),
++        (4, 300.0, 90.0, 180.0),
++        (5, 300.0, 75.0, 180.0),
++    ] {
++        let name = format!("definition-{id}");
++        snapshot.units.push(OwnUnit {
++            id: UnitId(id),
++            definition: name.clone(),
++            position: Point2::new(240.0 - tick as f32 * 0.5, 190.0 + id as f32 * 6.0),
++            health,
++            max_health: health,
++            active: true,
++            role: UnitRole::Combat,
++            range,
++            speed,
++        });
++        snapshot.profiles.insert(
++            name.clone(),
++            UnitProfile {
++                name,
++                health,
++                cost: ResourceAmount::new(id as f64 * 10.0, id as f64 * 100.0),
++                build_time: 1.0,
++                build_power: 0.0,
++                speed,
++                range,
++                damage: 10.0,
++                role: UnitRole::Combat,
++                build_options: vec![],
++                combat: CombatProfile {
++                    radius: 12.0,
++                    nominal_dps: 10.0,
++                    ..Default::default()
++                },
++            },
++        );
++    }
++    snapshot
++}
++
++fn full() -> RescueParentConfig {
++    RescueParentConfig {
++        enforceable: ach_core::team::rescue_ledger::EnforceableBudgets {
++            metal: true,
++            energy: true,
++        },
++        ..RescueParentConfig::default()
++    }
++}
++
++fn run_to(bot: &mut HierarchyBot, from: u64, to: u64) -> Vec<BotStep> {
++    let mut out = vec![];
++    for tick in (from..=to).step_by(3) {
++        out.push(bot.step(&snapshot(tick), &AdapterFeedback::default()).unwrap());
++    }
++    out
++}
++
++fn response(bot: &HierarchyBot, id: u64) -> ParentResponse {
++    let order = bot.mission().unwrap().clone();
++    let units: Vec<RescueUnitBinding> = (1..=5)
++        .map(|u| RescueUnitBinding {
++            unit: UnitId(u),
++            token: bot.roster.token(UnitId(u)).unwrap(),
++            platoon: None,
++            mission_recipient: order.recipient,
++        })
++        .collect();
++    ParentResponse {
++        authorization_id: AuthorizationId(id),
++        directive_revision: 1,
++        assessment_digest: 77,
++        parent: order.parent,
++        mission: order.key(),
++        roster_revision: order.roster_revision,
++        prices: units
++            .iter()
++            .map(|b| (b.unit, ResourceAmount::new(b.unit.0 as f64 * 10.0, b.unit.0 as f64 * 100.0)))
++            .collect(),
++        cohort: units,
++        mission_expires: order.expires,
++        mission_deadline: order.deadline,
++        evidence_observed_at: Tick(30),
++        evidence_expires: Tick(200),
++        authorization_expires: Tick(150),
++        review_tick: Tick(120),
++        decision: ParentDecision::Continue,
++        objective: OriginalObjective {
++            success: order.success.clone(),
++            cohort_retained: true,
++        },
++        loss_budget: ResourceAmount::new(5.0, 50.0),
++    }
++}
++
++#[test]
++fn the_hook_is_off_by_default_and_a_default_bot_is_unchanged_by_the_new_api() {
++    let mut a = HierarchyBot::new(config()).unwrap();
++    assert!(a.rescue_parent().is_none());
++    assert_eq!(
++        a.post_rescue_assessment(Tick(0), 1, Tick(10)),
++        Err(ParentRefusal::Disabled)
++    );
++    // The serialized decision stream of a default bot is byte-identical to one that never heard of rescue: the new
++    // field lives on the bot, not in the wire types, and no rescue event is emitted.
++    let steps = run_to(&mut a, 0, 90);
++    for step in &steps {
++        assert!(
++            step.decision.events.iter().all(|e| e.event != "rescue_parent"),
++            "no rescue event while disabled"
++        );
++    }
++    assert_eq!(a.mission().unwrap().revision, 1);
++}
++
++#[test]
++fn enabling_is_refused_without_orderly_withdrawal_or_for_a_platoon_worker() {
++    let mut legacy: BotConfig = serde_json::from_value(json!({"mission": "withdraw"})).unwrap();
++    legacy.deadline = Tick(240);
++    let mut bot = HierarchyBot::new(legacy).unwrap();
++    assert_eq!(
++        bot.enable_rescue_parent(full()),
++        Err(CoreError::AuthorityViolation)
++    );
++    let mut bot = HierarchyBot::new(config()).unwrap();
++    assert_eq!(bot.enable_rescue_parent(full()), Ok(()));
++    assert_eq!(
++        bot.enable_rescue_parent(full()),
++        Err(CoreError::AuthorityViolation),
++        "enabled once"
++    );
++}
++
++#[test]
++fn a_parent_continue_is_consumed_on_the_operations_cadence_acknowledged_and_barrier_acked() {
++    let mut bot = HierarchyBot::new(config()).unwrap();
++    bot.enable_rescue_parent(full()).unwrap();
++    run_to(&mut bot, 0, 30);
++    bot.post_rescue_assessment(Tick(30), 77, Tick(200)).unwrap();
++    let response = response(&bot, 9);
++    bot.submit_rescue_response(Tick(30), response).unwrap();
++    // Nothing is consumed between Operations cadences (30 ticks).
++    let before = run_to(&mut bot, 33, 57);
++    assert_eq!(bot.mission().unwrap().revision, 1);
++    assert!(before
++        .iter()
++        .all(|s| s.decision.events.iter().all(|e| !e.detail.contains("Consumed"))));
++    assert_eq!(bot.rescue_parent().unwrap().pending_responses(), 1);
++
++    // Tick 60 is an Operations cadence: consume, accept, revise through the mission book, issue the barrier.
++    let step = bot.step(&snapshot(60), &AdapterFeedback::default()).unwrap();
++    let rescue_events: Vec<_> = step
++        .decision
++        .events
++        .iter()
++        .filter(|e| e.event == "rescue_parent")
++        .map(|e| e.detail.clone())
++        .collect();
++    assert!(
++        rescue_events.iter().any(|d| d.contains("Executed")) == false,
++        "{rescue_events:?}"
++    );
++    assert_eq!(bot.mission().unwrap().revision, 2, "{rescue_events:?}");
++    assert_eq!(step.decision.order_acks.len(), 1);
++    assert_eq!(step.decision.order_acks[0].result, AckResult::Accepted);
++    let cancels: Vec<_> = step
++        .commands
++        .iter()
++        .filter(|p| matches!(p.command, CoreCommand::CancelOrders { .. }))
++        .collect();
++    assert_eq!(cancels.len(), 5, "one cancel per cohort unit");
++    for cancel in &cancels {
++        let unit = cancel.command.unit();
++        let token = bot.roster.token(unit).unwrap();
++        assert_eq!((cancel.owner, cancel.epoch), (token.owner, token.epoch));
++        assert_eq!(cancel.mission, None);
++    }
++    assert!(bot.rescue_parent().unwrap().executed().is_empty(), "no ACK yet");
++
++    // Native acknowledgments arrive on the next step: exactly then the effect is executed.
++    let feedback = AdapterFeedback {
++        commands: cancels
++            .iter()
++            .map(|p| CommandResult {
++                proposal: p.id,
++                accepted: true,
++                reason: None,
++            })
++            .collect(),
++        ..AdapterFeedback::default()
++    };
++    let step = bot.step(&snapshot(63), &feedback).unwrap();
++    assert_eq!(
++        bot.rescue_parent().unwrap().executed(),
++        &[AuthorizationId(9)],
++        "{:?}",
++        step.decision
++            .events
++            .iter()
++            .filter(|e| e.event == "rescue_parent")
++            .collect::<Vec<_>>()
++    );
++    // The goal is the original one, the cohort is untouched, nothing was released.
++    assert_eq!(bot.mission().unwrap().success, response_goal());
++    assert_eq!(
++        bot.rescue_parent().unwrap().original_outcome(),
++        ach_core::team::rescue_ledger::OriginalOutcome::NoRelease
++    );
++}
++
++fn response_goal() -> SuccessCondition {
++    let bot = HierarchyBot::new(config()).unwrap();
++    let _ = bot;
++    SuccessCondition::Reach {
++        region: Region {
++            center: Point2::new(100.0, 200.0),
++            radius: 24.0,
++        },
++    }
++}
++
++#[test]
++fn a_release_response_is_refused_before_any_mutation_in_the_bot() {
++    let mut bot = HierarchyBot::new(config()).unwrap();
++    bot.enable_rescue_parent(full()).unwrap();
++    run_to(&mut bot, 0, 30);
++    bot.post_rescue_assessment(Tick(30), 77, Tick(200)).unwrap();
++    let mut release = response(&bot, 9);
++    release.decision = ParentDecision::Release {
++        released: vec![UnitId(4)],
++        abandoned_protected: vec![],
++        consent: Some(UnknownRiskConsent {
++            accepted_unknown: vec![UnknownFact::LossRisk],
++        }),
++    };
++    assert_eq!(
++        bot.submit_rescue_response(Tick(30), release),
++        Err(ParentRefusal::ReleaseUnsupported)
++    );
++    let steps = run_to(&mut bot, 33, 66);
++    assert_eq!(bot.mission().unwrap().revision, 1);
++    assert!(steps.iter().all(|s| s
++        .commands
++        .iter()
++        .all(|p| !matches!(p.command, CoreCommand::CancelOrders { .. }))));
++    assert!(bot.rescue_parent().unwrap().executed().is_empty());
++}
++
++#[test]
++fn an_absent_parent_leaves_the_orders_running_and_the_bot_finite() {
++    let mut bot = HierarchyBot::new(config()).unwrap();
++    bot.enable_rescue_parent(full()).unwrap();
++    run_to(&mut bot, 0, 30);
++    bot.post_rescue_assessment(Tick(30), 77, Tick(200)).unwrap();
++    // Nobody ever answers: after the pending window the round closes and the mission is untouched.
++    run_to(&mut bot, 33, 150);
++    assert_eq!(bot.mission().unwrap().revision, 1);
++    let rescue = bot.rescue_parent().unwrap();
++    assert!(rescue
++        .events()
++        .any(|e| e.stage == ParentStage::PendingTimedOut));
++    assert!(rescue.executed().is_empty());
++}

@@ -1,0 +1,2159 @@
+{
+ "task": "ACH-1034",
+ "note": "Opt-in engagement_readiness=gated on the 68 consumed exposed cases (28 new + 40 historical); no E3. Descriptive, no noise-floor control.",
+ "runner_sha256": "9f424e5ade374797f8960203e8d98020e165dd8bf1887b8bb2f62a9ca51f8f27",
+ "plan": "runs/ach-1019/scouting-candidate-parity/plan.json",
+ "plan_sha256": "1fbfbafb65787bbf249dd9a484a4640a463aa19caad262537dbbf482f422558a",
+ "model": "models/platoon/competence-bootstrap-v2-2026-10-23.json",
+ "model_sha256": "b4ff6234dec86e0e744e99b73650a67864cd31ebc6cd15f6d47945c90a0e3b09",
+ "arms": {
+  "off": {
+   "new28": {
+    "cases": 28,
+    "goal_successes": 12,
+    "unit_losses": 84,
+    "metal_lost": 5468.0,
+    "short_exposed_ticks_before_long_fire": 14167,
+    "flea_deaths": 24
+   },
+   "historical40": {
+    "cases": 40,
+    "goal_successes": 40,
+    "unit_losses": 50,
+    "metal_lost": 2318.0,
+    "short_exposed_ticks_before_long_fire": 24073,
+    "flea_deaths": 30
+   },
+   "all68": {
+    "cases": 68,
+    "goal_successes": 52,
+    "unit_losses": 134,
+    "metal_lost": 7786.0,
+    "short_exposed_ticks_before_long_fire": 38240,
+    "flea_deaths": 54
+   }
+  },
+  "gated": {
+   "new28": {
+    "cases": 28,
+    "goal_successes": 15,
+    "unit_losses": 80,
+    "metal_lost": 5036.0,
+    "short_exposed_ticks_before_long_fire": 12515,
+    "flea_deaths": 24
+   },
+   "historical40": {
+    "cases": 40,
+    "goal_successes": 39,
+    "unit_losses": 68,
+    "metal_lost": 3684.0,
+    "short_exposed_ticks_before_long_fire": 15653,
+    "flea_deaths": 30
+   },
+   "all68": {
+    "cases": 68,
+    "goal_successes": 54,
+    "unit_losses": 148,
+    "metal_lost": 8720.0,
+    "short_exposed_ticks_before_long_fire": 28168,
+    "flea_deaths": 54
+   }
+  },
+  "recon": {
+   "new28": {
+    "cases": 28,
+    "goal_successes": 14,
+    "unit_losses": 62,
+    "metal_lost": 5606.0,
+    "short_exposed_ticks_before_long_fire": 12553,
+    "flea_deaths": 0
+   },
+   "historical40": {
+    "cases": 40,
+    "goal_successes": 36,
+    "unit_losses": 44,
+    "metal_lost": 3442.0,
+    "short_exposed_ticks_before_long_fire": 20334,
+    "flea_deaths": 0
+   },
+   "all68": {
+    "cases": 68,
+    "goal_successes": 50,
+    "unit_losses": 106,
+    "metal_lost": 9048.0,
+    "short_exposed_ticks_before_long_fire": 32887,
+    "flea_deaths": 0
+   }
+  },
+  "recon_gated": {
+   "new28": {
+    "cases": 28,
+    "goal_successes": 17,
+    "unit_losses": 54,
+    "metal_lost": 4348.0,
+    "short_exposed_ticks_before_long_fire": 12429,
+    "flea_deaths": 0
+   },
+   "historical40": {
+    "cases": 40,
+    "goal_successes": 36,
+    "unit_losses": 45,
+    "metal_lost": 3552.0,
+    "short_exposed_ticks_before_long_fire": 14767,
+    "flea_deaths": 0
+   },
+   "all68": {
+    "cases": 68,
+    "goal_successes": 53,
+    "unit_losses": 99,
+    "metal_lost": 7900.0,
+    "short_exposed_ticks_before_long_fire": 27196,
+    "flea_deaths": 0
+   }
+  }
+ },
+ "cases": {
+  "adaptive-127-fresh-raid-artillery-short-escort-screen-307": {
+   "off": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 129.0,
+    "final_tick": 1351,
+    "short_before_long": 1254
+   },
+   "gated": {
+    "success": true,
+    "losses": 4,
+    "metal_lost": 239.0,
+    "final_tick": 1507,
+    "short_before_long": 1794
+   },
+   "recon": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1537,
+    "short_before_long": 1455
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1507,
+    "short_before_long": 1333
+   }
+  },
+  "adaptive-127-fresh-raid-artillery-short-escort-screen-311": {
+   "off": {
+    "success": true,
+    "losses": 4,
+    "metal_lost": 239.0,
+    "final_tick": 1597,
+    "short_before_long": 1459
+   },
+   "gated": {
+    "success": true,
+    "losses": 4,
+    "metal_lost": 239.0,
+    "final_tick": 1405,
+    "short_before_long": 1637
+   },
+   "recon": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1549,
+    "short_before_long": 1408
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1465,
+    "short_before_long": 1312
+   }
+  },
+  "adaptive-127-fresh-raid-even-guards-hidden-ahead-307": {
+   "off": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 185.0,
+    "final_tick": 1633,
+    "short_before_long": 266
+   },
+   "gated": {
+    "success": true,
+    "losses": 4,
+    "metal_lost": 305.0,
+    "final_tick": 1225,
+    "short_before_long": 70
+   },
+   "recon": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 284.0,
+    "final_tick": 1453,
+    "short_before_long": 0
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 110.0,
+    "final_tick": 1369,
+    "short_before_long": 0
+   }
+  },
+  "adaptive-127-fresh-raid-even-guards-hidden-ahead-311": {
+   "off": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 185.0,
+    "final_tick": 1627,
+    "short_before_long": 310
+   },
+   "gated": {
+    "success": true,
+    "losses": 4,
+    "metal_lost": 305.0,
+    "final_tick": 1225,
+    "short_before_long": 70
+   },
+   "recon": {
+    "success": false,
+    "losses": 4,
+    "metal_lost": 554.0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 284.0,
+    "final_tick": 1537,
+    "short_before_long": 0
+   }
+  },
+  "adaptive-127-fresh-raid-hidden-north-rocket-flank-307": {
+   "off": {
+    "success": true,
+    "losses": 4,
+    "metal_lost": 239.0,
+    "final_tick": 1327,
+    "short_before_long": 1410
+   },
+   "gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 75.0,
+    "final_tick": 1195,
+    "short_before_long": 1611
+   },
+   "recon": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1423,
+    "short_before_long": 1665
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1135,
+    "short_before_long": 1752
+   }
+  },
+  "adaptive-127-fresh-raid-hidden-north-rocket-flank-311": {
+   "off": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 129.0,
+    "final_tick": 1477,
+    "short_before_long": 1628
+   },
+   "gated": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1231,
+    "short_before_long": 1567
+   },
+   "recon": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1477,
+    "short_before_long": 1665
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1459,
+    "short_before_long": 1728
+   }
+  },
+  "adaptive-127-fresh-raid-lagging-guard-wide-column-307": {
+   "off": {
+    "success": false,
+    "losses": 5,
+    "metal_lost": 359.0,
+    "final_tick": 1980,
+    "short_before_long": 638
+   },
+   "gated": {
+    "success": false,
+    "losses": 4,
+    "metal_lost": 239.0,
+    "final_tick": 1980,
+    "short_before_long": 109
+   },
+   "recon": {
+    "success": false,
+    "losses": 4,
+    "metal_lost": 488.0,
+    "final_tick": 1980,
+    "short_before_long": 78
+   },
+   "recon_gated": {
+    "success": false,
+    "losses": 4,
+    "metal_lost": 488.0,
+    "final_tick": 1980,
+    "short_before_long": 86
+   }
+  },
+  "adaptive-127-fresh-raid-lagging-guard-wide-column-311": {
+   "off": {
+    "success": false,
+    "losses": 5,
+    "metal_lost": 359.0,
+    "final_tick": 1980,
+    "short_before_long": 620
+   },
+   "gated": {
+    "success": false,
+    "losses": 4,
+    "metal_lost": 239.0,
+    "final_tick": 1980,
+    "short_before_long": 109
+   },
+   "recon": {
+    "success": false,
+    "losses": 4,
+    "metal_lost": 488.0,
+    "final_tick": 1980,
+    "short_before_long": 78
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1909,
+    "short_before_long": 86
+   }
+  },
+  "adaptive-127-fresh-raid-rockets-head-on-picket-307": {
+   "off": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 185.0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "gated": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 185.0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "recon": {
+    "success": false,
+    "losses": 2,
+    "metal_lost": 164.0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "recon_gated": {
+    "success": false,
+    "losses": 2,
+    "metal_lost": 164.0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   }
+  },
+  "adaptive-127-fresh-raid-rockets-head-on-picket-311": {
+   "off": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 185.0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "gated": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 185.0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "recon": {
+    "success": false,
+    "losses": 2,
+    "metal_lost": 164.0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "recon_gated": {
+    "success": false,
+    "losses": 2,
+    "metal_lost": 164.0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   }
+  },
+  "adaptive-127-fresh-raid-rockets-low-sight-oblique-307": {
+   "off": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 129.0,
+    "final_tick": 1980,
+    "short_before_long": 575
+   },
+   "gated": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 129.0,
+    "final_tick": 1980,
+    "short_before_long": 661
+   },
+   "recon": {
+    "success": false,
+    "losses": 2,
+    "metal_lost": 108.0,
+    "final_tick": 1980,
+    "short_before_long": 803
+   },
+   "recon_gated": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 228.0,
+    "final_tick": 1980,
+    "short_before_long": 733
+   }
+  },
+  "adaptive-127-fresh-raid-rockets-low-sight-oblique-311": {
+   "off": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 129.0,
+    "final_tick": 1980,
+    "short_before_long": 576
+   },
+   "gated": {
+    "success": false,
+    "losses": 5,
+    "metal_lost": 369.0,
+    "final_tick": 1980,
+    "short_before_long": 661
+   },
+   "recon": {
+    "success": false,
+    "losses": 2,
+    "metal_lost": 108.0,
+    "final_tick": 1980,
+    "short_before_long": 803
+   },
+   "recon_gated": {
+    "success": false,
+    "losses": 2,
+    "metal_lost": 108.0,
+    "final_tick": 1980,
+    "short_before_long": 733
+   }
+  },
+  "adaptive-127-fresh-raid-tight-start-lateral-guard-307": {
+   "off": {
+    "success": false,
+    "losses": 5,
+    "metal_lost": 509.0,
+    "final_tick": 1800,
+    "short_before_long": 506
+   },
+   "gated": {
+    "success": true,
+    "losses": 4,
+    "metal_lost": 239.0,
+    "final_tick": 1597,
+    "short_before_long": 52
+   },
+   "recon": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1639,
+    "short_before_long": 287
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1639,
+    "short_before_long": 287
+   }
+  },
+  "adaptive-127-fresh-raid-tight-start-lateral-guard-311": {
+   "off": {
+    "success": false,
+    "losses": 5,
+    "metal_lost": 509.0,
+    "final_tick": 1800,
+    "short_before_long": 501
+   },
+   "gated": {
+    "success": true,
+    "losses": 4,
+    "metal_lost": 239.0,
+    "final_tick": 1627,
+    "short_before_long": 47
+   },
+   "recon": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1693,
+    "short_before_long": 287
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1693,
+    "short_before_long": 287
+   }
+  },
+  "adaptive-127-fresh-raid-visible-south-raider-crossing-307": {
+   "off": {
+    "success": false,
+    "losses": 4,
+    "metal_lost": 305.0,
+    "final_tick": 1980,
+    "short_before_long": 0
+   },
+   "gated": {
+    "success": false,
+    "losses": 4,
+    "metal_lost": 305.0,
+    "final_tick": 1980,
+    "short_before_long": 0
+   },
+   "recon": {
+    "success": false,
+    "losses": 2,
+    "metal_lost": 164.0,
+    "final_tick": 1980,
+    "short_before_long": 0
+   },
+   "recon_gated": {
+    "success": false,
+    "losses": 2,
+    "metal_lost": 164.0,
+    "final_tick": 1980,
+    "short_before_long": 0
+   }
+  },
+  "adaptive-127-fresh-raid-visible-south-raider-crossing-311": {
+   "off": {
+    "success": false,
+    "losses": 4,
+    "metal_lost": 305.0,
+    "final_tick": 1980,
+    "short_before_long": 0
+   },
+   "gated": {
+    "success": false,
+    "losses": 4,
+    "metal_lost": 305.0,
+    "final_tick": 1980,
+    "short_before_long": 0
+   },
+   "recon": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 284.0,
+    "final_tick": 1980,
+    "short_before_long": 0
+   },
+   "recon_gated": {
+    "success": false,
+    "losses": 2,
+    "metal_lost": 164.0,
+    "final_tick": 1980,
+    "short_before_long": 0
+   }
+  },
+  "adaptive-127-fresh-defend-offset-yard-mixed-raid-313": {
+   "off": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   }
+  },
+  "adaptive-127-fresh-defend-offset-yard-mixed-raid-317": {
+   "off": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   }
+  },
+  "adaptive-127-fresh-raid-artillery-rocket-offset-asset-313": {
+   "off": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 129.0,
+    "final_tick": 1980,
+    "short_before_long": 289
+   },
+   "gated": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 129.0,
+    "final_tick": 1980,
+    "short_before_long": 218
+   },
+   "recon": {
+    "success": false,
+    "losses": 2,
+    "metal_lost": 108.0,
+    "final_tick": 1980,
+    "short_before_long": 0
+   },
+   "recon_gated": {
+    "success": false,
+    "losses": 2,
+    "metal_lost": 108.0,
+    "final_tick": 1980,
+    "short_before_long": 0
+   }
+  },
+  "adaptive-127-fresh-raid-artillery-rocket-offset-asset-317": {
+   "off": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 129.0,
+    "final_tick": 1980,
+    "short_before_long": 244
+   },
+   "gated": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 129.0,
+    "final_tick": 1980,
+    "short_before_long": 218
+   },
+   "recon": {
+    "success": false,
+    "losses": 2,
+    "metal_lost": 108.0,
+    "final_tick": 1980,
+    "short_before_long": 0
+   },
+   "recon_gated": {
+    "success": false,
+    "losses": 2,
+    "metal_lost": 108.0,
+    "final_tick": 1980,
+    "short_before_long": 0
+   }
+  },
+  "adaptive-127-fresh-raid-rocket-trio-north-target-313": {
+   "off": {
+    "success": false,
+    "losses": 4,
+    "metal_lost": 305.0,
+    "final_tick": 1980,
+    "short_before_long": 0
+   },
+   "gated": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 185.0,
+    "final_tick": 1980,
+    "short_before_long": 0
+   },
+   "recon": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 284.0,
+    "final_tick": 1980,
+    "short_before_long": 0
+   },
+   "recon_gated": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 284.0,
+    "final_tick": 1980,
+    "short_before_long": 0
+   }
+  },
+  "adaptive-127-fresh-raid-rocket-trio-north-target-317": {
+   "off": {
+    "success": false,
+    "losses": 4,
+    "metal_lost": 305.0,
+    "final_tick": 1980,
+    "short_before_long": 0
+   },
+   "gated": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 185.0,
+    "final_tick": 1980,
+    "short_before_long": 0
+   },
+   "recon": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 284.0,
+    "final_tick": 1980,
+    "short_before_long": 0
+   },
+   "recon_gated": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 284.0,
+    "final_tick": 1980,
+    "short_before_long": 0
+   }
+  },
+  "adaptive-127-fresh-raid-split-guard-hidden-south-313": {
+   "off": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 185.0,
+    "final_tick": 1980,
+    "short_before_long": 707
+   },
+   "gated": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 185.0,
+    "final_tick": 1843,
+    "short_before_long": 601
+   },
+   "recon": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 434.0,
+    "final_tick": 1980,
+    "short_before_long": 620
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 164.0,
+    "final_tick": 1855,
+    "short_before_long": 592
+   }
+  },
+  "adaptive-127-fresh-raid-split-guard-hidden-south-317": {
+   "off": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 185.0,
+    "final_tick": 1980,
+    "short_before_long": 676
+   },
+   "gated": {
+    "success": false,
+    "losses": 4,
+    "metal_lost": 455.0,
+    "final_tick": 1980,
+    "short_before_long": 583
+   },
+   "recon": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 164.0,
+    "final_tick": 1891,
+    "short_before_long": 706
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 164.0,
+    "final_tick": 1891,
+    "short_before_long": 706
+   }
+  },
+  "adaptive-127-fresh-raid-two-guards-visible-contact-313": {
+   "off": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 75.0,
+    "final_tick": 1165,
+    "short_before_long": 1311
+   },
+   "gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 75.0,
+    "final_tick": 1165,
+    "short_before_long": 1311
+   },
+   "recon": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 110.0,
+    "final_tick": 1159,
+    "short_before_long": 1205
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 54.0,
+    "final_tick": 1195,
+    "short_before_long": 1290
+   }
+  },
+  "adaptive-127-fresh-raid-two-guards-visible-contact-317": {
+   "off": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 75.0,
+    "final_tick": 1141,
+    "short_before_long": 1197
+   },
+   "gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 75.0,
+    "final_tick": 1165,
+    "short_before_long": 1196
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1123,
+    "short_before_long": 1493
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1177,
+    "short_before_long": 1504
+   }
+  },
+  "adaptive-127-fresh-withdraw-spread-pursued-column-313": {
+   "off": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 0
+   },
+   "gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 0
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 0
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 0
+   }
+  },
+  "adaptive-127-fresh-withdraw-spread-pursued-column-317": {
+   "off": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 0
+   },
+   "gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 0
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 0
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 0
+   }
+  },
+  "adaptive-127-old-v2-raid-westbound-stagger-7": {
+   "off": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 129.0,
+    "final_tick": 1291,
+    "short_before_long": 403
+   },
+   "gated": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1093,
+    "short_before_long": 593
+   },
+   "recon": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 110.0,
+    "final_tick": 1369,
+    "short_before_long": 319
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 164.0,
+    "final_tick": 1741,
+    "short_before_long": 199
+   }
+  },
+  "adaptive-127-old-v2-raid-westbound-stagger-19": {
+   "off": {
+    "success": true,
+    "losses": 4,
+    "metal_lost": 239.0,
+    "final_tick": 1291,
+    "short_before_long": 363
+   },
+   "gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 75.0,
+    "final_tick": 1387,
+    "short_before_long": 481
+   },
+   "recon": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 110.0,
+    "final_tick": 1207,
+    "short_before_long": 318
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 164.0,
+    "final_tick": 1771,
+    "short_before_long": 204
+   }
+  },
+  "adaptive-127-old-v2-raid-guard-led-oblique-7": {
+   "off": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 185.0,
+    "final_tick": 1195,
+    "short_before_long": 393
+   },
+   "gated": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 185.0,
+    "final_tick": 1195,
+    "short_before_long": 393
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1135,
+    "short_before_long": 398
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1135,
+    "short_before_long": 398
+   }
+  },
+  "adaptive-127-old-v2-raid-guard-led-oblique-19": {
+   "off": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 75.0,
+    "final_tick": 1219,
+    "short_before_long": 451
+   },
+   "gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 75.0,
+    "final_tick": 1219,
+    "short_before_long": 451
+   },
+   "recon": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 164.0,
+    "final_tick": 1279,
+    "short_before_long": 342
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 164.0,
+    "final_tick": 1279,
+    "short_before_long": 342
+   }
+  },
+  "adaptive-127-old-v2-raid-north-flank-contact-7": {
+   "off": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1045,
+    "short_before_long": 514
+   },
+   "gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 131.0,
+    "final_tick": 1249,
+    "short_before_long": 481
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1069,
+    "short_before_long": 556
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1069,
+    "short_before_long": 556
+   }
+  },
+  "adaptive-127-old-v2-raid-north-flank-contact-19": {
+   "off": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 131.0,
+    "final_tick": 967,
+    "short_before_long": 755
+   },
+   "gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 75.0,
+    "final_tick": 1135,
+    "short_before_long": 492
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1081,
+    "short_before_long": 529
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1081,
+    "short_before_long": 529
+   }
+  },
+  "adaptive-127-old-v2-defend-reflected-yard-7": {
+   "off": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   }
+  },
+  "adaptive-127-old-v2-defend-reflected-yard-19": {
+   "off": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   }
+  },
+  "adaptive-127-old-v2-raid-westbound-rocket-screen-31": {
+   "off": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 75.0,
+    "final_tick": 1243,
+    "short_before_long": 328
+   },
+   "gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 75.0,
+    "final_tick": 1477,
+    "short_before_long": 36
+   },
+   "recon": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 54.0,
+    "final_tick": 1381,
+    "short_before_long": 0
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 54.0,
+    "final_tick": 1489,
+    "short_before_long": 0
+   }
+  },
+  "adaptive-127-old-v2-raid-westbound-rocket-screen-43": {
+   "off": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1105,
+    "short_before_long": 174
+   },
+   "gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 75.0,
+    "final_tick": 1441,
+    "short_before_long": 41
+   },
+   "recon": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 54.0,
+    "final_tick": 1381,
+    "short_before_long": 0
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 54.0,
+    "final_tick": 1489,
+    "short_before_long": 0
+   }
+  },
+  "adaptive-127-old-v2-raid-oblique-infantry-31": {
+   "off": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1291,
+    "short_before_long": 1587
+   },
+   "gated": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1597,
+    "short_before_long": 919
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1291,
+    "short_before_long": 668
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1351,
+    "short_before_long": 673
+   }
+  },
+  "adaptive-127-old-v2-raid-oblique-infantry-43": {
+   "off": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1291,
+    "short_before_long": 1597
+   },
+   "gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 75.0,
+    "final_tick": 1609,
+    "short_before_long": 919
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1327,
+    "short_before_long": 665
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1345,
+    "short_before_long": 670
+   }
+  },
+  "adaptive-127-old-v2-raid-south-flank-guard-31": {
+   "off": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 185.0,
+    "final_tick": 1159,
+    "short_before_long": 425
+   },
+   "gated": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 185.0,
+    "final_tick": 1159,
+    "short_before_long": 425
+   },
+   "recon": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 54.0,
+    "final_tick": 1213,
+    "short_before_long": 314
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 54.0,
+    "final_tick": 1213,
+    "short_before_long": 314
+   }
+  },
+  "adaptive-127-old-v2-raid-south-flank-guard-43": {
+   "off": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 185.0,
+    "final_tick": 1279,
+    "short_before_long": 471
+   },
+   "gated": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 185.0,
+    "final_tick": 1279,
+    "short_before_long": 471
+   },
+   "recon": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 54.0,
+    "final_tick": 1225,
+    "short_before_long": 310
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 54.0,
+    "final_tick": 1225,
+    "short_before_long": 310
+   }
+  },
+  "adaptive-127-old-v2-withdraw-east-column-31": {
+   "off": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 49
+   },
+   "gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 49
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 49
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 49
+   }
+  },
+  "adaptive-127-old-v2-withdraw-east-column-43": {
+   "off": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 49
+   },
+   "gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 49
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 49
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 49
+   }
+  },
+  "adaptive-127-old-v2-00-raid-open-road-favorable-two-defenders-7": {
+   "off": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1015,
+    "short_before_long": 646
+   },
+   "gated": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1003,
+    "short_before_long": 365
+   },
+   "recon": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1800,
+    "short_before_long": 437
+   },
+   "recon_gated": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1800,
+    "short_before_long": 437
+   }
+  },
+  "adaptive-127-old-v2-00-raid-open-road-favorable-two-defenders-19": {
+   "off": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1015,
+    "short_before_long": 646
+   },
+   "gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 75.0,
+    "final_tick": 1033,
+    "short_before_long": 357
+   },
+   "recon": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1800,
+    "short_before_long": 411
+   },
+   "recon_gated": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1800,
+    "short_before_long": 411
+   }
+  },
+  "adaptive-127-old-v2-01-raid-crossfire-moderate-three-defenders-7": {
+   "off": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1237,
+    "short_before_long": 1550
+   },
+   "gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 75.0,
+    "final_tick": 1405,
+    "short_before_long": 687
+   },
+   "recon": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 54.0,
+    "final_tick": 1327,
+    "short_before_long": 1178
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 164.0,
+    "final_tick": 1387,
+    "short_before_long": 993
+   }
+  },
+  "adaptive-127-old-v2-01-raid-crossfire-moderate-three-defenders-19": {
+   "off": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1261,
+    "short_before_long": 1329
+   },
+   "gated": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 129.0,
+    "final_tick": 1255,
+    "short_before_long": 1045
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1339,
+    "short_before_long": 1178
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 164.0,
+    "final_tick": 1279,
+    "short_before_long": 993
+   }
+  },
+  "adaptive-127-old-v2-02-raid-ringed-nest-zplus128-7": {
+   "off": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1129,
+    "short_before_long": 1089
+   },
+   "gated": {
+    "success": true,
+    "losses": 5,
+    "metal_lost": 359.0,
+    "final_tick": 1417,
+    "short_before_long": 551
+   },
+   "recon": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1675,
+    "short_before_long": 1246
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 164.0,
+    "final_tick": 1417,
+    "short_before_long": 592
+   }
+  },
+  "adaptive-127-old-v2-02-raid-ringed-nest-zplus128-19": {
+   "off": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1129,
+    "short_before_long": 1090
+   },
+   "gated": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 185.0,
+    "final_tick": 1387,
+    "short_before_long": 551
+   },
+   "recon": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1627,
+    "short_before_long": 1234
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 284.0,
+    "final_tick": 1483,
+    "short_before_long": 592
+   }
+  },
+  "adaptive-127-old-v2-00-defend-eastern-factory-31": {
+   "off": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   }
+  },
+  "adaptive-127-old-v2-00-defend-eastern-factory-43": {
+   "off": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1800,
+    "short_before_long": 0
+   }
+  },
+  "adaptive-127-old-v2-01-raid-ringed-nest-31": {
+   "off": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1099,
+    "short_before_long": 1041
+   },
+   "gated": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1321,
+    "short_before_long": 544
+   },
+   "recon": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1591,
+    "short_before_long": 1270
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 108.0,
+    "final_tick": 1279,
+    "short_before_long": 701
+   }
+  },
+  "adaptive-127-old-v2-01-raid-ringed-nest-43": {
+   "off": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1099,
+    "short_before_long": 1043
+   },
+   "gated": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1339,
+    "short_before_long": 536
+   },
+   "recon": {
+    "success": false,
+    "losses": 4,
+    "metal_lost": 488.0,
+    "final_tick": 1980,
+    "short_before_long": 1270
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 54.0,
+    "final_tick": 1273,
+    "short_before_long": 701
+   }
+  },
+  "adaptive-127-old-v2-02-withdraw-southwest-column-31": {
+   "off": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 80
+   },
+   "gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 80
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 80
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 80
+   }
+  },
+  "adaptive-127-old-v2-02-withdraw-southwest-column-43": {
+   "off": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 80
+   },
+   "gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 80
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 80
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 80
+   }
+  },
+  "adaptive-127-old-v2-raid-rocket-pair-probe-101": {
+   "off": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 901,
+    "short_before_long": 474
+   },
+   "gated": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1159,
+    "short_before_long": 39
+   },
+   "recon": {
+    "success": false,
+    "losses": 2,
+    "metal_lost": 164.0,
+    "final_tick": 1800,
+    "short_before_long": 231
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 54.0,
+    "final_tick": 1387,
+    "short_before_long": 208
+   }
+  },
+  "adaptive-127-old-v2-raid-westbound-probe-103": {
+   "off": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 865,
+    "short_before_long": 383
+   },
+   "gated": {
+    "success": false,
+    "losses": 4,
+    "metal_lost": 239.0,
+    "final_tick": 1800,
+    "short_before_long": 422
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1057,
+    "short_before_long": 462
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 110.0,
+    "final_tick": 1363,
+    "short_before_long": 241
+   }
+  },
+  "adaptive-127-old-v2-raid-rocket-pair-probe-103": {
+   "off": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1039,
+    "short_before_long": 487
+   },
+   "gated": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1159,
+    "short_before_long": 49
+   },
+   "recon": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 54.0,
+    "final_tick": 1483,
+    "short_before_long": 219
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 164.0,
+    "final_tick": 1561,
+    "short_before_long": 220
+   }
+  },
+  "adaptive-127-old-v2-raid-westbound-probe-101": {
+   "off": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1051,
+    "short_before_long": 560
+   },
+   "gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 75.0,
+    "final_tick": 1243,
+    "short_before_long": 654
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1051,
+    "short_before_long": 453
+   },
+   "recon_gated": {
+    "success": false,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1800,
+    "short_before_long": 243
+   }
+  },
+  "adaptive-127-old-v2-raid-south-flank-probe-101": {
+   "off": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1021,
+    "short_before_long": 799
+   },
+   "gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 75.0,
+    "final_tick": 1039,
+    "short_before_long": 419
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1063,
+    "short_before_long": 534
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1063,
+    "short_before_long": 534
+   }
+  },
+  "adaptive-127-old-v2-raid-south-flank-probe-103": {
+   "off": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1027,
+    "short_before_long": 852
+   },
+   "gated": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 997,
+    "short_before_long": 399
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1063,
+    "short_before_long": 546
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1063,
+    "short_before_long": 546
+   }
+  },
+  "adaptive-127-old-v2-withdraw-northeast-probe-101": {
+   "off": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 49
+   },
+   "gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 49
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 49
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 49
+   }
+  },
+  "adaptive-127-old-v2-withdraw-northeast-probe-103": {
+   "off": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 49
+   },
+   "gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 49
+   },
+   "recon": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 49
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 0,
+    "metal_lost": 0,
+    "final_tick": 1350,
+    "short_before_long": 49
+   }
+  },
+  "adaptive-127-old-v2-translate-z-minus128-31": {
+   "off": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1129,
+    "short_before_long": 1074
+   },
+   "gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 75.0,
+    "final_tick": 1321,
+    "short_before_long": 536
+   },
+   "recon": {
+    "success": true,
+    "losses": 4,
+    "metal_lost": 338.0,
+    "final_tick": 1399,
+    "short_before_long": 1291
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1573,
+    "short_before_long": 691
+   }
+  },
+  "adaptive-127-old-v2-translate-z-minus128-43": {
+   "off": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 21.0,
+    "final_tick": 1129,
+    "short_before_long": 1076
+   },
+   "gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 75.0,
+    "final_tick": 1339,
+    "short_before_long": 528
+   },
+   "recon": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1243,
+    "short_before_long": 1291
+   },
+   "recon_gated": {
+    "success": false,
+    "losses": 4,
+    "metal_lost": 488.0,
+    "final_tick": 1980,
+    "short_before_long": 691
+   }
+  },
+  "adaptive-127-old-v2-mirror-z-31": {
+   "off": {
+    "success": true,
+    "losses": 4,
+    "metal_lost": 239.0,
+    "final_tick": 1327,
+    "short_before_long": 1058
+   },
+   "gated": {
+    "success": true,
+    "losses": 5,
+    "metal_lost": 509.0,
+    "final_tick": 1963,
+    "short_before_long": 955
+   },
+   "recon": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1903,
+    "short_before_long": 1154
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 2,
+    "metal_lost": 164.0,
+    "final_tick": 1345,
+    "short_before_long": 711
+   }
+  },
+  "adaptive-127-old-v2-mirror-z-43": {
+   "off": {
+    "success": true,
+    "losses": 4,
+    "metal_lost": 455.0,
+    "final_tick": 1333,
+    "short_before_long": 1059
+   },
+   "gated": {
+    "success": true,
+    "losses": 5,
+    "metal_lost": 509.0,
+    "final_tick": 1980,
+    "short_before_long": 958
+   },
+   "recon": {
+    "success": true,
+    "losses": 3,
+    "metal_lost": 218.0,
+    "final_tick": 1345,
+    "short_before_long": 1154
+   },
+   "recon_gated": {
+    "success": true,
+    "losses": 1,
+    "metal_lost": 54.0,
+    "final_tick": 1327,
+    "short_before_long": 711
+   }
+  }
+ },
+ "default_off_parity": 68,
+ "default_off_parity_total": 68
+}

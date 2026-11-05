@@ -1,0 +1,201 @@
+{
+ "task": "ACH-1038",
+ "note": "Radar/control pair on the retained model, learner side 0; one native full capture per cell (4 total) after a 2-run pre-fix probe on the frozen HEAD runtime. Descriptive; not a promotion or qualification.",
+ "runner_sha256": "7a0e93b148dd08c5a3507ed5124ddfb37762ed66a6af5c37e24e20746751fa8b",
+ "model": "models/platoon/competence-bootstrap-v2-2026-10-23.json",
+ "model_sha256": "b4ff6234dec86e0e744e99b73650a67864cd31ebc6cd15f6d47945c90a0e3b09",
+ "bundle_manifest_sha256": "c4636813bc8d40632dcb34a9d44f4bf73b4eff276b7ffe20d2fdc889f6cd1411",
+ "pre_fix_probe_frozen_head_runtime": {
+  "control": {
+   "engine_actions": 155,
+   "rejected": 0,
+   "enemy_losses": 1
+  },
+  "radar": {
+   "engine_actions": 380,
+   "rejected": 120,
+   "enemy_losses": 2
+  },
+  "cause": "armrad classified as UnitRole::Combat, joined a squad and was ordered to move"
+ },
+ "post_fix": {
+  "control_313": {
+   "radar_first_tick": [],
+   "los_first_tick": [
+    42
+   ],
+   "armart": {
+    "first_launch": null,
+    "final_launches": [
+     0
+    ]
+   },
+   "armrock": {
+    "first_launch": 62,
+    "final_launches": [
+     1
+    ]
+   },
+   "armwar": {
+    "first_launch": 64,
+    "final_launches": [
+     2
+    ]
+   },
+   "armpw": {
+    "first_launch": null,
+    "final_launches": [
+     0
+    ]
+   },
+   "armflash": {
+    "first_launch": null,
+    "final_launches": [
+     0
+    ]
+   },
+   "own_losses": 0,
+   "enemy_losses": 1,
+   "asset_health_fraction": 1.0
+  },
+  "radar_313": {
+   "radar_first_tick": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "los_first_tick": [
+    0
+   ],
+   "radar_records": 8497,
+   "max_radar_position_error": 8.0,
+   "armart": {
+    "first_launch": 428,
+    "final_launches": [
+     9
+    ]
+   },
+   "armrock": {
+    "first_launch": 60,
+    "final_launches": [
+     1
+    ]
+   },
+   "armwar": {
+    "first_launch": 59,
+    "final_launches": [
+     2
+    ]
+   },
+   "armpw": {
+    "first_launch": null,
+    "final_launches": [
+     0
+    ]
+   },
+   "armflash": {
+    "first_launch": null,
+    "final_launches": [
+     0
+    ]
+   },
+   "own_losses": 0,
+   "enemy_losses": 2,
+   "asset_health_fraction": 1.0
+  },
+  "control_317": {
+   "radar_first_tick": [],
+   "los_first_tick": [
+    42
+   ],
+   "armart": {
+    "first_launch": null,
+    "final_launches": [
+     0
+    ]
+   },
+   "armrock": {
+    "first_launch": null,
+    "final_launches": [
+     0
+    ]
+   },
+   "armwar": {
+    "first_launch": 64,
+    "final_launches": [
+     2
+    ]
+   },
+   "armpw": {
+    "first_launch": null,
+    "final_launches": [
+     0
+    ]
+   },
+   "armflash": {
+    "first_launch": null,
+    "final_launches": [
+     0
+    ]
+   },
+   "own_losses": 0,
+   "enemy_losses": 1,
+   "asset_health_fraction": 1.0
+  },
+  "radar_317": {
+   "radar_first_tick": [
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "los_first_tick": [
+    0
+   ],
+   "radar_records": 8497,
+   "max_radar_position_error": 8.0,
+   "armart": {
+    "first_launch": 452,
+    "final_launches": [
+     9
+    ]
+   },
+   "armrock": {
+    "first_launch": null,
+    "final_launches": [
+     0
+    ]
+   },
+   "armwar": {
+    "first_launch": 59,
+    "final_launches": [
+     2
+    ]
+   },
+   "armpw": {
+    "first_launch": null,
+    "final_launches": [
+     0
+    ]
+   },
+   "armflash": {
+    "first_launch": null,
+    "final_launches": [
+     0
+    ]
+   },
+   "own_losses": 0,
+   "enemy_losses": 2,
+   "asset_health_fraction": 1.0
+  }
+ },
+ "default_parity": {
+  "cases": 68,
+  "identical": 68,
+  "note": "per-tick state hashes, summaries and engine actions vs frozen HEAD runtime ACH 048df901e0af2dcd"
+ },
+ "runner_sha256_note": "pair captured with the pre-widening build recorded in runner_sha256; the frozen runner in runs/ach-1038/frozen is the later widened build (Structure for armed statics), default parity rerun exact"
+}

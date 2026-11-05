@@ -22,13 +22,34 @@ The current demo uses BAR-backed units, separated destinations, bounded travel a
 
 The runner prints mission outcomes and writes an evidence directory. Choose a new output path for each run; existing paths are refused. `--seed`, `--max-ticks`, and `--doctrine preserve|raid|sacrifice` override the scenario; doctrine applies to side 0. Run `cargo run -p ach-runner -- --help` for the command syntax.
 
+For a single full-evidence episode, `--artifact-format machine` keeps the complete JSON replay value and separate decisions, actions, referee, summary and manifest files, with compact JSON and no optional `replay.html`. The default `viewer` format retains the usual pretty JSON and offline HTML. This option changes output packaging only; it does not reduce simulation steps or remove replay fields. Frame sampling is independent: add `--replay-full-rate true` when every native tick must be retained. `--evidence metrics` omits the replay and cannot be combined with this option.
+
+```powershell
+cargo run --release -p ach-runner --locked -- --scenario examples/defend.json --evidence full --replay-full-rate true --artifact-format machine --out runs/machine-defend
+cargo run --release -p ach-runner --locked -- --inspect runs/machine-defend --out runs/machine-defend-view.html
+```
+
+The second command renders the recorded JSON offline without a new simulation. Use a fresh output path. A stopped export can leave incomplete files; a summary alone does not establish a complete replay.
+
+Multiple platoons can now pursue simultaneous Raid and Defend objectives under one team commander, with explicit reserves and separate outcomes. See [run multiple platoons](docs/MULTIPLE-PLATOONS.md) and the [finite pilot results/replays](design-docs/ACH-Multiple-Platoons-Results.md). Operations allocation is currently a deterministic baseline; current PPO training remains single-platoon.
+
+A five-minute Armada commander opening now constructs an economy, produces a mixed force and runs simultaneous objectives. The separate `ach-opening` qualifier records real income, project lifecycle and terrain-aware defense sites. See [opening results, replays and runnable commands](design-docs/ACH-Five-Minute-Opening-Results.md). It is a deterministic baseline; meaningful defense selection remains the next qualification gate before extended opening learning.
+
+Before running an opening, use `ach-opening --preview SCENARIO.json` to print the exact initial jobs, dependencies, wind choices and input SHA256 receipts. Execution consumes the same prepared program and records it as `effective_plan` in its manifest. Preview runs no simulation and reserves no qualification calls; later adaptive building offers remain outside this initial program. See [preparation and verification](design-docs/ACH-Opening-Preparation-Results.md).
+
+Opt-in [adaptive opening qualification](docs/ADAPTIVE-OPENING.md) adds rolling metal/power/defense construction, protected forward builders and temporary streamed build priority with automatic stop conditions. See [current evidence and limitations](design-docs/ACH-Protected-Expansion-Results.md) before starting another evaluation.
+
+Separate [defense-template experiments](examples/bar-defense-templates/README.md) search completed LLT/medium/HLT/dragon's-teeth layouts for extractor protection and region denial. Matched no-defense controls account for deposit richness and access; source archive terrain/metal and explicit movement approximations support the first real-map study. See [results and retained failures](design-docs/ACH-Defense-Templates-Results.md).
+
 ## Build a defense example
 
 The [defense workshop guide and visual tour](examples/bar-defense-templates/WORKSHOP.md) walk through placing Armada/Cortex defenses on real source terrain, testing fresh 50%, 60%, 70% attack waves, inspecting replays and saving demonstrations. Open http://127.0.0.1:8877; if needed, start it with `python -B tools/serve-defense-workshop.py`. The workshop's **Guide** link opens the instructions beside your layout, and **Quick first test** prepares a small test without starting it.
 
 ## Watch and inspect a recording
 
-Every new run writes an offline `replay.html`. Open it directly in a browser; it needs no server, frontend install, or network connection. Play/pause, step, change speed, or jump to a tick. Select a unit on the map or in the hierarchy to inspect its owner, ownership epoch and latest command. The timeline links recorded events to exact decision ticks.
+By default, full-evidence runs write an offline `replay.html`. Open it directly in a browser; it needs no server, frontend install, or network connection. Play/pause, step, change speed, or jump to a tick. Select a unit on the map or in the hierarchy to inspect its owner, ownership epoch and latest command. The timeline links recorded events to exact decision ticks.
+
+Use the mouse wheel to zoom, middle-button drag to pan, and **Fit map** to reset. Identified units use BAR's source strategic icons. See [navigation, icon mapping and refreshing older pages without simulation](docs/REPLAY-NAVIGATION.md).
 
 To open your earlier `ach-demo` recording:
 
@@ -119,7 +140,11 @@ Use the comparison's seed and learner side when reproducing a row. `heuristic`, 
 
 For opt-in training that rewards earlier successful Raid/Withdraw completion below casualty cost, use the [completion-efficiency guide](examples/bar-efficiency/README.md). It includes portable inputs, a saved executable and exact-resume commands.
 
-Use the [bounded native training guide](docs/BOUNDED-TRAINING.md) for the current 64-input policy experiments. It provides model migration, frozen executable/inputs, finite campaign limits, useful progress and exact resume. The newest recipe is still under qualification; completed plateaued recipes do not justify a day-long extension.
+The general training direction is [procedural faction encounters](examples/bar-procedural-battles/README.md): random force sizes from one to hundreds, faction-consistent mixes, usually matched resource value and occasional numerical/value disadvantage. Initial squad membership also varies. Fixed-size examples remain regression diagnostics. The [fresh encounter training guide](examples/bar-procedural-training/README.md) starts the implemented v3 scale/value PPO path: fresh immutable batches, full optimizer-state transfer, exact resume and an absolute cutoff.
+
+For longer hybrid sessions with automatic experience cleanup, compact model history and full-run pins, use the [training storage and launch guide](docs/TRAINING-STORAGE.md).
+
+The [bounded native training guide](docs/BOUNDED-TRAINING.md) preserves the historical 64-input fixed-curriculum experiments, frozen executable/inputs, finite limits and exact resume. Completed plateaued recipes do not justify a day-long extension or replace the procedural training direction.
 
 The [formation experiments](examples/bar-formation-combat/README.md), [gradient reference](docs/GRADIENT-TRAINING.md) and [earlier results](design-docs/ACH-Gradient-Training-Results.md) retain the historical PPO workflows and their limits. Current weights remain experimental. Review spacing, actual weapon launches, target damage and losses alongside mission success.
 

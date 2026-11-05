@@ -1,0 +1,325 @@
+{
+  "status": "frozen root authorization 2026-10-23",
+  "owner": "Claude",
+  "runner": {
+    "path": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1042\\revision4\\frozen\\ach-runner.exe",
+    "sha256": "0a7eb1672206b921173c535e77254e3a98c1e58266d1220f2d54247f573122e1"
+  },
+  "ach": "10110756758a5944",
+  "minibar": "c66ab00f98ca2d39",
+  "bundle_manifest_sha256": "710f591483be81b31e7deca01151ef7284ac7eb452ebdeaddcd0cf0255e41fb6",
+  "model": null,
+  "compact_jobs": [
+    {
+      "id": "supported-fallback-a-counterattack",
+      "case": "supported-fallback-a",
+      "arm": "counterattack",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\train\\supported-fallback-a-counterattack.json",
+      "scenario_sha256": "f4343e77b051da68e66c56a75e8f7e79d32fbefd60ffc2dd2eaa726209d2163c",
+      "seed": 611,
+      "evidence": "metrics"
+    },
+    {
+      "id": "supported-fallback-a-defend",
+      "case": "supported-fallback-a",
+      "arm": "defend",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\train\\supported-fallback-a-defend.json",
+      "scenario_sha256": "97bfa73d018f985bcfd925f5666301d77b3e327cd38ceda1db0d418d0a71fef1",
+      "seed": 611,
+      "evidence": "metrics"
+    },
+    {
+      "id": "supported-fallback-a-withdraw",
+      "case": "supported-fallback-a",
+      "arm": "withdraw",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\train\\supported-fallback-a-withdraw.json",
+      "scenario_sha256": "ffaf23cfa5a8d62d6f0e2d939ba63e9e0d47c1faea45ea2722e212406e1d8e05",
+      "seed": 611,
+      "evidence": "metrics"
+    },
+    {
+      "id": "supported-fallback-b-counterattack",
+      "case": "supported-fallback-b",
+      "arm": "counterattack",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\development\\supported-fallback-b-counterattack.json",
+      "scenario_sha256": "8532daf18055626817459b05fba19e85a8541b632f1139e7ad456c3c4f6d02dc",
+      "seed": 617,
+      "evidence": "metrics"
+    },
+    {
+      "id": "supported-fallback-b-defend",
+      "case": "supported-fallback-b",
+      "arm": "defend",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\development\\supported-fallback-b-defend.json",
+      "scenario_sha256": "8a015da351b13e17029fa020ab9612a969a2f0cc91d952d792b66a4dd7b2e107",
+      "seed": 617,
+      "evidence": "metrics"
+    },
+    {
+      "id": "supported-fallback-b-withdraw",
+      "case": "supported-fallback-b",
+      "arm": "withdraw",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\development\\supported-fallback-b-withdraw.json",
+      "scenario_sha256": "a8db124a220118b68ced9ebe4b27a7f56dedac306e10c8cc153af372d3f21fdc",
+      "seed": 617,
+      "evidence": "metrics"
+    },
+    {
+      "id": "outmatched-escape-a-counterattack",
+      "case": "outmatched-escape-a",
+      "arm": "counterattack",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\train\\outmatched-escape-a-counterattack.json",
+      "scenario_sha256": "8ec75623ec865552d7e3129916e7a679e78490b9c9a6b7260b0adecc394bb8a0",
+      "seed": 611,
+      "evidence": "metrics"
+    },
+    {
+      "id": "outmatched-escape-a-defend",
+      "case": "outmatched-escape-a",
+      "arm": "defend",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\train\\outmatched-escape-a-defend.json",
+      "scenario_sha256": "1dde405f741b13978e64907df60539676f53c969efa8bc92dbd13fd492b72b48",
+      "seed": 611,
+      "evidence": "metrics"
+    },
+    {
+      "id": "outmatched-escape-a-withdraw",
+      "case": "outmatched-escape-a",
+      "arm": "withdraw",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\train\\outmatched-escape-a-withdraw.json",
+      "scenario_sha256": "32d7b28875a1a1eb50c96306cdcac3b85529ec9b1221f629261f2af644ee822f",
+      "seed": 611,
+      "evidence": "metrics"
+    },
+    {
+      "id": "outmatched-escape-b-counterattack",
+      "case": "outmatched-escape-b",
+      "arm": "counterattack",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\development\\outmatched-escape-b-counterattack.json",
+      "scenario_sha256": "4032207ac9359408d57d4497774be651bd44081fac8715f5fa4db8890f8bb7fa",
+      "seed": 617,
+      "evidence": "metrics"
+    },
+    {
+      "id": "outmatched-escape-b-defend",
+      "case": "outmatched-escape-b",
+      "arm": "defend",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\development\\outmatched-escape-b-defend.json",
+      "scenario_sha256": "475c0ea74eb70800e46e1e6cbeef2973eb1a8c6aaafa6557d00377f85fd76786",
+      "seed": 617,
+      "evidence": "metrics"
+    },
+    {
+      "id": "outmatched-escape-b-withdraw",
+      "case": "outmatched-escape-b",
+      "arm": "withdraw",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\development\\outmatched-escape-b-withdraw.json",
+      "scenario_sha256": "e050dadc19729abf1394059eac15f362d4ee6b05f87dc2c099c6e4a0e1ac6ec7",
+      "seed": 617,
+      "evidence": "metrics"
+    },
+    {
+      "id": "damaged-valuable-regroup-a-counterattack",
+      "case": "damaged-valuable-regroup-a",
+      "arm": "counterattack",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\train\\damaged-valuable-regroup-a-counterattack.json",
+      "scenario_sha256": "93b0b14960376432d437d02451dfc35429f103d022680d1760c05cf618f9f693",
+      "seed": 611,
+      "evidence": "metrics"
+    },
+    {
+      "id": "damaged-valuable-regroup-a-defend",
+      "case": "damaged-valuable-regroup-a",
+      "arm": "defend",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\train\\damaged-valuable-regroup-a-defend.json",
+      "scenario_sha256": "6e0a2bd17c968dda347fb42196d1001583b2c34bb3a59b8003ebac1a694a2c27",
+      "seed": 611,
+      "evidence": "metrics"
+    },
+    {
+      "id": "damaged-valuable-regroup-a-withdraw",
+      "case": "damaged-valuable-regroup-a",
+      "arm": "withdraw",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\train\\damaged-valuable-regroup-a-withdraw.json",
+      "scenario_sha256": "4064efd1bc348940811ef5491151fef9d2bc2652c11b3a20e05687b88e75db7a",
+      "seed": 611,
+      "evidence": "metrics"
+    },
+    {
+      "id": "damaged-valuable-regroup-b-counterattack",
+      "case": "damaged-valuable-regroup-b",
+      "arm": "counterattack",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\development\\damaged-valuable-regroup-b-counterattack.json",
+      "scenario_sha256": "41999a4e2ab025039d6a697c1676512db27cc3e3bba46dcdcc8b55f1b3688b78",
+      "seed": 617,
+      "evidence": "metrics"
+    },
+    {
+      "id": "damaged-valuable-regroup-b-defend",
+      "case": "damaged-valuable-regroup-b",
+      "arm": "defend",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\development\\damaged-valuable-regroup-b-defend.json",
+      "scenario_sha256": "e98e2f8e06daeb08e4dddae3bfea4a66fbda03cbca395bd219aa75bbe2267a15",
+      "seed": 617,
+      "evidence": "metrics"
+    },
+    {
+      "id": "damaged-valuable-regroup-b-withdraw",
+      "case": "damaged-valuable-regroup-b",
+      "arm": "withdraw",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\development\\damaged-valuable-regroup-b-withdraw.json",
+      "scenario_sha256": "7df5df34cb16c0df43ad78390e3617efe2503ea1261441f500b0dfcd039ebac5",
+      "seed": 617,
+      "evidence": "metrics"
+    },
+    {
+      "id": "overrun-fast-escape-a-counterattack",
+      "case": "overrun-fast-escape-a",
+      "arm": "counterattack",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\train\\overrun-fast-escape-a-counterattack.json",
+      "scenario_sha256": "c12b7cd07e568e8ad6d85a70daa7e1c4d3d3d90068387156b91e3543973ffcda",
+      "seed": 611,
+      "evidence": "metrics"
+    },
+    {
+      "id": "overrun-fast-escape-a-defend",
+      "case": "overrun-fast-escape-a",
+      "arm": "defend",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\train\\overrun-fast-escape-a-defend.json",
+      "scenario_sha256": "b86338365181d02d283d3453644a2f707f86b033a778009f212b5f3e2d54dcc6",
+      "seed": 611,
+      "evidence": "metrics"
+    },
+    {
+      "id": "overrun-fast-escape-a-withdraw",
+      "case": "overrun-fast-escape-a",
+      "arm": "withdraw",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\train\\overrun-fast-escape-a-withdraw.json",
+      "scenario_sha256": "764ff71fb02bd60ce4243fdad370ed08e39b25aba3342394b8a0852294b23db9",
+      "seed": 611,
+      "evidence": "metrics"
+    },
+    {
+      "id": "overrun-fast-escape-b-counterattack",
+      "case": "overrun-fast-escape-b",
+      "arm": "counterattack",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\development\\overrun-fast-escape-b-counterattack.json",
+      "scenario_sha256": "fe28afb2ef1e924d8fc64d9932b7843107bbfce2a4095b0cd25583c105c80563",
+      "seed": 617,
+      "evidence": "metrics"
+    },
+    {
+      "id": "overrun-fast-escape-b-defend",
+      "case": "overrun-fast-escape-b",
+      "arm": "defend",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\development\\overrun-fast-escape-b-defend.json",
+      "scenario_sha256": "cc0d046aa29ac09a42b7b0208ce3cf818d3bcf52c4341715154af312e795b5c6",
+      "seed": 617,
+      "evidence": "metrics"
+    },
+    {
+      "id": "overrun-fast-escape-b-withdraw",
+      "case": "overrun-fast-escape-b",
+      "arm": "withdraw",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\development\\overrun-fast-escape-b-withdraw.json",
+      "scenario_sha256": "1a82100c3febec30997d0563148b3a4b4b87e8aefb2367baf2dbcbc42c935e1c",
+      "seed": 617,
+      "evidence": "metrics"
+    },
+    {
+      "id": "parity-hold-control-a-counterattack",
+      "case": "parity-hold-control-a",
+      "arm": "counterattack",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\train\\parity-hold-control-a-counterattack.json",
+      "scenario_sha256": "a5bc056aa7e9327cf46a48069f33f45a7ac775362eaea55af945c8f595022d0b",
+      "seed": 611,
+      "evidence": "metrics"
+    },
+    {
+      "id": "parity-hold-control-a-defend",
+      "case": "parity-hold-control-a",
+      "arm": "defend",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\train\\parity-hold-control-a-defend.json",
+      "scenario_sha256": "bf14e272d0f3003aa09aabf44b3dc6b6eea64aada5c8b90763b69519c97ea7c4",
+      "seed": 611,
+      "evidence": "metrics"
+    },
+    {
+      "id": "parity-hold-control-a-withdraw",
+      "case": "parity-hold-control-a",
+      "arm": "withdraw",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\train\\parity-hold-control-a-withdraw.json",
+      "scenario_sha256": "e64748e6b1c02f79e6000faf4276b8a2a4eb975e2691d375c8d30446c1ae55b9",
+      "seed": 611,
+      "evidence": "metrics"
+    },
+    {
+      "id": "parity-hold-control-b-counterattack",
+      "case": "parity-hold-control-b",
+      "arm": "counterattack",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\development\\parity-hold-control-b-counterattack.json",
+      "scenario_sha256": "61880d012bfab31f32d2e0eb5a3a7f198a600a93bfd199522e8e34a4fdff7c29",
+      "seed": 617,
+      "evidence": "metrics"
+    },
+    {
+      "id": "parity-hold-control-b-defend",
+      "case": "parity-hold-control-b",
+      "arm": "defend",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\development\\parity-hold-control-b-defend.json",
+      "scenario_sha256": "b57b3279174e31d0e735006352bcfaae08be6db91f3f6db2401c2574c7d61bf8",
+      "seed": 617,
+      "evidence": "metrics"
+    },
+    {
+      "id": "parity-hold-control-b-withdraw",
+      "case": "parity-hold-control-b",
+      "arm": "withdraw",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\development\\parity-hold-control-b-withdraw.json",
+      "scenario_sha256": "8048b8fc703eacdf1d540678e03b7023dfa219b7ccee20927bb4a12f0669466b",
+      "seed": 617,
+      "evidence": "metrics"
+    }
+  ],
+  "full_jobs": [
+    {
+      "id": "supported-fallback-b-counterattack-full",
+      "case": "supported-fallback-b",
+      "arm": "counterattack",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\development\\supported-fallback-b-counterattack.json",
+      "scenario_sha256": "8532daf18055626817459b05fba19e85a8541b632f1139e7ad456c3c4f6d02dc",
+      "seed": 617,
+      "evidence": "full"
+    },
+    {
+      "id": "supported-fallback-b-defend-full",
+      "case": "supported-fallback-b",
+      "arm": "defend",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\development\\supported-fallback-b-defend.json",
+      "scenario_sha256": "8a015da351b13e17029fa020ab9612a969a2f0cc91d952d792b66a4dd7b2e107",
+      "seed": 617,
+      "evidence": "full"
+    },
+    {
+      "id": "supported-fallback-b-withdraw-full",
+      "case": "supported-fallback-b",
+      "arm": "withdraw",
+      "scenario": "D:\\code\\BAR\\adaptive-command-hierarchy\\examples\\bar-withdrawal-controls\\development\\supported-fallback-b-withdraw.json",
+      "scenario_sha256": "a8db124a220118b68ced9ebe4b27a7f56dedac306e10c8cc153af372d3f21fdc",
+      "seed": 617,
+      "evidence": "full"
+    }
+  ],
+  "max_standalone_calls": 33,
+  "retries": 0,
+  "max_full_captures": 3,
+  "output_root": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1043\\comparison-approved",
+  "guards": [
+    "No E3, training, promotion, source edits, input mutation or additional arms",
+    "Compact evidence does not establish per-unit resource losses or opposing launches; mark unavailable",
+    "All three full captures are preselected supported-fallback-b, not selected by favorable outcomes",
+    "Greedy packing is a lower bound, not an impossibility proof",
+    "Preserve actual exits and before/after input hashes; stop on integrity/process error",
+    "Report all failures; no fourth escorted arm until this comparison is reviewed"
+  ]
+}

@@ -1,0 +1,629 @@
+{
+ "task": "ACH-1041",
+ "note": "Declared comparison, existing executor, coordinated heuristic platoon policy (no learned model), one full native capture per cell (20). Mobile figures exclude the home base and rally defenses; enemy_mobile_lost includes the pursuer-side Flea. Descriptive only; the opponent is a scripted legacy raid bot.",
+ "runner_sha256": "10a412bfe9fc0a999ee11a150565ce15ed1be34eaf332872115414cd22013fc8",
+ "bundle_manifest_sha256": "5172c2aaa8ac9856fcb8c45ad9cd71fe7dbc049b9cf41d9abf79125b1e421447",
+ "invalid_first_pass": "A first pass without a pursuit objective (legacy untargeted raid bot) was discarded: the pursuers walked to the region centre and then back to their own rally, so neither alternative faced pursuit.",
+ "rows": [
+  {
+   "case": "supported-fallback-a",
+   "family": "supported-fallback",
+   "split": "train",
+   "alternative": "withdraw",
+   "exit": 0,
+   "side0": {
+    "mobile_lost": 0,
+    "structures_lost": 0,
+    "metal_lost": 0.0,
+    "energy_lost": 0.0,
+    "mobile_survivors": 6,
+    "mobile_hp_fraction_of_max": 0.986
+   },
+   "side1": {
+    "mobile_lost": 3,
+    "structures_lost": 0,
+    "metal_lost": 185.0,
+    "energy_lost": 2100.0,
+    "mobile_survivors": 4,
+    "mobile_hp_fraction_of_max": 0.799
+   },
+   "structure_launches": 2,
+   "all_survivors_in_rally_circle_first_tick": null,
+   "base_hp_fraction": 1.0,
+   "final_tick": 1350,
+   "rejected": 0,
+   "issued_actions": 290,
+   "mission_success": false,
+   "mission": "withdraw"
+  },
+  {
+   "case": "supported-fallback-a",
+   "family": "supported-fallback",
+   "split": "train",
+   "alternative": "hold",
+   "exit": 0,
+   "side0": {
+    "mobile_lost": 6,
+    "structures_lost": 0,
+    "metal_lost": 743.0,
+    "energy_lost": 9000.0,
+    "mobile_survivors": 0,
+    "mobile_hp_fraction_of_max": 0.0
+   },
+   "side1": {
+    "mobile_lost": 4,
+    "structures_lost": 0,
+    "metal_lost": 305.0,
+    "energy_lost": 3100.0,
+    "mobile_survivors": 3,
+    "mobile_hp_fraction_of_max": 0.441
+   },
+   "structure_launches": 2,
+   "all_survivors_in_rally_circle_first_tick": 780,
+   "base_hp_fraction": 1.0,
+   "final_tick": 1350,
+   "rejected": 0,
+   "issued_actions": 420,
+   "mission_success": false,
+   "mission": "withdraw"
+  },
+  {
+   "case": "supported-fallback-b",
+   "family": "supported-fallback",
+   "split": "development",
+   "alternative": "withdraw",
+   "exit": 0,
+   "side0": {
+    "mobile_lost": 1,
+    "structures_lost": 0,
+    "metal_lost": 54.0,
+    "energy_lost": 900.0,
+    "mobile_survivors": 5,
+    "mobile_hp_fraction_of_max": 0.895
+   },
+   "side1": {
+    "mobile_lost": 3,
+    "structures_lost": 0,
+    "metal_lost": 185.0,
+    "energy_lost": 2100.0,
+    "mobile_survivors": 4,
+    "mobile_hp_fraction_of_max": 0.799
+   },
+   "structure_launches": 2,
+   "all_survivors_in_rally_circle_first_tick": null,
+   "base_hp_fraction": 1.0,
+   "final_tick": 1350,
+   "rejected": 0,
+   "issued_actions": 238,
+   "mission_success": false,
+   "mission": "withdraw"
+  },
+  {
+   "case": "supported-fallback-b",
+   "family": "supported-fallback",
+   "split": "development",
+   "alternative": "hold",
+   "exit": 0,
+   "side0": {
+    "mobile_lost": 6,
+    "structures_lost": 0,
+    "metal_lost": 743.0,
+    "energy_lost": 9000.0,
+    "mobile_survivors": 0,
+    "mobile_hp_fraction_of_max": 0.0
+   },
+   "side1": {
+    "mobile_lost": 3,
+    "structures_lost": 0,
+    "metal_lost": 185.0,
+    "energy_lost": 2100.0,
+    "mobile_survivors": 4,
+    "mobile_hp_fraction_of_max": 0.402
+   },
+   "structure_launches": 2,
+   "all_survivors_in_rally_circle_first_tick": 716,
+   "base_hp_fraction": 1.0,
+   "final_tick": 1350,
+   "rejected": 0,
+   "issued_actions": 401,
+   "mission_success": false,
+   "mission": "withdraw"
+  },
+  {
+   "case": "outmatched-escape-a",
+   "family": "outmatched-escape",
+   "split": "train",
+   "alternative": "withdraw",
+   "exit": 0,
+   "side0": {
+    "mobile_lost": 2,
+    "structures_lost": 0,
+    "metal_lost": 220.0,
+    "energy_lost": 1800.0,
+    "mobile_survivors": 3,
+    "mobile_hp_fraction_of_max": 0.423
+   },
+   "side1": {
+    "mobile_lost": 1,
+    "structures_lost": 0,
+    "metal_lost": 21.0,
+    "energy_lost": 300.0,
+    "mobile_survivors": 5,
+    "mobile_hp_fraction_of_max": 0.989
+   },
+   "structure_launches": 0,
+   "all_survivors_in_rally_circle_first_tick": 517,
+   "base_hp_fraction": 1.0,
+   "final_tick": 1350,
+   "rejected": 0,
+   "issued_actions": 137,
+   "mission_success": true,
+   "mission": "withdraw"
+  },
+  {
+   "case": "outmatched-escape-a",
+   "family": "outmatched-escape",
+   "split": "train",
+   "alternative": "hold",
+   "exit": 0,
+   "side0": {
+    "mobile_lost": 5,
+    "structures_lost": 0,
+    "metal_lost": 382.0,
+    "energy_lost": 4500.0,
+    "mobile_survivors": 0,
+    "mobile_hp_fraction_of_max": 0.0
+   },
+   "side1": {
+    "mobile_lost": 1,
+    "structures_lost": 0,
+    "metal_lost": 21.0,
+    "energy_lost": 300.0,
+    "mobile_survivors": 5,
+    "mobile_hp_fraction_of_max": 0.921
+   },
+   "structure_launches": 0,
+   "all_survivors_in_rally_circle_first_tick": 270,
+   "base_hp_fraction": 1.0,
+   "final_tick": 1350,
+   "rejected": 0,
+   "issued_actions": 159,
+   "mission_success": false,
+   "mission": "withdraw"
+  },
+  {
+   "case": "outmatched-escape-b",
+   "family": "outmatched-escape",
+   "split": "development",
+   "alternative": "withdraw",
+   "exit": 0,
+   "side0": {
+    "mobile_lost": 2,
+    "structures_lost": 0,
+    "metal_lost": 220.0,
+    "energy_lost": 1800.0,
+    "mobile_survivors": 3,
+    "mobile_hp_fraction_of_max": 0.41
+   },
+   "side1": {
+    "mobile_lost": 1,
+    "structures_lost": 0,
+    "metal_lost": 21.0,
+    "energy_lost": 300.0,
+    "mobile_survivors": 5,
+    "mobile_hp_fraction_of_max": 0.989
+   },
+   "structure_launches": 0,
+   "all_survivors_in_rally_circle_first_tick": 464,
+   "base_hp_fraction": 1.0,
+   "final_tick": 1350,
+   "rejected": 0,
+   "issued_actions": 128,
+   "mission_success": true,
+   "mission": "withdraw"
+  },
+  {
+   "case": "outmatched-escape-b",
+   "family": "outmatched-escape",
+   "split": "development",
+   "alternative": "hold",
+   "exit": 0,
+   "side0": {
+    "mobile_lost": 5,
+    "structures_lost": 0,
+    "metal_lost": 382.0,
+    "energy_lost": 4500.0,
+    "mobile_survivors": 0,
+    "mobile_hp_fraction_of_max": 0.0
+   },
+   "side1": {
+    "mobile_lost": 0,
+    "structures_lost": 0,
+    "metal_lost": 0.0,
+    "energy_lost": 0.0,
+    "mobile_survivors": 6,
+    "mobile_hp_fraction_of_max": 0.945
+   },
+   "structure_launches": 0,
+   "all_survivors_in_rally_circle_first_tick": 402,
+   "base_hp_fraction": 1.0,
+   "final_tick": 1350,
+   "rejected": 0,
+   "issued_actions": 269,
+   "mission_success": false,
+   "mission": "withdraw"
+  },
+  {
+   "case": "damaged-valuable-regroup-a",
+   "family": "damaged-valuable-regroup",
+   "split": "train",
+   "alternative": "withdraw",
+   "exit": 0,
+   "side0": {
+    "mobile_lost": 1,
+    "structures_lost": 0,
+    "metal_lost": 120.0,
+    "energy_lost": 1000.0,
+    "mobile_survivors": 4,
+    "mobile_hp_fraction_of_max": 0.469
+   },
+   "side1": {
+    "mobile_lost": 1,
+    "structures_lost": 0,
+    "metal_lost": 21.0,
+    "energy_lost": 300.0,
+    "mobile_survivors": 4,
+    "mobile_hp_fraction_of_max": 0.989
+   },
+   "structure_launches": 4,
+   "all_survivors_in_rally_circle_first_tick": null,
+   "base_hp_fraction": 1.0,
+   "final_tick": 1350,
+   "rejected": 0,
+   "issued_actions": 123,
+   "mission_success": false,
+   "mission": "withdraw"
+  },
+  {
+   "case": "damaged-valuable-regroup-a",
+   "family": "damaged-valuable-regroup",
+   "split": "train",
+   "alternative": "hold",
+   "exit": 0,
+   "side0": {
+    "mobile_lost": 0,
+    "structures_lost": 0,
+    "metal_lost": 0.0,
+    "energy_lost": 0.0,
+    "mobile_survivors": 5,
+    "mobile_hp_fraction_of_max": 0.597
+   },
+   "side1": {
+    "mobile_lost": 1,
+    "structures_lost": 0,
+    "metal_lost": 21.0,
+    "energy_lost": 300.0,
+    "mobile_survivors": 4,
+    "mobile_hp_fraction_of_max": 0.989
+   },
+   "structure_launches": 4,
+   "all_survivors_in_rally_circle_first_tick": null,
+   "base_hp_fraction": 1.0,
+   "final_tick": 1350,
+   "rejected": 0,
+   "issued_actions": 176,
+   "mission_success": false,
+   "mission": "hold"
+  },
+  {
+   "case": "damaged-valuable-regroup-b",
+   "family": "damaged-valuable-regroup",
+   "split": "development",
+   "alternative": "withdraw",
+   "exit": 0,
+   "side0": {
+    "mobile_lost": 1,
+    "structures_lost": 0,
+    "metal_lost": 120.0,
+    "energy_lost": 1000.0,
+    "mobile_survivors": 4,
+    "mobile_hp_fraction_of_max": 0.469
+   },
+   "side1": {
+    "mobile_lost": 1,
+    "structures_lost": 0,
+    "metal_lost": 21.0,
+    "energy_lost": 300.0,
+    "mobile_survivors": 4,
+    "mobile_hp_fraction_of_max": 0.989
+   },
+   "structure_launches": 4,
+   "all_survivors_in_rally_circle_first_tick": null,
+   "base_hp_fraction": 1.0,
+   "final_tick": 1350,
+   "rejected": 0,
+   "issued_actions": 100,
+   "mission_success": false,
+   "mission": "withdraw"
+  },
+  {
+   "case": "damaged-valuable-regroup-b",
+   "family": "damaged-valuable-regroup",
+   "split": "development",
+   "alternative": "hold",
+   "exit": 0,
+   "side0": {
+    "mobile_lost": 0,
+    "structures_lost": 0,
+    "metal_lost": 0.0,
+    "energy_lost": 0.0,
+    "mobile_survivors": 5,
+    "mobile_hp_fraction_of_max": 0.597
+   },
+   "side1": {
+    "mobile_lost": 1,
+    "structures_lost": 0,
+    "metal_lost": 21.0,
+    "energy_lost": 300.0,
+    "mobile_survivors": 4,
+    "mobile_hp_fraction_of_max": 0.989
+   },
+   "structure_launches": 4,
+   "all_survivors_in_rally_circle_first_tick": null,
+   "base_hp_fraction": 1.0,
+   "final_tick": 1350,
+   "rejected": 0,
+   "issued_actions": 147,
+   "mission_success": false,
+   "mission": "hold"
+  },
+  {
+   "case": "overrun-fast-escape-a",
+   "family": "overrun-fast-escape",
+   "split": "train",
+   "alternative": "withdraw",
+   "exit": 0,
+   "side0": {
+    "mobile_lost": 0,
+    "structures_lost": 0,
+    "metal_lost": 0.0,
+    "energy_lost": 0.0,
+    "mobile_survivors": 4,
+    "mobile_hp_fraction_of_max": 0.908
+   },
+   "side1": {
+    "mobile_lost": 1,
+    "structures_lost": 0,
+    "metal_lost": 21.0,
+    "energy_lost": 300.0,
+    "mobile_survivors": 7,
+    "mobile_hp_fraction_of_max": 0.99
+   },
+   "structure_launches": 0,
+   "all_survivors_in_rally_circle_first_tick": null,
+   "base_hp_fraction": 1.0,
+   "final_tick": 1350,
+   "rejected": 0,
+   "issued_actions": 235,
+   "mission_success": false,
+   "mission": "withdraw"
+  },
+  {
+   "case": "overrun-fast-escape-a",
+   "family": "overrun-fast-escape",
+   "split": "train",
+   "alternative": "hold",
+   "exit": 0,
+   "side0": {
+    "mobile_lost": 4,
+    "structures_lost": 0,
+    "metal_lost": 488.0,
+    "energy_lost": 5800.0,
+    "mobile_survivors": 0,
+    "mobile_hp_fraction_of_max": 0.0
+   },
+   "side1": {
+    "mobile_lost": 3,
+    "structures_lost": 0,
+    "metal_lost": 261.0,
+    "energy_lost": 2300.0,
+    "mobile_survivors": 5,
+    "mobile_hp_fraction_of_max": 0.576
+   },
+   "structure_launches": 0,
+   "all_survivors_in_rally_circle_first_tick": 679,
+   "base_hp_fraction": 1.0,
+   "final_tick": 1350,
+   "rejected": 0,
+   "issued_actions": 300,
+   "mission_success": false,
+   "mission": "withdraw"
+  },
+  {
+   "case": "overrun-fast-escape-b",
+   "family": "overrun-fast-escape",
+   "split": "development",
+   "alternative": "withdraw",
+   "exit": 0,
+   "side0": {
+    "mobile_lost": 2,
+    "structures_lost": 0,
+    "metal_lost": 164.0,
+    "energy_lost": 1800.0,
+    "mobile_survivors": 2,
+    "mobile_hp_fraction_of_max": 0.641
+   },
+   "side1": {
+    "mobile_lost": 1,
+    "structures_lost": 0,
+    "metal_lost": 21.0,
+    "energy_lost": 300.0,
+    "mobile_survivors": 7,
+    "mobile_hp_fraction_of_max": 0.99
+   },
+   "structure_launches": 0,
+   "all_survivors_in_rally_circle_first_tick": 837,
+   "base_hp_fraction": 1.0,
+   "final_tick": 1350,
+   "rejected": 0,
+   "issued_actions": 213,
+   "mission_success": true,
+   "mission": "withdraw"
+  },
+  {
+   "case": "overrun-fast-escape-b",
+   "family": "overrun-fast-escape",
+   "split": "development",
+   "alternative": "hold",
+   "exit": 0,
+   "side0": {
+    "mobile_lost": 4,
+    "structures_lost": 0,
+    "metal_lost": 488.0,
+    "energy_lost": 5800.0,
+    "mobile_survivors": 0,
+    "mobile_hp_fraction_of_max": 0.0
+   },
+   "side1": {
+    "mobile_lost": 2,
+    "structures_lost": 0,
+    "metal_lost": 141.0,
+    "energy_lost": 1300.0,
+    "mobile_survivors": 6,
+    "mobile_hp_fraction_of_max": 0.704
+   },
+   "structure_launches": 0,
+   "all_survivors_in_rally_circle_first_tick": 746,
+   "base_hp_fraction": 1.0,
+   "final_tick": 1350,
+   "rejected": 0,
+   "issued_actions": 335,
+   "mission_success": true,
+   "mission": "withdraw"
+  },
+  {
+   "case": "parity-hold-control-a",
+   "family": "parity-hold-control",
+   "split": "train",
+   "alternative": "withdraw",
+   "exit": 0,
+   "side0": {
+    "mobile_lost": 1,
+    "structures_lost": 0,
+    "metal_lost": 54.0,
+    "energy_lost": 900.0,
+    "mobile_survivors": 4,
+    "mobile_hp_fraction_of_max": 0.868
+   },
+   "side1": {
+    "mobile_lost": 4,
+    "structures_lost": 0,
+    "metal_lost": 239.0,
+    "energy_lost": 3000.0,
+    "mobile_survivors": 2,
+    "mobile_hp_fraction_of_max": 0.602
+   },
+   "structure_launches": 0,
+   "all_survivors_in_rally_circle_first_tick": null,
+   "base_hp_fraction": 1.0,
+   "final_tick": 1350,
+   "rejected": 0,
+   "issued_actions": 118,
+   "mission_success": false,
+   "mission": "withdraw"
+  },
+  {
+   "case": "parity-hold-control-a",
+   "family": "parity-hold-control",
+   "split": "train",
+   "alternative": "hold",
+   "exit": 0,
+   "side0": {
+    "mobile_lost": 4,
+    "structures_lost": 0,
+    "metal_lost": 338.0,
+    "energy_lost": 3700.0,
+    "mobile_survivors": 1,
+    "mobile_hp_fraction_of_max": 0.024
+   },
+   "side1": {
+    "mobile_lost": 5,
+    "structures_lost": 0,
+    "metal_lost": 509.0,
+    "energy_lost": 6100.0,
+    "mobile_survivors": 1,
+    "mobile_hp_fraction_of_max": 0.188
+   },
+   "structure_launches": 0,
+   "all_survivors_in_rally_circle_first_tick": null,
+   "base_hp_fraction": 1.0,
+   "final_tick": 1350,
+   "rejected": 0,
+   "issued_actions": 260,
+   "mission_success": true,
+   "mission": "withdraw"
+  },
+  {
+   "case": "parity-hold-control-b",
+   "family": "parity-hold-control",
+   "split": "development",
+   "alternative": "withdraw",
+   "exit": 0,
+   "side0": {
+    "mobile_lost": 0,
+    "structures_lost": 0,
+    "metal_lost": 0.0,
+    "energy_lost": 0.0,
+    "mobile_survivors": 5,
+    "mobile_hp_fraction_of_max": 0.865
+   },
+   "side1": {
+    "mobile_lost": 4,
+    "structures_lost": 0,
+    "metal_lost": 239.0,
+    "energy_lost": 3000.0,
+    "mobile_survivors": 2,
+    "mobile_hp_fraction_of_max": 0.602
+   },
+   "structure_launches": 0,
+   "all_survivors_in_rally_circle_first_tick": null,
+   "base_hp_fraction": 1.0,
+   "final_tick": 1350,
+   "rejected": 0,
+   "issued_actions": 133,
+   "mission_success": false,
+   "mission": "withdraw"
+  },
+  {
+   "case": "parity-hold-control-b",
+   "family": "parity-hold-control",
+   "split": "development",
+   "alternative": "hold",
+   "exit": 0,
+   "side0": {
+    "mobile_lost": 4,
+    "structures_lost": 0,
+    "metal_lost": 488.0,
+    "energy_lost": 5800.0,
+    "mobile_survivors": 1,
+    "mobile_hp_fraction_of_max": 0.094
+   },
+   "side1": {
+    "mobile_lost": 5,
+    "structures_lost": 0,
+    "metal_lost": 509.0,
+    "energy_lost": 6100.0,
+    "mobile_survivors": 1,
+    "mobile_hp_fraction_of_max": 0.073
+   },
+   "structure_launches": 0,
+   "all_survivors_in_rally_circle_first_tick": null,
+   "base_hp_fraction": 1.0,
+   "final_tick": 1350,
+   "rejected": 0,
+   "issued_actions": 436,
+   "mission_success": false,
+   "mission": "hold"
+  }
+ ]
+}

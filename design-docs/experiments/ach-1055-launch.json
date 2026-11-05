@@ -1,0 +1,39 @@
+{
+  "task": "ACH-1055",
+  "observed_utc": "2026-10-23T19:00:47.346827+00:00",
+  "active_plan": "D:\\code\\BAR\\adaptive-command-hierarchy\\runs\\ach-1055\\revision2\\inputs\\plan.json",
+  "trainer_sha256": "f516ccb27238e9c37b7f8d745b9487fa60c91d1f867b581f11cfca1c881f2108",
+  "cases": 84,
+  "workers": 16,
+  "limits": {
+    "chunk_generations": 2,
+    "max_generations": 16,
+    "max_hours": 1,
+    "patience_generations": 8,
+    "minimum_free_bytes": 10737418240
+  },
+  "seed127_generation": 2,
+  "seed127_completed_episodes": 2772,
+  "seed127_native_ticks": 5480456,
+  "first_chunk_actual_exit": 0,
+  "early_result": {
+    "observed_utc": "2026-10-23T19:00:01.717724+00:00",
+    "generation": 2,
+    "reference_reward_sum": 64723.204859016165,
+    "incumbent_reward_sum": 64725.02469234951,
+    "reference_losses": 232,
+    "incumbent_losses": 229,
+    "reference_qualified": 63,
+    "incumbent_qualified": 63,
+    "search_progress_generation": 2,
+    "last_guarded": 2
+  },
+  "excluded_diagnostic_family": "high-ground-raid, both mirrors; actor/referee completion disagreement in original learned baseline",
+  "retired_attempt": "runs/ach-1055/campaign",
+  "current_stage": "pending_receipt",
+  "new_actions": false,
+  "construction_training": false,
+  "E3_used": false,
+  "policy_promoted": false,
+  "operation_tests_passed": 25
+}

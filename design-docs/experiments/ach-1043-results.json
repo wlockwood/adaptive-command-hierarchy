@@ -1,0 +1,875 @@
+{
+ "task": "ACH-1043",
+ "plan": "agent-board/ACH-1043-compare-plan.json",
+ "runner_sha256": "0a7eb1672206b921173c535e77254e3a98c1e58266d1220f2d54247f573122e1",
+ "bundle_manifest_sha256": "710f591483be81b31e7deca01151ef7284ac7eb452ebdeaddcd0cf0255e41fb6",
+ "calls": 33,
+ "all_exit_codes_zero": true,
+ "compact": [
+  {
+   "case": "supported-fallback-a",
+   "arm": "counterattack",
+   "seed": 611,
+   "exit": 0,
+   "mission": "raid",
+   "own_success": true,
+   "own_losses": 5,
+   "own_survivors": 1,
+   "pursuer_losses": 3,
+   "ticks": 349,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": 151,
+   "pursuer_success": true,
+   "pursuer_success_tick": 345
+  },
+  {
+   "case": "supported-fallback-a",
+   "arm": "defend",
+   "seed": 611,
+   "exit": 0,
+   "mission": "defend",
+   "own_success": false,
+   "own_losses": 2,
+   "own_survivors": 4,
+   "pursuer_losses": 2,
+   "ticks": 460,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": null,
+   "pursuer_success": true,
+   "pursuer_success_tick": 381
+  },
+  {
+   "case": "supported-fallback-a",
+   "arm": "withdraw",
+   "seed": 611,
+   "exit": 0,
+   "mission": "withdraw",
+   "own_success": true,
+   "own_losses": 0,
+   "own_survivors": 6,
+   "pursuer_losses": 6,
+   "ticks": 1350,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": 788,
+   "pursuer_success": false,
+   "pursuer_success_tick": null
+  },
+  {
+   "case": "supported-fallback-b",
+   "arm": "counterattack",
+   "seed": 617,
+   "exit": 0,
+   "mission": "raid",
+   "own_success": true,
+   "own_losses": 5,
+   "own_survivors": 1,
+   "pursuer_losses": 2,
+   "ticks": 325,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": 154,
+   "pursuer_success": true,
+   "pursuer_success_tick": 322
+  },
+  {
+   "case": "supported-fallback-b",
+   "arm": "defend",
+   "seed": 617,
+   "exit": 0,
+   "mission": "defend",
+   "own_success": false,
+   "own_losses": 3,
+   "own_survivors": 3,
+   "pursuer_losses": 3,
+   "ticks": 589,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": null,
+   "pursuer_success": true,
+   "pursuer_success_tick": 586
+  },
+  {
+   "case": "supported-fallback-b",
+   "arm": "withdraw",
+   "seed": 617,
+   "exit": 0,
+   "mission": "withdraw",
+   "own_success": true,
+   "own_losses": 0,
+   "own_survivors": 6,
+   "pursuer_losses": 6,
+   "ticks": 1350,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": 788,
+   "pursuer_success": false,
+   "pursuer_success_tick": null
+  },
+  {
+   "case": "outmatched-escape-a",
+   "arm": "counterattack",
+   "seed": 611,
+   "exit": 0,
+   "mission": "raid",
+   "own_success": false,
+   "own_losses": 3,
+   "own_survivors": 2,
+   "pursuer_losses": 1,
+   "ticks": 1350,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": null,
+   "pursuer_success": true,
+   "pursuer_success_tick": 169
+  },
+  {
+   "case": "outmatched-escape-a",
+   "arm": "defend",
+   "seed": 611,
+   "exit": 0,
+   "mission": "defend",
+   "own_success": false,
+   "own_losses": 2,
+   "own_survivors": 3,
+   "pursuer_losses": 1,
+   "ticks": 347,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": null,
+   "pursuer_success": true,
+   "pursuer_success_tick": 311
+  },
+  {
+   "case": "outmatched-escape-a",
+   "arm": "withdraw",
+   "seed": 611,
+   "exit": 0,
+   "mission": "withdraw",
+   "own_success": true,
+   "own_losses": 5,
+   "own_survivors": 0,
+   "pursuer_losses": 1,
+   "ticks": 1279,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": 430,
+   "pursuer_success": true,
+   "pursuer_success_tick": 1277
+  },
+  {
+   "case": "outmatched-escape-b",
+   "arm": "counterattack",
+   "seed": 617,
+   "exit": 0,
+   "mission": "raid",
+   "own_success": false,
+   "own_losses": 4,
+   "own_survivors": 1,
+   "pursuer_losses": 1,
+   "ticks": 1350,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": null,
+   "pursuer_success": true,
+   "pursuer_success_tick": 622
+  },
+  {
+   "case": "outmatched-escape-b",
+   "arm": "defend",
+   "seed": 617,
+   "exit": 0,
+   "mission": "defend",
+   "own_success": false,
+   "own_losses": 2,
+   "own_survivors": 3,
+   "pursuer_losses": 1,
+   "ticks": 314,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": null,
+   "pursuer_success": true,
+   "pursuer_success_tick": 278
+  },
+  {
+   "case": "outmatched-escape-b",
+   "arm": "withdraw",
+   "seed": 617,
+   "exit": 0,
+   "mission": "withdraw",
+   "own_success": true,
+   "own_losses": 5,
+   "own_survivors": 0,
+   "pursuer_losses": 1,
+   "ticks": 1303,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": 439,
+   "pursuer_success": true,
+   "pursuer_success_tick": 1297
+  },
+  {
+   "case": "damaged-valuable-regroup-a",
+   "arm": "counterattack",
+   "seed": 611,
+   "exit": 0,
+   "mission": "raid",
+   "own_success": false,
+   "own_losses": 3,
+   "own_survivors": 2,
+   "pursuer_losses": 1,
+   "ticks": 1350,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": null,
+   "pursuer_success": true,
+   "pursuer_success_tick": 426
+  },
+  {
+   "case": "damaged-valuable-regroup-a",
+   "arm": "defend",
+   "seed": 611,
+   "exit": 0,
+   "mission": "defend",
+   "own_success": false,
+   "own_losses": 4,
+   "own_survivors": 1,
+   "pursuer_losses": 1,
+   "ticks": 367,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": null,
+   "pursuer_success": true,
+   "pursuer_success_tick": 366
+  },
+  {
+   "case": "damaged-valuable-regroup-a",
+   "arm": "withdraw",
+   "seed": 611,
+   "exit": 0,
+   "mission": "withdraw",
+   "own_success": true,
+   "own_losses": 0,
+   "own_survivors": 5,
+   "pursuer_losses": 4,
+   "ticks": 1350,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": 720,
+   "pursuer_success": false,
+   "pursuer_success_tick": null
+  },
+  {
+   "case": "damaged-valuable-regroup-b",
+   "arm": "counterattack",
+   "seed": 617,
+   "exit": 0,
+   "mission": "raid",
+   "own_success": false,
+   "own_losses": 4,
+   "own_survivors": 1,
+   "pursuer_losses": 1,
+   "ticks": 1350,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": null,
+   "pursuer_success": true,
+   "pursuer_success_tick": 491
+  },
+  {
+   "case": "damaged-valuable-regroup-b",
+   "arm": "defend",
+   "seed": 617,
+   "exit": 0,
+   "mission": "defend",
+   "own_success": false,
+   "own_losses": 4,
+   "own_survivors": 1,
+   "pursuer_losses": 1,
+   "ticks": 378,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": null,
+   "pursuer_success": true,
+   "pursuer_success_tick": 362
+  },
+  {
+   "case": "damaged-valuable-regroup-b",
+   "arm": "withdraw",
+   "seed": 617,
+   "exit": 0,
+   "mission": "withdraw",
+   "own_success": true,
+   "own_losses": 0,
+   "own_survivors": 5,
+   "pursuer_losses": 4,
+   "ticks": 1350,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": 720,
+   "pursuer_success": false,
+   "pursuer_success_tick": null
+  },
+  {
+   "case": "overrun-fast-escape-a",
+   "arm": "counterattack",
+   "seed": 611,
+   "exit": 0,
+   "mission": "raid",
+   "own_success": false,
+   "own_losses": 4,
+   "own_survivors": 0,
+   "pursuer_losses": 2,
+   "ticks": 1039,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": null,
+   "pursuer_success": true,
+   "pursuer_success_tick": 1038
+  },
+  {
+   "case": "overrun-fast-escape-a",
+   "arm": "defend",
+   "seed": 611,
+   "exit": 0,
+   "mission": "defend",
+   "own_success": true,
+   "own_losses": 2,
+   "own_survivors": 2,
+   "pursuer_losses": 1,
+   "ticks": 1350,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": 1350,
+   "pursuer_success": true,
+   "pursuer_success_tick": 351
+  },
+  {
+   "case": "overrun-fast-escape-a",
+   "arm": "withdraw",
+   "seed": 611,
+   "exit": 0,
+   "mission": "withdraw",
+   "own_success": true,
+   "own_losses": 2,
+   "own_survivors": 2,
+   "pursuer_losses": 1,
+   "ticks": 1350,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": 751,
+   "pursuer_success": false,
+   "pursuer_success_tick": null
+  },
+  {
+   "case": "overrun-fast-escape-b",
+   "arm": "counterattack",
+   "seed": 617,
+   "exit": 0,
+   "mission": "raid",
+   "own_success": false,
+   "own_losses": 4,
+   "own_survivors": 0,
+   "pursuer_losses": 2,
+   "ticks": 607,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": null,
+   "pursuer_success": true,
+   "pursuer_success_tick": 606
+  },
+  {
+   "case": "overrun-fast-escape-b",
+   "arm": "defend",
+   "seed": 617,
+   "exit": 0,
+   "mission": "defend",
+   "own_success": false,
+   "own_losses": 3,
+   "own_survivors": 1,
+   "pursuer_losses": 3,
+   "ticks": 688,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": null,
+   "pursuer_success": true,
+   "pursuer_success_tick": 648
+  },
+  {
+   "case": "overrun-fast-escape-b",
+   "arm": "withdraw",
+   "seed": 617,
+   "exit": 0,
+   "mission": "withdraw",
+   "own_success": true,
+   "own_losses": 1,
+   "own_survivors": 3,
+   "pursuer_losses": 1,
+   "ticks": 1261,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": 714,
+   "pursuer_success": true,
+   "pursuer_success_tick": 1258
+  },
+  {
+   "case": "parity-hold-control-a",
+   "arm": "counterattack",
+   "seed": 611,
+   "exit": 0,
+   "mission": "raid",
+   "own_success": true,
+   "own_losses": 5,
+   "own_survivors": 0,
+   "pursuer_losses": 5,
+   "ticks": 643,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": 166,
+   "pursuer_success": true,
+   "pursuer_success_tick": 637
+  },
+  {
+   "case": "parity-hold-control-a",
+   "arm": "defend",
+   "seed": 611,
+   "exit": 0,
+   "mission": "defend",
+   "own_success": true,
+   "own_losses": 4,
+   "own_survivors": 1,
+   "pursuer_losses": 4,
+   "ticks": 1350,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": 1350,
+   "pursuer_success": true,
+   "pursuer_success_tick": 343
+  },
+  {
+   "case": "parity-hold-control-a",
+   "arm": "withdraw",
+   "seed": 611,
+   "exit": 0,
+   "mission": "withdraw",
+   "own_success": true,
+   "own_losses": 2,
+   "own_survivors": 3,
+   "pursuer_losses": 4,
+   "ticks": 1350,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": 755,
+   "pursuer_success": false,
+   "pursuer_success_tick": null
+  },
+  {
+   "case": "parity-hold-control-b",
+   "arm": "counterattack",
+   "seed": 617,
+   "exit": 0,
+   "mission": "raid",
+   "own_success": true,
+   "own_losses": 5,
+   "own_survivors": 0,
+   "pursuer_losses": 4,
+   "ticks": 493,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": 142,
+   "pursuer_success": true,
+   "pursuer_success_tick": 492
+  },
+  {
+   "case": "parity-hold-control-b",
+   "arm": "defend",
+   "seed": 617,
+   "exit": 0,
+   "mission": "defend",
+   "own_success": false,
+   "own_losses": 2,
+   "own_survivors": 3,
+   "pursuer_losses": 4,
+   "ticks": 442,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": null,
+   "pursuer_success": true,
+   "pursuer_success_tick": 404
+  },
+  {
+   "case": "parity-hold-control-b",
+   "arm": "withdraw",
+   "seed": 617,
+   "exit": 0,
+   "mission": "withdraw",
+   "own_success": true,
+   "own_losses": 2,
+   "own_survivors": 3,
+   "pursuer_losses": 4,
+   "ticks": 1267,
+   "rejected": 0,
+   "disagreements": 0,
+   "own_success_tick": 751,
+   "pursuer_success": true,
+   "pursuer_success_tick": 1263
+  }
+ ],
+ "full_supported_fallback_b": {
+  "withdraw": {
+   "arm": "withdraw",
+   "final_tick": 1350,
+   "summary_outcomes": [
+    {
+     "actor_completed": true,
+     "actor_reason": "objective_met",
+     "actor_status": "completed",
+     "delivered": false,
+     "delivered_on_time": false,
+     "losses": 0,
+     "mission": "withdraw",
+     "side": 0,
+     "success": true,
+     "surviving_units": 6
+    },
+    {
+     "actor_completed": false,
+     "actor_reason": "evidence_unavailable",
+     "actor_status": "failed",
+     "delivered": false,
+     "delivered_on_time": false,
+     "losses": 6,
+     "mission": "raid",
+     "raid_target_damage_fraction": 0.06246760115027428,
+     "side": 1,
+     "success": false,
+     "surviving_units": 1
+    }
+   ],
+   "rejected": 0,
+   "side0": {
+    "mobile_lost": {
+     "metal": 0.0,
+     "energy": 0.0,
+     "units": []
+    },
+    "fixed_lost": {
+     "metal": 585.0,
+     "energy": 6010.0,
+     "units": [
+      "armhlt",
+      "armllt",
+      "armrad"
+     ]
+    },
+    "mobile_alive": 6,
+    "mobile_hp": 4300.7,
+    "mobile_hp_of_alive_max": 0.977,
+    "launches_survivors_only": {
+     "mobile": 31,
+     "structures": 10
+    }
+   },
+   "side1": {
+    "mobile_lost": {
+     "metal": 695.0,
+     "energy": 7200.0,
+     "units": [
+      "armwar",
+      "armrock",
+      "armrock",
+      "armflash",
+      "armpw",
+      "armflea"
+     ]
+    },
+    "fixed_lost": {
+     "metal": 0.0,
+     "energy": 0.0,
+     "units": []
+    },
+    "mobile_alive": 1,
+    "mobile_hp": 464.6,
+    "mobile_hp_of_alive_max": 0.292,
+    "launches_survivors_only": {
+     "mobile": 38,
+     "structures": 0
+    }
+   },
+   "launches_max_over_time": {
+    "side0_mobile": 31,
+    "side0_fixed": 30,
+    "side1_mobile": 83,
+    "side1_fixed": 0
+   },
+   "first_mobile_contact_tick": 0,
+   "all_mobile_in_assembly_circle_first_tick": 788,
+   "final_distance_to_rally": [
+    3,
+    96,
+    144,
+    186,
+    208,
+    226
+   ],
+   "pursuit_target_definition": "armwar",
+   "nearest_pursuer_to_target_over_time": [
+    [
+     0,
+     480
+    ],
+    [
+     150,
+     337
+    ],
+    [
+     300,
+     250
+    ],
+    [
+     450,
+     414
+    ],
+    [
+     600,
+     630
+    ],
+    [
+     750,
+     616
+    ],
+    [
+     900,
+     567
+    ],
+    [
+     1200,
+     578
+    ]
+   ]
+  },
+  "defend": {
+   "arm": "defend",
+   "final_tick": 589,
+   "summary_outcomes": [
+    {
+     "actor_completed": false,
+     "actor_reason": "target_lost",
+     "actor_status": "failed",
+     "delivered": false,
+     "delivered_on_time": false,
+     "losses": 3,
+     "mission": "defend",
+     "protected_target": "4294967305",
+     "protected_target_health_deficit": 1.0,
+     "protected_target_health_fraction": 0.0,
+     "side": 0,
+     "success": false,
+     "surviving_units": 3
+    },
+    {
+     "actor_completed": true,
+     "actor_reason": "objective_met",
+     "actor_status": "completed",
+     "delivered": false,
+     "delivered_on_time": false,
+     "losses": 3,
+     "mission": "raid",
+     "raid_target_damage_fraction": 1.0,
+     "side": 1,
+     "success": true,
+     "surviving_units": 4
+    }
+   ],
+   "rejected": 0,
+   "side0": {
+    "mobile_lost": {
+     "metal": 525.0,
+     "energy": 6300.0,
+     "units": [
+      "armwar",
+      "armrock",
+      "armart"
+     ]
+    },
+    "fixed_lost": {
+     "metal": 60.0,
+     "energy": 630.0,
+     "units": [
+      "armrad"
+     ]
+    },
+    "mobile_alive": 3,
+    "mobile_hp": 872.8,
+    "mobile_hp_of_alive_max": 0.594,
+    "launches_survivors_only": {
+     "mobile": 42,
+     "structures": 0
+    }
+   },
+   "side1": {
+    "mobile_lost": {
+     "metal": 185.0,
+     "energy": 2100.0,
+     "units": [
+      "armflash",
+      "armpw",
+      "armflea"
+     ]
+    },
+    "fixed_lost": {
+     "metal": 0.0,
+     "energy": 0.0,
+     "units": []
+    },
+    "mobile_alive": 4,
+    "mobile_hp": 3260.0,
+    "mobile_hp_of_alive_max": 0.706,
+    "launches_survivors_only": {
+     "mobile": 54,
+     "structures": 0
+    }
+   },
+   "launches_max_over_time": {
+    "side0_mobile": 85,
+    "side0_fixed": 0,
+    "side1_mobile": 131,
+    "side1_fixed": 0
+   },
+   "first_mobile_contact_tick": 0,
+   "all_mobile_in_assembly_circle_first_tick": null,
+   "final_distance_to_rally": [
+    996,
+    1044,
+    1171
+   ],
+   "pursuit_target_definition": "armwar",
+   "nearest_pursuer_to_target_over_time": [
+    [
+     0,
+     480
+    ],
+    [
+     150,
+     264
+    ],
+    [
+     300,
+     269
+    ],
+    [
+     450,
+     245
+    ]
+   ]
+  },
+  "counterattack": {
+   "arm": "counterattack",
+   "final_tick": 325,
+   "summary_outcomes": [
+    {
+     "actor_completed": true,
+     "actor_reason": "objective_met",
+     "actor_status": "completed",
+     "delivered": false,
+     "delivered_on_time": false,
+     "losses": 5,
+     "mission": "raid",
+     "raid_target_damage_fraction": 1.0,
+     "side": 0,
+     "success": true,
+     "surviving_units": 1
+    },
+    {
+     "actor_completed": true,
+     "actor_reason": "objective_met",
+     "actor_status": "completed",
+     "delivered": false,
+     "delivered_on_time": false,
+     "losses": 2,
+     "mission": "raid",
+     "raid_target_damage_fraction": 1.0,
+     "side": 1,
+     "success": true,
+     "surviving_units": 5
+    }
+   ],
+   "rejected": 0,
+   "side0": {
+    "mobile_lost": {
+     "metal": 608.0,
+     "energy": 6800.0,
+     "units": [
+      "armwar",
+      "armrock",
+      "armpw",
+      "armpw",
+      "armflash"
+     ]
+    },
+    "fixed_lost": {
+     "metal": 0.0,
+     "energy": 0.0,
+     "units": []
+    },
+    "mobile_alive": 1,
+    "mobile_hp": 324.2,
+    "mobile_hp_of_alive_max": 0.523,
+    "launches_survivors_only": {
+     "mobile": 2,
+     "structures": 0
+    }
+   },
+   "side1": {
+    "mobile_lost": {
+     "metal": 131.0,
+     "energy": 1200.0,
+     "units": [
+      "armflash",
+      "armflea"
+     ]
+    },
+    "fixed_lost": {
+     "metal": 0.0,
+     "energy": 0.0,
+     "units": []
+    },
+    "mobile_alive": 5,
+    "mobile_hp": 3562.1,
+    "mobile_hp_of_alive_max": 0.714,
+    "launches_survivors_only": {
+     "mobile": 130,
+     "structures": 0
+    }
+   },
+   "launches_max_over_time": {
+    "side0_mobile": 83,
+    "side0_fixed": 0,
+    "side1_mobile": 157,
+    "side1_fixed": 0
+   },
+   "first_mobile_contact_tick": 0,
+   "all_mobile_in_assembly_circle_first_tick": null,
+   "final_distance_to_rally": [
+    1206
+   ],
+   "pursuit_target_definition": "armwar",
+   "nearest_pursuer_to_target_over_time": [
+    [
+     0,
+     480
+    ],
+    [
+     150,
+     30
+    ],
+    [
+     300,
+     213
+    ]
+   ]
+  }
+ }
+}

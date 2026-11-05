@@ -1,0 +1,1210 @@
+diff --git a/crates/ach-core/src/armed_refuge.rs b/crates/ach-core/src/armed_refuge.rs
+index 9e5ce0f..ec7c65a 100644
+--- a/crates/ach-core/src/armed_refuge.rs
++++ b/crates/ach-core/src/armed_refuge.rs
+@@ -186,8 +186,8 @@ impl ArmedDefinitionTable {
+ 
+-pub fn assess_refuges(
++/// Everything about a request that does not need the map: identity, freshness, bounds, finite geometry. The route
++/// adapter calls it BEFORE any search, so a malformed request costs no route work (ACH-1218). Pure.
++pub fn validate_request(
+     snapshot: &ActorSnapshot,
+-    table: &ArmedDefinitionTable,
+     request: &RefugeRequest,
+-    readiness: &[ReadinessFact],
+-) -> Result<ArmedRefugeAssessment, RefugeError> {
++) -> Result<(), RefugeError> {
+     let ids: BTreeSet<_> = request.withdrawing.iter().copied().collect();
+@@ -214,3 +214,2 @@ pub fn assess_refuges(
+     }
+-    let mut rows = vec![];
+     for site in &request.sites {
+@@ -226,2 +225,16 @@ pub fn assess_refuges(
+         }
++    }
++    Ok(())
++}
++
++pub fn assess_refuges(
++    snapshot: &ActorSnapshot,
++    table: &ArmedDefinitionTable,
++    request: &RefugeRequest,
++    readiness: &[ReadinessFact],
++) -> Result<ArmedRefugeAssessment, RefugeError> {
++    validate_request(snapshot, request)?;
++    let ids: BTreeSet<_> = request.withdrawing.iter().copied().collect();
++    let mut rows = vec![];
++    for site in &request.sites {
+         let mut row = RefugeCandidate {
+diff --git a/crates/ach-core/src/armed_refuge_adapter.rs b/crates/ach-core/src/armed_refuge_adapter.rs
+index e11b981..50ca836 100644
+--- a/crates/ach-core/src/armed_refuge_adapter.rs
++++ b/crates/ach-core/src/armed_refuge_adapter.rs
+@@ -16,2 +16,15 @@ pub struct RefugeUnitRouteEvidence {
+ }
++/// Aggregate route searches one assessment may run (ACH-1218). One search is one `route_with_constraints` call, i.e.
++/// one station of one site; 64 sites x 128 stations would otherwise be 8192. A proposal, not a measured value.
++pub const MAX_ROUTE_QUERIES_PER_ASSESSMENT: usize = 256;
++
++/// What an assessment's route work actually cost, and what it left undone.
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub struct RouteBudgetReport {
++    pub budget: usize,
++    pub queries: usize,
++    /// Sites whose route stayed UNKNOWN because the budget ran out before every station was searched.
++    pub deferred_sites: usize,
++}
++
+ #[derive(Clone, Debug)]
+@@ -25,2 +38,4 @@ pub struct RefugeRouteEvidence {
+     pub units: Vec<RefugeUnitRouteEvidence>,
++    /// The route search budget ran out before every station was searched; the route is then UNKNOWN, never clear.
++    pub route_budget_deferred: bool,
+ }
+@@ -39,2 +54,13 @@ pub fn measure_site_route(
+     site: &RefugeSite,
++) -> RefugeRouteEvidence {
++    measure_site_route_budgeted(snapshot, order, site, &mut usize::MAX)
++}
++
++/// `measure_site_route` with a shared search budget: each station search spends one unit, and a site whose stations
++/// cannot all be searched is UNKNOWN (deferred), never blocked and never clear.
++pub fn measure_site_route_budgeted(
++    snapshot: &ActorSnapshot,
++    order: &MissionOrder,
++    site: &RefugeSite,
++    budget: &mut usize,
+ ) -> RefugeRouteEvidence {
+@@ -48,4 +74,5 @@ pub fn measure_site_route(
+         units: vec![],
++        route_budget_deferred: false,
+     };
+-    evidence.route = query_route(snapshot, order, site, &mut evidence);
++    evidence.route = query_route(snapshot, order, site, &mut evidence, budget);
+     evidence
+@@ -58,2 +85,3 @@ fn query_route(
+     evidence: &mut RefugeRouteEvidence,
++    budget: &mut usize,
+ ) -> RefugeRoute {
+@@ -146,2 +174,7 @@ fn query_route(
+         }
++        if *budget == 0 {
++            evidence.route_budget_deferred = true;
++            return RefugeRoute::Unknown;
++        }
++        *budget -= 1;
+         let route = match service.route_with_constraints(
+@@ -188,2 +221,25 @@ pub fn assess_actor_refuges(
+ ) -> Result<ArmedRefugeAssessment, RefugeError> {
++    assess_actor_refuges_budgeted(
++        snapshot,
++        order,
++        table,
++        request,
++        readiness,
++        &mut MAX_ROUTE_QUERIES_PER_ASSESSMENT.clone(),
++    )
++    .map(|(assessment, _)| assessment)
++}
++
++/// As `assess_actor_refuges`, with the aggregate route search budget explicit and a report of what it cost. A malformed
++/// request is refused before the first search. Sites the budget cannot cover keep an UNKNOWN route, which the selector
++/// reports as missing facts; nothing is silently scheduled beyond the budget. The caller's `budget` is spent in place,
++/// so a request refused by validation leaves it untouched: proof that no search ran.
++pub fn assess_actor_refuges_budgeted(
++    snapshot: &ActorSnapshot,
++    order: &MissionOrder,
++    table: &ArmedDefinitionTable,
++    request: &RefugeRequest,
++    readiness: &[ReadinessFact],
++    budget: &mut usize,
++) -> Result<(ArmedRefugeAssessment, RouteBudgetReport), RefugeError> {
+     if order.key() != request.mission || order.roster_revision != request.roster_revision {
+@@ -191,7 +247,17 @@ pub fn assess_actor_refuges(
+     }
++    // Validate everything that needs no map BEFORE any route work.
++    validate_request(snapshot, request)?;
++    let initial = *budget;
++    let mut report = RouteBudgetReport {
++        budget: initial,
++        ..RouteBudgetReport::default()
++    };
+     let mut legal_request = request.clone();
+     for site in &mut legal_request.sites {
+-        site.route = assess_site_route(snapshot, order, site);
++        let evidence = measure_site_route_budgeted(snapshot, order, site, budget);
++        report.deferred_sites += usize::from(evidence.route_budget_deferred);
++        site.route = evidence.route;
+     }
+-    assess_refuges(snapshot, table, &legal_request, readiness)
++    report.queries = initial - *budget;
++    assess_refuges(snapshot, table, &legal_request, readiness).map(|a| (a, report))
+ }
+diff --git b/crates/ach-core/tests/armed_refuge_budget.rs b/crates/ach-core/tests/armed_refuge_budget.rs
+new file mode 100644
+index 0000000..0a37f30
+--- /dev/null
++++ b/crates/ach-core/tests/armed_refuge_budget.rs
+@@ -0,0 +1,332 @@
++//! ACH-1218: a malformed refuge request is refused BEFORE any route work, and one assessment's route searches are
++//! bounded in aggregate. 64 sites x 128 stations must never silently schedule 8192 searches.
++use ach_core::armed_refuge::*;
++use ach_core::armed_refuge_adapter::*;
++use ach_core::terrain::*;
++use ach_core::*;
++use std::collections::BTreeMap;
++use std::sync::Arc;
++
++fn units(count: u64) -> Vec<UnitId> {
++    (1..=count).map(UnitId).collect()
++}
++
++/// `count` walkers on a passable 10x10 map, a structure support (id 900), and a withdraw order.
++fn fixture(count: u64) -> (ActorSnapshot, MissionOrder, ArmedDefinitionTable) {
++    let mut snapshot = ActorSnapshot::empty(0, Tick(10), Point2::new(1000., 1000.));
++    snapshot.profiles.insert(
++        "walker".into(),
++        UnitProfile {
++            name: "walker".into(),
++            health: 100.,
++            cost: ResourceAmount::new(10., 100.),
++            build_time: 1.,
++            build_power: 0.,
++            speed: 2.,
++            range: 100.,
++            damage: 10.,
++            role: UnitRole::Combat,
++            build_options: vec![],
++            combat: CombatProfile {
++                radius: 4.,
++                ..Default::default()
++            },
++        },
++    );
++    snapshot.profiles.insert(
++        "turret".into(),
++        UnitProfile {
++            name: "turret".into(),
++            health: 100.,
++            cost: ResourceAmount::new(10., 100.),
++            build_time: 1.,
++            build_power: 0.,
++            speed: 0.,
++            range: 300.,
++            damage: 10.,
++            role: UnitRole::Structure,
++            build_options: vec![],
++            combat: CombatProfile {
++                radius: 12.,
++                static_footprint: ach_core::static_footprint::StaticFootprint::from_catalog_cells(2, 2),
++                ..Default::default()
++            },
++        },
++    );
++    for id in 1..=count {
++        snapshot.units.push(OwnUnit {
++            id: UnitId(id),
++            definition: "walker".into(),
++            position: Point2::new(100. + (id % 20) as f32 * 30., 300. + (id / 20) as f32 * 30.),
++            health: 100.,
++            max_health: 100.,
++            active: true,
++            role: UnitRole::Combat,
++            range: 100.,
++            speed: 2.,
++        });
++        snapshot.own_movement_classes.insert(UnitId(id), "ground".into());
++    }
++    snapshot.units.push(OwnUnit {
++        id: UnitId(900),
++        definition: "turret".into(),
++        position: Point2::new(700., 500.),
++        health: 100.,
++        max_health: 100.,
++        active: true,
++        role: UnitRole::Structure,
++        range: 300.,
++        speed: 0.,
++    });
++    snapshot.known_terrain = Some(Arc::new(TerrainKnowledge {
++        schema_version: 1,
++        map_size: snapshot.map_size,
++        heights: ElevationGrid {
++            cols: 2,
++            rows: 2,
++            origin_x: 0.,
++            origin_z: 0.,
++            step_x: 1000.,
++            step_z: 1000.,
++            values: vec![0.; 4],
++        },
++        passability: vec![MovementLayer {
++            movement_class: "ground".into(),
++            cols: 10,
++            rows: 10,
++            cell_size_x: 100.,
++            cell_size_z: 100.,
++            passable: vec![true; 100],
++        }],
++        metal_nodes: vec![],
++    }));
++    let order = MissionOrder::new(
++        MissionId(1),
++        1,
++        MissionKind::Withdraw,
++        Tick(0),
++        Tick(100),
++        Region {
++            center: Point2::new(500., 500.),
++            radius: 500.,
++        },
++    );
++    let table = ArmedDefinitionTable {
++        catalog_sha256: "0".repeat(64),
++        definitions: BTreeMap::from([(
++            "turret".to_string(),
++            vec![DefinitionWeapon {
++                index: 0,
++                range: 300.,
++            }],
++        )]),
++    };
++    (snapshot, order, table)
++}
++
++/// A site whose stations are the first `stations` walkers, placed inside a small arrival region.
++fn site(index: usize, stations: usize) -> RefugeSite {
++    let center = Point2::new(800. + (index % 8) as f32 * 10., 500.);
++    RefugeSite {
++        support: UnitId(900),
++        arrival: Region {
++            center,
++            radius: 100.,
++        },
++        entry: center,
++        stations: (1..=stations as u64)
++            .map(|id| RefugeStation {
++                unit: UnitId(id),
++                position: Point2::new(
++                    center.x - 55. + (id % 12) as f32 * 10.,
++                    center.z - 50. + (id / 12) as f32 * 10.,
++                ),
++                radius: 5.,
++            })
++            .collect(),
++        route: RefugeRoute::KnownClear,
++    }
++}
++
++fn request(withdrawing: u64, sites: Vec<RefugeSite>) -> RefugeRequest {
++    RefugeRequest {
++        mission: MissionKey {
++            id: MissionId(1),
++            revision: 1,
++        },
++        roster_revision: 0,
++        observed_at: Tick(10),
++        evidence_expires: Tick(20),
++        withdrawing: units(withdrawing),
++        sites,
++        spacing: 0.,
++    }
++}
++
++#[test]
++fn a_full_64_by_128_request_is_capped_at_the_aggregate_budget_and_deferred_sites_stay_unknown() {
++    let (snapshot, order, table) = fixture(128);
++    let request = request(128, (0..64).map(|i| site(i, 128)).collect());
++    let mut budget = MAX_ROUTE_QUERIES_PER_ASSESSMENT;
++    let (assessment, report) =
++        assess_actor_refuges_budgeted(&snapshot, &order, &table, &request, &[], &mut budget)
++            .unwrap();
++    assert_eq!(report.budget, 256);
++    assert_eq!(report.queries, 256, "never 8192");
++    assert_eq!(budget, 0, "the caller's budget is spent in place");
++    // A site stops at its first blocked station, so how many sites fit depends on the geometry; what must hold is
++    // that the budget ran out, at least one site was deferred unsearched, and never all 64 were searched in full.
++    assert!((1..=62).contains(&report.deferred_sites), "{report:?}");
++    assert_eq!(assessment.candidates.len(), 64);
++    let missing = assessment
++        .candidates
++        .iter()
++        .filter(|c| c.failure == Some(NoUsefulSupport::ReadinessUnknown))
++        .count();
++    // Readiness is absent here, so every candidate reports it; the point is that deferral did not turn into a
++    // recommendation or a route certificate.
++    assert_eq!(missing, 64);
++    assert!(assessment.recommended.is_none());
++}
++
++#[test]
++fn deferred_routes_are_unknown_not_blocked_and_never_clear() {
++    let (snapshot, order, _) = fixture(8);
++    let site = site(0, 8);
++    let mut nothing = 0usize;
++    let deferred = measure_site_route_budgeted(&snapshot, &order, &site, &mut nothing);
++    assert_eq!(deferred.route, RefugeRoute::Unknown);
++    assert!(deferred.route_budget_deferred);
++    assert!(deferred.units.is_empty(), "no search was run");
++    // A budget of exactly the station count completes the site and spends exactly that many searches.
++    let mut exact = 8usize;
++    let done = measure_site_route_budgeted(&snapshot, &order, &site, &mut exact);
++    assert_eq!(done.route, RefugeRoute::KnownClear);
++    assert!(!done.route_budget_deferred);
++    assert_eq!(exact, 0);
++    // One short: the last station is deferred, so the whole site is unknown, not clear.
++    let mut short = 7usize;
++    let partial = measure_site_route_budgeted(&snapshot, &order, &site, &mut short);
++    assert_eq!(partial.route, RefugeRoute::Unknown);
++    assert!(partial.route_budget_deferred);
++    assert_eq!(short, 0);
++    // The legacy entry point is unbudgeted and unchanged.
++    assert_eq!(
++        measure_site_route(&snapshot, &order, &site).route,
++        RefugeRoute::KnownClear
++    );
++}
++
++#[test]
++fn malformed_requests_are_refused_before_the_first_search_and_leave_the_budget_untouched() {
++    let (snapshot, order, table) = fixture(8);
++    let good = request(8, vec![site(0, 8), site(1, 8)]);
++    let mut stale = good.clone();
++    stale.observed_at = Tick(9);
++    let mut expired = good.clone();
++    expired.evidence_expires = Tick(10);
++    let mut duplicate = good.clone();
++    duplicate.withdrawing = vec![UnitId(1), UnitId(1)];
++    let mut zero = good.clone();
++    zero.withdrawing = vec![UnitId(0)];
++    let mut empty = good.clone();
++    empty.withdrawing.clear();
++    let mut too_many_sites = good.clone();
++    too_many_sites.sites = (0..65).map(|i| site(i, 1)).collect();
++    let mut bad_spacing = good.clone();
++    bad_spacing.spacing = f32::NAN;
++    let mut bad_arrival = good.clone();
++    bad_arrival.sites[1].arrival.radius = f32::NAN;
++    let mut bad_station = good.clone();
++    bad_station.sites[1].stations[0].radius = 0.;
++    let mut too_many_stations = good.clone();
++    too_many_stations.sites[1].stations = site(1, 8)
++        .stations
++        .into_iter()
++        .cycle()
++        .take(129)
++        .collect();
++    for (name, bad) in [
++        ("stale observation", stale),
++        ("expired evidence", expired),
++        ("duplicate withdrawing unit", duplicate),
++        ("zero unit id", zero),
++        ("empty roster", empty),
++        ("65 sites", too_many_sites),
++        ("non-finite spacing", bad_spacing),
++        ("non-finite arrival", bad_arrival),
++        ("zero station radius", bad_station),
++        ("129 stations", too_many_stations),
++    ] {
++        // The FIRST site is perfectly valid and would be searched; the defect is later or global. A refusal must
++        // therefore come before any search, not after the first site's work.
++        let mut budget = 256usize;
++        let result = assess_actor_refuges_budgeted(&snapshot, &order, &table, &bad, &[], &mut budget);
++        assert_eq!(result.unwrap_err(), RefugeError::InvalidFacts, "{name}");
++        assert_eq!(budget, 256, "{name}: a route search ran before validation");
++    }
++    // A request for a different mission or roster revision is refused the same way.
++    let mut wrong = good.clone();
++    wrong.roster_revision = 7;
++    let mut budget = 256usize;
++    assert!(assess_actor_refuges_budgeted(&snapshot, &order, &table, &wrong, &[], &mut budget).is_err());
++    assert_eq!(budget, 256);
++    // The good request spends exactly one search per station.
++    let mut budget = 256usize;
++    let (_, report) =
++        assess_actor_refuges_budgeted(&snapshot, &order, &table, &good, &[], &mut budget).unwrap();
++    assert_eq!((report.queries, report.deferred_sites), (16, 0));
++}
++
++#[test]
++fn validate_request_is_pure_and_matches_what_assess_refuges_enforces() {
++    let (snapshot, _, table) = fixture(8);
++    let good = request(8, vec![site(0, 8)]);
++    assert_eq!(validate_request(&snapshot, &good), Ok(()));
++    let mut bad = good.clone();
++    bad.observed_at = Tick(9);
++    assert_eq!(validate_request(&snapshot, &bad), Err(RefugeError::InvalidFacts));
++    assert_eq!(
++        assess_refuges(&snapshot, &table, &bad, &[]),
++        Err(RefugeError::InvalidFacts)
++    );
++    // The public selector's behaviour for a valid request is unchanged: it still assesses and recommends nothing
++    // without readiness.
++    let assessment = assess_refuges(&snapshot, &table, &good, &[]).unwrap();
++    assert!(assessment.recommended.is_none());
++}
++
++#[test]
++fn the_default_entry_point_applies_the_default_budget() {
++    let (snapshot, order, table) = fixture(128);
++    let request = request(128, (0..64).map(|i| site(i, 128)).collect());
++    // With the support ready, a site's route label decides its verdict: KnownClear sites can be recommended,
++    // deferred (UNKNOWN) sites report missing facts. So the budget is visible in the assessment itself.
++    let ready = [ReadinessFact {
++        unit: UnitId(900),
++        definition: "turret".into(),
++        weapon: 0,
++        observed_at: Tick(10),
++        expires: Tick(20),
++        ready: true,
++    }];
++    let default = assess_actor_refuges(&snapshot, &order, &table, &request, &ready).unwrap();
++    let mut budget = MAX_ROUTE_QUERIES_PER_ASSESSMENT;
++    let (budgeted, report) =
++        assess_actor_refuges_budgeted(&snapshot, &order, &table, &request, &ready, &mut budget).unwrap();
++    assert!(default == budgeted, "the default entry point IS the 256-search budget");
++    assert_eq!(report.queries, 256);
++    // An unbounded run searches more sites and therefore knows more routes.
++    let mut unbounded = usize::MAX;
++    let (all, all_report) =
++        assess_actor_refuges_budgeted(&snapshot, &order, &table, &request, &ready, &mut unbounded).unwrap();
++    assert!(all_report.queries > report.queries, "{all_report:?} vs {report:?}");
++    assert!(default != all, "the default budget visibly limits what is searched");
++    let missing = |a: &ArmedRefugeAssessment| {
++        a.candidates
++            .iter()
++            .filter(|c| c.failure == Some(NoUsefulSupport::FactsMissing))
++            .count()
++    };
++    assert!(missing(&default) > missing(&all));
++}
+diff --git a/crates/ach-minibar/src/lib.rs b/crates/ach-minibar/src/lib.rs
+index 8ca790f..e836745 100644
+--- a/crates/ach-minibar/src/lib.rs
++++ b/crates/ach-minibar/src/lib.rs
+@@ -5,2 +5,3 @@ mod evidence;
+ pub mod fixtures;
++pub mod weapon_readiness;
+ pub mod observation;
+diff --git b/crates/ach-minibar/src/weapon_readiness.rs b/crates/ach-minibar/src/weapon_readiness.rs
+new file mode 100644
+index 0000000..7f8d52d
+--- /dev/null
++++ b/crates/ach-minibar/src/weapon_readiness.rs
+@@ -0,0 +1,716 @@
++//! Current OWN ordinary-ground-weapon readiness for the armed-refuge selector (ACH-1218).
++//!
++//! The selector (`ach_core::armed_refuge`) accepts only fresh typed `ReadinessFact`s from an adapter and refuses to
++//! infer readiness from DPS, role or health. This module is that adapter. It reads the engine's recorded own-side
++//! weapon state (`World::own_weapon_facts`, which returns nothing for an entity the caller side does not own) and
++//! applies the engine's own firing gates, each justified from `minibar/src/engine.rs`:
++//! * the unit is alive and not stunned (`engine.rs` skips dead or stunned units in the weapon update);
++//! * the entity is active, enabled, powered and not assigned a builder task (`world.rs` clears orders of an entity
++//!   that cannot act);
++//! * the mount has finished reloading (`time + 1e-6 >= reload_until`) and is not mid-burst (`shots_left == 0`);
++//! * the owning side's stored resources cover the per-shot `energy_cost` and `metal_cost` (the firing path refuses
++//!   otherwise).
++//! A fact is emitted only when EVERY gate is known; a gate whose fact is unavailable emits nothing, so the selector
++//! reports `ReadinessUnknown` rather than a guess. `ready: false` is an explicit known-not-ready answer.
++//!
++//! What a fact is and is not: it is true at `observed_at` only. It guarantees neither future readiness, nor a
++//! visible target, bearing, line of fire, nor that the resource pool still covers the cost one step later. Manual-fire,
++//! stockpile, shield and interceptor mounts are never ordinary ground weapons and never produce a fact. No enemy
++//! state is read and no combat priority, rally or order is changed.
++use ach_core::armed_refuge::{ArmedDefinitionTable, ReadinessFact};
++use ach_core::{ActorSnapshot, Tick, UnitId, UnitRole};
++use minibar::{EntityId, World};
++
++/// Longest validity an adapter may assert for a fact. The selector additionally requires the fact to outlive the
++/// request's evidence window, so a longer window needs a fresh fact, not a longer assertion.
++pub const MAX_VALIDITY_TICKS: u64 = 30;
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum SkipReason {
++    /// The table's pinned catalog is not the catalog this world was built from.
++    CatalogMismatch,
++    /// The snapshot is not the world's current tick.
++    StaleSnapshot,
++    /// The snapshot's side is not the caller side.
++    WrongSide,
++    /// The engine returned no own-side facts: combat disabled, entity absent, or not owned by the caller side.
++    EngineFactsUnavailable,
++    /// The engine's definition name is not the snapshot's definition for this id.
++    DefinitionMismatch,
++    /// A table mount does not exist at that index, differs in range, or is not an ordinary ground weapon.
++    MountMismatch,
++    /// The table has no eligible weapon for this definition (unarmed, unknown or absent).
++    NotArmedInTable,
++}
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum NotReady {
++    NotAlive,
++    Stunned,
++    NotActive,
++    Disabled,
++    Unpowered,
++    Building,
++    Reloading,
++    MidBurst,
++    NoEnergy,
++    NoMetal,
++}
++
++#[derive(Clone, Debug, Default, PartialEq)]
++pub struct ReadinessReport {
++    pub facts: Vec<ReadinessFact>,
++    /// Why a whole report or one mount produced no fact. Unit-level reasons carry the unit; a world-level reason
++    /// (catalog, side, tick) carries `None`.
++    pub skipped: Vec<(Option<UnitId>, Option<usize>, SkipReason)>,
++    /// Known-not-ready mounts, with the first gate that failed.
++    pub not_ready: Vec<(UnitId, usize, NotReady)>,
++}
++
++pub struct ReadinessInputs<'a> {
++    pub snapshot: &'a ActorSnapshot,
++    pub table: &'a ArmedDefinitionTable,
++    /// SHA-256 of the catalog bytes the caller actually built the world from. Checked against the table's pin.
++    pub consumed_catalog_sha256: &'a str,
++    /// How long the assertion is offered as valid, 1..=`MAX_VALIDITY_TICKS`.
++    pub validity_ticks: u64,
++}
++
++/// Readiness of every static own structure the table arms, at the snapshot's tick. Own-side facts only.
++pub fn own_weapon_readiness(world: &World, side: u8, inputs: &ReadinessInputs<'_>) -> ReadinessReport {
++    let mut report = ReadinessReport::default();
++    let snapshot = inputs.snapshot;
++    if inputs.table.catalog_sha256 != inputs.consumed_catalog_sha256 {
++        report.skipped.push((None, None, SkipReason::CatalogMismatch));
++        return report;
++    }
++    if snapshot.side != side {
++        report.skipped.push((None, None, SkipReason::WrongSide));
++        return report;
++    }
++    if snapshot.tick.0 != world.tick {
++        report.skipped.push((None, None, SkipReason::StaleSnapshot));
++        return report;
++    }
++    if inputs.validity_ticks == 0 || inputs.validity_ticks > MAX_VALIDITY_TICKS {
++        return report;
++    }
++    let Some(expires) = snapshot.tick.0.checked_add(inputs.validity_ticks).map(Tick) else {
++        return report;
++    };
++    for unit in &snapshot.units {
++        if unit.role != UnitRole::Structure || unit.health <= 0.0 {
++            continue;
++        }
++        let Some(weapons) = inputs.table.definitions.get(&unit.definition) else {
++            report.skipped.push((Some(unit.id), None, SkipReason::NotArmedInTable));
++            continue;
++        };
++        if weapons.is_empty() {
++            report.skipped.push((Some(unit.id), None, SkipReason::NotArmedInTable));
++            continue;
++        }
++        let Some(facts) = world.own_weapon_facts(side, EntityId::from_raw(unit.id.0)) else {
++            report
++                .skipped
++                .push((Some(unit.id), None, SkipReason::EngineFactsUnavailable));
++            continue;
++        };
++        if facts.definition != unit.definition {
++            report.skipped.push((Some(unit.id), None, SkipReason::DefinitionMismatch));
++            continue;
++        }
++        for weapon in weapons {
++            let Some(mount) = facts.mounts.get(weapon.index) else {
++                report
++                    .skipped
++                    .push((Some(unit.id), Some(weapon.index), SkipReason::MountMismatch));
++                continue;
++            };
++            let ordinary = !mount.manual_fire && !mount.stockpile && !mount.shield && !mount.interceptor;
++            if !ordinary || (mount.range - weapon.range).abs() > 1e-3 {
++                report
++                    .skipped
++                    .push((Some(unit.id), Some(weapon.index), SkipReason::MountMismatch));
++                continue;
++            }
++            let gate = not_ready(&facts, mount, snapshot.resources);
++            if let Some(reason) = gate {
++                report.not_ready.push((unit.id, weapon.index, reason));
++            }
++            report.facts.push(ReadinessFact {
++                unit: unit.id,
++                definition: unit.definition.clone(),
++                weapon: weapon.index,
++                observed_at: snapshot.tick,
++                expires,
++                ready: gate.is_none(),
++            });
++        }
++    }
++    report
++}
++
++/// The engine's firing gates for one mount, first failure wins. `None` means every gate known to this module holds.
++/// Pure over recorded engine facts, so each gate is tested directly.
++pub fn not_ready(
++    facts: &minibar::OwnWeaponFacts,
++    mount: &minibar::MountFacts,
++    resources: ach_core::ResourceAmount,
++) -> Option<NotReady> {
++    if !facts.alive {
++        Some(NotReady::NotAlive)
++    } else if facts.stunned {
++        Some(NotReady::Stunned)
++    } else if !facts.active {
++        Some(NotReady::NotActive)
++    } else if !facts.enabled {
++        Some(NotReady::Disabled)
++    } else if !facts.powered {
++        Some(NotReady::Unpowered)
++    } else if facts.building {
++        Some(NotReady::Building)
++    } else if mount.reload_remaining > 0.0 {
++        Some(NotReady::Reloading)
++    } else if mount.shots_left > 0 {
++        Some(NotReady::MidBurst)
++    } else if f64::from(mount.energy_cost.max(0.0)) > resources.energy + 1e-9 {
++        Some(NotReady::NoEnergy)
++    } else if f64::from(mount.metal_cost.max(0.0)) > resources.metal + 1e-9 {
++        Some(NotReady::NoMetal)
++    } else {
++        None
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use ach_core::armed_refuge::DefinitionWeapon;
++    use minibar::{EntityLifecycle, Vec2, WeaponDef};
++    use std::collections::BTreeMap;
++    use std::sync::Arc;
++
++    const SHA: &str = "abababababababababababababababababababababababababababababababab";
++
++    fn turret_def(energy_cost: f32) -> minibar::UnitDef {
++        let mut d = crate::fixtures::synthetic_unit("turret", 300.0);
++        d.strategic.is_mobile = false;
++        d.strategic.is_building = true;
++        d.strategic.movement_class = None;
++        d.strategic.footprint = [2, 2];
++        d.movement.max_speed = 0.0;
++        d.weapons = vec![
++            WeaponDef {
++                name: "ordinary".into(),
++                range: 300.0,
++                damage: 40.0,
++                reload: 1.0,
++                hitscan: true,
++                turret: true,
++                energy_cost,
++                ..Default::default()
++            },
++            WeaponDef {
++                name: "manual".into(),
++                range: 400.0,
++                damage: 40.0,
++                reload: 1.0,
++                hitscan: true,
++                turret: true,
++                manual_fire: true,
++                ..Default::default()
++            },
++            WeaponDef {
++                name: "stockpiled".into(),
++                range: 500.0,
++                damage: 40.0,
++                reload: 1.0,
++                hitscan: true,
++                turret: true,
++                stockpile: true,
++                stockpile_time: 1.0,
++                stockpile_limit: 1,
++                ..Default::default()
++            },
++        ];
++        d
++    }
++
++    fn world(energy_cost: f32, combat: bool) -> World {
++        let catalog = Arc::new(
++            minibar::WorldCatalog::new(vec![
++                crate::fixtures::synthetic_unit("fixture-ranger", 100.0),
++                turret_def(energy_cost),
++            ])
++            .unwrap(),
++        );
++        let config = minibar::WorldConfig {
++            observation_policy: minibar::ObservationPolicy::Filtered {
++                line_of_sight_range: 700.0,
++                radar_range: 0.0,
++                radar_position_resolution: 0.0,
++                remember_last_seen: true,
++            },
++            ..Default::default()
++        };
++        let mut w = World::new(crate::fixtures::flat_map(1024.0, 512.0), catalog, config).unwrap();
++        if combat {
++            w.enable_combat(7, "BOT", 16.0).unwrap();
++        }
++        w
++    }
++
++    /// Spawn and take one native step: the combat runtime registers a new entity at the next step, and until then
++    /// the engine has no weapon state for it (which the accessor reports as unknown).
++    fn spawn(world: &mut World, side: u8, name: &str, x: f32) -> EntityId {
++        let definition = world.catalog.id(name).unwrap();
++        let id = world
++            .spawn_active(
++                side,
++                definition,
++                Vec2::new(x, 200.0),
++                minibar::placement::BuildFacing::East,
++            )
++            .unwrap();
++        world.step();
++        id
++    }
++
++    fn table(weapons: Vec<DefinitionWeapon>) -> ArmedDefinitionTable {
++        ArmedDefinitionTable {
++            catalog_sha256: SHA.into(),
++            definitions: BTreeMap::from([("turret".to_string(), weapons)]),
++        }
++    }
++    fn ordinary() -> Vec<DefinitionWeapon> {
++        vec![DefinitionWeapon {
++            index: 0,
++            range: 300.0,
++        }]
++    }
++
++    fn run(world: &World, table: &ArmedDefinitionTable) -> (ActorSnapshot, ReadinessReport) {
++        let snapshot = crate::observation::actor_snapshot(world, 0).unwrap();
++        let report = own_weapon_readiness(
++            world,
++            0,
++            &ReadinessInputs {
++                snapshot: &snapshot,
++                table,
++                consumed_catalog_sha256: SHA,
++                validity_ticks: 5,
++            },
++        );
++        (snapshot, report)
++    }
++
++    fn facts() -> minibar::OwnWeaponFacts {
++        minibar::OwnWeaponFacts {
++            tick: 10,
++            owner: 0,
++            definition: "turret".into(),
++            active: true,
++            enabled: true,
++            powered: true,
++            building: false,
++            alive: true,
++            stunned: false,
++            combat_time: 1.0,
++            mounts: vec![],
++        }
++    }
++    fn mount() -> minibar::MountFacts {
++        minibar::MountFacts {
++            index: 0,
++            name: "ordinary".into(),
++            range: 300.0,
++            manual_fire: false,
++            stockpile: false,
++            shield: false,
++            interceptor: false,
++            energy_cost: 5.0,
++            metal_cost: 2.0,
++            reload_remaining: 0.0,
++            shots_left: 0,
++            stockpiled_rounds: 0,
++        }
++    }
++
++    #[test]
++    fn every_firing_gate_is_checked_in_order_and_a_fully_ready_mount_has_none() {
++        let rich = ach_core::ResourceAmount::new(100.0, 100.0);
++        assert_eq!(not_ready(&facts(), &mount(), rich), None);
++        let cases: Vec<(NotReady, Box<dyn Fn(&mut minibar::OwnWeaponFacts, &mut minibar::MountFacts)>)> = vec![
++            (NotReady::NotAlive, Box::new(|f, _| f.alive = false)),
++            (NotReady::Stunned, Box::new(|f, _| f.stunned = true)),
++            (NotReady::NotActive, Box::new(|f, _| f.active = false)),
++            (NotReady::Disabled, Box::new(|f, _| f.enabled = false)),
++            (NotReady::Unpowered, Box::new(|f, _| f.powered = false)),
++            (NotReady::Building, Box::new(|f, _| f.building = true)),
++            (NotReady::Reloading, Box::new(|_, m| m.reload_remaining = 0.25)),
++            (NotReady::MidBurst, Box::new(|_, m| m.shots_left = 2)),
++        ];
++        for (expected, edit) in cases {
++            let (mut f, mut m) = (facts(), mount());
++            edit(&mut f, &mut m);
++            assert_eq!(not_ready(&f, &m, rich), Some(expected), "{expected:?}");
++        }
++        // Resources: exactly enough passes; one short of either pool fails with its own reason.
++        let exact = ach_core::ResourceAmount::new(2.0, 5.0);
++        assert_eq!(not_ready(&facts(), &mount(), exact), None);
++        assert_eq!(
++            not_ready(&facts(), &mount(), ach_core::ResourceAmount::new(2.0, 4.9)),
++            Some(NotReady::NoEnergy)
++        );
++        assert_eq!(
++            not_ready(&facts(), &mount(), ach_core::ResourceAmount::new(1.9, 5.0)),
++            Some(NotReady::NoMetal)
++        );
++        // The first failing gate wins (a dead unit is not also reported as reloading).
++        let (mut f, mut m) = (facts(), mount());
++        f.alive = false;
++        m.reload_remaining = 1.0;
++        assert_eq!(not_ready(&f, &m, rich), Some(NotReady::NotAlive));
++    }
++
++    #[test]
++    fn a_ready_own_ordinary_mount_yields_one_fact_valid_only_at_its_tick() {
++        let mut w = world(0.0, true);
++        let id = spawn(&mut w, 0, "turret", 200.0);
++        let (snapshot, report) = run(&w, &table(ordinary()));
++        assert_eq!(report.facts.len(), 1, "{report:?}");
++        let fact = &report.facts[0];
++        assert_eq!(fact.unit, UnitId(id.to_raw()));
++        assert_eq!(fact.definition, "turret");
++        assert_eq!(fact.weapon, 0);
++        assert!(fact.ready);
++        assert_eq!(fact.observed_at, snapshot.tick);
++        assert_eq!(fact.expires, Tick(snapshot.tick.0 + 5));
++        assert!(report.not_ready.is_empty() && report.skipped.is_empty());
++    }
++
++    #[test]
++    fn an_entity_the_caller_does_not_own_or_that_is_gone_or_has_no_combat_state_certifies_nothing() {
++        let mut w = world(0.0, true);
++        let own = spawn(&mut w, 0, "turret", 200.0);
++        let enemy = spawn(&mut w, 1, "turret", 800.0);
++        // The engine accessor itself refuses to describe the other side's entity.
++        assert!(w.own_weapon_facts(0, enemy).is_none());
++        assert!(w.own_weapon_facts(1, enemy).is_some());
++        assert!(w.own_weapon_facts(0, own).is_some());
++        // A snapshot that CLAIMS the enemy entity as own (wrong owner): skipped, never a fact.
++        let (mut snapshot, _) = run(&w, &table(ordinary()));
++        let mut claimed = snapshot.units.iter().find(|u| u.id == UnitId(own.to_raw())).unwrap().clone();
++        claimed.id = UnitId(enemy.to_raw());
++        snapshot.units.push(claimed);
++        let report = own_weapon_readiness(
++            &w,
++            0,
++            &ReadinessInputs {
++                snapshot: &snapshot,
++                table: &table(ordinary()),
++                consumed_catalog_sha256: SHA,
++                validity_ticks: 5,
++            },
++        );
++        assert_eq!(report.facts.len(), 1);
++        assert!(report.facts.iter().all(|f| f.unit == UnitId(own.to_raw())));
++        assert!(report
++            .skipped
++            .contains(&(Some(UnitId(enemy.to_raw())), None, SkipReason::EngineFactsUnavailable)));
++        // A destroyed entity the snapshot still lists is unavailable, not ready and not "dead".
++        assert!(w.destroy_entity(own));
++        let report = own_weapon_readiness(
++            &w,
++            0,
++            &ReadinessInputs {
++                snapshot: &snapshot,
++                table: &table(ordinary()),
++                consumed_catalog_sha256: SHA,
++                validity_ticks: 5,
++            },
++        );
++        assert!(report.facts.is_empty());
++        // No combat runtime at all: unknown.
++        let mut bare = world(0.0, false);
++        spawn(&mut bare, 0, "turret", 200.0);
++        let (_, report) = run(&bare, &table(ordinary()));
++        assert!(report.facts.is_empty());
++        assert_eq!(report.skipped[0].2, SkipReason::EngineFactsUnavailable);
++    }
++
++    #[test]
++    fn inactive_disabled_and_unpowered_entities_are_known_not_ready() {
++        for (edit, expected) in [
++            (0, NotReady::NotActive),
++            (1, NotReady::Disabled),
++            (2, NotReady::Unpowered),
++        ] {
++            let mut w = world(0.0, true);
++            let id = spawn(&mut w, 0, "turret", 200.0);
++            let entity = w.entities.get_mut(id).unwrap();
++            match edit {
++                0 => entity.lifecycle = EntityLifecycle::UnderConstruction,
++                1 => entity.enabled = false,
++                _ => entity.powered = false,
++            }
++            let (_, report) = run(&w, &table(ordinary()));
++            assert_eq!(report.facts.len(), 1, "{expected:?}: {report:?}");
++            assert!(!report.facts[0].ready, "{expected:?}");
++            assert_eq!(report.not_ready[0].2, expected);
++        }
++    }
++
++    #[test]
++    fn a_cooling_mount_is_not_ready_and_becomes_ready_again_after_its_reload() {
++        let mut w = world(0.0, true);
++        let id = spawn(&mut w, 0, "turret", 200.0);
++        let target = spawn(&mut w, 1, "fixture-ranger", 300.0);
++        let mut cooled = false;
++        for _ in 0..90 {
++            w.step();
++            if w.own_weapon_facts(0, id).unwrap().mounts[0].reload_remaining > 0.0 {
++                cooled = true;
++                break;
++            }
++        }
++        assert!(cooled, "the turret never fired at a target 100 units away");
++        let (_, report) = run(&w, &table(ordinary()));
++        assert_eq!(report.facts.len(), 1, "{report:?}");
++        assert!(!report.facts[0].ready);
++        assert_eq!(report.not_ready[0].2, NotReady::Reloading);
++        // Remove the target; the reload completes and the same mount reads ready.
++        assert!(w.destroy_entity(target));
++        for _ in 0..90 {
++            w.step();
++        }
++        let (_, report) = run(&w, &table(ordinary()));
++        assert!(report.facts[0].ready, "{report:?}");
++        assert!(report.not_ready.is_empty());
++    }
++
++    #[test]
++    fn missing_energy_makes_a_known_not_ready_fact_and_enough_makes_it_ready() {
++        let mut w = world(1.0e9, true);
++        spawn(&mut w, 0, "turret", 200.0);
++        let (mut snapshot, report) = run(&w, &table(ordinary()));
++        assert!(!report.facts[0].ready);
++        assert_eq!(report.not_ready[0].2, NotReady::NoEnergy);
++        snapshot.resources = ach_core::ResourceAmount::new(0.0, 2.0e9);
++        let report = own_weapon_readiness(
++            &w,
++            0,
++            &ReadinessInputs {
++                snapshot: &snapshot,
++                table: &table(ordinary()),
++                consumed_catalog_sha256: SHA,
++                validity_ticks: 5,
++            },
++        );
++        assert!(report.facts[0].ready, "{report:?}");
++    }
++
++    #[test]
++    fn manual_stockpile_unknown_and_range_mismatched_mounts_never_produce_a_fact() {
++        let mut w = world(0.0, true);
++        spawn(&mut w, 0, "turret", 200.0);
++        let weapons = vec![
++            DefinitionWeapon {
++                index: 0,
++                range: 300.0,
++            },
++            DefinitionWeapon {
++                index: 1,
++                range: 400.0,
++            }, // manual-fire mount
++            DefinitionWeapon {
++                index: 2,
++                range: 500.0,
++            }, // stockpile mount
++            DefinitionWeapon {
++                index: 7,
++                range: 300.0,
++            }, // no such mount
++        ];
++        let (_, report) = run(&w, &table(weapons));
++        assert_eq!(report.facts.len(), 1);
++        assert_eq!(report.facts[0].weapon, 0);
++        for index in [1, 2, 7] {
++            assert!(
++                report.skipped.iter().any(|s| s.1 == Some(index) && s.2 == SkipReason::MountMismatch),
++                "mount {index}: {:?}",
++                report.skipped
++            );
++        }
++        // A table range that is not the engine's range for that index is a mismatch, not a guess.
++        let (_, wrong_range) = run(
++            &w,
++            &table(vec![DefinitionWeapon {
++                index: 0,
++                range: 301.0,
++            }]),
++        );
++        assert!(wrong_range.facts.is_empty());
++        assert_eq!(wrong_range.skipped[0].2, SkipReason::MountMismatch);
++    }
++
++    #[test]
++    fn stale_snapshots_other_sides_catalog_and_definition_mismatches_and_bad_validity_certify_nothing() {
++        let mut w = world(0.0, true);
++        spawn(&mut w, 0, "turret", 200.0);
++        let (snapshot, _) = run(&w, &table(ordinary()));
++        let inputs = |snapshot: &ActorSnapshot, table: &ArmedDefinitionTable, sha: &'static str, validity| {
++            own_weapon_readiness(
++                &w,
++                0,
++                &ReadinessInputs {
++                    snapshot,
++                    table,
++                    consumed_catalog_sha256: sha,
++                    validity_ticks: validity,
++                },
++            )
++        };
++        assert_eq!(inputs(&snapshot, &table(ordinary()), SHA, 5).facts.len(), 1);
++        // Catalog pin: the table is for another catalog.
++        let other = "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd";
++        let report = inputs(&snapshot, &table(ordinary()), other, 5);
++        assert!(report.facts.is_empty());
++        assert_eq!(report.skipped[0].2, SkipReason::CatalogMismatch);
++        // Definition: the snapshot calls this id something the engine does not.
++        let mut renamed = snapshot.clone();
++        renamed.units.iter_mut().for_each(|u| u.definition = "other-turret".into());
++        let renamed_table = ArmedDefinitionTable {
++            catalog_sha256: SHA.into(),
++            definitions: BTreeMap::from([("other-turret".to_string(), ordinary())]),
++        };
++        let report = inputs(&renamed, &renamed_table, SHA, 5);
++        assert!(report.facts.is_empty());
++        assert_eq!(report.skipped[0].2, SkipReason::DefinitionMismatch);
++        // Unarmed or absent in the table.
++        let unarmed = table(vec![]);
++        assert_eq!(inputs(&snapshot, &unarmed, SHA, 5).skipped[0].2, SkipReason::NotArmedInTable);
++        // Validity bounds.
++        assert!(inputs(&snapshot, &table(ordinary()), SHA, 0).facts.is_empty());
++        assert!(inputs(&snapshot, &table(ordinary()), SHA, MAX_VALIDITY_TICKS + 1).facts.is_empty());
++        assert_eq!(inputs(&snapshot, &table(ordinary()), SHA, MAX_VALIDITY_TICKS).facts.len(), 1);
++        // A snapshot for the other side.
++        let report = own_weapon_readiness(
++            &w,
++            1,
++            &ReadinessInputs {
++                snapshot: &snapshot,
++                table: &table(ordinary()),
++                consumed_catalog_sha256: SHA,
++                validity_ticks: 5,
++            },
++        );
++        assert_eq!(report.skipped[0].2, SkipReason::WrongSide);
++        // Stale: the world has stepped since the snapshot was taken.
++        w.step();
++        let stale = own_weapon_readiness(
++            &w,
++            0,
++            &ReadinessInputs {
++                snapshot: &snapshot,
++                table: &table(ordinary()),
++                consumed_catalog_sha256: SHA,
++                validity_ticks: 5,
++            },
++        );
++        assert!(stale.facts.is_empty());
++        assert_eq!(stale.skipped[0].2, SkipReason::StaleSnapshot);
++    }
++
++    #[test]
++    fn only_static_own_structures_are_described_and_mobile_units_never_are() {
++        let mut w = world(0.0, true);
++        spawn(&mut w, 0, "turret", 200.0);
++        spawn(&mut w, 0, "fixture-ranger", 250.0);
++        spawn(&mut w, 1, "turret", 800.0);
++        let (snapshot, report) = run(&w, &table(ordinary()));
++        let own_structures: Vec<_> = snapshot
++            .units
++            .iter()
++            .filter(|u| u.role == UnitRole::Structure)
++            .map(|u| u.id)
++            .collect();
++        assert_eq!(report.facts.len(), own_structures.len());
++        assert!(report.facts.iter().all(|f| own_structures.contains(&f.unit)));
++    }
++
++    #[test]
++    fn real_facts_feed_the_existing_selector_and_a_cooling_mount_is_not_support() {
++        use ach_core::armed_refuge::{
++            NoUsefulSupport, RefugeRequest, RefugeRoute, RefugeSite, RefugeStation, assess_refuges,
++        };
++        use ach_core::{MissionId, MissionKey, Point2, Region};
++        let request = |tick: Tick, support: UnitId| RefugeRequest {
++            mission: MissionKey {
++                id: MissionId(1),
++                revision: 1,
++            },
++            roster_revision: 0,
++            observed_at: tick,
++            evidence_expires: Tick(tick.0 + 3),
++            withdrawing: vec![UnitId(77)],
++            sites: vec![RefugeSite {
++                support,
++                arrival: Region {
++                    center: Point2::new(300.0, 200.0),
++                    radius: 20.0,
++                },
++                entry: Point2::new(290.0, 200.0),
++                stations: vec![RefugeStation {
++                    unit: UnitId(77),
++                    position: Point2::new(300.0, 200.0),
++                    radius: 5.0,
++                }],
++                route: RefugeRoute::KnownClear,
++            }],
++            spacing: 0.0,
++        };
++        let mut w = world(0.0, true);
++        let id = spawn(&mut w, 0, "turret", 200.0);
++        let support = UnitId(id.to_raw());
++        let t = table(ordinary());
++        let (snapshot, report) = run(&w, &t);
++        let ready = assess_refuges(&snapshot, &t, &request(snapshot.tick, support), &report.facts).unwrap();
++        assert_eq!(ready.recommended, Some(0), "{ready:?}");
++        // Without any readiness fact the selector refuses on its own; with a known-not-ready fact it does too.
++        let none = assess_refuges(&snapshot, &t, &request(snapshot.tick, support), &[]).unwrap();
++        assert_eq!(none.no_useful_support, Some(NoUsefulSupport::ReadinessUnknown));
++        spawn(&mut w, 1, "fixture-ranger", 300.0);
++        for _ in 0..90 {
++            w.step();
++            if w.own_weapon_facts(0, id).unwrap().mounts[0].reload_remaining > 0.0 {
++                break;
++            }
++        }
++        let (snapshot, report) = run(&w, &t);
++        assert!(!report.facts[0].ready);
++        let cooling = assess_refuges(&snapshot, &t, &request(snapshot.tick, support), &report.facts).unwrap();
++        assert!(cooling.recommended.is_none());
++        assert_eq!(cooling.no_useful_support, Some(NoUsefulSupport::ReadinessUnknown));
++    }
++
++    #[test]
++    fn a_mobile_unit_is_never_described_even_if_the_table_lists_its_definition() {
++        let mut w = world(0.0, true);
++        spawn(&mut w, 0, "fixture-ranger", 250.0);
++        let table = ArmedDefinitionTable {
++            catalog_sha256: SHA.into(),
++            definitions: BTreeMap::from([(
++                "fixture-ranger".to_string(),
++                vec![DefinitionWeapon {
++                    index: 0,
++                    range: 100.0,
++                }],
++            )]),
++        };
++        let (snapshot, report) = run(&w, &table);
++        assert!(snapshot.units.iter().any(|u| u.definition == "fixture-ranger"));
++        assert!(report.facts.is_empty() && report.skipped.is_empty(), "{report:?}");
++    }
++}

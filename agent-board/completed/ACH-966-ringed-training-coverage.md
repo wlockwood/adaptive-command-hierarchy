@@ -1,0 +1,81 @@
+# ACH-966: translated ringed-family coverage study
+
+**Complete, final owned outer exit zero at 2026-10-21 20:28:10 UTC. Both 2048-update arms and all 1328 logical qualification cells completed. Neither arm produced a changed raw actor that passed all ten safety cells, or a faster-safe raw actor; both selected actors also fail ordinary casualty gates. No model/default promotion or P3 replication trigger.** See the [final ACH-972 report](ACH-972-training-outcome-report.md) and [tracked qualification summary](../../design-docs/qualification/2026-10-21-ringed-coverage-training.json).
+
+## Historical declaration and early progress
+
+The original launch/declaration text below is preserved as a dated historical record. Its active/pending statements describe launch and early progress, not current status. Final outcomes follow at the end.
+
+**Historical launch/progress record (2026-10-21 19:59–20:01 UTC): both root-authorized 2048-update training arms launched at 19:59:35–36 UTC. Qualification has not started.** The tracked outer orchestrator is PID 85064; owned trainer PIDs are 73908 InitialReference and 74688 GAE. Each startup receipt verifies a live process, exact frozen executable path and trainer hash. The first checked progress at 19:59:41 UTC is 4/2048 and 5/2048 updates, respectively; no actual full-training exit receipt is present yet. Two earlier authorized one-update smokes observed actual exit zero; their performance scores were not used. Main source, the actual sibling, original development inputs and previous evidence remain read only.
+
+Launch milestone at **20:01:09 UTC** (`launch-progress.json`): InitialReference 111/2048, 1386 episodes, 2,128,104 native ticks, selected iteration 62; GAE 117/2048, 1452 episodes, 2,107,565 ticks, selected iteration 2. Startup-inclusive rates are approximately 1.18/1.25 updates/s (14.2/15.0 post-initialization episodes/s), suggesting roughly 26–28 minutes remaining in training if sustained. This is an early window, not final campaign throughput or evidence of a safe learned gain. Both actual-exit receipts remain absent and automatic qualification remains unstarted.
+
+This is the root-declared adjustment to [ACH-901 §6 E1](ACH-901-report.md): append a **distinct +128 Z translation**, rather than a byte-identical development copy at another path. The workflow's family/ancestry split contract ([workflow §3.1](../../design-docs/AI-Training-Workflow-v2.md#31-before-training)) still matters: translated ringed training and original ringed development are near-clones of the same family. This is explicitly a **coverage/rehearsal experiment**, not held-out generalization, transfer, an assessment result or a promotion candidate. The native train/development path-disjointness guard is retained, and preparation also verifies content-hash disjointness. No sealed inputs were inspected.
+
+The new fixture is `train/02-raid-ringed-nest-zplus128.json`, SHA-256 `898767d0da89984aa0f0de28e902e7b6abde0e03bec61651b0f01a8abfb8ce4d`. Before authoring it, inventory found 17 `{x,z}` objects: **12 spawn positions, both bots' two rallies and two region centers**, plus `map_size` dimensions. Exactly those 16 world-point Z fields increase by 128; dimensions, X coordinates and every other parsed field remain unchanged. The complete parsed-difference proof restores the original points and compares the entire scenario. No unit, stat, goal, deadline, force, sensor, reward, heading, mission target or other configuration changes.
+
+All translated coordinates are in the unchanged 3072×1536 map bounds. The original map has uniform zero heights, all declared movement grids fully passable, zero water level, and empty metal/geothermal/static-feature lists. Map/catalog/model bytes remain unchanged. Translating preserves relative unit/objective geometry but changes distances to map boundaries; no translation-invariance or equal difficulty is assumed. Original development scenario bytes are unchanged. `translation-receipt.json` preserves the complete point inventory, before/after coordinates and map hash before smoke execution.
+
+| Setting | Both prepared arms |
+|---|---|
+| Optimization seed / budget | 67 / 2048 updates |
+| Training cases/seeds | Original favorable + moderate, appended translated ringed / 7 and 19 |
+| Development cases/seeds | Original defend, ringed, withdraw / 31 and 43; six unchanged cells |
+| Workers | One per arm, two total |
+| Archives | Every 32 updates: all 65 native raw actors 0..2048, plus exact selected actor |
+| Other settings | Original rewards, model/features, teacher, hyperparameters, observations, authority and executor unchanged |
+| Arm difference | Explicit `initial_reference` versus omitted/default GAE only |
+
+Full parsed config comparison against ACH-910 and ACH-926 changes **only** the appended train path and iterations 4096→2048. Resources retain their original relative paths inside fresh copied bundles; their bytes match. Between new arms, removing the explicit InitialReference baseline field recovers the complete GAE config. Optimization seed stays 67; native train/development seeds remain disjoint. Each original scenario, resource and initializer file is verified byte exact. The intrinsic exposure change is **six sampled train episodes/update instead of four**, while development remains six episodes/update. The InitialReference arm additionally constructs six frozen-reference episodes rather than four. Family overlap and increased per-update exposure are explicit, so this is not a single-variable guarantee about unseen families.
+
+The exact frozen old qualified binaries are used: trainer `32299108d801d8dcfb817d977ba387e25385c7c3ff57bac99fa09eca7203cb57`, runner `62b8fd167baa2b2a040913928eeba98d8cb31875656cac5c8178cd30082dc7fa`, source archive `4793c546a326b3245964094a82769f24846207c3bab79a9091105306afa70b12`, initializer `a4069e0c50c418245fef5e3202a4ce3bae2c83afeca4e097112c38ba1fb67b68`. All 141 archived ACH members match their source receipt. Smoke build identity confirms native `6425aad742f1fb46`. These runs use the old qualified v3 separated executor with **shared focus absent/Off**; they do not use the current shared-focus implementation or claim to repair its ACH-963/965 regressions. No source edits or builds were performed.
+
+Smoke inputs were separately frozen after the full input/translation declaration and before smoke outcomes. Each smoke config differs from its full config only by iterations 2048→1. Counts, report/checkpoint/history coherence, actor0 hash, worker/seed settings, reference presence, build identity and tracked actual exit were verified; losses/reward quality were not assessed.
+
+| One-update smoke | Actual exit | Completed episodes | Native ticks | Checkpoint/report/history |
+|---|---:|---:|---:|---|
+| InitialReference | 0 | 66 | 100675 | Coherent |
+| GAE | 0 | 60 | 93259 | Coherent |
+
+The episode counts include initialization, scripted baselines, initial train/development evaluation, and one update; they are not per-update rollout sizes. Since every additional update adds 6 sampled train + 6 development episodes, expected final counts are **24,630 InitialReference and 24,624 GAE**, or **49,254 episodes across the full pair**. The two smoke jobs add 126 separately recorded episodes. Completion will be based on the owned child `final-process.json` exit receipts, never disappearance of a PID.
+
+After separate root launch approval, the prepared orchestrator launches only these two fresh 2048 jobs, refuses existing output directories, verifies hashes/disk space, and persists progress. **Qualification starts only after both actual training exits are zero.** It requires exact completed iteration/episode/native-tick coherence across checkpoints, reports and all 2048 history rows; validates all 65 raw policies and metadata against input/build/iteration/policy hashes; binds raw2048 to the latest checkpoint actor; and binds the selected policy to checkpoint `best_actor`, not the latest actor. Partial/failing training cannot start qualification.
+
+Automatic qualification predeclares **132 logical actors × 10 original ordinary cells = 1320 cells**, plus four original hard report-only cells for each arm's selected actor (8 logical cells). Every raw actor is included; no sparse cohort or early safety stopping. Exact full actor-content, case, normalized config, resource and native evidence permits cache reuse, including the original initializer and compatible completed screens; labels or arm names never establish reuse. Worst-case new cells after original-initializer reuse: **1308 including hard controls**. All failed goals/casualty cells remain in the outcome table. Compact qualification has no firing counters; any later full capture requires a separately authorized review.
+
+Ordinary gates are unchanged: all ten requested goals and actor/referee completion, zero rejects/disagreements, each case at or below **both initializer and production C1 Off loss budgets**, and six original Raid first-success clocks summing **below 7077** for faster-safe status. Whole-episode time is also reported. Selected hard controls remain report-only and cannot influence acceptance, training, tuning or thresholds. No assessment/transfer cases are part of this study.
+
+Claude's predictions are retained as hypotheses, with the translation-variant limitation made explicit:
+
+- **P1:** sampled translated-ringed losses trend toward the original greedy ringed reference of two during the first 512 updates; favorable sampled failure rates stay ≤3% InitialReference and ≤1% GAE. The translated fixture's initial greedy baseline must be reported rather than assumed equal to the original.
+- **P2:** mean original-ringed greedy losses over archived iterations 512..2048 are ≤2.5 in at least one arm. This is familiar-family retention, not held-out generalization.
+- **P3:** at least one of the 64 post-initialization raw archives per arm passes every unchanged ordinary safety gate with Raid sum <7077. Selected actor results will be reported separately; a selected-only success will not be silently counted as the raw-archive prediction. A success would justify seed-73 replication and later full review, not promotion. Claude's original expectation was roughly 6600–6900 and about one-third chance; those are forecasts, not measured outcomes.
+
+Cost is approximately 49.3k full-training episodes plus at most 1308 genuinely new compact qualification cells. Based on earlier measured throughput, the pair may take roughly 20 minutes, with substantial scenario/runtime variance. The frozen cost receipt budgets 40 MiB future training outputs and 32,636,928 bytes qualification outputs: **74,579,968 bytes total future outputs**, below 80 MB. Frozen executables/source/helper copies occupy an additional 9,422,914 bytes, plus small per-arm input/receipt copies. Preparation free space was ~1.76 GB; the 1 GiB guard applies before every training/native launch. Training and qualification each have at most two workers and never overlap.
+
+Review identities:
+
+- Full input manifest: `3b60dc428477dc53437d69645f034460132de84d6f8967c1819abce37f43ed49`.
+- Readiness receipt: `961ca6baeaf5d30d8f43ed73c2197fb9020b1be8552e4164c356162cd0b9cc46`.
+- Orchestrator: `b56a5a1828294331c09909737e67ad1702f661be5cbc34cc210c7dbffbf0ba3c`.
+- Smoke result: `8a862f8a77fb31f48546d0b76097069eeeed675efeefcf0e0183393a9dfe6372`.
+
+All scripts are under `runs/ach-966`; `readiness.json` binds their exact hashes, frozen helper/source/cost identities and 94 input paths. `validate_ready.py` passed input closure, content/path disjointness, unchanged original bytes, expected episode arithmetic, source/model/binary checks, smoke actual exits, fresh full-output paths and unchanged Off flags. Python syntax checks passed; an orchestrator invocation without `--launch` exited without creating a training process. Root subsequently approved the manifest/scripts and full bounded launch. `root-launch-authorization.json`, `orchestrator-job.json`, `outer-launcher-receipt.json`, outer/inner owned-Popen receipts and `status.json` retain that launch and live stage. Historical old-run and smoke evidence is preserved. Full training and automatic post-exit qualification remain in progress/pending respectively; no completion, learned improvement or promotion is claimed.
+
+
+## Final outcome (2026-10-21 20:28 UTC)
+
+Both owned trainers actually exited0: InitialReference at 20:27:11.119712 UTC, GAE at 20:25:33.295536 UTC. Exact2048 history/checkpoint/report closure holds, with24630/24624 episodes and 37711608/35859797 native ticks:49254 full-training episodes and 73571405 ticks total. Automatic qualification then completed; the owned outer orchestrator exited0 at 20:28:10.619496 UTC. Final actual-exit and input/source/archive/actor/metric hashes were verified by the prepared ACH-972 analyzer.
+
+The complete cohort is 65 raw+1 selected per arm:1320 ordinary logical cells plus8 selected hard report-only cells,1328 total. There are 1318 unique metrics paths: 1308 genuinely new actual-exit-zero jobs and 10 reused initializer metrics representing 20 logical cells. All raw archives and failed cells remain present; no early safety stop or sparse screen was used.
+
+- **P1 mixed:** first 512 favorable qualified-failure bounds pass,29/1024=2.83203125%≤3% InitialReference and 6/1024=0.5859375%≤1% GAE. The separately authorized exact two translated-initializer checks establish3losses on both seeds, with stored reference scores/ticks matching exactly; the original predicted anchor2 is therefore explicitly distinct. InitialReference sampled ringed quarter means3.34765625→3.203125→3.27734375→2.8984375 move nonmonotonically toward the actual 3 anchor. GAE 3.98046875→4.203125→4.234375→4.23046875 worsens. No fitted numerical trend criterion or full P1 confirmation is added.
+- **P2 fails both:** from all 65 screened raw actors, exact512..2048 inclusive step 32 gives49actors× 2 original ringed seeds= 98 cells/arm. Mean original-ringed losses are 311/98=3.173469387755102 InitialReference and 415/98=4.23469387755102 GAE, both above2.5.
+- **P3 fails both:**0/64 postinit raw actors per arm are safe on all ten cells, so0are faster-safe. Only raw 0 is fully safe at unchanged six-Raid sum 7077. The safe-changed-raw list is empty; no predeclared seed 73 replication trigger occurred.
+- **Selected separate:** InitialReference 1742 has six-Raid sum 6190 but favorable7/19 each lose 2 against both caps 1. GAEselected2 has sum 6964 but moderate7 loses 2 against both caps 1. Both selected actors complete all ten goals/actors with zero rejects/disagreements; their lower clocks do not offset casualty failures. Whole-episode sums12510/13284 are separate from the first-success sums.
+
+Across1320 ordinary logical cells:51 requested-goal failures,53 actor-incomplete cells,0 native rejects and 2 actor/referee completion disagreements. Both disagreements are InitialReference raw 352 on ringed31/43: referee success, actor `evidence_unavailable` failure,4 losses each. They remain explicit failed gates. All8 selected hard controls fail their goals/actors and remain report-only.
+
+This familiar-family coverage/rehearsal did not produce a safe changed policy at seed 67/budget2048. Selected ringed improvement coexists with regressions elsewhere; that is compatible with interference or optimization/execution tradeoffs, not proof of a unique cause. No unseen-family, firing-participation or per-shot claim follows from compact metrics. Root owns any separately authorized next experiment; no further training/native runs were launched for this final report.
+
+Final analysis SHA256 `93dad5e7c208a5c79e67db784b7e6ddbc64e614c94fa9646fba04838f2c51aae`; analyzer `0220fec7ea633a21fbba93a32f59d59de8015280b61995efa856c3ce6425727f`; qualification result `d23bd849c9ffbf011397f3b29f6fb192e0de36e3319eeeff8f542b4a1a29dc22`; completion receipt `c6da2a49c88e4bfeb8084466d6d8d2ccc08bc17e1d0b785adf3501bada69f273`. The [ACH-972 report](ACH-972-training-outcome-report.md) contains the exact P1 family windows, raw casewise safety and selected per-case outcomes; the [tracked compact summary](../../design-docs/qualification/2026-10-21-ringed-coverage-training.json) binds all process/input/result identities without duplicating all 1328 cells.
