@@ -75,163 +75,6 @@ struct Objective {
     raid_eligible: bool,
 }
 
-#[cfg(test)]
-mod commitment_policy_tests {
-    use super::*;
-    #[test]
-    fn thirty_two_defenses_plus_raid_fall_back_without_aborting_the_episode() {
-        let (map, catalog) = super::super::commitment_policy_tests::sources();
-        let (ops, _, mut s) = super::super::commitment_policy_tests::fixture();
-        let template = s.own(UnitId(2)).unwrap().clone();
-        for i in 2..=32 {
-            let mut asset = template.clone();
-            asset.id = UnitId(1000 + i);
-            asset.position = Point2::new(400. + i as f32 * 80., 1000.);
-            s.units.push(asset);
-        }
-        let mut policy = CommitmentPolicy::new(map, catalog);
-        let objectives = (1..=33)
-            .map(|i| Objective {
-                platoon: PlatoonId(i),
-                mission: MissionKey {
-                    id: MissionId(i),
-                    revision: 1,
-                },
-                target: Some(if i == 33 {
-                    UnitId(900)
-                } else if i == 1 {
-                    UnitId(1)
-                } else {
-                    UnitId(1000 + i)
-                }),
-                kind: if i == 33 {
-                    MissionKind::Raid
-                } else {
-                    MissionKind::Defend
-                },
-                base_priority: 200,
-                desired: 100.,
-                expires: Tick(900),
-                gap: Some(100.),
-                ready: Some(0.),
-                nominal: 0.,
-                pending_nominal: 0.,
-                members: 0,
-                live: 0,
-                reset: 0,
-                destroyed: 0,
-                unavailable: 0,
-                approach: 350.,
-                raid_eligible: true,
-            })
-            .collect();
-        assert!(
-            policy
-                .evaluate(&s, objectives, ops.strategic_intent.as_ref(), None)
-                .is_ok(),
-            "bounded policy cannot abort a valid growing game"
-        );
-        assert!(policy.current.is_empty());
-        assert!(policy.report().bounded_input_fallback.is_some());
-    }
-
-    #[test]
-    fn changed_target_or_mission_key_restarts_the_quiet_window() {
-        let (map, catalog) = super::super::commitment_policy_tests::sources();
-        let (ops, _, mut s) = super::super::commitment_policy_tests::fixture();
-        let mut other = s.own(UnitId(2)).unwrap().clone();
-        other.id = UnitId(99);
-        other.position = Point2::new(1800., 400.);
-        s.units.push(other);
-        let make = |target, revision| {
-            vec![
-                Objective {
-                    platoon: PlatoonId(2),
-                    mission: MissionKey {
-                        id: MissionId(2),
-                        revision,
-                    },
-                    target: Some(target),
-                    kind: MissionKind::Defend,
-                    base_priority: 200,
-                    desired: 100.,
-                    expires: Tick(900),
-                    gap: Some(100.),
-                    ready: Some(0.),
-                    nominal: 0.,
-                    pending_nominal: 0.,
-                    members: 0,
-                    live: 0,
-                    reset: 0,
-                    destroyed: 0,
-                    unavailable: 0,
-                    approach: 350.,
-                    raid_eligible: false,
-                },
-                Objective {
-                    platoon: PlatoonId(3),
-                    mission: MissionKey {
-                        id: MissionId(3),
-                        revision: 1,
-                    },
-                    target: Some(UnitId(900)),
-                    kind: MissionKind::Raid,
-                    base_priority: 100,
-                    desired: 200.,
-                    expires: Tick(900),
-                    gap: Some(200.),
-                    ready: Some(0.),
-                    nominal: 0.,
-                    pending_nominal: 0.,
-                    members: 0,
-                    live: 0,
-                    reset: 0,
-                    destroyed: 0,
-                    unavailable: 0,
-                    approach: 350.,
-                    raid_eligible: true,
-                },
-            ]
-        };
-        let mut policy = CommitmentPolicy::new(map, catalog);
-        for tick in 0..=30 {
-            s.tick = Tick(tick);
-            policy
-                .evaluate(&s, make(UnitId(2), 1), ops.strategic_intent.as_ref(), None)
-                .unwrap();
-        }
-        assert_eq!(
-            policy.current[&PlatoonId(2)].effective_new_allocation_priority,
-            99
-        );
-        s.tick = Tick(31);
-        policy
-            .evaluate(&s, make(UnitId(99), 1), ops.strategic_intent.as_ref(), None)
-            .unwrap();
-        assert_eq!(
-            policy.current[&PlatoonId(2)].effective_new_allocation_priority,
-            200
-        );
-        for tick in 32..=61 {
-            s.tick = Tick(tick);
-            policy
-                .evaluate(&s, make(UnitId(99), 1), ops.strategic_intent.as_ref(), None)
-                .unwrap();
-        }
-        assert_eq!(
-            policy.current[&PlatoonId(2)].effective_new_allocation_priority,
-            99
-        );
-        s.tick = Tick(62);
-        policy
-            .evaluate(&s, make(UnitId(99), 2), ops.strategic_intent.as_ref(), None)
-            .unwrap();
-        assert_eq!(
-            policy.current[&PlatoonId(2)].effective_new_allocation_priority,
-            200
-        );
-    }
-}
 impl CommitmentPolicy {
     fn new(map: Arc<CompiledMap>, catalog: Arc<WorldCatalog>) -> Self {
         Self {
@@ -389,8 +232,6 @@ impl CommitmentPolicy {
                 } else {
                     "threat_facts_uncertain"
                 }
-            } else if selected_raid.is_none() {
-                "no_competing_legal_raid"
             } else if o.gap.is_some_and(|g| g <= 0.) {
                 "ready_demand_satisfied"
             } else if self
@@ -469,7 +310,7 @@ impl OpeningOperations {
         let Some(mut policy) = self.commitment.take() else {
             return Ok(());
         };
-        let result = (|| {
+        let result = {
             let mut objectives = vec![];
             for (id, order, status, _) in team.missions() {
                 if self.is_construction_guard(id)
@@ -565,7 +406,7 @@ impl OpeningOperations {
                 self.active_strategic_intent(s.tick),
                 self.supply_readiness.as_ref().map(|f| &f.losses),
             )
-        })();
+        };
         self.commitment = Some(policy);
         result
     }
@@ -603,5 +444,163 @@ impl OpeningOperations {
         }
         result.sort_by_key(|p| (std::cmp::Reverse(p.priority), p.id));
         result
+    }
+}
+
+#[cfg(test)]
+mod commitment_policy_tests {
+    use super::*;
+    #[test]
+    fn thirty_two_defenses_plus_raid_fall_back_without_aborting_the_episode() {
+        let (map, catalog) = super::super::commitment_policy_tests::sources();
+        let (ops, _, mut s) = super::super::commitment_policy_tests::fixture();
+        let template = s.own(UnitId(2)).unwrap().clone();
+        for i in 2..=32 {
+            let mut asset = template.clone();
+            asset.id = UnitId(1000 + i);
+            asset.position = Point2::new(400. + i as f32 * 80., 1000.);
+            s.units.push(asset);
+        }
+        let mut policy = CommitmentPolicy::new(map, catalog);
+        let objectives = (1..=33)
+            .map(|i| Objective {
+                platoon: PlatoonId(i),
+                mission: MissionKey {
+                    id: MissionId(i),
+                    revision: 1,
+                },
+                target: Some(if i == 33 {
+                    UnitId(900)
+                } else if i == 1 {
+                    UnitId(1)
+                } else {
+                    UnitId(1000 + i)
+                }),
+                kind: if i == 33 {
+                    MissionKind::Raid
+                } else {
+                    MissionKind::Defend
+                },
+                base_priority: 200,
+                desired: 100.,
+                expires: Tick(900),
+                gap: Some(100.),
+                ready: Some(0.),
+                nominal: 0.,
+                pending_nominal: 0.,
+                members: 0,
+                live: 0,
+                reset: 0,
+                destroyed: 0,
+                unavailable: 0,
+                approach: 350.,
+                raid_eligible: true,
+            })
+            .collect();
+        assert!(
+            policy
+                .evaluate(&s, objectives, ops.strategic_intent.as_ref(), None)
+                .is_ok(),
+            "bounded policy cannot abort a valid growing game"
+        );
+        assert!(policy.current.is_empty());
+        assert!(policy.report().bounded_input_fallback.is_some());
+    }
+
+    #[test]
+    fn changed_target_or_mission_key_restarts_the_quiet_window() {
+        let (map, catalog) = super::super::commitment_policy_tests::sources();
+        let (ops, _, mut s) = super::super::commitment_policy_tests::fixture();
+        let mut other = s.own(UnitId(2)).unwrap().clone();
+        other.id = UnitId(99);
+        other.position = Point2::new(1800., 400.);
+        s.units.push(other);
+        let make = |target, revision| {
+            vec![
+                Objective {
+                    platoon: PlatoonId(2),
+                    mission: MissionKey {
+                        id: MissionId(2),
+                        revision,
+                    },
+                    target: Some(target),
+                    kind: MissionKind::Defend,
+                    base_priority: 200,
+                    desired: 100.,
+                    expires: Tick(900),
+                    gap: Some(100.),
+                    ready: Some(0.),
+                    nominal: 0.,
+                    pending_nominal: 0.,
+                    members: 0,
+                    live: 0,
+                    reset: 0,
+                    destroyed: 0,
+                    unavailable: 0,
+                    approach: 350.,
+                    raid_eligible: false,
+                },
+                Objective {
+                    platoon: PlatoonId(3),
+                    mission: MissionKey {
+                        id: MissionId(3),
+                        revision: 1,
+                    },
+                    target: Some(UnitId(900)),
+                    kind: MissionKind::Raid,
+                    base_priority: 100,
+                    desired: 200.,
+                    expires: Tick(900),
+                    gap: Some(200.),
+                    ready: Some(0.),
+                    nominal: 0.,
+                    pending_nominal: 0.,
+                    members: 0,
+                    live: 0,
+                    reset: 0,
+                    destroyed: 0,
+                    unavailable: 0,
+                    approach: 350.,
+                    raid_eligible: true,
+                },
+            ]
+        };
+        let mut policy = CommitmentPolicy::new(map, catalog);
+        for tick in 0..=30 {
+            s.tick = Tick(tick);
+            policy
+                .evaluate(&s, make(UnitId(2), 1), ops.strategic_intent.as_ref(), None)
+                .unwrap();
+        }
+        assert_eq!(
+            policy.current[&PlatoonId(2)].effective_new_allocation_priority,
+            99
+        );
+        s.tick = Tick(31);
+        policy
+            .evaluate(&s, make(UnitId(99), 1), ops.strategic_intent.as_ref(), None)
+            .unwrap();
+        assert_eq!(
+            policy.current[&PlatoonId(2)].effective_new_allocation_priority,
+            200
+        );
+        for tick in 32..=61 {
+            s.tick = Tick(tick);
+            policy
+                .evaluate(&s, make(UnitId(99), 1), ops.strategic_intent.as_ref(), None)
+                .unwrap();
+        }
+        assert_eq!(
+            policy.current[&PlatoonId(2)].effective_new_allocation_priority,
+            99
+        );
+        s.tick = Tick(62);
+        policy
+            .evaluate(&s, make(UnitId(99), 2), ops.strategic_intent.as_ref(), None)
+            .unwrap();
+        assert_eq!(
+            policy.current[&PlatoonId(2)].effective_new_allocation_priority,
+            200
+        );
     }
 }
