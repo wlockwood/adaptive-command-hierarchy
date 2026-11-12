@@ -57,6 +57,17 @@ impl Roster {
         self.owners.remove(&unit);
         self.roles.remove(&unit);
     }
+    /// Remove absent units without materializing a record or removal vector.
+    /// Projects retain their independent lifetime, as with `remove`.
+    pub(crate) fn retain_units(&mut self, mut keep: impl FnMut(UnitId) -> bool) {
+        self.owners.retain(|unit, _| {
+            if keep(*unit) { true } else {
+                self.priority_assignments.remove(unit);
+                self.roles.remove(unit);
+                false
+            }
+        });
+    }
     pub fn transfer(
         &mut self,
         unit: UnitId,
