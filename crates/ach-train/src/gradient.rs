@@ -505,17 +505,26 @@ impl Adam {
         };
         let correction1 = 1.0 - 0.9_f64.powf(next_step as f64);
         let correction2 = 1.0 - 0.999_f64.powf(next_step as f64);
-        let mut next_first = Vec::with_capacity(parameters.len());
-        let mut next_second = Vec::with_capacity(parameters.len());
-        let mut next_parameters = Vec::with_capacity(parameters.len());
-        for i in 0..parameters.len() {
-            let g = f64::from(gradient[i]) * scale;
-            let first = 0.9 * f64::from(self.first_moment[i]) + 0.1 * g;
-            let second = 0.999 * f64::from(self.second_moment[i]) + 0.001 * g * g;
+        let next_values = |parameter: f32, first: f32, second: f32, gradient: f32| {
+            let g = f64::from(gradient) * scale;
+            let first = 0.9 * f64::from(first) + 0.1 * g;
+            let second = 0.999 * f64::from(second) + 0.001 * g * g;
             let update = f64::from(learning_rate) * (first / correction1)
                 / ((second / correction2).sqrt() + 1.0e-8);
-            let parameter = f64::from(parameters[i]) - update;
-            let f32_max = f64::from(f32::MAX);
+            let parameter = f64::from(parameter) - update;
+            (first, second, parameter)
+        };
+        // Validate every candidate before writing any state. Recomputing each
+        // independent scalar result below avoids three parameter-sized scratch
+        // allocations while retaining rollback if a later candidate overflows.
+        let f32_max = f64::from(f32::MAX);
+        for (i, &parameter) in parameters.iter().enumerate() {
+            let (first, second, parameter) = next_values(
+                parameter,
+                self.first_moment[i],
+                self.second_moment[i],
+                gradient[i],
+            );
             if !first.is_finite()
                 || !second.is_finite()
                 || !parameter.is_finite()
@@ -525,14 +534,19 @@ impl Adam {
             {
                 return Err("Adam update would produce non-finite state".into());
             }
-            next_first.push(first as f32);
-            next_second.push(second as f32);
-            next_parameters.push(parameter as f32);
         }
-        self.first_moment = next_first;
-        self.second_moment = next_second;
+        for (i, parameter) in parameters.iter_mut().enumerate() {
+            let (first, second, next_parameter) = next_values(
+                *parameter,
+                self.first_moment[i],
+                self.second_moment[i],
+                gradient[i],
+            );
+            self.first_moment[i] = first as f32;
+            self.second_moment[i] = second as f32;
+            *parameter = next_parameter as f32;
+        }
         self.step = next_step;
-        parameters.copy_from_slice(&next_parameters);
         Ok(())
     }
 }
