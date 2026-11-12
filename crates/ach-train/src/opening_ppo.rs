@@ -8,7 +8,8 @@
 //! rejected or unresolved is refused, never treated as zero.
 
 use crate::gradient::{
-    Adam, ppo_loss_and_gradient_precise as ppo_loss_and_gradient, value_loss_and_gradient,
+    Adam, ppo_loss_and_gradient_precise_trusted as ppo_loss_and_gradient,
+    value_loss_and_gradient_trusted as value_loss_and_gradient,
 };
 use ach_core::policy::DensePolicy;
 use serde::{Deserialize, Serialize};
@@ -79,19 +80,19 @@ impl OpeningPpoConfig {
         check_id("reward_contract", &self.reward_contract)?;
         if !(self.advantage_scale.is_finite()
             && self.advantage_scale > 1.0e-6
-            && self.advantage_scale < 1.0e6)
-            || !in_range(self.advantage_clip, 0.0, 100.0)
-            || !in_range(self.clip, 0.0, 0.5)
-            || !(self.entropy_coefficient.is_finite()
-                && (0.0..=0.1).contains(&self.entropy_coefficient))
-            || !in_range(self.actor_learning_rate, 0.0, 0.1)
-            || !in_range(self.critic_learning_rate, 0.0, 0.1)
-            || !in_range(self.max_grad_norm, 0.0, 100.0)
-            || !in_range(self.log_prob_tolerance, 0.0, 0.01)
-            || !(1..=16).contains(&self.epochs)
-            || !(1..=4096).contains(&self.minibatch_size)
-            || !(1..=MAX_EPISODES_PER_UPDATE).contains(&self.max_episodes_per_update)
-            || !(1..=MAX_STEPS_PER_EPISODE).contains(&self.max_steps_per_episode)
+            && self.advantage_scale < 1.0e6
+            && in_range(self.advantage_clip, 0.0, 100.0)
+            && in_range(self.clip, 0.0, 0.5)
+            && self.entropy_coefficient.is_finite()
+            && (0.0..=0.1).contains(&self.entropy_coefficient)
+            && in_range(self.actor_learning_rate, 0.0, 0.1)
+            && in_range(self.critic_learning_rate, 0.0, 0.1)
+            && in_range(self.max_grad_norm, 0.0, 100.0)
+            && in_range(self.log_prob_tolerance, 0.0, 0.01)
+            && (1..=16).contains(&self.epochs)
+            && (1..=4096).contains(&self.minibatch_size)
+            && (1..=MAX_EPISODES_PER_UPDATE).contains(&self.max_episodes_per_update)
+            && (1..=MAX_STEPS_PER_EPISODE).contains(&self.max_steps_per_episode))
         {
             return Err("opening PPO hyperparameter outside its declared bound".into());
         }
@@ -555,6 +556,10 @@ impl OpeningPpoState {
             let mut order: Vec<usize> = (0..samples.len()).collect();
             self.rng.shuffle(&mut order);
             for batch in order.chunks(config.minibatch_size) {
+                // Parameters stay unchanged throughout this minibatch.
+                self.actor
+                    .validate()
+                    .map_err(|e| format!("invalid policy: {e}"))?;
                 let mut sum = vec![0.0_f64; self.actor.parameters.len()];
                 for &i in batch {
                     let s = &samples[i];
@@ -582,6 +587,9 @@ impl OpeningPpoState {
             let mut order: Vec<usize> = (0..all.len()).collect();
             self.rng.shuffle(&mut order);
             for batch in order.chunks(config.minibatch_size) {
+                self.critic
+                    .validate()
+                    .map_err(|e| format!("invalid policy: {e}"))?;
                 let mut sum = vec![0.0_f64; self.critic.parameters.len()];
                 for &i in batch {
                     let (loss, gradient) = value_loss_and_gradient(

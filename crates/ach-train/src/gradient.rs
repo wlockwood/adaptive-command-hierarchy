@@ -10,6 +10,11 @@ pub fn action_distribution(
     mask: &[bool],
 ) -> Result<Vec<f32>, String> {
     let logits = checked_logits(model, inputs)?;
+    distribution_from_logits(&logits, mask)
+}
+
+/// Masked, numerically stable softmax over logits that were already computed.
+fn distribution_from_logits(logits: &[f64], mask: &[bool]) -> Result<Vec<f32>, String> {
     validate_mask(mask, logits.len())?;
     let max_logit = logits
         .iter()
@@ -120,6 +125,90 @@ pub fn ppo_loss_and_gradient(
     clip: f32,
     entropy_coefficient: f32,
 ) -> Result<(f64, Vec<f32>), String> {
+    ppo_loss_and_gradient_impl(
+        model,
+        inputs,
+        mask,
+        action,
+        old_log_prob,
+        advantage,
+        clip,
+        entropy_coefficient,
+        false,
+        backward,
+    )
+}
+
+/// Identical to [`ppo_loss_and_gradient`] but skips re-validating `model`.
+/// The caller must have called `model.validate()` on this exact, unmodified
+/// policy; a per-sample loop should validate once per parameter update.
+#[allow(clippy::too_many_arguments)]
+pub fn ppo_loss_and_gradient_trusted(
+    model: &DensePolicy,
+    inputs: &[f32],
+    mask: &[bool],
+    action: usize,
+    old_log_prob: f32,
+    advantage: f32,
+    clip: f32,
+    entropy_coefficient: f32,
+) -> Result<(f64, Vec<f32>), String> {
+    ppo_loss_and_gradient_impl(
+        model,
+        inputs,
+        mask,
+        action,
+        old_log_prob,
+        advantage,
+        clip,
+        entropy_coefficient,
+        true,
+        backward,
+    )
+}
+
+/// Accumulate the legacy f32 sample gradient without allocating a parameter
+/// vector per sample. The caller must validate the unchanged model first.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn ppo_accumulate_gradient_trusted(
+    model: &DensePolicy,
+    inputs: &[f32],
+    mask: &[bool],
+    action: usize,
+    old_log_prob: f32,
+    advantage: f32,
+    clip: f32,
+    entropy_coefficient: f32,
+    accumulator: &mut GradientAccumulator,
+) -> Result<f64, String> {
+    ppo_loss_and_gradient_impl(
+        model,
+        inputs,
+        mask,
+        action,
+        old_log_prob,
+        advantage,
+        clip,
+        entropy_coefficient,
+        true,
+        |model, inputs, cache, dlogits| accumulator.accumulate(model, inputs, cache, dlogits),
+    )
+    .map(|(loss, ())| loss)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn ppo_loss_and_gradient_impl<G>(
+    model: &DensePolicy,
+    inputs: &[f32],
+    mask: &[bool],
+    action: usize,
+    old_log_prob: f32,
+    advantage: f32,
+    clip: f32,
+    entropy_coefficient: f32,
+    trusted: bool,
+    finish_gradient: impl FnOnce(&DensePolicy, &[f32], &ForwardCache, &[f64]) -> Result<G, String>,
+) -> Result<(f64, G), String> {
     if !old_log_prob.is_finite()
         || !advantage.is_finite()
         || !clip.is_finite()
@@ -129,12 +218,17 @@ pub fn ppo_loss_and_gradient(
     {
         return Err("PPO inputs must be finite and coefficients nonnegative".into());
     }
-    let cache = forward(model, inputs)?;
+    let cache = if trusted {
+        forward_trusted(model, inputs)?
+    } else {
+        forward(model, inputs)?
+    };
     validate_mask(mask, cache.logits.len())?;
     if action >= mask.len() || !mask[action] {
         return Err("PPO action is masked or out of range".into());
     }
-    let probabilities = action_distribution(model, inputs, mask)?;
+    // Reuse the logits from the single forward pass above.
+    let probabilities = distribution_from_logits(&cache.logits, mask)?;
     let new_log_prob = f64::from(probabilities[action]).ln();
     let log_ratio = new_log_prob - f64::from(old_log_prob);
     let ratio = log_ratio.exp();
@@ -171,7 +265,7 @@ pub fn ppo_loss_and_gradient(
             f64::from(entropy_coefficient) * p * (p.ln_or_zero() - expected_log_probability);
         dlogits[i] = policy + entropy_loss;
     }
-    let gradient = backward(model, inputs, &cache, &dlogits)?;
+    let gradient = finish_gradient(model, inputs, &cache, &dlogits)?;
     Ok((loss, gradient))
 }
 
@@ -189,6 +283,57 @@ pub fn ppo_loss_and_gradient_precise(
     clip: f32,
     entropy_coefficient: f32,
 ) -> Result<(f64, Vec<f32>), String> {
+    ppo_loss_and_gradient_precise_impl(
+        model,
+        inputs,
+        mask,
+        action,
+        old_log_prob,
+        advantage,
+        clip,
+        entropy_coefficient,
+        false,
+    )
+}
+
+/// Identical to [`ppo_loss_and_gradient_precise`] after the caller validates
+/// this exact model. Validate again after every parameter update.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn ppo_loss_and_gradient_precise_trusted(
+    model: &DensePolicy,
+    inputs: &[f32],
+    mask: &[bool],
+    action: usize,
+    old_log_prob: f32,
+    advantage: f32,
+    clip: f32,
+    entropy_coefficient: f32,
+) -> Result<(f64, Vec<f32>), String> {
+    ppo_loss_and_gradient_precise_impl(
+        model,
+        inputs,
+        mask,
+        action,
+        old_log_prob,
+        advantage,
+        clip,
+        entropy_coefficient,
+        true,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn ppo_loss_and_gradient_precise_impl(
+    model: &DensePolicy,
+    inputs: &[f32],
+    mask: &[bool],
+    action: usize,
+    old_log_prob: f32,
+    advantage: f32,
+    clip: f32,
+    entropy_coefficient: f32,
+    trusted: bool,
+) -> Result<(f64, Vec<f32>), String> {
     if !old_log_prob.is_finite()
         || !advantage.is_finite()
         || !clip.is_finite()
@@ -198,7 +343,11 @@ pub fn ppo_loss_and_gradient_precise(
     {
         return Err("PPO inputs must be finite and coefficients nonnegative".into());
     }
-    let cache = forward(model, inputs)?;
+    let cache = if trusted {
+        forward_trusted(model, inputs)?
+    } else {
+        forward(model, inputs)?
+    };
     validate_mask(mask, cache.logits.len())?;
     if action >= mask.len() || !mask[action] {
         return Err("PPO action is masked or out of range".into());
@@ -247,13 +396,55 @@ pub fn value_loss_and_gradient(
     inputs: &[f32],
     return_target: f32,
 ) -> Result<(f64, Vec<f32>), String> {
+    value_loss_and_gradient_impl(model, inputs, return_target, false, backward)
+}
+
+/// Identical to [`value_loss_and_gradient`] but skips re-validating `model`;
+/// the caller must have validated this exact, unmodified policy.
+pub fn value_loss_and_gradient_trusted(
+    model: &DensePolicy,
+    inputs: &[f32],
+    return_target: f32,
+) -> Result<(f64, Vec<f32>), String> {
+    value_loss_and_gradient_impl(model, inputs, return_target, true, backward)
+}
+
+/// Accumulate rounded f32 sample gradients using reusable parameter scratch.
+/// The caller must have validated this exact, unchanged model.
+pub(crate) fn value_accumulate_gradient_trusted(
+    model: &DensePolicy,
+    inputs: &[f32],
+    return_target: f32,
+    accumulator: &mut GradientAccumulator,
+) -> Result<f64, String> {
+    value_loss_and_gradient_impl(
+        model,
+        inputs,
+        return_target,
+        true,
+        |model, inputs, cache, dlogits| accumulator.accumulate(model, inputs, cache, dlogits),
+    )
+    .map(|(loss, ())| loss)
+}
+
+fn value_loss_and_gradient_impl<G>(
+    model: &DensePolicy,
+    inputs: &[f32],
+    return_target: f32,
+    trusted: bool,
+    finish_gradient: impl FnOnce(&DensePolicy, &[f32], &ForwardCache, &[f64]) -> Result<G, String>,
+) -> Result<(f64, G), String> {
     if model.action_names.len() != 1 || !return_target.is_finite() {
         return Err("value model needs one output and a finite return target".into());
     }
-    let cache = forward(model, inputs)?;
+    let cache = if trusted {
+        forward_trusted(model, inputs)?
+    } else {
+        forward(model, inputs)?
+    };
     let error = cache.logits[0] - f64::from(return_target);
     let loss = 0.5 * error * error;
-    let gradient = backward(model, inputs, &cache, &[error])?;
+    let gradient = finish_gradient(model, inputs, &cache, &[error])?;
     Ok((loss, gradient))
 }
 
@@ -359,6 +550,11 @@ fn forward(model: &DensePolicy, inputs: &[f32]) -> Result<ForwardCache, String> 
     model
         .validate()
         .map_err(|e| format!("invalid policy: {e}"))?;
+    forward_trusted(model, inputs)
+}
+
+/// Forward pass that assumes `model.validate()` already succeeded.
+fn forward_trusted(model: &DensePolicy, inputs: &[f32]) -> Result<ForwardCache, String> {
     if inputs.len() != model.input_names.len() || inputs.iter().any(|x| !x.is_finite()) {
         return Err("input vector has the wrong size or a non-finite value".into());
     }
@@ -377,16 +573,20 @@ fn forward(model: &DensePolicy, inputs: &[f32]) -> Result<ForwardCache, String> 
         }
         hidden_values.push(value);
     }
-    let sources: Vec<f64> = if model.hidden == 0 {
-        inputs.iter().map(|x| f64::from(*x)).collect()
+    // Borrow the hidden activations; only the input-only (hidden == 0) layout
+    // needs an f64 copy of the inputs.
+    let widened_inputs: Vec<f64>;
+    let sources: &[f64] = if model.hidden == 0 {
+        widened_inputs = inputs.iter().map(|x| f64::from(*x)).collect();
+        &widened_inputs
     } else {
-        hidden_values.clone()
+        &hidden_values
     };
     let mut logits = Vec::with_capacity(model.action_names.len());
     for _ in &model.action_names {
         let mut value = f64::from(model.parameters[offset]);
         offset += 1;
-        for source in &sources {
+        for source in sources {
             value += f64::from(model.parameters[offset]) * source;
             offset += 1;
         }
@@ -407,14 +607,70 @@ fn backward(
     cache: &ForwardCache,
     dlogits: &[f64],
 ) -> Result<Vec<f32>, String> {
+    let mut gradient = vec![0.0_f64; model.parameters.len()];
+    backward_into(model, inputs, cache, dlogits, &mut gradient)?;
+    Ok(gradient.into_iter().map(|value| value as f32).collect())
+}
+
+/// Reusable parameter-sized scratch and minibatch totals. Each sample is
+/// checked and rounded to f32 before widening into the f64 sum, matching the
+/// allocating helpers exactly. A failed sample leaves the totals unchanged.
+pub(crate) struct GradientAccumulator {
+    sample: Vec<f64>,
+    total: Vec<f64>,
+}
+
+impl GradientAccumulator {
+    pub(crate) fn new(parameters: usize) -> Self {
+        Self {
+            sample: vec![0.0; parameters],
+            total: vec![0.0; parameters],
+        }
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.total.fill(0.0);
+    }
+
+    pub(crate) fn sum(&self) -> &[f64] {
+        &self.total
+    }
+
+    fn accumulate(
+        &mut self,
+        model: &DensePolicy,
+        inputs: &[f32],
+        cache: &ForwardCache,
+        dlogits: &[f64],
+    ) -> Result<(), String> {
+        backward_into(model, inputs, cache, dlogits, &mut self.sample)?;
+        for (total, value) in self.total.iter_mut().zip(&self.sample) {
+            *total += f64::from(*value as f32);
+        }
+        Ok(())
+    }
+}
+
+fn backward_into(
+    model: &DensePolicy,
+    inputs: &[f32],
+    cache: &ForwardCache,
+    dlogits: &[f64],
+    gradient: &mut [f64],
+) -> Result<(), String> {
     if dlogits.len() != model.action_names.len() {
         return Err("output gradient has the wrong size".into());
     }
-    let mut gradient = vec![0.0_f64; model.parameters.len()];
-    let output_sources: Vec<f64> = if model.hidden == 0 {
-        inputs.iter().map(|x| f64::from(*x)).collect()
+    if gradient.len() != model.parameters.len() {
+        return Err("parameter gradient has the wrong size".into());
+    }
+    gradient.fill(0.0);
+    let widened_inputs: Vec<f64>;
+    let output_sources: &[f64] = if model.hidden == 0 {
+        widened_inputs = inputs.iter().map(|x| f64::from(*x)).collect();
+        &widened_inputs
     } else {
-        cache.hidden_values.clone()
+        &cache.hidden_values
     };
     let output_row = output_sources.len() + 1;
     let output_start = model.hidden * (inputs.len() + 1);
@@ -442,7 +698,7 @@ fn backward(
     }) {
         return Err("gradient is non-finite or outside f32 range".into());
     }
-    Ok(gradient.into_iter().map(|value| value as f32).collect())
+    Ok(())
 }
 
 fn validate_mask(mask: &[bool], actions: usize) -> Result<(), String> {
@@ -459,5 +715,260 @@ trait LnOrZero {
 impl LnOrZero for f64 {
     fn ln_or_zero(self) -> f64 {
         if self > 0.0 { self.ln() } else { 0.0 }
+    }
+}
+
+#[cfg(test)]
+mod accumulation_tests {
+    use super::*;
+
+    fn policy(hidden: usize, outputs: usize) -> DensePolicy {
+        let mut model = DensePolicy::zeroed(
+            "accumulation-test-v1",
+            vec!["x".into(), "y".into()],
+            (0..outputs).map(|i| format!("a{i}")).collect(),
+            hidden,
+        )
+        .unwrap();
+        for (i, parameter) in model.parameters.iter_mut().enumerate() {
+            *parameter = (i as f32 - 2.0) * 0.07;
+        }
+        model
+    }
+
+    #[test]
+    fn reusable_accumulation_matches_rounded_sample_gradients_exactly() {
+        for hidden in [0, 2] {
+            let actor = policy(hidden, 3);
+            let critic = policy(hidden, 1);
+            let mut actor_sum = GradientAccumulator::new(actor.parameters.len());
+            let mut critic_sum = GradientAccumulator::new(critic.parameters.len());
+            // Reuse both sample scratch and batch totals after a reset.
+            for _ in 0..2 {
+                actor_sum.clear();
+                critic_sum.clear();
+                let mut expected_actor = vec![0.0_f64; actor.parameters.len()];
+                let mut expected_critic = vec![0.0_f64; critic.parameters.len()];
+                for (inputs, advantage, log_offset) in [
+                    ([0.37, -0.61], 0.7, 0.08),
+                    ([-0.21, 0.48], 1.0, 0.5),
+                    ([0.11, 0.23], -1.0, -0.5),
+                ] {
+                    let mask = [true, false, true];
+                    let old =
+                        action_distribution(&actor, &inputs, &mask).unwrap()[2].ln() - log_offset;
+                    let (loss, gradient) =
+                        ppo_loss_and_gradient(&actor, &inputs, &mask, 2, old, advantage, 0.2, 0.13)
+                            .unwrap();
+                    let actual_loss = ppo_accumulate_gradient_trusted(
+                        &actor,
+                        &inputs,
+                        &mask,
+                        2,
+                        old,
+                        advantage,
+                        0.2,
+                        0.13,
+                        &mut actor_sum,
+                    )
+                    .unwrap();
+                    assert_eq!(actual_loss, loss);
+                    for (total, value) in expected_actor.iter_mut().zip(gradient) {
+                        *total += f64::from(value);
+                    }
+                    let (loss, gradient) =
+                        value_loss_and_gradient(&critic, &inputs, advantage).unwrap();
+                    assert_eq!(
+                        value_accumulate_gradient_trusted(
+                            &critic,
+                            &inputs,
+                            advantage,
+                            &mut critic_sum
+                        )
+                        .unwrap(),
+                        loss
+                    );
+                    for (total, value) in expected_critic.iter_mut().zip(gradient) {
+                        *total += f64::from(value);
+                    }
+                }
+                assert_eq!(actor_sum.sum(), expected_actor);
+                assert_eq!(critic_sum.sum(), expected_critic);
+            }
+        }
+    }
+
+    #[test]
+    fn accumulation_rejects_bad_samples_without_changing_totals() {
+        let actor = policy(2, 3);
+        let mut totals = GradientAccumulator::new(actor.parameters.len());
+        ppo_accumulate_gradient_trusted(
+            &actor,
+            &[0.2, 0.4],
+            &[true, false, true],
+            2,
+            -0.7,
+            1.0,
+            0.2,
+            0.1,
+            &mut totals,
+        )
+        .unwrap();
+        let before = totals.sum().to_vec();
+        for (inputs, mask, action, old, advantage, clip, entropy) in [
+            (vec![0.1], vec![true, false, true], 2, -0.7, 1.0, 0.2, 0.1),
+            (
+                vec![f32::NAN, 0.1],
+                vec![true, false, true],
+                2,
+                -0.7,
+                1.0,
+                0.2,
+                0.1,
+            ),
+            (vec![0.2, 0.4], vec![true, true], 1, -0.7, 1.0, 0.2, 0.1),
+            (
+                vec![0.2, 0.4],
+                vec![true, false, true],
+                1,
+                -0.7,
+                1.0,
+                0.2,
+                0.1,
+            ),
+            (
+                vec![0.2, 0.4],
+                vec![true, false, true],
+                2,
+                f32::NAN,
+                1.0,
+                0.2,
+                0.1,
+            ),
+            (
+                vec![0.2, 0.4],
+                vec![true, false, true],
+                2,
+                -0.7,
+                f32::INFINITY,
+                0.2,
+                0.1,
+            ),
+            (
+                vec![0.2, 0.4],
+                vec![true, false, true],
+                2,
+                -0.7,
+                1.0,
+                -0.2,
+                0.1,
+            ),
+            (
+                vec![0.2, 0.4],
+                vec![true, false, true],
+                2,
+                -0.7,
+                1.0,
+                0.2,
+                -0.1,
+            ),
+        ] {
+            assert!(
+                ppo_accumulate_gradient_trusted(
+                    &actor,
+                    &inputs,
+                    &mask,
+                    action,
+                    old,
+                    advantage,
+                    clip,
+                    entropy,
+                    &mut totals
+                )
+                .is_err()
+            );
+            assert_eq!(totals.sum(), before);
+        }
+        let critic = policy(2, 1);
+        let mut totals = GradientAccumulator::new(critic.parameters.len());
+        assert!(
+            value_accumulate_gradient_trusted(&critic, &[0.2, 0.4], f32::NAN, &mut totals).is_err()
+        );
+        assert!(totals.sum().iter().all(|v| *v == 0.0));
+    }
+
+    #[test]
+    fn precise_trusted_preserves_finite_tails_and_sample_validation() {
+        for hidden in [0, 2] {
+            let mut actor = policy(hidden, 3);
+            if hidden == 0 {
+                actor.parameters[0] = -200.0;
+            }
+            for (inputs, mask, action, old, advantage, clip, entropy) in [
+                (
+                    vec![0.2, 0.4],
+                    vec![true, false, true],
+                    0,
+                    -200.0,
+                    1.0,
+                    0.2,
+                    0.1,
+                ),
+                (
+                    vec![0.2, 0.4],
+                    vec![true, false, true],
+                    1,
+                    -0.7,
+                    1.0,
+                    0.2,
+                    0.1,
+                ),
+                (
+                    vec![f32::NAN, 0.4],
+                    vec![true, false, true],
+                    0,
+                    -0.7,
+                    1.0,
+                    0.2,
+                    0.1,
+                ),
+                (
+                    vec![0.2, 0.4],
+                    vec![true, false, true],
+                    0,
+                    -0.7,
+                    1.0,
+                    -0.2,
+                    0.1,
+                ),
+            ] {
+                assert_eq!(
+                    ppo_loss_and_gradient_precise_trusted(
+                        &actor, &inputs, &mask, action, old, advantage, clip, entropy
+                    ),
+                    ppo_loss_and_gradient_precise(
+                        &actor, &inputs, &mask, action, old, advantage, clip, entropy
+                    ),
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn overflowing_sample_does_not_partially_accumulate_and_workspace_can_recover() {
+        let mut critic = policy(0, 1);
+        critic.parameters = vec![0.0, f32::MAX, 0.0];
+        critic.validate().unwrap();
+        let mut totals = GradientAccumulator::new(critic.parameters.len());
+        value_accumulate_gradient_trusted(&critic, &[0.0, 0.0], 1.0, &mut totals).unwrap();
+        let before = totals.sum().to_vec();
+        let expected = value_loss_and_gradient(&critic, &[2.0, 0.0], 1.0).unwrap_err();
+        assert_eq!(
+            value_accumulate_gradient_trusted(&critic, &[2.0, 0.0], 1.0, &mut totals).unwrap_err(),
+            expected
+        );
+        assert_eq!(totals.sum(), before);
+        value_accumulate_gradient_trusted(&critic, &[0.0, 0.0], 1.0, &mut totals).unwrap();
+        assert_eq!(totals.sum(), &[-2.0, 0.0, 0.0]);
     }
 }

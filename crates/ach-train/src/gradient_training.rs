@@ -4,8 +4,11 @@ pub mod pipeline;
 mod initial_snapshot;
 
 use super::*;
+#[cfg(test)]
+use crate::gradient::ppo_loss_and_gradient;
 use crate::gradient::{
-    Adam, ppo_loss_and_gradient, supervised_loss_and_gradient, value_loss_and_gradient,
+    Adam, GradientAccumulator, ppo_accumulate_gradient_trusted, supervised_loss_and_gradient,
+    value_accumulate_gradient_trusted,
 };
 use ach_core::{
     platoon_policy::{PolicyBehavior, PolicyDecision, PolicySamplingConfig, PolicyTeacher},
@@ -3217,20 +3220,30 @@ fn train_ppo(
             .collect();
         actor_advantage_counts(&raw, &standardized)
     });
+    let mut actor_sum = GradientAccumulator::new(checkpoint.actor.parameters.len());
+    let mut critic_sum = GradientAccumulator::new(checkpoint.critic.parameters.len());
     for _ in 0..checkpoint.config.epochs {
         let mut indices: Vec<_> = (0..samples.len()).collect();
         checkpoint.rng.shuffle(&mut indices);
         for batch in indices.chunks(checkpoint.config.batch_size) {
             // Re-derived per minibatch: the base actor changes after each step.
             let sampled_actor = actor_view(&checkpoint.actor, temperature)?;
-            let mut actor_gradient = vec![0.0_f64; checkpoint.actor.parameters.len()];
-            let mut critic_gradient = vec![0.0_f64; checkpoint.critic.parameters.len()];
+            // Validate once per parameter update instead of once per sample.
+            sampled_actor
+                .validate()
+                .map_err(|e| format!("invalid policy: {e}"))?;
+            checkpoint
+                .critic
+                .validate()
+                .map_err(|e| format!("invalid policy: {e}"))?;
+            actor_sum.clear();
+            critic_sum.clear();
             let mut actor_examples = 0;
             for &index in batch {
                 let sample = &samples[index];
                 let decision = &sample.decision;
                 if sample.actor_eligible {
-                    let (_, actor) = ppo_loss_and_gradient(
+                    ppo_accumulate_gradient_trusted(
                         &sampled_actor,
                         &decision.inputs,
                         &decision.mask,
@@ -3239,23 +3252,20 @@ fn train_ppo(
                         sample.advantage,
                         checkpoint.config.clip,
                         checkpoint.config.entropy,
+                        &mut actor_sum,
                     )?;
                     actor_examples += 1;
-                    for (total, value) in actor_gradient.iter_mut().zip(actor) {
-                        *total += f64::from(value);
-                    }
                 }
-                let (_, critic) = value_loss_and_gradient(
+                value_accumulate_gradient_trusted(
                     &checkpoint.critic,
                     &decision.inputs,
                     sample.return_target,
+                    &mut critic_sum,
                 )?;
-                for (total, value) in critic_gradient.iter_mut().zip(critic) {
-                    *total += f64::from(value);
-                }
             }
-            let mut actor_gradient: Vec<f64> = actor_gradient
-                .into_iter()
+            let mut actor_gradient: Vec<f64> = actor_sum
+                .sum()
+                .iter()
                 .map(|value| value / actor_examples.max(1) as f64)
                 .collect();
             if tempered {
@@ -3265,8 +3275,9 @@ fn train_ppo(
                 .into_iter()
                 .map(|value| value as f32)
                 .collect();
-            let critic_gradient: Vec<f32> = critic_gradient
-                .into_iter()
+            let critic_gradient: Vec<f32> = critic_sum
+                .sum()
+                .iter()
                 .map(|value| (value / batch.len() as f64) as f32)
                 .collect();
             let reference_zero_gradient = checkpoint.config.actor_advantage_baseline

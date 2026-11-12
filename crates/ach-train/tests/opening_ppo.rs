@@ -372,23 +372,23 @@ fn malformed_checkpoints_refuse() {
 fn hyperparameters_are_bounded() {
     let ok = OpeningPpoConfig::new(CONTRACT);
     ok.validate().unwrap();
-    let bad: Vec<Box<dyn Fn(&mut OpeningPpoConfig)>> = vec![
-        Box::new(|c| c.clip = 0.0),
-        Box::new(|c| c.clip = f32::NAN),
-        Box::new(|c| c.entropy_coefficient = 1.0),
-        Box::new(|c| c.actor_learning_rate = 1.0),
-        Box::new(|c| c.critic_learning_rate = 0.0),
-        Box::new(|c| c.max_grad_norm = f32::INFINITY),
-        Box::new(|c| c.epochs = 0),
-        Box::new(|c| c.epochs = 17),
-        Box::new(|c| c.minibatch_size = 0),
-        Box::new(|c| c.advantage_scale = 0.0),
-        Box::new(|c| c.advantage_clip = 1.0e3),
-        Box::new(|c| c.log_prob_tolerance = 0.5),
-        Box::new(|c| c.max_episodes_per_update = 1000),
-        Box::new(|c| c.max_steps_per_episode = 0),
-        Box::new(|c| c.reward_contract = " ".into()),
-        Box::new(|c| c.schema = "x".into()),
+    let bad: [fn(&mut OpeningPpoConfig); 16] = [
+        |c| c.clip = 0.0,
+        |c| c.clip = f32::NAN,
+        |c| c.entropy_coefficient = 1.0,
+        |c| c.actor_learning_rate = 1.0,
+        |c| c.critic_learning_rate = 0.0,
+        |c| c.max_grad_norm = f32::INFINITY,
+        |c| c.epochs = 0,
+        |c| c.epochs = 17,
+        |c| c.minibatch_size = 0,
+        |c| c.advantage_scale = 0.0,
+        |c| c.advantage_clip = 1.0e3,
+        |c| c.log_prob_tolerance = 0.5,
+        |c| c.max_episodes_per_update = 1000,
+        |c| c.max_steps_per_episode = 0,
+        |c| c.reward_contract = " ".into(),
+        |c| c.schema = "x".into(),
     ];
     for (i, f) in bad.iter().enumerate() {
         let mut c = ok.clone();
