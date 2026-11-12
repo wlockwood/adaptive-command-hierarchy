@@ -283,7 +283,7 @@ impl RefugeEscapeLedger {
                 let Some(cell) = grid.cell(mu.position) else {
                     continue;
                 };
-                let profile = s.profiles[&pu.definition].combat.clone();
+                let profile = s.profiles[&pu.definition].combat;
                 self.attempts.insert(
                     m.unit,
                     Attempt {
@@ -438,14 +438,12 @@ impl RefugeEscapeLedger {
                 .pair
                 .as_mut()
                 .filter(|p| p.termination.conflict_at == Some(tick))
-            {
-                if let Some(proposal) = converted.get(id) {
+                && let Some(proposal) = converted.get(id) {
                     p.termination.current_cancel = Some(*proposal);
                     p.termination.proposed = Some(tick);
                     p.termination.stop_delivery =
                         "current_pending_move_converted_cancel_not_yet_issued";
                 }
-            }
         }
     }
     pub(super) fn terminal_cancel_proposal(
@@ -458,8 +456,7 @@ impl RefugeEscapeLedger {
             .attempts
             .get_mut(&id)
             .filter(|a| a.phase == Phase::Blocked)
-        {
-            if let Some(p) = a.pair.as_mut() {
+            && let Some(p) = a.pair.as_mut() {
                 let t = &mut p.termination;
                 if t.issued.is_none() {
                     t.current_cancel = Some(proposal);
@@ -467,7 +464,6 @@ impl RefugeEscapeLedger {
                     t.stop_delivery = "controller_cancel_proposed_stop_unknown";
                 }
             }
-        }
     }
     pub(super) fn terminal_cancels_issued(
         &mut self,
@@ -479,8 +475,7 @@ impl RefugeEscapeLedger {
                 .attempts
                 .get_mut(&command.command.unit())
                 .filter(|a| a.phase == Phase::Blocked)
-            {
-                if let Some(pair) = a.pair.as_mut() {
+                && let Some(pair) = a.pair.as_mut() {
                     let t = &mut pair.termination;
                     if t.current_cancel == Some(command.id)
                         && t.proposed == Some(s.tick)
@@ -494,7 +489,6 @@ impl RefugeEscapeLedger {
                         t.stop_delivery = "actual_cancel_issued_wait_ack_and_source_stop";
                     }
                 }
-            }
         }
     }
     pub(super) fn observe_terminal_cancel(

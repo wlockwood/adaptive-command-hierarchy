@@ -70,92 +70,6 @@ pub fn should_refresh_fire(
     }
 }
 
-#[cfg(test)]
-mod controller_tests {
-    use super::*;
-
-    #[test]
-    fn local_steering_is_at_most_eight_elmos_along_the_safe_segment() {
-        let start = Vec2::new(12.0, 20.0);
-        let destination = local_destination(start, Vec2::new(42.0, 60.0));
-        assert!((destination.x - 16.8).abs() < 0.0001);
-        assert!((destination.z - 26.4).abs() < 0.0001);
-        assert!((start.distance(destination) - 8.0).abs() < 0.0001);
-    }
-
-    #[test]
-    fn local_steering_never_overshoots_close_or_coincident_waypoints() {
-        let start = Vec2::new(12.0, 20.0);
-        assert_eq!(
-            local_destination(start, Vec2::new(15.0, 24.0)),
-            Vec2::new(15.0, 24.0)
-        );
-        assert_eq!(local_destination(start, start), start);
-    }
-
-    #[test]
-    fn campaign_destination_is_stable_until_near_arrival_or_route_change() {
-        let target = Vec2::new(64.0, 0.0);
-        let goal = Some(Vec2::new(1000.0, 0.0));
-        for x in [0.0, 8.0, 16.0, 48.0] {
-            assert!(keep_campaign_destination(
-                goal,
-                goal,
-                Some(target),
-                Vec2::new(x, 0.0),
-                true
-            ));
-        }
-        assert!(!keep_campaign_destination(
-            goal,
-            goal,
-            Some(target),
-            Vec2::new(56.0, 0.0),
-            true
-        ));
-        assert!(!keep_campaign_destination(
-            goal,
-            goal,
-            Some(target),
-            Vec2::new(0.0, 0.0),
-            false
-        ));
-        assert!(!keep_campaign_destination(
-            None,
-            goal,
-            Some(target),
-            Vec2::new(0.0, 0.0),
-            true
-        ));
-    }
-
-    #[test]
-    fn campaign_lookahead_is_on_the_validated_leg_and_never_cuts_a_turn() {
-        let start = Vec2::new(10.0, 20.0);
-        let turn = Vec2::new(10.0, 52.0);
-        assert_eq!(campaign_destination(start, turn), turn);
-        assert_eq!(
-            campaign_destination(start, Vec2::new(110.0, 20.0)),
-            Vec2::new(74.0, 20.0)
-        );
-    }
-
-    #[test]
-    fn enhanced_fire_preference_restores_a_native_cleared_target() {
-        let target = Some(EntityId::new(7, 0));
-        assert!(should_refresh_fire(true, target, Some(target), None));
-        assert!(!should_refresh_fire(true, target, None, target));
-        assert!(should_refresh_fire(true, None, Some(None), target));
-    }
-
-    #[test]
-    fn legacy_fire_preference_preserves_cached_request_protocol() {
-        let target = Some(EntityId::new(7, 0));
-        assert!(!should_refresh_fire(false, target, Some(target), None));
-        assert!(should_refresh_fire(false, target, None, target));
-        assert!(should_refresh_fire(false, None, None, None));
-    }
-}
 
 impl AttackController {
     pub fn new(c: &Config, map: Arc<CompiledMap>, attackers: &[EntityId]) -> Self {
@@ -354,5 +268,92 @@ impl AttackController {
 
     pub fn errors(&self) -> Vec<String> {
         self.route_errors.iter().cloned().collect()
+    }
+}
+
+#[cfg(test)]
+mod controller_tests {
+    use super::*;
+
+    #[test]
+    fn local_steering_is_at_most_eight_elmos_along_the_safe_segment() {
+        let start = Vec2::new(12.0, 20.0);
+        let destination = local_destination(start, Vec2::new(42.0, 60.0));
+        assert!((destination.x - 16.8).abs() < 0.0001);
+        assert!((destination.z - 26.4).abs() < 0.0001);
+        assert!((start.distance(destination) - 8.0).abs() < 0.0001);
+    }
+
+    #[test]
+    fn local_steering_never_overshoots_close_or_coincident_waypoints() {
+        let start = Vec2::new(12.0, 20.0);
+        assert_eq!(
+            local_destination(start, Vec2::new(15.0, 24.0)),
+            Vec2::new(15.0, 24.0)
+        );
+        assert_eq!(local_destination(start, start), start);
+    }
+
+    #[test]
+    fn campaign_destination_is_stable_until_near_arrival_or_route_change() {
+        let target = Vec2::new(64.0, 0.0);
+        let goal = Some(Vec2::new(1000.0, 0.0));
+        for x in [0.0, 8.0, 16.0, 48.0] {
+            assert!(keep_campaign_destination(
+                goal,
+                goal,
+                Some(target),
+                Vec2::new(x, 0.0),
+                true
+            ));
+        }
+        assert!(!keep_campaign_destination(
+            goal,
+            goal,
+            Some(target),
+            Vec2::new(56.0, 0.0),
+            true
+        ));
+        assert!(!keep_campaign_destination(
+            goal,
+            goal,
+            Some(target),
+            Vec2::new(0.0, 0.0),
+            false
+        ));
+        assert!(!keep_campaign_destination(
+            None,
+            goal,
+            Some(target),
+            Vec2::new(0.0, 0.0),
+            true
+        ));
+    }
+
+    #[test]
+    fn campaign_lookahead_is_on_the_validated_leg_and_never_cuts_a_turn() {
+        let start = Vec2::new(10.0, 20.0);
+        let turn = Vec2::new(10.0, 52.0);
+        assert_eq!(campaign_destination(start, turn), turn);
+        assert_eq!(
+            campaign_destination(start, Vec2::new(110.0, 20.0)),
+            Vec2::new(74.0, 20.0)
+        );
+    }
+
+    #[test]
+    fn enhanced_fire_preference_restores_a_native_cleared_target() {
+        let target = Some(EntityId::new(7, 0));
+        assert!(should_refresh_fire(true, target, Some(target), None));
+        assert!(!should_refresh_fire(true, target, None, target));
+        assert!(should_refresh_fire(true, None, Some(None), target));
+    }
+
+    #[test]
+    fn legacy_fire_preference_preserves_cached_request_protocol() {
+        let target = Some(EntityId::new(7, 0));
+        assert!(!should_refresh_fire(false, target, Some(target), None));
+        assert!(should_refresh_fire(false, target, None, target));
+        assert!(should_refresh_fire(false, None, None, None));
     }
 }

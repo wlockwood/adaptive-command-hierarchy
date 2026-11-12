@@ -216,7 +216,7 @@ fn a_parent_continue_is_consumed_on_the_operations_cadence_acknowledged_and_barr
         .map(|e| e.detail.clone())
         .collect();
     assert!(
-        rescue_events.iter().any(|d| d.contains("Executed")) == false,
+        !rescue_events.iter().any(|d| d.contains("Executed")),
         "{rescue_events:?}"
     );
     assert_eq!(bot.mission().unwrap().revision, 2, "{rescue_events:?}");

@@ -410,7 +410,7 @@ fn finished_forward_job_retires_before_the_same_builder_takes_a_new_live_request
     s.units.push(own(6, "armpw", UnitRole::Combat, 650.));
     s.own_movement_classes.insert(UnitId(6), "bot".into());
     team.step(&s, &AdapterFeedback::default()).unwrap();
-    ops.update_construction_security(&mut team, &s, &[old.clone()], &security())
+    ops.update_construction_security(&mut team, &s, std::slice::from_ref(&old), &security())
         .unwrap();
     let old_guard = team.missions()[0].0;
     assert_eq!(team.missions()[0].1.target, Some(old.builder));
@@ -487,7 +487,7 @@ fn construction_guard_stages_real_site_and_protects_live_builder_not_inactive_fr
     request.frame = Some(UnitId(20)); // Identity can precede observation.
     team.step(&s, &AdapterFeedback::default()).unwrap();
     let reserve_token = team.roster().token(UnitId(6)).unwrap();
-    ops.update_construction_security(&mut team, &s, &[request.clone()], &security())
+    ops.update_construction_security(&mut team, &s, std::slice::from_ref(&request), &security())
         .unwrap();
     let (id, order, _, _) = team.missions().pop().unwrap();
     assert_eq!(order.kind, MissionKind::Hold);
@@ -514,7 +514,7 @@ fn construction_guard_stages_real_site_and_protects_live_builder_not_inactive_fr
     s.units.push(frame);
     request.frame = Some(UnitId(20));
     team.step(&s, &AdapterFeedback::default()).unwrap();
-    ops.update_construction_security(&mut team, &s, &[request.clone()], &security())
+    ops.update_construction_security(&mut team, &s, std::slice::from_ref(&request), &security())
         .unwrap();
     let revised = team.missions().pop().unwrap();
     assert_eq!(revised.0, id);
@@ -547,7 +547,7 @@ fn staged_guards_emit_real_site_transit_only_after_normal_reset_ack() {
     s.own_movement_classes.insert(UnitId(6), "bot".into());
     team.step(&s, &AdapterFeedback::default()).unwrap();
     let request = forward_request();
-    ops.update_construction_security(&mut team, &s, &[request.clone()], &security())
+    ops.update_construction_security(&mut team, &s, std::slice::from_ref(&request), &security())
         .unwrap();
     s.tick = Tick(1);
     let reset = team.step(&s, &AdapterFeedback::default()).unwrap();
@@ -620,7 +620,7 @@ fn construction_priority_retires_owned_raid_and_waits_for_reserve_reset() {
     let raid_token = team.roster().token(UnitId(6)).unwrap();
     let request = forward_request();
     let events = ops
-        .update_construction_security(&mut team, &s, &[request.clone()], &security())
+        .update_construction_security(&mut team, &s, std::slice::from_ref(&request), &security())
         .unwrap();
     assert!(
         events
@@ -670,13 +670,13 @@ fn construction_security_is_opt_in_home_unblocked_and_wait_bounded() {
         .unwrap();
     assert!(team.missions().is_empty());
     let request = forward_request();
-    ops.update_construction_security(&mut team, &s, &[request.clone()], &security())
+    ops.update_construction_security(&mut team, &s, std::slice::from_ref(&request), &security())
         .unwrap();
     assert_eq!(team.missions().len(), 1);
     s.tick = Tick(301);
     team.step(&s, &AdapterFeedback::default()).unwrap();
     let events = ops
-        .update_construction_security(&mut team, &s, &[request.clone()], &security())
+        .update_construction_security(&mut team, &s, std::slice::from_ref(&request), &security())
         .unwrap();
     assert!(
         events
@@ -697,7 +697,7 @@ fn construction_completion_and_removed_request_retire_guards() {
         let mut s = snapshot(0);
         let mut request = forward_request();
         team.step(&s, &AdapterFeedback::default()).unwrap();
-        ops.update_construction_security(&mut team, &s, &[request.clone()], &security())
+        ops.update_construction_security(&mut team, &s, std::slice::from_ref(&request), &security())
             .unwrap();
         let first = team.missions()[0].0;
         s.tick = Tick(1);

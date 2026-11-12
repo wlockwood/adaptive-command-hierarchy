@@ -515,7 +515,7 @@ fn force_loss_requests_replacement_without_renewing_the_absolute_deadline() {
         .unwrap();
     assert!(team.missions().iter().any(|(id, ..)| *id == a));
     assert!(
-        !mission_of(&team, a).is_none()
+        mission_of(&team, a).is_some()
             && !team
                 .missions()
                 .iter()

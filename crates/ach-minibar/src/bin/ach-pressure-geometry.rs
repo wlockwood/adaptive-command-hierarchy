@@ -200,8 +200,8 @@ fn main()->Result<(),Box<dyn std::error::Error>> {
     map.validate()?;
     let size=map.map_size;
     let inventory=if let Some(rows)=m["static_blockers"].as_array() {
-        let list:Result<Vec<PublicBlocker>,_>=rows.iter().cloned().map(|v|
-            serde_json::from_value::<PublicBlocker>(v.clone()).or_else(|_|serde_json::from_value::<minibar::map::StaticBlocker>(v)
+        let list:Result<Vec<PublicBlocker>,_>=rows.iter().map(|v|
+            serde_json::from_value::<PublicBlocker>(v.clone()).or_else(|_|serde_json::from_value::<minibar::map::StaticBlocker>(v.clone())
                 .map(|b|PublicBlocker{min:Point2{x:b.min_x,z:b.min_z},max:Point2{x:b.max_x,z:b.max_z},blocks_movement:b.blocks_movement,crushable:b.crushable}))).collect();
         list.map(|list|StaticBlockerInventory::known(size,list)).unwrap_or_else(|_|StaticBlockerInventory::unknown(size,"unsupported public feature format"))
     } else {StaticBlockerInventory::unknown(size,"public inventory missing")};

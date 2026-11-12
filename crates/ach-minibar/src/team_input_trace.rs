@@ -122,11 +122,10 @@ impl InputTrace {
         self.terminal = true;
         if let Ok(mut bytes) = encode(&Record::Truncated { reason }, RESERVE_BYTES - 1) {
             bytes.push(b'\n');
-            if bytes.len() <= self.limit.saturating_sub(self.written) {
-                if self.file.write_all(&bytes).is_ok() {
+            if bytes.len() <= self.limit.saturating_sub(self.written)
+                && self.file.write_all(&bytes).is_ok() {
                     self.written += bytes.len();
                 }
-            }
         }
         let _ = self.file.sync_data();
     }

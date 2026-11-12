@@ -460,11 +460,10 @@ impl OpeningConfig {
         Ok(())
     }
     pub fn resolve_paths(&mut self, base: &Path) {
-        if let Some(policy) = &mut self.adaptive_energy {
-            if policy.wind_contract_path.is_relative() {
+        if let Some(policy) = &mut self.adaptive_energy
+            && policy.wind_contract_path.is_relative() {
                 policy.wind_contract_path = base.join(&policy.wind_contract_path);
             }
-        }
         for path in [&mut self.catalog_path, &mut self.map_path] {
             if path.is_relative() {
                 *path = base.join(&*path);
@@ -1637,15 +1636,13 @@ impl OpeningHost {
         }) {
             if let (Some(producer), Some(product)) =
                 (s.own(job.builder()), s.profiles.get(job.definition()))
-            {
-                if let Some(p) = s.profiles.get(&producer.definition) {
+                && let Some(p) = s.profiles.get(&producer.definition) {
                     committed = committed.plus(ach_core::opening_policy::bounded_demand(
                         product.cost.scale((1.0 - job.progress()).max(0.0)),
                         product.build_time * (1.0 - job.progress()).max(0.0) / p.build_power,
                         1.0,
                     )?);
                 }
-            }
         }
         self.utility.retain(|id, _| s.own(*id).is_some());
         let unfinished = self
@@ -2187,11 +2184,10 @@ impl OpeningHost {
 }
 impl Strategy for OpeningHost {
     fn update(&mut self, _observation: &StrategyObservation, emitter: &mut ActionEmitter) {
-        if self.error.is_none() {
-            if let Err(e) = self.update_inner(emitter) {
+        if self.error.is_none()
+            && let Err(e) = self.update_inner(emitter) {
                 self.error = Some(e);
             }
-        }
     }
 }
 
@@ -2530,7 +2526,7 @@ pub fn run_prepared_opening_with_failure_diagnostics(
                 commander_travel[side as usize] += position.distance(u.position) as f64;
             }
         }
-        for side in 0..2 {
+        for (side, side_temporal) in temporal.iter_mut().enumerate() {
             let economy = EconomyOutcome::from(&w.teams[side]);
             let mut combat = ach_core::opening_temporal::CombatAvailability::default();
             for (_, u) in w
@@ -2551,7 +2547,7 @@ pub fn run_prepared_opening_with_failure_diagnostics(
                     combat.remaining_hp += u.health.max(0.0);
                 }
             }
-            temporal[side].observe(
+            side_temporal.observe(
                 Tick(w.tick),
                 ResourceAmount::new(economy.metal_generated, economy.energy_generated),
                 ResourceAmount::new(economy.metal_overflow, economy.energy_overflow),
@@ -2618,8 +2614,8 @@ pub fn run_prepared_opening_with_failure_diagnostics(
                 .into_iter()
                 .chain(host.team.retired_opening_missions().iter().cloned())
             {
-                if let SuccessCondition::ProtectUntil { target, tick } = mission.success {
-                    if w.tick == tick.0 {
+                if let SuccessCondition::ProtectUntil { target, tick } = mission.success
+                    && w.tick == tick.0 {
                         let success = tick >= mission.issued
                             && tick <= mission.deadline.min(mission.expires)
                             && w.entities
@@ -2628,7 +2624,6 @@ pub fn run_prepared_opening_with_failure_diagnostics(
                         protected_at_deadline
                             .insert((side, platoon, mission.id, mission.revision), success);
                     }
-                }
             }
             host.feedback
                 .destructions
@@ -2665,11 +2660,9 @@ pub fn run_prepared_opening_with_failure_diagnostics(
             }
             host.feed_release_trace(&w, side as u8, &release_events)?;
         }
-        if (w.tick.is_multiple_of(stride) || w.tick == c.max_ticks) && replay.is_some() {
-            replay
-                .as_mut()
-                .expect("capture enabled")
-                .frames
+        if (w.tick.is_multiple_of(stride) || w.tick == c.max_ticks)
+            && let Some(replay) = replay.as_mut() {
+            replay.frames
                 .push(crate::replay::capture_live_frame(&w)?);
             samples.push(sample(&w, &controllers));
         } else if w.tick.is_multiple_of(1800) || w.tick == c.max_ticks {

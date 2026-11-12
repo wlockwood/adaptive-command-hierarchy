@@ -188,13 +188,13 @@ fn reclaim_is_disclosed_only_and_cannot_waste_full_resource_banks() {
         metal: 50.,
         energy: 0.,
     };
-    assert!(choose(&s, &m, &c, &e, &[reclaim.clone()]).is_none());
+    assert!(choose(&s, &m, &c, &e, std::slice::from_ref(&reclaim)).is_none());
     s.resources.metal = 500.;
     assert!(
         choose(&s, &m, &c, &e, &[]).is_none(),
         "catalog/source definitions are not opportunities"
     );
-    let work = choose(&s, &m, &c, &e, &[reclaim.clone()]).unwrap();
+    let work = choose(&s, &m, &c, &e, std::slice::from_ref(&reclaim)).unwrap();
     assert_eq!(work.work, BuilderWorkKind::Reclaim { target: UnitId(77) });
     assert_eq!(work.destination, None);
     assert!(
@@ -323,11 +323,11 @@ fn incoming_resources_reduce_reclaim_headroom_but_safe_ongoing_remainders_stay_u
     };
     e.income_per_second = ResourceAmount::new(100., 0.);
     assert!(
-        choose(&s, &m, &c, &e, &[opportunity.clone()]).is_none(),
+        choose(&s, &m, &c, &e, std::slice::from_ref(&opportunity)).is_none(),
         "positive income already fills the bank before useful reclamation"
     );
     e.committed_per_second = ResourceAmount::new(150., 0.);
-    let initial = choose(&s, &m, &c, &e, &[opportunity.clone()]).unwrap();
+    let initial = choose(&s, &m, &c, &e, std::slice::from_ref(&opportunity)).unwrap();
     assert_eq!(
         initial.work,
         BuilderWorkKind::Reclaim { target: UnitId(77) }

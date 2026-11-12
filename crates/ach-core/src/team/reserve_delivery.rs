@@ -359,16 +359,15 @@ impl EpisodeRecord {
         {
             return Some(DeliveryReason::AuthorityInvalid);
         }
-        if let OwnDeliveryFact::Alive { position, .. } = observation.own {
-            if !authority.mission_region.contains(position)
+        if let OwnDeliveryFact::Alive { position, .. } = observation.own
+            && (!authority.mission_region.contains(position)
                 || !authority.config_region.contains(position)
                 || !authority
                     .guard
-                    .allows_segment(authority.guard_origin, position, position)
+                    .allows_segment(authority.guard_origin, position, position))
             {
                 return Some(DeliveryReason::AuthorityInvalid);
             }
-        }
         None
     }
     /// Facts present on the closure observation, captured before primary
@@ -437,8 +436,8 @@ impl EpisodeRecord {
         if frame.tick >= self.admission.binding.deadline || frame.tick >= self.lifetime {
             reasons.push(DeliveryReason::Deadline);
         }
-        if let Some(barrier) = &self.barrier {
-            if matches!(
+        if let Some(barrier) = &self.barrier
+            && matches!(
                 barrier.purpose,
                 ControlPurpose::InitialReset | ControlPurpose::Stop
             ) {
@@ -478,7 +477,6 @@ impl EpisodeRecord {
                     });
                 }
             }
-        }
         reasons.sort_unstable();
         reasons.dedup();
         reasons
@@ -963,11 +961,9 @@ impl Ledger {
                 observed_value,
                 ..
             } = obs.own
-            {
-                if !position.finite() || observed_value.is_some_and(|v| !v.is_finite() || v < 0.0) {
+                && (!position.finite() || observed_value.is_some_and(|v| !v.is_finite() || v < 0.0)) {
                     return Err(err(DeliveryReason::SourceValueInvalid));
                 }
-            }
         }
         let mut issued_ids = std::collections::BTreeMap::new();
         for record in &staged.episodes {
@@ -1428,8 +1424,8 @@ impl Ledger {
         // frames cannot rewrite sticky outcome diagnostics. Primary precedence
         // stays in the transition code above, independent of enum display order.
         for record in &mut staged.episodes {
-            if record.ended_at == Some(frame.tick) && record.outcome != DeliveryOutcome::Joined {
-                if let Some((_, facts)) = closure_facts
+            if record.ended_at == Some(frame.tick) && record.outcome != DeliveryOutcome::Joined
+                && let Some((_, facts)) = closure_facts
                     .iter()
                     .find(|(key, _)| *key == record.admission.key)
                 {
@@ -1439,7 +1435,6 @@ impl Ledger {
                         .filter(|reason| Some(*reason) != record.reason)
                         .collect();
                 }
-            }
         }
         // Later in-loop failures need cleanup in this same observation, too.
         for record in &mut staged.episodes {

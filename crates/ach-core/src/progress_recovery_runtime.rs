@@ -55,11 +55,10 @@ impl ProgressRecoveryRuntime {
                     target: None,
                     pursuit: false,
                     ..
-                } => {
-                    if self.pending.len() < 128 || self.pending.contains_key(&unit) {
+                }
+                    if (self.pending.len() < 128 || self.pending.contains_key(&unit)) => {
                         self.pending.insert(unit, p.clone());
                     }
-                }
                 CoreCommand::CancelOrders { .. }
                 | CoreCommand::CombatIntent {
                     destination: None,

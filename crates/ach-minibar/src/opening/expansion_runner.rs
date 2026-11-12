@@ -252,11 +252,10 @@ impl OpeningHost {
                 .position(*key)
                 .ok_or_else(|| err("missing public node"))?;
             if node_bound && facts.unknown.contains(&usize::from(key.0)) {continue;}
-            if let Some(cfg) = &self.economic {
-                if !s.tick.0.is_multiple_of(cfg.interval_ticks) {
+            if let Some(cfg) = &self.economic
+                && !s.tick.0.is_multiple_of(cfg.interval_ticks) {
                     continue;
                 }
-            }
             let half = ledger.config().footprint_radius;
             if position.x - half < 0.
                 || position.z - half < 0.
@@ -281,10 +280,9 @@ impl OpeningHost {
             }
         }
         for job in self.bridge.jobs().filter(|j| j.state() == S::Rejected) {
-            if !self
+            if self
                 .bridge
-                .placement_rejection_tick(job.job())
-                .is_some_and(|tick| tick <= s.tick)
+                .placement_rejection_tick(job.job()).is_none_or(|tick| tick > s.tick)
             {
                 continue;
             }
@@ -566,7 +564,7 @@ mod tests {
             reason: Some("construction_unavailable".into()),
         };
         host.bridge
-            .capture_command_feedback(Tick(1), &[feedback.clone()])
+            .capture_command_feedback(Tick(1), std::slice::from_ref(&feedback))
             .unwrap();
         host.bridge
             .capture_command_feedback(Tick(2), &[feedback])

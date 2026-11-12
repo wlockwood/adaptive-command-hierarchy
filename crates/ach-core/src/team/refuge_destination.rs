@@ -179,12 +179,11 @@ impl RefugeDestinationState {
         {
             return Err(R::Stale);
         }
-        if let SuccessCondition::SettleFormation {stations,..}=&before.success {
-            if request.withdrawing!=stations.iter().map(|p|p.unit).collect::<Vec<_>>()
-                || settled.is_none_or(|s|!crate::brains::refuge_formation::named_bodies_unchanged(s,stations)) {
+        if let SuccessCondition::SettleFormation {stations,..}=&before.success
+            && (request.withdrawing!=stations.iter().map(|p|p.unit).collect::<Vec<_>>()
+                || settled.is_none_or(|s|!crate::brains::refuge_formation::named_bodies_unchanged(s,stations))) {
                 return Err(R::Authority);
             }
-        }
         let index = assessment.recommended.ok_or(R::Invalid)?;
         let site = request.sites.get(index).ok_or(R::Invalid)?;
         let candidate = assessment.candidates.get(index).ok_or(R::Invalid)?;
@@ -241,8 +240,8 @@ impl RefugeDestinationState {
             })
         };
         let same_mission = self.mission == Some(before.id);
-        if same_mission {
-            if let Some((support, arrival, last_switch)) = self.selected {
+        if same_mission
+            && let Some((support, arrival, last_switch)) = self.selected {
                 if support == a.support
                     && arrival == a.arrival
                     && self.selected_stations == settled_stations
@@ -259,15 +258,13 @@ impl RefugeDestinationState {
                         .filter(|c| c.failure.is_none())
                         .and_then(|c| c.margin)
                 });
-                if let Some(margin) = current {
-                    if now.0 < last_switch.0.saturating_add(self.config.min_dwell_ticks)
-                        || candidate.margin.unwrap() < margin + self.config.switch_margin
+                if let Some(margin) = current
+                    && (now.0 < last_switch.0.saturating_add(self.config.min_dwell_ticks)
+                        || candidate.margin.unwrap() < margin + self.config.switch_margin)
                     {
                         return Err(R::Hysteresis);
                     }
-                }
             }
-        }
         let resets = request
             .withdrawing
             .iter()

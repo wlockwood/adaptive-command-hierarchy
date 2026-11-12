@@ -112,6 +112,84 @@ pub fn register_manifest_call(
     Ok(count)
 }
 
+
+/// Register before stepping; failed and aborted calls remain in the finite budget.
+pub fn register_native_call(
+    stage: &str,
+    case: &str,
+    max_ticks: u64,
+    expected: &str,
+) -> Result<u64, AdapterError> {
+    register(stage, case, max_ticks, expected, false)
+}
+pub fn register_native_capture(
+    stage: &str,
+    case: &str,
+    max_ticks: u64,
+    expected: &str,
+) -> Result<u64, AdapterError> {
+    register(stage, case, max_ticks, expected, true)
+}
+fn register(
+    stage: &str,
+    case: &str,
+    max_ticks: u64,
+    expected: &str,
+    capture: bool,
+) -> Result<u64, AdapterError> {
+    let _guard = QUALIFICATION.lock().map_err(err)?;
+    if !["A", "B", "C", "D"].contains(&stage) || case.is_empty() || expected.is_empty() {
+        return Err(err(
+            "qualification needs stage, case and preregistered checks",
+        ));
+    }
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../runs/ach-1104");
+    std::fs::create_dir_all(&root).map_err(err)?;
+    let lock = root.join("qualification.lock");
+    let _file = std::fs::OpenOptions::new()
+        .create_new(true)
+        .write(true)
+        .open(&lock)
+        .map_err(|e| {
+            err(format!(
+                "qualification registration already locked or unavailable: {e}"
+            ))
+        })?;
+    struct Unlock(std::path::PathBuf);
+    impl Drop for Unlock {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0);
+        }
+    }
+    let _unlock = Unlock(lock);
+    let path = root.join("qualification.jsonl");
+    let previous = match std::fs::read_to_string(&path) {
+        Ok(s) => s,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(err(e)),
+    };
+    let calls: Vec<_> = previous
+        .lines()
+        .map(serde_json::from_str::<serde_json::Value>)
+        .collect::<Result<_, _>>()
+        .map_err(err)?;
+    if calls.len() >= 48 {
+        return Err(err("48-call opening qualification budget exhausted"));
+    }
+    if capture && calls.iter().filter(|c| c["full_capture"] == true).count() >= 6 {
+        return Err(err("six-capture opening qualification budget exhausted"));
+    }
+    let count = calls.len() as u64 + 1;
+    let mut output = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .map_err(err)?;
+    writeln!(output,"{}",serde_json::json!({"call":count,"stage":stage,"case":case,"max_ticks":max_ticks,"expected":expected,"full_capture":capture,"recorded_before_execution":true})).map_err(err)?;
+    output.sync_all().map_err(err)?;
+    Ok(count)
+}
+
 #[cfg(test)]
 mod manifest_tests {
     use super::*;
@@ -209,81 +287,4 @@ mod manifest_tests {
         assert!(register_manifest_call(&path, "A", "empty", 30, false).is_err());
         assert!(!path.with_extension("ledger.jsonl").exists());
     }
-}
-
-/// Register before stepping; failed and aborted calls remain in the finite budget.
-pub fn register_native_call(
-    stage: &str,
-    case: &str,
-    max_ticks: u64,
-    expected: &str,
-) -> Result<u64, AdapterError> {
-    register(stage, case, max_ticks, expected, false)
-}
-pub fn register_native_capture(
-    stage: &str,
-    case: &str,
-    max_ticks: u64,
-    expected: &str,
-) -> Result<u64, AdapterError> {
-    register(stage, case, max_ticks, expected, true)
-}
-fn register(
-    stage: &str,
-    case: &str,
-    max_ticks: u64,
-    expected: &str,
-    capture: bool,
-) -> Result<u64, AdapterError> {
-    let _guard = QUALIFICATION.lock().map_err(err)?;
-    if !["A", "B", "C", "D"].contains(&stage) || case.is_empty() || expected.is_empty() {
-        return Err(err(
-            "qualification needs stage, case and preregistered checks",
-        ));
-    }
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../runs/ach-1104");
-    std::fs::create_dir_all(&root).map_err(err)?;
-    let lock = root.join("qualification.lock");
-    let _file = std::fs::OpenOptions::new()
-        .create_new(true)
-        .write(true)
-        .open(&lock)
-        .map_err(|e| {
-            err(format!(
-                "qualification registration already locked or unavailable: {e}"
-            ))
-        })?;
-    struct Unlock(std::path::PathBuf);
-    impl Drop for Unlock {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_file(&self.0);
-        }
-    }
-    let _unlock = Unlock(lock);
-    let path = root.join("qualification.jsonl");
-    let previous = match std::fs::read_to_string(&path) {
-        Ok(s) => s,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(e) => return Err(err(e)),
-    };
-    let calls: Vec<_> = previous
-        .lines()
-        .map(serde_json::from_str::<serde_json::Value>)
-        .collect::<Result<_, _>>()
-        .map_err(err)?;
-    if calls.len() >= 48 {
-        return Err(err("48-call opening qualification budget exhausted"));
-    }
-    if capture && calls.iter().filter(|c| c["full_capture"] == true).count() >= 6 {
-        return Err(err("six-capture opening qualification budget exhausted"));
-    }
-    let count = calls.len() as u64 + 1;
-    let mut output = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-        .map_err(err)?;
-    writeln!(output,"{}",serde_json::json!({"call":count,"stage":stage,"case":case,"max_ticks":max_ticks,"expected":expected,"full_capture":capture,"recorded_before_execution":true})).map_err(err)?;
-    output.sync_all().map_err(err)?;
-    Ok(count)
 }

@@ -4,6 +4,7 @@ use ach_minibar::{observation, opening::*, terrain_knowledge};
 use minibar::{CompiledMap, MapSource, WorldCatalog};
 
 const SITE: Point2 = Point2 { x: 2184., z: 1096. };
+#[expect(clippy::excessive_precision, reason = "Preserve the exact recorded native evidence values.")]
 const RECORDED: Point2 = Point2 {
     x: 2216.36474609375,
     z: 1109.1214599609375,

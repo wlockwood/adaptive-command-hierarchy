@@ -680,6 +680,7 @@ impl OpeningHost {
     }
     /// Stage only ONE selected transfer. Every fallible existing operation runs
     /// on owned temporary state. Original emitter actions/sequence are retained.
+    #[expect(clippy::too_many_arguments, reason = "Dispatch binds the paid job, selected producer, timing, and issued command sink.")]
     pub(super) fn dispatch_whole_job(
         &mut self,
         s: &ActorSnapshot,

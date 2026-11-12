@@ -235,8 +235,8 @@ impl TeamRuntime {
             if record.original_closure.is_none() {
                 match execution.seal.observe_original_reach(s) {
                     Ok(progress) => {
-                        if let Some(closure) = progress.terminal {
-                            if execution
+                        if let Some(closure) = progress.terminal
+                            && execution
                                 .original
                                 .worker
                                 .close_team_rescue_original(closure.clone())
@@ -250,7 +250,6 @@ impl TeamRuntime {
                                 ));
                                 record.original_closure = Some(closure);
                             }
-                        }
                     }
                     Err(_) => {
                         execution.stopped = true;
@@ -399,10 +398,10 @@ impl TeamRuntime {
                 record.reset_ready = true;
                 events.push(operation(s.tick,"rescue_release_executing",None,"both new-token native reset acknowledgments received for every live named member; certified abandoned dead members hold no remaining residual movement authority"));
             }
-            if execution.reset_ready && !execution.stopped && s.tick < execution.until {
-                if let Some(context) = self.contexts.get(&execution.child) {
-                    if let Some(order) = context.worker.mission() {
-                        if let SuccessCondition::Reach { region } = order.success
+            if execution.reset_ready && !execution.stopped && s.tick < execution.until
+                && let Some(context) = self.contexts.get(&execution.child)
+                    && let Some(order) = context.worker.mission()
+                        && let SuccessCondition::Reach { region } = order.success
                             && s.tick < order.deadline.min(order.expires)
                             && !execution.ended_groups.contains(&execution.child)
                         {
@@ -417,9 +416,6 @@ impl TeamRuntime {
                             }
                             record.child_arrived.sort();
                         }
-                    }
-                }
-            }
             // Each independent child retains only its OWN finite authority.
             // Current named Reach catches completion before a worker can issue
             // terminal fallback movement in the same step.

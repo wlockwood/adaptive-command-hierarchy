@@ -776,6 +776,11 @@ impl OpeningHost {
     }
 }
 
+
+fn allocation_count_zero(value: &u64) -> bool {
+    *value == 0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1347,8 +1352,4 @@ mod tests {
                 })
         );
     }
-}
-
-fn allocation_count_zero(value: &u64) -> bool {
-    *value == 0
 }

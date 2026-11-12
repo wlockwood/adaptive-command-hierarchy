@@ -486,11 +486,11 @@ impl PreparedEpisode {
         let known_terrain = crate::terrain_knowledge::from_compiled_map(&map)?;
         let known_blockers = crate::terrain_knowledge::static_blocker_inventory(&map);
         let mut refuge_tables=[None,None];
-        for side in 0..2 {
+        for (side, refuge_table) in refuge_tables.iter_mut().enumerate() {
             if let Some(config)=&c.armed_refuge[side] {
                 if consumed_catalog_sha256.as_ref()!=Some(&config.catalog_sha256) {return Err(err("armed refuge catalog pin differs from exact consumed source bytes"));}
                 let json=std::fs::read_to_string(&config.definition_table_path).map_err(err)?;
-                refuge_tables[side]=Some(ach_core::armed_refuge::ArmedDefinitionTable::from_export_json(&json,&config.catalog_sha256)
+                *refuge_table=Some(ach_core::armed_refuge::ArmedDefinitionTable::from_export_json(&json,&config.catalog_sha256)
                     .map_err(|_|err("invalid pinned armed refuge definition table"))?);
             }
         }

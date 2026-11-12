@@ -1,6 +1,7 @@
 //! Exact native CombatStepper parity, no strategic World or episode.
 use ach_core::Point2;
 #[path = "../../ach-core/src/ground_forecast.rs"]
+#[expect(dead_code, reason = "This arrival certificate exercises only the required subset of shared motion primitives.")]
 mod forecast;
 use minibar::{
     CombatCommand, CombatDefinitionId, CombatSpawn, CombatStepper, CombatantUpdate, MovementDef,

@@ -523,11 +523,10 @@ impl OriginalRescueObligation {
         allowed.region = active.region;
         allowed.rally = active.rally;
         for c in &mut allowed.constraints {
-            if let HardConstraint::StayWithin { region } = c {
-                if *region == self.original.region {
+            if let HardConstraint::StayWithin { region } = c
+                && *region == self.original.region {
                     *region = active.region;
                 }
-            }
         }
         if &allowed != active {
             return Err(ObligationRefusal::OriginalScopeChanged);

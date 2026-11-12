@@ -224,8 +224,10 @@ fn duration_host_diagnostic_overflow_is_bounded_and_does_not_change_eligibility(
 fn duration_host_default_off_config_and_empty_records_keep_the_old_wire() {
     let off = serde_json::to_value(crate::opening::AdaptiveEconomyConfig::default()).unwrap();
     assert!(off.get("streaming_construction_deadlines").is_none());
-    let mut enabled = crate::opening::AdaptiveEconomyConfig::default();
-    enabled.streaming_construction_deadlines = true;
+    let enabled = crate::opening::AdaptiveEconomyConfig {
+        streaming_construction_deadlines: true,
+        ..Default::default()
+    };
     let on = serde_json::to_value(enabled).unwrap();
     assert_eq!(on["streaming_construction_deadlines"], true);
 }

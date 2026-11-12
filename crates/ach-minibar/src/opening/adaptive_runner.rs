@@ -2,351 +2,6 @@
 use super::*;
 use ach_core::build_priority::*;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    fn host() -> OpeningHost {
-        let root =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/bar-opening/expansion");
-        let mut cfg: OpeningConfig =
-            serde_json::from_slice(&std::fs::read(root.join("open-protected.json")).unwrap())
-                .unwrap();
-        cfg.resolve_paths(&root);
-        let (source, _) = minibar::MapSource::from_json(
-            &std::fs::read_to_string(&cfg.map_path).unwrap(),
-            Default::default(),
-        )
-        .unwrap();
-        let map = Arc::new(minibar::CompiledMap::compile(source).unwrap());
-        let catalog = Arc::new(
-            WorldCatalog::new(
-                minibar::catalog::load_catalog(&cfg.catalog_path)
-                    .unwrap()
-                    .units
-                    .into_values()
-                    .collect(),
-            )
-            .unwrap(),
-        );
-        let siting = Arc::new(super::super::super::DefenseSiting::new(map, catalog));
-        OpeningHost::new(0, &cfg, Arc::new(BTreeMap::new()), siting).unwrap()
-    }
-    #[test]
-    fn only_pending_builds_reserve_plots_after_submission_not_retired_factories() {
-        let mut host = host();
-        host.plans.truncate(1);
-        host.plans[0].definition = "armlab".into();
-        assert_eq!(host.reservations_for(None).len(), 1);
-        host.bridge
-            .register(ConstructionSubmission {
-                job: JobId(1),
-                builder: UnitId(1),
-                definition: "armlab".into(),
-                deadline: Tick(1000),
-                proposal: ProposalId(1),
-                sequence: 1,
-                tick: Tick(0),
-            })
-            .unwrap();
-        host.submitted.insert(0);
-        assert_eq!(host.reservations_for(None).len(), 1);
-        let project = ach_core::opening::ConstructionId(10);
-        host.bridge
-            .record(JobId(1), Tick(1), E::Ordered { project })
-            .unwrap();
-        host.bridge
-            .record(
-                JobId(1),
-                Tick(2),
-                E::Canceled {
-                    project,
-                    spent: ResourceAmount::default(),
-                },
-            )
-            .unwrap();
-        assert!(host.reservations_for(None).is_empty());
-    }
-    #[test]
-    fn scripted_builds_without_adaptive_economy_cannot_block_factory_front() {
-        let mut host = host();
-        host.economic = None;
-        let mut s = ActorSnapshot::empty(0, Tick(10), Point2::new(4096., 4096.));
-        for (id, name, position) in [
-            (1, "armcom", Point2::new(640., 768.)),
-            (2, "armlab", Point2::new(1024., 1024.)),
-        ] {
-            let d = host.siting.catalog.get_by_name(name).unwrap().1;
-            s.units.push(OwnUnit {
-                id: UnitId(id),
-                definition: name.into(),
-                position,
-                health: d.health,
-                max_health: d.health,
-                active: true,
-                role: crate::observation::role(d),
-                range: 0.,
-                speed: d.movement.max_speed,
-            });
-            s.own_kinematics.insert(
-                UnitId(id),
-                OwnKinematics {
-                    heading: 0.,
-                    realized_velocity: None,
-                },
-            );
-        }
-        host.team.step(&s, &Default::default()).unwrap();
-        let step = OpeningBuildStep {
-            kind: OpeningStepKind::Build,
-            definition: "armsolar".into(),
-            position: Point2::new(1200., 1024.),
-            facing: BuildFacing::East,
-            deadline_ticks: 900,
-            producer_definition: None,
-            require_previous_productive: false,
-            after: Some(vec![]),
-            siting: None,
-            not_before_tick: None,
-        };
-        // Remove unrelated template reservations; this is the actual static case.
-        host.plans = vec![step.clone()];
-        struct Probe {
-            host: OpeningHost,
-            s: ActorSnapshot,
-            step: OpeningBuildStep,
-            allowed: Option<bool>,
-        }
-        impl Strategy for Probe {
-            fn update(&mut self, _: &StrategyObservation, emitter: &mut ActionEmitter) {
-                self.allowed = Some(
-                    self.host
-                        .admit_construction(&self.s, 0, UnitId(1), &self.step, emitter, &mut vec![])
-                        .unwrap(),
-                );
-            }
-        }
-        let mut controller = StrategyController::new(
-            0,
-            StrategyCadence::EVERY_TICK,
-            Probe {
-                host,
-                s,
-                step,
-                allowed: None,
-            },
-        );
-        let actions = controller.poll(&StrategyObservation {
-            tick: 10,
-            side: 0,
-            map_size: Vec2::new(4096., 4096.),
-            metal: Default::default(),
-            energy: Default::default(),
-            entities: vec![],
-            fire_intents: vec![],
-            resource_sites: vec![],
-        });
-        assert_eq!(controller.strategy().allowed, Some(false));
-        assert!(actions.is_empty());
-        assert!(
-            controller
-                .strategy()
-                .host
-                .economic_decisions
-                .last()
-                .unwrap()
-                .decision
-                .starts_with("factory egress deferred:")
-        );
-    }
-    #[test]
-    fn completed_project_with_a_lingering_native_assist_task_cannot_be_reenrolled() {
-        let mut host = host();
-        let builder = UnitId(999);
-        let job = JobId(1);
-        let project = ach_core::opening::ConstructionId(10);
-        let mut s = ActorSnapshot::empty(0, Tick(100), Point2::new(4096., 4096.));
-        s.units.push(OwnUnit {
-            id: builder,
-            definition: "armck".into(),
-            position: Point2::new(1000., 1000.),
-            health: 760.,
-            max_health: 760.,
-            active: true,
-            role: UnitRole::Builder,
-            range: 0.,
-            speed: 33.,
-        });
-        host.team.step(&s, &Default::default()).unwrap();
-        host.bridge
-            .register(ConstructionSubmission {
-                job,
-                builder,
-                definition: "armflea".into(),
-                deadline: Tick(1000),
-                proposal: ProposalId(1),
-                sequence: 1,
-                tick: Tick(0),
-            })
-            .unwrap();
-        host.bridge
-            .record(job, Tick(1), E::Ordered { project })
-            .unwrap();
-        host.bridge
-            .record(
-                job,
-                Tick(2),
-                E::Completed {
-                    project,
-                    frame: UnitId(1000),
-                },
-            )
-            .unwrap();
-        host.current_projects.insert(builder, project);
-        host.current_working.insert(builder);
-        struct Probe {
-            host: OpeningHost,
-            s: ActorSnapshot,
-            error: Option<String>,
-        }
-        impl Strategy for Probe {
-            fn update(&mut self, _: &StrategyObservation, emitter: &mut ActionEmitter) {
-                self.error = self
-                    .host
-                    .update_build_priorities(&self.s, emitter, &mut vec![])
-                    .err()
-                    .map(|e| e.to_string());
-            }
-        }
-        let mut controller = StrategyController::new(
-            0,
-            StrategyCadence::EVERY_TICK,
-            Probe {
-                host,
-                s,
-                error: None,
-            },
-        );
-        let actions = controller.poll(&StrategyObservation {
-            tick: 100,
-            side: 0,
-            map_size: Vec2::new(4096., 4096.),
-            metal: Default::default(),
-            energy: Default::default(),
-            entities: vec![],
-            fire_intents: vec![],
-            resource_sites: vec![],
-        });
-        assert!(
-            controller.strategy().error.is_none(),
-            "{:?}",
-            controller.strategy().error
-        );
-        assert!(actions.is_empty());
-    }
-    #[test]
-    fn pending_economic_offer_expires_without_a_producer_or_admission_callback() {
-        let mut host = host();
-        let index = host.plans.len();
-        let job = JobId(1 + index as u64);
-        let position = Point2::new(1792., 1920.);
-        host.economic_steps.insert(
-            index,
-            super::super::super::EconomicConstructionOffer {
-                builder: UnitId(999),
-                definition: "armmex".into(),
-                kind: OpeningStepKind::Build,
-                position,
-                facing: BuildFacing::East,
-                source_cost: ResourceAmount::new(50., 500.),
-                urgency: 1,
-                expected_return: 10.,
-                travel_seconds: 10.,
-                reason: "test".into(),
-                node_binding: None,
-                site: super::super::super::ConstructionSiteAssessment {
-                    status: super::super::super::ConstructionSiteStatus::NeedsEscort,
-                    route: vec![],
-                    travel_seconds: 10.,
-                    escort_value: 0.,
-                },
-            },
-        );
-        host.economic_decisions.push(EconomicDecisionRecord {
-            tick: Tick(90),
-            job: Some(job),
-            builder: Some(UnitId(999)),
-            definition: "armmex".into(),
-            position,
-            decision: "offered: test".into(),
-        });
-        host.security_requests.insert(
-            job,
-            super::super::super::ProtectedSiteRequest {
-                job,
-                builder: UnitId(999),
-                definition: "armmex".into(),
-                position,
-                frame: None,
-                finished: false,
-                completed: false,
-            },
-        );
-        let mut snapshot = ActorSnapshot::empty(0, Tick(1739), Point2::new(4096., 4096.));
-        host.append_economic_work(&snapshot, false).unwrap();
-        assert!(!host.submitted.contains(&index));
-        snapshot.tick = Tick(1740);
-        host.append_economic_work(&snapshot, false).unwrap();
-        assert!(host.submitted.contains(&index));
-        assert!(host.security_requests[&job].finished);
-        assert!(host.bridge.job(job).is_none());
-        assert_eq!(
-            host.ledger.used(AuthorizationId(1)),
-            ResourceAmount::default()
-        );
-        assert_eq!(host.lost_sites[&job].tick, snapshot.tick);
-        assert!(
-            host.economic_decisions
-                .last()
-                .unwrap()
-                .decision
-                .contains("no construction ordered")
-        );
-    }
-    #[test]
-    fn lost_vacancy_retires_an_unsubmitted_offer_without_a_false_site_loss() {
-        let mut host = host();
-        host.expansion =
-            super::super::expansion_runner::ExpansionRuntime::new(true, &host.siting.map).unwrap();
-        let n = &host.siting.map.metal_nodes[0];
-        let p = Point2::new(n.x, n.z);
-        let index = host.plans.len();
-        let job = JobId(1 + index as u64);
-        let offer=serde_json::from_value(serde_json::json!({"builder":999,"definition":"armmex","kind":"build",
-            "position":p,"facing":"east","source_cost":{"metal":50.,"energy":500.},"urgency":1,
-            "expected_return":10.,"travel_seconds":10.,"reason":"test","site":{"status":"needs_escort",
-                "route":[],"travel_seconds":10.,"escort_value":0.}})).unwrap();
-        host.economic_steps.insert(index, offer);
-        host.economic_decisions.push(EconomicDecisionRecord {
-            tick: Tick(90),
-            job: Some(job),
-            builder: Some(UnitId(999)),
-            definition: "armmex".into(),
-            position: p,
-            decision: "offered: test".into(),
-        });
-        let s = ActorSnapshot::empty(0, Tick(1000), Point2::new(4096., 4096.));
-        host.append_economic_work(&s, false).unwrap();
-        assert!(host.retired_offers.contains(&index));
-        assert!(host.bridge.job(job).is_none());
-        assert!(!host.lost_sites.contains_key(&job));
-        assert_eq!(
-            host.ledger.used(AuthorizationId(1)),
-            ResourceAmount::default()
-        );
-    }
-    include!("reposition_wake_tests.rs");
-    include!("refill_wake_tests.rs");
-}
 
 pub(super) struct PreparedEconomicPrefix {
     pub(super) cfg: super::super::AdaptiveEconomyConfig,
@@ -551,7 +206,7 @@ impl OpeningHost {
             capture_census,
         } = prefix;
         // Preserve short-circuit order; later branches are not evaluated after a skip.
-        if !economic_due && !(whole_job && self.whole_job.military_due) {
+        if !(economic_due || whole_job && self.whole_job.military_due) {
             self.investment
                 .finish_census(if capture_census { census } else { None }, "off_cadence");
             return Ok(());
@@ -906,14 +561,13 @@ impl OpeningHost {
             let egress = self.siting.factory_egress_check(s, &candidate, &reserved)?;
             // The existing egress receipt has no typed known/unknown field;
             // conservatively refuse donation after any failed egress proof.
-            if !egress.allowed {
-                if let Some(row) = census.as_mut() {
+            if !egress.allowed
+                && let Some(row) = census.as_mut() {
                     row.mark_quote_unknown_for_definition(
                         &offer.definition,
                         crate::opening::EconomicScanUnknown::UntypedEgress,
                     );
                 }
-            }
             if let Some(row) = census.as_mut() {
                 row.count(
                     &offer.definition,
@@ -1176,8 +830,7 @@ impl OpeningHost {
         }
         if result.status == super::super::ConstructionSiteStatus::NeedsReposition
             && (status_changed || s.tick.0.is_multiple_of(15))
-        {
-            if let Some(destination) = result.route.iter().copied().find(|p| {
+            && let Some(destination) = result.route.iter().copied().find(|p| {
                 s.own(builder)
                     .is_some_and(|u| u.position.distance(*p) > 0.5)
             }) {
@@ -1209,7 +862,6 @@ impl OpeningHost {
                 self.pending.emit(&p, s, emitter)?;
                 issued.push(p);
             }
-        }
         Ok(result.dispatchable())
     }
     pub(super) fn update_site_security(
@@ -1289,11 +941,9 @@ impl OpeningHost {
                 .map_or(16., |p| p.combat.radius);
             if let super::super::ThreatScan::Discs(discs) =
                 super::super::scan_threats(s, radius, Some(unknown))?
-            {
-                if !super::super::segment_clear(&discs, builder.position, builder.position) {
+                && !super::super::segment_clear(&discs, builder.position, builder.position) {
                     unsafe_builders.insert(builder.id);
                 }
-            }
         }
         for job in self.bridge.jobs().filter(|j| {
             !matches!(
@@ -1313,11 +963,10 @@ impl OpeningHost {
                 }
                 _ => true,
             };
-            if unsafe_site
+            if (unsafe_site
                 || unsafe_builders.contains(&job.builder())
-                || self.construction_risk_requires_review(s, job.job())
-            {
-                if let Some(project) = job.project() {
+                || self.construction_risk_requires_review(s, job.job()))
+                && let Some(project) = job.project() {
                     abort.push((
                         job.job(),
                         job.builder(),
@@ -1326,7 +975,6 @@ impl OpeningHost {
                         job.definition().to_string(),
                     ));
                 }
-            }
         }
         for (job, builder, project, position, definition) in abort {
             if self.continue_construction_risk(s, job)? {
@@ -1619,4 +1267,350 @@ impl OpeningHost {
         self.priority_seen = self.current_projects.clone();
         Ok(())
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn host() -> OpeningHost {
+        let root =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/bar-opening/expansion");
+        let mut cfg: OpeningConfig =
+            serde_json::from_slice(&std::fs::read(root.join("open-protected.json")).unwrap())
+                .unwrap();
+        cfg.resolve_paths(&root);
+        let (source, _) = minibar::MapSource::from_json(
+            &std::fs::read_to_string(&cfg.map_path).unwrap(),
+            Default::default(),
+        )
+        .unwrap();
+        let map = Arc::new(minibar::CompiledMap::compile(source).unwrap());
+        let catalog = Arc::new(
+            WorldCatalog::new(
+                minibar::catalog::load_catalog(&cfg.catalog_path)
+                    .unwrap()
+                    .units
+                    .into_values()
+                    .collect(),
+            )
+            .unwrap(),
+        );
+        let siting = Arc::new(super::super::super::DefenseSiting::new(map, catalog));
+        OpeningHost::new(0, &cfg, Arc::new(BTreeMap::new()), siting).unwrap()
+    }
+    #[test]
+    fn only_pending_builds_reserve_plots_after_submission_not_retired_factories() {
+        let mut host = host();
+        host.plans.truncate(1);
+        host.plans[0].definition = "armlab".into();
+        assert_eq!(host.reservations_for(None).len(), 1);
+        host.bridge
+            .register(ConstructionSubmission {
+                job: JobId(1),
+                builder: UnitId(1),
+                definition: "armlab".into(),
+                deadline: Tick(1000),
+                proposal: ProposalId(1),
+                sequence: 1,
+                tick: Tick(0),
+            })
+            .unwrap();
+        host.submitted.insert(0);
+        assert_eq!(host.reservations_for(None).len(), 1);
+        let project = ach_core::opening::ConstructionId(10);
+        host.bridge
+            .record(JobId(1), Tick(1), E::Ordered { project })
+            .unwrap();
+        host.bridge
+            .record(
+                JobId(1),
+                Tick(2),
+                E::Canceled {
+                    project,
+                    spent: ResourceAmount::default(),
+                },
+            )
+            .unwrap();
+        assert!(host.reservations_for(None).is_empty());
+    }
+    #[test]
+    fn scripted_builds_without_adaptive_economy_cannot_block_factory_front() {
+        let mut host = host();
+        host.economic = None;
+        let mut s = ActorSnapshot::empty(0, Tick(10), Point2::new(4096., 4096.));
+        for (id, name, position) in [
+            (1, "armcom", Point2::new(640., 768.)),
+            (2, "armlab", Point2::new(1024., 1024.)),
+        ] {
+            let d = host.siting.catalog.get_by_name(name).unwrap().1;
+            s.units.push(OwnUnit {
+                id: UnitId(id),
+                definition: name.into(),
+                position,
+                health: d.health,
+                max_health: d.health,
+                active: true,
+                role: crate::observation::role(d),
+                range: 0.,
+                speed: d.movement.max_speed,
+            });
+            s.own_kinematics.insert(
+                UnitId(id),
+                OwnKinematics {
+                    heading: 0.,
+                    realized_velocity: None,
+                },
+            );
+        }
+        host.team.step(&s, &Default::default()).unwrap();
+        let step = OpeningBuildStep {
+            kind: OpeningStepKind::Build,
+            definition: "armsolar".into(),
+            position: Point2::new(1200., 1024.),
+            facing: BuildFacing::East,
+            deadline_ticks: 900,
+            producer_definition: None,
+            require_previous_productive: false,
+            after: Some(vec![]),
+            siting: None,
+            not_before_tick: None,
+        };
+        // Remove unrelated template reservations; this is the actual static case.
+        host.plans = vec![step.clone()];
+        struct Probe {
+            host: OpeningHost,
+            s: ActorSnapshot,
+            step: OpeningBuildStep,
+            allowed: Option<bool>,
+        }
+        impl Strategy for Probe {
+            fn update(&mut self, _: &StrategyObservation, emitter: &mut ActionEmitter) {
+                self.allowed = Some(
+                    self.host
+                        .admit_construction(&self.s, 0, UnitId(1), &self.step, emitter, &mut vec![])
+                        .unwrap(),
+                );
+            }
+        }
+        let mut controller = StrategyController::new(
+            0,
+            StrategyCadence::EVERY_TICK,
+            Probe {
+                host,
+                s,
+                step,
+                allowed: None,
+            },
+        );
+        let actions = controller.poll(&StrategyObservation {
+            tick: 10,
+            side: 0,
+            map_size: Vec2::new(4096., 4096.),
+            metal: Default::default(),
+            energy: Default::default(),
+            entities: vec![],
+            fire_intents: vec![],
+            resource_sites: vec![],
+        });
+        assert_eq!(controller.strategy().allowed, Some(false));
+        assert!(actions.is_empty());
+        assert!(
+            controller
+                .strategy()
+                .host
+                .economic_decisions
+                .last()
+                .unwrap()
+                .decision
+                .starts_with("factory egress deferred:")
+        );
+    }
+    #[test]
+    fn completed_project_with_a_lingering_native_assist_task_cannot_be_reenrolled() {
+        let mut host = host();
+        let builder = UnitId(999);
+        let job = JobId(1);
+        let project = ach_core::opening::ConstructionId(10);
+        let mut s = ActorSnapshot::empty(0, Tick(100), Point2::new(4096., 4096.));
+        s.units.push(OwnUnit {
+            id: builder,
+            definition: "armck".into(),
+            position: Point2::new(1000., 1000.),
+            health: 760.,
+            max_health: 760.,
+            active: true,
+            role: UnitRole::Builder,
+            range: 0.,
+            speed: 33.,
+        });
+        host.team.step(&s, &Default::default()).unwrap();
+        host.bridge
+            .register(ConstructionSubmission {
+                job,
+                builder,
+                definition: "armflea".into(),
+                deadline: Tick(1000),
+                proposal: ProposalId(1),
+                sequence: 1,
+                tick: Tick(0),
+            })
+            .unwrap();
+        host.bridge
+            .record(job, Tick(1), E::Ordered { project })
+            .unwrap();
+        host.bridge
+            .record(
+                job,
+                Tick(2),
+                E::Completed {
+                    project,
+                    frame: UnitId(1000),
+                },
+            )
+            .unwrap();
+        host.current_projects.insert(builder, project);
+        host.current_working.insert(builder);
+        struct Probe {
+            host: OpeningHost,
+            s: ActorSnapshot,
+            error: Option<String>,
+        }
+        impl Strategy for Probe {
+            fn update(&mut self, _: &StrategyObservation, emitter: &mut ActionEmitter) {
+                self.error = self
+                    .host
+                    .update_build_priorities(&self.s, emitter, &mut vec![])
+                    .err()
+                    .map(|e| e.to_string());
+            }
+        }
+        let mut controller = StrategyController::new(
+            0,
+            StrategyCadence::EVERY_TICK,
+            Probe {
+                host,
+                s,
+                error: None,
+            },
+        );
+        let actions = controller.poll(&StrategyObservation {
+            tick: 100,
+            side: 0,
+            map_size: Vec2::new(4096., 4096.),
+            metal: Default::default(),
+            energy: Default::default(),
+            entities: vec![],
+            fire_intents: vec![],
+            resource_sites: vec![],
+        });
+        assert!(
+            controller.strategy().error.is_none(),
+            "{:?}",
+            controller.strategy().error
+        );
+        assert!(actions.is_empty());
+    }
+    #[test]
+    fn pending_economic_offer_expires_without_a_producer_or_admission_callback() {
+        let mut host = host();
+        let index = host.plans.len();
+        let job = JobId(1 + index as u64);
+        let position = Point2::new(1792., 1920.);
+        host.economic_steps.insert(
+            index,
+            super::super::super::EconomicConstructionOffer {
+                builder: UnitId(999),
+                definition: "armmex".into(),
+                kind: OpeningStepKind::Build,
+                position,
+                facing: BuildFacing::East,
+                source_cost: ResourceAmount::new(50., 500.),
+                urgency: 1,
+                expected_return: 10.,
+                travel_seconds: 10.,
+                reason: "test".into(),
+                node_binding: None,
+                site: super::super::super::ConstructionSiteAssessment {
+                    status: super::super::super::ConstructionSiteStatus::NeedsEscort,
+                    route: vec![],
+                    travel_seconds: 10.,
+                    escort_value: 0.,
+                },
+            },
+        );
+        host.economic_decisions.push(EconomicDecisionRecord {
+            tick: Tick(90),
+            job: Some(job),
+            builder: Some(UnitId(999)),
+            definition: "armmex".into(),
+            position,
+            decision: "offered: test".into(),
+        });
+        host.security_requests.insert(
+            job,
+            super::super::super::ProtectedSiteRequest {
+                job,
+                builder: UnitId(999),
+                definition: "armmex".into(),
+                position,
+                frame: None,
+                finished: false,
+                completed: false,
+            },
+        );
+        let mut snapshot = ActorSnapshot::empty(0, Tick(1739), Point2::new(4096., 4096.));
+        host.append_economic_work(&snapshot, false).unwrap();
+        assert!(!host.submitted.contains(&index));
+        snapshot.tick = Tick(1740);
+        host.append_economic_work(&snapshot, false).unwrap();
+        assert!(host.submitted.contains(&index));
+        assert!(host.security_requests[&job].finished);
+        assert!(host.bridge.job(job).is_none());
+        assert_eq!(
+            host.ledger.used(AuthorizationId(1)),
+            ResourceAmount::default()
+        );
+        assert_eq!(host.lost_sites[&job].tick, snapshot.tick);
+        assert!(
+            host.economic_decisions
+                .last()
+                .unwrap()
+                .decision
+                .contains("no construction ordered")
+        );
+    }
+    #[test]
+    fn lost_vacancy_retires_an_unsubmitted_offer_without_a_false_site_loss() {
+        let mut host = host();
+        host.expansion =
+            super::super::expansion_runner::ExpansionRuntime::new(true, &host.siting.map).unwrap();
+        let n = &host.siting.map.metal_nodes[0];
+        let p = Point2::new(n.x, n.z);
+        let index = host.plans.len();
+        let job = JobId(1 + index as u64);
+        let offer=serde_json::from_value(serde_json::json!({"builder":999,"definition":"armmex","kind":"build",
+            "position":p,"facing":"east","source_cost":{"metal":50.,"energy":500.},"urgency":1,
+            "expected_return":10.,"travel_seconds":10.,"reason":"test","site":{"status":"needs_escort",
+                "route":[],"travel_seconds":10.,"escort_value":0.}})).unwrap();
+        host.economic_steps.insert(index, offer);
+        host.economic_decisions.push(EconomicDecisionRecord {
+            tick: Tick(90),
+            job: Some(job),
+            builder: Some(UnitId(999)),
+            definition: "armmex".into(),
+            position: p,
+            decision: "offered: test".into(),
+        });
+        let s = ActorSnapshot::empty(0, Tick(1000), Point2::new(4096., 4096.));
+        host.append_economic_work(&s, false).unwrap();
+        assert!(host.retired_offers.contains(&index));
+        assert!(host.bridge.job(job).is_none());
+        assert!(!host.lost_sites.contains_key(&job));
+        assert_eq!(
+            host.ledger.used(AuthorizationId(1)),
+            ResourceAmount::default()
+        );
+    }
+    include!("reposition_wake_tests.rs");
+    include!("refill_wake_tests.rs");
 }

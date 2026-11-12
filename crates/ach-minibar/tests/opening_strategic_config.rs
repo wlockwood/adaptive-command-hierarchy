@@ -69,10 +69,7 @@ fn macro_rejects_malformed_config_and_unscoped_investment_selector() {
     ] {
         let mut wire = scoped();
         wire["macro_strategy_per_side"] = bad;
-        match serde_json::from_value::<OpeningConfig>(wire) {
-            Ok(config) => assert!(config.validate().is_err()),
-            Err(_) => {}
-        }
+        if let Ok(config) = serde_json::from_value::<OpeningConfig>(wire) { assert!(config.validate().is_err()) }
     }
     let mut wire = scoped();
     wire["investment_policy"] = json!({"behavior":"greedy", "seed":1});

@@ -330,12 +330,12 @@ fn trip_budget_bounds_the_route_and_the_reclaim_yield_per_second() {
         metal: 50.,
         energy: 0.,
     };
-    let low_floor = explain(&s, &m, &c, &e, &[wreck.clone()], &none, budget(1000., 0.1));
+    let low_floor = explain(&s, &m, &c, &e, std::slice::from_ref(&wreck), &none, budget(1000., 0.1));
     assert_eq!(
         low_floor.choice.unwrap().work,
         BuilderWorkKind::Reclaim { target: UnitId(77) }
     );
-    let high_floor = explain(&s, &m, &c, &e, &[wreck.clone()], &none, budget(1000., 50.));
+    let high_floor = explain(&s, &m, &c, &e, std::slice::from_ref(&wreck), &none, budget(1000., 50.));
     assert!(matches!(
         high_floor.idle,
         Some(IdleReason::NoCandidate {

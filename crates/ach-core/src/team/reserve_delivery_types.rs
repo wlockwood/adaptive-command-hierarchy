@@ -78,11 +78,10 @@ impl<T> Fact<T> {
         }
     }
     pub fn validate(&self) -> Result<(), DeliveryError> {
-        if let Self::Unknown(reasons) = self {
-            if reasons.is_empty() || reasons.windows(2).any(|w| w[0] >= w[1]) {
+        if let Self::Unknown(reasons) = self
+            && (reasons.is_empty() || reasons.windows(2).any(|w| w[0] >= w[1])) {
                 return Err(DeliveryError(DeliveryReason::ConfigurationInvalid));
             }
-        }
         Ok(())
     }
 }

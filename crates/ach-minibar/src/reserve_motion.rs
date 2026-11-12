@@ -59,15 +59,14 @@ impl DriveTracker {
     }
     pub fn feedback(&mut self, results: &[CommandResult]) {
         for result in results {
-            if let Some(order) = self.pending.remove(&result.proposal) {
-                if result.accepted {
+            if let Some(order) = self.pending.remove(&result.proposal)
+                && result.accepted {
                     if self.accepted.len() >= 8192 {
                         self.previous = None;
                         self.accepted.clear();
                     }
                     self.accepted.push(order);
                 }
-            }
         }
     }
     pub fn observe(&mut self, s: &mut ActorSnapshot) {

@@ -218,7 +218,7 @@ fn motion_basis(s: &ActorSnapshot, id: UnitId) -> Option<(String, f32, CombatPro
     Some((
         u.definition.clone(),
         u.speed,
-        s.profiles.get(&u.definition)?.combat.clone(),
+        s.profiles.get(&u.definition)?.combat,
     ))
 }
 fn effective_motion(
@@ -304,7 +304,7 @@ fn frame_key(s: &ActorSnapshot) -> Option<u64> {
     )
 }
 fn block(a: &mut Attempt, reason: &'static str) {
-    if let Some(p)=a.pair.as_mut(){if p.termination.stop_delivery.is_empty(){p.termination.stop_delivery="blocked_stop_delivery_unknown";}}
+    if let Some(p)=a.pair.as_mut()&& p.termination.stop_delivery.is_empty(){p.termination.stop_delivery="blocked_stop_delivery_unknown";}
     a.phase = Phase::Blocked;
     a.qualified_tick = None;
     a.reason = reason;
@@ -427,7 +427,7 @@ fn qualify(
     {
         return None;
     }
-    if a.sealed_pose.is_none() {return None;}
+    a.sealed_pose?;
     let u = s.own(p.unit)?;
     let b = shapes(s, &BTreeSet::from([p.unit]))?;
     let (motion, lower, upper) = effective_motion(a, s, p.unit)?;
@@ -555,7 +555,7 @@ impl RefugeEscapeLedger {
                 if !peer.current(o,s,roster) || !peer.stopped(s) {block(a,"pair_peer_binding_pose_or_source_stop_changed");continue;}
                 for result in &feedback.commands {
                     if peer.hold.proposal==Some(result.proposal) {
-                        if !peer.hold.issued.is_some_and(|t|t.0.checked_add(1)==Some(s.tick.0))||!result.accepted {
+                        if peer.hold.issued.is_none_or(|t| t.0.checked_add(1) != Some(s.tick.0))||!result.accepted {
                             block(a,"pair_hold_rejected_or_transport_unknown");break;
                         }
                         peer.hold.ack=true;
@@ -568,7 +568,7 @@ impl RefugeEscapeLedger {
             }
             for result in &feedback.commands {
                 if a.initial_cancel.proposal == Some(result.proposal) {
-                    if !a.initial_cancel.issued.is_some_and(|t|t.0.checked_add(1)==Some(s.tick.0)) || !result.accepted {
+                    if a.initial_cancel.issued.is_none_or(|t| t.0.checked_add(1) != Some(s.tick.0)) || !result.accepted {
                         block(a,"initial_cancel_rejected_or_transport_unknown");break;
                     }
                     a.initial_cancel.ack=true;
@@ -581,7 +581,7 @@ impl RefugeEscapeLedger {
                 } else {
                     continue;
                 };
-                if !issued.is_some_and(|tick| tick.0.checked_add(1) == Some(s.tick.0)) {
+                if issued.is_none_or(|tick| tick.0.checked_add(1) != Some(s.tick.0)) {
                     block(a, "escape_ack_transport_lag_unsupported");
                     break;
                 }
@@ -768,7 +768,7 @@ impl RefugeEscapeLedger {
             }
             return None;
         };
-        if !self.attempts.contains_key(&p.unit) {
+        if let std::collections::btree_map::Entry::Vacant(e) = self.attempts.entry(p.unit) {
             if physical(&[u.position, u.position], p.radius, &b) {
                 return None;
             }
@@ -791,9 +791,7 @@ impl RefugeEscapeLedger {
                 .iter()
                 .map(|(_, f)| distance(u.position, f.rectangle()).min(f64::from(p.radius)))
                 .collect();
-            self.attempts.insert(
-                p.unit,
-                Attempt {
+            e.insert(Attempt {
                     pair:None,
                     key: o.key(),
                     deadline: o.deadline,
@@ -827,8 +825,7 @@ impl RefugeEscapeLedger {
                     stop_issued: None,
                     stop_ack: false,
                     reason: "wait_source_certified_initial_braking",
-                },
-            );
+                });
         }
         let a = self.attempts.get_mut(&p.unit).unwrap();
         if a.phase == Phase::Blocked {
@@ -1216,15 +1213,14 @@ impl RefugeEscapeLedger {
                 }
                 _ => false,
             };
-            if matched {
-                if let Some(c) = a
+            if matched
+                && let Some(c) = a
                     .next_drive
                     .as_mut()
                     .filter(|c| Some(c.at.0) == s.tick.0.checked_add(1))
                 {
                     c.pending = Some((p.id, s.tick));
                 }
-            }
         }
     }
     pub fn prequalify(
@@ -1254,15 +1250,14 @@ impl RefugeEscapeLedger {
                         || a.phase == Phase::ProposedMove
                             && a.move_proposed == Some(s.tick)
                             && a.move_proposal == Some(p.id))
-            }) {
-                if let CoreCommand::CombatIntent {
+            })
+                && let CoreCommand::CombatIntent {
                     destination: Some(to),
                     target: None,
                     pursuit: false,
                     ..
                 } = p.command
-                {
-                    if let Some(from) = s.own(id).map(|u| u.position) {
+                    && let Some(from) = s.own(id).map(|u| u.position) {
                         guards.entry(id).or_default().prequalified_transit =
                             crate::terrain_route_guards::PrequalifiedTransit::new(
                                 s,
@@ -1272,8 +1267,6 @@ impl RefugeEscapeLedger {
                                 to,
                             );
                     }
-                }
-            }
         }
     }
     pub fn reports(&self) -> Vec<EscapeReport> {
@@ -1883,7 +1876,7 @@ mod safety_review_tests {
             command,
         };
         let mut guards = BTreeMap::new();
-        ledger.prequalify(&o, &s, &[proposal.clone()], &mut guards);
+        ledger.prequalify(&o, &s, std::slice::from_ref(&proposal), &mut guards);
         assert!(guards[&p.unit].prequalified_transit.is_some());
         s.units
             .iter_mut()
@@ -2051,7 +2044,7 @@ mod safety_review_tests {
     fn actual_issue_then_ack_and_one_private_native_clock_step_are_required_for_intersection() {
         let (mut s, o, p, _, mut ledger, proposal) = proposed_move();
         assert_eq!(ledger.attempts[&p.unit].pulses, 0);
-        ledger.issued(&s, &[proposal.clone()]);
+        ledger.issued(&s, std::slice::from_ref(&proposal));
         let a = &ledger.attempts[&p.unit];
         assert_eq!(a.pulses, 1);
         assert_eq!(a.started, Some(s.tick));
@@ -2099,7 +2092,7 @@ mod safety_review_tests {
     #[test]
     fn world_tick_without_native_clock_update_cannot_contract_drive() {
         let (mut s, o, p, _, mut ledger, proposal) = proposed_move();
-        ledger.issued(&s, &[proposal.clone()]);
+        ledger.issued(&s, std::slice::from_ref(&proposal));
         s.tick = Tick(s.tick.0 + 1);
         for f in s.own_ground_updates.values_mut() {
             f.observed_at = s.tick;
@@ -2264,10 +2257,12 @@ mod captured_v6_phase_tests {
     #[test] fn unrelated_same_coordinate_circle_keeps_strict_owner_identity(){
         let(mut l,roster)=initial_braking_before_stop();let(mut s,o,p,t,f,_)=frame(344);let owner=l.attempts[&p.unit].originals[0].0;let original=s.own(owner).unwrap().clone();let mut profile=s.profiles[&original.definition].clone();profile.name="unrelated equal circle".into();profile.role=UnitRole::Combat;profile.speed=50.;s.profiles.insert(profile.name.clone(),profile);s.units.push(OwnUnit{id:UnitId(900000),definition:"unrelated equal circle".into(),role:UnitRole::Combat,speed:50.,..original});l.observe(&o,&s,&roster,&f);assert!(matches!(l.command(&o,&s,&p,t,&Default::default()),Some(CoreCommand::CancelOrders{..})));assert_eq!(l.attempts[&p.unit].phase,Phase::Blocked);
     }
-    #[test] fn native_nonidentity_and_half_ulp_boundary_are_conservatively_masked(){
+    #[test]
+    #[expect(clippy::excessive_precision, reason = "Preserve the exact frozen native-coordinate decimal oracle at this rounding boundary.")]
+    fn native_nonidentity_and_half_ulp_boundary_are_conservatively_masked(){
         let center=Point2::new(1024.,1024.);let q=Point2::new(1057.5_f32.next_down(),1024.);assert_ne!(native_separated_point(q,15.5,center,18.),q);assert!(!separation_identity_box(q,q,15.5,center,18.));assert!(!separation_identity_box(q,Point2::new(1057.5,1024.),15.5,center,18.));
         let stopped=Point2::new(1412.903564453125,846.9151611328125);assert!(separation_identity_box(stopped,Point2::new(stopped.x.next_up(),stopped.z.next_up()),15.5,Point2::new(1400.,816.),18.));
-        let tie=half_ulp_min(1024.,1024_f32.next_up());assert!(tie>0.);assert!(!(tie<half_ulp_min(1024.,1024_f32.next_up())),"equality never certifies a rounded identity");
+        let tie=half_ulp_min(1024.,1024_f32.next_up());assert!(tie>0.);assert_ne!(tie.partial_cmp(&half_ulp_min(1024.,1024_f32.next_up())),Some(std::cmp::Ordering::Less),"equality never certifies a rounded identity");
     }
 
     fn reflect_geometry(s:&mut ActorSnapshot,a:&mut Attempt){
@@ -2329,4 +2324,5 @@ mod captured_v6_phase_tests {
 
 #[cfg(test)]
 #[path="../../tests/support/refuge_paired_v10.rs"]
+#[expect(clippy::nonminimal_bool, clippy::excessive_precision, reason = "Keep the frozen paired-recovery support oracle expressions and decimal evidence unchanged.")]
 mod paired_v10_tests;

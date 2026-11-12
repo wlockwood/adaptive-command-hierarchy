@@ -406,6 +406,7 @@ fn builder_case(
     c
 }
 
+#[expect(clippy::excessive_precision, reason = "Preserve exact captured native coordinates in this regression fixture.")]
 fn commander_pose() -> Case {
     // About 97 from the commander: just OUTSIDE the 96 spacing.
     builder_case(
@@ -417,6 +418,7 @@ fn commander_pose() -> Case {
     )
 }
 
+#[expect(clippy::excessive_precision, reason = "Preserve exact captured native coordinates in this regression fixture.")]
 fn constructor_pose() -> Case {
     // About 58 from the constructor and 59 from the lab: INSIDE the 96 spacing.
     builder_case(
@@ -439,6 +441,7 @@ fn site_guard() -> BTreeMap<UnitId, RouteMovementGuard> {
     )])
 }
 
+#[expect(clippy::excessive_precision, reason = "Preserve exact captured native coordinates in this regression fixture.")]
 #[test]
 fn a_pawn_outside_spacing_of_a_stationary_builder_still_gets_a_legal_step() {
     let c = commander_pose();
@@ -464,6 +467,7 @@ fn a_pawn_outside_spacing_of_a_stationary_builder_still_gets_a_legal_step() {
     }
 }
 
+#[expect(clippy::excessive_precision, reason = "Preserve exact captured native coordinates in this regression fixture.")]
 #[test]
 fn a_pawn_inside_spacing_of_a_stationary_builder_and_a_lab_gets_a_legal_step() {
     let c = constructor_pose();
@@ -498,6 +502,7 @@ fn a_pawn_inside_spacing_of_a_stationary_builder_and_a_lab_gets_a_legal_step() {
     }
 }
 
+#[expect(clippy::excessive_precision, reason = "Preserve exact captured native coordinates in this regression fixture.")]
 #[test]
 fn repeated_ticks_carry_both_recorded_poses_toward_the_forward_site() {
     for (mut c, goal) in [
@@ -544,6 +549,7 @@ fn a_mover_without_a_blocking_builder_keeps_its_ordinary_route() {
     );
 }
 
+#[expect(clippy::excessive_precision, reason = "Preserve exact captured native coordinates in this regression fixture.")]
 #[test]
 fn a_builder_that_cannot_be_cleared_in_enclosed_geometry_is_reported_as_a_wait() {
     let mut c = constructor_pose();

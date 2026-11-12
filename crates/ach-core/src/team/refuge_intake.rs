@@ -211,8 +211,8 @@ impl RefugeIntake {
             if settled {
                 if let Ok((arrival, named)) = crate::brains::refuge_formation::support_layout(
                     snapshot, cohort, support.id, spacing,
-                ) {
-                    if arrival.radius <= ready_range {
+                )
+                    && arrival.radius <= ready_range {
                         sites.push(RefugeSite {
                             support: support.id,
                             arrival,
@@ -228,7 +228,6 @@ impl RefugeIntake {
                             route: RefugeRoute::Unknown,
                         });
                     }
-                }
                 if sites.len() == 64 {
                     break;
                 }

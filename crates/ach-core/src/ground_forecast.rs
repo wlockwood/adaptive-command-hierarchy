@@ -289,6 +289,8 @@ pub(crate) fn forecast(
 
 /// Native signed drive scalar supplied independently of realized displacement.
 /// Existing velocity-based callers retain their original projection semantics.
+#[cfg(test)]
+#[allow(dead_code, reason = "Shared reference entry point exercised by native motion integration tests.")]
 pub(crate) fn forecast_drive(
     start: Point2,
     max_speed: f32,
@@ -378,49 +380,7 @@ pub(crate) fn test_drive_step(
     }
     native_drive_step(start, max_speed, goal, motion, speed)
 }
-/// Desired speed of the first drive update, before any old-speed-dependent
-/// acceleration/braking branch. Used to partition a signed drive interval.
-pub(crate) fn first_step_control(
-    start: Point2,
-    max_speed: f32,
-    goal: Point2,
-    motion: GroundMotion,
-) -> Option<(f32, f32)> {
-    if !start.finite() || !goal.finite() || !motion.valid(max_speed) {
-        return None;
-    }
-    let mut state = GroundState {
-        position: start,
-        heading: motion.heading,
-        speed: 0.,
-    };
-    let desired = state.advance_desired(max_speed, Some(goal), motion, STEP)?;
-    Some((desired, state.heading))
-}
-pub(crate) fn first_step_drive(
-    start: Point2,
-    max_speed: f32,
-    goal: Point2,
-    motion: GroundMotion,
-    speed: f32,
-) -> Option<Point2> {
-    if !start.finite()
-        || !goal.finite()
-        || !motion.valid(max_speed)
-        || !speed.is_finite()
-        || speed < -motion.reverse_speed
-        || speed > max_speed
-    {
-        return None;
-    }
-    let mut state = GroundState {
-        position: start,
-        heading: motion.heading,
-        speed,
-    };
-    state.advance_desired(max_speed, Some(goal), motion, STEP)?;
-    Some(state.position)
-}
+
 fn forecast_state(
     mut state: GroundState,
     max_speed: f32,

@@ -102,7 +102,8 @@ pub fn measure_site_route(
     order: &MissionOrder,
     site: &RefugeSite,
 ) -> RefugeRouteEvidence {
-    measure_site_route_budgeted(snapshot, order, site, &mut usize::MAX)
+    let mut budget = usize::MAX;
+    measure_site_route_budgeted(snapshot, order, site, &mut budget)
 }
 
 /// `measure_site_route` with a shared search budget: each station search spends one unit, and a site whose stations
@@ -312,6 +313,7 @@ fn query_route(
     RefugeRoute::KnownClear
 }
 
+#[expect(clippy::too_many_arguments, reason = "Keep actor authority, physical geometry, terrain service, movement guard, and local search budget explicit.")]
 fn perform_local_detour(snapshot:&ActorSnapshot,order:&MissionOrder,unit:UnitId,to:Point2,radius:f32,class:&str,service:&TerrainService<'_>,guard:&RouteMovementGuard,local:&mut RefugeLocalRouteBudget)->Result<Option<Vec<Point2>>,crate::brains::refuge_formation::LocalDetourFailure>{
     let origin=snapshot.own(unit).ok_or(crate::brains::refuge_formation::LocalDetourFailure::UnknownGeometry)?.position;
     crate::brains::refuge_formation::bounded_body_detour(snapshot,unit,to,radius,&mut local.remaining_paths,&mut local.remaining_segments,|a,b|{

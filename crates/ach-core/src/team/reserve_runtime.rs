@@ -11,6 +11,10 @@ use crate::team::reserve_delivery_geometry::*;
 use crate::team::reserve_delivery_types::*;
 use std::collections::{BTreeMap, BTreeSet};
 
+type EpisodeTag = (u64, u64, u64, MissionKey);
+type AssemblyState = (Region, Option<Tick>);
+type StagedGroups = BTreeMap<PlatoonId, (BTreeMap<SquadId, Vec<UnitId>>, BTreeMap<SquadId, ControllerId>)>;
+
 /// Runtime-owned delivery state. `ledger` is the single source of truth for episodes.
 pub(super) struct DeliveryRuntime {
     pub ledger: Ledger,
@@ -31,7 +35,7 @@ pub(super) struct DeliveryRuntime {
     route_attempts: BTreeMap<(u64, u64, u64, MissionKey), Tick>,
     /// Captured authored assembly and its first own-observed arrival. This is
     /// separate from the ledger outcome partition and original live-join anchor.
-    assemblies: BTreeMap<(u64, u64, u64, MissionKey), (Region, Option<Tick>)>,
+    assemblies: BTreeMap<EpisodeTag, AssemblyState>,
     /// Validated explicit own-loss facts (ACH-1222). The only source that can turn an absent unit into `Destroyed`.
     pub own_losses: crate::own_lifecycle::OwnLossLedger,
     /// Wake admission when a free source first gains a known drive scalar.
@@ -94,13 +98,7 @@ struct Overlay {
 }
 struct StagedAdmission {
     batch: assignments::PreparedBatch,
-    groups: BTreeMap<
-        PlatoonId,
-        (
-            BTreeMap<SquadId, Vec<UnitId>>,
-            BTreeMap<SquadId, ControllerId>,
-        ),
-    >,
+    groups: StagedGroups,
     identities: ControllerIds,
     admissions: Vec<AdmittedEpisode>,
     overlay: Overlay,
@@ -187,13 +185,10 @@ impl TeamRuntime {
         result: &CommandResult,
     ) -> Option<ControlFeedback> {
         let delivery = self.delivery.as_mut()?;
-        match delivery.inflight.remove(&result.proposal) {
-            Some(issued) => Some(ControlFeedback {
+        delivery.inflight.remove(&result.proposal).map(|issued| ControlFeedback {
                 issued,
                 accepted: result.accepted,
-            }),
-            None => None,
-        }
+            })
     }
 
     fn source_value(&self, s: &ActorSnapshot, unit: UnitId) -> Fact<f64> {
@@ -559,8 +554,7 @@ impl TeamRuntime {
                     },
                     Some(anchor),
                 ) = (observation.own, observation.anchor)
-                {
-                    if position.distance(anchor) > 128.0 {
+                    && position.distance(anchor) > 128.0 {
                         let attempt_due = delivery
                             .route_attempts
                             .get(&episode_tag(key))
@@ -617,7 +611,6 @@ impl TeamRuntime {
                             }
                         }
                     }
-                }
                 observation.authority = Fact::Known(authority);
             }
             observations.push(observation);
@@ -732,13 +725,7 @@ impl TeamRuntime {
             .checked_add(1)
             .ok_or(CoreError::InvalidInput)?;
         let mut identities = self.identities.clone();
-        let mut groups: BTreeMap<
-            PlatoonId,
-            (
-                BTreeMap<SquadId, Vec<UnitId>>,
-                BTreeMap<SquadId, ControllerId>,
-            ),
-        > = BTreeMap::new();
+        let mut groups = StagedGroups::new();
         let mut requests = vec![];
         let mut new_bindings = vec![];
         let mut next_batch = delivery.next_batch;
@@ -1053,15 +1040,14 @@ impl TeamRuntime {
                     Err(DeliveryError(reason)) => interval_note = Some(snake(reason)),
                     Ok(mut plan) => {
                         for defer in &mut plan.deferred {
-                            if defer.reasons.contains(&DeliveryReason::NoQualifiedRoute) {
-                                if let Some(blocker) =
+                            if defer.reasons.contains(&DeliveryReason::NoQualifiedRoute)
+                                && let Some(blocker) =
                                     blockers.iter().find(|b| b.binding == defer.binding)
                                 {
                                     defer.reasons.extend(blocker.reasons.iter().copied());
                                     defer.reasons.sort_unstable();
                                     defer.reasons.dedup();
                                 }
-                            }
                         }
                         deferred = Some(plan.deferred.clone());
                         if !plan.batches.is_empty() {
@@ -1192,6 +1178,7 @@ impl TeamRuntime {
         Ok(commands)
     }
 
+    #[expect(clippy::too_many_arguments, reason = "Keep the existing delivery-summary, holdback, admission, and event outputs explicit at transaction finalization.")]
     fn delivery_finish(
         &mut self,
         s: &ActorSnapshot,

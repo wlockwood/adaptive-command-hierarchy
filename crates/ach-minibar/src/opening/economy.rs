@@ -216,11 +216,9 @@ pub fn factory_exit_clearance_goal(
                 super::security::body_route(s, map, catalog, builder, goal, |a, b| {
                     super::segment_clear(&threats, a, b)
                 })?
-            {
-                if let Some(next) = route.into_iter().find(|p| p.distance(own.position) > 0.5) {
+                && let Some(next) = route.into_iter().find(|p| p.distance(own.position) > 0.5) {
                     return Ok(Some(next));
                 }
-            }
         }
     }
     Ok(None)
@@ -702,11 +700,10 @@ fn rank_economic_construction_inner(
     }
     // Geometry knowledge is independent of whether this pass has a builder or
     // currently needs metal. Unsupported geometry cannot donate as known-empty.
-    if cfg.node_bound_extractor_sites && map.metal_field.is_some() {
-        if let Some(row) = census.as_deref_mut() {
+    if cfg.node_bound_extractor_sites && map.metal_field.is_some()
+        && let Some(row) = census.as_deref_mut() {
             row.mark_quote_unknown_for_definition("armmex", EconomicScanUnknown::UnsupportedGeometry);
         }
-    }
     let remaining = horizon.saturating_sub(s.tick.0) as f64 / 30.;
     let mut offers = vec![];
     let energy_net = economy.income.energy - economy.upkeep.energy - economy.committed.energy;
@@ -803,12 +800,11 @@ fn rank_economic_construction_inner(
                             }
                             continue;
                         };
-                        if facts.incomplete {
-                            if let Some(row)=census.as_deref_mut() {
+                        if facts.incomplete
+                            && let Some(row)=census.as_deref_mut() {
                                 if facts.reasons.is_empty() {row.mark_quote_unknown_for_definition(definition,EconomicScanUnknown::Observation);}
                                 for reason in &facts.reasons {row.mark_quote_unknown_for_definition(definition,*reason);}
                             }
-                        }
                     }
                     for (index, n) in map.metal_nodes.iter().enumerate() {
                         if eligible_nodes.is_some_and(|nodes| !nodes.contains(&index)) {
@@ -938,14 +934,13 @@ fn rank_economic_construction_inner(
                     .distance(*a)
                     .total_cmp(&builder.position.distance(*b))
             });
-            if qualified_only && positions.len() > 8 {
-                if let Some(row) = census.as_deref_mut() {
+            if qualified_only && positions.len() > 8
+                && let Some(row) = census.as_deref_mut() {
                     row.omit_quote_positions_for_definition(
                         definition,
                         (positions.len() - 8) as u64,
                     );
                 }
-            }
             for (mut position, mut output, node) in positions.into_iter().take(8) {
                 let mut node_binding=None;
                 let mut site_observer=None;

@@ -280,11 +280,10 @@ pub fn select_builder_work_explained(
         {
             return Err(CoreError::InvalidInput);
         }
-        if let Some(old) = opportunities.insert(opportunity.unit, opportunity) {
-            if old != opportunity {
+        if let Some(old) = opportunities.insert(opportunity.unit, opportunity)
+            && old != opportunity {
                 return Err(CoreError::ConflictingRevision);
             }
-        }
     }
     if busy_primary_ids.contains(&builder) {
         return Ok(Selection::idle(IdleReason::BusyPrimary));

@@ -463,8 +463,8 @@ impl RouteExecutionRecorder {
                 self.unmatched += 1;
                 continue;
             }
-            if let Some(effects) = self.pending_effects.remove(&(side, result.proposal.0)) {
-                if result.accepted {
+            if let Some(effects) = self.pending_effects.remove(&(side, result.proposal.0))
+                && result.accepted {
                     for (idx, mut fate) in effects {
                         if self.rows[idx].fate == Fate::Active {
                             match &mut fate {
@@ -477,7 +477,6 @@ impl RouteExecutionRecorder {
                         }
                     }
                 }
-            }
             let Some(&idx) = self.proposals.get(&(side, result.proposal.0)) else {
                 self.unmatched += 1;
                 continue;

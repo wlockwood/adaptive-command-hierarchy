@@ -248,17 +248,14 @@ pub struct TickInput<'a> {
     pub controllers: &'a BTreeMap<UnitId, ControllerFact>,
 }
 
+type ControllerState = (UnitId, Option<ControllerId>, Option<u64>, Option<MissionKey>);
+
 #[derive(Debug)]
 struct Tracked {
     record: ProductRecord,
     last_row_tick: Option<Tick>,
     last_blockers: Vec<UnitId>,
-    last_controllers: Vec<(
-        UnitId,
-        Option<ControllerId>,
-        Option<u64>,
-        Option<MissionKey>,
-    )>,
+    last_controllers: Vec<ControllerState>,
 }
 
 #[derive(Debug)]

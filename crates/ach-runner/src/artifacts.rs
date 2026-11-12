@@ -906,12 +906,10 @@ fn render_replay_html(format:ArtifactFormat,render:impl FnOnce()->Result<String,
 }
 fn write_replay_exports(output:&Path,replay:&serde_json::Value,format:ArtifactFormat,html:Option<&str>)->Result<(),Error> {
     json_with_format(&output.join("replay.json"),replay,format)?;
-    if format==ArtifactFormat::Viewer {if let Some(html)=html {fs::write(output.join("replay.html"),html)?;}}
+    if format==ArtifactFormat::Viewer&& let Some(html)=html {fs::write(output.join("replay.html"),html)?;}
     Ok(())
 }
-pub fn write_artifacts(output: &Path, c: &EpisodeConfig, r: &EpisodeResult) -> Result<(), Error> {
-    write_artifacts_with_format(output,c,r,ArtifactFormat::Viewer)
-}
+
 pub(crate) fn write_artifacts_with_format(output:&Path,c:&EpisodeConfig,r:&EpisodeResult,format:ArtifactFormat)->Result<(),Error> {
     // Reconstruct and verify before creating any output artifact.
     let capture = ach_minibar::replay::capture_replay(c, &r.actions, &r.state_hashes)?;

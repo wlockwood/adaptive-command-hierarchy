@@ -241,7 +241,7 @@ fn published_dimensions_do_not_drop_native_circle_or_closed_tangency() {
     let fact = shape::evaluate_path_with_blockers(
         &path,
         2.,
-        &[rect.clone()],
+        &[rect],
         &[shape::CircleBody { center, radius }],
         None,
         0,
@@ -254,7 +254,7 @@ fn published_dimensions_do_not_drop_native_circle_or_closed_tangency() {
     // Pure union negative: a larger native circle blocks where the same rectangle is clear.
     let path = [Point2::new(318., 180.), Point2::new(318., 332.)];
     assert_eq!(
-        shape::evaluate_path_with_blockers(&path, 2., &[rect.clone()], &[], None, 0, 1, None).clear,
+        shape::evaluate_path_with_blockers(&path, 2., &[rect], &[], None, 0, 1, None).clear,
         Some(true)
     );
     assert_eq!(

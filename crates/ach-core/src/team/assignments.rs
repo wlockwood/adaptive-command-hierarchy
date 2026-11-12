@@ -286,14 +286,12 @@ mod batch_tests {
             destination_owner: ControllerId(1025),
         }
     }
+    type AssignmentSnapshot = (Vec<OwnershipRecord>, Vec<(UnitId, Option<Option<PlatoonId>>)>, usize);
+
     fn snapshot(
         a: &TeamAssignments,
         r: &Roster,
-    ) -> (
-        Vec<OwnershipRecord>,
-        Vec<(UnitId, Option<Option<PlatoonId>>)>,
-        usize,
-    ) {
+    ) -> AssignmentSnapshot {
         (
             r.records(),
             (1..=3)

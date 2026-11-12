@@ -470,9 +470,9 @@ impl DefenseSiting {
             });
         }
         for unit in &snapshot.units {
-            if unit.health > 0.0 {
-                if let Some((_, d)) = self.catalog.get_by_name(&unit.definition) {
-                    if d.strategic.is_building {
+            if unit.health > 0.0
+                && let Some((_, d)) = self.catalog.get_by_name(&unit.definition)
+                    && d.strategic.is_building {
                         boxes.push(self.definition_box(d, vector(unit.position), 0.0));
                         boxes.extend(self.exit_boxes(
                             d,
@@ -481,8 +481,6 @@ impl DefenseSiting {
                             own_static_facing(snapshot, unit.id).map(native),
                         ));
                     }
-                }
-            }
         }
         for contact in &snapshot.contacts {
             // Static ghosts remain conservative obstacles. Identified radar
@@ -492,8 +490,7 @@ impl DefenseSiting {
                 .identity
                 .as_ref()
                 .and_then(|name| self.catalog.get_by_name(name))
-            {
-                if d.strategic.is_building {
+                && d.strategic.is_building {
                     boxes.push(self.definition_box(
                         d,
                         vector(contact.position),
@@ -506,7 +503,6 @@ impl DefenseSiting {
                         None,
                     ));
                 }
-            }
         }
         boxes
     }
@@ -630,6 +626,7 @@ fn body_clear(
     }
     true
 }
+#[expect(clippy::too_many_arguments, reason = "The route query binds map, terrain, occupancy, movement, endpoints, and footprint.")]
 fn approach_length(
     map: &CompiledMap,
     terrain: &Terrain,
@@ -721,18 +718,17 @@ fn coverage(
                 5_f32.to_radians()
             })
         };
-        if let Some(half_angle) = half_angle {
-            if axis_length <= 0.0
+        if let Some(half_angle) = half_angle
+            && (axis_length <= 0.0
                 || length <= 0.0
                 || (delta.x * world_axis[0]
                     + (target_y - source_y) * world_axis[1]
                     + delta.z * world_axis[2])
                     / (length * axis_length)
-                    < half_angle.cos()
+                    < half_angle.cos())
             {
                 return false;
             }
-        }
         let yaw = (delta.z.atan2(delta.x) - heading)
             .sin()
             .atan2((delta.z.atan2(delta.x) - heading).cos())

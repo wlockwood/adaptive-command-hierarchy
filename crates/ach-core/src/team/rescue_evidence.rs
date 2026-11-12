@@ -236,9 +236,8 @@ impl CapturedRescueEvidence {
         let mut allowed=before.clone(); allowed.revision=revision;
         allowed.region=after.region; allowed.rally=after.rally;
         for c in &mut allowed.constraints {
-            if let HardConstraint::StayWithin {region}=c {
-                if *region==before.region { *region=after.region; }
-            }
+            if let HardConstraint::StayWithin {region}=c
+                && *region==before.region { *region=after.region; }
         }
         if &allowed!=after || after.validate(self.observed_at).is_err() {
             return Err(EvidenceRefusal::Revision);

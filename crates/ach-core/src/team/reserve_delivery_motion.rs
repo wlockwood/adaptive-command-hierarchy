@@ -8,37 +8,6 @@ fn unknown() -> DeliveryError {
     DeliveryError(DeliveryReason::MovementFactsUnknown)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn tiny_desired_speed_rate_switch_interior_is_included() {
-        let m = Motion {
-            from: Point2::new(0., 0.),
-            maximum_speed: 5e-7,
-            lower: -6e-7,
-            upper: -1e-7,
-            facts: GroundMotion {
-                heading: 0.,
-                velocity: Point2::new(0., 0.),
-                acceleration: 1e-8,
-                braking: 1.,
-                turn_rate_degrees: 360.,
-                reverse_speed: 1.,
-                turn_in_place: true,
-                turn_in_place_angle_limit: 90.,
-            },
-        };
-        let goal = Point2::new(1., 0.);
-        let (a, b) = m.next_bounds(goal).unwrap();
-        let interior = m.forecast(goal, -4.99e-7).unwrap()[1];
-        assert!(
-            interior.x >= a.x.min(b.x) && interior.x <= a.x.max(b.x),
-            "interior {interior:?} outside endpoint segment {a:?}..{b:?}"
-        );
-    }
-}
-
 pub(super) struct Motion {
     pub from: Point2,
     pub maximum_speed: f32,
@@ -160,5 +129,36 @@ impl Motion {
         } else {
             Ok(None)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn tiny_desired_speed_rate_switch_interior_is_included() {
+        let m = Motion {
+            from: Point2::new(0., 0.),
+            maximum_speed: 5e-7,
+            lower: -6e-7,
+            upper: -1e-7,
+            facts: GroundMotion {
+                heading: 0.,
+                velocity: Point2::new(0., 0.),
+                acceleration: 1e-8,
+                braking: 1.,
+                turn_rate_degrees: 360.,
+                reverse_speed: 1.,
+                turn_in_place: true,
+                turn_in_place_angle_limit: 90.,
+            },
+        };
+        let goal = Point2::new(1., 0.);
+        let (a, b) = m.next_bounds(goal).unwrap();
+        let interior = m.forecast(goal, -4.99e-7).unwrap()[1];
+        assert!(
+            interior.x >= a.x.min(b.x) && interior.x <= a.x.max(b.x),
+            "interior {interior:?} outside endpoint segment {a:?}..{b:?}"
+        );
     }
 }

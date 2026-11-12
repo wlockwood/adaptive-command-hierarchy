@@ -161,9 +161,7 @@ mod tests {
         WorldCatalog::new(
             minibar::catalog::load_catalog(&path)
                 .unwrap()
-                .units
-                .into_iter()
-                .map(|(_, d)| d)
+                .units.into_values()
                 .collect(),
         )
         .unwrap()

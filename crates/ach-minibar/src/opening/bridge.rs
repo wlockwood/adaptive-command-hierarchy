@@ -145,11 +145,10 @@ impl OpeningBridge {
         if matches!(
             state.state(),
             S::Completed | S::Canceled | S::Lost | S::Rejected
-        ) {
-            if self.leases.get(&state.builder()) == Some(&job) {
+        )
+            && self.leases.get(&state.builder()) == Some(&job) {
                 self.leases.remove(&state.builder());
             }
-        }
         self.buffered.push(event);
         Ok(())
     }

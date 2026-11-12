@@ -1,6 +1,7 @@
 //! Actual CombatStepper drive kernel, no strategic World or bot episode.
 use ach_core::{ActorSnapshot, Point2, UnitId};
 #[path = "../../ach-core/src/ground_forecast.rs"]
+#[expect(dead_code, reason = "This kernel certificate includes the shared source but exercises only its required motion primitives.")]
 mod shared_forecast;
 use shared_forecast as ground_forecast;
 pub mod team {
@@ -9,6 +10,7 @@ pub mod team {
     }
 }
 #[path = "../../ach-core/src/team/reserve_delivery_motion.rs"]
+#[expect(dead_code, reason = "This kernel certificate includes the shared source but exercises only its required motion primitives.")]
 mod candidate_motion;
 use minibar::{
     CombatCommand, CombatDefinitionId, CombatSpawn, CombatStepper, CombatantUpdate, MovementDef,
@@ -132,6 +134,7 @@ fn native_arrival_branch_must_be_in_the_motion_certificate() {
 }
 
 #[test]
+#[expect(clippy::excessive_precision, reason = "Preserve the exact recorded native evidence values.")]
 fn exact_native_bounds_and_known_curves_cover_source_classes_and_arrival_branches() {
     let start = Point2::new(512., 512.);
     let mut cases = 0;

@@ -346,11 +346,10 @@ impl PendingActions {
                     project_id,
                     ..
                 } if *owner == side => {
-                    if let Some(metadata) = self.build_sequences.remove(sequence) {
-                        if let Some(project) = project_id {
+                    if let Some(metadata) = self.build_sequences.remove(sequence)
+                        && let Some(project) = project_id {
                             self.owned_projects.insert(*project, metadata);
                         }
-                    }
                 }
                 minibar::WorldEvent::ProjectCanceled { project_id, .. }
                 | minibar::WorldEvent::ProjectCompleted { project_id, .. } => {

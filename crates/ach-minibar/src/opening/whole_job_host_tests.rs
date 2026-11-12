@@ -1179,7 +1179,7 @@ fn whole_job_evaluation_receipt_reports_actual_unknown_donor_without_query_repla
             && q.refusals
                 .contains(&ach_core::whole_job_allocation::Refusal::DonorUnknown)
     }));
-    assert_eq!(row.source_complete.unwrap()[1], false);
+    assert!(!row.source_complete.unwrap()[1]);
     assert!(row.headroom.unwrap().economy.metal < s.profiles["armwin"].cost.metal);
     assert_eq!(h.ledger.used(AuthorizationId(1)), ResourceAmount::default());
     assert!(

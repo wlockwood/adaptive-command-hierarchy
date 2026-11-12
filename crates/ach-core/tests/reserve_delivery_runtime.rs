@@ -441,9 +441,8 @@ fn a_pending_delivery_is_not_requested_again_and_the_unit_is_never_enrolled_twic
         "one episode per (unit, epoch)"
     );
     for unit in &admitted {
-        assert_eq!(
-            team.assignments().members(None).contains(unit),
-            false,
+        assert!(
+            !team.assignments().members(None).contains(unit),
             "an admitted unit never returns to reserve"
         );
     }

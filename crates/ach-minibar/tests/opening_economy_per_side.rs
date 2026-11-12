@@ -100,7 +100,7 @@ fn candidate_risk_off_on_changes_no_fixed_opponent_config_or_prepared_jobs() {
 
 #[test]
 fn competing_global_scope_and_unscoped_investment_are_explicitly_rejected() {
-    let mut wire = serde_json::to_value(&scoped(true)).unwrap();
+    let mut wire = serde_json::to_value(scoped(true)).unwrap();
     wire["adaptive_economy"] = serde_json::to_value(legacy().adaptive_economy).unwrap();
     let config: OpeningConfig = serde_json::from_value(wire).unwrap();
     assert!(
@@ -110,7 +110,7 @@ fn competing_global_scope_and_unscoped_investment_are_explicitly_rejected() {
             .to_string()
             .contains("mutually exclusive")
     );
-    let mut wire = serde_json::to_value(&scoped(true)).unwrap();
+    let mut wire = serde_json::to_value(scoped(true)).unwrap();
     wire["investment_policy"] = json!({"behavior":"greedy","seed":3});
     let config: OpeningConfig = serde_json::from_value(wire).unwrap();
     assert!(
@@ -125,7 +125,7 @@ fn competing_global_scope_and_unscoped_investment_are_explicitly_rejected() {
 #[test]
 fn every_enabled_side_is_validated_and_requires_builder_work_and_operations() {
     for side in 0..2 {
-        let mut wire = serde_json::to_value(&scoped(true)).unwrap();
+        let mut wire = serde_json::to_value(scoped(true)).unwrap();
         if side == 1 {
             wire["adaptive_economy_per_side"][1] = wire["adaptive_economy_per_side"][0].take();
         }
@@ -134,7 +134,7 @@ fn every_enabled_side_is_validated_and_requires_builder_work_and_operations() {
         assert!(config.validate().is_err());
     }
     for required in ["builder_work", "operations"] {
-        let mut wire = serde_json::to_value(&scoped(true)).unwrap();
+        let mut wire = serde_json::to_value(scoped(true)).unwrap();
         wire[required] = false.into();
         let config: OpeningConfig = serde_json::from_value(wire).unwrap();
         assert!(config.validate().is_err());
@@ -143,7 +143,7 @@ fn every_enabled_side_is_validated_and_requires_builder_work_and_operations() {
 
 #[test]
 fn scoped_mode_cannot_keep_a_global_incremental_extractor_planner() {
-    let mut wire = serde_json::to_value(&scoped(true)).unwrap();
+    let mut wire = serde_json::to_value(scoped(true)).unwrap();
     wire["builder_scheduling"]["incremental_extractors"] =
         json!({"max_additional":1,"max_one_way_seconds":15.0,"min_seconds_after_completion":30.0});
     let config: OpeningConfig = serde_json::from_value(wire).unwrap();

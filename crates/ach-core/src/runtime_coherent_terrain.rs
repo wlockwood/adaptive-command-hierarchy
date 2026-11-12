@@ -255,6 +255,7 @@ fn exact_commands(binding: &GroupBinding, commands: &[CommandProposal], roster: 
 // selected group and dynamic enemy traffic are NOT a simultaneous passage
 // proof. Exact own occupied rectangles and independently reported circles use
 // the existing shared closed-shape evaluator; no guessed center is substituted.
+#[cfg(test)]
 fn body_certified(s:&ActorSnapshot,id:UnitId,radius:f32,path:&[Point2],group:&GroupBinding)->bool {
     body_certified_with_holds(s,id,radius,path,group,&BTreeSet::new())
 }
@@ -396,6 +397,7 @@ fn facts(binding:&GroupBinding,s:&ActorSnapshot,roster:&Roster,n:&TerrainNavigat
     commands:&[CommandProposal],guards:&BTreeMap<UnitId,crate::terrain_route_guards::RouteMovementGuard>)->CandidateFacts {
     facts_with_station_holds(binding,s,roster,n,use_cache,commands,guards,None)
 }
+#[expect(clippy::too_many_arguments, reason = "Station and movement authority are independent inputs to the shared terrain facts pass.")]
 fn facts_with_station_holds(
     binding: &GroupBinding,
     s: &ActorSnapshot,

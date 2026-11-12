@@ -231,7 +231,7 @@ enum Flow {
         cohort: Vec<BarrierRequest>,
         /// The fresh context the effect was prepared under (before application).
         before: Box<CurrentRescueAuthority>,
-        expected: ExpectedRescueRevision,
+        expected: Box<ExpectedRescueRevision>,
     },
     Barrier(Box<Barrier>),
 }
@@ -292,11 +292,10 @@ pub fn revised_order(
             order.region = *region;
             order.rally = *rally;
             for constraint in &mut order.constraints {
-                if let HardConstraint::StayWithin { region: old } = constraint {
-                    if *old == active.region {
+                if let HardConstraint::StayWithin { region: old } = constraint
+                    && *old == active.region {
                         *old = *region;
                     }
-                }
             }
         }
         ParentDecision::Release { .. } => return Err(ParentRefusal::ReleaseUnsupported),
@@ -437,16 +436,14 @@ impl RescueParentRuntime {
             abandoned_protected,
             consent,
         } = &response.decision
-        {
-            if released.len() > MAX_RESCUE_COHORT
+            && (released.len() > MAX_RESCUE_COHORT
                 || abandoned_protected.len() > MAX_RESCUE_COHORT
                 || consent
                     .as_ref()
-                    .is_some_and(|c| c.accepted_unknown.len() > MAX_RESCUE_COHORT)
+                    .is_some_and(|c| c.accepted_unknown.len() > MAX_RESCUE_COHORT))
             {
                 return Err(ParentRefusal::Ledger(LedgerRefusal::CohortTooLarge));
             }
-        }
         if let Some((seen_response, fate)) = self.seen.get(&id) {
             let fate = *fate;
             if seen_response != &response {
@@ -577,7 +574,7 @@ impl RescueParentRuntime {
                 cohort,
                 before,
                 expected,
-            } if at == now => (ticket, cohort, before, expected),
+            } if at == now => (ticket, cohort, before, *expected),
             other => {
                 self.flow = other;
                 return Err(ParentRefusal::Ledger(LedgerRefusal::BadTransition));
@@ -644,8 +641,8 @@ impl RescueParentRuntime {
         let mut out = CadenceOutput::default();
 
         // An Applying effect must have been acknowledged in the step that prepared it.
-        if let Flow::Applying { ticket, at, .. } = &self.flow {
-            if *at < now {
+        if let Flow::Applying { ticket, at, .. } = &self.flow
+            && *at < now {
                 let ticket = ticket.clone();
                 let _ =
                     self.ledger
@@ -658,7 +655,6 @@ impl RescueParentRuntime {
                 self.flow = Flow::Idle;
                 self.accepted_evidence = None;
             }
-        }
 
         match self.ledger.tick(now, Some(&current)) {
             TickOutcome::Quiet => {}
@@ -907,7 +903,7 @@ impl RescueParentRuntime {
             at: now,
             cohort,
             before: Box::new(current.clone()),
-            expected,
+            expected: Box::new(expected),
         };
         Ok(ApplyRevision { ticket, order })
     }

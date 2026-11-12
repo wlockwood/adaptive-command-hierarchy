@@ -10,6 +10,7 @@
 //! * the mount has finished reloading (`time + 1e-6 >= reload_until`) and is not mid-burst (`shots_left == 0`);
 //! * the owning side's stored resources cover the per-shot `energy_cost` and `metal_cost` (the firing path refuses
 //!   otherwise).
+//!
 //! A fact is emitted only when EVERY gate is known; a gate whose fact is unavailable emits nothing, so the selector
 //! reports `ReadinessUnknown` rather than a guess. `ready: false` is an explicit known-not-ready answer.
 //!
@@ -354,10 +355,8 @@ mod tests {
     fn every_firing_gate_is_checked_in_order_and_a_fully_ready_mount_has_none() {
         let rich = ach_core::ResourceAmount::new(100.0, 100.0);
         assert_eq!(not_ready(&facts(), &mount(), rich), None);
-        let cases: Vec<(
-            NotReady,
-            Box<dyn Fn(&mut minibar::OwnWeaponFacts, &mut minibar::MountFacts)>,
-        )> = vec![
+        type GateEdit = Box<dyn Fn(&mut minibar::OwnWeaponFacts, &mut minibar::MountFacts)>;
+        let cases: Vec<(NotReady, GateEdit)> = vec![
             (NotReady::NotAlive, Box::new(|f, _| f.alive = false)),
             (NotReady::Stunned, Box::new(|f, _| f.stunned = true)),
             (NotReady::NotActive, Box::new(|f, _| f.active = false)),

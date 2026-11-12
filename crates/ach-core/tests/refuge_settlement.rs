@@ -111,9 +111,8 @@ fn snapshot(count: usize, seed: usize) -> ActorSnapshot {
     s
 }
 fn fixture_occupancy(s:&mut ActorSnapshot){
-    for u in &s.units {let p=&s.profiles[&u.definition];if u.speed==0.&&matches!(u.role,UnitRole::Structure|UnitRole::Factory|UnitRole::Builder){
-        if let Some(f)=p.combat.static_footprint {let r=static_footprint::body_rect(u.position,f,static_footprint::Orientation::UnionOfCardinals,0.).unwrap();s.own_static_occupancy.insert(u.id,OwnStaticOccupancy{definition:u.definition.clone(),reported_center:u.position,min:r.min,max:r.max});}
-    }}
+    for u in &s.units {let p=&s.profiles[&u.definition];if u.speed==0.&&matches!(u.role,UnitRole::Structure|UnitRole::Factory|UnitRole::Builder)
+        && let Some(f)=p.combat.static_footprint {let r=static_footprint::body_rect(u.position,f,static_footprint::Orientation::UnionOfCardinals,0.).unwrap();s.own_static_occupancy.insert(u.id,OwnStaticOccupancy{definition:u.definition.clone(),reported_center:u.position,min:r.min,max:r.max});}}
 }
 fn ids(s: &ActorSnapshot) -> Vec<UnitId> {
     s.units

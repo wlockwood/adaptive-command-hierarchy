@@ -303,6 +303,7 @@ fn physical_segment(
     }
     Ok(())
 }
+#[expect(clippy::too_many_arguments, reason = "The established route check keeps terrain, body, authority, threat, and endpoint facts explicit.")]
 fn segment(
     snapshot: &ActorSnapshot,
     service: &TerrainService<'_>,
@@ -349,6 +350,7 @@ fn movement(snapshot: &ActorSnapshot, unit: UnitId) -> Result<(&str, f32, f32), 
     }
     Ok((class, own.speed, radius))
 }
+#[expect(clippy::too_many_arguments, reason = "The established motion check keeps terrain, body, authority, threat, and startup facts explicit.")]
 fn motion_check(
     snapshot: &ActorSnapshot,
     service: &TerrainService<'_>,

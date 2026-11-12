@@ -269,7 +269,7 @@ impl OpeningHost {
                 return Ok(RiskEscape::Unknown);
             }
         }
-        if super::super::segment_clear(&discs, own.position, own.position) {
+        if super::super::segment_clear(discs, own.position, own.position) {
             return Ok(RiskEscape::Clear {
                 exposed_seconds: 0.,
             });
@@ -279,7 +279,7 @@ impl OpeningHost {
         }
         for (x, z) in [(0., 0.), (-160., 0.), (160., 0.), (0., -160.), (0., 160.)] {
             let goal = Point2::new(self.home.x + x, self.home.z + z);
-            if !super::super::segment_clear(&discs, goal, goal) {
+            if !super::super::segment_clear(discs, goal, goal) {
                 continue;
             }
             let escaping = |a: Point2, b: Point2| {
@@ -325,9 +325,8 @@ impl OpeningHost {
         let Some(own) = s.own(j.builder()) else {
             return false;
         };
-        if !j
-            .project()
-            .is_some_and(|p| self.current_projects.get(&j.builder()) == Some(&p))
+        if j
+            .project().is_none_or(|p| self.current_projects.get(&j.builder()) != Some(&p))
             || !j
                 .frame()
                 .and_then(|id| s.own(id))
@@ -644,7 +643,7 @@ impl OpeningHost {
             } else {
                 record.action = format!(
                     "withdraw: observation {:?}",
-                    observation.err().expect("failed observation")
+                    observation.expect_err("failed observation")
                 );
             }
         }
@@ -688,6 +687,7 @@ fn risk_discs(threats: &[RiskThreat], unknown: f32, radius: f32) -> Vec<super::s
 /// Bind the pure prototype to source initial salvos. Its threat DPS includes
 /// salvo/finish-horizon; retreat must instead pay one salvo at its own horizon.
 /// Constructor fire is continuation cover only, never retreat suppression.
+#[expect(clippy::too_many_arguments, reason = "Risk admission keeps source salvos, continuation authority, and current tick explicit.")]
 fn host_risk_decision(
     c: &RiskConstructor,
     p: &RiskProject,
@@ -1516,9 +1516,9 @@ mod tests {
     }
     #[test]
     fn damaged_commander_uses_the_65_percent_reserve_in_fence_and_priority_check() {
-        assert_eq!(commander_verdict(1., false).0, true, "fixture precondition");
-        assert_eq!(commander_verdict(1., true).0, true);
-        assert_eq!(commander_verdict(1., true).1, true);
+        assert!(commander_verdict(1., false).0, "fixture precondition");
+        assert!(commander_verdict(1., true).0);
+        assert!(commander_verdict(1., true).1);
         let mut disagreement = 0;
         let mut priority_disagreement = 0;
         for step in 0..=20 {

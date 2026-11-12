@@ -102,12 +102,11 @@ pub(super) fn public_boxes(
         })
         .collect::<Vec<_>>();
     for u in s.units.iter().filter(|u| u.id != skip && u.health > 0.) {
-        if let Some((_, d)) = c.get_by_name(&u.definition) {
-            if d.strategic.is_building {
+        if let Some((_, d)) = c.get_by_name(&u.definition)
+            && d.strategic.is_building {
                 let half = d.strategic.footprint[0].max(d.strategic.footprint[1]) as f32 * 8.;
                 boxes.push((u.position, half, half));
             }
-        }
     }
     // Identified remembered static structures remain legal conservative
     // obstructions. Their uncertainty expands the footprint, never identifies
@@ -839,8 +838,8 @@ pub fn assess_construction_site(
         native(facing),
     );
     let position = Point2::new(snapped.x, snapped.z);
-    if target.strategic.extracts_metal > 0. {
-        if let Some(node) =
+    if target.strategic.extracts_metal > 0.
+        && let Some(node) =
             m.nearest_metal_node(position.x, position.z, target.strategic.extract_range)
         {
             let owns_node = |position: Point2, definition: &minibar::UnitDef| {
@@ -879,7 +878,6 @@ pub fn assess_construction_site(
                 return Ok(result(ConstructionSiteStatus::NoPlacement, vec![], 0., 0.));
             }
         }
-    }
     if losses.iter().any(|l| {
         l.position.distance(position) < 96.
             && s.tick.0.saturating_sub(l.tick.0) < cfg.lost_site_cooldown_ticks

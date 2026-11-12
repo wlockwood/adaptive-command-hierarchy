@@ -91,13 +91,6 @@ fn setup() -> (ActorSnapshot, MissionOrder, Roster, CommandProposal) {
     };
     (s, order, roster, command)
 }
-fn destination(p: &CommandProposal) -> Option<Point2> {
-    if let CoreCommand::CombatIntent { destination, .. } = p.command {
-        destination
-    } else {
-        None
-    }
-}
 
 #[test]
 fn opt_out_preserves_commands_report_bytes_and_configuration_json() {
@@ -348,11 +341,10 @@ fn identical_early_goal_changes_do_not_burn_the_first_distinct_designation() {
     arms[1].configure_route_capture(TerrainRoutePin::Safer, true);
     for tick in [10, 25] {
         s.tick = Tick(tick);
-        if tick == 25 {
-            if let CoreCommand::CombatIntent { destination, .. } = &mut command.command {
+        if tick == 25
+            && let CoreCommand::CombatIntent { destination, .. } = &mut command.command {
                 *destination = Some(Point2::new(800., 384.));
             }
-        }
         for nav in &mut arms {
             let (_, report) = nav.process(TerrainNavigation::Safer, None, &order, &s, &roster,
                 vec![command.clone()], &BTreeSet::new());

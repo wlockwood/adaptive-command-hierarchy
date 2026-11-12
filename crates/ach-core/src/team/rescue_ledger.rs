@@ -301,7 +301,7 @@ enum State {
     Idle,
     Awaiting { digest: u64, until: Tick },
     Accepted(Box<AcceptedState>),
-    Retired(RetireReason),
+    Retired,
 }
 
 /// The ORIGINAL roster promise. It records who left; it has no way to record success.
@@ -390,7 +390,7 @@ impl RescueLedger {
         matches!(self.state, State::Idle)
     }
     pub fn is_retired(&self) -> bool {
-        matches!(self.state, State::Retired(_))
+        matches!(self.state, State::Retired)
     }
     pub fn is_accepted(&self) -> bool {
         matches!(self.state, State::Accepted(_))
@@ -438,11 +438,11 @@ impl RescueLedger {
     ) -> Result<(), LedgerRefusal> {
         match &self.state {
             State::Idle => {}
-            State::Retired(_) => return Err(LedgerRefusal::Retired),
+            State::Retired => return Err(LedgerRefusal::Retired),
             _ => return Err(LedgerRefusal::WrongState),
         }
         if self.rounds >= self.limits.max_rounds {
-            self.state = State::Retired(RetireReason::RoundsExhausted);
+            self.state = State::Retired;
             self.log(
                 now,
                 LedgerEventKind::Retired(RetireReason::RoundsExhausted),
@@ -479,7 +479,7 @@ impl RescueLedger {
             Err(refusal) => {
                 self.rejections = self.rejections.saturating_add(1);
                 if self.rejections > self.limits.max_rejections {
-                    self.state = State::Retired(RetireReason::RejectionLimit);
+                    self.state = State::Retired;
                     self.log(
                         now,
                         LedgerEventKind::Retired(RetireReason::RejectionLimit),
@@ -506,7 +506,7 @@ impl RescueLedger {
                 }
                 *until
             }
-            State::Retired(_) => return Err(LedgerRefusal::Retired),
+            State::Retired => return Err(LedgerRefusal::Retired),
             _ => return Err(LedgerRefusal::WrongState),
         };
         if now >= until {
@@ -713,7 +713,7 @@ impl RescueLedger {
     ) -> Result<EffectTicket, LedgerRefusal> {
         let a = match &mut self.state {
             State::Accepted(a) => a,
-            State::Retired(_) => return Err(LedgerRefusal::Retired),
+            State::Retired => return Err(LedgerRefusal::Retired),
             _ => return Err(LedgerRefusal::WrongState),
         };
         if !a.offer.phases.contains(&phase) {
@@ -722,11 +722,10 @@ impl RescueLedger {
         if a.receipts.contains_key(&phase) {
             return Err(LedgerRefusal::PhaseAlreadyUsed);
         }
-        if let Some(last) = a.last_phase {
-            if phase <= last || a.receipts.get(&last) != Some(&ReceiptState::Executed) {
+        if let Some(last) = a.last_phase
+            && (phase <= last || a.receipts.get(&last) != Some(&ReceiptState::Executed)) {
                 return Err(LedgerRefusal::PhaseOutOfOrder);
             }
-        }
         if current.now != now {
             return Err(LedgerRefusal::Authority(RescueAuthorityRefusal::Expired));
         }
@@ -822,8 +821,8 @@ impl RescueLedger {
                 a.offer.authority.mission = key;
                 a.offer.authority.roster_revision = ticket.roster_revision_after;
                 let release = a.release.clone();
-                if ticket.phase == EffectPhase::Release {
-                    if let (Some(delta), Some(obligation)) = (release, self.obligation.as_mut()) {
+                if ticket.phase == EffectPhase::Release
+                    && let (Some(delta), Some(obligation)) = (release, self.obligation.as_mut()) {
                         obligation
                             .released
                             .extend(delta.released.iter().map(|b| b.unit));
@@ -831,7 +830,6 @@ impl RescueLedger {
                             .abandoned
                             .extend(delta.abandoned_protected.iter().copied());
                     }
-                }
                 self.log(
                     now,
                     LedgerEventKind::Committed(ticket.phase),

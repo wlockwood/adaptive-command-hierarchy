@@ -90,11 +90,10 @@ impl InvestmentRuntime {
         self.config.is_some()
     }
     pub(super) fn attach_job(&mut self, job: JobId) {
-        if let Some(row) = self.decisions.last_mut() {
-            if row.action != policy::ACTION_DEFER {
+        if let Some(row) = self.decisions.last_mut()
+            && row.action != policy::ACTION_DEFER {
                 row.job = Some(job);
             }
-        }
     }
 }
 

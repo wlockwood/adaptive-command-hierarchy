@@ -102,7 +102,7 @@ fn heap_permutations<T: Clone>(items: &[T]) -> Vec<Vec<T>> {
         }
         for i in 0..k {
             rec(k - 1, a, out);
-            let j = if k % 2 == 0 { i } else { 0 };
+            let j = if k.is_multiple_of(2) { i } else { 0 };
             a.swap(j, k - 1);
         }
     }
@@ -116,7 +116,7 @@ fn schema_names_and_counts_are_stable_and_actor_legal() {
     assert_eq!(INVESTMENT_SCHEMA, "ach-opening-investment-v1");
     assert_eq!(ACTION_NAMES, ["defer", "mex", "power", "llt"]);
     assert_eq!(INPUT_NAMES.len(), FEATURE_COUNT);
-    assert!(FEATURE_COUNT <= 96);
+    const { assert!(FEATURE_COUNT <= 96) };
     let mut unique = INPUT_NAMES.to_vec();
     unique.sort_unstable();
     unique.dedup();
@@ -428,7 +428,8 @@ fn nonfinite_or_inconsistent_context_values_are_refused() {
     let mut g = Gen(4);
     let mut good = with_classes(&[InvestmentClass::Mex], &mut g);
     good.validate().unwrap();
-    let bads: Vec<(&str, Box<dyn Fn(&mut InvestmentContext)>)> = vec![
+    type InvalidContextCase = (&'static str, Box<dyn Fn(&mut InvestmentContext)>);
+    let bads: Vec<InvalidContextCase> = vec![
         ("horizon", Box::new(|c| c.horizon_ticks = 0)),
         ("stock nan", Box::new(|c| c.stocks.metal = f64::NAN)),
         ("stock neg", Box::new(|c| c.stocks.energy = -1.0)),

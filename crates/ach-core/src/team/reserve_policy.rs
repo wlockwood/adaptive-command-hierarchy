@@ -125,12 +125,11 @@ pub fn plan_batches(
         {
             return Err(error(DeliveryReason::StalePlan));
         }
-        if let Some(previous) = source.insert(candidate.unit, candidate) {
-            if previous.value != candidate.value || previous.source_token != candidate.source_token
+        if let Some(previous) = source.insert(candidate.unit, candidate)
+            && (previous.value != candidate.value || previous.source_token != candidate.source_token)
             {
                 return Err(error(DeliveryReason::StalePlan));
             }
-        }
     }
     let mut ordered: Vec<_> = demands.iter().collect();
     ordered.sort_by_key(|d| {

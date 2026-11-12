@@ -209,6 +209,83 @@ fn estimate(input: &Input) -> Result<Estimate, &'static str> {
     })
 }
 
+
+/// Called once for the already chosen offer, at the existing plan append point.
+pub(super) fn new_plan_record(
+    tick: Tick,
+    job: JobId,
+    nominal: u64,
+    offer: &crate::opening::EconomicConstructionOffer,
+    forecast: &crate::opening::EconomicForecast,
+    source_work: Option<f64>,
+    forecast_known: bool,
+) -> ConstructionDurationRecord {
+    let mut record = ConstructionDurationRecord {
+        tick,
+        job,
+        nominal_deadline_ticks: nominal,
+        revised_deadline_ticks: None,
+        applied_deadline_ticks: nominal,
+        estimated_work_seconds: None,
+        basis: DurationBasis::MissingForecastFacts,
+        cap_limited: false,
+        inputs: None,
+        forecast_provenance: None,
+    };
+    if !forecast_known {
+        return record;
+    }
+    let Some(work) = source_work else {
+        record.basis = DurationBasis::InvalidSourceFacts;
+        return record;
+    };
+    let amount = |v: ach_core::ResourceAmount| Amount {
+        metal: v.metal,
+        energy: v.energy,
+    };
+    let input = Input {
+        travel_seconds: offer.travel_seconds,
+        nominal_work_seconds: work,
+        source_cost: amount(offer.source_cost),
+        stocks: amount(forecast.stocks),
+        existing_income: amount(forecast.income),
+        upkeep: amount(forecast.upkeep),
+        other_nominal_demand: amount(forecast.committed),
+    };
+    let Ok(result) = estimate(&input) else {
+        record.basis = DurationBasis::InvalidSourceFacts;
+        return record;
+    };
+    record.inputs = Some(ConstructionDurationInputs {
+        observed_at: tick,
+        travel_seconds: offer.travel_seconds,
+        source_work_seconds: work,
+        source_cost: offer.source_cost,
+        stocks: forecast.stocks,
+        income: forecast.income,
+        upkeep: forecast.upkeep,
+        other_nominal_construction_demand: forecast.committed,
+    });
+    record.basis = match result.basis {
+        Basis::ConstantObservedRates => DurationBasis::ConstantObservedRates,
+        Basis::UnavailableMetalThroughput => DurationBasis::UnavailableMetalThroughput,
+        Basis::UnavailableEnergyThroughput => DurationBasis::UnavailableEnergyThroughput,
+        Basis::ArithmeticUnavailable => DurationBasis::ArithmeticUnavailable,
+    };
+    record.estimated_work_seconds = result.estimated_work_seconds;
+    record.revised_deadline_ticks = result.deadline_ticks;
+    if let Some(ticks) = result.deadline_ticks {
+        record.applied_deadline_ticks = ticks;
+        let seconds = offer.travel_seconds
+            + result
+                .estimated_work_seconds
+                .expect("revised duration has work")
+            + 20.;
+        record.cap_limited = seconds * 30. > 9000.;
+    }
+    record
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -496,80 +573,4 @@ mod tests {
         input.other_nominal_demand = ZERO;
         assert_eq!(estimate(&input).unwrap().estimated_work_seconds, Some(10.));
     }
-}
-
-/// Called once for the already chosen offer, at the existing plan append point.
-pub(super) fn new_plan_record(
-    tick: Tick,
-    job: JobId,
-    nominal: u64,
-    offer: &crate::opening::EconomicConstructionOffer,
-    forecast: &crate::opening::EconomicForecast,
-    source_work: Option<f64>,
-    forecast_known: bool,
-) -> ConstructionDurationRecord {
-    let mut record = ConstructionDurationRecord {
-        tick,
-        job,
-        nominal_deadline_ticks: nominal,
-        revised_deadline_ticks: None,
-        applied_deadline_ticks: nominal,
-        estimated_work_seconds: None,
-        basis: DurationBasis::MissingForecastFacts,
-        cap_limited: false,
-        inputs: None,
-        forecast_provenance: None,
-    };
-    if !forecast_known {
-        return record;
-    }
-    let Some(work) = source_work else {
-        record.basis = DurationBasis::InvalidSourceFacts;
-        return record;
-    };
-    let amount = |v: ach_core::ResourceAmount| Amount {
-        metal: v.metal,
-        energy: v.energy,
-    };
-    let input = Input {
-        travel_seconds: offer.travel_seconds,
-        nominal_work_seconds: work,
-        source_cost: amount(offer.source_cost),
-        stocks: amount(forecast.stocks),
-        existing_income: amount(forecast.income),
-        upkeep: amount(forecast.upkeep),
-        other_nominal_demand: amount(forecast.committed),
-    };
-    let Ok(result) = estimate(&input) else {
-        record.basis = DurationBasis::InvalidSourceFacts;
-        return record;
-    };
-    record.inputs = Some(ConstructionDurationInputs {
-        observed_at: tick,
-        travel_seconds: offer.travel_seconds,
-        source_work_seconds: work,
-        source_cost: offer.source_cost,
-        stocks: forecast.stocks,
-        income: forecast.income,
-        upkeep: forecast.upkeep,
-        other_nominal_construction_demand: forecast.committed,
-    });
-    record.basis = match result.basis {
-        Basis::ConstantObservedRates => DurationBasis::ConstantObservedRates,
-        Basis::UnavailableMetalThroughput => DurationBasis::UnavailableMetalThroughput,
-        Basis::UnavailableEnergyThroughput => DurationBasis::UnavailableEnergyThroughput,
-        Basis::ArithmeticUnavailable => DurationBasis::ArithmeticUnavailable,
-    };
-    record.estimated_work_seconds = result.estimated_work_seconds;
-    record.revised_deadline_ticks = result.deadline_ticks;
-    if let Some(ticks) = result.deadline_ticks {
-        record.applied_deadline_ticks = ticks;
-        let seconds = offer.travel_seconds
-            + result
-                .estimated_work_seconds
-                .expect("revised duration has work")
-            + 20.;
-        record.cap_limited = seconds * 30. > 9000.;
-    }
-    record
 }

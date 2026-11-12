@@ -87,7 +87,7 @@ fn duplicate_feedback_is_idempotent_and_conflict_cannot_reclassify_rejection() {
     let mut bridge = bridge(0);
     let feedback = refusal(17, Some("target_unavailable"));
     bridge
-        .capture_command_feedback(Tick(1), &[feedback.clone()])
+        .capture_command_feedback(Tick(1), std::slice::from_ref(&feedback))
         .unwrap();
     let events = bridge.drain_events();
     bridge

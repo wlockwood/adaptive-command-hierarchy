@@ -50,6 +50,7 @@ fn row(step:&TeamStep)->serde_json::Value {
     let event=child.decision.events.iter().find(|e|e.event=="coherent_terrain_execution").unwrap();
     serde_json::from_str(&event.detail).unwrap()
 }
+#[expect(clippy::excessive_precision, reason = "Preserve exact captured native coordinates in this regression fixture.")]
 fn assert_arrival(arm:&str){
     let (_,s,_,step)=actual_arrival(arm);
     assert_eq!(s.own(UnitId(4294967296)).unwrap().position,Point2::new(639.6654052734375,576.));
@@ -217,7 +218,7 @@ fn reach(f:&HoldFixture,guards:&BTreeMap<UnitId,crate::terrain_route_guards::Rou
     }
 }
 
-#[test]fn station_hold_arrival_cancel_reissues_normal_original_P_fire_preference(){
+#[test]fn station_hold_arrival_cancel_reissues_normal_original_p_fire_preference(){
     for arm in ["f-station","p-station"] {
         let (_,_,_,step)=actual_arrival(arm);
         let rail=UnitId(4294967296);let original=UnitId(4294967298);

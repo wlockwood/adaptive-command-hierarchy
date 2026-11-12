@@ -344,6 +344,8 @@ impl RefugeNavigationLedger {
 }
 
 #[cfg(test)]
+#[allow(dead_code, reason = "Frozen legacy navigation exposes helpers unused by this control subset.")]
+#[expect(clippy::explicit_counter_loop, clippy::collapsible_if, reason = "Preserve the exact frozen legacy navigation negative control implementation.")]
 #[path="../../tests/support/refuge_screen_navigation_v12.rs"]
 mod corridor_tests;
 
@@ -375,7 +377,7 @@ mod tests {
     fn captured_settling_peer_does_not_revisit_a_retained_cursor_backwards(){
         let mut ledger=RefugeNavigationLedger::default();let mut previous=None;
         for tick in 411..=440{
-            let(s,o,p,t)=frame(tick);let terrain=s.known_terrain.as_ref().unwrap().service().unwrap();let to=ledger.waypoint(&terrain,&s,&o,&p,t,&Default::default()).unwrap();let r=&ledger.routes[&p.unit];if let Some((generation,cursor))=previous{if generation==r.generation{assert!(r.cursor>=cursor);}}
+            let(s,o,p,t)=frame(tick);let terrain=s.known_terrain.as_ref().unwrap().service().unwrap();let to=ledger.waypoint(&terrain,&s,&o,&p,t,&Default::default()).unwrap();let r=&ledger.routes[&p.unit];if let Some((generation,cursor))=previous&& generation==r.generation{assert!(r.cursor>=cursor);}
             let guard=RouteMovementGuard::default();let ctx=Context::new(&terrain,&s,&o,&p,&guard).unwrap();let mut path=vec![ctx.from];path.extend_from_slice(&r.points[r.cursor..]);assert!(ctx.admit(&path,&mut Work::default()));assert!(to.distance(p.position)<s.own(p.unit).unwrap().position.distance(p.position));previous=Some((r.generation,r.cursor));
         }
     }

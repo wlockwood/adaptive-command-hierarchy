@@ -384,11 +384,10 @@ impl TerrainNavigator {
                     class_hash: h.finish(), goal_bits: (goal.x.to_bits(), goal.z.to_bits()),
                 }
             });
-            if let Some(key) = &pin_key {
-                if let Some((_, pin)) = self.pin.as_mut().filter(|(id, _)| *id == unit_id) {
+            if let Some(key) = &pin_key
+                && let Some((_, pin)) = self.pin.as_mut().filter(|(id, _)| *id == unit_id) {
                     pin.observe_key(key);
                 }
-            }
             let Some(unit) = snapshot
                 .own(unit_id)
                 .filter(|u| u.active && u.health > 0. && u.role == UnitRole::Combat)
@@ -668,9 +667,9 @@ impl TerrainNavigator {
                 });
                 let choice=if let Some(kind)=self.paired_kind {features.action_mask[kind].then_some(kind)}else{refresh.as_ref().map_or(rule_choice,|r|r.action)};
                 // No legal action produces no selection sample.
-                if self.capture && choice.is_some() {
-                    if let Some(key) = pin_key.as_ref() {
-                        if let Ok(mut row) = crate::terrain_choice_capture::SelectionRecord::capture(
+                if self.capture && choice.is_some()
+                    && let Some(key) = pin_key.as_ref()
+                        && let Ok(mut row) = crate::terrain_choice_capture::SelectionRecord::capture(
                             unit_id.0, snapshot.tick.0, key, &features, hashes, rule_choice, refresh.as_ref()) {
                             row.path_facts = Some([shortest.as_ref(), safer.as_ref()].map(|route| route.map(|route|
                                 crate::terrain_choice_facts::measure_path(snapshot,unit_id,class,radius,&route.waypoints,2048))));
@@ -679,8 +678,6 @@ impl TerrainNavigator {
                             row.mission_revision = Some(u64::from(order.revision));
                             report.selections.push(row);
                         }
-                    }
-                }
                 let Some(choice) = choice else {
                     // Unknown/search-limited geometry is not proof of NoRoute.
                     // Only a currently proved direct segment may retain the

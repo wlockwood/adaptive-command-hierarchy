@@ -534,14 +534,11 @@ impl StrategicController {
             && self.posture_since.is_some_and(|since| {
                 input.tick.0.saturating_sub(since.0) < self.config.minimum_posture_hold_ticks
             })
-        {
-            if let Some(old) = &self.intent {
-                if old.posture != candidate {
+            && let Some(old) = &self.intent
+                && old.posture != candidate {
                     posture = old.posture;
                     reason = StrategicReason::MinimumHold;
                 }
-            }
-        }
         let changed = self
             .intent
             .as_ref()

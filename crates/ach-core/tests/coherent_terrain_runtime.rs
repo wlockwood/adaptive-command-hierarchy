@@ -160,7 +160,7 @@ fn runtime_prepares_one_complete_three_member_choice_and_masks_refusal() {
         serde_json::to_value(step.decision.mission.as_ref().unwrap()).unwrap()
     );
     assert_eq!(r["requested"], "shortest");
-    assert!(r["prepared"].as_array().unwrap().len() >= 1);
+    assert!(!r["prepared"].as_array().unwrap().is_empty());
 }
 #[test]
 fn matched_route_choices_share_search_and_refresh_schedule_on_second_frame() {
@@ -301,12 +301,10 @@ fn numeric_ids(mut value: Value) -> Value {
                 for (key, value) in fields {
                     if ["id", "squad", "target", "proposal_id", "unit", "threat"]
                         .contains(&key.as_str())
-                    {
-                        if let Some(id) = value.as_str().and_then(|s| s.parse::<u64>().ok()) {
+                        && let Some(id) = value.as_str().and_then(|s| s.parse::<u64>().ok()) {
                             *value = json!(id);
                             continue;
                         }
-                    }
                     visit(value)
                 }
             }

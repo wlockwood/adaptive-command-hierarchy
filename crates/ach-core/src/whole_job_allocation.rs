@@ -436,7 +436,7 @@ pub fn prepare_quote_book(i: &AllocationInput) -> Result<QuoteBook<'_>, CoreErro
     }
     result.outcome = Outcome::Unchanged;
     let mut valid: [Vec<WholeJobQuote>; 2] = std::array::from_fn(|_| vec![]);
-    for c in 0..2 {
+    for (c, quotes) in valid.iter_mut().enumerate() {
         let f = &i.feedback[c];
         let frame_ok = f.frame == Some(i.frame)
             && i.catalog_revision == i.frame.catalog_revision
@@ -456,18 +456,18 @@ pub fn prepare_quote_book(i: &AllocationInput) -> Result<QuoteBook<'_>, CoreErro
                     reason,
                 });
             } else {
-                valid[c].push(q.clone())
+                quotes.push(q.clone())
             }
         }
-        valid[c].sort_by(quote_order);
+        quotes.sort_by(quote_order);
         // Same cache identity can carry duplicate observations with different
         // expiry bounds; retain the canonical earliest valid expiry once.
-        valid[c].dedup_by(|a, b| a.key == b.key);
+        quotes.dedup_by(|a, b| a.key == b.key);
         result.feedback[c] = FeedbackReport {
-            valid_quotes: valid[c].len(),
+            valid_quotes: quotes.len(),
             knowledge: if !known {
                 Knowledge::Unknown
-            } else if !valid[c].is_empty() {
+            } else if !quotes.is_empty() {
                 Knowledge::KnownQuotes
             } else if i.demands.iter().any(|d| index(d.category) == c) {
                 Knowledge::KnownNoQualifiedWork

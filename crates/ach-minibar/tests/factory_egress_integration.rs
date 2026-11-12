@@ -147,7 +147,7 @@ fn compact_power_and_its_final_defense_preserve_cumulative_factory_egress() {
         UnitId(1),
         Point2::new(768., 768.),
         &definitions,
-        &[factory.clone()],
+        std::slice::from_ref(&factory),
         Point2::new(3000., 768.),
     )
     .unwrap();

@@ -20,8 +20,7 @@ fn native_default_class_is_required_during_pure_preparation() {
             "cell_size_z":512,"passable":[true]}],"static_blockers":[],"metal_nodes":[],
         "continuous_metal":null,"geothermal_nodes":[],"water_level":0,"wind_min":0,"wind_max":0,"tidal":0});
     std::fs::write(&path, serde_json::to_vec(&map).unwrap()).unwrap();
-    let mut config = EpisodeConfig::default();
-    config.map_path = Some(path.clone());
+    let mut config = EpisodeConfig { map_path: Some(path.clone()), ..Default::default() };
     for bot in &mut config.bots {
         bot.region = Region {
             center: Point2::new(512., 256.),

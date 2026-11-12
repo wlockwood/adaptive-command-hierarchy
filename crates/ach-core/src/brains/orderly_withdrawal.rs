@@ -418,13 +418,10 @@ impl OrderlyWithdrawal {
         self.assign_roles(&units);
         self.report.roles = self.roles.clone();
         self.evidence(snapshot, &units);
-        let Some((&protected_id, _)) = self
+        let (&protected_id, _) = self
             .roles
             .iter()
-            .find(|(_, role)| **role == WithdrawalRole::Protected)
-        else {
-            return None;
-        };
+            .find(|(_, role)| **role == WithdrawalRole::Protected)?;
         let protected = units[&protected_id];
         self.report.protected_health_fraction = Some(protected.health / protected.max_health);
         if protected.speed <= 0.0 {

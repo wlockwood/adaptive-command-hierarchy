@@ -101,7 +101,7 @@ fn exact_report_and_complete_cohort_are_required_before_posting() {
 fn supplied_readiness_and_unknown_route_are_captured_without_pretending_escape() {
     let (o,s,r,c)=fixture(10);
     let fact=ReadinessFact {unit:UnitId(1),definition:"mobile".into(),weapon:0,observed_at:Tick(10),expires:Tick(80),ready:true};
-    let first=CapturedRescueEvidence::capture(&o,&o,&s,&r,&c,SuppliedRescueFacts {readiness:&[fact.clone()],..Default::default()},Tick(100)).unwrap();
+    let first=CapturedRescueEvidence::capture(&o,&o,&s,&r,&c,SuppliedRescueFacts {readiness:std::slice::from_ref(&fact),..Default::default()},Tick(100)).unwrap();
     assert_eq!(first.expires(),Tick(80));
     let mut changed=fact;changed.ready=false;
     let second=CapturedRescueEvidence::capture(&o,&o,&s,&r,&c,SuppliedRescueFacts {readiness:&[changed],..Default::default()},Tick(100)).unwrap();
@@ -166,7 +166,7 @@ fn original_mission_is_valid_and_its_goal_and_identity_cannot_be_substituted() {
     for change in 0..6 {
         let mut original=o.clone();
         match change {0=>original.kind=MissionKind::Hold,1=>original.revision=0,
-            2=>original.revision=2,3=>original.region.radius=-1.,
+            2=>original.revision=2,3=>original.region.radius= -1.,
             4=>original.target=Some(UnitId(99)),_=>original.issued=Tick(11)}
         assert!(matches!(CapturedRescueEvidence::capture(&original,&o,&s,&r,&c,
             Default::default(),Tick(100)),Err(EvidenceRefusal::Invalid)),"change {change}");

@@ -154,9 +154,8 @@ pub(super) fn candidate_for_node(
             .then_with(|| a.x.total_cmp(&b.x))
             .then_with(|| a.z.total_cmp(&b.z))
     });
-    let mut geometry_checks = 0;
-    for position in positions {
-        geometry_checks += 1;
+    for (index, position) in positions.into_iter().enumerate() {
+        let geometry_checks = u8::try_from(index + 1).expect("bounded 3-by-3 candidate grid");
         if position.x <= 0.
             || position.z <= 0.
             || position.x >= map.width

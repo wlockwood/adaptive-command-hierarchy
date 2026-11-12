@@ -228,8 +228,8 @@ impl OpeningOperations {
                 })
                 .min_by_key(|c| (self.contact_rank(c, s), c.id))
                 .cloned();
-            if let Some(target) = target {
-                if let Some(spec) =
+            if let Some(target) = target
+                && let Some(spec) =
                     self.make_spec(team, s, MissionKind::Raid, target.id, target.position)?
                 {
                     let id = spec.id;
@@ -249,7 +249,6 @@ impl OpeningOperations {
                         format!("platoon {}: Raid legally observed asset/contact", id.0),
                     ));
                 }
-            }
         }
 
         self.clean_jobs(team, s, &mut events)?;
@@ -301,12 +300,11 @@ impl OpeningOperations {
                 self.blocked(scout, "target_contact_unavailable", &mut events);
                 continue;
             }
-            if team.assignments().assignment(scout) == Some(None) {
-                if team.transfer_reserve(scout, destination, s.tick).is_err() {
+            if team.assignments().assignment(scout) == Some(None)
+                && team.transfer_reserve(scout, destination, s.tick).is_err() {
                     self.blocked(scout, "reserve_handoff_pending", &mut events);
                     continue;
                 }
-            }
             spec.members = living_members(team, destination, s);
             spec.settings
                 .scouting

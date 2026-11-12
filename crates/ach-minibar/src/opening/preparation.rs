@@ -319,7 +319,7 @@ pub fn prepare_opening(c: &OpeningConfig) -> Result<PreparedOpening, AdapterErro
     let snapshots = [start_view(c, 0, &catalog)?, start_view(c, 1, &catalog)?];
     let mut stages: [Vec<OpeningPreparationStage>; 2] = [vec![], vec![]];
     let mut energy = [None, None];
-    for side in 0..2 {
+    for (side, side_stages) in stages.iter_mut().enumerate() {
         let before = effective.plans[side].clone();
         if c.economy_for(side).is_some() {
             super::relocate_bootstrap_factory_with_egress(
@@ -329,9 +329,9 @@ pub fn prepare_opening(c: &OpeningConfig) -> Result<PreparedOpening, AdapterErro
                 c.starts[side].position,
             )?;
         }
-        stages[side].push(stage("factory_egress", &before, &effective.plans[side])?);
+        side_stages.push(stage("factory_egress", &before, &effective.plans[side])?);
     }
-    for side in 0..2 {
+    for (side, side_stages) in stages.iter_mut().enumerate() {
         let before = effective.plans[side].clone();
         if let Some(wind) = expected_wind {
             let (plan, decision) = super::energy::prepare_energy_plan_with_wind(
@@ -345,7 +345,7 @@ pub fn prepare_opening(c: &OpeningConfig) -> Result<PreparedOpening, AdapterErro
             effective.plans[side] = plan;
             energy[side] = Some(decision);
         }
-        stages[side].push(stage("energy", &before, &effective.plans[side])?);
+        side_stages.push(stage("energy", &before, &effective.plans[side])?);
     }
     // Preserve the original validation boundaries, before rolling can remove
     // any source jobs or shorten an overlarge transformed queue.
@@ -353,12 +353,12 @@ pub fn prepare_opening(c: &OpeningConfig) -> Result<PreparedOpening, AdapterErro
         effective.validate()?;
         super::validate_opening_catalog(&effective, &catalog, &map)?;
     }
-    for side in 0..2 {
+    for (side, side_stages) in stages.iter_mut().enumerate() {
         let before = effective.plans[side].clone();
         if c.economy_for(side).is_some() {
             effective.plans[side] = super::rolling_bootstrap(&before);
         }
-        stages[side].push(stage("rolling_bootstrap", &before, &effective.plans[side])?);
+        side_stages.push(stage("rolling_bootstrap", &before, &effective.plans[side])?);
     }
     if c.adaptive_economy.is_some() {
         // Preserve the legacy global transform exactly. Scoped mode rejects a

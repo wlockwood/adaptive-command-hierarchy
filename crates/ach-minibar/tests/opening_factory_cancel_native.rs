@@ -82,8 +82,7 @@ fn released(world: &mut World, factory: EntityId, count: &mut u64) -> (u64, Enti
                 factory: who,
                 entity,
             } = event
-            {
-                if *who == factory {
+                && *who == factory {
                     assert!(
                         world
                             .entities
@@ -95,7 +94,6 @@ fn released(world: &mut World, factory: EntityId, count: &mut u64) -> (u64, Enti
                         *entity,
                     );
                 }
-            }
         }
     }
 }

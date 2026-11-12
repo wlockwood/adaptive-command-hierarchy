@@ -461,6 +461,7 @@ impl ConstructionRiskObserver {
         Ok(out)
     }
 
+    #[expect(clippy::too_many_arguments, reason = "The firing gate binds one source weapon, own pose, target, and intervening geometry.")]
     fn cover_weapon(
         &self,
         s: &ActorSnapshot,

@@ -1065,6 +1065,7 @@ impl OpeningHost {
     pub(super) fn capability_before_emit(&self,s:&ActorSnapshot,index:usize,producer:UnitId,job:JobId)->Result<(),AdapterError>{
         self.capability_before_emit_view(s,index,producer,job,self.capability_supply.as_ref(),&self.plans,&self.bridge,&self.ledger)
     }
+    #[expect(clippy::too_many_arguments, reason = "Admission checks an explicit staged plan, bridge, and budget view before emission.")]
     fn capability_before_emit_view(
         &self,
         s: &ActorSnapshot,
@@ -1123,11 +1124,10 @@ impl OpeningHost {
         index: usize,
         _job: JobId,
     ) {
-        if let Some(runtime) = &mut self.capability_supply {
-            if runtime.work.contains_key(&index) {
+        if let Some(runtime) = &mut self.capability_supply
+            && runtime.work.contains_key(&index) {
                 runtime.work_record(s.tick, index, "bridge_registered");
             }
-        }
     }
     pub(super) fn retire_capability_unsubmitted(
         &mut self,

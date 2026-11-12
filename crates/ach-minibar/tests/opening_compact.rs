@@ -222,7 +222,7 @@ fn future_factory_footprint_and_actual_facing_exit_remain_reserved() {
         UnitId(1),
         Point2::new(384., 512.),
         &vec!["armsolar".into(); 3],
-        &[reserved.clone()],
+        std::slice::from_ref(&reserved),
         Point2::new(960., 512.),
     )
     .unwrap();

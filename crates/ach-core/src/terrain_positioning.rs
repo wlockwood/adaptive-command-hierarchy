@@ -496,6 +496,7 @@ impl TerrainState {
         self.cached.remove(&id);
     }
     #[allow(clippy::too_many_arguments)]
+    #[cfg(test)]
     pub(crate) fn prefer(
         &mut self,
         pass: &mut TerrainPass<'_>,

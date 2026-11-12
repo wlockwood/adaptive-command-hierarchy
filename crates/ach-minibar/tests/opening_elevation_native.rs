@@ -252,11 +252,10 @@ fn source_low_mode_guard_automatically_fires_and_damages_beyond_nominal_via_real
             .iter()
             .any(|c| c.id == UnitId(target.to_raw()) && c.visibility == Visibility::Radar);
         for event in &world.events {
-            if let WorldEvent::CombatDamage { entity, amount, .. } = event {
-                if *entity == target {
+            if let WorldEvent::CombatDamage { entity, amount, .. } = event
+                && *entity == target {
                     damage += *amount;
                 }
-            }
         }
     }
     assert!(radar_seen);

@@ -99,7 +99,7 @@ fn objective_tempo_positioner(mode: RaidManeuverAnchor) -> CombatPositioner {
     p
 }
 #[test]
-fn objective_tempo_actual_initial_request_uses_F_outer_not_F_tempo() {
+fn objective_tempo_actual_initial_request_uses_f_outer_not_f_tempo() {
     let (s, o, commands, members) = objective_tempo_prefix_fixture(0);
     let mut old = objective_tempo_positioner(RaidManeuverAnchor::ObservedObjective);
     let (_, report) = old.process(&o, &s, commands.clone(), false, &members, &BTreeSet::new());
@@ -212,7 +212,7 @@ fn objective_tempo_actual_tick75_is_source_headroom_not_a_native_claim() {
     assert!(row["requested_station_holds"].is_array());
 }
 #[test]
-fn objective_tempo_secondary_view_changes_only_F_tempo() {
+fn objective_tempo_secondary_view_changes_only_f_tempo() {
     use crate::terrain_positioning::{SecondaryCompatibility, geometry_legal};
     let (s, o, _, _) = objective_tempo_prefix_fixture(75);
     let f = s

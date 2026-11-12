@@ -888,8 +888,7 @@ fn execute(
                 target: Some(target),
                 ..
             } = &proposal.command
-            {
-                if is_hold && narrow_role(&plan.stage, role) {
+                && is_hold && narrow_role(&plan.stage, role) {
                     counts.checked_narrow_commands += 1;
                     counts.outside_scope_commands += u64::from(
                         view.current_contacts()
@@ -899,7 +898,6 @@ fn execute(
                             }),
                     );
                 }
-            }
         }
         world.step();
         let mut launches = Vec::new();

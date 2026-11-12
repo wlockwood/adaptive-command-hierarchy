@@ -290,7 +290,8 @@ fn refusals_before_the_query_do_not_claim_one() {
     };
     let (none, facts) = try_plan(&base, station);
     assert!(none.is_none() && facts.accepted && facts.query_issued);
-    let cases: Vec<(&str, R, Box<dyn Fn(&mut Fixture)>, Point2)> = vec![
+    type RefusalCase = (&'static str, R, Box<dyn Fn(&mut Fixture)>, Point2);
+    let cases: Vec<RefusalCase> = vec![
         ("outside leash", R::StationOutsideFinalLeash, Box::new(|_| {}), Point2::new(2000., 2000.)),
         ("in lane", R::StationInsideQuietLane, Box::new(|f| {
             let mut lane = f.3.lanes[0].clone();

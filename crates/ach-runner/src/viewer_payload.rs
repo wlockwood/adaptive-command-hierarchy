@@ -83,11 +83,10 @@ fn icon_payload(value: &Value) -> Result<Value, Error> {
         match value {
             Value::Object(fields) => {
                 for (key, child) in fields {
-                    if matches!(key.as_str(), "definition" | "identity") {
-                        if let Some(name) = child.as_str() {
+                    if matches!(key.as_str(), "definition" | "identity")
+                        && let Some(name) = child.as_str() {
                             names.insert(name.to_owned());
                         }
-                    }
                     collect(child, names);
                 }
             }
@@ -106,11 +105,10 @@ fn icon_payload(value: &Value) -> Result<Value, Error> {
     let mut icons = serde_json::Map::new();
     for name in names {
         if let Some(unit) = bundle["units"].get(&name) {
-            if let Some(asset) = unit["asset"].as_str() {
-                if let Some(icon) = bundle["icons"].get(asset) {
+            if let Some(asset) = unit["asset"].as_str()
+                && let Some(icon) = bundle["icons"].get(asset) {
                     icons.insert(asset.into(), icon.clone());
                 }
-            }
             units.insert(name, unit.clone());
         }
     }

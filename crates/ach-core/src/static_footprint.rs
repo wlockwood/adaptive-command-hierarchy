@@ -7,6 +7,7 @@
 //! * a static building is a rectangle from its catalog footprint (cells x 8 per half-extent, the same convention the
 //!   opening release-lane adapter already uses), expanded by any legal position uncertainty;
 //! * a mobile body (including an inactive product frame) stays a circle.
+//!
 //! A body whose footprint is not disclosed is `unknown`, never clear. Orientation is never invented: unless the
 //! caller proves a cardinal facing, the conservative union of both orientations is used. Nothing here reveals a hidden
 //! unit or infers a footprint from a radius.
@@ -384,8 +385,8 @@ pub fn evaluate_path_with_blockers(
     } else {
         Some(true)
     };
-    if let Some(circle_equivalents) = structure_circles {
-        if circle_equivalents.len() == rectangles.len()
+    if let Some(circle_equivalents) = structure_circles
+        && circle_equivalents.len() == rectangles.len()
             && circle_equivalents.iter().all(|c| c.center.finite() && c.radius.is_finite() && c.radius > 0.) {
             let circle_clear = path.windows(2).all(|segment| {
                 circle_equivalents.iter().chain(circles).all(|c| {
@@ -400,7 +401,6 @@ pub fn evaluate_path_with_blockers(
             facts.circle_model_clear = Some(circle_clear);
             facts.circle_model_understates = circle_clear && facts.clear == Some(false);
         }
-    }
     facts
 }
 

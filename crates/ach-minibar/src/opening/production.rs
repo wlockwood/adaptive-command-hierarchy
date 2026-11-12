@@ -31,11 +31,10 @@ impl OpeningBridge {
     ) -> Result<(), AdapterError> {
         let factory = submission.builder;
         let job = submission.job;
-        if let Some(previous) = self.factory_jobs.get(&factory) {
-            if !terminal(self.jobs[previous].state()) {
+        if let Some(previous) = self.factory_jobs.get(&factory)
+            && !terminal(self.jobs[previous].state()) {
                 return Err(err("factory already has an unresolved production job"));
             }
-        }
         // Validate every generic identity/lease before changing the binding.
         self.register(submission)?;
         self.factory_jobs.insert(factory, job);
@@ -113,11 +112,10 @@ impl OpeningBridge {
             let Some(project) = project else {
                 continue;
             };
-            if let Some(old) = state.project() {
-                if old.0 != project {
+            if let Some(old) = state.project()
+                && old.0 != project {
                     return Err(err("factory changed project within a production job"));
                 }
-            }
             if self
                 .projects
                 .get(&project)

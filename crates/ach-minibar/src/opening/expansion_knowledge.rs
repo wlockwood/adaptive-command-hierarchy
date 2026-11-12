@@ -584,15 +584,14 @@ impl ExpansionLedger {
     /// Effective knowledge at `now`, applying expiry and cooldown.
     pub fn knowledge(&self, node: NodeKey, now: Tick) -> Option<SiteKnowledge> {
         let rec = self.records.get(node.0 as usize)?;
-        if let Some(r) = rec.rejection {
-            if now < r.until {
+        if let Some(r) = rec.rejection
+            && now < r.until {
                 return Some(SiteKnowledge::AttemptRejected {
                     rejected: r.tick,
                     until: r.until,
                     count: r.count,
                 });
             }
-        }
         Some(match rec.base {
             Base::Unknown => SiteKnowledge::Unknown,
             Base::Own { since } => SiteKnowledge::OwnedBySelf { since },

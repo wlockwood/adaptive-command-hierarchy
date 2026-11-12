@@ -1,5 +1,5 @@
 use ach_core::{terrain::*, *};
-use std::{collections::BTreeSet, sync::Arc};
+use std::sync::Arc;
 
 fn setup() -> (ActorSnapshot, MissionOrder, Roster, CommandProposal) {
     let size = Point2::new(1024., 768.);

@@ -990,6 +990,7 @@ fn add_bodies(grid: &mut OccupancyGrid, bodies: &[FactoryEgressBounds], first: u
     }
 }
 
+#[expect(clippy::too_many_arguments, reason = "The bounded route gate keeps geometry, movement, work ledger, and native cache explicit.")]
 fn bounded_route(
     router: &mut GridRouter,
     map: &CompiledMap,

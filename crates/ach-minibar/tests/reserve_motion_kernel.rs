@@ -1,6 +1,7 @@
 //! Actual CombatStepper drive kernel, no strategic World or bot episode.
 use ach_core::{ActorSnapshot, Point2, UnitId};
 #[path = "../../ach-core/src/ground_forecast.rs"]
+#[expect(dead_code, reason = "This kernel certificate includes the shared source but exercises only its required motion primitives.")]
 mod shared_forecast;
 use shared_forecast as ground_forecast;
 pub mod team {
@@ -9,6 +10,7 @@ pub mod team {
     }
 }
 #[path = "../../ach-core/src/team/reserve_delivery_motion.rs"]
+#[expect(dead_code, reason = "This kernel certificate includes the shared source but exercises only its required motion primitives.")]
 mod candidate_motion;
 #[path = "../src/reserve_motion.rs"]
 mod source_tracker;
@@ -274,6 +276,7 @@ fn conservative_native_turn_brake_recovery_never_leaves_original_cap() {
     );
 }
 #[test]
+#[expect(clippy::excessive_precision, reason = "Preserve the exact recorded native evidence values.")]
 fn captured_arm_outward_arc_is_reproduced_and_radial_start_remains_inside_original_guard() {
     let movement = profiles().remove("armpw").unwrap();
     let start = Point2::new(2320., 1984.);

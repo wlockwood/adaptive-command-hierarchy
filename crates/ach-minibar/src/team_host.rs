@@ -106,11 +106,10 @@ impl MiniBarTeamStrategy {
         if let Some(trace)=&mut self.input_trace {trace.input(snapshot,feedback,false);}
         let result:Result<TeamStep,AdapterError>=(|| {
         let mut step=self.bot.step(snapshot,feedback)?;
-        if let Some(parent)=self.rescue_parent.as_mut() {
-            if let Some(request)=parent(&self.bot,snapshot)? {
+        if let Some(parent)=self.rescue_parent.as_mut()
+            && let Some(request)=parent(&self.bot,snapshot)? {
                 crate::rescue_host::apply_parent_request(&mut self.bot,snapshot,&mut step,request)?;
             }
-        }
         if let Some(parent)=self.rescue_operations_parent.as_mut() {
             crate::rescue_host::apply_operations_parent(&mut self.bot,snapshot,&mut step,parent)?;
         }

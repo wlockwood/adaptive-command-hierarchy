@@ -252,7 +252,8 @@ fn far_node() -> Point2 {
     let c = controller();
     let h = c.strategy();
     let near = node(h, 0);
-    let far = h
+
+    h
         .siting
         .map
         .metal_nodes
@@ -260,8 +261,7 @@ fn far_node() -> Point2 {
         .map(|n| Point2::new(n.x, n.z))
         .filter(|p| p.distance(near) > SIGHT + 600.)
         .max_by(|a, b| a.distance(near).partial_cmp(&b.distance(near)).unwrap())
-        .unwrap();
-    far
+        .unwrap()
 }
 
 const TICKS: [u64; 4] = [90, 180, 270, 360];
