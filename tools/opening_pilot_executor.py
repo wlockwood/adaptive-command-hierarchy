@@ -364,7 +364,12 @@ def run_owned(argv, *, cwd, env, stdout_path, stderr_path=None, timeout_seconds,
     start = time.monotonic()
     deadline = start + max(0.0, timeout_seconds)
     stdout = open(stdout_path, "xb")
-    stderr = open(stderr_path, "xb") if stderr_path else subprocess.STDOUT
+    try:
+        stderr = open(stderr_path, "xb") if stderr_path else subprocess.STDOUT
+    except BaseException:
+        # Do not leak the already-open stdout handle if stderr cannot be created.
+        stdout.close()
+        raise
     proc = None
     try:
         kwargs = {"stdin": subprocess.DEVNULL, "stdout": stdout, "stderr": stderr, "cwd": str(cwd), "env": env}

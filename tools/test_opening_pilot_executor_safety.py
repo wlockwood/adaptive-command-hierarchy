@@ -10,6 +10,30 @@ import opening_pilot_executor as ex
 
 
 class ProcessSafety(unittest.TestCase):
+    def test_stderr_open_failure_closes_stdout_before_propagating(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stdout_path = Path(tmp) / 'stdout'
+            stderr_path = Path(tmp) / 'stderr'
+            stderr_path.write_text('existing evidence', encoding='utf-8')
+            opened = []
+
+            def tracked_open(*args, **kwargs):
+                handle = open(*args, **kwargs)
+                opened.append(handle)
+                return handle
+
+            with patch.object(ex, 'open', side_effect=tracked_open, create=True), \
+                 patch.object(ex.subprocess, 'Popen') as launch:
+                with self.assertRaises(FileExistsError):
+                    ex.run_owned(['fake-child'], cwd=Path(tmp), env={},
+                        stdout_path=stdout_path, stderr_path=stderr_path,
+                        timeout_seconds=5, byte_limit=100, measure=lambda: 0,
+                        min_free_bytes=0, free_bytes=lambda: 1000)
+            self.assertEqual(len(opened), 1)
+            self.assertTrue(opened[0].closed)
+            self.assertEqual(stderr_path.read_text(encoding='utf-8'), 'existing evidence')
+            launch.assert_not_called()
+
     def test_unknown_windows_process_status_is_not_treated_as_dead(self):
         kernel=SimpleNamespace(OpenProcess=Mock(return_value=0),GetExitCodeProcess=Mock(),CloseHandle=Mock())
         with patch.object(ex.os,'name','nt'), patch.object(ctypes,'windll',SimpleNamespace(kernel32=kernel),create=True), \
