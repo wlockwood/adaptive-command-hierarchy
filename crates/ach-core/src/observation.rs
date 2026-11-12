@@ -264,7 +264,13 @@ impl ActorSnapshot {
     }
     pub fn own(&self, id: UnitId) -> Option<&OwnUnit> {
         crate::stage_profile::count(crate::stage_profile::Counter::OwnLookups, 1);
-        self.units.iter().find(|u| u.id == id)
+        // Valid observations have unique IDs and sources usually order them.
+        // A binary-search hit is the actual current unit even in a reordered
+        // public vector. On a miss, scan so arbitrary ordering remains valid.
+        self.units.binary_search_by_key(&id, |u| u.id).ok()
+            .and_then(|index| self.units.get(index))
+            .filter(|unit| unit.id == id)
+            .or_else(|| self.units.iter().find(|u| u.id == id))
     }
     pub fn validate(&self) -> Result<(), CoreError> {
         if self.schema_version != SCHEMA_VERSION {
@@ -385,3 +391,7 @@ impl ActorSnapshot {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "observation_lookup_tests.rs"]
+mod lookup_tests;
