@@ -44,7 +44,7 @@ python -B tools/export-replay-icons.py
 python -B tools/export-replay-icons.py --check
 ```
 
-The exporter interprets source tables and audited postprocessing without executing Lua or editing source art. Effective icon changes from unrecorded mod options/tweaks are outside this fixed export. Full details are in the [source export report](../agent-board/completed/ACH-1122-icon-report.md).
+The exporter interprets source tables and audited postprocessing without executing Lua or editing source art. Effective icon changes from unrecorded mod options/tweaks are outside this fixed export. Full details are in the [source export report](../agent-board/completed/2026-10.md#ach-1122).
 
 ## Validation
 

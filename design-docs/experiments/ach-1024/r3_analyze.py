@@ -1,7 +1,10 @@
 import json, sys
 from pathlib import Path
 import numpy as np
-ROOT = Path(__file__).resolve().parents[2]
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from _ach_paths import code_root
+ROOT = code_root(__file__)
 sys.path.insert(0, str(ROOT / 'runs/ach-1018'))
 import evalkit as E
 HERE = Path(__file__).parent

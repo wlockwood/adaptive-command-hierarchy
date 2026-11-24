@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "scenario": "bar-skirmish-crossing",
+  "seed": 42,
+  "policy_label": "baseline-opening-v1",
+  "ticks_per_second": 30,
+  "final_tick": 90,
+  "map_size": { "x": 1024, "z": 1024 },
+  "frames": [
+    {
+      "tick": 0,
+      "referee": {
+        "units": [
+          { "id": "101", "side": 0, "definition": "armcom", "position": { "x": 180, "z": 180 }, "health": 3000, "max_health": 3000 },
+          { "id": "201", "side": 1, "definition": "corcom", "position": { "x": 840, "z": 840 }, "health": 3000, "max_health": 3000 }
+        ]
+      },
+      "actors": [
+        {
+          "side": 0,
+          "units": [
+            { "id": "101", "side": 0, "definition": "armcom", "position": { "x": 180, "z": 180 }, "health": 3000, "max_health": 3000 }
+          ],
+          "contacts": [],
+          "resources": { "metal": 1000, "energy": 1000 }
+        },
+        {
+          "side": 1,
+          "units": [
+            { "id": "201", "side": 1, "definition": "corcom", "position": { "x": 840, "z": 840 }, "health": 3000, "max_health": 3000 }
+          ],
+          "contacts": [],
+          "resources": { "metal": 1000, "energy": 1000 }
+        }
+      ]
+    },
+    {
+      "tick": 45,
+      "referee": {
+        "units": [
+          { "id": "101", "side": 0, "definition": "armcom", "position": { "x": 260, "z": 240 }, "health": 3000, "max_health": 3000 },
+          { "id": "102", "side": 0, "definition": "armpw", "position": { "x": 340, "z": 310 }, "health": 320, "max_health": 320 },
+          { "id": "201", "side": 1, "definition": "corcom", "position": { "x": 790, "z": 780 }, "health": 2700, "max_health": 3000 }
+        ]
+      },
+      "actors": [
+        {
+          "side": 0,
+          "units": [
+            { "id": "101", "side": 0, "definition": "armcom", "position": { "x": 260, "z": 240 }, "health": 3000, "max_health": 3000 },
+            { "id": "102", "side": 0, "definition": "armpw", "position": { "x": 340, "z": 310 }, "health": 320, "max_health": 320 }
+          ],
+          "contacts": [],
+          "resources": { "metal": 720, "energy": 840 }
+        },
+        {
+          "side": 1,
+          "units": [
+            { "id": "201", "side": 1, "definition": "corcom", "position": { "x": 790, "z": 780 }, "health": 2700, "max_health": 3000 }
+          ],
+          "contacts": [],
+          "resources": { "metal": 690, "energy": 800 }
+        }
+      ]
+    },
+    {
+      "tick": 90,
+      "referee": {
+        "units": [
+          { "id": "101", "side": 0, "definition": "armcom", "position": { "x": 320, "z": 290 }, "health": 3000, "max_health": 3000 },
+          { "id": "102", "side": 0, "definition": "armpw", "position": { "x": 450, "z": 410 }, "health": 180, "max_health": 320 },
+          { "id": "201", "side": 1, "definition": "corcom", "position": { "x": 740, "z": 720 }, "health": 0, "max_health": 3000 }
+        ]
+      },
+      "actors": [
+        {
+          "side": 0,
+          "units": [
+            { "id": "101", "side": 0, "definition": "armcom", "position": { "x": 320, "z": 290 }, "health": 3000, "max_health": 3000 },
+            { "id": "102", "side": 0, "definition": "armpw", "position": { "x": 450, "z": 410 }, "health": 180, "max_health": 320 }
+          ],
+          "contacts": [
+            { "id": "201", "position": { "x": 740, "z": 720 }, "identity": "corcom", "health_fraction": 0.0, "visibility": "line_of_sight", "age_seconds": 0.0, "position_error": 0.0 }
+          ],
+          "resources": { "metal": 610, "energy": 900 }
+        },
+        {
+          "side": 1,
+          "units": [],
+          "contacts": [],
+          "resources": { "metal": 0, "energy": 0 }
+        }
+      ]
+    }
+  ],
+  "decisions": [
+    {
+      "tick": 0,
+      "side": 0,
+      "mission": {
+        "id": "1",
+        "revision": 1,
+        "kind": "raid",
+        "deadline": 300,
+        "success": { "kind": "destroy", "target": "201" }
+      },
+      "ownership": [{ "unit": "101", "owner": "3", "epoch": 1 }],
+      "squads": [],
+      "reports": [],
+      "events": []
+    }
+  ]
+}

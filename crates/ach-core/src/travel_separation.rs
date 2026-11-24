@@ -368,6 +368,9 @@ struct Trajectory {
     end: Point2,
     arrival: f32,
     curve: Option<[Point2; SAMPLES]>,
+    /// `[min_x, max_x, min_z, max_z]` of every position `at` can return;
+    /// `None` when any defining point is non-finite (disables pruning).
+    bounds: Option<[f32; 4]>,
 }
 impl Trajectory {
     fn at(&self, t: f32) -> Point2 {
@@ -408,6 +411,7 @@ fn trajectory(r: &TravelRequest<'_>, goal: Option<Point2>) -> Trajectory {
             end: curve[STEPS],
             arrival: HORIZON,
             curve: Some(curve),
+            bounds: bounds_of(curve.iter().copied()),
         };
     }
     if r.fixed || !r.unit.speed.is_finite() || r.unit.speed <= 0. {
@@ -416,6 +420,7 @@ fn trajectory(r: &TravelRequest<'_>, goal: Option<Point2>) -> Trajectory {
             end: start,
             arrival: 0.,
             curve: None,
+            bounds: bounds_of([start].into_iter()),
         };
     }
     let end = goal.filter(|p| p.finite()).unwrap_or(start);
@@ -424,6 +429,7 @@ fn trajectory(r: &TravelRequest<'_>, goal: Option<Point2>) -> Trajectory {
         end,
         arrival: start.distance(end) / r.unit.speed,
         curve: None,
+        bounds: bounds_of([start, end].into_iter()),
     }
 }
 
@@ -458,9 +464,13 @@ fn score(
         let clearance = minimum_separation
             .max(radius + requests[&other].radius + 8.)
             .max(1.);
-        result.minimum = result
-            .minimum
-            .min(closest_approach(path, *other_path) / clearance);
+        // Skipping a provably clear pair cannot change `minimum` (it only ever
+        // takes values below 1); exposure below does not use the closest approach.
+        if !provably_clear(&path, other_path, clearance) {
+            result.minimum = result
+                .minimum
+                .min(closest_approach(path, *other_path) / clearance);
+        }
         // Current overlap cannot be undone at t=0. Future deficit breaks that
         // tie, preferring paths that spread the group sooner over waiting.
         for t in [0.25, 0.5, 0.75, 1., HORIZON] {
@@ -473,26 +483,75 @@ fn score(
 
 fn closest_approach(a: Trajectory, b: Trajectory) -> f32 {
     crate::stage_profile::count(crate::stage_profile::Counter::ClosestApproach, 1);
-    let mut times = vec![
-        0.,
-        a.arrival.clamp(0., HORIZON),
-        b.arrival.clamp(0., HORIZON),
-        HORIZON,
-    ];
+    // Four fixed sample times plus the interior curve samples; a stack array
+    // avoids a heap allocation per call on this very hot path.
+    let mut times = [0.0_f32; 4 + STEPS - 1];
+    times[0] = 0.;
+    times[1] = a.arrival.clamp(0., HORIZON);
+    times[2] = b.arrival.clamp(0., HORIZON);
+    times[3] = HORIZON;
+    let mut len = 4;
     if a.curve.is_some() || b.curve.is_some() {
-        times.extend((1..STEPS).map(|i| i as f32 * STEP));
+        for i in 1..STEPS {
+            times[len] = i as f32 * STEP;
+            len += 1;
+        }
     }
-    times.sort_by(f32::total_cmp);
-    times.dedup();
+    times[..len].sort_by(f32::total_cmp);
+    // Same semantics as `Vec::dedup`: drop values equal to the last one kept.
+    let mut unique = 0;
+    for i in 0..len {
+        if unique == 0 || times[i] != times[unique - 1] {
+            times[unique] = times[i];
+            unique += 1;
+        }
+    }
     let relative = |t| {
         let p = a.at(t);
         let q = b.at(t);
         Point2::new(p.x - q.x, p.z - q.z)
     };
-    times
-        .windows(2)
-        .map(|t| segment_distance(relative(t[0]), relative(t[1]), Point2::new(0., 0.)))
-        .fold(f32::INFINITY, f32::min)
+    // Evaluate each sample time once and carry it into the next window.
+    let mut previous = relative(times[0]);
+    let mut best = f32::INFINITY;
+    for &t in &times[1..unique] {
+        let next = relative(t);
+        best = best.min(segment_distance(previous, next, Point2::new(0., 0.)));
+        previous = next;
+    }
+    best
+}
+
+/// Slack that dominates any f32 rounding in `Trajectory::at` and
+/// `segment_distance`, so a pair is only skipped when it is unambiguously clear.
+const PRUNE_MARGIN: f32 = 1.0;
+
+/// True only when the trajectories provably stay farther apart than
+/// `clearance`, i.e. `closest_approach(a, b) / clearance` could not lower a
+/// score that starts at 1. Every sampled position lies in its trajectory's
+/// bounding box, so box separation is a lower bound on the closest approach.
+fn provably_clear(a: &Trajectory, b: &Trajectory, clearance: f32) -> bool {
+    let (Some(a), Some(b)) = (a.bounds, b.bounds) else {
+        return false;
+    };
+    let gap_x = (a[0] - b[1]).max(b[0] - a[1]).max(0.);
+    let gap_z = (a[2] - b[3]).max(b[2] - a[3]).max(0.);
+    let limit = clearance + PRUNE_MARGIN;
+    gap_x * gap_x + gap_z * gap_z > limit * limit
+}
+
+fn bounds_of(points: impl Iterator<Item = Point2>) -> Option<[f32; 4]> {
+    let mut bounds = [f32::INFINITY, f32::NEG_INFINITY, f32::INFINITY, f32::NEG_INFINITY];
+    for p in points {
+        if !p.finite() {
+            return None;
+        }
+        bounds[0] = bounds[0].min(p.x);
+        bounds[1] = bounds[1].max(p.x);
+        bounds[2] = bounds[2].min(p.z);
+        bounds[3] = bounds[3].max(p.z);
+    }
+    Some(bounds)
 }
 
 fn legal(r: &TravelRequest<'_>, p: Point2, authority: Region, map: Point2) -> bool {
@@ -1147,5 +1206,86 @@ mod tests {
             "accepted avoidance bearing must not extend beyond its closest approach to the station"
         );
         assert!(bounded.distance(start) > 0.);
+    }
+
+    /// The original allocation-based implementation, kept as the oracle.
+    fn closest_approach_reference(a: Trajectory, b: Trajectory) -> f32 {
+        let mut times = vec![
+            0.,
+            a.arrival.clamp(0., HORIZON),
+            b.arrival.clamp(0., HORIZON),
+            HORIZON,
+        ];
+        if a.curve.is_some() || b.curve.is_some() {
+            times.extend((1..STEPS).map(|i| i as f32 * STEP));
+        }
+        times.sort_by(f32::total_cmp);
+        times.dedup();
+        let relative = |t| {
+            let p = a.at(t);
+            let q = b.at(t);
+            Point2::new(p.x - q.x, p.z - q.z)
+        };
+        times
+            .windows(2)
+            .map(|t| segment_distance(relative(t[0]), relative(t[1]), Point2::new(0., 0.)))
+            .fold(f32::INFINITY, f32::min)
+    }
+
+    fn random_trajectory(seed: &mut u64) -> Trajectory {
+        let mut next = move |scale: f32| {
+            *seed ^= *seed << 13;
+            *seed ^= *seed >> 7;
+            *seed ^= *seed << 17;
+            ((*seed >> 40) as f32 / (1u32 << 24) as f32) * scale
+        };
+        let start = Point2::new(next(600.), next(600.));
+        if next(1.) < 0.5 {
+            let mut curve = [start; SAMPLES];
+            let (mut x, mut z) = (start.x, start.z);
+            for point in curve.iter_mut().skip(1) {
+                x += next(8.) - 3.;
+                z += next(8.) - 3.;
+                *point = Point2::new(x, z);
+            }
+            Trajectory {
+                start,
+                end: curve[STEPS],
+                arrival: HORIZON,
+                curve: Some(curve),
+                bounds: bounds_of(curve.iter().copied()),
+            }
+        } else {
+            let end = Point2::new(start.x + next(120.) - 60., start.z + next(120.) - 60.);
+            let arrival = if next(1.) < 0.1 { 0. } else { start.distance(end) / (1. + next(60.)) };
+            Trajectory {
+                start,
+                end,
+                arrival,
+                curve: None,
+                bounds: bounds_of([start, end].into_iter()),
+            }
+        }
+    }
+
+    #[test]
+    fn optimized_closest_approach_and_pruned_score_match_the_original_bit_for_bit() {
+        let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut pruned = 0;
+        for _ in 0..4000 {
+            let (a, b) = (random_trajectory(&mut seed), random_trajectory(&mut seed));
+            assert_eq!(
+                closest_approach(a, b).to_bits(),
+                closest_approach_reference(a, b).to_bits()
+            );
+            for clearance in [1., 12., 30., 96.] {
+                let exact = closest_approach_reference(a, b) / clearance;
+                let skipped = provably_clear(&a, &b, clearance);
+                pruned += usize::from(skipped);
+                // A skipped pair must not be able to lower a score that starts at 1.
+                assert!(!skipped || exact >= 1., "unsound prune: {exact} at {clearance}");
+            }
+        }
+        assert!(pruned > 1000, "the prune should actually fire ({pruned})");
     }
 }

@@ -1,9 +1,0 @@
-Status update: Claude retained ACH-853 ownership after its tests were found already in progress. Codex helper made ZERO edits and stopped. Claude owns reward.rs/tests/report; root awaits completion. ACH-852 review can follow.
-
-# ACH-853: strict casualty ordering past initial roster size
-
-READY for Claude, narrow follow-up to ACH-849. Root verified in reward.rs: credited_survivors saturates at zero once losses >= initial_combat. Thus two successful Raid outcomes with reinforcements, equal surviving_units, losses N versus N+1 both have zero survival reward; a faster extra-loss result can win from the new time bonus. This contradicts the task's stated one-casualty ordering when reinforcement/clamping is allowed.
-
-Own reward.rs and reward_profile tests plus your report only. TDD add fastest extra-loss versus slowest fewer-loss fixture with both loss counts >=N, reinforcements alive, all other facts equal. Preserve finite behavior, Legacy and existing normal-roster formula. A minimal correction is an explicit excess-loss debt in the survival component: subtract (12/N)*max(losses-N,0) after credited-survivor reward, allowing negative survival when losses exceed initial roster. This preserves the per-extra-loss 12/N gap in the saturated branch. Expose/document the exact formula and reason; alternative equally clear correction is fine. Do not silently weaken the ordering claim, change actor/evaluator/schema, or rework primary goals. Keep existing Withdraw credited gate stricter and disclose it as training-profile qualification.
-
-Review also whether components and optimizer/development use the same helper, clocks cannot buy failure, duration missions no bonus, and default Legacy remains unchanged. Root owns full workspace and native checks. No wholeworkspace/release build or old-run mutation. Write ACH-853-report.md, update status, return ownership. User's original efficiency request already authorizes this correction.

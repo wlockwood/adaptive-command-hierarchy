@@ -16,6 +16,7 @@ pub mod terrain_route_guards;
 pub mod coherent_terrain;
 pub mod terrain_choice;
 pub mod terrain_choice_capture;
+pub mod terrain_route_diagnostics;
 pub mod static_footprint;
 pub mod own_static_occupancy;
 pub use own_static_occupancy::{OwnStaticOccupancy,OwnRouteGrid,OwnGroundUpdate};
@@ -40,6 +41,7 @@ pub mod combat_range;
 mod formation_slots;
 pub mod platoon_policy;
 pub mod policy;
+pub mod squad_policy;
 pub mod range_envelope;
 mod runtime;
 pub mod stage_profile;
@@ -58,6 +60,7 @@ pub use scouting::{
 pub mod outpost_outcome;
 pub mod opening;
 pub mod strategic_opening;
+pub mod strategy_policy;
 pub mod opening_policy;
 pub mod opening_temporal;
 
@@ -82,3 +85,8 @@ pub mod own_lifecycle;
 pub use own_lifecycle::{OwnLifecycleEvent, OwnLifecycleKind};
 
 pub mod whole_job_allocation;
+pub mod operations_ranking;
+pub mod operations_continuity;
+pub mod operations_policy;
+pub mod capability_batches;
+pub mod build_power_allocation;

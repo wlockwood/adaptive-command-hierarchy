@@ -45,7 +45,23 @@ fn unknown_owned_shape_does_not_become_a_known_route(){
 #[test]
 fn original_threat_floor_is_not_relaxed_to_admit_a_body_clear_shortcut(){
  use armed_refuge_adapter::*;let(s,_,_,_)=fixture();let id=UnitId(4294967296);let target=Point2::new(2140.,600.);let site=RefugeSite{support:UnitId(4294967321),arrival:Region{center:target,radius:32.},entry:target,stations:vec![RefugeStation{unit:id,radius:15.,position:target}],route:RefugeRoute::Unknown};
- let original=terrain_choice_facts::measure_path_shapes(&s,id,15.,&[s.own(id).unwrap().position,target]);assert_eq!(original.admission_clear(),Some(true));let mut q=256;let mut local=RefugeLocalRouteBudget::default();let e=measure_settled_site_route_budgeted(&s,&source_order(),&site,&mut q,&mut local);assert_eq!(e.route,RefugeRoute::Blocked);assert_eq!(e.failure,Some(RefugeRouteFailure::CoarseNoRoute));assert!(e.local_candidate_paths>0);
+ let origin=s.own(id).unwrap().position;let original=terrain_choice_facts::measure_path_shapes(&s,id,15.,&[origin,target]);assert_eq!(original.admission_clear(),Some(true));
+ // The unchanged source guard anchors recovery to the actual original pose.
+ // This owned unit starts180inside a325range disc; target131.4686would move
+ // still closer. Neither a direct chord nor ANY final edge can waive that floor.
+ let mut guard=terrain_route_guards::RouteMovementGuard::default();
+ for c in s.current_contacts(){if let Some(p)=s.profile_for_contact(c).filter(|p|p.range>0.&&p.damage>0.){guard.minimum_ranges.push((c.position,p.range+c.position_error));}}
+ let distance=|a:Point2,b:Point2|(f64::from(a.x)-f64::from(b.x)).hypot(f64::from(a.z)-f64::from(b.z));
+ let &(center,radius)=guard.minimum_ranges.iter().find(|(center,radius)|distance(target,*center)+0.001<f64::from(*radius).min(distance(origin,*center))).unwrap();
+ assert_eq!(radius,325.);assert_eq!(distance(origin,center),180.);assert!((distance(target,center)-131.46862743635836).abs()<1e-9);
+ assert!(!guard.allows_segment(origin,origin,target));assert!(!guard.allows_segment(origin,target,target));
+ let mut q=256;let mut local=RefugeLocalRouteBudget::default();let e=measure_settled_site_route_budgeted(&s,&source_order(),&site,&mut q,&mut local);
+ eprintln!("UNCHANGED_THREAT_FLOOR source_radius={radius} original_floor={} target_distance={} {:?}",distance(origin,center),distance(target,center),e.diagnostic(site.support));
+ // Bounded new vocabulary exhaustion is Unknown, not a complete NoRoute proof.
+ // Keep the exact refusal: no returned chain, original coarseNoRoute and the
+ // finite local-search-limit reason. A neutral Unknown alone is insufficient.
+ assert_eq!(e.route,RefugeRoute::Unknown);assert_ne!(e.route,RefugeRoute::KnownClear);assert_eq!(e.failure,Some(RefugeRouteFailure::LocalRouteSearchLimit));
+ assert_eq!(e.coarse_failure,Some(RefugeRouteFailure::CoarseNoRoute));assert!(e.local_budget_deferred);assert_eq!(e.failed_unit,Some(id));assert!(e.units.is_empty());assert!(e.local_candidate_paths>0&&e.discovery_operations>0);assert_eq!(e.coarse_queries,1);
 }
 #[test]
 fn actual_coarse_search_limit_remains_unknown_without_local_work(){

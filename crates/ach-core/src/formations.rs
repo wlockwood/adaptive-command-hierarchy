@@ -40,6 +40,16 @@ pub struct SelectionResult {
     pub changed: bool,
 }
 impl FormationExecutor {
+    pub(crate) fn assignment_resets(&self, a: &SquadAssignment) -> bool {
+        self.state.as_ref().is_none_or(|s| {
+            s.assignment.anchor != a.anchor
+                || s.assignment.region != a.region
+                || s.assignment.target != a.target
+                || s.assignment.preset_revision != a.preset_revision
+                || s.assignment.kind != a.kind
+        })
+    }
+
     pub fn select(
         &mut self,
         mode: FormationMode,
@@ -47,13 +57,7 @@ impl FormationExecutor {
         roster: &[UnitId],
         now: Tick,
     ) -> SelectionResult {
-        let reset = self.state.as_ref().is_none_or(|s| {
-            s.assignment.anchor != a.anchor
-                || s.assignment.region != a.region
-                || s.assignment.target != a.target
-                || s.assignment.preset_revision != a.preset_revision
-                || s.assignment.kind != a.kind
-        });
+        let reset = self.assignment_resets(a);
         if reset {
             self.state = Some(FormationState {
                 assignment: a.clone(),

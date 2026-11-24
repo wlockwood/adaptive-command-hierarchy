@@ -8,7 +8,10 @@ witness:       at the tick the enemy factory's health reaches zero, is any live 
 import itertools, json, math, sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from _ach_paths import code_root
+ROOT = code_root(__file__)
 CAT = json.loads((ROOT / 'examples/bar-headroom-platoons/inputs/catalog.json').read_text(encoding='utf-8'))['unit_catalog']
 
 

@@ -29,6 +29,25 @@ fn side_scope_evidence_accepts_runtime_omission_for_disabled_opponent() {
         .remove("investment_decisions");
     assert!(f.convert(|_| {}).is_ok());
 }
+
+#[test]
+fn side_scope_evidence_accepts_omitted_disabled_opponent_economic_trace() {
+    let mut f = side_scope_fixture(true);
+    let opponent = f.result["sides"][1].as_object_mut().unwrap();
+    opponent.remove("investment_decisions");
+    opponent.remove("economic_decisions");
+    let evidence = f.convert(|_| {}).unwrap();
+    assert_eq!(evidence.episode.side, 0);
+    assert_eq!(evidence.episode.steps.len(), 1);
+    assert_eq!(evidence.actor_samples, 0);
+}
+
+#[test]
+fn side_scope_evidence_omitted_focal_economic_trace_cannot_validate_a_spend() {
+    let mut f = side_scope_fixture(true);
+    f.result["sides"][0].as_object_mut().unwrap().remove("economic_decisions");
+    assert!(f.convert(|_| {}).is_err());
+}
 #[test]
 fn side_scope_evidence_omitted_focal_decisions_never_become_learning_samples() {
     let mut f = side_scope_fixture(false);

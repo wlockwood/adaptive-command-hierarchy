@@ -67,7 +67,7 @@ station. The frozen release trace has 209 full-work/unreleased rows through the
 horizon. The mandatory prepared prefix never completes, so the strategic parent
 never admits further economic work. More planner wakeups cannot repair this.
 
-[ACH-1230](../agent-board/completed/ACH-1230-local-factory-lane-clearance.md) tracks a bounded
+[ACH-1230](../agent-board/completed/2026-11.md#ach-1230) tracks a bounded
 correction: let local lane occupants use the existing guarded clearance route,
 while preserving quiet local stations, the final leash, parent constraints and
 all current route/body/threat/ownership checks. Multi-leg local clearance must
@@ -122,7 +122,7 @@ future strategic learning; it is not a tactical or model promotion.
 A separate stressed side-1 product still waits 1500 ticks at full work before
 release: its blocker is a Raid unit outside quiet Defend authority. That
 remaining owner-coordination case is assigned to Claude as
-[ACH-1232](../agent-board/completed/ACH-1232-raid-factory-release-waits.md).
+[ACH-1232](../agent-board/completed/2026-11.md#ach-1232).
 The local-ingress phase can also retain extra conservative route queries after
 ordinary station settling; this nonblocking optimization remains deferred.
 
@@ -140,4 +140,4 @@ all completed with zero native rejection; no retry, optimizer or promotion.
 
 ## Commander queue handoff audit
 
-The final normal V3 event capture dispatches the solar on tick181, exactly when its preceding mex activates; the next six commander successors also dispatch on activation. These are ordinary host-queued jobs, with no wait for a periodic economy poll. After the last authored wind activates at1776, however, the next economic build dispatches at3240 (48.8s later). Parent bootstrap gating overlaps this gap, with no-candidate/over-budget utility diagnostics. This does not establish that every tick was avoidable or that an alternative was safe and affordable. [ACH-1234](../agent-board/completed/ACH-1234-bootstrap-builder-lookahead.md) asks Claude to analyze useful lookahead during factory bootstrap; [audited chronology](../runs/ach-side-learning-20261103/commander-handoff-audit.json) preserves the exact raw-result hash.
+The final normal V3 event capture dispatches the solar on tick181, exactly when its preceding mex activates; the next six commander successors also dispatch on activation. These are ordinary host-queued jobs, with no wait for a periodic economy poll. After the last authored wind activates at1776, however, the next economic build dispatches at3240 (48.8s later). Parent bootstrap gating overlaps this gap, with no-candidate/over-budget utility diagnostics. This does not establish that every tick was avoidable or that an alternative was safe and affordable. [ACH-1234](../agent-board/completed/2026-11.md#ach-1234) asks Claude to analyze useful lookahead during factory bootstrap; [audited chronology](../runs/ach-side-learning-20261103/commander-handoff-audit.json) preserves the exact raw-result hash.

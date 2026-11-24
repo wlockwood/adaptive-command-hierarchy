@@ -37,6 +37,12 @@ pub struct PendingActions {
     build_priority_assignments: BTreeMap<UnitId, (ach_core::opening::ConstructionId, u64)>,
 }
 impl PendingActions {
+    /// Only this Adapter's own emitted proposals; never a global Native inbox.
+    /// Missing acknowledgments and unconsumed rejections are not current facts.
+    pub(crate) fn has_unsettled_actions(&self) -> bool {
+        !self.remaining.is_empty() || !self.sequences.is_empty() || !self.immediate.is_empty()
+    }
+
     /// Full replacement from current owned native work, never a target oracle.
     pub fn set_build_priority_assignments(
         &mut self,

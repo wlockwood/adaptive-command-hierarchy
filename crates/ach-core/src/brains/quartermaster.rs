@@ -686,7 +686,7 @@ impl QuartermasterController {
             }
             return;
         };
-        let power = s.profiles[&factory.definition].build_power;
+        let power = s.profiles.get(&factory.definition).map_or(0.0, |p| p.build_power);
         let eta = if power > 0.0 && product.speed > 0.0 {
             (product.build_time / power
                 + factory.position.distance(r.rally) as f64 / product.speed as f64)

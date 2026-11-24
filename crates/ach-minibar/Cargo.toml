@@ -13,4 +13,4 @@ serde.workspace = true
 serde_json.workspace = true
 
 [lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(legacy_red)'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(legacy_red)', 'cfg(ach_minibar_weapon_launch_capture)'] }

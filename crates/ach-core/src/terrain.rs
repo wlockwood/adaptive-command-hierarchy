@@ -6,7 +6,7 @@
 use crate::{ActorSnapshot, Point2, Region, Tick, UnitId};
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
-use std::collections::{BTreeSet, BinaryHeap};
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 
 pub const TERRAIN_SCHEMA_VERSION: u32 = 1;
 pub const MAX_TERRAIN_CELLS: usize = 262_144;
@@ -15,6 +15,10 @@ pub const MAX_TERRAIN_TOTAL_CELLS: usize = 2_097_152;
 pub const MAX_METAL_NODES: usize = 4096;
 pub const MAX_TERRAIN_OBSTACLES: usize = 1024;
 const MAX_ROUTE_EXPANSIONS: usize = 65_536;
+/// Only the explicit missing-start-connector branch pays this shared allowance.
+const MAX_START_CONNECTORS: usize = 4;
+const MAX_SECONDARY_START_CONNECTORS: usize = 8;
+const MAX_CONNECTOR_EXPANSIONS: usize = 8192;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -171,6 +175,66 @@ impl TerrainKnowledge {
         self.validate()?;
         Ok(TerrainService { map: self })
     }
+
+    /// O(1) bilinear elevation lookup without repeating full map validation.
+    pub fn elevation_at(&self, point: Point2) -> Option<f32> {
+        if !point.finite()
+            || point.x < 0.0
+            || point.z < 0.0
+            || point.x > self.map_size.x
+            || point.z > self.map_size.z
+        {
+            return None;
+        }
+        let h = &self.heights;
+        if h.cols == 0
+            || h.rows == 0
+            || !positive(h.step_x)
+            || !positive(h.step_z)
+            || !h.origin_x.is_finite()
+            || !h.origin_z.is_finite()
+            || (h.cols as usize).checked_mul(h.rows as usize) != Some(h.values.len())
+        {
+            return None;
+        }
+        let x = (f64::from(point.x) - f64::from(h.origin_x)) / f64::from(h.step_x);
+        let z = (f64::from(point.z) - f64::from(h.origin_z)) / f64::from(h.step_z);
+        if x < 0.0 || z < 0.0 || x > f64::from(h.cols - 1) || z > f64::from(h.rows - 1) {
+            return None;
+        }
+        let x0 = x.floor() as usize;
+        let z0 = z.floor() as usize;
+        let x1 = (x0 + 1).min(h.cols as usize - 1);
+        let z1 = (z0 + 1).min(h.rows as usize - 1);
+        let tx = x - x0 as f64;
+        let tz = z - z0 as f64;
+        let v = |cx: usize, cz: usize| f64::from(h.values[cz * h.cols as usize + cx]);
+        let value = (v(x0, z0) * (1.0 - tx) + v(x1, z0) * tx) * (1.0 - tz)
+            + (v(x0, z1) * (1.0 - tx) + v(x1, z1) * tx) * tz;
+        value.is_finite().then_some(value as f32)
+    }
+
+    /// O(1) passability cell lookup without repeating full map validation.
+    pub fn cell_passable_at(&self, class: &str, point: Point2) -> Option<bool> {
+        if !point.finite() {
+            return None;
+        }
+        let layer = self
+            .passability
+            .iter()
+            .find(|l| l.movement_class == class)?;
+        if !positive(layer.cell_size_x)
+            || !positive(layer.cell_size_z)
+            || (layer.cols as usize).checked_mul(layer.rows as usize) != Some(layer.passable.len())
+        {
+            return None;
+        }
+        let cell = cell(layer, point)?;
+        layer
+            .passable
+            .get(cell.row as usize * layer.cols as usize + cell.col as usize)
+            .copied()
+    }
 }
 
 /// A legal contact-derived route penalty. Private fields prevent a caller
@@ -268,31 +332,7 @@ pub struct TerrainService<'a> {
 
 impl TerrainService<'_> {
     pub fn elevation(&self, point: Point2) -> Option<f32> {
-        if !point.finite()
-            || point.x < 0.0
-            || point.z < 0.0
-            || point.x > self.map.map_size.x
-            || point.z > self.map.map_size.z
-        {
-            return None;
-        }
-        let h = &self.map.heights;
-        let x = (f64::from(point.x) - f64::from(h.origin_x)) / f64::from(h.step_x);
-        let z = (f64::from(point.z) - f64::from(h.origin_z)) / f64::from(h.step_z);
-        if x < 0.0 || z < 0.0 || x > f64::from(h.cols - 1) || z > f64::from(h.rows - 1) {
-            return None;
-        }
-        let x0 = x.floor() as usize;
-        let z0 = z.floor() as usize;
-        let x1 = (x0 + 1).min(h.cols as usize - 1);
-        let z1 = (z0 + 1).min(h.rows as usize - 1);
-        let tx = x - x0 as f64;
-        let tz = z - z0 as f64;
-        let v = |x: usize, z: usize| f64::from(h.values[z * h.cols as usize + x]);
-        Some(
-            ((v(x0, z0) * (1.0 - tx) + v(x1, z0) * tx) * (1.0 - tz)
-                + (v(x0, z1) * (1.0 - tx) + v(x1, z1) * tx) * tz) as f32,
-        )
+        self.map.elevation_at(point)
     }
 
     fn layer(&self, class: &str) -> Result<&MovementLayer, TerrainError> {
@@ -457,6 +497,9 @@ impl TerrainService<'_> {
             |_, _| true,
             false,
             false,
+            &[],
+            &[],
+            &std::cell::Cell::new(0),
         )
     }
 
@@ -486,6 +529,67 @@ impl TerrainService<'_> {
     where
         F: Fn(Point2, Point2) -> bool,
     {
+        self.route_with_constraints_and_start_connectors(
+            class, start, goal, radius, threats, obstacles, &[], allows_segment,
+        )
+    }
+
+    /// An explicit bounded repair for an empty original start-connector set.
+    /// At most four nominated first vertices may connect to the same grid.
+    /// Every prefix and connector retains both terrain and caller segment
+    /// checks, and its complete cost/path participates in search. Existing
+    /// successful endpoint connections never consult the nominations.
+    /// The new branch shares 8192 actual expansions across both search modes;
+    /// normal/empty-list queries retain the original per-pass backend bound.
+    #[allow(clippy::too_many_arguments)]
+    pub fn route_with_constraints_and_start_connectors<F>(
+        &self,
+        class: &str,
+        start: Point2,
+        goal: Point2,
+        radius: f32,
+        threats: &[DisclosedThreat],
+        obstacles: &[TerrainObstacle],
+        start_connectors: &[Point2],
+        allows_segment: F,
+    ) -> Result<TerrainRoute, TerrainError>
+    where
+        F: Fn(Point2, Point2) -> bool,
+    {
+        self.route_with_constraints_and_start_connector_fallbacks(
+            class, start, goal, radius, threats, obstacles, start_connectors, &[], allows_segment,
+        )
+    }
+
+    /// A second bounded vocabulary, consulted only when the original start
+    /// cells AND all four primary nominations produce no grid connection.
+    /// No old positive is displaced; every prefix retains the same full guard,
+    /// cost and shared8192 expansion allowance. Secondary vertices are first
+    /// vertices, never unchecked chains through primary nominations.
+    #[allow(clippy::too_many_arguments)]
+    pub fn route_with_constraints_and_start_connector_fallbacks<F>(
+        &self,
+        class: &str,
+        start: Point2,
+        goal: Point2,
+        radius: f32,
+        threats: &[DisclosedThreat],
+        obstacles: &[TerrainObstacle],
+        start_connectors: &[Point2],
+        secondary_start_connectors: &[Point2],
+        allows_segment: F,
+    ) -> Result<TerrainRoute, TerrainError>
+    where
+        F: Fn(Point2, Point2) -> bool,
+    {
+        if start_connectors.len() > MAX_START_CONNECTORS
+            || start_connectors.iter().any(|p| !p.finite())
+            || secondary_start_connectors.len() > MAX_SECONDARY_START_CONNECTORS
+            || secondary_start_connectors.iter().any(|p| !p.finite())
+        {
+            return Err(TerrainError::InvalidQuery);
+        }
+        let connector_expansions = std::cell::Cell::new(0);
         let cardinal = self.route_search(
             class,
             start,
@@ -496,6 +600,9 @@ impl TerrainService<'_> {
             &allows_segment,
             true,
             false,
+            start_connectors,
+            secondary_start_connectors,
+            &connector_expansions,
         );
         if cardinal == Err(TerrainError::NoRoute) {
             self.route_search(
@@ -508,6 +615,9 @@ impl TerrainService<'_> {
                 allows_segment,
                 true,
                 true,
+                start_connectors,
+                secondary_start_connectors,
+                &connector_expansions,
             )
         } else {
             cardinal
@@ -526,6 +636,9 @@ impl TerrainService<'_> {
         allows_segment: F,
         allow_endpoint_fallback: bool,
         allow_diagonal: bool,
+        start_connectors: &[Point2],
+        secondary_start_connectors: &[Point2],
+        connector_expansions: &std::cell::Cell<usize>,
     ) -> Result<TerrainRoute, TerrainError>
     where
         F: Fn(Point2, Point2) -> bool,
@@ -579,11 +692,43 @@ impl TerrainService<'_> {
             candidates
         };
         let from_cells = endpoint_cells(start, from, true);
+        let mut from_paths: Vec<_> = from_cells.iter().map(|&cell| (cell, None)).collect();
+        // Never replace a usable original connector or introduce a new owner
+        // predicate. The caller supplies nominations, not accepted waypoints.
+        if from_paths.is_empty() {
+            for &connector in start_connectors {
+                if connector == start
+                    || !self.segment_with_obstacles_clear(layer, start, connector, radius, obstacles)
+                    || !allows_segment(start, connector)
+                {
+                    continue;
+                }
+                let Some(at) = cell(layer, connector) else { continue; };
+                from_paths.extend(endpoint_cells(connector, at, true).into_iter()
+                    .map(|cell| (cell, Some(connector))));
+            }
+        }
+        // Only complete absence of a primary connection opens the second
+        // tier. A primary route search failure is not another connector retry.
+        if from_paths.is_empty() {
+            for &connector in secondary_start_connectors {
+                if connector == start
+                    || !self.segment_with_obstacles_clear(layer, start, connector, radius, obstacles)
+                    || !allows_segment(start, connector)
+                {
+                    continue;
+                }
+                let Some(at) = cell(layer, connector) else { continue; };
+                from_paths.extend(endpoint_cells(connector, at, true).into_iter()
+                    .map(|cell| (cell, Some(connector))));
+            }
+        }
         let to_cells = endpoint_cells(goal, to, false);
-        if from_cells.is_empty() || to_cells.is_empty() {
+        if from_paths.is_empty() || to_cells.is_empty() {
             return Err(TerrainError::NoRoute);
         }
-        let fallback = from_cells != [from] || to_cells != [to];
+        let connector_fallback = from_cells.is_empty();
+        let fallback = connector_fallback || from_cells != [from] || to_cells != [to];
         let count = layer.passable.len();
         // A synthetic final node makes terminal connector costs part of Dijkstra
         // ordering. Strict queries retain the original single-goal early return.
@@ -592,16 +737,23 @@ impl TerrainService<'_> {
         let mut previous = vec![usize::MAX; search_count];
         let last = index(layer, to);
         let mut heap = BinaryHeap::new();
-        for source in from_cells {
+        let mut prefixes = BTreeMap::new();
+        for (source, connector) in from_paths {
             let first = index(layer, source);
             let center = cell_center(layer, source);
-            let cost = if fallback {
+            let cost = if let Some(connector) = connector {
+                distance(start, connector) + threat_cost(start, connector, threats)
+                    + distance(connector, center) + threat_cost(connector, center, threats)
+            } else if fallback {
                 distance(start, center) + threat_cost(start, center, threats)
             } else {
                 0.0
             };
-            scores[first] = cost;
-            heap.push(SearchNode { cost, index: first });
+            if cost < scores[first] {
+                scores[first] = cost;
+                if let Some(connector) = connector { prefixes.insert(first, connector); }
+                heap.push(SearchNode { cost, index: first });
+            }
         }
         // Candidate enumeration is row-major, hence sorted by cell index.
         let goals: Vec<_> = to_cells
@@ -625,6 +777,13 @@ impl TerrainService<'_> {
                 node.index == last
             };
             if !(fallback && completed) {
+                if connector_fallback {
+                    let spent = connector_expansions.get();
+                    if spent >= MAX_CONNECTOR_EXPANSIONS {
+                        return Err(TerrainError::SearchLimit);
+                    }
+                    connector_expansions.set(spent + 1);
+                }
                 expanded += 1;
                 if expanded > MAX_ROUTE_EXPANSIONS {
                     return Err(TerrainError::SearchLimit);
@@ -645,6 +804,11 @@ impl TerrainService<'_> {
                 }
                 cells.reverse();
                 let mut points = vec![start];
+                if let Some(&connector) = prefixes.get(&at)
+                    && points.last() != Some(&connector)
+                {
+                    points.push(connector);
+                }
                 for c in &cells {
                     let p = cell_center(layer, *c);
                     if points.last() != Some(&p) {
@@ -654,7 +818,8 @@ impl TerrainService<'_> {
                 if points.last() != Some(&goal) {
                     points.push(goal);
                 }
-                return Ok(route_facts(points, cells, expanded, threats));
+                return Ok(route_facts(points, cells,
+                    if connector_fallback { connector_expansions.get() } else { expanded }, threats));
             }
             if fallback
                 && let Ok(goal_index) = goals.binary_search_by_key(&node.index, |entry| entry.0)
@@ -1102,4 +1267,87 @@ fn segment_rectangle_distance2(
             .min((corner.0 - a.0 - t * delta.0).powi(2) + (corner.1 - a.1 - t * delta.1).powi(2));
     }
     best
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_terrain() -> TerrainKnowledge {
+        TerrainKnowledge {
+            schema_version: TERRAIN_SCHEMA_VERSION,
+            map_size: Point2::new(256.0, 256.0),
+            heights: ElevationGrid {
+                cols: 3,
+                rows: 3,
+                origin_x: 0.0,
+                origin_z: 0.0,
+                step_x: 128.0,
+                step_z: 128.0,
+                values: vec![0.0, 10.0, 20.0, 30.0, 60.0, 90.0, 40.0, 80.0, 120.0],
+            },
+            passability: vec![MovementLayer {
+                movement_class: "BOT".into(),
+                cols: 4,
+                rows: 4,
+                cell_size_x: 64.0,
+                cell_size_z: 64.0,
+                passable: vec![
+                    true, true, true, true, //
+                    true, false, true, true, //
+                    true, true, false, true, //
+                    true, true, true, true,
+                ],
+            }],
+            metal_nodes: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn elevation_at_matches_terrain_service_across_interior_boundary_and_oob() {
+        let terrain = sample_terrain();
+        let service = terrain.service().unwrap();
+        let probes = [
+            Point2::new(0.0, 0.0),
+            Point2::new(64.0, 64.0),
+            Point2::new(128.0, 128.0),
+            Point2::new(192.0, 192.0),
+            Point2::new(256.0, 256.0),
+            Point2::new(-1.0, 64.0),
+            Point2::new(64.0, 257.0),
+            Point2::new(f32::NAN, 64.0),
+        ];
+        for p in probes {
+            assert_eq!(terrain.elevation_at(p), service.elevation(p));
+        }
+    }
+
+    #[test]
+    fn cell_passable_at_handles_passable_blocked_unknown_and_oob() {
+        let terrain = sample_terrain();
+        assert_eq!(
+            terrain.cell_passable_at("BOT", Point2::new(32.0, 32.0)),
+            Some(true)
+        );
+        assert_eq!(
+            terrain.cell_passable_at("BOT", Point2::new(96.0, 96.0)),
+            Some(false)
+        );
+        assert_eq!(
+            terrain.cell_passable_at("BOT", Point2::new(160.0, 160.0)),
+            Some(false)
+        );
+        assert_eq!(
+            terrain.cell_passable_at("HOVER", Point2::new(32.0, 32.0)),
+            None
+        );
+        assert_eq!(
+            terrain.cell_passable_at("BOT", Point2::new(256.0, 32.0)),
+            None
+        );
+        assert_eq!(
+            terrain.cell_passable_at("BOT", Point2::new(-0.1, 32.0)),
+            None
+        );
+    }
 }

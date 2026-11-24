@@ -1,6 +1,7 @@
 //! MiniBAR host for the Adaptive Command Hierarchy.
 pub mod commands;
 mod evaluation;
+pub mod mission_effect_evidence;
 mod evidence;
 pub mod fixtures;
 pub mod observation;
@@ -8,6 +9,7 @@ pub mod opening;
 mod own_lifecycle;
 pub mod replay;
 pub mod route_execution;
+pub mod route_headroom_capture;
 pub mod runner;
 mod side_host;
 pub mod team;

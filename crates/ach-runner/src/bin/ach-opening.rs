@@ -127,9 +127,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(path) = &qualification {
         fs::copy(path, output.join("inputs/qualification-manifest.json"))?;
     }
-    if let Some(energy) = &config.adaptive_energy {
+    if let Some(path) = config.wind_contract_path() {
         fs::copy(
-            &energy.wind_contract_path,
+            path,
             output.join("inputs/wind-contract.json"),
         )?;
     }
@@ -143,8 +143,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         manifest["qualification"] = serde_json::json!({"source":path,"identity":fingerprint(&output.join("inputs/qualification-manifest.json"))?});
         manifest["frozen_inputs"]["qualification"] = "inputs/qualification-manifest.json".into();
     }
-    if let Some(energy) = &config.adaptive_energy {
-        manifest["wind_contract"] = serde_json::json!({"source":energy.wind_contract_path,"identity":fingerprint(&output.join("inputs/wind-contract.json"))?});
+    if let Some(path) = config.wind_contract_path() {
+        manifest["wind_contract"] = serde_json::json!({"source":path,"identity":fingerprint(&output.join("inputs/wind-contract.json"))?});
         manifest["frozen_inputs"]["wind_contract"] = "inputs/wind-contract.json".into();
     }
     let utility_patch = root.join("patches/minibar-builder-utility.patch");

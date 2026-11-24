@@ -155,6 +155,7 @@ fn transaction(
     }
     s.tick = Tick(1);
     let request = CoherentTerrainExecution {
+        station_target_role: None,
         choice: Requested::Default,
     };
     bot.config.coherent_terrain_execution = Some(request.clone());
@@ -373,6 +374,7 @@ fn station_transaction() -> (HierarchyBot, ActorSnapshot, MissionOrder, Coherent
         p.mission = Some(order.key());
     }
     let request = CoherentTerrainExecution {
+        station_target_role: None,
         choice: Requested::Station,
     };
     bot.config.coherent_terrain_execution = Some(request.clone());
@@ -433,6 +435,7 @@ fn station_commits_complete_real_two_member_allocation_and_retains_selected_leas
     assert!(report.terrain_choices.iter().any(|r| r.allocation_accepted));
     s.tick = Tick(2);
     let request = CoherentTerrainExecution {
+        station_target_role: None,
         choice: Requested::Station,
     };
     let next = bot
@@ -479,6 +482,7 @@ fn crossing_moving_members_cannot_earn_simultaneous_group_capacity_proof() {
         }
     }
     let request = CoherentTerrainExecution {
+        station_target_role: None,
         choice: Requested::Default,
     };
     let next = bot
@@ -686,6 +690,7 @@ fn maneuver_scene() -> (BotConfig, ActorSnapshot) {
     c.station_recovery = StationRecovery::Supported;
     c.cadences.execution = 15;
     c.coherent_terrain_execution = Some(CoherentTerrainExecution {
+        station_target_role: None,
         choice: Requested::Default,
     });
     (c, s)
@@ -891,11 +896,13 @@ fn maneuver_anchor_nonselected_preparation_does_not_mutate_selected_binding() {
     s.tick = Tick(15);
     s.own_movement_classes.insert(UnitId(1), "UNKNOWN".into());
     bot.config.coherent_terrain_execution = Some(CoherentTerrainExecution {
+        station_target_role: None,
         choice: Requested::Station,
     });
     let prepared = bot
         .prepare_coherent_terrain(
             &CoherentTerrainExecution {
+                station_target_role: None,
                 choice: Requested::Station,
             },
             &order,

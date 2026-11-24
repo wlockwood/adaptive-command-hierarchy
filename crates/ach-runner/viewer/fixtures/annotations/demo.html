@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ACH · Annotation demo (synthetic)</title>
+  <!-- Opens straight from disk (file://). Uses the real viewer stylesheet and annotations.js; no network, no service. -->
+  <link rel="stylesheet" href="../../style.css">
+  <style>.demo-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 16px}.demo-controls label{display:flex;gap:6px;align-items:center;font-size:12px}#selftest-result{margin:12px 0 0;white-space:pre-wrap;font-size:11px}</style>
+</head>
+<body>
+  <main>
+    <section class="episode-header">
+      <div>
+        <p class="eyebrow">SYNTHETIC FIXTURE / NOT A REAL REPLAY</p>
+        <h1>Annotation sidecar demo</h1>
+        <p class="muted">All identities, units and decisions are invented. The controls below stand in for the replay inspector's scrubber, perspective and selection; the review panel is the real one.</p>
+      </div>
+    </section>
+    <section class="panel" aria-label="Stand-in for the viewer controls">
+      <div class="demo-controls">
+        <label>Tick <input id="demo-tick" type="range" min="0" max="3000" step="50" value="1250"><span id="demo-tick-label" class="mono">1250</span></label>
+        <label>Perspective <select id="demo-mode"><option value="side0">Side 0 actor view</option><option value="side1">Side 1 actor view</option><option value="referee">Referee view</option></select></label>
+        <label>Selected unit <select id="demo-unit"><option value="">none</option><option value="4411" selected>4411</option><option value="4412">4412</option></select></label>
+        <label>Platoon <select id="demo-platoon"><option value="">none</option><option value="2" selected>2</option><option value="3">3</option></select></label>
+      </div>
+    </section>
+    <div class="workspace"><section id="annotation-panel" class="annotation-panel panel" aria-labelledby="annotation-heading" hidden></section></div>
+    <pre id="selftest-result" hidden></pre>
+  </main>
+  <script src="../../annotations.js"></script>
+  <script src="demo-data.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      const D = globalThis.ACHAnnotationDemo, $ = id => document.getElementById(id);
+      const context = () => {
+        const unit = $("demo-unit").value || null, platoon = $("demo-platoon").value || null;
+        return D.viewerContext(Number($("demo-tick").value), $("demo-mode").value, unit, platoon);
+      };
+      let downloads = [];
+      const selftest = location.hash === "#selftest";
+      const panel = globalThis.ACHAnnotations.mountPanel($("annotation-panel"), {
+        data: D.replay, declared: D.declared, getContext: context,
+        // The self-test uses an in-memory store so it never touches the reviewer's saved drafts.
+        storage: selftest ? { getItem: () => null, setItem: () => {} } : undefined,
+        seek: tick => { $("demo-tick").value = String(tick); $("demo-tick-label").textContent = String(tick); panel.refresh(); },
+        setView: mode => { $("demo-mode").value = mode; panel.refresh(); }
+      });
+      for (const id of ["demo-tick", "demo-mode", "demo-unit", "demo-platoon"]) $(id).addEventListener("input", () => { $("demo-tick-label").textContent = $("demo-tick").value; panel.refresh(); });
+      globalThis.ACHDemoPanel = panel;
+      if (selftest) runSelfTest().catch(error => report([`FAIL unexpected: ${error.stack || error}`]));
+
+      function report(lines) { const out = $("selftest-result"); out.hidden = false; out.textContent = lines.join("\n"); document.title = lines.some(l => l.startsWith("FAIL")) ? "SELFTEST FAIL" : "SELFTEST PASS"; }
+      function button(label) { return [...document.querySelectorAll("#annotation-panel button")].find(b => b.textContent === label); }
+      function set(name, value, event = "input") { panel.fields[name].value = value; panel.fields[name].dispatchEvent(new Event(event, { bubbles: true })); }
+      async function runSelfTest() {
+        const lines = [], check = (ok, label) => lines.push(`${ok ? "PASS" : "FAIL"} ${label}`);
+        const A = globalThis.ACHAnnotations;
+        check(!$("annotation-panel").hidden, "panel is revealed on mount");
+        check($("ach-ann-replay-id").value === "synthetic-replay-0001", "replay identity pre-filled from declared identity");
+        button("Add annotation").click();
+        check(panel.sidecar().annotations.length === 0 && /reason/.test($("annotation-panel").textContent), "empty reason refused with a message");
+        set("reason", "Held while it should have advanced."); set("tier", "squad", "change"); set("judgment", "preference", "change");
+        set("effectiveness", "2", "change"); set("alt-label", "advance"); set("note-actor", "A radar contact was listed ahead."); set("note-referee", "Hidden battery at (1800, 900).");
+        button("Add annotation").click();
+        const first = panel.sidecar().annotations[0];
+        check(!!first && first.tick === 1250 && first.view === "actor" && first.subject.unit === "4411" && first.subject.mission.id === "m-synthetic-7", "annotation captures tick, actor view, unit and mission");
+        check(!!first && first.decision && first.decision.tick === 1200, "annotation attaches the latest decision at or before the tick");
+        check(!!first && JSON.stringify(A.observationFacts(first)) === JSON.stringify(["A radar contact was listed ahead."]), "only the actor-visible fact is an observation");
+        check(document.querySelectorAll("#annotation-panel li").length === 1, "annotation appears in the list");
+        // Referee view disables the actor note and keeps hidden facts non-observational.
+        $("demo-mode").value = "referee"; $("demo-mode").dispatchEvent(new Event("input", { bubbles: true }));
+        check(panel.fields["note-actor"].disabled === true, "actor-fact note is disabled in referee view");
+        set("reason", "Debug: hidden threat explains the hold."); set("note-referee", "Hidden battery at (1800, 900).");
+        button("Add annotation").click();
+        const second = panel.sidecar().annotations[1];
+        check(!!second && second.view === "referee" && second.actor_side === null && A.observationFacts(second).length === 0, "referee annotation has no actor side and no observations");
+        // Default download path in a real browser: capture the blob link instead of saving a file.
+        const original = HTMLAnchorElement.prototype.click; let captured = null;
+        HTMLAnchorElement.prototype.click = function () { captured = { name: this.download, text: fetch(this.href).then(r => r.text()) }; };
+        button("Export sidecar (.json)").click();
+        HTMLAnchorElement.prototype.click = original;
+        check(!!captured && captured.name === "synthetic-replay-0001.review-annotations.v1.json", "export triggers a download with the sidecar file name");
+        const exported = captured ? A.parseSidecar(await captured.text) : null;
+        check(!!exported && exported.sidecar.annotations.length === 2 && exported.sidecar.exported_at !== null, "downloaded blob parses as a valid sidecar");
+        check(!!exported && A.actorViewCandidates(exported.sidecar).candidates.length === 1, "only the actor-view annotation is a candidate; the referee one is excluded");
+        check(panel.isDirty() === false, "exporting clears the unsaved-changes flag");
+        // Import the checked-in fixture through a real file input.
+        const response = await fetch("sidecar-v1-demo.json").then(r => r.text()).catch(() => null);
+        if (response === null) lines.push("SKIP import of sidecar-v1-demo.json (fetch of a file:// sibling is blocked in this browser)");
+        else {
+          const input = document.querySelector("#annotation-panel input[type=file]"), transfer = new DataTransfer();
+          transfer.items.add(new File([response], "sidecar-v1-demo.json", { type: "application/json" })); input.files = transfer.files;
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+          // File.text() resolves on real I/O, so poll instead of assuming a fixed delay.
+          for (let i = 0; i < 100 && panel.sidecar().annotations.length < 7; i++) await new Promise(resolve => setTimeout(resolve, 20));
+          check(panel.sidecar().annotations.length === 7, "importing the demo sidecar merges its five annotations");
+        }
+        report(lines);
+      }
+    })();
+  </script>
+</body>
+</html>

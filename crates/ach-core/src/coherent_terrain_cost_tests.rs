@@ -33,6 +33,7 @@ fn bounded_preparation_and_clone_costs_for_small_and_larger_named_groups() {
             .expect("actual source cost fixture needs original parent order");
         s.tick = Tick(1);
         let request = CoherentTerrainExecution {
+            station_target_role: None,
             choice: Requested::Shortest,
         };
         bot.config.coherent_terrain_execution = Some(request.clone());

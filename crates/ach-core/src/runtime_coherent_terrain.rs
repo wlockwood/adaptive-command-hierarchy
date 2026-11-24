@@ -23,7 +23,7 @@ struct MemberBinding {
     original_request: Option<CoreCommand>,
 }
 #[derive(Clone, Debug, Serialize)]
-struct GroupBinding {
+pub(super) struct GroupBinding {
     tick: Tick,
     side: u8,
     map_size: Point2,
@@ -47,6 +47,7 @@ struct Candidate {
     facts: CandidateFacts,
     geometry_hash: Option<u64>,
     complete: bool,
+    role: Option<super::station_target_roles::RolePlan>,
 }
 #[derive(Clone, Debug, Serialize)]
 pub(super) struct CoherentRecord {
@@ -98,6 +99,7 @@ pub(super) struct CoherentPrepared {
     pub positioning: Option<PositioningReport>,
     pub navigation: Option<crate::terrain_navigation::TerrainNavigationReport>,
     pub record: CoherentRecord,
+    pub role: Option<super::station_target_roles::RolePlan>,
 }
 pub(super) struct CoherentCommitted {
     pub positioned: Vec<CommandProposal>,
@@ -105,6 +107,7 @@ pub(super) struct CoherentCommitted {
     pub positioning: Option<PositioningReport>,
     pub navigation: Option<crate::terrain_navigation::TerrainNavigationReport>,
     pub record: CoherentRecord,
+    pub role: Option<super::station_target_roles::RolePlan>,
 }
 impl CoherentPrepared {
     pub(super) fn commit(
@@ -129,6 +132,8 @@ impl CoherentPrepared {
         {
             return Err(CoreError::StaleRevision);
         }
+        if self.role.as_ref().is_some_and(|r|!bot.station_roles.can_prepare(&r.members.keys().copied().collect())) {return Err(CoreError::StaleRevision);}
+        if self.role.as_ref().is_some_and(|r|!Arc::ptr_eq(&r.binding,&self.binding)) {return Err(CoreError::StaleRevision);}
         bot.combat_positioner = self.positioner;
         bot.terrain_navigator = self.navigator;
         Ok(CoherentCommitted {
@@ -137,6 +142,7 @@ impl CoherentPrepared {
             positioning: self.positioning,
             navigation: self.navigation,
             record: self.record,
+            role: self.role,
         })
     }
 }
@@ -172,6 +178,7 @@ fn configured_positioner(
 ) -> CombatPositioner {
     let mut p = base.clone();
     p.configure_maneuver_anchor(config.raid_maneuver_anchor);
+    p.configure_objective_group_role(station && config.coherent_terrain_execution.as_ref().is_some_and(|r|r.station_target_role.is_some() && r.choice==crate::coherent_terrain::CoherentTerrainChoice::Station));
     p.configure(
         config.travel_prediction == TravelPrediction::TurnAware,
         config.station_ordering == StationOrdering::Approach,
@@ -633,6 +640,7 @@ impl HierarchyBot {
             navigation: default_report,
             facts: default_facts,
             geometry_hash: command_hash(&default_commands),
+            role: None,
             complete: exact_commands(&binding, &default_commands, &self.roster)
                 && names.len() == self.members.values().map(Vec::len).sum::<usize>(),
         };
@@ -700,10 +708,14 @@ impl HierarchyBot {
                     navigation: Some(p.report),
                     facts: measured,
                     complete,
+                    role: None,
                 });
             }
         }
         if station_eligible {
+            let role_required=request.station_target_role.is_some() && request.choice==crate::coherent_terrain::CoherentTerrainChoice::Station;
+            let role = (role_required && self.station_roles.can_prepare(&names)).then(||super::station_target_roles::RolePlan::prepare(
+                binding.clone(),order,s,&self.roster,&names,engagement,held,&commands,self.config.cadences.execution)).flatten();
             let mut station = configured_positioner(
                 &self.combat_positioner,
                 &self.config,
@@ -713,10 +725,11 @@ impl HierarchyBot {
                 true,
                 true,
             );
+            if role_required {station.configure_objective_role_signature(role.as_ref().map(|r|r.profile_signature.clone()));}
             let (stationed, station_report) =
                 station.process(order, s, commands, false, engagement, held);
-            let station_complete = station_report.as_ref().is_some_and(|r| {
-                names.iter().all(|id| {
+            let station_complete = (!role_required || role.is_some()) && station_report.as_ref().is_some_and(|r| {
+                (!role_required || r.maneuver_anchor.as_ref().is_some_and(|a|a.applied)) && names.iter().all(|id| {
                     r.stations.iter().filter(|(unit, _)| unit == id).count() == 1
                         && !r.blocked_units.contains(id)
                 }) && r.terrain_choices.iter().any(|row| {
@@ -786,6 +799,7 @@ impl HierarchyBot {
                 navigation: station_navigation,
                 facts: measured,
                 complete: station_complete,
+                role,
             });
         }
         let mut all_facts: [CandidateFacts; 5] =
@@ -915,6 +929,7 @@ impl HierarchyBot {
             positioning: c.positioning,
             navigation: c.navigation,
             record,
+            role: c.role,
         })
     }
 }

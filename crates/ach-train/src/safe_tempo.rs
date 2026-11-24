@@ -74,6 +74,8 @@ struct SafeEvidence {
 #[derive(Serialize, Deserialize)]
 struct SafeCheckpoint {
     schema_version: u32,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    research_only: bool,
     mode: String,
     data_usage: String,
     build_identity: serde_json::Value,
@@ -337,6 +339,11 @@ fn evaluate(
                     .outcomes
                     .iter()
                     .find(|outcome| outcome.side as usize == config.side);
+                if config.reward_profile.uses_resource_value()
+                    && !outcome.is_some_and(|o| reward::resource_accounting_valid_for(config.reward_profile, o))
+                {
+                    return Err("safe-tempo evaluation has invalid resource accounting".into());
+                }
                 let clock = SuccessClock {
                     success_tick: metrics.objective_success_ticks[config.side],
                     issue_tick: reward::ISSUE_TICK,
@@ -358,7 +365,7 @@ fn evaluate(
                             config.reward_profile,
                             config.side,
                             outcome,
-                            metrics.summary.issued_actions,
+                            metrics.summary.actions_for_reward(config.side, config.reward_profile.uses_side_action_count()).expect("live episode has action counts"),
                             &metrics.objective_success_ticks,
                             metrics.summary.ticks,
                         )
@@ -413,6 +420,15 @@ fn fingerprint(config: &TrainingConfig) -> Result<String, String> {
 
 /// Start a separate experiment. Both partitions participate in optimization.
 pub fn run_new(
+    _config_path: &Path,
+    _output: &Path,
+    _generations_override: Option<usize>,
+) -> Result<(), String> {
+    Err("new safe-tempo runs are unavailable until mission-effect qualification and a versioned research publication contract exist".into())
+}
+
+/// Explicitly unqualified research; journaled artifact names remain internal to this run.
+pub fn run_new_research(
     config_path: &Path,
     output: &Path,
     generations_override: Option<usize>,
@@ -476,9 +492,10 @@ pub fn run_new(
         .is_some_and(|search| search.bootstrap_preserve_reference);
     let mut checkpoint = SafeCheckpoint {
         schema_version: 1,
+        research_only: true,
         mode: MODE.into(),
         data_usage:
-            "train and development are optimization/regression data; no held-out validation".into(),
+            "RESEARCH ONLY; not qualified for deployment. Train and development are optimization/regression data; no held-out validation".into(),
         build_identity: build_identity(),
         config,
         bundle_fingerprint,
@@ -982,6 +999,9 @@ fn progress(checkpoint: &SafeCheckpoint) -> Result<serde_json::Value, String> {
         state.remove("center");
     }
     object.insert("generation".into(), checkpoint.generation().into());
+    if checkpoint.research_only {
+        object.insert("promotion_status".into(), "research_only_unqualified".into());
+    }
     object.insert(
         "has_feasible_incumbent".into(),
         checkpoint.safe_key.feasible().into(),
@@ -1751,6 +1771,7 @@ mod tests {
             .state();
         let mut checkpoint = SafeCheckpoint {
             schema_version: 1,
+            research_only: false,
             mode: MODE.into(),
             data_usage: String::new(),
             build_identity: build_identity(),

@@ -1,7 +1,10 @@
 """Launch one ACH-1024 ES arm. usage: launch_es.py LABEL CAP(percase|aggN) OPT_SEED"""
 import json, subprocess, sys, hashlib
 from pathlib import Path
-ROOT = Path(__file__).resolve().parents[2]
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from _ach_paths import code_root
+ROOT = code_root(__file__)
 sys.path.insert(0, str(ROOT / 'runs/ach-1018'))
 import evalkit as E
 label, cap, seed = sys.argv[1], sys.argv[2], int(sys.argv[3])

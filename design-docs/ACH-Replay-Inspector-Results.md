@@ -33,7 +33,7 @@ The five original demo files were compared by SHA-256 before and after export an
 
 The [portable qualification receipt](qualification/2026-10-19-inspector.json) records the executable hash, source identities, browser version and checks. Full local artifacts are in `runs/inspector-qualification-final-20261019/`; screenshots and the browser receipt are in `runs/inspector-browser-qualified/`. These generated directories are ignored by Git. The qualified release executable is `target/inspector-verification/release/ach-runner.exe`.
 
-The [one-pass independent review](../agent-board/completed/ACH-205-inspector-review.md) found one Important issue: numeric identifier references above JavaScript's safe integer limit could lose their association with commands or squads. Identifier references now cross the export boundary as strings. A regression uses actual Rust decision records, JSON parsing and the presentation model to verify accepted/rejected acknowledgments and squad ownership joins. The coordinator verified this correction; no second independent review is implied.
+The [one-pass independent review](../agent-board/completed/2026-10.md#ach-205) found one Important issue: numeric identifier references above JavaScript's safe integer limit could lose their association with commands or squads. Identifier references now cross the export boundary as strings. A regression uses actual Rust decision records, JSON parsing and the presentation model to verify accepted/rejected acknowledgments and squad ownership joins. The coordinator verified this correction; no second independent review is implied.
 
 ## Presentation limits
 

@@ -1,0 +1,9 @@
+{
+  "schema": "ach-operations-delivery-arm-v1",
+  "family": "east-extractor",
+  "mode": "scripted_feasible_supply",
+  "scenario": "development/east-extractor/scenario.json",
+  "scenario_canonical_sha256": "53917f60a65351f157f7c9d7bbc02a75b71c68b592dd2a1734d6569cd0dccb73",
+  "config_overlay": {},
+  "native_episodes": 1
+}

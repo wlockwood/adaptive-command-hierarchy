@@ -90,6 +90,7 @@ impl HierarchyBot {
         for result in &feedback.commands {
             let _ = self.scheduler.acknowledge(result.clone());
             self.shared_fire.acknowledge(result);
+            self.station_roles.acknowledge(result);
             self.terrain_refusal.acknowledge(s.tick, result);
             if self.config.recover_progress_v1 {
                 self.progress_recovery.acknowledge(result);
@@ -475,6 +476,7 @@ impl HierarchyBot {
             rescue.barrier_issued(s.tick, &issued);
         }
         self.shared_fire.issued(&frame.commands);
+        self.station_roles.issued(&frame.commands);
         self.terrain_refusal.issued(s.tick, &frame.commands);
         self.refuge_recovery_issued(s, &frame.commands);
         if self.config.recover_progress_v1 {

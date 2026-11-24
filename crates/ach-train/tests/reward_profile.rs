@@ -67,10 +67,14 @@ fn gradient_config(root: &Path, profile: RewardProfile, iterations: usize) -> Pa
         teacher: PolicyTeacher::Coordinated,
         diagnostics: true,
         reward_profile: profile,
+        research_only: true,
+        allow_unsafe_reward: true,
         ..GradientTrainingConfig::default()
     };
     let path = root.join(format!("gradient-{}.json", profile.name()));
-    fs::write(&path, serde_json::to_vec_pretty(&config).unwrap()).unwrap();
+    let mut value = serde_json::to_value(&config).unwrap();
+    value["reward_profile"] = profile.name().into();
+    fs::write(&path, serde_json::to_vec_pretty(&value).unwrap()).unwrap();
     path
 }
 
@@ -155,16 +159,21 @@ fn legacy_is_the_omitted_default_and_roundtrips_without_a_profile_key() {
 }
 
 #[test]
-fn explicit_legacy_profile_matches_omitted_profile_for_optimizer_rng_and_identity() {
+fn explicit_legacy_profile_is_required_and_has_stable_optimizer_identity() {
     let dir = root("legacy-identical");
     write_scenarios(&dir, MissionKind::Withdraw);
-    let omitted = gradient_config(&dir, RewardProfile::Legacy, 2);
-    let mut explicit_json = read_json(omitted.clone());
+    let explicit_config = gradient_config(&dir, RewardProfile::Legacy, 2);
+    let mut omitted_json = read_json(explicit_config.clone());
+    omitted_json.as_object_mut().unwrap().remove("reward_profile");
+    let omitted = dir.join("omitted.json");
+    fs::write(&omitted, serde_json::to_vec(&omitted_json).unwrap()).unwrap();
+    let mut explicit_json = read_json(explicit_config.clone());
     explicit_json["reward_profile"] = "legacy".into();
     let explicit = dir.join("explicit.json");
     fs::write(&explicit, serde_json::to_vec(&explicit_json).unwrap()).unwrap();
     let (a, b) = (dir.join("a"), dir.join("b"));
-    gradient_training::run_new(&omitted, &a, None).unwrap();
+    assert!(gradient_training::run_new(&omitted, &a, None).unwrap_err().contains("explicit reward_profile"));
+    gradient_training::run_new(&explicit_config, &a, None).unwrap();
     gradient_training::run_new(&explicit, &b, None).unwrap();
     let (ca, cb) = (
         read_json(a.join("checkpoint.json")),
@@ -325,9 +334,9 @@ fn success_time_es_resume_is_exact_reported_and_blocks_a_changed_profile() {
     write_scenarios(&dir, MissionKind::Withdraw);
     let config = es_config(&dir, RewardProfile::SuccessTimeV1);
     let (resumed, direct) = (dir.join("resumed"), dir.join("direct"));
-    ach_train::run_new(&config, &resumed, Some(1)).unwrap();
+    ach_train::run_new_research(&config, &resumed, Some(1)).unwrap();
     ach_train::resume_run(&resumed, 1).unwrap();
-    ach_train::run_new(&config, &direct, Some(2)).unwrap();
+    ach_train::run_new_research(&config, &direct, Some(2)).unwrap();
     let (r, d) = (
         read_json(resumed.join("checkpoint.json")),
         read_json(direct.join("checkpoint.json")),
@@ -362,7 +371,7 @@ fn success_time_es_resume_is_exact_reported_and_blocks_a_changed_profile() {
 
     // Legacy ES runs keep the frozen contract and cannot adopt the profile.
     let legacy = dir.join("legacy");
-    ach_train::run_new(&es_config(&dir, RewardProfile::Legacy), &legacy, None).unwrap();
+    ach_train::run_new_research(&es_config(&dir, RewardProfile::Legacy), &legacy, None).unwrap();
     let report = read_json(legacy.join("report.json"));
     assert_eq!(report["reward_contract"]["schema"], "ach-mission-effect-v2");
     assert!(
@@ -395,6 +404,7 @@ fn reinforced_win(mission: MissionKind, alive: usize, losses: usize) -> SideOutc
         protected_target_health_deficit: None,
         raid_target_damage_fraction: (mission == MissionKind::Raid).then_some(1.0),
         economy: None,
+        combat_readiness: None,
         combat_value: None,
     }
 }

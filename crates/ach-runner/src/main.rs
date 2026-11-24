@@ -22,6 +22,7 @@ fn run() -> Result<(), String> {
             "{HELP}\nEvidence: --evidence full|metrics (default full; metrics writes compact exact native results without replay artifacts)\nFull-rate poses: --replay-full-rate true|false (single full-evidence episode only; default false retains the historical display sampling)\nPlatoon policies: --platoon-policy legacy|coordinated|direct|screen|pincer|regroup\nLoad a learned platoon: --platoon-model FILE [--learner-side 0|1]\nCombat execution: --combat-execution historical|coordinated|synchronized [--learner-side 0|1] (synchronized is an experimental nonlegacy raid approach)\nWithdrawal approach control: --withdrawal-approach threat_aware|direct [--learner-side 0|1] (requires a nonlegacy platoon)\nCompare complete plans: --compare-platoons SCENARIO_DIRECTORY [--platoon-model FILE] [--seed N] [--out NEW_DIRECTORY]\nPlatoon comparison defaults to assessment seeds 53,67,79,97 and side 0. Train with the separate ach-train binary.\n"
         );
         println!("Actor-input diagnostic trace: --team-input-trace NEW_DIRECTORY (single full team episode; bounded exact Core replay inputs)");
+        println!("Diagnostic trace capacity: --team-input-trace-max-bytes BYTES (default134217728, hard ceiling536870912; requires --team-input-trace)");
         println!("Artifact format: --artifact-format viewer|machine (single full episode; default viewer; machine keeps full compact JSON and omits optional HTML)");
         return Ok(());
     }
@@ -73,6 +74,7 @@ fn run() -> Result<(), String> {
     let mut metrics_evidence = None;
     let mut replay_full_rate = None;
     let mut team_input_trace = None;
+    let mut team_input_trace_max_bytes = None;
     let mut artifact_format = None;
     let mut learner_side = 0usize;
     let mut n = 0;
@@ -96,6 +98,7 @@ fn run() -> Result<(), String> {
             "--evidence",
             "--replay-full-rate",
             "--team-input-trace",
+            "--team-input-trace-max-bytes",
             "--artifact-format",
         ]
         .contains(&key.as_str())
@@ -119,6 +122,8 @@ fn run() -> Result<(), String> {
                 _=>return Err("invalid artifact format; use viewer or machine".into()),
             }),
             "--team-input-trace" => team_input_trace=Some(PathBuf::from(value)),
+            "--team-input-trace-max-bytes" => team_input_trace_max_bytes=Some(
+                value.parse::<usize>().map_err(|_| "invalid team trace capacity")?),
             "--replay-full-rate" => {
                 replay_full_rate = Some(match value.as_str() {
                     "true" => true,
@@ -210,6 +215,10 @@ fn run() -> Result<(), String> {
     }
     if replay_full_rate == Some(true) && metrics_evidence == Some(true) {
         return Err("--replay-full-rate true requires --evidence full".into());
+    }
+    if let Some(capacity)=team_input_trace_max_bytes {
+        ach_minibar::team_host::input_trace::validate_trace_capacity(capacity).map_err(|e|e.to_string())?;
+        if team_input_trace.is_none() {return Err("--team-input-trace-max-bytes requires --team-input-trace".into());}
     }
     if team_input_trace.is_some() && (inspect.is_some()||comparison.is_some()||platoon_comparison.is_some()||metrics_evidence==Some(true)) {
         return Err("--team-input-trace requires a single full-evidence team episode".into());
@@ -381,9 +390,10 @@ fn run() -> Result<(), String> {
         write_metrics(&output, &config, &result).map_err(|e| e.to_string())?;
         result.summary
     } else {
-        let result=if let Some(directory)=&team_input_trace {ach_minibar::run_episode_with_team_input_trace(&config,directory)}
+        let trace_capacity=team_input_trace.as_ref().map(|_|team_input_trace_max_bytes.unwrap_or(ach_minibar::team_host::input_trace::MAX_TRACE_BYTES));
+        let result=if let Some(directory)=&team_input_trace {ach_minibar::run_episode_with_team_input_trace_capacity(&config,directory,trace_capacity.unwrap())}
             else {ach_minibar::run_episode(&config)}.map_err(|e|e.to_string())?;
-        artifacts::write_artifacts_with_format(&output,&config,&result,artifact_format.unwrap_or_default()).map_err(|e|e.to_string())?;
+        artifacts::write_artifacts_with_trace_capacity(&output,&config,&result,artifact_format.unwrap_or_default(),trace_capacity).map_err(|e|e.to_string())?;
         result.summary
     };
     println!(

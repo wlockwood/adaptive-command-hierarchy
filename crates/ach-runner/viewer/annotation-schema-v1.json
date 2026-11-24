@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ach.replay-review-annotations/1",
+  "title": "ACH replay-review annotation sidecar, version 1",
+  "description": "A portable SIDECAR of human review notes about a recorded replay. It references replay/bundle/policy identity and native ticks, and never contains or edits replay evidence. Rules that need cross-field arithmetic or uniqueness (decision.tick <= tick, unit_kind set exactly when unit is set, unique annotation_id) are enforced only by validateSidecar(). Annotations are not training labels (training_use is always none). Referee-view notes and facts unknown to the actor are never observations. This schema states the structure and the cross-field rules enforced by validateSidecar() in annotations.js; keep both in step.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "schema_version", "exported_at", "evidence_policy", "session_identity", "annotations"],
+  "properties": {
+    "schema": { "const": "ach.replay-review-annotations" },
+    "schema_version": { "const": 1 },
+    "exported_at": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/timestamp" }] },
+    "evidence_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sidecar_only", "evidence_edited", "automatic_training_label", "referee_notes_in_policy_labels", "unknown_actor_facts_as_observations"],
+      "properties": {
+        "sidecar_only": { "const": true },
+        "evidence_edited": { "const": false },
+        "automatic_training_label": { "const": false },
+        "referee_notes_in_policy_labels": { "const": false },
+        "unknown_actor_facts_as_observations": { "const": false }
+      }
+    },
+    "session_identity": { "$ref": "#/$defs/identity" },
+    "annotations": { "type": "array", "items": { "$ref": "#/$defs/annotation" } }
+  },
+  "$defs": {
+    "timestamp": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?Z$" },
+    "sha256": { "anyOf": [{ "type": "null" }, { "type": "string", "pattern": "^[0-9a-f]{64}$" }] },
+    "text": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "textOrNull": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/text" }] },
+    "tick": { "type": "integer", "minimum": 0 },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["replay", "bundle", "policy"],
+      "properties": {
+        "replay": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "id_source", "name", "seed", "sha256", "final_tick", "ticks_per_second"],
+          "properties": {
+            "id": { "$ref": "#/$defs/text" },
+            "id_source": { "enum": ["supplied", "derived_name_seed"] },
+            "name": { "$ref": "#/$defs/textOrNull" },
+            "seed": { "anyOf": [{ "type": "null" }, { "type": "integer" }, { "$ref": "#/$defs/text" }] },
+            "sha256": { "$ref": "#/$defs/sha256" },
+            "final_tick": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/tick" }] },
+            "ticks_per_second": { "anyOf": [{ "type": "null" }, { "type": "number", "exclusiveMinimum": 0 }] }
+          }
+        },
+        "bundle": { "$ref": "#/$defs/component" },
+        "policy": { "$ref": "#/$defs/component" }
+      }
+    },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "sha256"],
+      "properties": {
+        "id": { "$ref": "#/$defs/textOrNull" },
+        "version": { "$ref": "#/$defs/textOrNull" },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "rating": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "score"],
+      "properties": {
+        "status": { "enum": ["not_rated", "rated", "cannot_judge"] },
+        "score": { "anyOf": [{ "type": "null" }, { "type": "integer", "minimum": 1, "maximum": 5 }] }
+      },
+      "allOf": [
+        { "if": { "properties": { "status": { "const": "rated" } }, "required": ["status"] }, "then": { "properties": { "score": { "type": "integer" } } } },
+        { "if": { "properties": { "status": { "enum": ["not_rated", "cannot_judge"] } }, "required": ["status"] }, "then": { "properties": { "score": { "type": "null" } } } }
+      ]
+    },
+    "annotation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["annotation_id", "created_at", "identity", "tick", "decision", "subject", "view", "actor_side", "responsible_tier", "finding", "judgment", "ratings", "authorized_sacrifice", "reason", "confidence", "comparison", "preferred_alternative", "notes", "training_use"],
+      "properties": {
+        "annotation_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._:#-]{0,119}$" },
+        "created_at": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/timestamp" }] },
+        "identity": { "$ref": "#/$defs/identity" },
+        "tick": { "$ref": "#/$defs/tick" },
+        "decision": {
+          "anyOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["tick", "side", "tier", "event", "platoon", "detail_hash"],
+              "properties": {
+                "tick": { "$ref": "#/$defs/tick" },
+                "side": { "enum": [0, 1, null] },
+                "tier": { "$ref": "#/$defs/textOrNull" },
+                "event": { "$ref": "#/$defs/textOrNull" },
+                "platoon": { "$ref": "#/$defs/textOrNull" },
+                "detail_hash": { "anyOf": [{ "type": "null" }, { "type": "string", "pattern": "^[0-9a-f]{8}$" }] }
+              }
+            }
+          ]
+        },
+        "subject": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["unit", "unit_kind", "platoon", "squad", "mission"],
+          "properties": {
+            "unit": { "$ref": "#/$defs/textOrNull" },
+            "unit_kind": { "enum": ["own_unit", "contact", "feature", "unspecified", null] },
+            "platoon": { "$ref": "#/$defs/textOrNull" },
+            "squad": { "$ref": "#/$defs/textOrNull" },
+            "mission": {
+              "anyOf": [
+                { "type": "null" },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "revision"],
+                  "properties": {
+                    "id": { "$ref": "#/$defs/text" },
+                    "revision": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/tick" }, { "$ref": "#/$defs/text" }] }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "view": { "enum": ["actor", "referee"] },
+        "actor_side": { "enum": [0, 1, null] },
+        "responsible_tier": { "enum": ["strategy", "operations", "quartermaster", "platoon", "squad", "unit", "unclear"] },
+        "finding": { "enum": ["wrong_mode", "executor_fault", "missing_candidate", "missing_information", "unsupported_pursuit", "global_objective_conflict", "reward_or_evaluator_exploit", "unclear_cause", null] },
+        "judgment": { "enum": ["rating", "unusual_but_effective", "tie", "preference", "cannot_judge"] },
+        "ratings": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["effectiveness", "efficiency", "sanity"],
+          "properties": {
+            "effectiveness": { "$ref": "#/$defs/rating" },
+            "efficiency": { "$ref": "#/$defs/rating" },
+            "sanity": { "$ref": "#/$defs/rating" }
+          }
+        },
+        "authorized_sacrifice": { "type": "boolean" },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "confidence": { "enum": ["low", "medium", "high"] },
+        "comparison": {
+          "anyOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["relation", "other"],
+              "properties": {
+                "relation": { "const": "tie" },
+                "other": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["label", "tick"],
+                  "properties": {
+                    "label": { "type": "string", "minLength": 1, "maxLength": 300 },
+                    "tick": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/tick" }] }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "preferred_alternative": {
+          "anyOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "label", "candidate_ref", "legality", "uses_referee_facts"],
+              "properties": {
+                "kind": { "enum": ["mode", "candidate", "order", "other"] },
+                "label": { "type": "string", "minLength": 1, "maxLength": 300 },
+                "candidate_ref": { "$ref": "#/$defs/textOrNull" },
+                "legality": { "enum": ["recorded_candidate", "reviewer_asserted_legal"] },
+                "uses_referee_facts": { "type": "boolean" }
+              },
+              "allOf": [
+                { "if": { "properties": { "legality": { "const": "recorded_candidate" } }, "required": ["legality"] }, "then": { "properties": { "candidate_ref": { "type": "string" } } } }
+              ]
+            }
+          ]
+        },
+        "notes": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["origin", "actor_knowledge", "text"],
+            "properties": {
+              "origin": { "enum": ["actor_view", "referee_view"] },
+              "actor_knowledge": { "enum": ["known", "unknown", "unverified"] },
+              "text": { "type": "string", "minLength": 1, "maxLength": 2000 }
+            },
+            "allOf": [
+              { "if": { "properties": { "origin": { "const": "referee_view" } }, "required": ["origin"] }, "then": { "properties": { "actor_knowledge": { "enum": ["unknown", "unverified"] } } } }
+            ]
+          }
+        },
+        "training_use": { "const": "none" }
+      },
+      "allOf": [
+        { "if": { "properties": { "view": { "const": "actor" } }, "required": ["view"] }, "then": { "properties": { "actor_side": { "enum": [0, 1] }, "preferred_alternative": { "anyOf": [{ "type": "null" }, { "properties": { "uses_referee_facts": { "const": false } } }] } } } },
+        { "if": { "properties": { "view": { "const": "referee" } }, "required": ["view"] }, "then": { "properties": { "actor_side": { "type": "null" }, "notes": { "items": { "properties": { "origin": { "const": "referee_view" } } } } } } },
+        { "if": { "properties": { "judgment": { "const": "tie" } }, "required": ["judgment"] }, "then": { "properties": { "comparison": { "type": "object" } } } },
+        { "if": { "properties": { "judgment": { "const": "preference" } }, "required": ["judgment"] }, "then": { "properties": { "preferred_alternative": { "type": "object" } } } },
+        { "if": { "properties": { "judgment": { "const": "cannot_judge" } }, "required": ["judgment"] }, "then": { "properties": { "preferred_alternative": { "type": "null" }, "ratings": { "properties": { "effectiveness": { "properties": { "status": { "enum": ["not_rated", "cannot_judge"] } } }, "efficiency": { "properties": { "status": { "enum": ["not_rated", "cannot_judge"] } } }, "sanity": { "properties": { "status": { "enum": ["not_rated", "cannot_judge"] } } } } } } } }
+      ]
+    }
+  }
+}

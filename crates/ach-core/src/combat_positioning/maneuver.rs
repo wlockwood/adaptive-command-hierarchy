@@ -210,7 +210,19 @@ impl CombatPositioner {
                         } else {
                             outer.min(request.preferred.distance(combat) + 64.)
                         };
-                    request.movement_limit = Some((combat, secondary));
+                    if self.objective_group_role {
+                        if crate::terrain_positioning::SecondaryCompatibility::objective_safety(
+                            request,
+                            combat,
+                            order.kind == MissionKind::Raid,
+                        )
+                        .is_none()
+                        {
+                            complete_maneuver_requests = false;
+                        }
+                    } else {
+                        request.movement_limit = Some((combat, secondary));
+                    }
                     request
                         .exclusion_zones
                         .push((combat, request.minimum_firing_distance));

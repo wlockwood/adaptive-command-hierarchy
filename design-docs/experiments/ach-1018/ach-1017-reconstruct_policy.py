@@ -7,7 +7,10 @@ sequence (teacher-forced on the logged plan/stage context) before any margin is 
 """
 import json, math, sys, pathlib
 
-ROOT = pathlib.Path(__file__).resolve().parents[2]
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+from _ach_paths import code_root
+ROOT = code_root(__file__)
 CAT = json.load(open(ROOT / 'examples/bar-diverse-platoons/inputs/catalog.json'))['unit_catalog']
 MODELS = {
     'initializer': json.load(open(ROOT / 'models/platoon/safe-tempo-review-2026-10-21.json')),

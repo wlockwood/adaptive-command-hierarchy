@@ -64,11 +64,27 @@ pub enum RewardProfile {
     SuccessTimeV1,
     /// Opt-in source-cost combat preservation; metal + energy / 60.
     ResourceValueV1,
+    /// Resource value with referee-confirmed completion for named Raid kills.
+    ResourceValueV2,
+    /// V2 with loss-aware 75% combat-value retention on every mission, and
+    /// per-side action accounting. This is a conservative policy threshold,
+    /// not a universal definition of an acceptable tactical sacrifice.
+    ResourceValueV3,
 }
 
 impl RewardProfile {
+    /// Frozen profiles retain their historical episode-wide action count.
+    /// New contracts can opt into per-side accounting explicitly.
+    pub fn uses_side_action_count(self) -> bool {
+        self == Self::ResourceValueV3
+    }
+
     pub fn is_legacy(&self) -> bool {
         *self == Self::Legacy
+    }
+
+    pub(crate) fn uses_resource_value(self) -> bool {
+        matches!(self, Self::ResourceValueV1 | Self::ResourceValueV2 | Self::ResourceValueV3)
     }
 
     pub fn name(&self) -> &'static str {
@@ -76,6 +92,8 @@ impl RewardProfile {
             Self::Legacy => "legacy",
             Self::SuccessTimeV1 => "success_time_v1",
             Self::ResourceValueV1 => "resource_value_v1",
+            Self::ResourceValueV2 => "resource_value_v2",
+            Self::ResourceValueV3 => "resource_value_v3",
         }
     }
 }
@@ -232,14 +250,25 @@ pub fn goal_qualified_for(
 ) -> bool {
     match profile {
         RewardProfile::Legacy => goal_qualified(outcome, requested_mission, initial_combat),
-        RewardProfile::ResourceValueV1 => {
+        RewardProfile::ResourceValueV1 | RewardProfile::ResourceValueV2 | RewardProfile::ResourceValueV3 => {
             resource_values(outcome).is_some_and(|(initial, lost, surviving)| {
+                // The referee latches objective success and named target damage in the
+                // mission window. This training signal never enters the actor's view.
+                let verified_raid_kill = matches!(profile, RewardProfile::ResourceValueV2 | RewardProfile::ResourceValueV3)
+                    && requested_mission == MissionKind::Raid
+                    && outcome.raid_target_damage_fraction == Some(1.0);
                 outcome.success
-                    && outcome.actor_completed
-                    && outcome.actor_status == MissionStatus::Completed
+                    && (verified_raid_kill
+                        || (outcome.actor_completed
+                            && outcome.actor_status == MissionStatus::Completed))
                     && outcome.mission == requested_mission
-                    && (requested_mission != MissionKind::Withdraw
-                        || surviving.min((initial - lost).max(0.0)) >= 0.75 * initial)
+                    && (if profile == RewardProfile::ResourceValueV3 {
+                        v3_health_credit(outcome, initial, lost, surviving)
+                            .is_some_and(|credit| credit >= 0.75 * initial)
+                    } else {
+                        requested_mission != MissionKind::Withdraw
+                            || surviving.min((initial - lost).max(0.0)) >= 0.75 * initial
+                    })
             })
         }
         RewardProfile::SuccessTimeV1 => {
@@ -258,6 +287,15 @@ pub fn resource_accounting_valid(outcome: &SideOutcome) -> bool {
     resource_values(outcome).is_some()
 }
 
+/// Validate all evidence required by the selected resource reward contract.
+pub fn resource_accounting_valid_for(profile: RewardProfile, outcome: &SideOutcome) -> bool {
+    let Some((initial, lost, surviving)) = resource_values(outcome) else {
+        return false;
+    };
+    profile != RewardProfile::ResourceValueV3
+        || v3_health_credit(outcome, initial, lost, surviving).is_some()
+}
+
 fn resource_values(outcome: &SideOutcome) -> Option<(f64, f64, f64)> {
     let value = outcome.combat_value.as_ref()?;
     let weighted = |r: &ach_minibar::ResourceTotals| {
@@ -271,6 +309,32 @@ fn resource_values(outcome: &SideOutcome) -> Option<(f64, f64, f64)> {
         && value.minimum_initial_unit_value >= 0.0
         && value.minimum_initial_unit_value <= initial)
         .then_some((initial, weighted(&value.lost)?, weighted(&value.surviving)?))
+}
+
+/// Credit health-weighted surviving original units, less reinforcement losses.
+/// Original losses are already reflected in the original survivors' health;
+/// subtracting all losses again would double-charge those original units.
+/// Missing or inconsistent evidence must never imply a healthy force.
+fn v3_health_credit(outcome: &SideOutcome, initial: f64, lost: f64, surviving: f64) -> Option<f64> {
+    let readiness = outcome.combat_readiness.as_ref()?;
+    let health = readiness.initial_combat_health_weighted_surviving.as_ref()?;
+    let replacement_losses = readiness.reinforcement_combat_lost.as_ref()?;
+    if !health.metal.is_finite() || !health.energy.is_finite() || health.metal < 0.0 || health.energy < 0.0 {
+        return None;
+    }
+    if !replacement_losses.metal.is_finite() || !replacement_losses.energy.is_finite()
+        || replacement_losses.metal < 0.0 || replacement_losses.energy < 0.0 {
+        return None;
+    }
+    let weighted = health.metal + health.energy / 60.0;
+    let replacement = replacement_losses.metal + replacement_losses.energy / 60.0;
+    let tolerance = initial.max(surviving).max(1.0) * 1.0e-9;
+    if !weighted.is_finite() || !replacement.is_finite() || replacement > lost + tolerance
+        || weighted > initial + tolerance || weighted > surviving + tolerance
+        || weighted > (initial - (lost - replacement).max(0.0)).max(0.0) + tolerance {
+        return None;
+    }
+    Some(weighted.min(initial) - replacement)
 }
 
 /// Time budget `B` for an episode.
@@ -347,8 +411,15 @@ pub fn score_components(
     );
     let capped_actions = (actions as f64 / 250.0).min(3.0);
     match profile {
-        RewardProfile::ResourceValueV1 => {
-            let Some((initial_value, lost, surviving)) = resource_values(outcome) else {
+        RewardProfile::ResourceValueV1 | RewardProfile::ResourceValueV2 | RewardProfile::ResourceValueV3 => {
+            let Some((initial_value, lost, _surviving, credit)) = resource_values(outcome).and_then(|(initial, lost, surviving)| {
+                let credit = if profile == RewardProfile::ResourceValueV3 {
+                    v3_health_credit(outcome, initial, lost, surviving)?
+                } else {
+                    surviving.min((initial - lost).max(0.0))
+                };
+                Some((initial, lost, surviving, credit))
+            }) else {
                 return RewardComponents {
                     profile,
                     primary: 0.0,
@@ -368,8 +439,19 @@ pub fn score_components(
             };
             let qualified = goal_qualified_for(profile, outcome, requested_mission, initial_combat);
             let primary = if qualified { 1000.0 } else { 0.0 };
-            let credit = surviving.min((initial_value - lost).max(0.0));
-            let debt = 12.0 * (lost - initial_value).max(0.0) / initial_value;
+            // V3 must not reward failed or unacceptable raids for partial
+            // damage that can outweigh the price of sacrificing the force.
+            // Older profiles retain their frozen damage-progress contract.
+            let raid_reward = if profile == RewardProfile::ResourceValueV3 && !qualified {
+                0.0
+            } else {
+                raid_reward
+            };
+            let debt = if profile == RewardProfile::ResourceValueV3 {
+                12.0 * (-credit).max(0.0) / initial_value
+            } else {
+                12.0 * (lost - initial_value).max(0.0) / initial_value
+            };
             let survival = 12.0 * (credit / initial_value).clamp(0.0, 1.0) - debt;
             let protected_asset = 8.0 * asset_health;
             // Completion is only a small tie-breaker after qualified mission value.
@@ -502,6 +584,12 @@ pub fn gradient_contract(profile: RewardProfile) -> &'static str {
         RewardProfile::ResourceValueV1 => {
             "resource_value_v1: mandatory referee initial/lost/surviving combat metal + energy/60; primary qualified requested goal 1000 requires matching mission, referee success and actor completed status; Withdraw retains >=75% initial value with credit=min(surviving,max(initial-lost,0)); survival=12*credit/initial - 12*max(lost-initial,0)/initial; protected asset health 8; retained named raid damage 20; qualified Raid/Withdraw completion bonus B*(1-fraction), B=3*minimum_initial_unit_value/initial_value, action penalty <=B/4; invalid accounting scores -1e9; training terminal reward is score/1000"
         }
+        RewardProfile::ResourceValueV2 => {
+            "resource_value_v2: resource_value_v1 scoring with primary goal credit for matching named Raids whose referee confirms objective success and full target damage even when the actor did not confirm the kill; time bonus still requires actor completion"
+        }
+        RewardProfile::ResourceValueV3 => {
+            "resource_value_v3: resource_value_v2 with original-roster health-weighted surviving value minus reinforcement combat losses >=75% of initial for every qualified mission; missing or invalid identity-backed evidence scores -1e9; no raid progress for unqualified missions; per-side issued action count; 75% is an explicit conservative policy threshold, not a universal tactical requirement"
+        }
         RewardProfile::Legacy => {
             "existing retained-goal score_outcome; training terminal reward is score / 1000"
         }
@@ -514,11 +602,19 @@ pub fn gradient_contract(profile: RewardProfile) -> &'static str {
 /// Report object for the ES `reward_contract` field. Legacy is the frozen shape.
 pub fn es_contract(profile: RewardProfile) -> serde_json::Value {
     match profile {
-        RewardProfile::ResourceValueV1 => serde_json::json!({
-            "schema": "ach-mission-effect-v2+resource-value-v1",
-            "profile": "resource_value_v1",
+        RewardProfile::ResourceValueV1 | RewardProfile::ResourceValueV2 => serde_json::json!({
+            "schema": if profile == RewardProfile::ResourceValueV2 {
+                "ach-mission-effect-v2+resource-value-v2"
+            } else {
+                "ach-mission-effect-v2+resource-value-v1"
+            },
+            "profile": profile.name(),
             "combat_value": "source UnitDef metal + energy / 60, includes all Combat-role units",
-            "goal_requires": "matching requested mission, referee success, actor_completed and Completed actor status",
+            "goal_requires": if profile == RewardProfile::ResourceValueV2 {
+                "matching requested mission and referee success, plus actor completion or full named Raid target damage"
+            } else {
+                "matching requested mission, referee success, actor_completed and Completed actor status"
+            },
             "qualified_requested_goal": 1000,
             "withdraw_retention": "min(surviving_value,max(initial_value-lost_value,0)) >= 0.75*initial_value",
             "survival": "12*min(surviving_value,max(initial_value-lost_value,0))/initial_value - 12*max(lost_value-initial_value,0)/initial_value",
@@ -529,6 +625,17 @@ pub fn es_contract(profile: RewardProfile) -> serde_json::Value {
             "invalid_accounting": "hard invalid; score -1e9",
             "engine_rejection": "hard invalid"
         }),
+        RewardProfile::ResourceValueV3 => {
+            let mut contract = es_contract(RewardProfile::ResourceValueV2);
+            contract["schema"] = serde_json::json!("ach-mission-effect-v2+resource-value-v3");
+            contract["profile"] = serde_json::json!(profile.name());
+            contract["all_mission_retention"] = serde_json::json!("original_roster_health_weighted_value - reinforcement_lost_value >= 0.75*initial_value");
+            contract["survival"] = serde_json::json!("12*(original_roster_health_weighted_value - reinforcement_lost_value)/initial_value");
+            contract["retained_named_raid_damage_cap"] = serde_json::json!("20 only when goal qualifies; otherwise 0");
+            contract["invalid_accounting"] = serde_json::json!("invalid or missing original-roster health accounting is hard invalid; score -1e9");
+            contract["action_count_scope"] = serde_json::json!("controlled_side");
+            contract
+        }
         RewardProfile::Legacy => serde_json::json!({
             "schema": "ach-mission-effect-v2",
             "qualified_requested_goal": 1000,
@@ -592,6 +699,7 @@ mod tests {
             protected_target_health_deficit: None,
             raid_target_damage_fraction: (mission == MissionKind::Raid).then_some(1.0),
             economy: None,
+            combat_readiness: None,
             combat_value: None,
         }
     }

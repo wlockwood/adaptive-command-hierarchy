@@ -1,0 +1,813 @@
+//! ACH-1309: opt-in Raid target-focus execution (`RaidTargetFocus`).
+//!
+//! Uses only the public API. Requires the ACH-1309 host patch
+//! (`agent-board/ACH-1309-target-focus.patch`): `RaidTargetFocus`,
+//! `BotConfig::raid_target_focus` and `PlatoonPlanner::update_with_target_focus`.
+//! Pure geometry and in-memory planner/bot steps only; no native episode.
+use ach_core::brains::platoon_plan::{PlanStage, PlatoonPlanKind, PlatoonPlanOutput, PlatoonPlanner};
+use ach_core::*;
+use std::collections::BTreeMap;
+
+const FACTORY: UnitId = UnitId(90);
+const DEFENDER: UnitId = UnitId(91);
+const SECOND_DEFENDER: UnitId = UnitId(92);
+
+type Members = BTreeMap<SquadId, Vec<UnitId>>;
+
+fn order() -> MissionOrder {
+    let region = Region {
+        center: Point2::new(600.0, 400.0),
+        radius: 700.0,
+    };
+    let mut order = MissionOrder::new(
+        MissionId(1),
+        1,
+        MissionKind::Raid,
+        Tick(0),
+        Tick(1200),
+        region,
+    );
+    order.target = Some(FACTORY);
+    order.success = SuccessCondition::Destroy { target: FACTORY };
+    order.rally = Point2::new(100.0, 400.0);
+    order
+}
+
+fn profile(name: &str, role: UnitRole, range: f32, dps: f32) -> UnitProfile {
+    UnitProfile {
+        name: name.into(),
+        health: 100.0,
+        cost: ResourceAmount::default(),
+        build_time: 1.0,
+        build_power: 0.0,
+        speed: if role == UnitRole::Factory { 0.0 } else { 30.0 },
+        range,
+        damage: 10.0,
+        role,
+        build_options: vec![],
+        combat: CombatProfile {
+            nominal_dps: dps,
+            ..Default::default()
+        },
+    }
+}
+
+fn contact(id: UnitId, x: f32, identity: &str) -> Contact {
+    Contact {
+        id,
+        position: Point2::new(x, 400.0),
+        identity: Some(identity.into()),
+        health_fraction: Some(1.0),
+        visibility: Visibility::LineOfSight,
+        age_seconds: 0.0,
+        position_error: 0.0,
+    }
+}
+
+/// Four own units of weapon range 250 around x=800; the factory at x=1000 is
+/// 206 from the nearest and so already inside weapon reach; one armed defender
+/// at x=880 screens it, well inside its own 325 reach of the platoon.
+fn snapshot(tick: u64) -> ActorSnapshot {
+    let mut s = ActorSnapshot::empty(0, Tick(tick), Point2::new(1400.0, 800.0));
+    for (id, x, z) in [
+        (1, 800.0, 350.0),
+        (2, 800.0, 450.0),
+        (3, 780.0, 380.0),
+        (4, 780.0, 420.0),
+    ] {
+        s.units.push(OwnUnit {
+            id: UnitId(id),
+            definition: "own".into(),
+            position: Point2::new(x, z),
+            health: 100.0,
+            max_health: 100.0,
+            active: true,
+            role: UnitRole::Combat,
+            range: 250.0,
+            speed: 60.0,
+        });
+    }
+    s.profiles
+        .insert("factory".into(), profile("factory", UnitRole::Factory, 0.0, 0.0));
+    s.profiles
+        .insert("enemy".into(), profile("enemy", UnitRole::Combat, 325.0, 0.0));
+    s.contacts.push(contact(FACTORY, 1000.0, "factory"));
+    s.contacts.push(contact(DEFENDER, 880.0, "enemy"));
+    s
+}
+
+fn members() -> Members {
+    BTreeMap::from([
+        (SquadId(1), vec![UnitId(1), UnitId(2)]),
+        (SquadId(2), vec![UnitId(3), UnitId(4)]),
+    ])
+}
+
+fn contact_mut(s: &mut ActorSnapshot, id: UnitId) -> &mut Contact {
+    s.contacts.iter_mut().find(|c| c.id == id).unwrap()
+}
+
+fn update(
+    planner: &mut PlatoonPlanner,
+    order: &MissionOrder,
+    s: &ActorSnapshot,
+    plan: Option<PlatoonPlanKind>,
+    focus: RaidTargetFocus,
+) -> PlatoonPlanOutput {
+    planner.update_with_target_focus(
+        order,
+        s,
+        &members(),
+        plan,
+        CombatExecution::Coordinated,
+        EngagementReadiness::Off,
+        focus,
+    )
+}
+
+/// Commit the platoon with the defender unseen (so no engagement), leaving the
+/// planner in `Commit`. Direct commits at once; Pincer commits on its timeout.
+fn committed(
+    order: &MissionOrder,
+    plan: PlatoonPlanKind,
+    focus: RaidTargetFocus,
+) -> (PlatoonPlanner, u64) {
+    let mut planner = PlatoonPlanner::default();
+    let mut s = snapshot(0);
+    contact_mut(&mut s, DEFENDER).visibility = Visibility::Remembered;
+    let mut tick = 0;
+    let out = update(&mut planner, order, &s, Some(plan), focus);
+    if plan == PlatoonPlanKind::Pincer {
+        assert_eq!(out.report.stage, PlanStage::Staging);
+        tick = 240;
+        s.tick = Tick(tick);
+        let out = update(&mut planner, order, &s, Some(plan), focus);
+        assert_eq!(out.report.stage, PlanStage::Commit);
+    } else {
+        assert_eq!(out.report.stage, PlanStage::Commit);
+    }
+    (planner, tick)
+}
+
+/// Expose the defender (and optionally change the scene) one planning interval
+/// later and return the planner's decision.
+fn expose(
+    order: &MissionOrder,
+    plan: PlatoonPlanKind,
+    focus: RaidTargetFocus,
+    mutate: impl Fn(&mut ActorSnapshot),
+) -> (PlatoonPlanner, PlatoonPlanOutput) {
+    let (mut planner, tick) = committed(order, plan, focus);
+    let mut s = snapshot(tick + 6);
+    mutate(&mut s);
+    let out = update(&mut planner, order, &s, Some(plan), focus);
+    (planner, out)
+}
+
+fn assert_same_as_off(
+    order: &MissionOrder,
+    plan: PlatoonPlanKind,
+    label: &str,
+    mutate: impl Fn(&mut ActorSnapshot) + Copy,
+) {
+    let (_, off) = expose(order, plan, RaidTargetFocus::Off, mutate);
+    let (planner, on) = expose(order, plan, RaidTargetFocus::NamedTarget, mutate);
+    assert_eq!(on, off, "{label} ({plan:?}) must match Off exactly");
+    assert!(!planner.target_focus_held(), "{label} ({plan:?}) must not latch");
+}
+
+#[test]
+fn off_takes_the_screening_defender_as_shared_focus_which_is_the_problem_state() {
+    let order = order();
+    for plan in [PlatoonPlanKind::Direct, PlatoonPlanKind::Pincer] {
+        let (planner, out) = expose(&order, plan, RaidTargetFocus::Off, |_| {});
+        assert_eq!(out.report.stage, PlanStage::Engaged, "{plan:?}");
+        assert!(
+            out.directives
+                .iter()
+                .all(|d| d.assignment.target == Some(DEFENDER)),
+            "{plan:?}"
+        );
+        assert!(!planner.target_focus_held());
+        assert!(!out.report.rationale.contains("named-target"));
+    }
+}
+
+#[test]
+fn named_target_in_weapon_reach_keeps_commit_on_the_ordered_target() {
+    let order = order();
+    for plan in [PlatoonPlanKind::Direct, PlatoonPlanKind::Pincer] {
+        let (planner, out) = expose(&order, plan, RaidTargetFocus::NamedTarget, |_| {});
+        assert_eq!(out.report.stage, PlanStage::Commit, "{plan:?}");
+        assert!(planner.target_focus_held(), "{plan:?}");
+        assert!(out.report.rationale.contains("named-target focus"));
+        assert!(
+            out.directives
+                .iter()
+                .all(|d| d.assignment.target == Some(FACTORY)),
+            "{plan:?}: every squad aims at the ordered objective"
+        );
+        assert!(
+            out.directives.iter().all(|d| d.mode == FormationMode::Charge),
+            "{plan:?}: Commit charges rather than encircling the defender"
+        );
+        assert!(out
+            .report
+            .squads
+            .iter()
+            .all(|s| s.target_state == ach_core::brains::platoon_plan::PlanTargetState::Live));
+        assert_eq!(order.target, Some(FACTORY), "the mission is never revised");
+        for d in &out.directives {
+            assert_eq!(d.assignment.region, order.region, "authority is not widened");
+            assert_eq!(d.assignment.key, order.key());
+        }
+    }
+}
+
+#[test]
+fn a_defender_engagement_already_under_way_yields_to_the_reached_target() {
+    // Engaged is Commit pre-empted by a defender; once the target is reached the
+    // platoon returns to Commit on the target at the next planning interval.
+    let order = order();
+    for plan in [PlatoonPlanKind::Direct, PlatoonPlanKind::Pincer] {
+        let mut planner = PlatoonPlanner::default();
+        let mut s = snapshot(0);
+        contact_mut(&mut s, FACTORY).position = Point2::new(1100.0, 400.0); // out of reach
+        let first = update(&mut planner, &order, &s, Some(plan), RaidTargetFocus::NamedTarget);
+        assert_eq!(first.report.stage, PlanStage::Engaged, "{plan:?}");
+        assert!(!planner.target_focus_held());
+        s.tick = Tick(6);
+        contact_mut(&mut s, FACTORY).position = Point2::new(1000.0, 400.0); // now reached
+        let second = update(&mut planner, &order, &s, Some(plan), RaidTargetFocus::NamedTarget);
+        assert_eq!(second.report.stage, PlanStage::Commit, "{plan:?}");
+        assert!(planner.target_focus_held());
+    }
+}
+
+#[test]
+fn first_update_is_not_committed_so_the_defender_still_engages() {
+    let order = order();
+    let mut planner = PlatoonPlanner::default();
+    let out = update(
+        &mut planner,
+        &order,
+        &snapshot(0),
+        Some(PlatoonPlanKind::Direct),
+        RaidTargetFocus::NamedTarget,
+    );
+    assert_eq!(out.report.stage, PlanStage::Engaged);
+    assert!(out.directives.iter().all(|d| d.assignment.target == Some(DEFENDER)));
+    assert!(!planner.target_focus_held());
+}
+
+#[test]
+fn every_unmet_legality_condition_is_identical_to_off() {
+    let order = order();
+    for plan in [PlatoonPlanKind::Direct, PlatoonPlanKind::Pincer] {
+        assert_same_as_off(&order, plan, "remembered target", |s| {
+            contact_mut(s, FACTORY).visibility = Visibility::Remembered
+        });
+        assert_same_as_off(&order, plan, "ghost target", |s| {
+            contact_mut(s, FACTORY).visibility = Visibility::Ghost
+        });
+        assert_same_as_off(&order, plan, "unidentified radar blip", |s| {
+            let c = contact_mut(s, FACTORY);
+            c.visibility = Visibility::Radar;
+            c.identity = None;
+        });
+        assert_same_as_off(&order, plan, "blurry position", |s| {
+            // Long weapons would still reach it, so only the error limit refuses.
+            contact_mut(s, FACTORY).position_error = 48.5;
+            for u in &mut s.units {
+                u.range = 600.0;
+            }
+        });
+        assert_same_as_off(&order, plan, "already destroyed", |s| {
+            contact_mut(s, FACTORY).health_fraction = Some(0.0)
+        });
+        assert_same_as_off(&order, plan, "beyond every weapon", |s| {
+            contact_mut(s, FACTORY).position = Point2::new(1100.0, 400.0)
+        });
+        assert_same_as_off(&order, plan, "reach shortened by contact error", |s| {
+            // 206.2 away: reached at error 0, not at error 44 (206.2 + 44 > 250).
+            contact_mut(s, FACTORY).position_error = 44.0;
+            for u in &mut s.units {
+                u.range = 240.0;
+            }
+        });
+        assert_same_as_off(&order, plan, "outside mission region", |s| {
+            contact_mut(s, FACTORY).position = Point2::new(1350.0, 400.0);
+            for u in &mut s.units {
+                u.range = 800.0;
+            }
+        });
+        assert_same_as_off(&order, plan, "no armed member", |s| {
+            for u in &mut s.units {
+                u.range = 0.0;
+            }
+        });
+    }
+}
+
+#[test]
+fn only_the_exact_raid_destroy_objective_with_reposition_is_eligible() {
+    let base = order();
+    let mut mismatched = base.clone();
+    mismatched.success = SuccessCondition::Destroy { target: DEFENDER };
+    let mut reach = base.clone();
+    reach.success = SuccessCondition::Reach { region: base.region };
+    let mut no_reposition = base.clone();
+    no_reposition
+        .deviations
+        .retain(|d| *d != PermittedDeviation::Reposition);
+    for (label, variant) in [
+        ("mismatched success target", mismatched),
+        ("Reach success", reach),
+        ("no Reposition", no_reposition),
+    ] {
+        let off = {
+            let mut p = PlatoonPlanner::default();
+            let mut s = snapshot(0);
+            contact_mut(&mut s, DEFENDER).visibility = Visibility::Remembered;
+            update(&mut p, &variant, &s, Some(PlatoonPlanKind::Direct), RaidTargetFocus::Off);
+            s.tick = Tick(6);
+            contact_mut(&mut s, DEFENDER).visibility = Visibility::LineOfSight;
+            update(&mut p, &variant, &s, Some(PlatoonPlanKind::Direct), RaidTargetFocus::Off)
+        };
+        let mut p = PlatoonPlanner::default();
+        let mut s = snapshot(0);
+        contact_mut(&mut s, DEFENDER).visibility = Visibility::Remembered;
+        update(&mut p, &variant, &s, Some(PlatoonPlanKind::Direct), RaidTargetFocus::NamedTarget);
+        s.tick = Tick(6);
+        contact_mut(&mut s, DEFENDER).visibility = Visibility::LineOfSight;
+        let on = update(&mut p, &variant, &s, Some(PlatoonPlanKind::Direct), RaidTargetFocus::NamedTarget);
+        assert_eq!(on, off, "{label}");
+        assert!(!p.target_focus_held(), "{label}");
+    }
+}
+
+#[test]
+fn screen_regroup_and_lifecycle_never_take_target_focus() {
+    let order = order();
+    for plan in [PlatoonPlanKind::Screen, PlatoonPlanKind::Regroup] {
+        let run = |focus| {
+            let mut p = PlatoonPlanner::default();
+            update(&mut p, &order, &snapshot(0), Some(plan), focus);
+            let out = update(&mut p, &order, &snapshot(6), Some(plan), focus);
+            (p.target_focus_held(), out)
+        };
+        let (off_held, off) = run(RaidTargetFocus::Off);
+        let (on_held, on) = run(RaidTargetFocus::NamedTarget);
+        assert!(!off_held && !on_held, "{plan:?}");
+        assert_eq!(on, off, "{plan:?}");
+    }
+    // Expiry forces the withdrawal lifecycle over a held focus.
+    let (mut planner, out) = expose(
+        &order,
+        PlatoonPlanKind::Direct,
+        RaidTargetFocus::NamedTarget,
+        |_| {},
+    );
+    assert!(planner.target_focus_held());
+    assert_eq!(out.report.stage, PlanStage::Commit);
+    let expired = update(
+        &mut planner,
+        &order,
+        &snapshot(order.deadline.0),
+        Some(PlatoonPlanKind::Direct),
+        RaidTargetFocus::NamedTarget,
+    );
+    assert_eq!(expired.report.stage, PlanStage::Expired);
+    assert!(!planner.target_focus_held());
+    assert!(expired.directives.iter().all(|d| d.assignment.kind == MissionKind::Withdraw));
+}
+
+#[test]
+fn historical_execution_never_focuses_even_when_requested() {
+    let order = order();
+    let mut a = PlatoonPlanner::default();
+    let mut b = PlatoonPlanner::default();
+    for tick in [0, 6, 12] {
+        let s = snapshot(tick);
+        let off = a.update_with_options(
+            &order,
+            &s,
+            &members(),
+            Some(PlatoonPlanKind::Direct),
+            CombatExecution::Historical,
+            EngagementReadiness::Off,
+        );
+        let on = b.update_with_target_focus(
+            &order,
+            &s,
+            &members(),
+            Some(PlatoonPlanKind::Direct),
+            CombatExecution::Historical,
+            EngagementReadiness::Off,
+            RaidTargetFocus::NamedTarget,
+        );
+        assert_eq!(on, off);
+        assert!(!b.target_focus_held());
+    }
+}
+
+#[test]
+fn held_focus_has_range_hysteresis_and_releases_when_the_target_is_lost() {
+    let order = order();
+    let (mut planner, tick) = committed(&order, PlatoonPlanKind::Direct, RaidTargetFocus::NamedTarget);
+    let mut s = snapshot(tick + 6);
+    assert!(update(&mut planner, &order, &s, Some(PlatoonPlanKind::Direct), RaidTargetFocus::NamedTarget)
+        .directives
+        .iter()
+        .all(|d| d.assignment.target == Some(FACTORY)));
+    assert!(planner.target_focus_held());
+    // Drift 60 back: nearest member is now ~265 away (> 250) but inside the
+    // 96 release margin, so the focus holds instead of flapping.
+    for u in &mut s.units {
+        u.position.x -= 60.0;
+    }
+    s.tick = Tick(tick + 12);
+    let drifted = update(&mut planner, &order, &s, Some(PlatoonPlanKind::Direct), RaidTargetFocus::NamedTarget);
+    assert!(planner.target_focus_held());
+    assert_eq!(drifted.report.stage, PlanStage::Commit);
+    // 200 back: beyond reach plus margin, so the defender engages again.
+    for u in &mut s.units {
+        u.position.x -= 140.0;
+    }
+    s.tick = Tick(tick + 18);
+    let released = update(&mut planner, &order, &s, Some(PlatoonPlanKind::Direct), RaidTargetFocus::NamedTarget);
+    assert!(!planner.target_focus_held());
+    assert_eq!(released.report.stage, PlanStage::Engaged);
+    assert!(released.directives.iter().all(|d| d.assignment.target == Some(DEFENDER)));
+    // A hysteresis latch must not be creatable from outside the plain range.
+    let mut fresh = PlatoonPlanner::default();
+    let mut far = snapshot(0);
+    for u in &mut far.units {
+        u.position.x -= 60.0;
+    }
+    contact_mut(&mut far, DEFENDER).visibility = Visibility::Remembered;
+    update(&mut fresh, &order, &far, Some(PlatoonPlanKind::Direct), RaidTargetFocus::NamedTarget);
+    far.tick = Tick(6);
+    contact_mut(&mut far, DEFENDER).visibility = Visibility::LineOfSight;
+    update(&mut fresh, &order, &far, Some(PlatoonPlanKind::Direct), RaidTargetFocus::NamedTarget);
+    assert!(!fresh.target_focus_held(), "margin applies only once already held");
+}
+
+#[test]
+fn a_new_mission_revision_starts_without_a_latched_focus() {
+    let order = order();
+    let (mut planner, out) = expose(&order, PlatoonPlanKind::Direct, RaidTargetFocus::NamedTarget, |_| {});
+    assert_eq!(out.report.stage, PlanStage::Commit);
+    assert!(planner.target_focus_held());
+    let mut revised = order.clone();
+    revised.revision = 2;
+    let first = update(
+        &mut planner,
+        &revised,
+        &snapshot(12),
+        Some(PlatoonPlanKind::Direct),
+        RaidTargetFocus::NamedTarget,
+    );
+    assert_eq!(first.report.stage, PlanStage::Engaged);
+    assert!(!planner.target_focus_held());
+}
+
+#[test]
+fn two_screening_defenders_do_not_change_the_decision() {
+    let order = order();
+    let more = |s: &mut ActorSnapshot| {
+        s.contacts.push(contact(SECOND_DEFENDER, 920.0, "enemy"));
+    };
+    let (_, one) = expose(&order, PlatoonPlanKind::Direct, RaidTargetFocus::NamedTarget, |_| {});
+    let (_, two) = expose(&order, PlatoonPlanKind::Direct, RaidTargetFocus::NamedTarget, more);
+    assert_eq!(one.report.stage, two.report.stage);
+    assert_eq!(
+        one.directives.iter().map(|d| d.assignment.target).collect::<Vec<_>>(),
+        two.directives.iter().map(|d| d.assignment.target).collect::<Vec<_>>()
+    );
+}
+
+// --------------------------------------------------------------- configuration
+
+#[test]
+fn default_is_off_and_serialization_neutral() {
+    let default = BotConfig::default();
+    assert_eq!(default.raid_target_focus, RaidTargetFocus::Off);
+    let old = serde_json::to_value(&default).unwrap();
+    assert!(old.get("raid_target_focus").is_none(), "default adds no key");
+    let decoded: BotConfig = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&decoded).unwrap(), old);
+    let mut explicit = old.clone();
+    explicit["raid_target_focus"] = "off".into();
+    let decoded: BotConfig = serde_json::from_value(explicit).unwrap();
+    assert_eq!(decoded.raid_target_focus, RaidTargetFocus::Off);
+    assert_eq!(
+        serde_json::to_vec(&decoded).unwrap(),
+        serde_json::to_vec(&default).unwrap(),
+        "explicit off re-serializes byte-for-byte as the omitted default"
+    );
+}
+
+#[test]
+fn enabled_is_part_of_the_serialized_identity_and_roundtrips() {
+    let on = BotConfig {
+        platoon_policy: PlatoonPolicy::Direct,
+        raid_target_focus: RaidTargetFocus::NamedTarget,
+        ..Default::default()
+    };
+    let off = BotConfig {
+        platoon_policy: PlatoonPolicy::Direct,
+        ..Default::default()
+    };
+    let on_bytes = serde_json::to_vec(&on).unwrap();
+    assert_ne!(on_bytes, serde_json::to_vec(&off).unwrap());
+    let value: serde_json::Value = serde_json::from_slice(&on_bytes).unwrap();
+    assert_eq!(value["raid_target_focus"], "named_target");
+    let decoded: BotConfig = serde_json::from_slice(&on_bytes).unwrap();
+    assert_eq!(decoded.raid_target_focus, RaidTargetFocus::NamedTarget);
+    assert_eq!(serde_json::to_vec(&decoded).unwrap(), on_bytes);
+    assert!(serde_json::from_str::<BotConfig>(r#"{"raid_target_focus":"always"}"#).is_err());
+}
+
+fn raid_config(focus: RaidTargetFocus) -> BotConfig {
+    let o = order();
+    BotConfig {
+        mission: o.kind,
+        target: o.target,
+        region: o.region,
+        rally: o.rally,
+        deadline: o.deadline,
+        expires: o.expires,
+        platoon_policy: PlatoonPolicy::Direct,
+        raid_target_focus: focus,
+        ..Default::default()
+    }
+}
+
+#[test]
+fn enabling_requires_a_nonlegacy_coordinating_plain_raid_pipeline() {
+    for execution in [CombatExecution::Coordinated, CombatExecution::Synchronized] {
+        let mut ok = raid_config(RaidTargetFocus::NamedTarget);
+        ok.combat_execution = execution;
+        assert!(HierarchyBot::new(ok).is_ok(), "{execution:?}");
+    }
+    let mut legacy = raid_config(RaidTargetFocus::NamedTarget);
+    legacy.platoon_policy = PlatoonPolicy::Legacy;
+    assert_eq!(HierarchyBot::new(legacy).err(), Some(CoreError::InvalidInput));
+    let mut historical = raid_config(RaidTargetFocus::NamedTarget);
+    historical.combat_execution = CombatExecution::Historical;
+    assert_eq!(HierarchyBot::new(historical).err(), Some(CoreError::InvalidInput));
+    let mut anchored = raid_config(RaidTargetFocus::NamedTarget);
+    anchored.raid_maneuver_anchor = RaidManeuverAnchor::ObservedObjective;
+    assert_eq!(HierarchyBot::new(anchored).err(), Some(CoreError::InvalidInput));
+    // Off never adds a restriction: the legacy and historical controls still build.
+    let mut legacy_off = raid_config(RaidTargetFocus::Off);
+    legacy_off.platoon_policy = PlatoonPolicy::Legacy;
+    assert!(HierarchyBot::new(legacy_off).is_ok());
+    let mut historical_off = raid_config(RaidTargetFocus::Off);
+    historical_off.combat_execution = CombatExecution::Historical;
+    assert!(HierarchyBot::new(historical_off).is_ok());
+}
+
+// ------------------------------------------------------------------ runtime
+
+fn destinations(step: &BotStep) -> Vec<(UnitId, Point2)> {
+    step.commands
+        .iter()
+        .filter_map(|p| match p.command {
+            CoreCommand::CombatIntent {
+                unit,
+                destination: Some(at),
+                ..
+            } => Some((unit, at)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn run_bot(config: BotConfig, ticks: &[u64], scene: impl Fn(&mut ActorSnapshot)) -> Vec<BotStep> {
+    let mut bot = HierarchyBot::new(config).unwrap();
+    ticks
+        .iter()
+        .map(|tick| {
+            let mut s = snapshot(*tick);
+            scene(&mut s);
+            bot.step(&s, &AdapterFeedback::default()).unwrap()
+        })
+        .collect()
+}
+
+#[test]
+fn off_is_byte_identical_whether_omitted_or_spelled_explicitly() {
+    let omitted = raid_config(RaidTargetFocus::Off);
+    let mut value = serde_json::to_value(&omitted).unwrap();
+    value["raid_target_focus"] = "off".into();
+    let explicit: BotConfig = serde_json::from_value(value).unwrap();
+    let ticks = [0, 3, 6, 9, 12, 18, 24];
+    let a = run_bot(omitted, &ticks, |_| {});
+    let b = run_bot(explicit, &ticks, |_| {});
+    assert_eq!(a, b);
+    assert!(a.iter().any(|s| !s.commands.is_empty()));
+}
+
+#[test]
+fn enabled_but_unmet_is_behaviourally_identical_to_off() {
+    // The factory is beyond every weapon, so the enabled mode is inert.
+    let far = |s: &mut ActorSnapshot| {
+        contact_mut(s, FACTORY).position = Point2::new(1250.0, 400.0);
+    };
+    let ticks = [0, 3, 6, 9, 12, 18];
+    let off = run_bot(raid_config(RaidTargetFocus::Off), &ticks, far);
+    let on = run_bot(raid_config(RaidTargetFocus::NamedTarget), &ticks, far);
+    assert_eq!(on, off);
+}
+
+#[test]
+fn enabled_blurry_or_unidentified_target_is_behaviourally_identical_to_off() {
+    // Long weapons reach the factory in both scenes, so only the legality of the
+    // observation (error <= 48, identified) keeps the mode inert.
+    let wide = |s: &mut ActorSnapshot| {
+        for u in &mut s.units {
+            u.range = 600.0;
+        }
+    };
+    let blurry = move |s: &mut ActorSnapshot| {
+        wide(s);
+        contact_mut(s, FACTORY).position_error = 55.0;
+    };
+    let blip = move |s: &mut ActorSnapshot| {
+        wide(s);
+        let c = contact_mut(s, FACTORY);
+        c.visibility = Visibility::Radar;
+        c.identity = None;
+    };
+    let scenes: [(&str, &dyn Fn(&mut ActorSnapshot)); 2] =
+        [("blurry", &blurry), ("unidentified", &blip)];
+    for (label, scene) in scenes {
+        let ticks = [0, 3, 6, 9, 12];
+        let off = run_bot(raid_config(RaidTargetFocus::Off), &ticks, scene);
+        let on = run_bot(raid_config(RaidTargetFocus::NamedTarget), &ticks, scene);
+        assert_eq!(on, off, "{label}");
+        assert!(!destinations(&off[0]).is_empty(), "{label}: not vacuous");
+    }
+}
+
+fn assert_inert(
+    label: &str,
+    policy: PlatoonPolicy,
+    moves_expected: bool,
+    scene: &dyn Fn(&mut ActorSnapshot),
+) {
+    let ticks = [0, 3, 6, 9, 12];
+    let configured = |focus| BotConfig {
+        platoon_policy: policy,
+        ..raid_config(focus)
+    };
+    let off = run_bot(configured(RaidTargetFocus::Off), &ticks, scene);
+    let on = run_bot(configured(RaidTargetFocus::NamedTarget), &ticks, scene);
+    assert_eq!(on, off, "{label}");
+    assert!(
+        !moves_expected || !destinations(&off[0]).is_empty(),
+        "{label}: not vacuous"
+    );
+}
+
+#[test]
+fn enabled_outside_the_region_or_just_beyond_reach_is_identical_to_off() {
+    // Off issues no station moves here; an out-of-region focus would add some.
+    assert_inert("outside mission region", PlatoonPolicy::Direct, false, &|s| {
+        for u in &mut s.units {
+            u.range = 800.0;
+        }
+        contact_mut(s, FACTORY).position = Point2::new(1350.0, 400.0);
+    });
+    // Nearest member ~265 from the factory with range 250: not reached, and with
+    // no earlier focus there is no hysteresis margin to borrow.
+    assert_inert("just beyond reach", PlatoonPolicy::Direct, true, &|s| {
+        for u in &mut s.units {
+            u.position.x -= 60.0;
+        }
+    });
+}
+
+#[test]
+fn enabled_before_commit_is_identical_to_off() {
+    // Pincer is still Staging on its first update. Long weapons reach the factory
+    // (~500), and the defender sits just outside the planner's exchange test
+    // (642 > 600) but inside the positioner's +48 margin (648), so the positioner
+    // holds the defender as its focus. Without a committed plan the named target
+    // must not take that focus.
+    assert_inert("staging stage", PlatoonPolicy::Pincer, true, &|s| {
+        for u in &mut s.units {
+            u.position.x -= 300.0;
+            u.range = 600.0;
+        }
+        contact_mut(s, DEFENDER).position = Point2::new(1140.0, 400.0);
+    });
+}
+
+#[test]
+fn enabled_station_planning_follows_the_named_target_not_the_screening_defender() {
+    let ticks = [0, 6, 12];
+    let defender_range: f32 = 325.0;
+    let off = run_bot(raid_config(RaidTargetFocus::Off), &ticks, |_| {});
+    let on = run_bot(raid_config(RaidTargetFocus::NamedTarget), &ticks, |_| {});
+    let factory = Point2::new(1000.0, 400.0);
+    let defender = Point2::new(880.0, 400.0);
+    for (i, step) in off.iter().enumerate() {
+        let moves = destinations(step);
+        assert!(i > 0 || !moves.is_empty(), "off step {i}");
+        for (unit, at) in moves {
+            let range: f32 = 250.0;
+            assert!(
+                at.distance(defender) <= defender_range.max(range),
+                "off step {i}: unit {} plans around the defender",
+                unit.0
+            );
+        }
+    }
+    let mut named_steps = 0;
+    for (i, step) in on.iter().enumerate() {
+        for (unit, at) in destinations(step) {
+            assert!(
+                at.distance(factory) <= 250.0,
+                "on step {i}: unit {} must fire from inside its own range of the factory",
+                unit.0
+            );
+            assert!(at.distance(factory) >= 250.0 * 0.75, "preserve standoff");
+            assert!(order().region.contains(at), "authority is not widened");
+            named_steps += 1;
+        }
+    }
+    assert!(named_steps > 0);
+    assert!(
+        on.iter().skip(1).any(|step| step
+            .decision
+            .events
+            .iter()
+            .any(|e| e.event == "platoon_plan" && e.detail.contains("named-target focus"))),
+        "the held focus is disclosed in the platoon_plan decision event"
+    );
+    assert!(
+        off.iter().all(|step| step
+            .decision
+            .events
+            .iter()
+            .all(|e| !e.detail.contains("named-target"))),
+        "off discloses nothing"
+    );
+}
+
+#[test]
+fn a_clearly_superior_defending_line_still_triggers_the_separated_screen() {
+    // Safety guards stay downstream of focus selection: when the observed line
+    // around the objective is more than twice our power, stations keep outside
+    // every defender's reach whether or not the named target holds the focus.
+    let strong = |s: &mut ActorSnapshot| {
+        s.profiles
+            .insert("own".into(), profile("own", UnitRole::Combat, 250.0, 1.0));
+        s.profiles
+            .insert("enemy".into(), profile("enemy", UnitRole::Combat, 325.0, 100.0));
+        s.contacts.push(contact(SECOND_DEFENDER, 920.0, "enemy"));
+    };
+    let ticks = [0, 6, 12];
+    for focus in [RaidTargetFocus::Off, RaidTargetFocus::NamedTarget] {
+        let steps = run_bot(raid_config(focus), &ticks, strong);
+        assert!(
+            !destinations(&steps[0]).is_empty(),
+            "{focus:?}: the screen must be exercised, not vacuous"
+        );
+        for (i, step) in steps.iter().enumerate() {
+            for (unit, at) in destinations(step) {
+                for defender in [Point2::new(880.0, 400.0), Point2::new(920.0, 400.0)] {
+                    assert!(
+                        at.distance(defender) >= 325.0 * 1.08 - 1.0,
+                        "{focus:?} step {i}: unit {} entered a superior defender's reach",
+                        unit.0
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn route_authority_limits_survive_enabled_target_focus() {
+    // A narrower parent authority than the whole order region is never exceeded.
+    let mut config = raid_config(RaidTargetFocus::NamedTarget);
+    config.region = Region {
+        center: Point2::new(900.0, 400.0),
+        radius: 320.0,
+    };
+    config.rally = Point2::new(700.0, 400.0);
+    let steps = run_bot(config.clone(), &[0, 6, 12], |_| {});
+    for step in &steps {
+        for (unit, at) in destinations(step) {
+            assert!(
+                config.region.contains(at),
+                "unit {} left the mission region: {at:?}",
+                unit.0
+            );
+        }
+    }
+}

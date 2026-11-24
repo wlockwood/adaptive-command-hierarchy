@@ -977,3 +977,39 @@ fn losing_the_asset_assembles_once_and_stays_assembled() {
     let after: Vec<_> = later.report.squads.iter().map(|q| q.anchor).collect();
     assert_eq!(after, anchors);
 }
+
+#[test]
+fn raid_with_rally_at_target_makes_regroup_assemble_at_objective() {
+    let mut order = with_retreat(raid_order(1));
+    order.rally = TARGET_AT;
+    let mut s = with_contacts(0, vec![seen(7, TARGET_AT)]);
+    // Force weak state after an initial update so the heuristic selects Regroup.
+    let mut p = PlatoonPlanner::new();
+    let initial = p.update(&order, &s, &members(), None);
+    assert_eq!(initial.report.plan, PlatoonPlanKind::Pincer);
+
+    s.tick = Tick(60);
+    s.units[0].active = false;
+    s.units[1].active = false;
+    s.units[3].active = false;
+    s.units[2].health = 20.0;
+    let regroup = p.update(&order, &s, &members(), None);
+    assert_eq!(regroup.report.plan, PlatoonPlanKind::Regroup);
+    assert_eq!(regroup.report.stage, PlanStage::Assemble);
+    assert_eq!(squad(&regroup, 2).role, SquadRole::Assemble);
+    assert_eq!(squad(&regroup, 2).mode, FormationMode::Hold);
+    assert!(squad(&regroup, 2).anchor.distance(TARGET_AT) < 1.0);
+
+    // Explicit Regroup request on a single squad produces the same target-bound Hold anchor.
+    let single = BTreeMap::from([(SquadId(1), vec![UnitId(1)])]);
+    let forced = PlatoonPlanner::new().update(
+        &order,
+        &with_contacts(0, vec![seen(7, TARGET_AT)]),
+        &single,
+        Some(PlatoonPlanKind::Regroup),
+    );
+    assert_eq!(forced.report.plan, PlatoonPlanKind::Regroup);
+    assert_eq!(squad(&forced, 1).role, SquadRole::Assemble);
+    assert_eq!(squad(&forced, 1).mode, FormationMode::Hold);
+    assert!(squad(&forced, 1).anchor.distance(TARGET_AT) < 1.0);
+}

@@ -83,7 +83,10 @@ class Generator(unittest.TestCase):
         for rel, digest in manifest["preserved_prior_cases"].items():
             self.assertEqual(pv.sha(pv.EXAMPLES / rel), digest, rel)
         written = {pv.MAP, pv.CRITERIA, pv.MANIFEST, *(V2 / r["file"] for r in pv.CASE_ROWS)}
-        self.assertTrue(all(p.parent == V2 for p in written))
+        # The source compatibility junction and the generator's canonical data
+        # path name the same directory. Resolve each file so a leaf symlink
+        # escaping that directory would still fail this containment check.
+        self.assertTrue(all(p.resolve().parent == V2.resolve() for p in written))
 
     def test_manifest_budget_stages_and_attribution_are_prospective(self):
         manifest = pv.load(pv.MANIFEST)

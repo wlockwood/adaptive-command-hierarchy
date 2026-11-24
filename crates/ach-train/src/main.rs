@@ -4,24 +4,26 @@ use std::path::PathBuf;
 const HELP: &str = "ach-train - native platoon policy training
 
 USAGE:
-  ach-train --config FILE --out NEW_DIR [--generations N]
+  ach-train --config FILE --out NEW_DIR --research-only [--generations N]
   ach-train --resume RUN_DIR --generations ADDITIONAL
   ach-train --gradient-config FILE --out NEW_DIR [--iterations N]
   ach-train --gradient-resume RUN_DIR --iterations ADDITIONAL
   ach-train --gradient-fork RUN_DIR --gradient-config FILE --out NEW_DIR --iterations N
   ach-train --pipeline-job ABS_JOB.json --out NEW_DIR
-  ach-train --safe-tempo-config FILE --out NEW_DIR [--generations N]
+  ach-train --safe-tempo-config FILE --out NEW_DIR --research-only [--generations N]
   ach-train --safe-tempo-resume RUN_DIR --generations ADDITIONAL
-  ach-train --upgrade-platoon-policy FILE --out NEW_FILE [--feature-schema v2|v3]
+  ach-train --upgrade-platoon-policy FILE --out NEW_FILE [--feature-schema v2|v3|v4]
   ach-train --training-capabilities
   ach-train --help
 
 Config JSON requires schema_version, train, development, seeds, development_seeds.
+New ES and safe-tempo output is research only and is not qualified for deployment.
 Optional controls: side, generations, population (even), workers, seed, sigma,
-learning_rate, hidden (0..=32). Scenario paths are relative to the config file;
+learning_rate, hidden (0..=256). Scenario paths are relative to the config file;
 scenario map/catalog paths are relative to each scenario file.
 Safe tempo requires initial_policy. Its train and development cases are both
-optimization/regression data. Use safe-policy.json as the feasible incumbent;
+optimization/regression data. safe-policy.json is feasible only against the
+configured training constraints; it is research-only and not mission-qualified.
 raw-development-best-policy.json is diagnostic and may violate constraints.
 ";
 
@@ -43,6 +45,7 @@ fn execute(args: Vec<String>) -> Result<(), String> {
                 "schema_version": 1,
                 "episode_schedule": ["input_order", "longest_estimated_work_first_v1"],
                 "initial_phase_fusion": ["separate", "dev_train_first_rollout_v1"],
+                "parallel_initial_reference": {"supported": true, "default": false, "actor_advantage_baseline": "initial_reference"},
                 "activity_schema_version": 2,
                 "pipeline_job_schema_version": 1
             })
@@ -87,9 +90,16 @@ fn execute(args: Vec<String>) -> Result<(), String> {
     let mut output = None;
     let mut resume = None;
     let mut generations = None;
+    let mut research_only = false;
     let mut i = 0;
     while i < args.len() {
         let flag = &args[i];
+        if flag == "--research-only" {
+            if research_only { return Err("duplicate option --research-only".into()); }
+            research_only = true;
+            i += 1;
+            continue;
+        }
         let value = args
             .get(i + 1)
             .ok_or_else(|| format!("{flag} requires a value"))?;
@@ -112,8 +122,10 @@ fn execute(args: Vec<String>) -> Result<(), String> {
         i += 2;
     }
     match (config, output, resume) {
+        (Some(config), Some(output), None) if research_only => ach_train::run_new_research(&config, &output, generations),
         (Some(config), Some(output), None) => run_new(&config, &output, generations),
         (None, None, Some(run_dir)) => {
+            if research_only { return Err("--research-only applies only to new ES runs".into()); }
             let n = generations.ok_or("--resume requires --generations ADDITIONAL")?;
             resume_run(&run_dir, n)
         }
@@ -143,7 +155,8 @@ fn execute_policy_upgrade(args: Vec<String>) -> Result<(), String> {
     let upgraded = match feature_schema.unwrap_or("v2") {
         "v2" => ach_core::platoon_policy::upgrade_model_v2(&model),
         "v3" => ach_core::platoon_policy::upgrade_model_v3(&model),
-        _ => return Err("--feature-schema must be v2 or v3".into()),
+        "v4" => ach_core::platoon_policy::upgrade_model_v4(&model),
+        _ => return Err("--feature-schema must be v2, v3, or v4".into()),
     }
     .map_err(|e| e.to_string())?;
     let json = upgraded.to_json().map_err(|e| e.to_string())?;
@@ -168,10 +181,18 @@ fn execute_safe_tempo(args: Vec<String>) -> Result<(), String> {
     let mut output = None;
     let mut resume = None;
     let mut generations = None;
-    for pair in args.chunks(2) {
-        let flag = &pair[0];
-        let value = pair
-            .get(1)
+    let mut research_only = false;
+    let mut index = 0;
+    while index < args.len() {
+        let flag = &args[index];
+        if flag == "--research-only" {
+            if research_only { return Err("duplicate --research-only".into()); }
+            research_only = true;
+            index += 1;
+            continue;
+        }
+        let value = args
+            .get(index + 1)
             .ok_or_else(|| format!("{flag} requires a value"))?;
         match flag.as_str() {
             "--safe-tempo-config" if config.is_none() => config = Some(PathBuf::from(value)),
@@ -190,10 +211,12 @@ fn execute_safe_tempo(args: Vec<String>) -> Result<(), String> {
                 ));
             }
         }
+        index += 2;
     }
     match (config, output, resume) {
+        (Some(config), Some(output), None) if research_only => ach_train::safe_tempo::run_new_research(&config, &output, generations),
         (Some(config), Some(output), None) => ach_train::safe_tempo::run_new(&config, &output, generations),
-        (None, None, Some(output)) => ach_train::safe_tempo::resume_run(&output, generations.ok_or("--safe-tempo-resume requires --generations ADDITIONAL")?),
+        (None, None, Some(output)) if !research_only => ach_train::safe_tempo::resume_run(&output, generations.ok_or("--safe-tempo-resume requires --generations ADDITIONAL")?),
         _ => Err("use --safe-tempo-config FILE --out NEW_DIR or --safe-tempo-resume RUN_DIR --generations ADDITIONAL".into()),
     }
 }

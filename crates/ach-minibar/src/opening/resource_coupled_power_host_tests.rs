@@ -197,6 +197,12 @@ fn power_host_fixture(enabled: bool) -> (OpeningHost, ActorSnapshot) {
                         unit: u.id.0,
                         definition: h.siting.catalog.get_by_name(&u.definition).unwrap().0.0,
                         paid_cloak_active: false,
+                        work:Some(resource_coupled_power::OwnWorkExpenseFacts {
+                            tick:s.tick.0,side:h.side,unit:u.id.0,
+                            definition:h.siting.catalog.get_by_name(&u.definition).unwrap().0.0,
+                            construction_project:match u.id.0 {103=>Some(1001),_=>None},
+                            repair_target:None,reclaim_target:None,unsupported_reclaim:false,
+                        }),
                     },
                 )
             })
@@ -428,6 +434,7 @@ fn power_host_capture_is_finite_bounded_and_default_off_absent() {
                 tick: s.tick,
                 physical_tick: s.tick.0,
                 basis: resource_coupled_power::PowerForecastBasis::ConstantObservedRates,
+                energy_demand_basis:resource_coupled_power::PowerEnergyDemandBasis::default(),workset_condition:None,
                 outcome: resource_coupled_power::PowerForecastOutcome::Unavailable,
                 reason: resource_coupled_power::PowerForecastReason::None,
                 legacy_power_needed: true,
@@ -671,5 +678,58 @@ fn power_current_consumer_paid_cloak_stale_and_wrong_owner_bindings_fall_back() 
             row.outcome,
             resource_coupled_power::PowerForecastOutcome::Unavailable
         );
+    }
+}
+
+fn utility_current_work_fact(h:&OpeningHost,s:&ActorSnapshot,id:u64)->resource_coupled_power::OwnWorkExpenseFacts {
+    resource_coupled_power::OwnWorkExpenseFacts{tick:s.tick.0,side:h.side,unit:id,
+        definition:h.current_own_power_consumers.as_ref().unwrap().units[&id].definition,
+        construction_project:None,repair_target:None,reclaim_target:Some(999),unsupported_reclaim:false}
+}
+
+#[test]
+fn utility_reclaim_confirmed_native_current_work_selects_nominal_envelope() {
+    let(mut h,s)=power_host_fixture(true);
+    h.utility.insert(UnitId(103),(crate::opening::BuilderWorkChoice{
+        work:BuilderWorkKind::Reclaim{target:UnitId(999)},destination:None,reason:"synthetic current applied own order fixture".into()},s.tick));
+    let fact=utility_current_work_fact(&h,&s,103);
+    h.current_own_power_consumers.as_mut().unwrap().units.get_mut(&103).unwrap().work=Some(fact);
+    h.append_economic_work(&s,false).unwrap();
+    let row=h.resource_coupled_power_forecasts.last().unwrap();
+    assert!(row.current_consumer_facts_known);
+    assert_eq!(row.energy_demand_basis,resource_coupled_power::PowerEnergyDemandBasis::NominalCurrentRecipes);
+    assert_eq!(row.workset_condition,Some(resource_coupled_power::PowerWorksetCondition::CurrentRecipesHeldConstant));
+    assert_eq!(row.metal_budget_intercept,None);assert_eq!(row.metal_budget_slope,None);
+    assert_ne!(row.outcome,resource_coupled_power::PowerForecastOutcome::Unavailable);
+}
+
+#[test]
+fn utility_reclaim_missing_stale_conflicting_pending_and_mismatched_work_remain_unknown() {
+    for variant in 0..11 {
+        let(mut h,s)=power_host_fixture(true);
+        h.utility.insert(UnitId(103),(crate::opening::BuilderWorkChoice{
+            work:BuilderWorkKind::Reclaim{target:UnitId(999)},destination:None,reason:"synthetic negative current-order fixture".into()},s.tick));
+        let mut fact=utility_current_work_fact(&h,&s,103);
+        match variant {0=>fact.tick-=1,1=>fact.side=1,2=>fact.unit+=1,3=>fact.definition+=1,
+            4=>fact.construction_project=Some(77),5=>fact.repair_target=Some(77),6=>fact.reclaim_target=Some(998),
+            7=>fact.unsupported_reclaim=true,8=>fact.reclaim_target=None,_=>()}
+        h.current_own_power_consumers.as_mut().unwrap().units.get_mut(&103).unwrap().work=if variant==9{None}else{Some(fact)};
+        if variant==10 {h.pending.reject(ProposalId(9999),"synthetic unconsumed rejection".into());}
+        h.append_economic_work(&s,false).unwrap();
+        let row=h.resource_coupled_power_forecasts.last().unwrap();
+        assert!(!row.current_consumer_facts_known,"variant {variant}");
+        assert_eq!(row.outcome,resource_coupled_power::PowerForecastOutcome::Unavailable,"variant {variant}");
+    }
+}
+
+#[test]
+fn utility_reclaim_untracked_native_repair_and_construction_are_not_zero() {
+    for repair in [false,true] {
+        let(mut h,s)=power_host_fixture(true);
+        let mut fact=utility_current_work_fact(&h,&s,103);fact.reclaim_target=None;
+        if repair{fact.repair_target=Some(999);}else{fact.construction_project=Some(999);}
+        h.current_own_power_consumers.as_mut().unwrap().units.get_mut(&103).unwrap().work=Some(fact);
+        h.append_economic_work(&s,false).unwrap();
+        assert!(!h.resource_coupled_power_forecasts.last().unwrap().current_consumer_facts_known);
     }
 }

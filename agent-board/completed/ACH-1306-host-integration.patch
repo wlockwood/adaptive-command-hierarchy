@@ -1,0 +1,465 @@
+diff --git a/crates/ach-minibar/src/opening/adaptive_runner.rs b/crates/ach-minibar/src/opening/adaptive_runner.rs
+index 36a04a7..9b9a463 100644
+--- a/crates/ach-minibar/src/opening/adaptive_runner.rs
++++ b/crates/ach-minibar/src/opening/adaptive_runner.rs
+@@ -1759,4 +1759,5 @@ mod tests {
+     }
+     include!("reposition_wake_tests.rs");
+     include!("refill_wake_tests.rs");
++    include!("refill_budget_host_tests.rs");
+ }
+diff --git a/crates/ach-minibar/src/opening/builder_work.rs b/crates/ach-minibar/src/opening/builder_work.rs
+index ba5961e..0f81948 100644
+--- a/crates/ach-minibar/src/opening/builder_work.rs
++++ b/crates/ach-minibar/src/opening/builder_work.rs
+@@ -42,6 +42,11 @@ pub struct BuilderScheduling {
+     /// newly active owned builder, retaining ordinary periodic retries.
+     #[serde(skip_serializing_if = "refill_disabled")]
+     pub event_driven_refill: bool,
++    /// ACH-1306: finite count of EXTRA off-cadence economic passes a completion
++    /// wake may start under the Teacher investment policy. Absent keeps the
++    /// refill/investment combination refused; learned policies stay refused.
++    #[serde(skip_serializing_if = "Option::is_none")]
++    pub investment_refill_allowance: Option<u64>,
+     /// Record each builder's idle reason whenever it changes, and the realized
+     /// construction work clock. Diagnostics only: neither feeds fitness.
+     pub record_diagnostics: bool,
+diff --git a/crates/ach-minibar/src/opening/completed_history_capture_tests.rs b/crates/ach-minibar/src/opening/completed_history_capture_tests.rs
+index 539f6b1..43acb5a 100644
+--- a/crates/ach-minibar/src/opening/completed_history_capture_tests.rs
++++ b/crates/ach-minibar/src/opening/completed_history_capture_tests.rs
+@@ -102,6 +102,7 @@ fn side(side: u8, objectives: usize, closures: usize) -> OpeningSideResult {
+         factory_egress: None,
+         construction_risk: vec![],
+         investment_decisions: vec![],
++        investment_refill_budget: None,
+         investment_offer_census: None,
+         investment_site_witnesses: None,
+         construction_safety: None,
+diff --git a/crates/ach-minibar/src/opening/investment_refill_budget_config_tests.rs b/crates/ach-minibar/src/opening/investment_refill_budget_config_tests.rs
+new file mode 100644
+index 0000000..0c85690
+--- /dev/null
++++ b/crates/ach-minibar/src/opening/investment_refill_budget_config_tests.rs
+@@ -0,0 +1,95 @@
++// Included in investment_runner::tests (ACH-1306). Reuses the actual-Host fixtures of
++// investment_scope_tests.rs. Written without Cargo; Root runs them with named filters.
++fn refill_allowance_wire(allowance: Option<u64>) -> serde_json::Value {
++    let mut wire = investment_scope_wire();
++    wire["builder_scheduling"]["event_driven_refill"] = serde_json::json!(true);
++    if let Some(n) = allowance {
++        wire["builder_scheduling"]["investment_refill_allowance"] = serde_json::json!(n);
++    }
++    wire
++}
++fn refill_allowance_verdict(wire: serde_json::Value) -> Result<(), String> {
++    let cfg: OpeningConfig = serde_json::from_value(wire).map_err(|e| e.to_string())?;
++    cfg.validate().map_err(|e| e.to_string())
++}
++fn refill_allowance_periodic_bound(wire: &serde_json::Value) -> u64 {
++    let cfg: OpeningConfig = serde_json::from_value(wire.clone()).unwrap();
++    cfg.max_ticks / cfg.economy_for(0).unwrap().interval_ticks + 1
++}
++#[test]
++fn refill_allowance_absent_keeps_the_compatibility_refusal() {
++    let error = refill_allowance_verdict(refill_allowance_wire(None)).unwrap_err();
++    assert!(error.contains("separate decision budget"), "{error}");
++}
++#[test]
++fn refill_allowance_declared_with_teacher_is_accepted_and_meters_only_the_investing_side() {
++    let wire = refill_allowance_wire(Some(8));
++    refill_allowance_verdict(wire.clone()).unwrap();
++    // investment_scope_wire enables the Teacher policy on side 0 only.
++    let investing = investment_scope_host(wire.clone(), 0);
++    assert!(investing.refill_budget.is_metered());
++    assert_eq!(investing.refill_budget.counters().unwrap().configured, 8);
++    let other = investment_scope_host(wire, 1);
++    assert!(!other.refill_budget.is_metered());
++    assert!(other.refill_budget.counters().is_none());
++}
++#[test]
++fn refill_allowance_requires_refill_and_a_teacher_policy() {
++    let mut wire = refill_allowance_wire(Some(8));
++    wire["builder_scheduling"]["event_driven_refill"] = serde_json::json!(false);
++    let error = refill_allowance_verdict(wire).unwrap_err();
++    assert!(error.contains("requires event_driven_refill"), "{error}");
++    let mut wire = refill_allowance_wire(Some(8));
++    wire["investment_policy_per_side"] = serde_json::json!([null, null]);
++    let error = refill_allowance_verdict(wire).unwrap_err();
++    assert!(error.contains("Teacher investment policy"), "{error}");
++}
++#[test]
++fn refill_allowance_learned_policies_stay_refused_even_with_an_allowance() {
++    for behavior in ["greedy", "sampled"] {
++        let mut wire = refill_allowance_wire(Some(8));
++        wire["investment_policy_per_side"] =
++            serde_json::json!([{"behavior": behavior, "seed": 17}, null]);
++        let error = refill_allowance_verdict(wire).unwrap_err();
++        assert!(error.contains("separate decision budget"), "{behavior}: {error}");
++    }
++}
++#[test]
++fn refill_allowance_bounds_zero_overflow_and_periodic_plus_refill_arithmetic() {
++    let wire = refill_allowance_wire(Some(1));
++    let periodic = refill_allowance_periodic_bound(&wire);
++    assert!(periodic < 256, "fixture must leave room: {periodic}");
++    for bad in [0, 256, 257, u64::MAX] {
++        assert!(
++            refill_allowance_verdict(refill_allowance_wire(Some(bad))).is_err(),
++            "{bad}"
++        );
++    }
++    // Exactly full is allowed; one more decision is not.
++    refill_allowance_verdict(refill_allowance_wire(Some(256 - periodic))).unwrap();
++    let error = refill_allowance_verdict(refill_allowance_wire(Some(257 - periodic))).unwrap_err();
++    assert!(error.contains("plus refill allowance"), "{error}");
++}
++#[test]
++fn refill_allowance_default_serialization_is_unchanged_and_declared_value_round_trips() {
++    let off: crate::opening::BuilderScheduling = Default::default();
++    assert!(
++        serde_json::to_value(&off)
++            .unwrap()
++            .get("investment_refill_allowance")
++            .is_none()
++    );
++    let on: crate::opening::BuilderScheduling = serde_json::from_value(
++        serde_json::json!({"event_driven_refill": true, "investment_refill_allowance": 5}),
++    )
++    .unwrap();
++    assert_eq!(on.investment_refill_allowance, Some(5));
++    assert_eq!(
++        serde_json::to_value(&on).unwrap()["investment_refill_allowance"],
++        5
++    );
++    // The legacy configuration (no allowance) still parses to the exact default field.
++    let legacy: crate::opening::BuilderScheduling =
++        serde_json::from_value(serde_json::json!({"event_driven_refill": true})).unwrap();
++    assert_eq!(legacy.investment_refill_allowance, None);
++}
+diff --git a/crates/ach-minibar/src/opening/investment_runner.rs b/crates/ach-minibar/src/opening/investment_runner.rs
+index c2fbddc..fb7eaa5 100644
+--- a/crates/ach-minibar/src/opening/investment_runner.rs
++++ b/crates/ach-minibar/src/opening/investment_runner.rs
+@@ -419,4 +419,5 @@ mod tests {
+         assert!(host.investment.decisions.is_empty());
+     }
+     include!("investment_scope_tests.rs");
++    include!("investment_refill_budget_config_tests.rs");
+ }
+diff --git a/crates/ach-minibar/src/opening/mod.rs b/crates/ach-minibar/src/opening/mod.rs
+index 5bebeee..bc9ebb1 100644
+--- a/crates/ach-minibar/src/opening/mod.rs
++++ b/crates/ach-minibar/src/opening/mod.rs
+@@ -23,6 +23,8 @@ mod energy;
+ pub use energy::*;
+ mod builder_work;
+ pub use builder_work::*;
++mod investment_refill_budget;
++pub use investment_refill_budget::RefillCounters;
+ 
+ mod bounded_builder_escape;
+ mod construction_safety_capture;
+diff --git a/crates/ach-minibar/src/opening/refill_budget_host_tests.rs b/crates/ach-minibar/src/opening/refill_budget_host_tests.rs
+new file mode 100644
+index 0000000..cdf8882
+--- /dev/null
++++ b/crates/ach-minibar/src/opening/refill_budget_host_tests.rs
+@@ -0,0 +1,173 @@
++// Included in adaptive_runner::tests after refill_wake_tests.rs (ACH-1306). Reuses the
++// actual immutable-map Host fixtures `refill_host`, `refill_economic_host`,
++// `refill_bridge_job` and `reposition_wake_poll`. Fixtures supply legal CURRENT facts
++// only (conditional, not a reachable paid history); no receipt is authored.
++// Written without Cargo; Root runs these with named filters.
++fn refill_budget_set(h: &mut OpeningHost, allowance: u64) {
++    h.refill_budget = super::super::super::investment_refill_budget::RefillBudget::new(Some(
++        allowance,
++    ))
++    .unwrap();
++}
++fn refill_budget_counters(
++    c: &StrategyController<OpeningHost>,
++) -> super::super::super::RefillCounters {
++    let counters = c.strategy().refill_budget.counters().unwrap();
++    assert!(counters.reconciles(), "{counters:?}");
++    counters
++}
++#[test]
++fn refill_budget_admitted_wake_offers_power_off_cadence_and_charges_once() {
++    let (mut h, s) = refill_economic_host(true);
++    refill_budget_set(&mut h, 3);
++    let mut c = StrategyController::new(0, StrategyCadence::EVERY_TICK, h);
++    reposition_wake_poll(&mut c, s);
++    assert!(c.strategy().error.is_none(), "{:?}", c.strategy().error);
++    assert_eq!(c.strategy().economic_steps.len(), 1);
++    let counters = refill_budget_counters(&c);
++    assert_eq!(
++        (counters.configured, counters.admitted, counters.remaining),
++        (3, 1, 2)
++    );
++    assert!(!counters.exhausted);
++}
++#[test]
++fn refill_budget_exhausted_allowance_suppresses_the_extra_economic_pass() {
++    let (mut h, s) = refill_economic_host(true);
++    refill_budget_set(&mut h, 1);
++    // Spend the only unit on an earlier wake tick.
++    let _ = h.refill_budget.admit(15, true, false);
++    let mut c = StrategyController::new(0, StrategyCadence::EVERY_TICK, h);
++    reposition_wake_poll(&mut c, s);
++    assert!(c.strategy().error.is_none(), "{:?}", c.strategy().error);
++    assert!(
++        c.strategy().economic_steps.is_empty(),
++        "exhausted allowance must not run the off-cadence economic pass"
++    );
++    let counters = refill_budget_counters(&c);
++    assert_eq!((counters.admitted, counters.remaining), (1, 0));
++    assert!(counters.exhausted);
++    assert_eq!(counters.exhausted_at_tick, Some(15));
++    assert_eq!(counters.suppressed_after_exhaustion, 1);
++}
++#[test]
++fn refill_budget_charges_an_admitted_pass_even_when_it_selects_nothing() {
++    let (mut h, s) = refill_economic_host(true);
++    h.ledger_limit = ResourceAmount::default();
++    refill_budget_set(&mut h, 2);
++    let mut c = StrategyController::new(0, StrategyCadence::EVERY_TICK, h);
++    reposition_wake_poll(&mut c, s);
++    assert!(c.strategy().error.is_none(), "{:?}", c.strategy().error);
++    assert!(c.strategy().economic_steps.is_empty());
++    assert!(c.strategy().bridge.jobs().next().is_none());
++    let counters = refill_budget_counters(&c);
++    assert_eq!((counters.admitted, counters.remaining), (1, 1));
++}
++#[test]
++fn refill_budget_wake_on_the_periodic_cadence_is_not_charged() {
++    let (mut h, mut s) = refill_economic_host(true);
++    refill_budget_set(&mut h, 2);
++    let interval = h.economic.as_ref().unwrap().interval_ticks;
++    s.tick = Tick(interval);
++    let mut c = StrategyController::new(0, StrategyCadence::EVERY_TICK, h);
++    reposition_wake_poll(&mut c, s);
++    let counters = refill_budget_counters(&c);
++    assert_eq!((counters.admitted, counters.remaining), (0, 2));
++    assert_eq!(counters.coincident_periodic, 1);
++}
++#[test]
++fn refill_budget_completion_charges_only_after_activation() {
++    let (mut h, mut s) = refill_host(true);
++    refill_bridge_job(&mut h, 16);
++    refill_budget_set(&mut h, 5);
++    let mut c = StrategyController::new(0, StrategyCadence::EVERY_TICK, h);
++    assert!(reposition_wake_poll(&mut c, s.clone()).is_empty());
++    assert_eq!(refill_budget_counters(&c).admitted, 0);
++    s.tick = Tick(17);
++    c.strategy_mut()
++        .bridge
++        .record(
++            JobId(42),
++            s.tick,
++            E::Completed {
++                project: ach_core::opening::ConstructionId(42),
++                frame: UnitId(42),
++            },
++        )
++        .unwrap();
++    assert!(reposition_wake_poll(&mut c, s.clone()).is_empty());
++    assert_eq!(
++        refill_budget_counters(&c).admitted,
++        0,
++        "completion before activation is not a wake and charges nothing"
++    );
++    s.tick = Tick(18);
++    c.strategy_mut()
++        .bridge
++        .record(JobId(42), s.tick, E::Activated { frame: UnitId(42) })
++        .unwrap();
++    assert_eq!(refill_repairs(&reposition_wake_poll(&mut c, s.clone())), 1);
++    assert_eq!(refill_budget_counters(&c).admitted, 1);
++    s.tick = Tick(19);
++    assert!(reposition_wake_poll(&mut c, s).is_empty());
++    assert_eq!(refill_budget_counters(&c).admitted, 1, "income does not charge");
++    assert!(c.strategy().error.is_none(), "{:?}", c.strategy().error);
++}
++#[test]
++fn refill_budget_new_builder_charges_once_and_a_repeated_tick_never_charges_again() {
++    let (mut h, mut s) = refill_host(true);
++    refill_budget_set(&mut h, 5);
++    let (health, speed, class) = {
++        let d = h.siting.catalog.get_by_name("armck").unwrap().1;
++        (d.health, d.movement.max_speed, d.strategic.movement_class.clone().unwrap())
++    };
++    let mut c = StrategyController::new(0, StrategyCadence::EVERY_TICK, h);
++    assert_eq!(refill_repairs(&reposition_wake_poll(&mut c, s.clone())), 1);
++    assert_eq!(refill_budget_counters(&c).admitted, 1);
++    s.tick = Tick(17);
++    s.units.push(OwnUnit {
++        id: UnitId(4),
++        definition: "armck".into(),
++        position: Point2::new(640., 1056.),
++        health,
++        max_health: health,
++        active: true,
++        role: UnitRole::Builder,
++        range: 0.,
++        speed,
++    });
++    s.own_movement_classes.insert(UnitId(4), class);
++    reposition_wake_poll(&mut c, s);
++    assert!(c.strategy().error.is_none(), "{:?}", c.strategy().error);
++    assert_eq!(refill_budget_counters(&c).admitted, 2);
++    // A repeated callback for the already-decided tick cannot charge or admit again.
++    let again = c.strategy_mut().refill_budget.admit(17, true, false);
++    assert!(!again.refill());
++    let counters = refill_budget_counters(&c);
++    assert_eq!((counters.admitted, counters.repeated_or_stale), (2, 1));
++}
++#[test]
++fn refill_budget_exhaustion_does_not_stop_unrelated_builder_utility() {
++    let (mut h, s) = refill_host(true);
++    refill_budget_set(&mut h, 1);
++    let _ = h.refill_budget.admit(1, true, false);
++    let mut c = StrategyController::new(0, StrategyCadence::EVERY_TICK, h);
++    let actions = reposition_wake_poll(&mut c, s);
++    assert!(c.strategy().error.is_none(), "{:?}", c.strategy().error);
++    assert_eq!(
++        refill_repairs(&actions),
++        1,
++        "builder repair utility still follows the raw wake after exhaustion"
++    );
++    assert_eq!(refill_budget_counters(&c).suppressed_after_exhaustion, 1);
++}
++#[test]
++fn refill_budget_unmetered_host_is_the_previous_behavior_with_no_new_output() {
++    let (h, s) = refill_economic_host(true);
++    assert!(!h.refill_budget.is_metered());
++    let mut c = StrategyController::new(0, StrategyCadence::EVERY_TICK, h);
++    reposition_wake_poll(&mut c, s);
++    assert!(c.strategy().error.is_none(), "{:?}", c.strategy().error);
++    assert_eq!(c.strategy().economic_steps.len(), 1);
++    assert!(c.strategy().refill_budget.counters().is_none());
++}
+diff --git a/crates/ach-minibar/src/opening/runner.rs b/crates/ach-minibar/src/opening/runner.rs
+index 4ef3c9f..7c71a7d 100644
+--- a/crates/ach-minibar/src/opening/runner.rs
++++ b/crates/ach-minibar/src/opening/runner.rs
+@@ -361,9 +361,25 @@ impl OpeningConfig {
+                 ));
+             }
+         }
++        let refill_allowance = self.builder_scheduling.investment_refill_allowance;
++        if refill_allowance.is_some() {
++            if !self.builder_scheduling.event_driven_refill {
++                return Err(err(
++                    "investment_refill_allowance requires event_driven_refill",
++                ));
++            }
++            if (0..2).all(|side| self.investment_for(side).is_none()) {
++                return Err(err(
++                    "investment_refill_allowance requires a Teacher investment policy",
++                ));
++            }
++        }
+         for side in 0..2 {
+             if let Some(policy) = self.investment_for(side) {
+-                if self.builder_scheduling.event_driven_refill {
++                if self.builder_scheduling.event_driven_refill
++                    && (refill_allowance.is_none()
++                        || policy.behavior != ach_core::platoon_policy::PolicyBehavior::Teacher)
++                {
+                     return Err(err(
+                         "event-driven refill with learned investment decisions requires a separate decision budget",
+                     ));
+@@ -374,7 +390,15 @@ impl OpeningConfig {
+                         "side{side} investment policy requires adaptive economy"
+                     ))
+                 })?;
+-                if self.max_ticks / cfg.interval_ticks.max(1) + 1 > 256 {
++                if self.builder_scheduling.event_driven_refill {
++                    // Periodic upper bound PLUS the declared allowance, checked.
++                    super::investment_refill_budget::validate_decision_bound(
++                        self.max_ticks,
++                        cfg.interval_ticks,
++                        refill_allowance,
++                    )
++                    .map_err(|error| err(error.to_string()))?;
++                } else if self.max_ticks / cfg.interval_ticks.max(1) + 1 > 256 {
+                     return Err(err(
+                         "investment trace exceeds256 bounded decision opportunities",
+                     ));
+@@ -606,6 +630,8 @@ pub struct OpeningSideResult {
+     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+     pub investment_decisions: Vec<ach_core::opening_investment::InvestmentDecision>,
+     #[serde(default, skip_serializing_if = "Option::is_none")]
++    pub investment_refill_budget: Option<super::RefillCounters>,
++    #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub investment_offer_census: Option<InvestmentOfferCensus>,
+     #[serde(default, skip_serializing_if = "Option::is_none")]
+     pub investment_site_witnesses: Option<InvestmentSiteWitnesses>,
+@@ -797,6 +823,9 @@ struct OpeningHost {
+     previous_progress: BTreeMap<JobId, f64>,
+     scheduling: super::BuilderScheduling,
+     refill_wake: refill_wake::RefillWake,
++    /// ACH-1306: finite extra-pass allowance; unmetered (exact old behavior) unless
++    /// this side has an investment policy AND a declared allowance.
++    refill_budget: super::investment_refill_budget::RefillBudget,
+     /// Current, freshly assessed construction approaches without a bridge lease.
+     primary_approaches: BTreeSet<UnitId>,
+     /// Public metal-node indexes already tried, so a lost or rejected
+@@ -1041,6 +1070,12 @@ impl OpeningHost {
+             previous_progress: Default::default(),
+             scheduling: config.builder_scheduling.clone(),
+             refill_wake: Default::default(),
++            refill_budget: super::investment_refill_budget::RefillBudget::new(
++                config
++                    .investment_for(side as usize)
++                    .and(config.builder_scheduling.investment_refill_allowance),
++            )
++            .map_err(err)?,
+             primary_approaches: Default::default(),
+             incremental_tried: Default::default(),
+             incremental_steps: Default::default(),
+@@ -1206,15 +1241,24 @@ impl OpeningHost {
+             self.risk.approved.remove(&job);
+             issued.push(p);
+         }
+-        let refill = self.scheduling.event_driven_refill
++        let wake = self.scheduling.event_driven_refill
+             && self
+                 .refill_wake
+                 .observe(&s, &self.bridge, &self.retreating, &self.clearing_exits);
++        // ACH-1306: decide (and charge) the wake's economic timing exactly once,
++        // before the whole-job frame or any economic preparation/selection. The
++        // frame and the selection below both consume this one value. Unmetered
++        // (no declared allowance) it equals `wake`, i.e. the previous behavior.
++        let periodic_due = self
++            .economic
++            .as_ref()
++            .is_some_and(|cfg| s.tick.0.is_multiple_of(cfg.interval_ticks));
++        let refill = self.refill_budget.admit(s.tick.0, wake, periodic_due).refill();
+         self.begin_whole_job_frame_with_refill(&s, refill)?;
+         if self.economic.is_some() {
+             self.append_economic_work(&s, refill)?;
+         } else {
+-            self.append_incremental_extractor(&s, refill)?;
++            self.append_incremental_extractor(&s, wake)?;
+         }
+         // Dynamic construction competes by streamed demand and temporary priority.
+         let mut order = (0..self.plans.len()).collect::<Vec<_>>();
+@@ -1570,7 +1614,7 @@ impl OpeningHost {
+         }
+         self.retire_capability_unsubmitted(&s)?;
+         self.finish_whole_job_frame(&s);
+-        if self.builder_work && (refill || s.tick.0.is_multiple_of(15)) {
++        if self.builder_work && (wake || s.tick.0.is_multiple_of(15)) {
+             self.assign_builder_work(&s, emitter, &mut issued)?;
+         }
+         self.update_build_priorities(&s, emitter, &mut issued)?;
+@@ -2942,6 +2986,7 @@ pub fn run_prepared_opening_with_failure_diagnostics(
+             factory_egress: Some(host.siting.factory_egress_layout(&snapshot, &[])?),
+             construction_risk: host.risk.events.clone(),
+             investment_decisions: host.investment.decisions.clone(),
++            investment_refill_budget: host.refill_budget.counters(),
+             investment_offer_census: host.investment.census.clone(),
+             investment_site_witnesses: host.investment.site_witnesses.clone(),
+             construction_safety: host.construction_safety.clone(),

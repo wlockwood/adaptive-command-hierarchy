@@ -7,7 +7,10 @@ scripted plan before freezing.
 import concurrent.futures, json, subprocess, sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from _ach_paths import code_root
+ROOT = code_root(__file__)
 RUNNER = ROOT / 'runs/ach-1009/frozen/ach-runner.exe'
 cur = Path(sys.argv[1])
 out = Path(sys.argv[2])

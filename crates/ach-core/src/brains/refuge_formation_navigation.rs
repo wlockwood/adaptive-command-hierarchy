@@ -7,7 +7,18 @@ const MAX_PATHS:usize=128;
 const MAX_CORRIDOR_PATHS:usize=16;
 const MAX_TOTAL_PATHS:usize=MAX_PATHS+MAX_CORRIDOR_PATHS;
 const MAX_SEGMENTS:usize=384;
+const ROADMAP_RESERVED_PATHS: usize = 4;
 const EXTRA_CLEARANCE:f32=4.;
+#[path="refuge_formation_roadmap.rs"]
+mod roadmap;
+pub(crate) use roadmap::{DiscoveryBudget,Roadmap};
+pub use roadmap::{MAX_DISCOVERY_OPERATIONS,MAX_ROUTE_DISCOVERY_OPERATIONS,MAX_ROADMAP_POINTS};
+fn zero_work(n:&usize)->bool{*n==0}
+#[derive(Clone,Debug,Serialize)]
+pub struct NavigationDiscoveryReport {
+    pub operations:usize,pub paths_charged:usize,pub segment_checks_charged:usize,
+    pub remaining_paths:usize,pub remaining_segments:usize,pub scratch_capacity_bytes:usize,
+}
 
 #[derive(Clone,Debug,Serialize)]
 pub struct NavigationReport {
@@ -27,6 +38,11 @@ pub struct NavigationReport {
     pub proposed:Option<(ProposalId,Tick)>,
     /// Actual final scheduler output for this exact waypoint/cursor; not a native ACK.
     pub issued:Option<(ProposalId,Tick)>,
+    /// Counted new-family arithmetic in this waypoint call, not native work.
+    #[serde(skip_serializing_if="zero_work")]
+    pub discovery_operations:usize,
+    #[serde(skip_serializing_if="Option::is_none")]
+    pub discovery:Option<NavigationDiscoveryReport>,
 }
 #[derive(Clone)]
 struct Intent {
@@ -37,13 +53,53 @@ struct Intent {
     generation:u64,
     proposed:Option<(ProposalId,Tick)>,
     issued:Option<(ProposalId,Tick)>,
+    roadmap:bool,
+    consumed_prefix: bool,
 }
-#[derive(Clone,Default)]
+fn inside_native_waypoint_radius(from: Point2, to: Point2) -> bool {
+    let dx = from.x - to.x;
+    let dz = from.z - to.z;
+    dx * dx + dz * dz < 0.25
+}
+
+fn current_native_stop(s: &ActorSnapshot, unit: UnitId) -> bool {
+    s.own_ground_motion.get(&unit).is_some_and(|motion| {
+        motion.braking_only && motion.route_destination.is_none()
+    })
+        && s.own_ground_updates.get(&unit).is_some_and(|status| {
+            status.valid_for(s, unit) && status.alive && status.active && status.enabled
+                && status.powered && !status.building && !status.stunned
+        })
+        && s.own_kinematics.get(&unit).and_then(|facts| facts.realized_velocity)
+            .is_some_and(|v| v.x == 0. && v.z == 0.)
+}
+
+impl Intent {
+    fn stopped_inside_consumed_head(&self, s: &ActorSnapshot, from: Point2) -> bool {
+        let unit = self.station.unit;
+        let head = self.points[self.cursor];
+        self.cursor + 1 < self.points.len()
+            && self.issued.is_some_and(|(_, issued)| issued < s.tick)
+            && inside_native_waypoint_radius(from, head)
+            && current_native_stop(s, unit)
+    }
+}
+#[derive(Clone)]
 pub(crate) struct RefugeNavigationLedger {
     order:Option<MissionOrder>,
     routes:BTreeMap<UnitId,Intent>,
     reports:BTreeMap<UnitId,NavigationReport>,
     generation:u64,
+    discovery_tick:Option<Tick>,
+    discovery:DiscoveryBudget,
+    discovery_paths:usize,
+    discovery_segments:usize,
+    charged_paths:usize,
+    charged_segments:usize,
+}
+impl Default for RefugeNavigationLedger {
+    fn default()->Self{Self{order:None,routes:Default::default(),reports:Default::default(),generation:0,
+        discovery_tick:None,discovery:Default::default(),discovery_paths:8192,discovery_segments:24576,charged_paths:0,charged_segments:0}}
 }
 #[derive(Default)]
 struct Work {paths:usize,segments:usize,prefixes:Vec<Point2>}
@@ -59,6 +115,7 @@ struct Context<'a,'t> {
     bodies:Shapes,
     from:Point2,
     class:&'a str,
+    exclude_consumed_prefix: bool,
 }
 impl<'a,'t> Context<'a,'t> {
     fn new(service:&'a TerrainService<'t>,s:&'a ActorSnapshot,o:&'a MissionOrder,p:&'a FormationStation,g:&'a RouteMovementGuard)->Option<Self>{
@@ -68,7 +125,11 @@ impl<'a,'t> Context<'a,'t> {
         let bodies=shapes(s,&BTreeSet::from([p.unit]))?;
         // Existing overlap remains the separate bounded recovery protocol.
         if !physical(&[from,from],p.radius,&bodies){return None;}
-        Some(Self{service,snapshot:s,order:o,station:p,guard:g,bodies,from,class})
+        Some(Self{service,snapshot:s,order:o,station:p,guard:g,bodies,from,class,exclude_consumed_prefix:false})
+    }
+    fn first_leg_progresses(&self, to: Point2) -> bool {
+        !self.exclude_consumed_prefix || to == self.station.position
+            || !inside_native_waypoint_radius(self.from, to)
     }
     fn legal(&self,p:Point2)->bool{
         p.finite()&&self.order.region.contains(p)&&p.x>=self.station.radius&&p.z>=self.station.radius
@@ -79,11 +140,22 @@ impl<'a,'t> Context<'a,'t> {
     }
     fn admit_with_limit(&self,path:&[Point2],work:&mut Work,path_limit:usize)->bool{
         if !(2..=4).contains(&path.len())||work.paths>=path_limit{return false;}
+        self.admit_segments(path,work,path_limit)
+    }
+    fn admit_roadmap(&self,path:&[Point2],work:&mut Work)->bool{
+        if !(2..=MAX_ROADMAP_POINTS).contains(&path.len())||work.paths>=MAX_TOTAL_PATHS{return false;}
+        if path.iter().any(|p|!self.order.constraints.iter().all(|constraint|match constraint{
+            HardConstraint::StayWithin{region}=>region.contains(*p),HardConstraint::NoPursuit=>true,_=>false,
+        })){return false;}
+        self.admit_segments(path,work,MAX_TOTAL_PATHS)
+    }
+    fn admit_segments(&self,path:&[Point2],work:&mut Work,path_limit:usize)->bool{
         work.paths+=1;
         for (index,pair) in path.windows(2).enumerate(){
             if work.segments>=MAX_SEGMENTS{return false;}
             work.segments+=1;
-            if !self.legal(pair[0])||!self.legal(pair[1])
+            if (index == 0 && !self.first_leg_progresses(pair[1]))
+                ||!self.legal(pair[0])||!self.legal(pair[1])
                 ||!self.guard.allows_segment(self.from,pair[0],pair[1])
                 ||!physical(pair,self.station.radius,&self.bodies)
                 ||self.service.segment_passable(self.class,pair[0],pair[1],self.station.radius).ok()!=Some(Some(true)){return false;}
@@ -205,9 +277,12 @@ fn corridor_candidates(from:Point2,to:Point2,radius:f32,bodies:&Shapes,prefixes:
     Some(paths)
 }
 fn corridor(c:&Context<'_,'_>,work:&mut Work)->Option<Vec<Point2>>{
+    corridor_with_limit(c, work, MAX_TOTAL_PATHS)
+}
+fn corridor_with_limit(c:&Context<'_,'_>,work:&mut Work,path_limit:usize)->Option<Vec<Point2>>{
     for path in corridor_candidates(c.from,c.station.position,c.station.radius,&c.bodies,&work.prefixes)?{
-        if work.paths>=MAX_TOTAL_PATHS||work.segments>=MAX_SEGMENTS{break;}
-        if c.admit_with_limit(&path,work,MAX_TOTAL_PATHS){return Some(path);}
+        if work.paths>=path_limit||work.segments>=MAX_SEGMENTS{break;}
+        if c.admit_with_limit(&path,work,path_limit){return Some(path);}
     }
     None
 }
@@ -220,7 +295,7 @@ pub(super) fn single_waypoint(service:&TerrainService<'_>,s:&ActorSnapshot,o:&Mi
     corridor(context.as_ref()?,&mut work).and_then(|path|path.get(1).copied())
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
-pub(crate) enum LocalDetourFailure { UnknownGeometry, SharedBudget, PerRouteLimit }
+pub(crate) enum LocalDetourFailure { UnknownGeometry, SharedBudget, PerRouteLimit, DiscoveryBudget, DiscoveryStorage }
 fn bounded_candidates(from:Point2,to:Point2,radius:f32,bodies:&Shapes)->Vec<Vec<Point2>>{
     // A known blocked direct chord cannot be admitted. Its body test belongs
     // to blocker discovery, not an extra 129th candidate path.
@@ -269,67 +344,179 @@ pub(crate) fn bounded_body_detour(
     }
     Ok(None)
 }
+/// Internal caller-scoped cache: it must not outlive the immutable site's
+/// snapshot/region/max-radius borrow. Exhaustion never renews the shared ledger.
+#[expect(clippy::too_many_arguments, reason = "Caller-owned route, discovery, and work budgets must remain shared across each detour attempt")]
+pub(crate) fn bounded_body_detour_with_roadmap(
+    s:&ActorSnapshot,unit:UnitId,to:Point2,radius:f32,graph_radius:f32,region:Region,
+    remaining_paths:&mut usize,remaining_segments:&mut usize,discovery:&mut DiscoveryBudget,
+    cache:&mut Option<Roadmap>,mut admits:impl FnMut(Point2,Point2)->Option<bool>,
+)->Result<Option<Vec<Point2>>,LocalDetourFailure>{
+    let before=(*remaining_paths,*remaining_segments);
+    match bounded_body_detour(s,unit,to,radius,remaining_paths,remaining_segments,&mut admits){
+        Ok(Some(path))=>return Ok(Some(path)),
+        Err(e@LocalDetourFailure::UnknownGeometry)|Err(e@LocalDetourFailure::SharedBudget)=>return Err(e),
+        _=>{},
+    }
+    let(mut used_paths,mut used_legs)=(before.0-*remaining_paths,before.1-*remaining_segments);
+    roadmap_after_legacy(s,unit,to,radius,graph_radius,region,remaining_paths,remaining_segments,
+        &mut used_paths,&mut used_legs,discovery,cache,admits).map(Some)
+}
+#[expect(clippy::too_many_arguments, reason = "Roadmap fallback debits the same caller-owned work and discovery budgets as the legacy attempt")]
+fn roadmap_after_legacy(
+    s:&ActorSnapshot,unit:UnitId,to:Point2,radius:f32,graph_radius:f32,region:Region,
+    remaining_paths:&mut usize,remaining_segments:&mut usize,used_paths:&mut usize,used_legs:&mut usize,
+    discovery:&mut DiscoveryBudget,cache:&mut Option<Roadmap>,admits:impl FnMut(Point2,Point2)->Option<bool>,
+)->Result<Vec<Point2>,LocalDetourFailure>{
+    if *used_paths>=MAX_TOTAL_PATHS||*used_legs>=MAX_SEGMENTS{return Err(LocalDetourFailure::PerRouteLimit);}
+    if *remaining_paths==0||*remaining_segments==0{return Err(LocalDetourFailure::SharedBudget);}
+    if !graph_radius.is_finite()||graph_radius<radius||!region.valid(){return Err(LocalDetourFailure::UnknownGeometry);}
+    let before=discovery.used();
+    // A target-specific nomination cannot be reused for another member/goal.
+    // Dropping it never renews the shared discovery or path/segment ledger.
+    if cache.as_ref().is_some_and(|graph|!graph.reusable_for(unit,to)){*cache=None;}
+    if cache.is_none(){
+        *cache=Some(match Roadmap::build(s,region,graph_radius,remaining_paths,remaining_segments,discovery){
+            Ok(graph)=>graph,
+            Err(LocalDetourFailure::DiscoveryStorage)=>{
+                let spent=discovery.used()-before;
+                Roadmap::build_goal_directed(s,region,graph_radius,unit,to,remaining_paths,remaining_segments,discovery,spent)?
+            },
+            Err(error)=>return Err(error),
+        });
+    }
+    let discovery_used=discovery.used()-before;
+    cache.as_ref().unwrap().route(unit,to,radius,remaining_paths,remaining_segments,used_paths,used_legs,discovery,discovery_used,admits)
+}
 impl RefugeNavigationLedger {
+    fn begin_discovery_tick(&mut self,tick:Tick)->bool{
+        if self.discovery_tick.is_none_or(|previous|tick>previous){
+            self.discovery_tick=Some(tick);self.discovery=Default::default();self.discovery_paths=8192;self.discovery_segments=24576;self.charged_paths=0;self.charged_segments=0;
+        }
+        self.discovery_tick==Some(tick)
+    }
+    fn account_old(&mut self,work:&Work){
+        self.charged_paths=self.charged_paths.saturating_add(work.paths);self.charged_segments=self.charged_segments.saturating_add(work.segments);
+        self.discovery_paths=self.discovery_paths.saturating_sub(work.paths);self.discovery_segments=self.discovery_segments.saturating_sub(work.segments);
+    }
+    fn stamp_discovery(&mut self,id:UnitId,operations:usize){
+        let report=NavigationDiscoveryReport{operations:self.discovery.used(),paths_charged:self.charged_paths,segment_checks_charged:self.charged_segments,
+            remaining_paths:self.discovery_paths,remaining_segments:self.discovery_segments,scratch_capacity_bytes:self.discovery.peak_scratch_bytes()};
+        if let Some(row)=self.reports.get_mut(&id){row.discovery_operations=operations;row.discovery=Some(report);}
+    }
     pub fn clear(&mut self){self.routes.clear();self.reports.clear();}
     pub fn invalidate(&mut self,id:UnitId){self.routes.remove(&id);self.reports.remove(&id);}
     pub fn reports(&self)->Vec<NavigationReport>{self.reports.values().cloned().collect()}
     pub fn waypoint(&mut self,service:&TerrainService<'_>,s:&ActorSnapshot,o:&MissionOrder,p:&FormationStation,token:OwnershipToken,g:&RouteMovementGuard)->Option<Point2>{
+        let current_discovery_tick=self.begin_discovery_tick(s.tick);
         if self.order.as_ref()!=Some(o){
             self.routes.clear();self.reports.clear();
             if self.order.as_ref().is_some_and(|old|old.key()==o.key()){return None;}
             self.order=Some(o.clone());
         }
-        let Some(c)=Context::new(service,s,o,p,g)else{
+        let Some(mut c)=Context::new(service,s,o,p,g)else{
             self.invalidate(p.unit);
-            self.reports.insert(p.unit,NavigationReport{unit:p.unit,mission:o.key(),epoch:token.epoch,planned_at:s.tick,reason:"current_geometry_unknown_or_invalid",from:s.own(p.unit).map(|u|u.position),waypoint:None,remaining:vec![],cursor:0,generation:self.generation,candidate_paths:0,segment_queries:0,proposed:None,issued:None});
+            self.reports.insert(p.unit,NavigationReport{unit:p.unit,mission:o.key(),epoch:token.epoch,planned_at:s.tick,reason:"current_geometry_unknown_or_invalid",from:s.own(p.unit).map(|u|u.position),waypoint:None,remaining:vec![],cursor:0,generation:self.generation,candidate_paths:0,segment_queries:0,proposed:None,issued:None,discovery_operations:0,discovery:None});
             return None;
         };
-        let mut work=Work::default();let mut reason="local_body_detour";
+        let mut work=Work::default();let mut reason="local_body_detour";let mut accounted=false;let mut graph_attempted=false;let mut discovery_operations=0;
         if self.routes.get(&p.unit).is_some_and(|r|r.token!=token||r.station!=*p){self.invalidate(p.unit);}
+        // Only an observed repeat of a capped, stationary intent can trade
+        // the final four corridor candidates for a roadmap trial. Local and
+        // coarse choices, and the first full corridor pass, stay in order.
+        let repeated_candidate_exhaustion = self.reports.get(&p.unit).is_some_and(|old| {
+            old.mission == o.key() && old.epoch == token.epoch && old.planned_at < s.tick
+                && old.from == Some(c.from)
+                && old.reason == "bounded_roadmap_unavailable_unknown"
+                && old.candidate_paths == MAX_TOTAL_PATHS && old.discovery_operations == 0
+        }) && current_native_stop(s, p.unit)
+            && s.own_ground_motion.get(&p.unit).and_then(|motion| motion.drive_speed)
+                .is_some_and(|speed| speed.lower == 0. && speed.upper == 0.);
+        let corridor_limit = if repeated_candidate_exhaustion {
+            MAX_TOTAL_PATHS - ROADMAP_RESERVED_PATHS
+        } else {
+            MAX_TOTAL_PATHS
+        };
         let mut retained=None;
         if let Some(r)=self.routes.get(&p.unit){
-            // Advancing is monotone. A popped waypoint just outside0.5 may be
-            // skipped only when the NEW actual chord and all suffix legs admit.
-            for cursor in (r.cursor..r.points.len()).rev(){
+            // An observed stopped native route cannot reach its consumed head
+            // again. Try the remaining suffix with today's full chord guards.
+            // If the chord is blocked, the normal bounded replan runs below.
+            c.exclude_consumed_prefix =
+                r.consumed_prefix || r.stopped_inside_consumed_head(s, c.from);
+            let first = r.cursor + usize::from(c.exclude_consumed_prefix);
+            for cursor in (first..r.points.len()).rev(){
                 let mut path=vec![c.from];path.extend_from_slice(&r.points[cursor..]);
-                if c.admit(&path,&mut work){retained=Some(cursor);break;}
+                if if r.roadmap{c.admit_roadmap(&path,&mut work)}else{c.admit(&path,&mut work)}{retained=Some(cursor);break;}
             }
         }
         if let Some(cursor)=retained {
             let r=self.routes.get_mut(&p.unit).unwrap();
-            if r.cursor!=cursor{r.issued=None;}
+            if r.cursor!=cursor{r.issued=None;r.consumed_prefix=false;}
             r.cursor=cursor;r.proposed=None;
             reason="retained_current_admitted_cursor";
         }else{
-            self.routes.remove(&p.unit);
+            let previous_route = self.routes.remove(&p.unit);
             if let Some(path)=local(&c,&mut work){
                 self.generation=self.generation.saturating_add(1);
-                self.routes.insert(p.unit,Intent{token,station:p.clone(),points:path[1..].to_vec(),cursor:0,generation:self.generation,proposed:None,issued:None});
+                self.routes.insert(p.unit,Intent{token,station:p.clone(),points:path[1..].to_vec(),cursor:0,generation:self.generation,proposed:None,issued:None,roadmap:false,consumed_prefix:false});
             }else{
                 reason="bounded_local_unavailable_coarse_fallback";
-                let point=super::coarse_waypoint(service,s,o,p,g);
+                let point=super::coarse_waypoint(service,s,o,p,g).filter(|point| c.first_leg_progresses(*point));
                 if point.is_some(){
-                    self.reports.insert(p.unit,NavigationReport{unit:p.unit,mission:o.key(),epoch:token.epoch,planned_at:s.tick,reason,from:Some(c.from),waypoint:point,remaining:vec![],cursor:0,generation:self.generation,candidate_paths:work.paths,segment_queries:work.segments,proposed:None,issued:None});
+                    self.account_old(&work);
+                    self.reports.insert(p.unit,NavigationReport{unit:p.unit,mission:o.key(),epoch:token.epoch,planned_at:s.tick,reason,from:Some(c.from),waypoint:point,remaining:vec![],cursor:0,generation:self.generation,candidate_paths:work.paths,segment_queries:work.segments,proposed:None,issued:None,discovery_operations:0,discovery:None});
                     return point;
                 }
-                if let Some(path)=corridor(&c,&mut work){
+                if let Some(path)=corridor_with_limit(&c,&mut work,corridor_limit){
                     reason="aggregate_current_shape_corridor";
                     self.generation=self.generation.saturating_add(1);
-                    self.routes.insert(p.unit,Intent{token,station:p.clone(),points:path[1..].to_vec(),cursor:0,generation:self.generation,proposed:None,issued:None});
+                    self.routes.insert(p.unit,Intent{token,station:p.clone(),points:path[1..].to_vec(),cursor:0,generation:self.generation,proposed:None,issued:None,roadmap:false,consumed_prefix:false});
                 }else{
-                    reason="bounded_all_navigation_stages_unavailable";
-                    self.reports.insert(p.unit,NavigationReport{unit:p.unit,mission:o.key(),epoch:token.epoch,planned_at:s.tick,reason,from:Some(c.from),waypoint:None,remaining:vec![],cursor:0,generation:self.generation,candidate_paths:work.paths,segment_queries:work.segments,proposed:None,issued:None});
-                    return None;
+                    // Debit every old attempt, including successful attempts
+                    // by earlier units. Exhaustion never vetoes their result.
+                    self.account_old(&work);accounted=true;graph_attempted=true;
+                    let before=self.discovery.used();let before_paths=self.discovery_paths;let before_legs=self.discovery_segments;
+                    let graph_radius=match &o.success{SuccessCondition::SettleFormation{stations,..}if stations.len()<=128=>stations.iter().map(|s|s.radius).fold(p.radius,f32::max),_=>f32::NAN};
+                    let mut cache=None;
+                    let found=if current_discovery_tick{roadmap_after_legacy(s,p.unit,p.position,p.radius,graph_radius,o.region,
+                        &mut self.discovery_paths,&mut self.discovery_segments,&mut work.paths,&mut work.segments,&mut self.discovery,&mut cache,|a,b|{
+                            if a == c.from && !c.first_leg_progresses(b) { return Some(false); }
+                            if !c.legal(a)||!c.legal(b)||!o.constraints.iter().all(|constraint|match constraint{HardConstraint::StayWithin{region}=>region.contains(a)&&region.contains(b),HardConstraint::NoPursuit=>true,_=>false})||!g.allows_segment(c.from,a,b){return Some(false);}
+                            let terrain=service.segment_passable(c.class,a,b,p.radius).ok().flatten();if terrain!=Some(true){return terrain;}
+                            crate::terrain_choice_facts::measure_path_shapes(s,p.unit,p.radius,&[a,b]).admission_clear()
+                        })}else{Err(LocalDetourFailure::DiscoveryBudget)};
+                    discovery_operations=self.discovery.used()-before;
+                    self.charged_paths=self.charged_paths.saturating_add(before_paths-self.discovery_paths);
+                    self.charged_segments=self.charged_segments.saturating_add(before_legs-self.discovery_segments);
+                    if let Ok(path)=found{
+                        reason="bounded_current_body_roadmap";self.generation=self.generation.saturating_add(1);
+                        self.routes.insert(p.unit,Intent{token,station:p.clone(),points:path[1..].to_vec(),cursor:0,generation:self.generation,proposed:None,issued:None,roadmap:true,consumed_prefix:false});
+                    }else{
+                        // A refusal publishes no waypoint. Remember the
+                        // already observed consumption under the same intent
+                        // so a later replan cannot recreate that stale head.
+                        if let Some(mut route) = previous_route.filter(|_| c.exclude_consumed_prefix) {
+                            route.consumed_prefix = true;
+                            route.proposed = None;
+                            self.routes.insert(p.unit, route);
+                        }
+                        reason=match found{Err(LocalDetourFailure::DiscoveryBudget)=>"roadmap_discovery_budget_unknown",Err(LocalDetourFailure::DiscoveryStorage)=>"roadmap_storage_budget_unknown",_=>"bounded_roadmap_unavailable_unknown"};
+                        self.reports.insert(p.unit,NavigationReport{unit:p.unit,mission:o.key(),epoch:token.epoch,planned_at:s.tick,reason,from:Some(c.from),waypoint:None,remaining:vec![],cursor:0,generation:self.generation,candidate_paths:work.paths,segment_queries:work.segments,proposed:None,issued:None,discovery_operations,discovery:None});
+                        self.stamp_discovery(p.unit,discovery_operations);return None;
+                    }
                 }
             }
         }
-        let r=self.routes.get(&p.unit).unwrap();let point=r.points[r.cursor];
-        self.reports.insert(p.unit,NavigationReport{unit:p.unit,mission:o.key(),epoch:token.epoch,planned_at:s.tick,reason,from:Some(c.from),waypoint:Some(point),remaining:r.points[r.cursor..].to_vec(),cursor:r.cursor,generation:r.generation,candidate_paths:work.paths,segment_queries:work.segments,proposed:None,issued:r.issued});
+        if !accounted{self.account_old(&work);}
+        let r=self.routes.get(&p.unit).unwrap();let point=r.points[r.cursor];let long=r.roadmap;
+        self.reports.insert(p.unit,NavigationReport{unit:p.unit,mission:o.key(),epoch:token.epoch,planned_at:s.tick,reason,from:Some(c.from),waypoint:Some(point),remaining:r.points[r.cursor..].to_vec(),cursor:r.cursor,generation:r.generation,candidate_paths:work.paths,segment_queries:work.segments,proposed:None,issued:r.issued,discovery_operations,discovery:None});
+        if graph_attempted||long{self.stamp_discovery(p.unit,discovery_operations);}
         Some(point)
     }
     pub fn proposal(&mut self,id:UnitId,pid:ProposalId,command:&CoreCommand,tick:Tick){
         let CoreCommand::CombatIntent{destination:Some(point),target:None,pursuit:false,..}=command else{return;};
-        if let Some(r)=self.routes.get_mut(&id).filter(|r|r.points[r.cursor]==*point){r.proposed=Some((pid,tick));if let Some(report)=self.reports.get_mut(&id){report.proposed=r.proposed;}}
+        if let Some(r)=self.routes.get_mut(&id).filter(|r|!r.consumed_prefix&&r.points[r.cursor]==*point){r.proposed=Some((pid,tick));if let Some(report)=self.reports.get_mut(&id){report.proposed=r.proposed;}}
     }
     pub fn issued(&mut self,o:&MissionOrder,s:&ActorSnapshot,commands:&[CommandProposal]){
         if self.order.as_ref()!=Some(o){return;}
@@ -348,6 +535,15 @@ impl RefugeNavigationLedger {
 #[expect(clippy::explicit_counter_loop, clippy::collapsible_if, reason = "Preserve the exact frozen legacy navigation negative control implementation.")]
 #[path="../../tests/support/refuge_screen_navigation_v12.rs"]
 mod corridor_tests;
+#[cfg(test)]
+#[path="../../tests/support/refuge_roadmap_controls.rs"]
+mod roadmap_controls;
+#[cfg(test)]
+#[path="../../tests/support/refuge_consumed_waypoint.rs"]
+mod consumed_waypoint_tests;
+#[cfg(test)]
+#[path="../../tests/support/refuge_slot1_budget.rs"]
+mod slot1_budget_tests;
 
 #[cfg(test)]
 mod tests {

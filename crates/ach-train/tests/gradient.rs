@@ -207,3 +207,75 @@ fn adam_checkpoint_resume_matches_and_descends_a_small_value_loss() {
         .0;
     assert!(final_loss < initial_loss);
 }
+
+#[test]
+fn hidden_64_ppo_and_value_gradients_match_finite_differences() {
+    let mut model = policy(64, 4);
+    for (index, parameter) in model.parameters.iter_mut().enumerate() {
+        *parameter = (((index % 17) as f32) - 8.0) * 0.025;
+    }
+    let inputs = [0.4, -0.25];
+    let mask = [true, false, true, true];
+    let probability = action_distribution(&model, &inputs, &mask).unwrap()[2];
+    let old_log_prob = probability.ln() - 0.05;
+    let (_, ppo_analytic) =
+        ppo_loss_and_gradient(&model, &inputs, &mask, 2, old_log_prob, 0.7, 0.2, 0.08).unwrap();
+
+    let total = model.parameters.len();
+    let step = (total / 16).max(1);
+    let mut sample_indices: Vec<usize> = (0..total).step_by(step).take(16).collect();
+    if *sample_indices.last().unwrap() != total - 1 {
+        sample_indices.push(total - 1);
+    }
+
+    for &index in &sample_indices {
+        let epsilon = 1.0e-3_f32;
+        let mut plus = model.clone();
+        plus.parameters[index] += epsilon;
+        let mut minus = model.clone();
+        minus.parameters[index] -= epsilon;
+        let loss_plus =
+            ppo_loss_and_gradient(&plus, &inputs, &mask, 2, old_log_prob, 0.7, 0.2, 0.08)
+                .unwrap()
+                .0;
+        let loss_minus =
+            ppo_loss_and_gradient(&minus, &inputs, &mask, 2, old_log_prob, 0.7, 0.2, 0.08)
+                .unwrap()
+                .0;
+        let numeric = (loss_plus - loss_minus) / f64::from(2.0 * epsilon);
+        let tolerance = 3.0e-3_f64.max(numeric.abs() * 4.0e-3);
+        assert!(
+            (numeric - f64::from(ppo_analytic[index])).abs() < tolerance,
+            "ppo grad mismatch at {index}: numeric={numeric} analytic={}",
+            ppo_analytic[index]
+        );
+    }
+
+    let mut value_model = policy(64, 1);
+    for (index, parameter) in value_model.parameters.iter_mut().enumerate() {
+        *parameter = (((index % 13) as f32) - 6.0) * 0.03;
+    }
+    let (_, value_analytic) = value_loss_and_gradient(&value_model, &inputs, 0.8).unwrap();
+    let v_total = value_model.parameters.len();
+    let v_step = (v_total / 16).max(1);
+    let v_indices: Vec<usize> = (0..v_total).step_by(v_step).take(16).collect();
+    for &index in &v_indices {
+        let epsilon = 1.0e-3_f32;
+        value_model.parameters[index] += epsilon;
+        let plus = value_loss_and_gradient(&value_model, &inputs, 0.8)
+            .unwrap()
+            .0;
+        value_model.parameters[index] -= 2.0 * epsilon;
+        let minus = value_loss_and_gradient(&value_model, &inputs, 0.8)
+            .unwrap()
+            .0;
+        value_model.parameters[index] += epsilon;
+        let numeric = (plus - minus) / f64::from(2.0 * epsilon);
+        let tolerance = 3.0e-3_f64.max(numeric.abs() * 4.0e-3);
+        assert!(
+            (numeric - f64::from(value_analytic[index])).abs() < tolerance,
+            "value grad mismatch at {index}: numeric={numeric} analytic={}",
+            value_analytic[index]
+        );
+    }
+}

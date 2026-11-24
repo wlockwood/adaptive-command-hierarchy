@@ -28,11 +28,39 @@ pub enum PowerStorageBasis {
     NoOverflowPrefix,
     FiniteStorageIntervalDeficit,
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PowerEnergyDemandBasis {
+    #[default]
+    MetalConstrainedCurrentRates,
+    NominalCurrentRecipes,
+}
+impl PowerEnergyDemandBasis {
+    fn is_default(&self) -> bool { *self == Self::MetalConstrainedCurrentRates }
+}
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PowerWorksetCondition { CurrentRecipesHeldConstant }
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct OwnWorkExpenseFacts {
+    pub tick: u64,
+    pub side: u8,
+    pub unit: u64,
+    pub definition: u32,
+    pub construction_project: Option<u64>,
+    pub repair_target: Option<u64>,
+    pub reclaim_target: Option<u64>,
+    pub unsupported_reclaim: bool,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct OwnPowerConsumer {
     pub unit: u64,
     pub definition: u32,
     pub paid_cloak_active: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work: Option<OwnWorkExpenseFacts>,
 }
 #[derive(Clone, Debug)]
 pub(super) struct CurrentOwnPowerConsumers {
@@ -64,6 +92,10 @@ pub struct PowerForecastRecord {
     pub tick: Tick,
     pub physical_tick: u64,
     pub basis: PowerForecastBasis,
+    #[serde(default, skip_serializing_if = "PowerEnergyDemandBasis::is_default")]
+    pub energy_demand_basis: PowerEnergyDemandBasis,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workset_condition: Option<PowerWorksetCondition>,
     pub outcome: PowerForecastOutcome,
     pub reason: PowerForecastReason,
     pub legacy_power_needed: bool,
@@ -160,6 +192,10 @@ fn estimate(r: &mut PowerForecastRecord) -> Result<(), PowerForecastReason> {
     if r.stocks.energy > r.capacity.energy {
         return Err(PowerForecastReason::StorageModelUnavailable);
     }
+    if r.energy_demand_basis == PowerEnergyDemandBasis::NominalCurrentRecipes {
+        return estimate_nominal_current_recipes(r, net_e);
+    }
+    if r.workset_condition.is_some() { return Err(PowerForecastReason::CurrentRecipeFacts); }
     let observed_net_m = finite(r.income.metal - r.upkeep.metal)?.max(0.);
     let overflow_possible =
         finite(r.stocks.energy + net_e.max(0.) * r.horizon_seconds)? > r.capacity.energy;
@@ -284,6 +320,52 @@ fn estimate(r: &mut PowerForecastRecord) -> Result<(), PowerForecastReason> {
     Ok(())
 }
 
+/// No metal-starvation credit: arbitrary additional metal cannot increase
+/// current recipes beyond these nominal remaining/rate caps. Reclaim energy is
+/// ignored, not predicted. This is conditional on the stated current workset.
+fn estimate_nominal_current_recipes(r: &mut PowerForecastRecord, net_e: f64) -> Result<(), PowerForecastReason> {
+    if r.workset_condition != Some(PowerWorksetCondition::CurrentRecipesHeldConstant) {
+        return Err(PowerForecastReason::CurrentRecipeFacts);
+    }
+    r.metal_budget_intercept = None;
+    r.metal_budget_slope = None;
+    let overflow = finite(r.stocks.energy + net_e.max(0.) * r.horizon_seconds)? > r.capacity.energy;
+    r.storage_basis = Some(if overflow { PowerStorageBasis::FiniteStorageIntervalDeficit } else { PowerStorageBasis::NoOverflowPrefix });
+    let floor = r.stocks.energy.min(r.capacity.energy);
+    r.starting_energy_floor = Some(floor);
+    let mut points=vec![0.,r.horizon_seconds];
+    for j in &r.recipes {
+        operation(&mut r.operations)?;
+        if !j.cost.valid() || !nonnegative(j.remaining) || j.remaining>1.
+            || !nonnegative(j.fraction_per_second) || j.fraction_per_second==0. {
+            return Err(PowerForecastReason::CurrentRecipeFacts);
+        }
+        let saturation=finite(j.remaining/j.fraction_per_second)?;
+        if saturation>0. && saturation<r.horizon_seconds {points.push(saturation);}
+    }
+    bounded_sort(&mut points,&mut r.operations,f64::total_cmp)?;
+    for _ in &points {operation(&mut r.operations)?;}
+    points.dedup();r.endpoints=points.len();
+    let(mut margin,mut at)=(f64::INFINITY,0.);
+    let mut scale=1_f64.max(r.stocks.energy);
+    for t in points {
+        let mut demand=0.;
+        for j in &r.recipes {
+            operation(&mut r.operations)?;
+            let fraction=j.remaining.min(finite(j.fraction_per_second*t)?);
+            demand=finite(demand+finite(j.cost.energy*fraction)?)?;
+        }
+        let supply=finite(floor+net_e*t)?;
+        scale=scale.max(supply.abs()).max(demand);
+        let candidate=finite(supply-demand)?;
+        if candidate<margin {margin=candidate;at=t;}
+    }
+    let allowance=finite(scale*1e-9*(r.operations as f64+1.))?;
+    r.minimum_margin=Some(margin);r.minimum_at_seconds=Some(at);r.numerical_allowance=Some(allowance);
+    r.outcome=if margin>allowance {PowerForecastOutcome::EstimatedNotEnergyLimited} else {PowerForecastOutcome::NotEstablished};
+    Ok(())
+}
+
 pub(super) fn forecast(mut record: PowerForecastRecord) -> PowerForecastRecord {
     if let Err(reason) = estimate(&mut record) {
         record.outcome = PowerForecastOutcome::Unavailable;
@@ -309,6 +391,7 @@ mod tests {
             tick: Tick(6480),
             physical_tick: 6480,
             basis: PowerForecastBasis::ConstantObservedRates,
+            energy_demand_basis: PowerEnergyDemandBasis::default(),workset_condition:None,
             outcome: PowerForecastOutcome::Unavailable,
             reason: PowerForecastReason::None,
             legacy_power_needed: true,
@@ -473,5 +556,55 @@ mod tests {
         let r = forecast(r);
         assert_eq!(r.reason, PowerForecastReason::Bounds);
         assert_eq!(r.operations, MAX_OPERATIONS);
+    }    #[test]
+    fn utility_reclaim_nominal_envelope_has_no_metal_starvation_credit() {
+        let mut old=record(vec![recipe(1,10.,100.,1.,1.)]);
+        old.stocks=ResourceAmount::new(0.,50.);
+        old.income=ResourceAmount::default(); old.horizon_seconds=1.;
+        let legacy=forecast(old.clone());
+        assert_eq!(legacy.outcome,PowerForecastOutcome::EstimatedNotEnergyLimited);
+        old.energy_demand_basis=PowerEnergyDemandBasis::NominalCurrentRecipes;
+        old.workset_condition=Some(PowerWorksetCondition::CurrentRecipesHeldConstant);
+        let r=forecast(old.clone());
+        assert_eq!(r.outcome,PowerForecastOutcome::NotEstablished);
+        assert_eq!(r.minimum_margin,Some(-50.)); assert_eq!(r.minimum_at_seconds,Some(1.));
+        assert_eq!(r.metal_budget_intercept,None);assert_eq!(r.metal_budget_slope,None);
+        assert_eq!(r.stocks.metal,0.);assert_eq!(r.income.metal,0.);
+        // Even arbitrary positive metal does not lower this energy overbound.
+        for metal in [1.,10.,100.,1e12] {
+            let mut changed=old.clone(); changed.stocks.metal=metal;changed.income.metal=metal;
+            assert_eq!(forecast(changed).minimum_margin,r.minimum_margin);
+        }
     }
+
+    #[test]
+    fn utility_reclaim_nominal_saturation_and_storage_bounds_are_exact() {
+        let mut x=record(vec![recipe(1,10.,80.,0.5,0.5),recipe(2,20.,20.,1.,0.25)]);
+        x.energy_demand_basis=PowerEnergyDemandBasis::NominalCurrentRecipes;
+        x.workset_condition=Some(PowerWorksetCondition::CurrentRecipesHeldConstant);
+        x.horizon_seconds=4.;x.stocks.energy=100.;x.income.energy=15.;
+        // t=0:100,t=1:70,t=4:100. Exact minimum is first saturation.
+        let r=forecast(x.clone());
+        assert_eq!(r.minimum_margin,Some(70.));assert_eq!(r.minimum_at_seconds,Some(1.));
+        assert_eq!(r.endpoints,3);assert_eq!(r.outcome,PowerForecastOutcome::EstimatedNotEnergyLimited);
+        x.capacity.energy=110.;
+        let overflow=forecast(x);assert_eq!(overflow.storage_basis,Some(PowerStorageBasis::FiniteStorageIntervalDeficit));
+        assert_eq!(overflow.minimum_margin,Some(70.));
+    }
+
+    #[test]
+    fn utility_reclaim_new_mode_requires_literal_condition_and_knownness() {
+        let base=record(vec![recipe(1,10.,20.,1.,1.)]);
+        let old=forecast(base.clone());
+        let wire=serde_json::to_value(&old).unwrap();
+        assert!(wire.get("energy_demand_basis").is_none());assert!(wire.get("workset_condition").is_none());
+        for k in 0..4 {
+            let mut r=base.clone();r.energy_demand_basis=PowerEnergyDemandBasis::NominalCurrentRecipes;
+            r.workset_condition=Some(PowerWorksetCondition::CurrentRecipesHeldConstant);
+            match k {0=>r.current_consumer_facts_known=false,1=>r.current_recipe_facts_known=false,
+                2=>r.current_rate_facts_known=false,_=>r.workset_condition=None}
+            assert_eq!(forecast(r).outcome,PowerForecastOutcome::Unavailable);
+        }
+    }
+
 }

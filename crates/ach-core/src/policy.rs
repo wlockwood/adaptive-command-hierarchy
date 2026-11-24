@@ -4,10 +4,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
 pub const POLICY_SCHEMA_VERSION: u32 = 1;
-const MAX_INPUTS: usize = 96;
+const MAX_INPUTS: usize = 256;
 const MAX_ACTIONS: usize = 16;
-const MAX_HIDDEN: usize = 32;
-const MAX_PARAMETERS: usize = 4096;
+const MAX_HIDDEN: usize = 256;
+const MAX_PARAMETERS: usize = 65_536;
 
 /// A dense tanh MLP with a stable flat parameter layout.
 ///

@@ -1,5 +1,5 @@
 //! Construction admission from legal actor knowledge and immutable public map.
-use super::{ProposedFootprint, ThreatScan, scan_threats, segment_clear};
+use super::{ProposedFootprint, ThreatScan, segment_clear};
 use ach_core::{
     opening::BuildFacing,
     terrain::{TerrainObstacle, TerrainService},
@@ -801,6 +801,24 @@ pub fn assess_construction_site(
     losses: &[LostConstructionSite],
     reserved: &[ProposedFootprint],
 ) -> Result<ConstructionSiteAssessment, CoreError> {
+    assess_construction_site_with_capture(s, m, c, builder, definition, position, facing, home, cfg, losses, reserved, None)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn assess_construction_site_with_capture(
+    s: &ActorSnapshot,
+    m: &CompiledMap,
+    c: &WorldCatalog,
+    builder: UnitId,
+    definition: &str,
+    position: Point2,
+    facing: BuildFacing,
+    home: Point2,
+    cfg: &ConstructionSafetyConfig,
+    losses: &[LostConstructionSite],
+    reserved: &[ProposedFootprint],
+    mut capture: Option<&mut super::construction_safety_capture::ConstructionSafetyTrace>,
+) -> Result<ConstructionSiteAssessment, CoreError> {
     s.validate()?;
     let result = |status, route, seconds, value| ConstructionSiteAssessment {
         status,
@@ -832,12 +850,20 @@ pub fn assess_construction_site(
     if !b.strategic.build_options.iter().any(|n| n == definition) || !target.strategic.is_building {
         return Err(CoreError::InvalidTarget);
     }
+    if let Some(trace) = capture.as_deref_mut() {
+        trace.requested_site = Some(position);
+        trace.facing = Some(facing);
+    }
     let snapped = placement::snap_position(
         Vec2::new(position.x, position.z),
         target.strategic.footprint,
         native(facing),
     );
     let position = Point2::new(snapped.x, snapped.z);
+    if let Some(trace) = capture.as_deref_mut() {
+        trace.builder(own, b.movement.radius);
+        trace.actual_site = Some(position);
+    }
     if target.strategic.extracts_metal > 0.
         && let Some(node) =
             m.nearest_metal_node(position.x, position.z, target.strategic.extract_range)
@@ -907,7 +933,12 @@ pub fn assess_construction_site(
         .filter(|w| w.damage > 0.)
         .map(|w| w.range)
         .fold(0., f32::max);
-    let ThreatScan::Discs(discs) = scan_threats(s, b.movement.radius, Some(unknown))? else {
+    use super::construction_safety_capture::{SafetyThreatScan, SafetyBoundProvenance, SafetyRefusalBranch};
+    let body_capture = capture.as_deref_mut().map(|trace| {
+        trace.body_scan.insert(SafetyThreatScan::new(Some(unknown), SafetyBoundProvenance::ClosedCatalogDamagingMaximum))
+    });
+    let ThreatScan::Discs(discs) = super::builder_work::scan_threats_with_capture(s, b.movement.radius, Some(unknown), body_capture)? else {
+        if let Some(trace) = capture.as_deref_mut() { trace.refusal_branch = SafetyRefusalBranch::BodyScanUnbounded; }
         return Ok(result(ConstructionSiteStatus::UnsafeThreat, vec![], 0., 0.));
     };
     // A builder can stand outside a weapon envelope while the wider planned
@@ -915,15 +946,16 @@ pub fn assess_construction_site(
     // body, and independently protect the complete prospective footprint.
     let [site_x, site_z] = native(facing).rotated_footprint(target.strategic.footprint);
     let site_radius = (site_x as f32 * 8.).hypot(site_z as f32 * 8.);
-    let ThreatScan::Discs(site_discs) = scan_threats(s, site_radius, Some(unknown))? else {
+    let site_capture = capture.as_deref_mut().map(|trace| {
+        trace.site_radius = Some(site_radius);
+        trace.rotated_site_footprint = Some([site_x as u32, site_z as u32]);
+        trace.site_scan.insert(SafetyThreatScan::new(Some(unknown), SafetyBoundProvenance::ClosedCatalogDamagingMaximum))
+    });
+    let ThreatScan::Discs(site_discs) = super::builder_work::scan_threats_with_capture(s, site_radius, Some(unknown), site_capture)? else {
+        if let Some(trace) = capture.as_deref_mut() { trace.refusal_branch = SafetyRefusalBranch::SiteScanUnbounded; }
         return Ok(result(ConstructionSiteStatus::UnsafeThreat, vec![], 0., 0.));
     };
-    if !segment_clear(&site_discs, position, position) {
-        return Ok(result(ConstructionSiteStatus::UnsafeThreat, vec![], 0., 0.));
-    }
-    if !segment_clear(&discs, position, position)
-        || !segment_clear(&discs, own.position, own.position)
-    {
+    if !construction_threat_sites_clear(&discs, &site_discs, position, own.position, capture) {
         return Ok(result(ConstructionSiteStatus::UnsafeThreat, vec![], 0., 0.));
     }
     let mut placement_boxes = public_boxes(s, m, c, builder, &[]);
@@ -1050,4 +1082,25 @@ pub fn assess_construction_site(
         seconds,
         escorts,
     ))
+}
+
+/// Original ordered predicates; a sink only names the already returned branch.
+pub(super) fn construction_threat_sites_clear(
+    body: &[super::ThreatDisc], site: &[super::ThreatDisc], position: Point2, builder: Point2,
+    mut capture: Option<&mut super::construction_safety_capture::ConstructionSafetyTrace>,
+) -> bool {
+    use super::construction_safety_capture::SafetyRefusalBranch as B;
+    if !segment_clear(site, position, position) {
+        if let Some(trace) = capture.as_deref_mut() { trace.refusal_branch = B::SiteFootprint; }
+        return false;
+    }
+    if !segment_clear(body, position, position) {
+        if let Some(trace) = capture.as_deref_mut() { trace.refusal_branch = B::SiteCenter; }
+        return false;
+    }
+    if !segment_clear(body, builder, builder) {
+        if let Some(trace) = capture { trace.refusal_branch = B::BuilderCenter; }
+        return false;
+    }
+    true
 }

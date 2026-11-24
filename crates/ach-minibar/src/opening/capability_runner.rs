@@ -9,6 +9,8 @@ const MAX_RECORDS: usize = 256;
 const POLL_TICKS: u64 = 30;
 #[path = "whole_job_factory_batch.rs"]
 mod factory_batch;
+#[path = "observed_delivery_runner.rs"]
+mod observed_delivery;
 
 #[cfg(test)]
 #[path = "capability_host_tests.rs"]
@@ -25,6 +27,7 @@ pub enum CapabilityWorkState {
     ReleasedUnenrolled,
     ReleasedReserve,
     ResetPending,
+    AwaitingAssembly,
     ReadyForRequest,
     ReadyElsewhere,
     Lost,
@@ -77,6 +80,8 @@ pub struct CapabilitySupplyReport {
     pub capture_record_limit: Option<usize>,
     pub omitted_objectives: u64,
     pub last_advisor_error: Option<supply::SupplyReason>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observed_delivery: Option<observed_delivery::ObservedDeliveryReport>,
 }
 #[derive(Clone)]
 struct RequestState {
@@ -95,6 +100,7 @@ pub(super) struct CapabilitySupplyRuntime {
     catalog_revision: u64,
     requests: BTreeMap<(PlatoonId, MissionKey), RequestState>,
     work: BTreeMap<usize, BoundWork>,
+    observed_delivery: Option<observed_delivery::ObservedDeliveryRuntime>,
     next_request: u64,
     last_poll: Option<Tick>,
     records: Vec<CapabilitySupplyRecord>,
@@ -186,6 +192,7 @@ impl CapabilitySupplyRuntime {
             catalog_revision,
             requests: BTreeMap::new(),
             work: BTreeMap::new(),
+            observed_delivery: None,
             next_request: 1,
             last_poll: None,
             records: vec![],
@@ -214,6 +221,7 @@ impl CapabilitySupplyRuntime {
             capture_record_limit: (self.record_limit != MAX_RECORDS).then_some(self.record_limit),
             omitted_objectives: self.omitted,
             last_advisor_error: self.last_error,
+            observed_delivery: self.observed_delivery.as_ref().map(|runtime| runtime.report()),
         }
     }
     fn record(&mut self, row: CapabilitySupplyRecord) {
@@ -227,6 +235,12 @@ impl CapabilitySupplyRuntime {
         self.work
             .values()
             .filter(|w| w.row.platoon == platoon && w.row.state.suppresses_duplicate())
+            .filter(|w| {
+                self.observed_delivery
+                    .as_ref()
+                    .and_then(|d| d.latest.get(&w.row.job))
+                    .is_none_or(|fact| fact.binding_current)
+            })
             .map(|w| w.row.offer.nominal_source_value)
             .sum()
     }
@@ -237,6 +251,14 @@ impl CapabilitySupplyRuntime {
         phase: &str,
         reasons: Vec<supply::SupplyReason>,
     ) {
+        if let Some(delivery) = &mut self.observed_delivery
+            && let Some(shortfall) = request.raw.filter(|value| *value > 0.)
+        {
+            let binding = &request.demand.binding;
+            delivery.source_event(tick, "request", format!("request:{}:{}", binding.request.0, binding.revision), serde_json::json!({
+                "binding": binding, "platoon": request.platoon, "shortfall": shortfall,
+            }));
+        }
         self.record(CapabilitySupplyRecord {
             tick,
             request: request.demand.binding.request,
@@ -256,6 +278,12 @@ impl CapabilitySupplyRuntime {
     }
     fn work_record(&mut self, tick: Tick, index: usize, phase: &str) {
         let w = &self.work[&index].row;
+        if phase == "appended" && let Some(delivery) = &mut self.observed_delivery {
+            delivery.source_event(tick, "admission", format!("admission:{}", w.job.0), serde_json::json!({
+                "binding": w.binding, "platoon": w.platoon, "job": w.job,
+                "producer": w.offer.key.producer, "definition": w.offer.key.definition, "cost": w.offer.cost,
+            }));
+        }
         self.record(CapabilitySupplyRecord {
             tick,
             request: w.binding.request,
@@ -367,7 +395,10 @@ impl CapabilitySupplyRuntime {
             }
             let r = self.requests.get_mut(&key).expect("inserted above");
             let gap = view.ready_shortfall.unwrap_or(0.);
-            if r.raw != view.ready_shortfall || r.demand.priority != view.priority {
+            let paid_fulfillment = view.ready_shortfall == Some(0.)
+                && self.observed_delivery.as_ref().is_some_and(|delivery|
+                    delivery.fulfilled(&r.demand.binding));
+            if !paid_fulfillment && (r.raw != view.ready_shortfall || r.demand.priority != view.priority) {
                 if let Some(revision) = r.demand.binding.revision.checked_add(1) {
                     r.demand.binding.revision = revision;
                 } else {
@@ -381,6 +412,17 @@ impl CapabilitySupplyRuntime {
             // Original expiry can shorten, never extend.
             r.demand.binding.expires = Tick(r.demand.binding.expires.0.min(view.expires.0));
             r.demand.canceled = !gap.is_finite() || gap <= 0. || view.ready_shortfall.is_none();
+        }
+    }
+
+    fn retain_learned_views(
+        &self,
+        views: &mut Vec<super::super::OpeningSupplyDemandView>,
+        learned_scope: Option<&BTreeSet<MissionKey>>,
+    ) {
+        if let Some(scope) = learned_scope {
+            views.retain(|view| scope.contains(&view.mission)
+                || self.requests.contains_key(&(view.platoon, view.mission)));
         }
     }
     fn observe(&mut self, host: &OpeningHost, s: &ActorSnapshot) {
@@ -414,7 +456,11 @@ impl CapabilitySupplyRuntime {
                                                 && !status.terminal()
                                                 && m.key() == work.row.binding.mission
                                         });
-                                    if same {
+                                    if same && self.observed_delivery.as_ref().is_some_and(|delivery|
+                                        !delivery.ready_for(unit, work.row.binding.mission))
+                                    {
+                                        CapabilityWorkState::AwaitingAssembly
+                                    } else if same {
                                         CapabilityWorkState::ReadyForRequest
                                     } else {
                                         CapabilityWorkState::ReadyElsewhere
@@ -450,6 +496,37 @@ impl CapabilitySupplyRuntime {
 }
 
 impl OpeningHost {
+    pub(super) fn refresh_operations_policy_supply(&mut self, s: &ActorSnapshot) {
+        let (Some(operations), Some(runtime)) = (&mut self.operations, &self.capability_supply) else {
+            return;
+        };
+        if !operations.learned_poll_due(s.tick) { return }
+        let pending = runtime.work.values().filter(|w| {
+            w.row.state.suppresses_duplicate() && s.tick < w.row.binding.expires
+        }).count() as u32;
+        let (arrived, at_risk) = runtime.recent_operations_feedback(s.tick);
+        let pending_by_platoon = self
+            .team
+            .missions()
+            .into_iter()
+            .map(|(platoon, ..)| (platoon, runtime.pending_value(platoon)))
+            .collect();
+        operations.observe_learned_supply(
+            s,
+            &runtime.products,
+            pending,
+            arrived,
+            at_risk,
+            pending_by_platoon,
+        );
+    }
+
+    fn learned_supply_scope(&self, s: &ActorSnapshot) -> Option<BTreeSet<MissionKey>> {
+        let operations = self.operations.as_ref().filter(|op| op.learned_policy_active())?;
+        Some(self.team.missions().into_iter()
+            .filter(|(_, order, status, _)| !status.terminal() && operations.allows_new_supply(order, s))
+            .map(|(_, order, ..)| order.key()).collect())
+    }
     /// Called with the actual taken feedback, not the emptied Host field.
     pub(super) fn observe_capability_feedback(
         &mut self,
@@ -568,7 +645,9 @@ impl OpeningHost {
             runtime.last_error = Some(supply::SupplyReason::UnknownFunding);
             return Ok(None);
         };
-        let views = self.capability_views(s)?;
+        let learned_scope = self.learned_supply_scope(s);
+        let mut views = self.capability_views(s)?;
+        runtime.retain_learned_views(&mut views, learned_scope.as_ref());
         let authorization = self
             .ledger
             .authorization(AuthorizationId(1))
@@ -599,7 +678,8 @@ impl OpeningHost {
         let mut requests: Vec<_> = runtime
             .requests
             .values()
-            .filter(|r| !r.demand.canceled && s.tick < r.demand.binding.expires)
+            .filter(|r| runtime.request_allowed(r.demand.binding.mission) && !r.demand.canceled && s.tick < r.demand.binding.expires)
+            .filter(|r| learned_scope.as_ref().is_none_or(|scope| scope.contains(&r.demand.binding.mission)))
             .cloned()
             .collect();
         requests.sort_by_key(|r| {
@@ -776,7 +856,9 @@ impl OpeningHost {
                 runtime.last_error = Some(supply::SupplyReason::UnknownFunding);
                 return Ok(vec![]);
             };
-            let views = self.capability_views(s)?;
+            let learned_scope = self.learned_supply_scope(s);
+            let mut views = self.capability_views(s)?;
+            runtime.retain_learned_views(&mut views, learned_scope.as_ref());
             let authorization = self
                 .ledger
                 .authorization(AuthorizationId(1))
@@ -807,7 +889,8 @@ impl OpeningHost {
             let mut requests: Vec<_> = runtime
                 .requests
                 .values()
-                .filter(|r| !r.demand.canceled && s.tick < r.demand.binding.expires)
+                .filter(|r| runtime.request_allowed(r.demand.binding.mission) && !r.demand.canceled && s.tick < r.demand.binding.expires)
+                .filter(|r| learned_scope.as_ref().is_none_or(|scope| scope.contains(&r.demand.binding.mission)))
                 .cloned()
                 .collect();
             requests.sort_by_key(|r| {
@@ -952,6 +1035,7 @@ impl OpeningHost {
         };
         let key = &w.row.offer.key;
         if w.row.state != CapabilityWorkState::Unsubmitted
+            || !runtime.request_allowed(w.row.binding.mission)
             || producer != key.producer
             || s.tick >= w.row.offer.expires
             || runtime.quarantined_producer(producer, Some(index))

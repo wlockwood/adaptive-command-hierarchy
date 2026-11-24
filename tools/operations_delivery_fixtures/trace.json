@@ -1,0 +1,380 @@
+{
+  "schema": "operations-delivery-v1",
+  "manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "source_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "build_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "policy_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "case_id": "portable-positive",
+  "complete": true,
+  "overflow": false,
+  "events": [
+    {
+      "id": "candidate",
+      "kind": "candidate",
+      "tick": 10,
+      "objective": "defend",
+      "actor_visible": true,
+      "snapshot": "snapshot-a",
+      "certainty": "actionable"
+    },
+    {
+      "id": "mission",
+      "kind": "mission",
+      "tick": 11,
+      "candidate": "candidate",
+      "owner": "ops",
+      "mission": [
+        1,
+        2
+      ],
+      "objective": "defend",
+      "capability": "ground",
+      "platoon": "platoon-",
+      "region": "region-",
+      "reporter": "mission-1",
+      "reporter_epoch": 10
+    },
+    {
+      "id": "request",
+      "kind": "request",
+      "tick": 12,
+      "binding": "mission",
+      "mission": [
+        1,
+        2
+      ],
+      "capability": "ground",
+      "shortfall": 37.248732,
+      "request_key": [1, 0],
+      "deadline": 30
+    },
+    {
+      "id": "admission",
+      "kind": "admission",
+      "tick": 13,
+      "request": "request",
+      "producer": [
+        5,
+        3
+      ],
+      "job": "job-1"
+    },
+    {
+      "id": "payment",
+      "kind": "payment",
+      "tick": 14,
+      "admission": "admission",
+      "ledger": "ledger-1",
+      "amount": {
+        "metal": 50.12,
+        "energy": 19.93
+      },
+      "engine": true,
+      "producer": [
+        5,
+        3
+      ],
+      "job": "job-1"
+    },
+    {
+      "id": "production",
+      "kind": "production",
+      "tick": 16,
+      "payment": "payment",
+      "product": [
+        7,
+        4
+      ],
+      "capability": "ground",
+      "engine": true,
+      "producer": [
+        5,
+        3
+      ],
+      "job": "job-1"
+    },
+    {
+      "id": "candidate2",
+      "kind": "candidate",
+      "tick": 17,
+      "objective": "raid",
+      "actor_visible": true,
+      "snapshot": "snapshot-b",
+      "certainty": "actionable"
+    },
+    {
+      "id": "mission2",
+      "kind": "mission",
+      "tick": 18,
+      "candidate": "candidate2",
+      "owner": "ops",
+      "mission": [
+        2,
+        0
+      ],
+      "objective": "raid",
+      "capability": "ground",
+      "platoon": "platoon-2",
+      "region": "region-2",
+      "reporter": "mission-2",
+      "reporter_epoch": 2
+    },
+    {
+      "id": "release",
+      "kind": "release",
+      "tick": 20,
+      "production": "production",
+      "product": [
+        7,
+        4
+      ],
+      "release_id": "release-1"
+    },
+    {
+      "id": "join",
+      "kind": "join",
+      "tick": 23,
+      "binding": "mission",
+      "release": "release",
+      "reset_tick": 22,
+      "mission": [
+        1,
+        2
+      ],
+      "objective": "defend",
+      "capability": "ground",
+      "product": [
+        7,
+        4
+      ],
+      "controller": "mission-1",
+      "epoch": 10,
+      "region": "region-",
+      "platoon": "platoon-",
+      "assigned_tick": 21,
+      "reset_acks": [
+        "move-",
+        "target-"
+      ]
+    },
+    {
+      "id": "join2",
+      "kind": "join",
+      "tick": 24,
+      "binding": "mission2",
+      "release": null,
+      "reset_tick": 24,
+      "mission": [
+        2,
+        0
+      ],
+      "objective": "raid",
+      "capability": "ground",
+      "product": [
+        8,
+        1
+      ],
+      "controller": "mission-2",
+      "epoch": 2,
+      "region": "region-2",
+      "platoon": "platoon-2",
+      "assigned_tick": 23,
+      "reset_acks": [
+        "move-2",
+        "target-2"
+      ]
+    },
+    {
+      "id": "arrival",
+      "kind": "arrival",
+      "tick": 27,
+      "join": "join",
+      "mission": [
+        1,
+        2
+      ],
+      "region": "region-",
+      "request": "request",
+      "timing": "on_time",
+      "engine": true,
+      "product": [
+        7,
+        4
+      ],
+      "controller": "mission-1",
+      "epoch": 10
+    },
+    {
+      "id": "arrival2",
+      "kind": "arrival",
+      "tick": 27,
+      "join": "join2",
+      "mission": [
+        2,
+        0
+      ],
+      "region": "region-2",
+      "request": null,
+      "timing": null,
+      "engine": true,
+      "product": [
+        8,
+        1
+      ],
+      "controller": "mission-2",
+      "epoch": 2
+    },
+    {
+      "id": "pressure",
+      "kind": "pressure",
+      "tick": 28,
+      "objective": "defend",
+      "hostile": [
+        90,
+        1
+      ],
+      "engine": true
+    },
+    {
+      "id": "effect",
+      "kind": "effect",
+      "tick": 28,
+      "join": "join",
+      "arrival": "arrival",
+      "pressure": "pressure",
+      "native_id": "shot-",
+      "engine": true,
+      "native_action": "launch",
+      "hostile": [
+        90,
+        1
+      ],
+      "objective": "defend",
+      "mission": [
+        1,
+        2
+      ],
+      "product": [
+        7,
+        4
+      ],
+      "controller": "mission-1",
+      "epoch": 10
+    },
+    {
+      "id": "pressure2",
+      "kind": "pressure",
+      "tick": 29,
+      "objective": "raid",
+      "hostile": [
+        91,
+        2
+      ],
+      "engine": true
+    },
+    {
+      "id": "effect2",
+      "kind": "effect",
+      "tick": 29,
+      "join": "join2",
+      "arrival": "arrival2",
+      "pressure": "pressure2",
+      "native_id": "shot-2",
+      "engine": true,
+      "native_action": "launch",
+      "hostile": [
+        91,
+        2
+      ],
+      "objective": "raid",
+      "mission": [
+        2,
+        0
+      ],
+      "product": [
+        8,
+        1
+      ],
+      "controller": "mission-2",
+      "epoch": 2
+    },
+    {
+      "id": "participation",
+      "kind": "participation",
+      "tick": 30,
+      "start": 27,
+      "effect": "effect",
+      "objective": "defend",
+      "mission": [
+        1,
+        2
+      ],
+      "engine": true,
+      "product": [
+        7,
+        4
+      ],
+      "controller": "mission-1",
+      "epoch": 10
+    },
+    {
+      "id": "participation2",
+      "kind": "participation",
+      "tick": 30,
+      "start": 27,
+      "effect": "effect2",
+      "objective": "raid",
+      "mission": [
+        2,
+        0
+      ],
+      "engine": true,
+      "product": [
+        8,
+        1
+      ],
+      "controller": "mission-2",
+      "epoch": 2
+    },
+    {
+      "id": "report",
+      "kind": "report",
+      "tick": 31,
+      "cause": "effect",
+      "mission": [
+        1,
+        2
+      ],
+      "reporter": "mission-1",
+      "sequence": 1,
+      "reporter_epoch": 10
+    },
+    {
+      "id": "decision",
+      "kind": "decision",
+      "tick": 33,
+      "report": "report",
+      "mission": [
+        1,
+        2
+      ],
+      "owner": "ops",
+      "action": "continue",
+      "applied": true
+    }
+  ],
+  "metrics": {
+    "first_effect_tick": 28,
+    "losses": 1,
+    "spend": {
+      "metal": 50.12,
+      "energy": 19.93
+    },
+    "mission_churn": 0,
+    "objective_outcomes": {
+      "defend": 1,
+      "raid": 0
+    }
+  },
+  "last_tick": 50
+}

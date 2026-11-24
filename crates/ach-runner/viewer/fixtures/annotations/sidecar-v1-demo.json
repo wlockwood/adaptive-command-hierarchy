@@ -1,0 +1,409 @@
+{
+  "annotations": [
+    {
+      "actor_side": 0,
+      "annotation_id": "demo-1",
+      "authorized_sacrifice": false,
+      "comparison": null,
+      "confidence": "medium",
+      "created_at": "2026-11-13T09:00:00Z",
+      "decision": {
+        "detail_hash": "a4dfd230",
+        "event": "mode_change",
+        "platoon": "2",
+        "side": 0,
+        "tick": 1200,
+        "tier": "squad"
+      },
+      "finding": "wrong_mode",
+      "identity": {
+        "bundle": {
+          "id": "synthetic-bundle-A",
+          "sha256": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+          "version": "1.0.0"
+        },
+        "policy": {
+          "id": "synthetic-policy-v3",
+          "sha256": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+          "version": "3"
+        },
+        "replay": {
+          "final_tick": 3000,
+          "id": "synthetic-replay-0001",
+          "id_source": "supplied",
+          "name": "synthetic-demo-replay",
+          "seed": 7,
+          "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "ticks_per_second": 30
+        }
+      },
+      "judgment": "preference",
+      "notes": [
+        {
+          "actor_knowledge": "known",
+          "origin": "actor_view",
+          "text": "A contact was listed 400 units ahead with radar-only visibility."
+        }
+      ],
+      "preferred_alternative": {
+        "candidate_ref": "mode:advance",
+        "kind": "mode",
+        "label": "advance",
+        "legality": "recorded_candidate",
+        "uses_referee_facts": false
+      },
+      "ratings": {
+        "effectiveness": {
+          "score": 2,
+          "status": "rated"
+        },
+        "efficiency": {
+          "score": 3,
+          "status": "rated"
+        },
+        "sanity": {
+          "score": 4,
+          "status": "rated"
+        }
+      },
+      "reason": "Held while the objective required advancing; an advance mode was in the recorded candidates.",
+      "responsible_tier": "squad",
+      "subject": {
+        "mission": {
+          "id": "m-synthetic-7",
+          "revision": 3
+        },
+        "platoon": "2",
+        "squad": null,
+        "unit": "4411",
+        "unit_kind": "own_unit"
+      },
+      "tick": 1250,
+      "training_use": "none",
+      "view": "actor"
+    },
+    {
+      "actor_side": 0,
+      "annotation_id": "demo-2",
+      "authorized_sacrifice": false,
+      "comparison": null,
+      "confidence": "high",
+      "created_at": "2026-11-13T09:00:00Z",
+      "decision": {
+        "detail_hash": "4b74f899",
+        "event": "mission_report",
+        "platoon": "2",
+        "side": 0,
+        "tick": 1800,
+        "tier": "operations"
+      },
+      "finding": null,
+      "identity": {
+        "bundle": {
+          "id": "synthetic-bundle-A",
+          "sha256": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+          "version": "1.0.0"
+        },
+        "policy": {
+          "id": "synthetic-policy-v3",
+          "sha256": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+          "version": "3"
+        },
+        "replay": {
+          "final_tick": 3000,
+          "id": "synthetic-replay-0001",
+          "id_source": "supplied",
+          "name": "synthetic-demo-replay",
+          "seed": 7,
+          "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "ticks_per_second": 30
+        }
+      },
+      "judgment": "unusual_but_effective",
+      "notes": [],
+      "preferred_alternative": null,
+      "ratings": {
+        "effectiveness": {
+          "score": 5,
+          "status": "rated"
+        },
+        "efficiency": {
+          "score": 4,
+          "status": "rated"
+        },
+        "sanity": {
+          "score": 3,
+          "status": "rated"
+        }
+      },
+      "reason": "Unconventional detour kept the escort alive and still met the deadline.",
+      "responsible_tier": "platoon",
+      "subject": {
+        "mission": {
+          "id": "m-synthetic-7",
+          "revision": 3
+        },
+        "platoon": "2",
+        "squad": null,
+        "unit": "4412",
+        "unit_kind": "own_unit"
+      },
+      "tick": 1850,
+      "training_use": "none",
+      "view": "actor"
+    },
+    {
+      "actor_side": 0,
+      "annotation_id": "demo-3",
+      "authorized_sacrifice": false,
+      "comparison": {
+        "other": {
+          "label": "sibling branch from the same initial situation",
+          "tick": null
+        },
+        "relation": "tie"
+      },
+      "confidence": "low",
+      "created_at": "2026-11-13T09:00:00Z",
+      "decision": {
+        "detail_hash": "a4dfd230",
+        "event": "mode_change",
+        "platoon": "2",
+        "side": 0,
+        "tick": 1200,
+        "tier": "squad"
+      },
+      "finding": null,
+      "identity": {
+        "bundle": {
+          "id": "synthetic-bundle-A",
+          "sha256": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+          "version": "1.0.0"
+        },
+        "policy": {
+          "id": "synthetic-policy-v3",
+          "sha256": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+          "version": "3"
+        },
+        "replay": {
+          "final_tick": 3000,
+          "id": "synthetic-replay-0001",
+          "id_source": "supplied",
+          "name": "synthetic-demo-replay",
+          "seed": 7,
+          "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "ticks_per_second": 30
+        }
+      },
+      "judgment": "tie",
+      "notes": [],
+      "preferred_alternative": null,
+      "ratings": {
+        "effectiveness": {
+          "score": 3,
+          "status": "rated"
+        },
+        "efficiency": {
+          "score": 3,
+          "status": "rated"
+        },
+        "sanity": {
+          "score": 3,
+          "status": "rated"
+        }
+      },
+      "reason": "Both branches reach the objective with similar cost; no clear preference.",
+      "responsible_tier": "operations",
+      "subject": {
+        "mission": {
+          "id": "m-synthetic-7",
+          "revision": 3
+        },
+        "platoon": "2",
+        "squad": null,
+        "unit": null,
+        "unit_kind": null
+      },
+      "tick": 1850,
+      "training_use": "none",
+      "view": "actor"
+    },
+    {
+      "actor_side": 0,
+      "annotation_id": "demo-4",
+      "authorized_sacrifice": false,
+      "comparison": null,
+      "confidence": "low",
+      "created_at": "2026-11-13T09:00:00Z",
+      "decision": {
+        "detail_hash": "ff3cad0b",
+        "event": "platoon_plan",
+        "platoon": "3",
+        "side": 0,
+        "tick": 2400,
+        "tier": "platoon"
+      },
+      "finding": null,
+      "identity": {
+        "bundle": {
+          "id": "synthetic-bundle-A",
+          "sha256": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+          "version": "1.0.0"
+        },
+        "policy": {
+          "id": "synthetic-policy-v3",
+          "sha256": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+          "version": "3"
+        },
+        "replay": {
+          "final_tick": 3000,
+          "id": "synthetic-replay-0001",
+          "id_source": "supplied",
+          "name": "synthetic-demo-replay",
+          "seed": 7,
+          "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "ticks_per_second": 30
+        }
+      },
+      "judgment": "cannot_judge",
+      "notes": [],
+      "preferred_alternative": null,
+      "ratings": {
+        "effectiveness": {
+          "score": null,
+          "status": "cannot_judge"
+        },
+        "efficiency": {
+          "score": null,
+          "status": "cannot_judge"
+        },
+        "sanity": {
+          "score": null,
+          "status": "cannot_judge"
+        }
+      },
+      "reason": "Withdrawal reason depends on information the recording does not show.",
+      "responsible_tier": "platoon",
+      "subject": {
+        "mission": {
+          "id": "m-synthetic-9",
+          "revision": "r1"
+        },
+        "platoon": "3",
+        "squad": null,
+        "unit": null,
+        "unit_kind": null
+      },
+      "tick": 2450,
+      "training_use": "none",
+      "view": "actor"
+    },
+    {
+      "actor_side": null,
+      "annotation_id": "demo-5",
+      "authorized_sacrifice": true,
+      "comparison": null,
+      "confidence": "medium",
+      "created_at": "2026-11-13T09:00:00Z",
+      "decision": {
+        "detail_hash": "a4dfd230",
+        "event": "mode_change",
+        "platoon": "2",
+        "side": 0,
+        "tick": 1200,
+        "tier": "squad"
+      },
+      "finding": "missing_information",
+      "identity": {
+        "bundle": {
+          "id": "synthetic-bundle-A",
+          "sha256": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+          "version": "1.0.0"
+        },
+        "policy": {
+          "id": "synthetic-policy-v3",
+          "sha256": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+          "version": "3"
+        },
+        "replay": {
+          "final_tick": 3000,
+          "id": "synthetic-replay-0001",
+          "id_source": "supplied",
+          "name": "synthetic-demo-replay",
+          "seed": 7,
+          "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "ticks_per_second": 30
+        }
+      },
+      "judgment": "rating",
+      "notes": [
+        {
+          "actor_knowledge": "unknown",
+          "origin": "referee_view",
+          "text": "Synthetic hidden artillery battery at (1800, 900) was never disclosed to side 0."
+        }
+      ],
+      "preferred_alternative": null,
+      "ratings": {
+        "effectiveness": {
+          "score": 2,
+          "status": "rated"
+        },
+        "efficiency": {
+          "score": null,
+          "status": "not_rated"
+        },
+        "sanity": {
+          "score": 2,
+          "status": "rated"
+        }
+      },
+      "reason": "Debug view: the hold was sensible only if the hidden threat were known, which the actor could not see.",
+      "responsible_tier": "squad",
+      "subject": {
+        "mission": {
+          "id": "m-synthetic-7",
+          "revision": 3
+        },
+        "platoon": "2",
+        "squad": null,
+        "unit": "4411",
+        "unit_kind": "own_unit"
+      },
+      "tick": 1250,
+      "training_use": "none",
+      "view": "referee"
+    }
+  ],
+  "evidence_policy": {
+    "automatic_training_label": false,
+    "evidence_edited": false,
+    "referee_notes_in_policy_labels": false,
+    "sidecar_only": true,
+    "unknown_actor_facts_as_observations": false
+  },
+  "exported_at": "2026-11-13T09:30:00Z",
+  "schema": "ach.replay-review-annotations",
+  "schema_version": 1,
+  "session_identity": {
+    "bundle": {
+      "id": "synthetic-bundle-A",
+      "sha256": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+      "version": "1.0.0"
+    },
+    "policy": {
+      "id": "synthetic-policy-v3",
+      "sha256": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+      "version": "3"
+    },
+    "replay": {
+      "final_tick": 3000,
+      "id": "synthetic-replay-0001",
+      "id_source": "supplied",
+      "name": "synthetic-demo-replay",
+      "seed": 7,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "ticks_per_second": 30
+    }
+  }
+}

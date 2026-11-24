@@ -36,4 +36,4 @@ Artifacts use 761 MiB in the existing run workspace; the shared Cargo cache was 
 
 ## Remaining work
 
-[ACH-1071](../agent-board/completed/ACH-1071-terrain-value-qualification.md) covers detour cost and wider composition/size qualification before default enablement or terrain learning. Static tactical height selection is only a first slice of ACH-1054: learned terrain inputs/actions, pressure validation, choke decisions and extractor-outpost construction remain open. The next campaign remains launch-disabled.
+[ACH-1071](../agent-board/completed/2026-10.md#ach-1071) covers detour cost and wider composition/size qualification before default enablement or terrain learning. Static tactical height selection is only a first slice of ACH-1054: learned terrain inputs/actions, pressure validation, choke decisions and extractor-outpost construction remain open. The next campaign remains launch-disabled.

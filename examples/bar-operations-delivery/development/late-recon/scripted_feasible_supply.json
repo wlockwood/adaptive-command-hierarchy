@@ -1,0 +1,9 @@
+{
+  "schema": "ach-operations-delivery-arm-v1",
+  "family": "late-recon",
+  "mode": "scripted_feasible_supply",
+  "scenario": "development/late-recon/scenario.json",
+  "scenario_canonical_sha256": "0a8c200dc9103df9bc236de4387779e028c4dedc91562816fa5bc493db8a2ac0",
+  "config_overlay": {},
+  "native_episodes": 1
+}

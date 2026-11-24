@@ -538,6 +538,7 @@ fn objective_tempo_maneuver_scene() -> (BotConfig, ActorSnapshot) {
     c.station_recovery = StationRecovery::Supported;
     c.cadences.execution = 15;
     c.coherent_terrain_execution = Some(CoherentTerrainExecution {
+        station_target_role: None,
         choice: Requested::Default,
     });
     (c, s)
@@ -651,6 +652,7 @@ fn objective_tempo_mode_change_and_nonselected_transaction_state_are_real() {
     s.tick = Tick(15);
     s.own_movement_classes.insert(UnitId(1), "UNKNOWN".into());
     let request = CoherentTerrainExecution {
+        station_target_role: None,
         choice: Requested::Station,
     };
     bot.config.coherent_terrain_execution = Some(request.clone());

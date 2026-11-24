@@ -1,0 +1,128 @@
+--- a/src/world.rs
++++ b/src/world.rs
+@@ -204,6 +204,20 @@
+     pub route_epoch: u64,
+ }
+ 
++/// Current applied orders for one explicitly owned active generational entity.
++/// This is own order state only: no target liveness, position, yield or future
++/// completion is queried. Independent fields preserve conflicting source maps.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub struct OwnCurrentWork {
++    pub tick: u64,
++    pub side: u8,
++    pub unit: EntityId,
++    pub definition: UnitDefId,
++    pub construction_project: Option<ProjectId>,
++    pub repair_target: Option<EntityId>,
++    pub reclaim_target: Option<ReclaimTarget>,
++}
++
+ /// Realized, resource-backed work for one builder in the last physical step.
+ #[derive(Clone, Copy, Debug, PartialEq)]
+ pub struct RealizedBuildWork {
+@@ -1733,6 +1747,21 @@
+         true
+     }
+ 
++    /// Read only already-applied work on this side's exact live generation.
++    /// Pending/rejected actions never appear here merely because they were queued.
++    pub fn own_current_work(&self, side: u8, unit: EntityId) -> Option<OwnCurrentWork> {
++        let entity = self.entities.get(unit)?;
++        if side >= 2 || entity.owner != side || !entity.is_active() || entity.health <= 0.0 {
++            return None;
++        }
++        Some(OwnCurrentWork {
++            tick: self.tick, side, unit, definition: entity.definition,
++            construction_project: self.builder_tasks.get(&unit).map(|t| t.project_id),
++            repair_target: self.repair_orders.get(&unit).copied(),
++            reclaim_target: self.reclaim_orders.get(&unit).copied(),
++        })
++    }
++
+     pub fn builder_task(&self, builder: EntityId) -> Option<&BuilderTask> {
+         self.builder_tasks.get(&builder)
+     }
+@@ -10212,4 +10241,82 @@
+     }
+ 
+ 
++    #[test]
++    fn own_current_work_is_owned_live_generation_only_and_does_not_mutate() {
++        let mut w = world();
++        let own = w.spawn_active(0, UnitDefId(0), Vec2::new(16.0,16.0), BuildFacing::South).unwrap();
++        let enemy = w.spawn_active(1, UnitDefId(0), Vec2::new(112.0,112.0), BuildFacing::South).unwrap();
++        let before = w.own_current_work(0, own).unwrap();
++        assert_eq!(before.tick,w.tick); assert_eq!(before.unit,own);
++        assert_eq!(before.definition,UnitDefId(0)); assert_eq!(before.side,0);
++        assert_eq!(before.reclaim_target,None); assert_eq!(before.repair_target,None);
++        assert_eq!(before.construction_project,None);
++        assert!(w.own_current_work(0,enemy).is_none());
++        assert!(w.own_current_work(2,own).is_none());
++        assert_eq!(w.own_current_work(0,own),Some(before));
++        w.entities.get_mut(own).unwrap().owner=1;
++        assert!(w.own_current_work(0,own).is_none());
++        w.entities.get_mut(own).unwrap().owner=0;
++        w.entities.get_mut(own).unwrap().health=0.0;
++        assert!(w.own_current_work(0,own).is_none());
++        w.entities.remove(own);
++        let replacement=w.spawn_active(0,UnitDefId(0),Vec2::new(16.0,16.0),BuildFacing::South).unwrap();
++        assert_ne!(replacement,own); assert!(w.own_current_work(0,own).is_none());
++        assert!(w.own_current_work(0,replacement).is_some());
++    }
++
++    #[test]
++    fn own_current_work_preserves_independent_conflicts_and_area_without_resolving_targets() {
++        let mut w=world();
++        let own=w.spawn_active(0,UnitDefId(0),Vec2::new(16.0,16.0),BuildFacing::South).unwrap();
++        let target=EntityId::from_raw(0x1234567800000001);
++        w.builder_tasks.insert(own,BuilderTask{project_id:9,state:BuilderTaskState::Travelling,waypoints:VecDeque::new(),route_epoch:1});
++        w.repair_orders.insert(own,target);
++        let order=ReclaimTarget::Area{position:Vec2::new(20.0,30.0),radius:40.0};
++        w.reclaim_orders.insert(own,order);
++        let f=w.own_current_work(0,own).unwrap();
++        assert_eq!(f.construction_project,Some(9)); assert_eq!(f.repair_target,Some(target));
++        assert_eq!(f.reclaim_target,Some(order));
++    }
++
++    #[test]
++    fn own_current_work_queued_rejected_applied_and_cancelled_are_distinct() {
++        let mut w=wreck_test_world(true,true);
++        let own=w.spawn_active(0,UnitDefId(0),Vec2::new(16.0,16.0),BuildFacing::South).unwrap();
++        let victim=w.spawn_active(0,UnitDefId(1),Vec2::new(56.0,56.0),BuildFacing::South).unwrap();
++        w.destroy_entity(victim);
++        let target=w.entities.iter().find_map(|(id,e)|(e.role==EntityRole::Feature).then_some(id)).unwrap();
++        w.enqueue_action(QueuedAction{side:0,sequence:1,apply_at_tick:w.tick,
++            action:StrategyAction::Reclaim{entities:vec![own],target:ReclaimTarget::Entity{entity:target},mode:OrderMode::Replace}});
++        assert_eq!(w.own_current_work(0,own).unwrap().reclaim_target,None);
++        w.step_seconds(0.0);
++        assert!(w.action_decisions.iter().any(|d|d.queued.sequence==1&&d.result.is_ok()));
++        assert_eq!(w.own_current_work(0,own).unwrap().reclaim_target,Some(ReclaimTarget::Entity{entity:target}));
++        // Wrong-side cancellation is rejected and cannot change the own order.
++        w.enqueue_action(QueuedAction{side:1,sequence:1,apply_at_tick:w.tick,
++            action:StrategyAction::Cancel{target:CancelTarget::Orders{entity:own}}});
++        w.step_seconds(0.0);
++        assert!(w.action_decisions.iter().any(|d|d.result.is_err()));
++        assert!(w.own_current_work(0,own).unwrap().reclaim_target.is_some());
++        w.enqueue_action(QueuedAction{side:0,sequence:2,apply_at_tick:w.tick,
++            action:StrategyAction::Cancel{target:CancelTarget::Orders{entity:own}}});
++        w.step_seconds(0.0);
++        assert!(w.action_decisions.iter().any(|d|d.queued.sequence==2&&d.result.is_ok()));
++        assert_eq!(w.own_current_work(0,own).unwrap().reclaim_target,None);
++    }
++
++    #[test]
++    fn own_current_work_reclaim_deposits_without_spending_resources() {
++        let mut w=wreck_test_world(true,true);
++        let own=w.spawn_active(0,UnitDefId(0),Vec2::new(16.0,16.0),BuildFacing::South).unwrap();
++        let victim=w.spawn_active(0,UnitDefId(1),Vec2::new(56.0,56.0),BuildFacing::South).unwrap();
++        w.destroy_entity(victim);
++        let target=w.entities.iter().find_map(|(id,e)|(e.role==EntityRole::Feature).then_some(id)).unwrap();
++        w.reclaim_orders.insert(own,ReclaimTarget::Entity{entity:target});
++        let spent=(w.teams[0].economy.metal.stats.spent,w.teams[0].economy.energy.stats.spent);
++        w.advance_reclaim(1.0);
++        assert_eq!(spent,(w.teams[0].economy.metal.stats.spent,w.teams[0].economy.energy.stats.spent));
++        assert!(w.teams[0].metrics.metal_reclaimed>0.0);
++    }
++
+ }

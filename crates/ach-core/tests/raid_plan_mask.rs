@@ -393,3 +393,115 @@ fn fixed_policies_accept_the_option_and_ignore_it() {
     let base = serde_json::to_vec(&raid_config(RaidPlanMask::All)).unwrap();
     assert_ne!(side0, base);
 }
+
+#[test]
+fn assault_only_masks_screen_unpermitted_regroup_and_single_squad_pincer() {
+    use std::collections::BTreeMap;
+
+    let mut two_squad_snapshot = snapshot(0);
+    let mut u2 = two_squad_snapshot.units[0].clone();
+    u2.id = UnitId(2);
+    two_squad_snapshot.units.push(u2);
+
+    let one_squad: BTreeMap<SquadId, Vec<UnitId>> =
+        BTreeMap::from([(SquadId(1), vec![UnitId(1)])]);
+    let two_squads: BTreeMap<SquadId, Vec<UnitId>> =
+        BTreeMap::from([(SquadId(1), vec![UnitId(1)]), (SquadId(2), vec![UnitId(2)])]);
+
+    let raid_no_retreat = order(MissionKind::Raid);
+    assert_eq!(
+        action_mask_for_platoon(
+            &raid_no_retreat,
+            &two_squad_snapshot,
+            &two_squads,
+            Default::default(),
+            RaidPlanMask::AssaultOnly,
+        ),
+        [true, false, true, false]
+    );
+
+    let mut raid_with_retreat = raid_no_retreat.clone();
+    raid_with_retreat
+        .deviations
+        .push(PermittedDeviation::EmergencyRetreat);
+    assert_eq!(
+        action_mask_for_platoon(
+            &raid_with_retreat,
+            &two_squad_snapshot,
+            &two_squads,
+            Default::default(),
+            RaidPlanMask::AssaultOnly,
+        ),
+        [true, false, true, true]
+    );
+
+    assert_eq!(
+        action_mask_for_platoon(
+            &raid_no_retreat,
+            &two_squad_snapshot,
+            &one_squad,
+            Default::default(),
+            RaidPlanMask::AssaultOnly,
+        ),
+        [true, false, false, false]
+    );
+
+    // Lifecycle (Withdraw, expiry, asset_lost) and 60-tick dwell masks are never narrowed.
+    assert_eq!(
+        action_mask_for_platoon(
+            &order(MissionKind::Withdraw),
+            &two_squad_snapshot,
+            &one_squad,
+            Default::default(),
+            RaidPlanMask::AssaultOnly,
+        ),
+        [false, false, false, true]
+    );
+    assert_eq!(
+        action_mask_for_platoon(
+            &raid_no_retreat,
+            &snapshot(600),
+            &one_squad,
+            Default::default(),
+            RaidPlanMask::AssaultOnly,
+        ),
+        [false, false, false, true]
+    );
+    assert_eq!(
+        action_mask_for_platoon(
+            &protected_raid(),
+            &snapshot(0),
+            &one_squad,
+            Default::default(),
+            RaidPlanMask::AssaultOnly,
+        ),
+        [false, false, false, true]
+    );
+    let pincer_dwell = PlatoonPolicyContext {
+        plan: Some(2),
+        plan_started: Tick(10),
+        ..Default::default()
+    };
+    assert_eq!(
+        action_mask_for_platoon(
+            &raid_no_retreat,
+            &snapshot(30),
+            &one_squad,
+            pincer_dwell,
+            RaidPlanMask::AssaultOnly,
+        ),
+        [false, false, true, false]
+    );
+
+    // All and NoScreen stay bit-identical to action_mask_with_raid_plan_mask.
+    for variant in [RaidPlanMask::All, RaidPlanMask::NoScreen] {
+        for members in [&one_squad, &two_squads] {
+            for ctx in [Default::default(), pincer_dwell] {
+                assert_eq!(
+                    action_mask_for_platoon(&raid_no_retreat, &two_squad_snapshot, members, ctx, variant),
+                    action_mask_with_raid_plan_mask(&raid_no_retreat, &two_squad_snapshot, ctx, variant)
+                );
+            }
+        }
+    }
+}

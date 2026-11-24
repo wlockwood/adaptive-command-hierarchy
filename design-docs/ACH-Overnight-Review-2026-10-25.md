@@ -54,7 +54,7 @@ All 15 successes shared by all five actors are defenses, so the tied global timi
 
 No reward, learning-rate, temperature or mission-label changes are justified by this review. The next campaign keeps `resource_value_v1`, the funded nominal catalog, mixed faction pools, corrected slope masks, mostly resource parity and deliberate disadvantage cases. It does not enable experimental terrain navigation, height positioning, elevation-range catalog changes, idle alignment or outpost learning. Those require separate qualification.
 
-The previously proposed dense-match profiler is still a proposal, not a measured internal performance fix. Raid failure diagnosis is delegated on [ACH-1095](../agent-board/completed/ACH-1095-funded-raid-diagnosis.md).
+The previously proposed dense-match profiler is still a proposal, not a measured internal performance fix. Raid failure diagnosis is delegated on [ACH-1095](../agent-board/completed/2026-10.md#ach-1095).
 
 ## Start the prepared campaign
 

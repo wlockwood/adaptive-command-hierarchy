@@ -26,12 +26,18 @@ mod construction_duration;
 pub use construction_duration::{
     ConstructionDurationInputs, ConstructionDurationRecord, ConstructionForecastProvenance, DurationBasis,
 };
+#[path = "mandatory_power_siting.rs"]
+mod mandatory_power_siting;
+pub use mandatory_power_siting::{SafePowerRecord, SafePowerReport};
 #[path = "adaptive_runner.rs"]
 mod adaptive_runner;
 #[path = "expansion_runner.rs"]
 mod expansion_runner;
 #[path = "investment_runner.rs"]
 mod investment_runner;
+#[path = "investment_site_witness.rs"]
+pub(super) mod investment_site_witness;
+pub use investment_site_witness::InvestmentSiteWitnesses;
 #[path = "refill_wake.rs"]
 mod refill_wake;
 #[path = "whole_job_diagnostics.rs"]
@@ -45,6 +51,8 @@ mod whole_job_runner;
 pub use investment_runner::{InvestmentOfferCensus, OpeningInvestmentConfig};
 #[path = "capability_runner.rs"]
 mod capability_runner;
+#[path = "operations_feedback_host.rs"]
+mod operations_feedback_host;
 pub use capability_runner::CapabilitySupplyReport;
 #[path = "strategic_runner.rs"]
 mod strategic_runner;
@@ -70,6 +78,24 @@ mod not_before_host_tests;
 #[cfg(test)]
 #[path = "preparation_host_tests.rs"]
 mod preparation_host_tests;
+#[cfg(test)]
+#[path = "investment_colegality_readiness_tests.rs"]
+mod investment_colegality_readiness_tests;
+#[cfg(test)]
+#[path = "investment_site_witness_tests.rs"]
+mod investment_site_witness_tests;
+#[cfg(test)]
+#[path = "construction_safety_capture_tests.rs"]
+mod construction_safety_capture_tests;
+#[cfg(test)]
+#[path = "bounded_builder_escape_host_tests.rs"]
+mod bounded_builder_escape_host_tests;
+#[cfg(test)]
+#[path = "mandatory_power_siting_tests.rs"]
+mod mandatory_power_siting_tests;
+#[cfg(test)]
+#[path = "preserve_authored_extractors_tests.rs"]
+mod preserve_authored_extractors_tests;
 pub use capture_trace::{OpeningConstructionTrace, OpeningTargetDamage};
 #[path = "release_trace.rs"]
 mod release_trace;
@@ -115,11 +141,16 @@ impl OpeningBuildStep {
         self.not_before_tick.is_none_or(|gate| tick.0 >= gate)
     }
 }
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum OpeningSitePolicy {
     Coverage,
     Approach,
+    SafePower {
+        max_displacement: f32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        wind_contract_path: Option<PathBuf>,
+    },
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -148,6 +179,15 @@ impl OpeningStage {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct OpeningCombatPolicies {
+    pub platoon: ach_core::policy::DensePolicy,
+    /// An omitted checkpoint uses the Tactical identity policy under Platoon authority.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub squad: Option<ach_core::policy::DensePolicy>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct OpeningConfig {
     pub schema_version: u32,
     pub name: String,
@@ -162,6 +202,10 @@ pub struct OpeningConfig {
     pub decision_interval_ticks: u32,
     pub starts: [CommanderStart; 2],
     pub plans: [Vec<OpeningBuildStep>; 2],
+    /// Keep authored mandatory extractor jobs in new rolling programs. This
+    /// changes preparation only; original live admission and budgets still apply.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub preserve_authored_extractors: bool,
     #[serde(default)]
     pub capture_replay: bool,
     /// Capture every physical tick for exact command-time actor observations.
@@ -176,9 +220,27 @@ pub struct OpeningConfig {
     /// Bounded passive original-pass diagnostics, outside policy inputs.
     #[serde(default, skip_serializing_if = "is_false")]
     pub capture_investment_offer_census: bool,
+    /// Passive bounded original node/site/contact identities; outside actor inputs.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub capture_investment_site_witnesses: bool,
+    /// Passive bounded copies of original mandatory safety and monitor producers.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub capture_construction_safety: bool,
+    /// Bounded extra safety-monitor endpoint nominations; omitted/false preserves legacy behavior.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub bounded_builder_escape: bool,
     /// Passive capability receipt retention only; no request/work/policy capacity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub capture_capability_supply_records: Option<usize>,
+    /// Count newly purchased capability only after observed post-reset arrival.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub observed_capability_delivery: bool,
+    /// Frozen Operations selectors, one opt-in checkpoint per side.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operations_policy_per_side: Option<[Option<ach_core::policy::DensePolicy>; 2]>,
+    /// Frozen combat selectors for newly created ordinary opening platoons.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub combat_policies_per_side: Option<[Option<OpeningCombatPolicies>; 2]>,
     /// Passive completed-result history projection; omission is explicit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub completed_history_capture: Option<CompletedHistoryCaptureProfile>,
@@ -256,6 +318,28 @@ impl OpeningConfig {
     }
 
     pub fn validate(&self) -> Result<(), AdapterError> {
+        for policies in self.combat_policies_per_side.iter().flatten().flatten() {
+            if !self.operations || policies.platoon.feature_schema != ach_core::platoon_policy::FEATURE_SCHEMA_V4 {
+                return Err(err("opening combat policies require Operations and a v4 Platoon checkpoint"));
+            }
+            ach_core::platoon_policy::validate_model(&policies.platoon).map_err(err)?;
+            if let Some(squad) = &policies.squad {
+                ach_core::squad_policy::validate_model(squad).map_err(err)?;
+            }
+        }
+        for (side, model) in self.operations_policy_per_side.iter().flatten().enumerate() {
+            if let Some(model) = model {
+                if !self.operations || !self.macro_for(side).is_some_and(|c| c.feasible_supply) {
+                    return Err(err(format!("side{side} Operations policy requires Operations and feasible supply")));
+                }
+                ach_core::operations_policy::validate_model(model).map_err(err)?;
+            }
+        }
+        if self.observed_capability_delivery
+            && !(0..2).any(|side| self.macro_for(side).is_some_and(|c| c.feasible_supply))
+        {
+            return Err(err("observed capability delivery requires feasible supply"));
+        }
         if self
             .capture_capability_supply_records
             .is_some_and(|n| !(1..=8192).contains(&n))
@@ -319,9 +403,25 @@ impl OpeningConfig {
                 ));
             }
         }
+        let refill_allowance = self.builder_scheduling.investment_refill_allowance;
+        if refill_allowance.is_some() {
+            if !self.builder_scheduling.event_driven_refill {
+                return Err(err(
+                    "investment_refill_allowance requires event_driven_refill",
+                ));
+            }
+            if (0..2).all(|side| self.investment_for(side).is_none()) {
+                return Err(err(
+                    "investment_refill_allowance requires a Teacher investment policy",
+                ));
+            }
+        }
         for side in 0..2 {
             if let Some(policy) = self.investment_for(side) {
-                if self.builder_scheduling.event_driven_refill {
+                if self.builder_scheduling.event_driven_refill
+                    && (refill_allowance.is_none()
+                        || policy.behavior != ach_core::platoon_policy::PolicyBehavior::Teacher)
+                {
                     return Err(err(
                         "event-driven refill with learned investment decisions requires a separate decision budget",
                     ));
@@ -332,7 +432,15 @@ impl OpeningConfig {
                         "side{side} investment policy requires adaptive economy"
                     ))
                 })?;
-                if self.max_ticks / cfg.interval_ticks.max(1) + 1 > 256 {
+                if self.builder_scheduling.event_driven_refill {
+                    // Periodic upper bound PLUS the declared allowance, checked.
+                    super::investment_refill_budget::validate_decision_bound(
+                        self.max_ticks,
+                        cfg.interval_ticks,
+                        refill_allowance,
+                    )
+                    .map_err(|error| err(error.to_string()))?;
+                } else if self.max_ticks / cfg.interval_ticks.max(1) + 1 > 256 {
                     return Err(err(
                         "investment trace exceeds256 bounded decision opportunities",
                     ));
@@ -447,6 +555,13 @@ impl OpeningConfig {
                 if step.siting.is_some() && step.kind != OpeningStepKind::Build {
                     return Err(err("site policy only applies to building construction"));
                 }
+                if let Some(OpeningSitePolicy::SafePower {max_displacement, wind_contract_path}) = &step.siting
+                    && (!max_displacement.is_finite() || *max_displacement <= 0. || *max_displacement > 512.
+                        || !matches!(step.definition.as_str(), "armsolar"|"corsolar"|"armwin"|"corwin")
+                        || self.adaptive_energy.is_some() || self.economy_for(side).is_none()
+                        || (matches!(step.definition.as_str(), "armwin"|"corwin") && wind_contract_path.is_none())
+                        || wind_contract_path.as_ref().is_some_and(|p| p.as_os_str().is_empty()))
+                    { return Err(err("SafePower needs mandatory Solar/Wind, bounded radius, original adaptive safety, explicit Wind contract, and no energy materializer")); }
                 if step
                     .not_before_tick
                     .is_some_and(|gate| gate == 0 || gate >= self.max_ticks)
@@ -457,13 +572,31 @@ impl OpeningConfig {
                 }
             }
         }
+        let contract = self.wind_contract_path();
+        for step in self.plans.iter().flatten() {
+            if let Some(OpeningSitePolicy::SafePower {wind_contract_path:Some(path),..})=&step.siting
+                && Some(path.as_path()) != contract {return Err(err("all SafePower Wind contracts must be the same consumed path"));}
+        }
         Ok(())
+    }
+    /// The single explicit source wind input, shared by preparation, retained copies and Native weather.
+    pub fn wind_contract_path(&self) -> Option<&Path> {
+        self.adaptive_energy.as_ref().map(|p| p.wind_contract_path.as_path()).or_else(|| {
+            self.plans.iter().flatten().find_map(|s| match &s.siting {
+                Some(OpeningSitePolicy::SafePower {wind_contract_path:Some(path),..})=>Some(path.as_path()),
+                _=>None,
+            })
+        })
     }
     pub fn resolve_paths(&mut self, base: &Path) {
         if let Some(policy) = &mut self.adaptive_energy
             && policy.wind_contract_path.is_relative() {
                 policy.wind_contract_path = base.join(&policy.wind_contract_path);
             }
+        for step in self.plans.iter_mut().flatten() {
+            if let Some(OpeningSitePolicy::SafePower {wind_contract_path:Some(path),..})=&mut step.siting
+                && path.is_relative() {*path=base.join(&*path);}
+        }
         for path in [&mut self.catalog_path, &mut self.map_path] {
             if path.is_relative() {
                 *path = base.join(&*path);
@@ -498,6 +631,14 @@ pub struct OpeningGeneration {
     pub definition: String,
     pub generated: ResourceAmount,
 }
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct OpeningCombatPolicyReport {
+    pub platoon_polls: u64,
+    pub squad_polls: u64,
+    pub squad_dwell_violations: u64,
+    pub squad_persistence_violations: u64,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct OpeningSideResult {
     pub side: u8,
@@ -539,13 +680,23 @@ pub struct OpeningSideResult {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub investment_decisions: Vec<ach_core::opening_investment::InvestmentDecision>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub investment_refill_budget: Option<super::RefillCounters>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub investment_offer_census: Option<InvestmentOfferCensus>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub investment_site_witnesses: Option<InvestmentSiteWitnesses>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub construction_safety: Option<super::ConstructionSafetyCapture>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub safe_power_siting: Option<SafePowerReport>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub macro_strategy: Option<StrategicOpeningReport>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub capability_supply: Option<CapabilitySupplyReport>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub selective_commitment: Option<super::OpeningCommitmentReport>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub combat_policy_report: Option<OpeningCombatPolicyReport>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct EconomicDecisionRecord {
@@ -707,6 +858,7 @@ struct OpeningHost {
     physical_tick: u64,
     capabilities: Arc<BTreeMap<String, ach_core::opening::ConstructionCapability>>,
     operations: Option<OpeningOperations>,
+    combat_policy_report: Option<OpeningCombatPolicyReport>,
     trace: super::OpeningTraceState,
     siting: Arc<super::DefenseSiting>,
     enemy_prior: Point2,
@@ -724,6 +876,9 @@ struct OpeningHost {
     previous_progress: BTreeMap<JobId, f64>,
     scheduling: super::BuilderScheduling,
     refill_wake: refill_wake::RefillWake,
+    /// ACH-1306: finite extra-pass allowance; unmetered (exact old behavior) unless
+    /// this side has an investment policy AND a declared allowance.
+    refill_budget: super::investment_refill_budget::RefillBudget,
     /// Current, freshly assessed construction approaches without a bridge lease.
     primary_approaches: BTreeSet<UnitId>,
     /// Public metal-node indexes already tried, so a lost or rejected
@@ -761,9 +916,15 @@ struct OpeningHost {
     risk: risk_runner::RiskRuntime,
     expansion: expansion_runner::ExpansionRuntime,
     investment: investment_runner::InvestmentRuntime,
+    construction_safety: Option<super::ConstructionSafetyCapture>,
+    bounded_builder_escape: Option<super::bounded_builder_escape::Runtime>,
+    safe_power_siting: Option<mandatory_power_siting::Runtime>,
     macro_planner: Option<strategic_runner::OpeningStrategicRuntime>,
     whole_job: whole_job_runner::WholeJobRuntime,
     capability_supply: Option<capability_runner::CapabilitySupplyRuntime>,
+    delivery_feedback: operations_feedback_host::DeliveryFeedbackHost,
+    delivery_native_effects: Vec<super::capability_delivery_facts::DeliveryNativeEffect>,
+    delivery_native_truncated: bool,
 }
 impl OpeningHost {
     fn job_results(&self) -> Vec<OpeningJobResult> {
@@ -820,9 +981,9 @@ impl OpeningHost {
             energy: None,
             stages: vec![],
         };
-        let wind = if let Some(policy) = &config.adaptive_energy {
+        let wind = if let Some(path) = config.wind_contract_path() {
             super::wind_expectation(
-                &policy.wind_contract_path,
+                path,
                 siting.map.wind_min,
                 siting.map.wind_max,
             )?
@@ -888,6 +1049,16 @@ impl OpeningHost {
             None
         };
         let plans = prepared.host_jobs.clone();
+        if let Some(policies) = config.combat_policies_per_side.as_ref().and_then(|models| models[side as usize].as_ref())
+            && let Some(operations) = &mut operations
+        {
+            operations.set_combat_policies(policies.clone());
+        }
+        if let Some(model) = config.operations_policy_per_side.as_ref().and_then(|models| models[side as usize].as_ref())
+            && let Some(operations) = &mut operations
+        {
+            operations.set_learned_policy(model.clone())?;
+        }
         if config.macro_for(side as usize).is_some()
             && let Some(operations) = &mut operations
         {
@@ -913,6 +1084,7 @@ impl OpeningHost {
             }
             Some(
                 capability_runner::CapabilitySupplyRuntime::new(products, revision)
+                    .with_observed_delivery(config.observed_capability_delivery)
                     .with_capture_limit(config.capture_capability_supply_records)?,
             )
         } else {
@@ -948,6 +1120,8 @@ impl OpeningHost {
             physical_tick: 0,
             capabilities,
             operations,
+            combat_policy_report: config.combat_policies_per_side.as_ref()
+                .and_then(|policies| policies[side as usize].as_ref()).map(|_| Default::default()),
             trace: Default::default(),
             siting: siting.clone(),
             enemy_prior: config.starts[1 - side as usize].position,
@@ -965,6 +1139,12 @@ impl OpeningHost {
             previous_progress: Default::default(),
             scheduling: config.builder_scheduling.clone(),
             refill_wake: Default::default(),
+            refill_budget: super::investment_refill_budget::RefillBudget::new(
+                config
+                    .investment_for(side as usize)
+                    .and(config.builder_scheduling.investment_refill_allowance),
+            )
+            .map_err(err)?,
             primary_approaches: Default::default(),
             incremental_tried: Default::default(),
             incremental_steps: Default::default(),
@@ -1010,8 +1190,15 @@ impl OpeningHost {
                 side,
                 &config.starts[side as usize].definition,
             )?
-            .with_census(config.capture_investment_offer_census),
+            .with_census(config.capture_investment_offer_census)
+            .with_site_witnesses(config.capture_investment_site_witnesses),
+            construction_safety: config.capture_construction_safety.then(super::ConstructionSafetyCapture::default),
+            bounded_builder_escape: config.bounded_builder_escape.then(super::bounded_builder_escape::Runtime::default),
+            safe_power_siting: prepared.bootstrap_jobs.iter().any(|p| matches!(&p.siting,Some(OpeningSitePolicy::SafePower{..}))).then(mandatory_power_siting::Runtime::default),
             capability_supply,
+            delivery_feedback: Default::default(),
+            delivery_native_effects: Vec::new(),
+            delivery_native_truncated: false,
             whole_job: Default::default(),
             macro_planner: config
                 .macro_for(side as usize)
@@ -1057,6 +1244,19 @@ impl OpeningHost {
             .set_opening_factory_release_lanes(release_lanes)
             .map_err(err)?;
         let mut step = self.team.step(&s, &feedback)?;
+        if let Some(report) = &mut self.combat_policy_report {
+            for event in step.decision.platoons.iter().flat_map(|p| &p.decision.events) {
+                if event.event == "platoon_policy" {
+                    report.platoon_polls += 1;
+                } else if event.event == "squad_policy" {
+                    let trace: ach_core::squad_policy::SquadExecutionTrace = serde_json::from_str(&event.detail).map_err(err)?;
+                    report.squad_polls += u64::from(trace.decision.is_some());
+                    report.squad_dwell_violations += u64::from(trace.dwell_violation);
+                    report.squad_persistence_violations += u64::from(trace.persistence_violation);
+                }
+            }
+        }
+        self.observe_purchased_delivery(&s, &feedback, &step.decision, &step.commands)?;
         if let Some(detail) = release_lane_error {
             step.decision.operations.push(DecisionEvent {
                 tier: Tier::Operations,
@@ -1066,6 +1266,7 @@ impl OpeningHost {
                 detail,
             });
         }
+        self.refresh_operations_policy_supply(&s);
         if let Some(operations) = &mut self.operations {
             step.decision
                 .operations
@@ -1075,6 +1276,7 @@ impl OpeningHost {
             .operations
             .extend(self.update_site_security(&s)?);
         step.decision.operations.extend(self.refresh_strategic(&s)?);
+        self.capture_operations_source(&s, &step.decision.operations);
         let mut issued = vec![];
         for p in step.commands {
             if let Err(error) = self
@@ -1126,15 +1328,24 @@ impl OpeningHost {
             self.risk.approved.remove(&job);
             issued.push(p);
         }
-        let refill = self.scheduling.event_driven_refill
+        let wake = self.scheduling.event_driven_refill
             && self
                 .refill_wake
                 .observe(&s, &self.bridge, &self.retreating, &self.clearing_exits);
+        // ACH-1306: decide (and charge) the wake's economic timing exactly once,
+        // before the whole-job frame or any economic preparation/selection. The
+        // frame and the selection below both consume this one value. Unmetered
+        // (no declared allowance) it equals `wake`, i.e. the previous behavior.
+        let periodic_due = self
+            .economic
+            .as_ref()
+            .is_some_and(|cfg| s.tick.0.is_multiple_of(cfg.interval_ticks));
+        let refill = self.refill_budget.admit(s.tick.0, wake, periodic_due).refill();
         self.begin_whole_job_frame_with_refill(&s, refill)?;
         if self.economic.is_some() {
             self.append_economic_work(&s, refill)?;
         } else {
-            self.append_incremental_extractor(&s, refill)?;
+            self.append_incremental_extractor(&s, wake)?;
         }
         // Dynamic construction competes by streamed demand and temporary priority.
         let mut order = (0..self.plans.len()).collect::<Vec<_>>();
@@ -1209,7 +1420,18 @@ impl OpeningHost {
             let Some(builder) = builder else {
                 continue;
             };
-            let siting_reason = if let Some(policy) = step.siting {
+            let is_safe_power=matches!(&step.siting,Some(OpeningSitePolicy::SafePower{..}));
+            let mut already_admitted=false;
+            let siting_reason = if is_safe_power {
+                // Source-cost authorization precedes any new nomination work.
+                let cost=s.profiles.get(&step.definition).ok_or_else(||err("missing public admission cost"))?.cost;
+                if !self.ledger_limit.covers(self.ledger.used(AuthorizationId(1)).plus(cost)) {continue;}
+                let Some((position,admitted))=self.choose_safe_power(&s,index,builder,&step,emitter,&mut issued)? else {continue;};
+                step.position=position;
+                already_admitted=admitted;
+                if !admitted {continue;}
+                Some("explicit bounded safe_power nomination; current original admission".into())
+            } else if let Some(policy) = step.siting.clone() {
                 if !s.tick.0.is_multiple_of(30) {
                     continue;
                 }
@@ -1218,6 +1440,7 @@ impl OpeningHost {
                         self.siting
                             .candidates(&s, builder, &step.definition, self.enemy_prior)?
                     }
+                    OpeningSitePolicy::SafePower {..} => unreachable!("handled by original-admission goal branch"),
                     OpeningSitePolicy::Approach => self.siting.candidates_near(
                         &s,
                         builder,
@@ -1244,6 +1467,7 @@ impl OpeningHost {
                 }
                 let candidates = admissible;
                 let candidate = match policy {
+                    OpeningSitePolicy::SafePower {..} => unreachable!("handled by original-admission goal branch"),
                     OpeningSitePolicy::Coverage => candidates.first(),
                     OpeningSitePolicy::Approach => candidates.iter().min_by(|a, b| {
                         a.position
@@ -1284,10 +1508,11 @@ impl OpeningHost {
                 }
                 continue;
             }
-            if !self.strategic_job_allowed(&s, index, &step)? {
+            if !is_safe_power && !self.strategic_job_allowed(&s, index, &step)? {
                 continue;
             }
             if step.kind == OpeningStepKind::Build
+                && !already_admitted
                 && !self.admit_construction(&s, index, builder, &step, emitter, &mut issued)?
             {
                 continue;
@@ -1476,7 +1701,7 @@ impl OpeningHost {
         }
         self.retire_capability_unsubmitted(&s)?;
         self.finish_whole_job_frame(&s);
-        if self.builder_work && (refill || s.tick.0.is_multiple_of(15)) {
+        if self.builder_work && (wake || s.tick.0.is_multiple_of(15)) {
             self.assign_builder_work(&s, emitter, &mut issued)?;
         }
         self.update_build_priorities(&s, emitter, &mut issued)?;
@@ -1959,6 +2184,18 @@ impl OpeningHost {
                                 && w.entity_is_cloaked(id);
                             coverage.units.insert(id.to_raw(),resource_coupled_power::OwnPowerConsumer {
                                 unit:id.to_raw(),definition:u.definition.0,paid_cloak_active,
+                                work:w.own_current_work(self.side,id).map(|work| {
+                                    let (reclaim_target,unsupported_reclaim)=match work.reclaim_target {
+                                        None=>(None,false),
+                                        Some(minibar::strategy::ReclaimTarget::Entity{entity})=>(Some(entity.to_raw()),false),
+                                        Some(minibar::strategy::ReclaimTarget::Area{..})=>(None,true),
+                                    };
+                                    resource_coupled_power::OwnWorkExpenseFacts {
+                                        tick:work.tick,side:work.side,unit:work.unit.to_raw(),definition:work.definition.0,
+                                        construction_project:work.construction_project,
+                                        repair_target:work.repair_target.map(|x|x.to_raw()),reclaim_target,unsupported_reclaim,
+                                    }
+                                }),
                             });
                         }
                     } else {coverage.known=false;}
@@ -2286,6 +2523,10 @@ pub fn run_prepared_opening_with_failure_diagnostics(
             .ok_or_else(|| err("opening has no native movement class"))?;
         w.enable_combat(c.seed, &movement, 16.0).map_err(err)?;
     }
+    #[cfg(ach_minibar_weapon_launch_capture)]
+    if c.observed_capability_delivery {
+        w.capture_weapon_launches(256);
+    }
     w.set_witnessed_destruction_enabled(c.operations);
     let energy_decisions =
         std::array::from_fn::<_, 2, _>(|side| prepared.preview().sides[side].energy.clone());
@@ -2424,6 +2665,25 @@ pub fn run_prepared_opening_with_failure_diagnostics(
             let observation = w.observation(side as u8).map_err(err)?;
             let snapshot =
                 crate::from_observation_with_terrain(&w, &observation, known_terrain.clone())?;
+            #[cfg(ach_minibar_weapon_launch_capture)]
+            if c.observed_capability_delivery {
+                use super::capability_delivery_facts::{DeliveryEffectKind, DeliveryNativeEffect};
+                let (launches, truncated) = w.weapon_launches();
+                let host = controller.strategy_mut();
+                host.delivery_native_effects.clear();
+                host.delivery_native_truncated |= truncated;
+                host.delivery_native_effects.extend(launches.iter().enumerate().filter_map(
+                    |(sequence, launch)| {
+                        snapshot.own(UnitId(launch.shooter))?;
+                        Some(DeliveryNativeEffect {
+                            event_sequence: sequence as u64,
+                            tick: snapshot.tick,
+                            source: UnitId(launch.shooter), target: UnitId(launch.target),
+                            kind: DeliveryEffectKind::Launch,
+                        })
+                    }
+                ));
+            }
             legal_contacts.push(crate::evidence::LegalContactFrame::from_snapshot(&snapshot));
             legal_own_rosters.push(
                 snapshot
@@ -2836,7 +3096,11 @@ pub fn run_prepared_opening_with_failure_diagnostics(
             factory_egress: Some(host.siting.factory_egress_layout(&snapshot, &[])?),
             construction_risk: host.risk.events.clone(),
             investment_decisions: host.investment.decisions.clone(),
+            investment_refill_budget: host.refill_budget.counters(),
             investment_offer_census: host.investment.census.clone(),
+            investment_site_witnesses: host.investment.site_witnesses.clone(),
+            construction_safety: host.construction_safety.clone(),
+            safe_power_siting: host.safe_power_siting.as_ref().map(|r|r.report.clone()),
             macro_strategy: host.macro_planner.as_ref().map(|planner| planner.report()),
             capability_supply: host
                 .capability_supply
@@ -2846,6 +3110,7 @@ pub fn run_prepared_opening_with_failure_diagnostics(
                 .operations
                 .as_ref()
                 .and_then(OpeningOperations::commitment_report),
+            combat_policy_report: host.combat_policy_report.clone(),
         });
     }
     let decisions = controllers

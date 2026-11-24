@@ -67,8 +67,8 @@ Learning is bounded to **04:45 Pacific on November 3**, reserving the last fifte
 
 ## Next work
 
-- [ACH-1227](../agent-board/completed/ACH-1227-feasible-capability-supply-offers.md): real capability-demand and affordable production alternatives, with explicit costs, uncertainty and delivery boundaries. Do not bypass strategic authority or substitute the wrong role.
-- [ACH-1228](../agent-board/completed/ACH-1228-regional-defense-force-budget.md): regional defense and explicit force commitments, including honest Raid deferral or parent-approved changes when all units are tied to separate assets.
+- [ACH-1227](../agent-board/completed/2026-11.md#ach-1227): real capability-demand and affordable production alternatives, with explicit costs, uncertainty and delivery boundaries. Do not bypass strategic authority or substitute the wrong role.
+- [ACH-1228](../agent-board/completed/2026-11.md#ach-1228): regional defense and explicit force commitments, including honest Raid deferral or parent-approved changes when all units are tied to separate assets.
 - Qualify useful simultaneous objectives and the supply feedback loop before training an upper-layer actor. Keep the existing typed-readiness, blocker, route-application and rescue work separate.
 
 Both follow-ups are posted for Claude. The deterministic upper-layer code is delivered; useful concurrent strategic behavior remains an open qualification gate.

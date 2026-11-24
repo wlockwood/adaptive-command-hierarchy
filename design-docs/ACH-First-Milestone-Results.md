@@ -2,7 +2,7 @@
 
 Status: runnable POC qualified on 2026-10-19 within the limits below. The source repository contains three crates, 13 synthetic scenarios and evidence tooling. No learned policies or BAR installation are claimed.
 
-Codex implemented the core, adapter, runner and tooling. Claude supplied contract/bridge audits and implemented production cancellation/failure handling under ACH-108. Codex helpers implemented build provenance and episode/referee corrections. An independent reviewer inspected every product/test file and reported findings in [ACH-109](../agent-board/completed/ACH-109-report.md); this was a single review pass, not an independent certification of later fixes. See the [agent board](../agent-board/index.md) for task history.
+Codex implemented the core, adapter, runner and tooling. Claude supplied contract/bridge audits and implemented production cancellation/failure handling under ACH-108. Codex helpers implemented build provenance and episode/referee corrections. An independent reviewer inspected every product/test file and reported findings in [ACH-109](../agent-board/completed/2026-10.md#ach-109); this was a single review pass, not an independent certification of later fixes. See the [agent board](../agent-board/index.md) for task history.
 
 ## Implemented shape
 

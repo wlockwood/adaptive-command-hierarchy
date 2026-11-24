@@ -151,11 +151,63 @@ impl HierarchyBot {
                     FormationMode::Kite => SelectorPolicy::Kite,
                 };
             }
-            let output = if terminal {
-                controller.fallback(&a, s)
+            let model = self.config.squad_model.as_ref().filter(|_| {
+                !terminal && order.deviations.contains(&PermittedDeviation::ChangeFormation)
+                    && if self.config.platoon_policy == PlatoonPolicy::Legacy {
+                        true
+                    } else {
+                        directive.is_some_and(|directive| directive.selector_allowed)
+                    }
+            });
+            let before = self.config.squad_trace.then(|| controller.executor.state.clone()).flatten();
+            let assignment_reset = self.config.squad_trace && (terminal || controller.executor.assignment_resets(&a));
+            let mut authority_override = false;
+            let (output, decision) = if terminal {
+                (controller.fallback(&a, s), None)
+            } else if let Some(model) = model {
+                let seed = self.config.squad_sampling_seed.map(|seed| {
+                    seed ^ id.0.rotate_left(17) ^ a.key.id.0.rotate_left(29)
+                        ^ s.tick.0.rotate_left(43) ^ u64::from(s.side)
+                });
+                if let Some(state) = &before {
+                    let legal = crate::squad_policy::lifecycle_legal(&a, s);
+                    authority_override = !legal[crate::squad_policy::action_index(state.accepted)]
+                        || state.return_state.as_ref().is_some_and(|saved| {
+                            !legal[crate::squad_policy::action_index(saved.accepted)]
+                        });
+                }
+                controller.update_learned(&a, s, model, seed)?
             } else {
-                controller.update(&a, s)
+                authority_override = controller.end_learned_authority(s.tick);
+                (controller.update(&a, s), None)
             };
+            if self.config.squad_trace {
+                let after = controller.executor.state.as_ref().expect("squad executed");
+                let stable = !assignment_reset && !authority_override;
+                let dwell_violation = stable && before.as_ref().is_some_and(|state| {
+                    state.return_state.is_none() && state.accepted != after.accepted
+                        && s.tick < state.dwell_until
+                });
+                let persistence_violation = stable && before.as_ref().is_some_and(|state| {
+                    state.return_state.is_none() && state.accepted == after.accepted &&
+                        (state.mode_started != after.mode_started || state.clockwise != after.clockwise
+                            || state.slots.iter().any(|(id, slot)| {
+                                a.units.contains(id) && after.slots.get(id) != Some(slot)
+                            }))
+                });
+                let trace = crate::squad_policy::SquadExecutionTrace {
+                    squad: id.0.to_string(),
+                    tick: s.tick,
+                    before: before.as_ref().map(|state| state.accepted),
+                    accepted: after.accepted,
+                    assignment_reset,
+                    authority_override,
+                    dwell_violation,
+                    persistence_violation,
+                    decision,
+                };
+                frame.events.push(event(Tier::Squad, "squad_policy", Some(a.key), plan_detail(&trace)?));
+            }
             frame.squad_reports.push(output.report);
             let commands = UnitExecutor.propose(
                 &output.formation,
@@ -455,6 +507,7 @@ impl HierarchyBot {
             let positioning = scope(Stage::CombatPositioning);
             let (commands, report) = if let Some(prepared) = coherent_prepared {
                 let committed = prepared.commit(self, order, s)?;
+                self.station_roles.install(committed.role.clone());
                 frame.coherent_navigation = Some((committed.commands, committed.navigation));
                 frame.coherent_record = Some(committed.record);
                 (committed.positioned, committed.positioning)
@@ -552,6 +605,8 @@ impl HierarchyBot {
             }
             commands
         } else if !terminal && !self.config.terrain_navigation.is_off() {
+            self.terrain_navigator
+                .configure_headroom_capture(self.config.terrain_headroom_capture);
             self.terrain_navigator.configure_route_capture(
                 self.config.terrain_route_pin,
                 self.config.terrain_selection_capture,
@@ -589,6 +644,7 @@ impl HierarchyBot {
             }
             if !report.entries.is_empty()
                 || report.unavailable.is_some()
+                || report.producer_evidence.is_some()
             {
                 frame.events.push(event(
                     Tier::Unit,

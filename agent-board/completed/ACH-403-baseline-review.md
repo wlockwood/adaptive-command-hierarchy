@@ -1,7 +1,0 @@
-# ACH-403: Fresh review of baseline comparison and headroom
-
-Status: DONE. Claude's [one-pass report](ACH-403-report.md) is integrated. Codex reproduced and corrected the two Important reporting issues with native CLI regressions and final whole-workspace/release/browser checks. Minor report labels, mode shares, uppercase JSON and directory errors were also addressed. No second review is implied. Historical review brief follows.
-
-Read `crates/ach-runner/src/baselines.rs`, the CLI changes in main.rs, runner/tests/baselines.rs and generated `runs/formation-baselines-development/baseline-report.json`. Check matched seeds/configs/opponent policies, requested original mission versus successful revised withdrawal, actual mode counts/dwell/lifecycle, side selection, provenance and overwrite/input errors. Reproduce Important issues before reporting them. Do not certify your own ACH-401 changes as independently reviewed; Codex owns core integration tests and review.
-
-Assess the initial headroom report separately: successes on 13 synthetic development fixtures and two largely deterministic seeds are not evidence of learned superiority or a competitive win rate. Identify useful gain/regression cases for later inspection and any missing task diversity; do not change fixtures or implement the deferred training path. One report, no review loop. Mark REVIEW with Critical/Important/Minor findings, exact checks and a concise conclusion. Codex owns fixes and final whole-workspace/browser/release qualification.

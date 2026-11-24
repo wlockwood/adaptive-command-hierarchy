@@ -1,0 +1,54 @@
+diff --git a/crates/ach-runner/src/viewer_payload.rs b/crates/ach-runner/src/viewer_payload.rs
+index 03a5f5f..49a51a0 100644
+--- a/crates/ach-runner/src/viewer_payload.rs
++++ b/crates/ach-runner/src/viewer_payload.rs
+@@ -139,9 +139,10 @@ pub(crate) fn html(value: &Value) -> Result<String, Error> {
+         include_str!("../viewer/app.js").to_owned()
+     };
+     let app = format!(
+-        "{}\n{}\n{}",
++        "{}\n{}\n{}\n{}",
+         include_str!("../viewer/viewport.js"),
+         include_str!("../viewer/icons.js"),
++        include_str!("../viewer/explanations.js"),
+         page_app
+     );
+     let mut template = include_str!("../viewer/index.html").to_owned();
+diff --git a/crates/ach-runner/viewer/app.js b/crates/ach-runner/viewer/app.js
+index f16ab7e..3cf7065 100644
+--- a/crates/ach-runner/viewer/app.js
++++ b/crates/ach-runner/viewer/app.js
+@@ -288,6 +288,24 @@
+       box.append(element("pre", "command-box", JSON.stringify(command.command, null, 2)));
+       box.append(element("p", "detail-subtitle", `Proposal ${command.id} · owner ${command.owner} · epoch ${command.epoch}`));
+     } else empty(box, item.side === state.side ? "No issued command recorded for this unit by this tick." : "Switch the inspected brain to this side to inspect its recorded commands.");
++    renderExplanation(box, item);
++  }
++  // ACH-1286: "Why this order?" card for an owned unit. Plain text only (textContent), explicit basis per row.
++  let explanationIndex = null;
++  function renderExplanation(box, item) {
++    const X = globalThis.ACHExplanations;
++    if (!X || item.side !== state.side) return;
++    explanationIndex ??= X.prepare(data);
++    const id = String(item.id);
++    const found = X.explainUnit(explanationIndex, { side: state.side, tick, unit: id }, { launch: state.launches[id], damage: state.damage[id] });
++    const card = element("div", "explanation-card");
++    card.append(element("strong", "", "Why this order?"));
++    for (const row of X.rows(found)) {
++      const line = element("p", `explanation-row basis-${row.basis}`);
++      line.append(element("span", "explanation-basis", row.basis), element("span", "explanation-tick", row.tickLabel), document.createTextNode(row.text));
++      card.append(line);
++    }
++    box.append(card);
+   }
+   const routine = new Set(["formation_execution", "command_proposals"]);
+   function isRoutine(event) { return routine.has(event.event) || (event.event === "mission_report" && /^Active(?:\b|$)/i.test(event.detail)); }
+diff --git a/crates/ach-runner/viewer/style.css b/crates/ach-runner/viewer/style.css
+index 00a3ac7..6599f3f 100644
+--- a/crates/ach-runner/viewer/style.css
++++ b/crates/ach-runner/viewer/style.css
+@@ -16,3 +16,4 @@
+ .team-outcome{margin-top:16px;padding-top:16px;border-top:1px solid #e9d8bf}.team-outcome>h3{color:#805f36}.team-outcome h4{font-size:12px;margin:0;color:#755936;overflow-wrap:anywhere}.outcome-accounting-note,.outcome-objective{font-size:11px;line-height:1.6;color:#887253;margin-top:10px}.team-economy,.team-combat-value{display:inline-block;vertical-align:top;width:calc(50% - 8px);margin:14px 12px 0 0;padding:12px;background:#fffdf8;border:1px solid #eadfce;border-radius:5px}.team-combat-value{margin-right:0}.platoon-outcomes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-top:16px}.platoon-outcome{padding:14px;background:#fffdf8;border:1px solid #e7d9c4;border-radius:5px;min-width:0}.platoon-outcome .detail-grid,.team-economy .detail-grid,.team-combat-value .detail-grid{grid-template-columns:minmax(85px,.8fr) minmax(0,1.2fr)}.platoon-outcome .detail-subtitle{margin-top:6px;color:#947c59}
+ @media(max-width:780px){.team-economy,.team-combat-value{display:block;width:100%;margin-right:0}.team-outcome .detail-grid{grid-template-columns:minmax(95px,.8fr) minmax(0,1.2fr)}}
+ .map-navigation{display:flex;align-items:center;gap:12px;padding:8px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:11px}.map-navigation button{font-size:11px;min-height:28px;padding:3px 9px}#map{cursor:crosshair;touch-action:none}#map.panning{cursor:grabbing}
++.explanation-card{margin-top:12px;padding:9px 10px;border:1px solid #dbe3ed;border-radius:4px;background:#f8fafd;font-size:10px}.explanation-card strong{font-size:10px}.explanation-row{margin-top:6px;font-size:9px;line-height:1.5;color:#52637b;overflow-wrap:anywhere}.explanation-basis{display:inline-block;margin-right:6px;padding:0 5px;border-radius:3px;font-family:var(--mono);font-size:8px;text-transform:uppercase;background:#e3f0e9;color:#2c6450}.basis-inferred .explanation-basis{background:#fff0df;color:#875e2c}.basis-unavailable .explanation-basis{background:#eceff3;color:#6b7686}.explanation-tick{margin-right:6px;font-family:var(--mono);color:#5b86b3}

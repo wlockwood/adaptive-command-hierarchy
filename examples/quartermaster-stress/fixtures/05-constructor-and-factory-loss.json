@@ -1,0 +1,361 @@
+{
+  "schema_version": 1,
+  "id": "qm-stress-05-factory-loss",
+  "seed": 505,
+  "faction": "cortex",
+  "stress_regime": "constructor_and_factory_loss",
+  "catalog_sources": [
+    "examples/bar-multiple-platoons/inputs/catalog.json",
+    "examples/bar-opening/strategic-v1/inputs/catalog.json"
+  ],
+  "max_ticks": 900,
+  "max_events": 16,
+  "max_priority_ticks": 180,
+  "initial_resources": {
+    "metal": 300.0,
+    "energy": 1600.0
+  },
+  "authorization": {
+    "id": 1,
+    "metal": 200.0,
+    "energy": 2000.0,
+    "expires_tick": 900
+  },
+  "unit_catalog": {
+    "corlab": {
+      "role": "factory",
+      "metal_cost": 470.0,
+      "energy_cost": 1050.0,
+      "build_time": 5000.0,
+      "build_power": 150.0,
+      "speed": 0.0,
+      "health": 2600.0,
+      "build_options": [
+        "corak",
+        "corthud",
+        "corstorm"
+      ],
+      "source_catalog": "examples/bar-multiple-platoons/inputs/catalog.json"
+    },
+    "armck": {
+      "role": "builder",
+      "metal_cost": 110.0,
+      "energy_cost": 1600.0,
+      "build_time": 3450.0,
+      "build_power": 80.0,
+      "speed": 36.0,
+      "health": 540.0,
+      "build_options": [],
+      "source_catalog": "examples/bar-opening/strategic-v1/inputs/catalog.json"
+    },
+    "corak": {
+      "role": "combat",
+      "metal_cost": 43.0,
+      "energy_cost": 820.0,
+      "build_time": 1250.0,
+      "build_power": 0.0,
+      "speed": 81.0,
+      "health": 270.0,
+      "build_options": [],
+      "source_catalog": "examples/bar-multiple-platoons/inputs/catalog.json"
+    },
+    "corthud": {
+      "role": "combat",
+      "metal_cost": 140.0,
+      "energy_cost": 1150.0,
+      "build_time": 2100.0,
+      "build_power": 0.0,
+      "speed": 45.0,
+      "health": 900.0,
+      "build_options": [],
+      "source_catalog": "examples/bar-multiple-platoons/inputs/catalog.json"
+    },
+    "corcan": {
+      "role": "combat",
+      "metal_cost": 560.0,
+      "energy_cost": 9300.0,
+      "build_time": 12000.0,
+      "build_power": 0.0,
+      "speed": 38.0,
+      "health": 2500.0,
+      "build_options": [],
+      "source_catalog": "examples/bar-multiple-platoons/inputs/catalog.json"
+    }
+  },
+  "initial_units": [
+    {
+      "id": 1,
+      "definition": "corlab",
+      "role": "factory",
+      "position": {
+        "x": 200.0,
+        "z": 200.0
+      },
+      "health": 2600.0,
+      "max_health": 2600.0,
+      "active": true,
+      "range": 0.0,
+      "speed": 0.0
+    },
+    {
+      "id": 2,
+      "definition": "armck",
+      "role": "builder",
+      "position": {
+        "x": 160.0,
+        "z": 200.0
+      },
+      "health": 540.0,
+      "max_health": 540.0,
+      "active": true,
+      "range": 0.0,
+      "speed": 36.0
+    }
+  ],
+  "wind_schedule": [
+    {
+      "tick": 0,
+      "wind_min": 8.0,
+      "wind_max": 12.0,
+      "wind_speed": 10.0
+    }
+  ],
+  "observation_events": [
+    {
+      "event_id": "corlab_destroyed",
+      "kind": "unit_lost",
+      "occurred_tick": 210,
+      "observed_tick": 210,
+      "unit_id": 1
+    }
+  ],
+  "steps": [
+    {
+      "tick": 30,
+      "due": true,
+      "snapshot_units": [
+        {
+          "id": 1,
+          "definition": "corlab",
+          "role": "factory",
+          "position": {
+            "x": 200.0,
+            "z": 200.0
+          },
+          "health": 2600.0,
+          "max_health": 2600.0,
+          "active": true,
+          "range": 0.0,
+          "speed": 0.0
+        },
+        {
+          "id": 2,
+          "definition": "armck",
+          "role": "builder",
+          "position": {
+            "x": 160.0,
+            "z": 200.0
+          },
+          "health": 540.0,
+          "max_health": 540.0,
+          "active": true,
+          "range": 0.0,
+          "speed": 36.0
+        }
+      ],
+      "resources": {
+        "metal": 310.0,
+        "energy": 1700.0
+      },
+      "income_delta": {
+        "metal": 10.0,
+        "energy": 100.0,
+        "reclaim_metal": 0.0,
+        "reclaim_energy": 0.0
+      },
+      "request": {
+        "id": 5,
+        "revision": 1,
+        "product": "corthud",
+        "deadline": 700,
+        "rally": {
+          "x": 450.0,
+          "z": 200.0
+        }
+      },
+      "feedback": {
+        "commands": [],
+        "production": []
+      },
+      "ledger_events": [
+        {
+          "kind": "reserve",
+          "reservation": 1,
+          "metal": 140.0,
+          "energy": 1150.0
+        }
+      ],
+      "expected_commands": [
+        {
+          "kind": "queue_production",
+          "factory": 1,
+          "job": 1
+        }
+      ],
+      "expected_deliveries": [],
+      "triggered_by_observations": [],
+      "mark_proposal_id": 501,
+      "expected_stage": "reserved",
+      "expected_blocker": null,
+      "expected_refusals": null,
+      "expect_unknown_or_insufficient_tech": false
+    },
+    {
+      "tick": 150,
+      "due": true,
+      "snapshot_units": [
+        {
+          "id": 1,
+          "definition": "corlab",
+          "role": "factory",
+          "position": {
+            "x": 200.0,
+            "z": 200.0
+          },
+          "health": 2600.0,
+          "max_health": 2600.0,
+          "active": true,
+          "range": 0.0,
+          "speed": 0.0
+        },
+        {
+          "id": 2,
+          "definition": "armck",
+          "role": "builder",
+          "position": {
+            "x": 160.0,
+            "z": 200.0
+          },
+          "health": 540.0,
+          "max_health": 540.0,
+          "active": true,
+          "range": 0.0,
+          "speed": 36.0
+        }
+      ],
+      "resources": {
+        "metal": 270.0,
+        "energy": 1400.0
+      },
+      "income_delta": {
+        "metal": 30.0,
+        "energy": 275.0,
+        "reclaim_metal": 0.0,
+        "reclaim_energy": 0.0
+      },
+      "request": {
+        "id": 5,
+        "revision": 1,
+        "product": "corthud",
+        "deadline": 700,
+        "rally": {
+          "x": 450.0,
+          "z": 200.0
+        }
+      },
+      "feedback": {
+        "commands": [
+          {
+            "proposal": 501,
+            "accepted": true,
+            "reason": null
+          }
+        ],
+        "production": [
+          {
+            "kind": "progress",
+            "job": 1,
+            "progress": 0.5,
+            "spent": {
+              "metal": 70.0,
+              "energy": 575.0
+            },
+            "spent_delta": {
+              "metal": 70.0,
+              "energy": 575.0
+            }
+          }
+        ]
+      },
+      "ledger_events": [],
+      "expected_commands": [],
+      "expected_deliveries": [],
+      "triggered_by_observations": [],
+      "mark_proposal_id": null,
+      "expected_stage": "building",
+      "expected_blocker": null,
+      "expected_refusals": null,
+      "expect_unknown_or_insufficient_tech": false
+    },
+    {
+      "tick": 210,
+      "due": true,
+      "snapshot_units": [],
+      "resources": {
+        "metal": 280.0,
+        "energy": 1500.0
+      },
+      "income_delta": {
+        "metal": 10.0,
+        "energy": 100.0,
+        "reclaim_metal": 0.0,
+        "reclaim_energy": 0.0
+      },
+      "request": {
+        "id": 5,
+        "revision": 1,
+        "product": "corthud",
+        "deadline": 700,
+        "rally": {
+          "x": 450.0,
+          "z": 200.0
+        }
+      },
+      "feedback": {
+        "commands": [],
+        "production": []
+      },
+      "ledger_events": [
+        {
+          "kind": "release",
+          "reservation": 1,
+          "spent_metal": 70.0,
+          "spent_energy": 575.0,
+          "unspent_metal": 70.0,
+          "unspent_energy": 575.0
+        }
+      ],
+      "expected_commands": [],
+      "expected_deliveries": [],
+      "triggered_by_observations": [
+        "corlab_destroyed"
+      ],
+      "mark_proposal_id": null,
+      "expected_stage": "failed",
+      "expected_blocker": "missing_prerequisite",
+      "expected_refusals": null,
+      "expect_unknown_or_insufficient_tech": false
+    }
+  ],
+  "invariants": {
+    "require_budget_conservation": true,
+    "require_unique_unit_handoff": true,
+    "require_priority_cleared_by_end": true
+  },
+  "expected": {
+    "final_stage": "failed",
+    "blocker": "missing_prerequisite",
+    "sunk_spent_metal": 70.0,
+    "released_metal": 70.0
+  }
+}

@@ -12,8 +12,8 @@ use crate::team::reserve_delivery_types::*;
 use std::collections::{BTreeMap, BTreeSet};
 
 type EpisodeTag = (u64, u64, u64, MissionKey);
-type AssemblyState = (Region, Option<Tick>);
-type StagedGroups = BTreeMap<PlatoonId, (BTreeMap<SquadId, Vec<UnitId>>, BTreeMap<SquadId, ControllerId>)>;
+type AssemblyArrival = (Region, Option<Tick>);
+type PlatoonGroups = BTreeMap<PlatoonId, (BTreeMap<SquadId, Vec<UnitId>>, BTreeMap<SquadId, ControllerId>)>;
 
 /// Runtime-owned delivery state. `ledger` is the single source of truth for episodes.
 pub(super) struct DeliveryRuntime {
@@ -28,14 +28,14 @@ pub(super) struct DeliveryRuntime {
     pub gated: BTreeSet<UnitId>,
     pub report: Option<ReserveDeliveryReport>,
     /// Last reported (outcome, cleanup) per episode so lifecycle changes become one decision event each.
-    reported: BTreeMap<(u64, u64, u64, MissionKey), (DeliveryOutcome, CleanupState)>,
+    reported: BTreeMap<EpisodeTag, (DeliveryOutcome, CleanupState)>,
     ignored_feedback: u64,
     /// At most one failed or successful destination-search attempt per 60
     /// ticks per retained episode. Written only with the selected ledger delta.
-    route_attempts: BTreeMap<(u64, u64, u64, MissionKey), Tick>,
+    route_attempts: BTreeMap<EpisodeTag, Tick>,
     /// Captured authored assembly and its first own-observed arrival. This is
     /// separate from the ledger outcome partition and original live-join anchor.
-    assemblies: BTreeMap<EpisodeTag, AssemblyState>,
+    assemblies: BTreeMap<EpisodeTag, AssemblyArrival>,
     /// Validated explicit own-loss facts (ACH-1222). The only source that can turn an absent unit into `Destroyed`.
     pub own_losses: crate::own_lifecycle::OwnLossLedger,
     /// Wake admission when a free source first gains a known drive scalar.
@@ -98,7 +98,7 @@ struct Overlay {
 }
 struct StagedAdmission {
     batch: assignments::PreparedBatch,
-    groups: StagedGroups,
+    groups: PlatoonGroups,
     identities: ControllerIds,
     admissions: Vec<AdmittedEpisode>,
     overlay: Overlay,
@@ -288,8 +288,8 @@ impl TeamRuntime {
             .collect()
     }
 
-    /// Same centroid / exact-Defend-target rule D3 uses, so ledger anchors and candidate anchors agree.
-    fn delivery_anchor(
+    /// Same V1 centroid / exact Defend target rule D3 uses.
+    fn legacy_delivery_anchor(
         &self,
         s: &ActorSnapshot,
         ctx: &MissionCtx,
@@ -317,6 +317,32 @@ impl TeamRuntime {
                 .map(|u| u.position);
         }
         None
+    }
+
+    fn spatial_anchor_observation(
+        &self,
+        snapshot: &ActorSnapshot,
+        recipient: PlatoonId,
+        member: UnitId,
+        member_position: Point2,
+        source_position: Point2,
+    ) -> Option<SpatialAnchorObservation> {
+        let token = self.roster.token(member)?;
+        if self.assignments.assignment(member) != Some(Some(recipient))
+            || self.assignments.controller_platoon(token.owner) != Some(Some(recipient))
+        {
+            return None;
+        }
+        Some(SpatialAnchorObservation {
+            tick: snapshot.tick,
+            member: OwnershipRecord {
+                unit: member,
+                owner: token.owner,
+                epoch: token.epoch,
+            },
+            member_position,
+            source_position,
+        })
     }
 
     fn constraint_evidence(ctx: &MissionCtx) -> ConstraintEvidence {
@@ -523,6 +549,7 @@ impl TeamRuntime {
                 own,
                 heading: s.own_kinematics.get(&key.unit).map(|m| m.heading),
                 anchor: None,
+                spatial_anchor: None,
                 authority: Fact::unknown(vec![DeliveryReason::AuthorityUnknown]),
                 step: None,
                 requalification: None,
@@ -530,7 +557,19 @@ impl TeamRuntime {
             };
             if let Some(ctx) = ctx {
                 let eligible = self.eligible_members(s, ctx, &frame_gate);
-                observation.anchor = self.delivery_anchor(s, ctx, &eligible);
+                if self.config.allocation == AllocationPolicy::ReserveByDeliverySpatialV2 {
+                    observation.spatial_anchor = s.own(key.unit).and_then(|unit| {
+                        let (id, position) =
+                            nearest_current_member(s, &eligible, key.unit, unit.position).ok()?;
+                        self.spatial_anchor_observation(s, recipient, id, position, unit.position)
+                    });
+                    observation.anchor = observation
+                        .spatial_anchor
+                        .as_ref()
+                        .map(|proof| proof.member_position);
+                } else {
+                    observation.anchor = self.legacy_delivery_anchor(s, ctx, &eligible);
+                }
                 let authority = match Self::non_engagement_authority(
                     s,
                     ctx,
@@ -569,7 +608,7 @@ impl TeamRuntime {
                             let protected = (ctx.binding.kind == RecipientKind::Defend)
                                 .then_some(ctx.target)
                                 .flatten();
-                            match qualify(&GeometryInput {
+                            match self.qualify_delivery(&GeometryInput {
                                 snapshot: s,
                                 authority: &authority,
                                 source_token: key.receiver_token,
@@ -686,7 +725,7 @@ impl TeamRuntime {
                 let protected = (ctx.binding.kind == RecipientKind::Defend)
                     .then_some(ctx.target)
                     .flatten();
-                match qualify(&GeometryInput {
+                match self.qualify_delivery(&GeometryInput {
                     snapshot: s,
                     authority: &authority,
                     source_token: token,
@@ -709,6 +748,14 @@ impl TeamRuntime {
         (candidates, reserve, blockers)
     }
 
+    fn qualify_delivery(&self, input: &GeometryInput<'_>) -> Result<GeometryQualification,DeliveryError> {
+        if self.config.allocation == AllocationPolicy::ReserveByDeliverySpatialV2 {
+            qualify_spatial(input)
+        } else {
+            qualify(input)
+        }
+    }
+
     /// Stage a planned batch against the real runtime without changing anything. Every identity, revision,
     /// token, epoch, squad owner and binding is validated here.
     fn stage_admission(
@@ -725,7 +772,7 @@ impl TeamRuntime {
             .checked_add(1)
             .ok_or(CoreError::InvalidInput)?;
         let mut identities = self.identities.clone();
-        let mut groups = StagedGroups::new();
+        let mut groups: PlatoonGroups = BTreeMap::new();
         let mut requests = vec![];
         let mut new_bindings = vec![];
         let mut next_batch = delivery.next_batch;
@@ -835,6 +882,20 @@ impl TeamRuntime {
                     .copied()
                     .ok_or(CoreError::Missing)?;
                 let own = s.own(candidate.unit).ok_or(CoreError::Missing)?;
+                let spatial_anchor = if let Some(member) = candidate.anchor_member {
+                    Some(
+                        self.spatial_anchor_observation(
+                            s,
+                            post.binding.recipient,
+                            member,
+                            candidate.anchor,
+                            own.position,
+                        )
+                        .ok_or(CoreError::AuthorityViolation)?,
+                    )
+                } else {
+                    None
+                };
                 admissions.push(AdmittedEpisode {
                     key: EpisodeKey {
                         unit: candidate.unit,
@@ -847,6 +908,7 @@ impl TeamRuntime {
                     admitted_value: candidate.value,
                     rendezvous: candidate.rendezvous,
                     captured_anchor: candidate.anchor,
+                    spatial_anchor,
                     waypoints: candidate.waypoints.clone(),
                     guard_origin: candidate.authority.guard_origin,
                     initial_position: own.position,
@@ -1178,7 +1240,7 @@ impl TeamRuntime {
         Ok(commands)
     }
 
-    #[expect(clippy::too_many_arguments, reason = "Keep the existing delivery-summary, holdback, admission, and event outputs explicit at transaction finalization.")]
+    #[expect(clippy::too_many_arguments, reason = "Publishes the complete delivery transaction outcome and its separately captured accounting facts.")]
     fn delivery_finish(
         &mut self,
         s: &ActorSnapshot,
@@ -1288,6 +1350,14 @@ impl TeamRuntime {
                 reset_ready: record.reset_ready,
                 stopped: record.stopped,
                 paused: record.paused,
+                spatial_anchor: record.admission.spatial_anchor.as_ref().map(|qualification| {
+                    SpatialAnchorAudit {
+                        recipient: record.admission.binding.recipient,
+                        rendezvous: record.admission.rendezvous,
+                        qualification: qualification.clone(),
+                        confirmation: record.joined_anchor_confirmation.clone(),
+                    }
+                }),
             });
             let tag = (
                 key.unit.0,

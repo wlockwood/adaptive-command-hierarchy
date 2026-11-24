@@ -1,7 +1,0 @@
-# ACH-816 coordinator decision
-
-Do not integrate the facing-nudge prototype. The source-backed mechanism is useful: Kite sends the Shellshocker backwards, which leaves its restricted mount pointing away from the fight, and some stationary blocked targets publish navigation speed as target velocity. The prototype halves average first-launch delay in the inspected geometry but changes four raid wins to three and raises blue health loss. More shots and earlier firing are not sufficient evidence of a better bot.
-
-The no-lead and open-mount counterfactuals are diagnostic bounds, not proposed rules. Moving targets must retain correct lead and real mount constraints must remain. Claude's [ACH-818](ACH-818-realized-velocity.md) now checks actual blocked-unit velocity against source and prepares a scoped scratch correction, preserving meaningful moving-target prediction. Root will evaluate any patch separately after the observation-only ACH-817 implementation is qualified. No facing facts, global registries, actor turn stage, model changes or physics edits from ACH-816 enter production.
-
-Study provenance and limits remain in [Claude's report](ACH-816-report.md): exact best640 inputs, two original hash-verified ordinary replays, 100 scratch episodes, four scatter seeds of one development geometry and authored controls. These are exposed development observations, not independent sealed tests or a claim about BAR strength.

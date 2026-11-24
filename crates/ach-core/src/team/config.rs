@@ -11,6 +11,15 @@ pub enum AllocationPolicy {
     /// Opt-in supplied-force reserve allocation with an observable, ledgered delivery. Never a default;
     /// refused for opening teams and unless every runtime component below is present.
     ReserveByDeliveryV1,
+    /// Opt-in distributed ground platoon delivery. Uses current eligible member
+    /// neighborhoods instead of requiring convergence on the whole centroid.
+    ReserveByDeliverySpatialV2,
+}
+
+impl AllocationPolicy {
+    pub(crate) fn delivery_enabled(self) -> bool {
+        matches!(self, Self::ReserveByDeliveryV1 | Self::ReserveByDeliverySpatialV2)
+    }
 }
 
 /// The runtime components `ReserveByDeliveryV1` needs. Validation refuses the mode if any is absent, so a
@@ -66,7 +75,7 @@ impl TeamConfig {
         if self.schema_version != 1 {
             return Err(CoreError::UnsupportedSchema);
         }
-        if self.allocation == AllocationPolicy::ReserveByDeliveryV1
+        if self.allocation.delivery_enabled()
             && (opening
                 || RESERVE_DELIVERY_COMPONENTS
                     .iter()
@@ -86,6 +95,10 @@ impl TeamConfig {
         let mut units = BTreeSet::new();
         let mut objectives = BTreeSet::new();
         for p in &self.platoons {
+            if self.allocation == AllocationPolicy::ReserveByDeliverySpatialV2
+                && p.members.len()>super::reserve_delivery_geometry::MAX_SPATIAL_MEMBERS {
+                return Err(CoreError::InvalidInput);
+            }
             if p.id.0 == 0
                 || (!opening && p.members.is_empty())
                 || !p.desired_combat_value.is_finite()
@@ -194,8 +207,7 @@ pub struct TeamDecision {
     pub platoons: Vec<PlatoonDecision>,
     pub transfers: Vec<super::AssignmentTransfer>,
     pub assignments: Vec<TeamUnitAssignment>,
-    /// Present only for `reserve_by_delivery_v1`; omitted otherwise so every legacy decision serializes
-    /// byte-identically.
+    /// Present only for the opt-in reserve delivery policies.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reserve_delivery: Option<ReserveDeliveryReport>,
     #[serde(default,skip_serializing_if="Option::is_none")]
@@ -264,6 +276,26 @@ pub struct ReserveDeliveryEpisode {
     pub reset_ready: bool,
     pub stopped: bool,
     pub paused: bool,
+    /// Audit evidence emitted only by Spatial V2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spatial_anchor: Option<SpatialAnchorAudit>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpatialAnchorAudit {
+    pub recipient: PlatoonId,
+    pub rendezvous: Point2,
+    pub qualification: SpatialAnchorObservation,
+    /// First and final observations of the stopped confirmation that committed Join.
+    pub confirmation: Option<[SpatialAnchorObservation; 2]>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpatialAnchorObservation {
+    pub tick: Tick,
+    pub member: OwnershipRecord,
+    pub member_position: Point2,
+    pub source_position: Point2,
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -60,6 +60,13 @@ impl MiniBarTeamStrategy {
         host.input_trace=Some(input_trace::InputTrace::new(path,&config)?);
         Ok(host)
     }
+    pub(crate) fn new_with_input_trace_capacity(config:TeamConfig,path:&std::path::Path,capacity:usize)->Result<Self,AdapterError> {
+        input_trace::validate_trace_capacity(capacity)?;
+        if capacity==input_trace::MAX_TRACE_BYTES {return Self::new_with_input_trace(config,path);}
+        let mut host=Self::new(config.clone())?;
+        host.input_trace=Some(input_trace::InputTrace::with_capacity(path,&config,capacity)?);
+        Ok(host)
+    }
 
     /// Existing opening-team semantics (including target-free Hold) through the
     /// same legal observation, command translation and feedback host.

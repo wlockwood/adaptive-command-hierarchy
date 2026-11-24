@@ -1,5 +1,9 @@
 //! One finite escape of an already-overlapped owned footprint. Ordinary
 //! movement retains the strict circle + actual occupied-rectangle union.
+#[cfg(test)]
+#[allow(dead_code, clippy::duplicate_mod, reason = "Each frozen replay uses a different subset of the shared source facts.")]
+#[path="../../tests/support/refuge_native53_retarget_v1.rs"]
+mod native53_retarget_tests;
 use super::*;
 use crate::ground_forecast::{self, GroundMotion};
 #[path="refuge_formation_pair.rs"]
@@ -101,6 +105,13 @@ enum Phase {
     Completed,
     Blocked,
 }
+#[derive(Clone, Copy, Debug, Default)]
+enum PeerClearanceWait {
+    #[default]
+    Unused,
+    Holding(Point2),
+    Used,
+}
 #[derive(Clone, Debug)]
 struct DriveCertificate {
     at: Tick,
@@ -127,6 +138,10 @@ struct Attempt {
     originals: Vec<(UnitId, OwnStaticOccupancy)>,
     previous: Vec<f64>,
     phase: Phase,
+    // A retired Move goal stays historical until its actual Stop is observed.
+    retarget_pending: bool,
+    observed_goal_blockers: BTreeSet<UnitId>,
+    peer_clearance_wait: PeerClearanceWait,
     target: Option<Point2>,
     started: Option<Tick>,
     last_observed: Tick,
@@ -213,6 +228,69 @@ fn update_status(s: &ActorSnapshot, id: UnitId) -> Option<&OwnGroundUpdate> {
         .get(&id)
         .filter(|f| f.valid_for(s, id) && f.alive && f.active)
 }
+
+fn moving_owned_goal_blockers(
+    s: &ActorSnapshot,
+    target: Point2,
+    radius: f32,
+    bodies: &Shapes,
+) -> BTreeSet<UnitId> {
+    bodies
+        .own_circles
+        .iter()
+        .filter_map(|(&id, &index)| {
+            let body = bodies.circles[index];
+            (point_distance(target, body.center) <= f64::from(radius) + f64::from(body.radius)
+                && s.own(id).is_some_and(|unit| unit.role == UnitRole::Combat && unit.speed > 0.)
+                && update_status(s, id)
+                    .is_some_and(|status| status.enabled && status.powered && !status.building && !status.stunned)
+                && s.own_kinematics.get(&id).and_then(|k| k.realized_velocity)
+                    .is_some_and(|v| v.x.hypot(v.z) > 1.))
+                .then_some(id)
+        })
+        .collect()
+}
+
+fn goal_blocked_only_by_owned_ids(
+    target: Point2,
+    radius: f32,
+    bodies: &Shapes,
+    blockers: &BTreeSet<UnitId>,
+) -> bool {
+    if blockers.is_empty() {
+        return false;
+    }
+    let ignored: BTreeSet<_> = blockers
+        .iter()
+        .filter_map(|id| bodies.own_circles.get(id).copied())
+        .collect();
+    let other = bodies
+        .circles
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| !ignored.contains(index))
+        .map(|(_, body)| *body)
+        .collect::<Vec<_>>();
+    shape::evaluate_path(&[target; 2], radius, &bodies.rectangles, &other, None, 0, 0)
+        .admission_clear() == Some(true)
+}
+
+fn certify_stopped_hold(
+    a: &mut Attempt,
+    o: &MissionOrder,
+    s: &ActorSnapshot,
+    p: &FormationStation,
+    guard: &RouteMovementGuard,
+) -> bool {
+    let Some(maximum) = qualify(a, o, s, p, guard, None) else {
+        return false;
+    };
+    a.max_envelope = a.max_envelope.max(maximum);
+    a.qualified_tick = Some(s.tick);
+    a.qualified_snapshot = frame_key(s);
+    a.qualified_snapshot.is_some() && certify_next(a, s, p.unit, None).is_some()
+}
+
 fn motion_basis(s: &ActorSnapshot, id: UnitId) -> Option<(String, f32, CombatProfile)> {
     let u = s.own(id)?;
     Some((
@@ -524,6 +602,26 @@ fn qualify(
     Some(maximum)
 }
 impl RefugeEscapeLedger {
+    pub fn solo_initial_cancel_ids(&self, tick: Tick) -> BTreeSet<ProposalId> {
+        self.attempts
+            .iter()
+            .filter_map(|(unit, attempt)| {
+                let cancel = &attempt.initial_cancel;
+                let proposal = cancel.proposal?;
+                (attempt.pair.is_none()
+                    && attempt.phase == Phase::WaitingForBraking
+                    && attempt.sealed_pose.is_none()
+                    && attempt.last_observed == tick
+                    && tick < attempt.deadline.min(attempt.expires)
+                    && cancel.proposed == Some(tick)
+                    && cancel.issued.is_none()
+                    && !cancel.ack
+                    && self.current_commands.get(unit) == Some(&(tick, proposal)))
+                    .then_some(proposal)
+            })
+            .collect()
+    }
+
     pub fn completion_ready(&self) -> bool {
         self.attempts.values().all(|a| a.phase == Phase::Completed)
     }
@@ -681,7 +779,10 @@ impl RefugeEscapeLedger {
                 block(a, "escape_body_shape_unknown");
                 continue;
             };
-            let radius = s.profiles[&u.definition].combat.radius;
+            let Some(radius) = s.profiles.get(&u.definition).map(|p| p.combat.radius) else {
+                block(a, "escape_body_shape_unknown");
+                continue;
+            };
             if !union_path(a, &[u.position, u.position], radius, &b) {
                 block(a, "escape_other_body_overlap");
                 continue;
@@ -806,6 +907,9 @@ impl RefugeEscapeLedger {
                     originals,
                     previous,
                     phase: Phase::WaitingForBraking,
+                    retarget_pending: false,
+                    observed_goal_blockers: Default::default(),
+                    peer_clearance_wait: PeerClearanceWait::Unused,
                     target: None,
                     started: None,
                     last_observed: s.tick,
@@ -862,10 +966,37 @@ impl RefugeEscapeLedger {
             }
             if physical(&[u.position, u.position], p.radius, &b) {
                 a.phase = Phase::Completed;
+                a.retarget_pending = false;
                 a.reason = "actual_full_union_clear_and_source_certified_stop";
                 return None;
             }
+            if a.retarget_pending {
+                // The old goal retires only after the correlated Stop ACK and
+                // current source-certified zero drive, within the same attempt.
+                a.target = None;
+                a.retarget_pending = false;
+            }
             a.phase = Phase::WaitingForBraking;
+        }
+        if let PeerClearanceWait::Holding(goal) = a.peer_clearance_wait {
+            if a.phase != Phase::WaitingForBraking || !a.stop_ack || !stopped {
+                block(a, "escape_peer_clearance_stop_not_qualified");
+                return Some(CoreCommand::CancelOrders { unit: p.unit });
+            }
+            if physical(&[goal; 2], p.radius, &b) {
+                if qualify(a, o, s, p, guard, None).is_none() {
+                    block(a, "escape_peer_clearance_stop_not_qualified");
+                    return Some(CoreCommand::CancelOrders { unit: p.unit });
+                }
+                a.peer_clearance_wait = PeerClearanceWait::Used;
+            } else {
+                if !goal_blocked_only_by_owned_ids(goal, p.radius, &b, &a.observed_goal_blockers) {
+                    block(a, "escape_peer_clearance_blocker_changed");
+                } else if !certify_stopped_hold(a, o, s, p, guard) {
+                    block(a, "escape_peer_clearance_stop_not_qualified");
+                }
+                return Some(CoreCommand::CancelOrders { unit: p.unit });
+            }
         }
         if a.phase == Phase::WaitingForBraking
             && update_status(s, p.unit)
@@ -926,8 +1057,11 @@ impl RefugeEscapeLedger {
                 block(a, "escape_eight_pulse_cap_exhausted");
             } else {
                 if a.target.is_none() {
+                    // One attempt owns one finite search allowance, including
+                    // any later search after an acknowledged safe stop.
                     let mut selected = None;
-                    let mut seen=BTreeSet::new();let mut tested=0usize;
+                    let mut wait_target = None;
+                    let mut seen=BTreeSet::new();let mut tested=a.candidate_count;
                     if let Some((motion, 0., 0.)) = effective_motion(a, s, p.unit) {
                         let terrain = s.known_terrain.as_ref().and_then(|t| t.service().ok());
                         let class = s.own_movement_classes.get(&p.unit);
@@ -960,10 +1094,26 @@ impl RefugeEscapeLedger {
                                     if a.grid.cell(goal) != Some(a.cell) {
                                         continue;
                                     }
-                                    if point_distance(goal, a.origin) > 64.
-                                        || !legal(o, s, goal, p.radius)
-                                        || !physical(&[goal, goal], p.radius, &b)
-                                    {
+                                    if point_distance(goal, a.origin) > 64. || !legal(o, s, goal, p.radius) {
+                                        continue;
+                                    }
+                                    if !physical(&[goal; 2], p.radius, &b) {
+                                        if wait_target.is_none()
+                                            && a.stop_ack
+                                            && matches!(a.peer_clearance_wait, PeerClearanceWait::Unused)
+                                            && a.originals.iter().all(|(_, footprint)| {
+                                                let rect = footprint.rectangle();
+                                                (u.position.x < rect.max.x || goal.x >= u.position.x)
+                                                    && (u.position.x > rect.min.x || goal.x <= u.position.x)
+                                                    && (u.position.z < rect.max.z || goal.z >= u.position.z)
+                                                    && (u.position.z > rect.min.z || goal.z <= u.position.z)
+                                            })
+                                            && goal_blocked_only_by_owned_ids(
+                                                goal, p.radius, &b, &a.observed_goal_blockers,
+                                            )
+                                        {
+                                            wait_target = Some(goal);
+                                        }
                                         continue;
                                     }
                                     let Some(curve) = ground_forecast::forecast_drive_ticks(
@@ -994,6 +1144,8 @@ impl RefugeEscapeLedger {
                                     }) {
                                         continue;
                                     }
+                                    // forecast_drive_ticks starts with the origin and
+                                    // returns Some only after all 120 steps succeed.
                                     if !physical(
                                         &[*curve.last().unwrap(), *curve.last().unwrap()],
                                         p.radius,
@@ -1010,19 +1162,32 @@ impl RefugeEscapeLedger {
                         }
                     }
                     a.target = selected;
+                    if selected.is_none()
+                        && let Some(goal) = wait_target
+                        && certify_stopped_hold(a, o, s, p, guard)
+                    {
+                        a.peer_clearance_wait = PeerClearanceWait::Holding(goal);
+                        a.reason = "escape_waiting_for_observed_peer_clearance";
+                        return Some(CoreCommand::CancelOrders { unit: p.unit });
+                    }
                 }
                 if a.target.is_none() {
                     block(a, "escape_fixed_target_curve_not_qualified");
                 } else {
+                    let retarget_from_stop = a.pulses > 0 && a.stop_ack && a.stop_issued.is_some();
                     a.pulse_started = None;
                     a.move_proposal = None;
                     a.move_proposed = None;
                     a.move_issued = None;
                     a.move_ack = false;
-                    a.stop_proposal = None;
-                    a.stop_proposed = None;
-                    a.stop_issued = None;
-                    a.stop_ack = false;
+                    // Keep the correlated prior-stop proof until a new Move
+                    // is actually issued. A proposal cannot erase or create ACK.
+                    if !retarget_from_stop {
+                        a.stop_proposal = None;
+                        a.stop_proposed = None;
+                        a.stop_issued = None;
+                        a.stop_ack = false;
+                    }
                     a.phase = Phase::ProposedMove;
                     a.reason = "sealed_target_proposed_wait_final_scheduler_issue";
                 }
@@ -1045,6 +1210,20 @@ impl RefugeEscapeLedger {
             } else {
                 a.target
             };
+            // A retired goal can remain occupied while the actual Stop and
+            // its braking tail are being rechecked against all current bodies.
+            let checking_retired_solo_stop =
+                a.phase == Phase::Settling && a.pair.is_none() && a.retarget_pending;
+            let blocked_target = a.target.filter(|target| {
+                !checking_retired_solo_stop && !physical(&[*target; 2], p.radius, &b)
+            });
+            let moving_goal_blockers = blocked_target
+                .filter(|_| a.phase == Phase::Moving && a.pair.is_none() && a.move_ack)
+                .map(|target| moving_owned_goal_blockers(s, target, p.radius, &b))
+                .unwrap_or_default();
+            let moving_peer_entered_goal = blocked_target.is_some_and(|target| {
+                goal_blocked_only_by_owned_ids(target, p.radius, &b, &moving_goal_blockers)
+            });
             // Native route-head mismatch is a deviation, never old-curve proof.
             if a.phase == Phase::Moving
                 && s.own_ground_motion
@@ -1053,18 +1232,42 @@ impl RefugeEscapeLedger {
                     != a.target
             {
                 block(a, "escape_native_route_head_changed_or_unknown");
-            } else if a
-                .target
-                .is_some_and(|target| !physical(&[target, target], p.radius, &b))
-            {
+            } else if blocked_target.is_some() && !moving_peer_entered_goal {
                 block(a, "escape_sealed_destination_now_blocked");
-            } else if let Some(maximum) = qualify(a, o, s, p, guard, goal) {
+            } else if !moving_peer_entered_goal
+                && let Some(maximum) = qualify(a, o, s, p, guard, goal)
+            {
                 a.max_envelope = a.max_envelope.max(maximum);
                 a.qualified_tick = Some(s.tick);
                 a.qualified_snapshot = frame.key(s);
                 if a.qualified_snapshot.is_none() {
                     block(a, "escape_snapshot_context_unavailable");
                     return Some(CoreCommand::CancelOrders { unit: p.unit });
+                }
+            } else if a.phase == Phase::Moving && a.move_ack && a.pulses < MAX_PULSES {
+                // A Move may lose its lease or its destination may become
+                // occupied by moving peers. Only the full Cancel/braking
+                // proof can retire the goal within the original attempt.
+                if let Some(maximum) = qualify(a, o, s, p, guard, None) {
+                    if moving_peer_entered_goal {
+                        a.observed_goal_blockers.extend(moving_goal_blockers);
+                    }
+                    a.phase = Phase::Settling;
+                    a.retarget_pending = true;
+                    a.stop_proposal = None;
+                    a.stop_proposed = None;
+                    a.stop_issued = None;
+                    a.stop_ack = false;
+                    a.max_envelope = a.max_envelope.max(maximum);
+                    a.qualified_tick = Some(s.tick);
+                    a.qualified_snapshot = frame.key(s);
+                    if a.qualified_snapshot.is_none() {
+                        block(a, "escape_snapshot_context_unavailable");
+                    } else {
+                        a.reason = "escape_retired_goal_wait_correlated_stop_before_retarget";
+                    }
+                } else {
+                    block(a, "escape_current_interval_or_braking_tail_not_qualified");
                 }
             } else {
                 block(a, "escape_current_interval_or_braking_tail_not_qualified");
@@ -1198,6 +1401,12 @@ impl RefugeEscapeLedger {
                         continue;
                     }
                     a.move_issued = Some(s.tick);
+                    // The historical stop was consumed before this second
+                    // pulse. Clear active stop slots only on actual dispatch.
+                    a.stop_proposal = None;
+                    a.stop_proposed = None;
+                    a.stop_issued = None;
+                    a.stop_ack = false;
                     a.started.get_or_insert(s.tick);
                     a.pulse_started = Some(s.tick);
                     a.pulses += 1;
@@ -1400,6 +1609,9 @@ mod safety_review_tests {
                 originals,
                 previous,
                 phase: Phase::Moving,
+                retarget_pending: false,
+                observed_goal_blockers: Default::default(),
+                peer_clearance_wait: PeerClearanceWait::Unused,
                 target: Some(Point2::new(1439.9999, 825.13934)),
                 started: Some(s.tick),
                 last_observed: s.tick,
@@ -2217,9 +2429,9 @@ mod safety_review_tests {
 }
 
 #[cfg(test)]
-mod captured_v6_phase_tests {
+pub(crate) mod captured_v6_phase_tests {
     use super::*;
-    fn frame(tick:u64)->(ActorSnapshot,MissionOrder,FormationStation,OwnershipToken,AdapterFeedback,Vec<CommandProposal>){
+    pub(crate) fn frame(tick:u64)->(ActorSnapshot,MissionOrder,FormationStation,OwnershipToken,AdapterFeedback,Vec<CommandProposal>){
         let trace:serde_json::Value=serde_json::from_str(include_str!("../../tests/fixtures/refuge-braking-v6-raw318-350.json")).unwrap();
         let f=trace["frames"].as_array().unwrap().iter().find(|f|f["tick"]==tick).unwrap();
         let old:serde_json::Value=serde_json::from_str(include_str!("../../tests/fixtures/refuge-rectangle-proxy-start.json")).unwrap();
@@ -2258,7 +2470,7 @@ mod captured_v6_phase_tests {
         let(mut l,roster)=initial_braking_before_stop();let(mut s,o,p,t,f,_)=frame(344);let owner=l.attempts[&p.unit].originals[0].0;let original=s.own(owner).unwrap().clone();let mut profile=s.profiles[&original.definition].clone();profile.name="unrelated equal circle".into();profile.role=UnitRole::Combat;profile.speed=50.;s.profiles.insert(profile.name.clone(),profile);s.units.push(OwnUnit{id:UnitId(900000),definition:"unrelated equal circle".into(),role:UnitRole::Combat,speed:50.,..original});l.observe(&o,&s,&roster,&f);assert!(matches!(l.command(&o,&s,&p,t,&Default::default()),Some(CoreCommand::CancelOrders{..})));assert_eq!(l.attempts[&p.unit].phase,Phase::Blocked);
     }
     #[test]
-    #[expect(clippy::excessive_precision, reason = "Preserve the exact frozen native-coordinate decimal oracle at this rounding boundary.")]
+    #[expect(clippy::excessive_precision, reason = "Preserve the exact recorded native coordinates used to probe rounding boundaries")]
     fn native_nonidentity_and_half_ulp_boundary_are_conservatively_masked(){
         let center=Point2::new(1024.,1024.);let q=Point2::new(1057.5_f32.next_down(),1024.);assert_ne!(native_separated_point(q,15.5,center,18.),q);assert!(!separation_identity_box(q,q,15.5,center,18.));assert!(!separation_identity_box(q,Point2::new(1057.5,1024.),15.5,center,18.));
         let stopped=Point2::new(1412.903564453125,846.9151611328125);assert!(separation_identity_box(stopped,Point2::new(stopped.x.next_up(),stopped.z.next_up()),15.5,Point2::new(1400.,816.),18.));
@@ -2323,6 +2535,6 @@ mod captured_v6_phase_tests {
 }
 
 #[cfg(test)]
+#[expect(clippy::nonminimal_bool, clippy::excessive_precision, reason = "Preserve the frozen paired-recovery negative control implementation and coordinates.")]
 #[path="../../tests/support/refuge_paired_v10.rs"]
-#[expect(clippy::nonminimal_bool, clippy::excessive_precision, reason = "Keep the frozen paired-recovery support oracle expressions and decimal evidence unchanged.")]
 mod paired_v10_tests;

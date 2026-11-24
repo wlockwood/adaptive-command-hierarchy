@@ -1,0 +1,164 @@
+# Hierarchical Layer Training and Bidirectional Grounding
+
+This document defines the strategy for training the five command layers of the Adaptive Command Hierarchy (ACH) mostly in isolation while keeping the full hierarchy cohesive through periodic MiniBAR grounding points.
+
+It complements the architectural specification in [Hierarchical-Brains-v2.md](../design-docs/Hierarchical-Brains-v2.md), the campaign hygiene rules in [AI-Training-Workflow-v2.md](../design-docs/AI-Training-Workflow-v2.md), and the unattended Platoon runner guide in [UNATTENDED-TRAINING.md](UNATTENDED-TRAINING.md).
+
+---
+
+## 1. Why Train in Isolation With Periodic Grounding
+
+Training all five layers jointly inside full MiniBAR games fails in both speed and credit assignment:
+- Full multi-layer episodes are expensive and produce sparse terminal rewards, drowning strategic or operational signal under tactical combat noise.
+- Jointly updating two adjacent policies creates a **non-stationary moving-target** problem: Strategy shifts its posture cadence while Operations shifts its defense/raid allocation, causing both policies to chase stale behavior.
+
+Conversely, training every layer in a permanently disconnected sandbox causes **surrogate drift**: upper-layer tabletop simulators assume combat win rates and reinforcement ETAs that real physics and MiniBAR pathing invalidate.
+
+The solution is a **Bidirectional Grounding Loop**: each layer trains rapidly in a focused, fast sandbox against frozen abstractions, while scheduled MiniBAR integration passes **recalibrate the abstractions upward**, **harvest real scenarios downward**, and gate every checkpoint via **matched $2^K$ grounding ablations**.
+
+```text
+           ┌──────────────────────────────────────────────────────────┐
+           │                MINIBAR GROUNDING POINT                   │
+           │  • Run matched 2^K ablation matrix (Baseline vs Learned) │
+           │  • Verify causal chain (audit_operations_delivery.py)    │
+           │  • Promote only checkpoints with positive solo + joint   │
+           └──────────────┬───────────────────────────▲───────────────┘
+                          │                           │
+         TOP-DOWN HARVEST │                           │ BOTTOM-UP CALIBRATION
+   (mid-game actor-legal  │                           │ (empirical delivery ETAs,
+    snapshots -> Platoon  │                           │  forecast errors, combat
+    & Squad test panels)  │                           │  win/loss & loss rates)
+                          ▼                           │
+           ┌──────────────────────────────────────────────────────────┐
+           │              ISOLATED LAYER SANDBOXES (FAST)             │
+           │  Strategy   | Operations | Quartermaster | Platoon | Squad│
+           │  Tabletop   | Tabletop   | 1s Economy    | MiniBAR | Micro│
+           │  PPO        | PPO        | Tabletop PPO  | ES/PPO  | Arena│
+           └──────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 2. Current Implementation Status Across the Five Layers
+
+| Layer | Responsibility | Policy Schema & Baseline Anchor | Isolated Trainer / Sandbox | MiniBAR Grounding & Audit Hooks |
+| :--- | :--- | :--- | :--- | :--- |
+| **Strategy** | 4-posture macro arbitration (`expand_economy`, `reinforce_defense`, `apply_pressure`, `recover_energy`) | [`strategy_policy.rs`](../crates/ach-core/src/strategy_policy.rs) (`ach-strategy-policy-v1`, 25 inputs, `identity_model()`) | [`strategy_ppo.rs`](../crates/ach-train/src/strategy_ppo.rs) (5-min 60-step theater tabletop across 4 regimes; unit-tested) | Wired in [`strategic_opening.rs`](../crates/ach-core/src/strategic_opening.rs); needs live MiniBAR $2 \times 2$ campaign & empirical surrogate calibration |
+| **Operations** | 5-slot operational dispatch (`defer`, `defend_urgent`, `defend_secondary`, `raid_primary`, `recon`) | [`operations_policy.rs`](../crates/ach-core/src/operations_policy.rs) (`ach-operations-policy-v1`, 48 inputs, `identity_model()`) | [`operations_ppo.rs`](../crates/ach-train/src/operations_ppo.rs) (`ach-operations-ppo-v1`, multi-step tabletop PPO across 4 regimes; unit-tested) | Wired in [`learned_operations.rs`](../crates/ach-minibar/src/opening/learned_operations.rs), [`operations.rs`](../crates/ach-minibar/src/opening/operations.rs), and [`operations_feedback_host.rs`](../crates/ach-minibar/src/opening/operations_feedback_host.rs); causal audit via [`tools/audit_operations_delivery.py`](../tools/audit_operations_delivery.py); the campaign runs the $2 \times 2$ grounding matrix |
+| **Quartermaster** | Rolling economy & capability investment (`defer`, `mex`, `power`, `llt`) + production supply | [`opening_investment.rs`](../crates/ach-core/src/opening_investment.rs) (`ach-opening-investment-v1`, 51 inputs, `identity_model()`) | [`quartermaster_sandbox.rs`](../crates/ach-train/src/quartermaster_sandbox.rs) & [`ach-quartermaster-sandbox`](../crates/ach-train/src/bin/ach-quartermaster-sandbox.rs) (1s tabletop over `examples/quartermaster-stress`) | Offline MiniBAR converter [`ach-opening-evidence`](../crates/ach-train/src/bin/ach-opening-evidence.rs), learner [`ach-opening-learn`](../crates/ach-train/src/bin/ach-opening-learn.rs), delivery telemetry [`analyze_delivery_forecasts.py`](../tools/analyze_delivery_forecasts.py); needs mid-game streaming expansion |
+| **Platoon** | Combined-arms tactical plan selection (`direct`, `screen`, `pincer`, `regroup`) | [`platoon_policy.rs`](../crates/ach-core/src/platoon_policy.rs) (`PolicyDecision`, teacher priors) | MiniBAR tactical panels via `ach-train` & [`ach-macro-train`](../crates/ach-train/src/bin/ach-macro-train.rs) | Mature unattended pipeline via [`tools/resilient_training.py`](../tools/resilient_training.py) and headroom oracle [`ach-platoon-headroom`](../crates/ach-train/src/bin/ach-platoon-headroom.rs) |
+| **Squad** | 5-mode formation switching (`charge`, `hold`, `orbit`, `encircle`, `kite`) | [`squad_policy.rs`](../crates/ach-core/src/squad_policy.rs) (`ach-squad-policy-v1`, 29 inputs, `identity_model()`) | *Not yet implemented* (`SquadExecutionTrace` exists in `squad_policy.rs` & [`squad.rs`](../crates/ach-core/src/brains/squad.rs)) | Hard dwell, persistence & assignment-reset guards in `SquadController`; next tactical layer to build isolated micro arena for |
+
+---
+
+## 3. The Four Cohesion Rules
+
+To keep isolated training from drifting away from MiniBAR reality, every training cycle must obey four rules.
+
+### Rule 1: Bottom-Up Surrogate Calibration
+Upper layers (`Operations`, `Quartermaster`, `Strategy`) do not need to run full unit micro on every gradient step, but their sandbox physics must be **empirically calibrated** from real MiniBAR runs of the layers below them:
+1. Run MiniBAR evaluation episodes with the current promoted **Platoon**, **Squad**, and **Quartermaster** policies.
+2. Measure realized outcomes:
+   - Use [`tools/analyze_delivery_forecasts.py`](../tools/analyze_delivery_forecasts.py) on `ach-delivery-forecast-events-v1` captures to extract true stage timings (`build`, `release`, `assembled`, `combat_ready`, `delivered`), refusal rates, and late-delivery variance.
+   - Use [`ach-platoon-headroom`](../crates/ach-train/src/bin/ach-platoon-headroom.rs) and tactical replay summaries to extract win probability, clearing time, and expected casualties stratified by force ratio, mission kind, and terrain class.
+3. Update the surrogate transition parameters in `operations_ppo.rs`, `quartermaster_sandbox.rs`, and `strategy_ppo.rs` from those empirical distributions before starting the next isolated upper-layer PPO pass.
+
+### Rule 2: Top-Down Snapshot Harvesting
+Isolated lower-layer scenarios (`Platoon` and `Squad`) often overfit to handcrafted starting formations that upper layers never actually produce in live games.
+1. During full 9,000-tick MiniBAR grounding runs (driven by Strategy + Operations + Quartermaster), log actor-legal mid-game state snapshots whenever a mission is issued, reinforced, or contested.
+2. Project those states into short (30–60 second) tactical training and held-out development cases for **Platoon** and **Squad**, keeping all clips from the same originating engagement in the same train/dev/test partition (see [AI-Training-Workflow-v2.md §3.1](../design-docs/AI-Training-Workflow-v2.md)).
+3. Retrain or evaluate Platoon and Squad against both the fixed benchmark suite and these harvested upper-layer distributions.
+
+### Rule 3: Teacher-Anchored Residual Policies & Hard Runtime Invariants
+No learned layer replaces deterministic legality, ownership, or safety logic:
+- **Residual Initialization (`identity_model`):** `opening_investment.rs`, `operations_policy.rs`, `squad_policy.rs`, and `strategy_policy.rs` all include deterministic baseline features and an `identity_model()` constructor. Every training run starts from exact baseline equivalence and learns only bounded residual improvements over the heuristic prior.
+- **Deterministic Enforcement:** Budget authorization (`StrategicOpeningConfig`), unit/proposal reset handoffs (`DemandBinding` / `OperationsFeedback` / `DeliveryFeedbackHost`), formation dwell/reset locks (`SquadController`), and causal delivery sequencing (`tools/audit_operations_delivery.py`) remain hard-coded runtime invariants. Policies select among **already-legal candidate slots** produced by deterministic generators (`operations_candidates.rs`, `operations_ranking.rs`, `opening_investment.rs`).
+
+### Rule 4: Coordinate-Ascent Freezing & $2^K$ Grounding Ablations
+Never train adjacent coupled policies at the same time in a single optimization loop:
+1. Freeze all layers except the single layer $L$ under study (and verify its bundle pin).
+2. Train layer $L$ in its isolated trainer (`N` updates or generations, fast iteration).
+3. Before promoting $L$'s checkpoint into the active bundle, run a matched **grounding ablation** in MiniBAR across fixed seeds and held-out maps. For two adjacent layers $(A, B)$—for example `(Operations, Quartermaster)` or `(Platoon, Squad)`—evaluate all 4 cells on identical seeds:
+   - `(Baseline_A, Baseline_B)`
+   - `(Learned_A, Baseline_B)`
+   - `(Baseline_A, Learned_B)`
+   - `(Learned_A, Learned_B)`
+4. **Promotion Gate:** Promote `Learned_L` only if:
+   - Solo improvement: `(Learned_A, Baseline_B)` beats `(Baseline_A, Baseline_B)` on primary task metrics without exceeding loss/casualty/stall tolerances.
+   - Joint compatibility: `(Learned_A, Learned_B)` beats or matches `max(solo_A, solo_B)` with zero contract/causal violations (`audit_operations_delivery.py` returns `"disposition": "verified"`).
+
+---
+
+## 4. Automation vs. Human / Agent Intelligence Boundary
+
+A frequent question is whether hierarchical training can run unattended from a single command or needs intelligent intervention between steps. The answer splits cleanly into an **Inner Loop** (100% deterministically automatable) and an **Outer Loop** (where agent/human reasoning is required).
+
+### The Inner Loop — 100% Automatable
+Once a layer's observation schema, action mask, tabletop simulator, and MiniBAR grounding evaluation harness exist, an unattended script can repeat this cycle indefinitely:
+1. **Select target layer** in round-robin coordinate-ascent order (e.g., `Quartermaster → Operations → Strategy → Platoon → Squad`), freezing all other active checkpoints.
+2. **Train isolated layer** via its bounded trainer (`ach-quartermaster-sandbox`, `ach-operations-ppo`, `ach-strategy-ppo`, `ach-train`).
+3. **Run MiniBAR grounding evaluation & $2^K$ ablation** on held-out seeds and verify invariants (`audit_operations_delivery.py`, episode conservation, refusal/churn limits).
+4. **Apply deterministic promotion gate:**
+   - If the candidate passes solo + joint thresholds and all safety audits $\rightarrow$ atomically promote into the active candidate bundle and log metrics.
+   - If not $\rightarrow$ reject/quarantine the candidate checkpoint and preserve the previous incumbent.
+5. **Refresh bidirectional artifacts:**
+   - Run bottom-up telemetry extraction (`analyze_delivery_forecasts.py` + tactical outcome stratification) to update tabletop ETA/combat tables.
+   - Harvest new mid-game snapshots from the grounding matches into tactical training pools.
+
+### The Outer Loop — Where Intelligence Is Required
+An automated optimizer can only tune weights within a fixed interface and simulator. **Agent or human intelligence is needed between cycles only when the Inner Loop emits a diagnostic stall:**
+
+1. **Sandbox-to-Grounding Divergence:**
+   - *Symptom:* Layer $L$ gains +15% score in its fast tabletop trainer, yet loses or stays flat in the MiniBAR $2 \times 2$ grounding test.
+   - *Judgment needed:* Inspect grounding traces to find the unmodeled physics gap (e.g., factory egress blockage, radar staleness, congested pathing, wrong tabletop ETA), update the sandbox equations or calibration tables, and re-run.
+2. **Negative Joint Synergy in $2^K$ Ablation:**
+   - *Symptom:* `(Learned_A, Baseline_B)` and `(Baseline_A, Learned_B)` both improve over baseline, but `(Learned_A, Learned_B)` regresses.
+   - *Judgment needed:* Diagnose interface oscillation or conflicting authority (e.g., Quartermaster reserving metal while Operations repeatedly opens and cancels raids). Fix the contract/handshake (`operations_feedback.rs`, `demand_binding`) before resuming weight updates.
+3. **Oracle Headroom Saturation:**
+   - *Symptom:* `ach-platoon-headroom` or per-layer counterfactual audits show the current policy already achieves ~95%+ of the theoretical oracle over its existing features/actions, yet MiniBAR play still loses games.
+   - *Judgment needed:* Gradient descent cannot invent missing abstractions. A developer or AI agent must add new candidate generators, richer actor-legal inputs (new schema version), or a new discrete action option.
+4. **Reward / Surrogate Hacking:**
+   - *Symptom:* Policy exploits an unintended loophole (e.g., spamming `recon` or repeatedly deferring to avoid loss penalties).
+   - *Judgment needed:* Audit episodes and reshape the reward contract or hard runtime action mask.
+
+---
+
+## 5. Path to a Single-Command Continuous Improvement Loop
+
+From the repository root, run one isolated-training and MiniBAR grounding cycle.
+
+```powershell
+python -B tools/ach_hierarchical_campaign.py
+```
+
+The command builds from a campaign-local copy of the source, applies the existing MiniBAR weapon-launch capture patch to that copy, and exports `actor.json`, `checkpoint.json`, and `report.json` for each of Strategy, Operations, and Quartermaster. `--bin-dir` selects a prebuilt set of the four executables. `--out` selects a new output directory. Use `--hours` or an ISO 8601 timestamp with `--until` to bound the cycle.
+
+The evaluator runs scripted/active and trained Operations/Quartermaster policies in all four combinations. Each map and seed are held constant across its cells, including the scripted Strategy, Platoon, Squad, and opponent. The campaign records the commander-economy bootstrap and offer caps used in all four cells. `--fixtures` selects a root with `transfer/<case>/scenario.json` and its associated map and catalog for an independent panel.
+
+`grounding/report.json` records per-case results, the delivery audit, the matrix means and interaction. The gate requires each promoted layer to gain on its own sandbox holdout and in its solo MiniBAR cell. Joint gains, neutral or positive interaction, audited native delivery, and per-case retention of physical objectives, casualties, resource conservation, and delivery outcomes are also required. The active bundle pointer defaults to `models/hierarchical/active.json` under the configured ACH data root. The campaign can publish only Operations and Quartermaster. Strategy has its own sandbox assessment.
+
+Use `--analysis-only` for exposed panels and design diagnostics. The campaign records map and seed identities beside the bundle before launching MiniBAR. A later run that reuses an identity can produce a comparison report. A fresh independent panel is required for promotion.
+
+The remaining work extends this single cycle into a multi-layer loop. [`resilient_training.py`](../tools/resilient_training.py) supplies the longer-running Platoon workflow.
+
+### Current Building Blocks vs. Missing Pieces
+- **Already Built:**
+  - Unattended guardian, atomic checkpoint promotion, lineage audits, and disk/time budgets ([`tools/resilient_training.py`](../tools/resilient_training.py), [`tools/audit_training_lineage.py`](../tools/audit_training_lineage.py)).
+  - Isolated trainers/schemas for `Strategy` (`strategy_ppo.rs`), `Operations` (`operations_ppo.rs`), and `Quartermaster` (`ach-quartermaster-sandbox`, `ach-opening-learn`), plus mature `Platoon` training (`ach-train`, `ach-macro-train`).
+  - Causal delivery audit ([`tools/audit_operations_delivery.py`](../tools/audit_operations_delivery.py)) and delivery forecast telemetry ([`tools/analyze_delivery_forecasts.py`](../tools/analyze_delivery_forecasts.py)).
+- **Next Integration Milestones (Phased Roadmap):**
+  1. **Phase 1 — Operations Live Grounding.** Use MiniBAR delivery evidence to calibrate the Operations tabletop and qualify the first passing Operations/Quartermaster pair.
+  2. **Phase 2 — Squad Isolated Arena & Trainer:** Pair [`squad_policy.rs`](../crates/ach-core/src/squad_policy.rs) with a lightweight micro arena in `ach-train` comparing heuristic vs. learned 5-mode switching across paired `Defend`/`Raid`/`Delay`/`Hold` scenarios.
+  3. **Phase 3 — Mid-Game Quartermaster Sandbox:** Extend [`quartermaster_sandbox.rs`](../crates/ach-train/src/quartermaster_sandbox.rs) beyond the 5-minute opening to continuous streaming composition and build-power allocation calibrated directly by `analyze_delivery_forecasts.py`.
+  4. **Phase 4 — Strategy Live Grounding:** Connect calibrated Quartermaster + Operations outcome tables into `strategy_ppo.rs` and verify `(Strategy, Operations)` $2 \times 2$ grounding in MiniBAR.
+  5. **Phase 5 — Repeated grounded cycles.** Add the remaining layers, surrogate recalibration, and fresh assessment panels to the single-cycle runner.
+
+---
+
+## 6. Related Documents & Tools
+
+- Architecture specification: [design-docs/Hierarchical-Brains-v2.md](../design-docs/Hierarchical-Brains-v2.md)
+- Experimental hygiene & promotion standards: [design-docs/AI-Training-Workflow-v2.md](../design-docs/AI-Training-Workflow-v2.md)
+- Unattended Platoon runner: [docs/UNATTENDED-TRAINING.md](UNATTENDED-TRAINING.md)
+- Opening learning & evidence pipeline: [docs/OPENING-LEARNING.md](OPENING-LEARNING.md)
+- Repo-level agent runbook skill: [.agents/skills/hierarchical-layer-training/SKILL.md](../.agents/skills/hierarchical-layer-training/SKILL.md)

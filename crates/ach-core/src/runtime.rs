@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 mod refuge_runtime;
 #[path="runtime_coherent_terrain.rs"]
 mod coherent_execution;
+#[path="station_target_roles.rs"]
+pub(crate) mod station_target_roles;
 use refuge_runtime::{RefugeReset,RefugeAuthorityLifetime};
 #[cfg(test)]
 #[path = "guard_runtime_tests.rs"]
@@ -181,12 +183,16 @@ impl TravelFormation {
 /// Opt-in legal-action restriction for learned Raid plan selection. `All`
 /// preserves the qualified four-action mask; `NoScreen` removes Screen only
 /// while a free learned Raid decision without a protected-asset goal is made.
+/// `AssaultOnly` additionally removes unpermitted Regroup and single-squad Pincer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RaidPlanMask {
     #[default]
     All,
     NoScreen,
+    /// Removes Screen and unpermitted Regroup from free Raid choices, and
+    /// removes Pincer when fewer than two live squads exist.
+    AssaultOnly,
 }
 impl RaidPlanMask {
     pub fn is_all(&self) -> bool {
@@ -263,6 +269,9 @@ pub enum SharedFireTarget {
     CurrentCombatFocus,
     /// Diagnostic priority for the exact current Raid Destroy objective.
     MissionTargetFirst,
+    /// Strike squads may prefer the in-range Destroy objective independently
+    /// of whether they can reach the screening combat focus.
+    RaidStrikeTargetFirst,
 }
 impl SharedFireTarget {
     pub fn is_off(&self) -> bool {
@@ -297,6 +306,13 @@ pub struct BotConfig {
     pub cadences: Cadences,
     #[serde(skip_serializing_if = "SelectorPolicy::is_heuristic")]
     pub selector: SelectorPolicy,
+    /// Optional shared actor for squads with authority to select their formation.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub squad_model: Option<crate::policy::DensePolicy>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub squad_sampling_seed: Option<u64>,
+    #[serde(skip_serializing_if = "is_false")]
+    pub squad_trace: bool,
     #[serde(skip_serializing_if = "PlatoonPolicy::is_legacy")]
     pub platoon_policy: PlatoonPolicy,
     #[serde(skip_serializing_if = "CombatExecution::is_coordinated")]
@@ -366,6 +382,9 @@ pub struct BotConfig {
     pub terrain_route_pin: crate::terrain_navigation::TerrainRoutePin,
     #[serde(skip_serializing_if = "is_false")]
     pub terrain_selection_capture: bool,
+    /// Full observed route producer evidence for the separately bounded study.
+    #[serde(skip_serializing_if="is_false")]
+    pub terrain_headroom_capture: bool,
     /// Passive factory station/ingress diagnostics, omitted when disabled.
     #[serde(skip_serializing_if="is_false")]
     pub ingress_witness_capture: bool,
@@ -381,6 +400,9 @@ pub struct BotConfig {
     /// Opt-in readiness gate for collective commitment (ACH-1034).
     #[serde(skip_serializing_if = "EngagementReadiness::is_off")]
     pub engagement_readiness: EngagementReadiness,
+    /// Optional interval in ticks between learned platoon policy queries.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_decision_interval: Option<u64>,
 }
 impl Default for BotConfig {
     fn default() -> Self {
@@ -404,6 +426,9 @@ impl Default for BotConfig {
             initial_squad_size: 2,
             cadences: Cadences::default(),
             selector: SelectorPolicy::Heuristic,
+            squad_model: None,
+            squad_sampling_seed: None,
+            squad_trace: false,
             platoon_policy: PlatoonPolicy::Legacy,
             combat_execution: CombatExecution::Coordinated,
             idle_arc_alignment: false,
@@ -431,11 +456,13 @@ impl Default for BotConfig {
             recover_progress_v1: false,
             terrain_route_pin: Default::default(),
             terrain_selection_capture: false,
+            terrain_headroom_capture: false,
             ingress_witness_capture: false,
             terrain_route_model: None,
             maintain_target_sight: false,
             scouting: Default::default(),
             engagement_readiness: EngagementReadiness::Off,
+            policy_decision_interval: None,
         }
     }
 }
@@ -505,12 +532,15 @@ pub struct HierarchyBot {
     refuge_refusal: Option<CoreError>,
     approach_pacer: crate::brains::sync_approach::ApproachPacer,
     shared_fire: SharedFireLifecycle,
+    station_roles: station_target_roles::RoleState,
     shared_focus: Option<(MissionKey, UnitId)>,
     plan_directives: BTreeMap<SquadId, SquadDirective>,
     plan_intents: BTreeMap<SquadId, ExecutionIntent>,
     policy_random: u64,
     plan_mission: Option<MissionKey>,
     plan_context: crate::platoon_policy::PlatoonPolicyContext,
+    last_policy_tick: Option<Tick>,
+    last_policy_plan: Option<crate::brains::platoon_plan::PlatoonPlanKind>,
     last_plan_detail: Option<String>,
     squads: BTreeMap<SquadId, SquadController>,
     members: BTreeMap<SquadId, Vec<UnitId>>,
@@ -572,6 +602,11 @@ impl HierarchyBot {
         {
             return Err(CoreError::InvalidInput);
         }
+        // This capture contract supports the ordinary source navigator only.
+        // Off is legal and explicitly has no route producer.
+        if config.terrain_headroom_capture && config.coherent_terrain_execution.is_some() {
+            return Err(CoreError::InvalidInput);
+        }
         if !config.terrain_route_pin.is_off() && config.terrain_navigation.is_off() {
             return Err(CoreError::InvalidInput);
         }
@@ -600,8 +635,16 @@ impl HierarchyBot {
         if let Some(model) = &config.platoon_model {
             crate::platoon_policy::validate_model(model)?;
         }
+        if let Some(model) = &config.squad_model {
+            crate::squad_policy::validate_model(model)?;
+        } else if config.squad_sampling_seed.is_some() {
+            return Err(CoreError::InvalidInput);
+        }
         if config.platoon_policy == PlatoonPolicy::Learned && config.platoon_model.is_none() {
             return Err(CoreError::Missing);
+        }
+        if config.policy_decision_interval == Some(0) {
+            return Err(CoreError::InvalidInput);
         }
         if !config.withdrawal_approach.is_threat_aware()
             && config.platoon_policy == PlatoonPolicy::Legacy
@@ -700,12 +743,15 @@ impl HierarchyBot {
             refuge_refusal: None,
             approach_pacer: Default::default(),
             shared_fire: Default::default(),
+            station_roles: Default::default(),
             shared_focus: None,
             plan_directives: BTreeMap::new(),
             plan_intents: BTreeMap::new(),
             policy_random,
             plan_mission: None,
             plan_context: Default::default(),
+            last_policy_tick: None,
+            last_policy_plan: None,
             last_plan_detail: None,
             squads: BTreeMap::new(),
             members: BTreeMap::new(),
@@ -1217,7 +1263,8 @@ impl HierarchyBot {
                 })
             })
             .collect();
-        self.shared_fire.prune(s, &owned);
+        // Role-owned possible Set intent survives the legacy contact-pruning path.
+        // Reconcile/clear below runs every observation, including off cadence.
         let engagement: BTreeSet<_> = self
             .members
             .iter()
@@ -1285,8 +1332,35 @@ impl HierarchyBot {
             self.shared_focus = None;
         }
         let held = self.approach_pacer.held_units().into_iter().collect();
+        let names=self.members.values().flatten().copied().collect();
+        let role_enabled=self.config.coherent_terrain_execution.as_ref().is_some_and(|r|r.station_target_role.is_some()
+            && r.choice==crate::coherent_terrain::CoherentTerrainChoice::Station);
+        let role_targets=self.station_roles.reconcile(s,&self.roster,order,&names,&engagement,&held,role_enabled);
+        self.shared_fire.prune(s, &owned);
         let shooters = self.shared_focus.map_or_else(BTreeSet::new, |(_, focus)| {
             crate::shared_fire_target::eligible_shooters(s, &engagement, &held, focus)
+        });
+        let strike = order.filter(|order| {
+            self.config.shared_fire_target == SharedFireTarget::RaidStrikeTargetFirst
+                && order.kind == MissionKind::Raid
+        }).and_then(|order| {
+            let target = order.target.filter(|id|
+                matches!(order.success, SuccessCondition::Destroy { target } if *id == target))?;
+            let contact = s.current_contacts().find(|contact| {
+                contact.id == target
+                    && contact.health_fraction.is_some_and(|hp| hp > 0.)
+                    && s.profile_for_contact(contact).is_some()
+                    && contact.position_error <= 48.
+                    && order.region.contains(contact.position)
+            })?;
+            let units = self.members.iter()
+                .filter(|(squad, _)| self.planner.raid_strike_squad(order.key(), **squad))
+                .flat_map(|(_, members)| members.iter().copied())
+                .filter(|unit| engagement.contains(unit))
+                .collect();
+            Some((target, s.units.iter()
+                .filter(|unit| crate::shared_fire_target::eligible_shooter(s, unit, &units, &held, contact))
+                .map(|unit| unit.id).collect::<BTreeSet<_>>()))
         });
         let mission = active
             .as_ref()
@@ -1311,14 +1385,31 @@ impl HierarchyBot {
                 );
             }
         }
+        if let Some((target, units)) = &strike {
+            if due {
+                for unit in units { requests.insert(*unit, Some(*target)); }
+            }
+        }
         for unit in self.shared_fire.managed() {
-            if !shooters.contains(&unit)
+            let strike_target = strike.as_ref()
+                .filter(|(_, units)| units.contains(&unit)).map(|(target, _)| *target);
+            let ordinary = shooters.contains(&unit).then(|| self.shared_focus.map(|(_, f)| f)).flatten();
+            let desired = strike_target.or(ordinary);
+            let stale_strike = self.config.shared_fire_target == SharedFireTarget::RaidStrikeTargetFirst
+                && !due && desired.is_some_and(|target| self.shared_fire.may_target_other_than(unit, target));
+            if (desired.is_none() || stale_strike)
                 && let Some(token) = self.roster.token(unit)
                 && !self.shared_fire.clear_pending(unit, token, mission, s.tick)
             {
-                requests.insert(unit, None);
+                requests.entry(unit).or_insert(None);
             }
         }
+        if let Some(role)=self.station_roles.active.as_ref() {
+            for id in role.members.keys() {requests.remove(id);}
+        }
+        if due {for(id,target)in &role_targets {requests.insert(*id,Some(*target));}}
+        for id in self.station_roles.pending_clears() {requests.remove(&id);}
+        for id in self.station_roles.cleanup(s,&self.roster,&role_targets) {requests.insert(id,None);}
         requests
             .into_iter()
             .filter_map(|(unit, target)| {
@@ -1328,8 +1419,12 @@ impl HierarchyBot {
                     id: ProposalId(self.next_proposal),
                     owner: token.owner,
                     epoch: token.epoch,
-                    mission,
-                    valid_until,
+                    mission: if target.is_none() && self.station_roles.needs_cleanup(unit) {
+                        active.as_ref().filter(|o|!self.book.state().terminal() && s.tick<o.deadline.min(o.expires)).map(MissionOrder::key)
+                    } else {mission},
+                    valid_until: if target.is_none() && self.station_roles.needs_cleanup(unit) {
+                        Tick(s.tick.0.saturating_add(1)).min(active.as_ref().filter(|o|o.expires>s.tick).map_or(Tick(s.tick.0.saturating_add(1)),|o|o.expires))
+                    } else {self.station_roles.active.as_ref().filter(|r|r.members.contains_key(&unit) && target.is_some()).map_or(valid_until,|r|valid_until.min(r.valid_until))},
                     command: CoreCommand::SetFireTarget { unit, target },
                 })
             })
@@ -1403,10 +1498,12 @@ impl HierarchyBot {
         }
         self.last_tick = Some(s.tick);
         self.scheduler.invalidate_fire_targets(s, &self.roster);
+        self.station_roles.finish_observation();
         let closure_start = self.book.closures().len();
         for result in &feedback.commands {
             let _ = self.scheduler.acknowledge(result.clone());
             self.shared_fire.acknowledge(result);
+            self.station_roles.acknowledge(result);
             self.terrain_refusal.acknowledge(s.tick, result);
             if self.config.recover_progress_v1 {
                 self.progress_recovery.acknowledge(result);
@@ -2012,6 +2109,10 @@ mod rescue_freshness_runtime_tests {
 #[cfg(test)]
 #[path = "runtime_maneuver_anchor_tests.rs"]
 mod maneuver_anchor_tests;
+
+#[cfg(test)]
+#[path="station_target_role_tests.rs"]
+mod station_target_role_tests;
 
 #[cfg(test)]
 #[path = "runtime/reconcile_tests.rs"]

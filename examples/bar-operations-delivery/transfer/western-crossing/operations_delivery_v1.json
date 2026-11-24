@@ -1,0 +1,14 @@
+{
+  "schema": "ach-operations-delivery-arm-v1",
+  "family": "western-crossing",
+  "mode": "operations_delivery_v1",
+  "scenario": "transfer/western-crossing/scenario.json",
+  "scenario_canonical_sha256": "bbc59e91ce8c5b218b3cf666065d7ec6135ff810828e48fa8c99907658b6c138",
+  "config_overlay": null,
+  "native_episodes": 1,
+  "overlay_status": "blocked_on_ACH-1322",
+  "differs_from_baseline_only_in": [
+    "side-0 Operations selector",
+    "observed capability delivery"
+  ]
+}

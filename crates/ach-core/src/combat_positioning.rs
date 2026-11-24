@@ -47,6 +47,8 @@ pub(crate) struct CombatPositioner {
     mission: Option<MissionKey>,
     focus: Option<UnitId>,
     maneuver_mode: RaidManeuverAnchor,
+    objective_group_role: bool,
+    objective_role_signature: Option<Vec<u8>>,
     maneuver_flanks: BTreeMap<UnitId, (f32, usize)>,
     maneuver_context: Option<ManeuverContext>,
     flanks: BTreeMap<UnitId, (f32, usize)>,
@@ -197,6 +199,32 @@ impl CombatPositioner {
     #[cfg(test)]
     pub(crate) fn maneuver_binding_for_test(&self) -> Option<(MissionKey, UnitId)> {
         self.maneuver_context.as_ref().map(|(m, t, _, _)| (*m, *t))
+    }
+    pub(crate) fn configure_objective_group_role(&mut self, enabled: bool) {
+        if self.objective_group_role != enabled {
+            self.maneuver_context = None;
+            self.maneuver_flanks.clear();
+            self.terrain_state.clear();
+        }
+        self.objective_group_role = enabled;
+        if !enabled {
+            self.objective_role_signature = None;
+        }
+    }
+    pub(crate) fn configure_objective_role_signature(&mut self, signature: Option<Vec<u8>>) {
+        if self.objective_role_signature != signature {
+            self.maneuver_context = None;
+            self.maneuver_flanks.clear();
+            self.terrain_state.clear();
+        }
+        self.objective_role_signature = signature;
+        if self.objective_group_role && self.objective_role_signature.is_none() {
+            self.objective_group_role = false;
+        }
+    }
+    #[cfg(test)]
+    pub(crate) fn objective_role_signature_for_test(&self) -> Option<&[u8]> {
+        self.objective_role_signature.as_deref()
     }
     pub(crate) fn configure_maneuver_anchor(&mut self, mode: RaidManeuverAnchor) {
         if self.maneuver_mode != mode {
@@ -942,10 +970,19 @@ impl CombatPositioner {
                 .map(|r| {
                     (
                         r.unit,
-                        crate::terrain_positioning::SecondaryCompatibility::new(
-                            r,
-                            self.maneuver_mode,
-                        ),
+                        if self.objective_group_role {
+                            crate::terrain_positioning::SecondaryCompatibility::objective_safety(
+                                r,
+                                focus.expect("ordinary F").position,
+                                order.kind == MissionKind::Raid,
+                            )
+                            .expect("complete checked objective role safety")
+                        } else {
+                            crate::terrain_positioning::SecondaryCompatibility::new(
+                                r,
+                                self.maneuver_mode,
+                            )
+                        },
                     )
                 })
                 .collect::<BTreeMap<_, _>>()

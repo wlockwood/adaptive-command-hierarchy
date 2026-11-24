@@ -26,6 +26,8 @@ impl HierarchyBot {
                     // A new parent revision revokes the previous plan's
                     // dwell. Expose a fresh decision state before inference.
                     self.plan_context = Default::default();
+                    self.last_policy_tick = None;
+                    self.last_policy_plan = None;
                 }
                 let requested = match self.config.platoon_policy {
                     PlatoonPolicy::Direct => Some(PlatoonPlanKind::Direct),
@@ -33,88 +35,114 @@ impl HierarchyBot {
                     PlatoonPolicy::Pincer => Some(PlatoonPlanKind::Pincer),
                     PlatoonPolicy::Regroup => Some(PlatoonPlanKind::Regroup),
                     PlatoonPolicy::Learned => {
-                        let model = self
-                            .config
-                            .platoon_model
-                            .as_ref()
-                            .ok_or(CoreError::Missing)?;
-                        let input = crate::platoon_policy::model_features(
-                            model,
-                            order,
-                            full,
-                            &self.members,
-                            self.plan_context,
-                        )?;
                         // One mask governs greedy, sampled, teacher, trace and PPO.
-                        let mask = crate::platoon_policy::action_mask_with_raid_plan_mask(
+                        let mask = crate::platoon_policy::action_mask_for_platoon(
                             order,
                             s,
+                            &self.members,
                             self.plan_context,
                             self.config.raid_plan_mask,
                         );
-                        use crate::platoon_policy::{
-                            PolicyBehavior, PolicyDecision, PolicyTeacher,
-                        };
-                        let desired_teacher = match self.config.policy_teacher {
-                            PolicyTeacher::Direct if order.kind == MissionKind::Withdraw => 3,
-                            PolicyTeacher::Direct => 0,
-                            PolicyTeacher::Coordinated => {
-                                let expert = self.planner.clone().update_with_options(
-                                    order,
-                                    s,
-                                    &self.members,
-                                    None,
-                                    self.config.combat_execution,
-                                    self.config.engagement_readiness,
-                                );
-                                PlatoonPlanKind::ALL
-                                    .iter()
-                                    .position(|p| *p == expert.report.plan)
-                                    .expect("expert plan")
+                        let held_plan_masked_out = self.last_policy_plan.is_some_and(|plan| {
+                            let idx = PlatoonPlanKind::ALL
+                                .iter()
+                                .position(|p| *p == plan)
+                                .expect("known plan");
+                            !mask[idx]
+                        });
+                        let should_query = match self.config.policy_decision_interval {
+                            None => true,
+                            Some(interval) => {
+                                frame.initial
+                                    || self.plan_mission != Some(order.key())
+                                    || self
+                                        .last_policy_tick
+                                        .is_none_or(|t| s.tick.0.saturating_sub(t.0) >= interval)
+                                    || held_plan_masked_out
                             }
                         };
-                        let teacher_action = if mask[desired_teacher] {
-                            desired_teacher
-                        } else {
-                            mask.iter().position(|m| *m).expect("valid policy mask")
-                        };
-                        let logits = model.logits(&input)?;
-                        let (action, behavior, log_probability) =
-                            if self.config.policy_teacher_rollout {
-                                (teacher_action, PolicyBehavior::Teacher, 0.0)
-                            } else if self.config.policy_sampling.is_some() {
-                                let probabilities =
-                                    crate::platoon_policy::probabilities(&logits, &mask)?;
-                                let action = crate::platoon_policy::sample_action(
-                                    &probabilities,
-                                    &mut self.policy_random,
-                                );
-                                (action, PolicyBehavior::Sampled, probabilities[action].ln())
-                            } else {
-                                (model.choose(&input, &mask)?, PolicyBehavior::Greedy, 0.0)
+                        if should_query {
+                            let model = self
+                                .config
+                                .platoon_model
+                                .as_ref()
+                                .ok_or(CoreError::Missing)?;
+                            let input = crate::platoon_policy::model_features(
+                                model,
+                                order,
+                                full,
+                                &self.members,
+                                self.plan_context,
+                            )?;
+                            use crate::platoon_policy::{
+                                PolicyBehavior, PolicyDecision, PolicyTeacher,
                             };
-                        let trace = PolicyDecision {
-                            side: s.side,
-                            tick: s.tick,
-                            mission: order.key(),
-                            inputs: input.to_vec(),
-                            logits,
-                            mask,
-                            action,
-                            log_probability,
-                            teacher_action,
-                            behavior,
-                        };
-                        if self.config.policy_trace {
-                            frame.events.push(event(
-                                Tier::Platoon,
-                                "platoon_policy",
-                                Some(order.key()),
-                                plan_detail(&trace)?,
-                            ));
+                            let desired_teacher = match self.config.policy_teacher {
+                                PolicyTeacher::Direct if order.kind == MissionKind::Withdraw => 3,
+                                PolicyTeacher::Direct => 0,
+                                PolicyTeacher::Coordinated => {
+                                    let expert = self.planner.clone().update_with_options(
+                                        order,
+                                        s,
+                                        &self.members,
+                                        None,
+                                        self.config.combat_execution,
+                                        self.config.engagement_readiness,
+                                    );
+                                    PlatoonPlanKind::ALL
+                                        .iter()
+                                        .position(|p| *p == expert.report.plan)
+                                        .expect("expert plan")
+                                }
+                            };
+                            let teacher_action = if mask[desired_teacher] {
+                                desired_teacher
+                            } else {
+                                mask.iter().position(|m| *m).expect("valid policy mask")
+                            };
+                            let logits = model.logits(&input)?;
+                            let (action, behavior, log_probability) =
+                                if self.config.policy_teacher_rollout {
+                                    (teacher_action, PolicyBehavior::Teacher, 0.0)
+                                } else if self.config.policy_sampling.is_some() {
+                                    let probabilities =
+                                        crate::platoon_policy::probabilities(&logits, &mask)?;
+                                    let action = crate::platoon_policy::sample_action(
+                                        &probabilities,
+                                        &mut self.policy_random,
+                                    );
+                                    (action, PolicyBehavior::Sampled, probabilities[action].ln())
+                                } else {
+                                    (model.choose(&input, &mask)?, PolicyBehavior::Greedy, 0.0)
+                                };
+                            let trace = PolicyDecision {
+                                side: s.side,
+                                tick: s.tick,
+                                mission: order.key(),
+                                inputs: input.to_vec(),
+                                logits,
+                                mask,
+                                action,
+                                log_probability,
+                                teacher_action,
+                                behavior,
+                            };
+                            if self.config.policy_trace {
+                                frame.events.push(event(
+                                    Tier::Platoon,
+                                    "platoon_policy",
+                                    Some(order.key()),
+                                    plan_detail(&trace)?,
+                                ));
+                            }
+                            frame.policy_decision = Some(trace);
+                            let chosen = PlatoonPlanKind::ALL[action];
+                            self.last_policy_tick = Some(s.tick);
+                            self.last_policy_plan = Some(chosen);
+                            Some(chosen)
+                        } else {
+                            self.last_policy_plan
                         }
-                        frame.policy_decision = Some(trace);
-                        Some(PlatoonPlanKind::ALL[action])
                     }
                     _ => None,
                 };

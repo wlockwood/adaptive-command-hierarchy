@@ -20,6 +20,10 @@ pub struct Roster {
     priority_assignments: BTreeMap<UnitId, (crate::opening::ConstructionId, u64)>,
 }
 impl Roster {
+    /// Passive evidence must refuse before allocating an over-limit roster.
+    pub fn records_bounded(&self,limit:usize)->Option<Vec<OwnershipRecord>> {
+        (self.owners.len()<=limit).then(||self.records())
+    }
     pub fn records(&self) -> Vec<OwnershipRecord> {
         self.owners
             .iter()

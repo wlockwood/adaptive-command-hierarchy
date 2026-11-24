@@ -1,6 +1,18 @@
 /target/
 /runs/
 /.superpowers/
+# Local review builds, diagnostics, and experiment artifacts.
+/.review/
+/.ach-storage.json
+/.cargo/config.toml
+/.claude/settings.local.json
+/.vscode/settings.json
+# Local campaign synchronization lock.
+/models/hierarchical/active.grounding-panels.lock
+# Temporary originals retained during verified data relocation.
+*.ach-migration-*
+# Store group mirrored by /models; its versioned entry stays under tools.
+/models/pressure_normalizer/
 
 __pycache__/
 
@@ -8,3 +20,4 @@ __pycache__/
 /debug.log
 /models/platoon/procedural-overnight-update*.json
 /models/platoon/procedural-parallel-update*.json
+/.review/next-training-pilot*/

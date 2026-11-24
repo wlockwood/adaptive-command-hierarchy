@@ -1,0 +1,9 @@
+{
+  "schema": "ach-operations-delivery-arm-v1",
+  "family": "southern-screen",
+  "mode": "scripted_feasible_supply",
+  "scenario": "transfer/southern-screen/scenario.json",
+  "scenario_canonical_sha256": "c901ac58ade7eee6ccf19983611fc6c92f2379356d788216e51cda9333bf5a1f",
+  "config_overlay": {},
+  "native_episodes": 1
+}

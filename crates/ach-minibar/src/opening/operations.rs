@@ -14,6 +14,8 @@ mod commitment_policy;
 mod strategic_operations;
 #[path = "supply_readiness.rs"]
 mod supply_readiness;
+#[path = "learned_operations.rs"]
+mod learned_operations;
 pub use commitment_policy::{CommitmentChoice, OpeningCommitmentReport};
 #[cfg(test)]
 #[path = "commitment_policy_tests.rs"]
@@ -57,7 +59,11 @@ pub struct OpeningOperations {
     strategic_planning: bool,
     ingress_witness_capture: bool,
     supply_readiness: Option<supply_readiness::SupplyReadiness>,
+    observed_supply_readiness: BTreeMap<UnitId, Option<MissionKey>>,
+    bound_supply_missions: BTreeMap<UnitId, MissionKey>,
     commitment: Option<commitment_policy::CommitmentPolicy>,
+    learned: Option<learned_operations::LearnedOperations>,
+    combat_policies: Option<super::OpeningCombatPolicies>,
 }
 
 impl OpeningOperations {
@@ -102,13 +108,328 @@ impl OpeningOperations {
             strategic_planning: false,
             ingress_witness_capture: false,
             supply_readiness: None,
+            observed_supply_readiness: BTreeMap::new(),
+            bound_supply_missions: BTreeMap::new(),
             commitment: None,
+            learned: None,
+            combat_policies: None,
         })
     }
 
     pub fn with_ingress_witness_capture(mut self, enabled: bool) -> Self {
         self.ingress_witness_capture = enabled;
         self
+    }
+
+    pub(crate) fn set_combat_policies(&mut self, policies: super::OpeningCombatPolicies) {
+        self.combat_policies = Some(policies);
+    }
+
+    pub(crate) fn set_observed_supply_readiness(
+        &mut self,
+        readiness: BTreeMap<UnitId, Option<MissionKey>>,
+    ) {
+        self.observed_supply_readiness = readiness;
+    }
+
+    pub(crate) fn set_bound_supply_missions(&mut self, bound: BTreeMap<UnitId, MissionKey>) {
+        self.bound_supply_missions = bound;
+    }
+
+    /// Read-only actor-legal candidate projection over current OpeningOperations state.
+    pub fn project_candidates(
+        &self,
+        team: &TeamRuntime,
+        s: &ActorSnapshot,
+    ) -> Result<super::operations_candidates::OperationsCandidateReport, CoreError> {
+        use super::operations_candidates::{
+            CandidateInputs, CandidateProjectionConfig, OperationBinding, ProductionFact,
+            PublicTravel, ReadyForce, RouteFact, project_candidates,
+        };
+        use ach_core::capability_supply::Capability;
+        use ach_core::operations_ranking::ObjectiveKind;
+
+        team.validate_opening_observation(s)?;
+        let mut bindings = Vec::new();
+        let mut seen_bindings = BTreeSet::new();
+        for (id, order, status, _) in team.missions() {
+            if self.is_construction_guard(id)
+                || status.terminal()
+                || !matches!(order.kind, MissionKind::Defend | MissionKind::Raid)
+            {
+                continue;
+            }
+            let Some(target) = order.target else {
+                continue;
+            };
+            let kind = if order.kind == MissionKind::Defend {
+                ObjectiveKind::DefendAsset
+            } else {
+                ObjectiveKind::Raid
+            };
+            if !seen_bindings.insert((kind, target)) {
+                continue;
+            }
+            let pending = self
+                .learned
+                .as_ref()
+                .and_then(|learned| learned.pending_by_platoon.get(&id).copied())
+                .unwrap_or(0.0);
+            let ready_shortfall = self.specs.get(&id).and_then(|spec| {
+                let mut ready = Some(0.0);
+                for unit in team.assignments().members(Some(id)) {
+                    ready = ready
+                        .zip(self.ready_source_value(team, s, unit))
+                        .map(|(a, b)| a + b);
+                }
+                ready.and_then(|value| {
+                    let gap = if pending > 0.0 {
+                        0.0
+                    } else {
+                        (spec.desired_combat_value - value).max(0.0)
+                    };
+                    let gap = if gap <= 1e-6 { 0.0 } else { gap };
+                    gap.is_finite().then_some(gap)
+                })
+            });
+            bindings.push(OperationBinding {
+                kind,
+                target,
+                mission: order.key(),
+                expires: order.deadline.min(order.expires),
+                ready_shortfall,
+            });
+        }
+        let extractor_definitions: BTreeSet<String> = self
+            .capabilities
+            .iter()
+            .filter(|(_, c)| c.extracts_metal > 0.0)
+            .map(|(name, _)| name.clone())
+            .collect();
+
+        let mut ready_value = Some(0.0_f64);
+        let mut ready_caps = BTreeSet::new();
+        let mut speed_sum = 0.0_f64;
+        let mut speed_count = 0usize;
+        for unit in team.assignments().members(None) {
+            if !team.opening_member_ready(unit) || self.observed_supply_readiness.contains_key(&unit)
+            {
+                continue;
+            }
+            let Some(own) = s.own(unit) else {
+                ready_value = None;
+                continue;
+            };
+            if !own.active || own.health <= 0.0 || own.role != UnitRole::Combat {
+                continue;
+            }
+            if self.config.scout_definitions.contains(&own.definition) {
+                ready_caps.insert(Capability::Recon);
+                continue;
+            }
+            if self
+                .supply_readiness
+                .as_ref()
+                .is_some_and(|facts| !facts.ground_definitions.contains(&own.definition))
+            {
+                continue;
+            }
+            let Some(profile) = s.profiles.get(&own.definition) else {
+                ready_value = None;
+                continue;
+            };
+            if profile.role != UnitRole::Combat {
+                ready_value = None;
+                continue;
+            }
+            if profile.range <= 0.0 || (profile.damage <= 0.0 && profile.combat.nominal_dps <= 0.0) {
+                continue;
+            }
+            let unit_val = (profile.cost.metal + profile.cost.energy / 60.0)
+                * f64::from((own.health / own.max_health).clamp(0.0, 1.0));
+            if !unit_val.is_finite() || unit_val < 0.0 {
+                ready_value = None;
+                continue;
+            }
+            ready_caps.insert(Capability::GroundCombat);
+            ready_value = ready_value.map(|v| v + unit_val);
+            if own.speed.is_finite() && own.speed > 0.0 {
+                speed_sum += f64::from(own.speed);
+                speed_count += 1;
+            }
+        }
+        let force_speed = if speed_count > 0 {
+            Some((speed_sum / speed_count as f64) as f32)
+        } else {
+            let mean = |ground_only: bool| {
+                s.profiles
+                    .values()
+                    .filter(|p| {
+                        p.role == UnitRole::Combat
+                            && (!ground_only || p.combat.ground_movement)
+                            && p.speed.is_finite()
+                            && p.speed > 0.0
+                    })
+                    .fold((0.0_f64, 0usize), |(sum, count), p| {
+                        (sum + f64::from(p.speed), count + 1)
+                    })
+            };
+            let (sum, count) = {
+                let ground = mean(true);
+                if ground.1 > 0 { ground } else { mean(false) }
+            };
+            Some(if count > 0 {
+                (sum / count as f64) as f32
+            } else {
+                50.0
+            })
+        };
+        let origin = s
+            .units
+            .iter()
+            .filter(|u| u.active && u.health > 0.0 && self.config.authority.contains(u.position))
+            .min_by_key(|u| (u.role != UnitRole::Factory, u.role != UnitRole::Builder, u.id))
+            .map(|u| u.position)
+            .unwrap_or(self.config.authority.center);
+        let mut routes = BTreeMap::new();
+        for u in s
+            .units
+            .iter()
+            .filter(|u| {
+                u.active
+                    && u.health > 0.0
+                    && u.speed == 0.0
+                    && (u.role == UnitRole::Factory || extractor_definitions.contains(&u.definition))
+                    && self.config.authority.contains(u.position)
+            })
+            .take(super::operations_candidates::MAX_SCANNED_ASSETS)
+        {
+            routes.insert(
+                u.id,
+                RouteFact::Feasible {
+                    length: origin.distance(u.position).max(1.0),
+                },
+            );
+        }
+        for c in s
+            .current_contacts()
+            .filter(|c| self.config.authority.contains(c.position))
+            .take(super::operations_candidates::MAX_SCANNED_CONTACTS)
+        {
+            routes.insert(
+                c.id,
+                RouteFact::Feasible {
+                    length: origin.distance(c.position).max(1.0),
+                },
+            );
+        }
+        let travel = PublicTravel {
+            force_speed,
+            routes,
+            survey_route: Some(RouteFact::Feasible {
+                length: origin.distance(self.config.enemy_survey.center).max(1.0),
+            }),
+        };
+        let empty = BTreeMap::<Capability, ProductionFact>::new();
+        let producible = self.learned.as_ref().map_or(&empty, |policy| &policy.production);
+        let delivery_eta_seconds = if ready_value.unwrap_or(0.0) > 0.0 {
+            Some(1.0)
+        } else {
+            producible
+                .get(&Capability::GroundCombat)
+                .and_then(|p| p.eta_seconds)
+                .or(Some(12.0))
+        };
+        let ready = ReadyForce {
+            value: ready_value,
+            capabilities: Some(ready_caps),
+            delivery_eta_seconds,
+        };
+        let inputs = CandidateInputs {
+            snapshot: s,
+            authority: self.config.authority,
+            enemy_survey: self.config.enemy_survey,
+            deadline: self.config.deadline,
+            bindings: &bindings,
+            closed_raid_targets: &self.closed_raids,
+            extractor_definitions: &extractor_definitions,
+            travel: &travel,
+            intent: self.active_strategic_intent(s.tick),
+            ready: &ready,
+            producible,
+        };
+        let mut config = CandidateProjectionConfig::default();
+        if self.learned.is_some() {
+            config.defend_force_value = self.config.defend_value;
+            config.raid_force_value = self.config.raid_value;
+        }
+        project_candidates(&config, &inputs)
+    }
+
+    pub(super) fn plan_candidates_for_feedback(
+        &self,
+        team: &TeamRuntime,
+        s: &ActorSnapshot,
+    ) -> Vec<ach_core::operations_continuity::PlanCandidate> {
+        use super::operations_candidates::{Feasibility as CandFeasibility, ObjectiveSource, ShortfallClass};
+        use ach_core::operations_continuity::PlanCandidate;
+        use ach_core::operations_ranking::ObjectiveKind;
+
+        let Ok(report) = self.project_candidates(team, s) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for cand in &report.candidates {
+            let kind = match cand.source.kind {
+                ObjectiveKind::DefendAsset => MissionKind::Defend,
+                ObjectiveKind::Raid => MissionKind::Raid,
+                ObjectiveKind::Recon | ObjectiveKind::Defer => continue,
+            };
+            let feasibility = match &cand.feasibility {
+                CandFeasibility::Executable => Feasibility::Feasible,
+                CandFeasibility::Shortfall(ctx)
+                    if matches!(
+                        ctx.class,
+                        ShortfallClass::ForceGap | ShortfallClass::ProducibleCapability
+                    ) =>
+                {
+                    Feasibility::AtRisk
+                }
+                _ => continue,
+            };
+            if !cand.ranked.net_score.is_finite() || cand.ranked.net_score <= 0.0 {
+                continue;
+            }
+            let mission_id = cand
+                .source
+                .mission
+                .map_or_else(|| MissionId(cand.source.objective.0.max(1)), |m| m.id);
+            let protected_asset = match cand.source.source {
+                ObjectiveSource::OwnAsset(unit) => Some(unit),
+                _ => None,
+            };
+            let emergency = report
+                .ranking_input
+                .candidates
+                .iter()
+                .find(|c| c.id == cand.source.objective)
+                .is_some_and(|c| c.critical_defense_urgency > 0);
+            out.push(PlanCandidate {
+                mission_id,
+                kind,
+                score: cand.ranked.net_score,
+                switch_cost: 0.0,
+                emergency,
+                protected_asset,
+                feasibility,
+                expires: cand.ranked.deadline,
+                deadline: cand.ranked.deadline,
+            });
+            if out.len() >= 32 {
+                break;
+            }
+        }
+        out
     }
 
     pub fn specs(&self) -> impl Iterator<Item = &PlatoonSpec> {
@@ -154,7 +475,8 @@ impl OpeningOperations {
             return Ok(events);
         }
 
-        let economic: Vec<_> = s
+        self.poll_learned_policy(team, s, &mut events)?;
+        let mut economic: Vec<_> = s
             .units
             .iter()
             .filter(|u| {
@@ -169,6 +491,9 @@ impl OpeningOperations {
             })
             .map(|u| (u.id, u.position))
             .collect();
+        if let Some(learned) = &self.learned {
+            economic.sort_by_key(|(target, _)| !learned.selects(MissionKind::Defend, Some(*target)));
+        }
         for (target, position) in economic {
             if self.assets.contains_key(&target)
                 || self.has_pending_asset_guard(target)
@@ -216,6 +541,7 @@ impl OpeningOperations {
             // discover a hidden entity or turn remembered positions into proof.
             let target = s
                 .current_contacts()
+                .filter(|c| self.learned_selects(MissionKind::Raid, Some(c.id), s))
                 .filter(|c| !self.strategic_planning || s.profile_for_contact(c).is_some())
                 .filter(|c| {
                     !self.closed_raids.contains(&c.id) && self.config.authority.contains(c.position)
@@ -294,6 +620,9 @@ impl OpeningOperations {
                     && job.active_at(s.tick)
                     && job.kind == ScoutJobKind::Reconnaissance
             }) {
+                continue;
+            }
+            if self.learned.as_ref().is_some_and(|p| !p.recon_selected()) {
                 continue;
             }
             if !target_available(&spec, s) {
@@ -456,7 +785,7 @@ impl OpeningOperations {
                     .max(0.),
             ),
         };
-        let settings = BotConfig {
+        let mut settings = BotConfig {
             mission: kind,
             target: Some(target),
             region: self.config.authority,
@@ -480,6 +809,17 @@ impl OpeningOperations {
             budget: ResourceAmount::default(),
             ..Default::default()
         };
+        if let Some(policies) = &self.combat_policies {
+            settings.platoon_policy = PlatoonPolicy::Learned;
+            settings.platoon_model = Some(policies.platoon.clone());
+            settings.policy_trace = true;
+            settings.selector = SelectorPolicy::Tactical;
+            settings.squad_model = Some(match &policies.squad {
+                Some(model) => model.clone(),
+                None => ach_core::squad_policy::identity_model()?,
+            });
+            settings.squad_trace = true;
+        }
         let (priority, desired_combat_value) = self.strategic_allocation(kind, s.tick);
         Ok(Some(PlatoonSpec {
             id,

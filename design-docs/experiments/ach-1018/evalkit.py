@@ -2,7 +2,10 @@
 import concurrent.futures, hashlib, json, shutil, subprocess, tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from _ach_paths import code_root
+ROOT = code_root(__file__)
 RUNNER = ROOT / 'runs/ach-1009/frozen/ach-runner.exe'
 RUNNER_SHA = 'b7a009f719d558428cf41f0742d315ec5b6d8754261a99cebfa4ad7de5485889'
 H2 = ROOT / 'examples/bar-headroom-platoons'

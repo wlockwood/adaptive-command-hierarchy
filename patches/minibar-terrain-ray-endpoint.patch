@@ -1,0 +1,69 @@
+diff --git a/src/model.rs b/src/model.rs
+index f497ef711..bcba9da80 100644
+--- a/src/model.rs
++++ b/src/model.rs
+@@ -270,12 +270,15 @@ impl Terrain {
+         } else {
+             row as f32 * self.cell_size
+         };
+-        let mut t_max_x = if step_col == 0 {
++        // Once an axis reaches its destination cell, do not cross it again.
++        // Rounding can otherwise put its endpoint crossing just before the
++        // other axis, stepping past the target and preventing termination.
++        let mut t_max_x = if step_col == 0 || col == end_col {
+             f32::INFINITY
+         } else {
+             ((next_x - from.x) / delta.x).max(0.0)
+         };
+-        let mut t_max_z = if step_row == 0 {
++        let mut t_max_z = if step_row == 0 || row == end_row {
+             f32::INFINITY
+         } else {
+             ((next_z - from.z) / delta.z).max(0.0)
+@@ -308,7 +311,11 @@ impl Terrain {
+                 } else if step_col < 0 {
+                     col = col.saturating_sub(1);
+                 }
+-                t_max_x += t_delta_x;
++                t_max_x = if col == end_col {
++                    f32::INFINITY
++                } else {
++                    t_max_x + t_delta_x
++                };
+             }
+             if cross_z {
+                 if step_row > 0 {
+@@ -316,7 +323,11 @@ impl Terrain {
+                 } else if step_row < 0 {
+                     row = row.saturating_sub(1);
+                 }
+-                t_max_z += t_delta_z;
++                t_max_z = if row == end_row {
++                    f32::INFINITY
++                } else {
++                    t_max_z + t_delta_z
++                };
+             }
+             if col >= self.cols || row >= self.rows {
+                 return false;
+@@ -1167,6 +1178,20 @@ mod terrain_tests {
+         ));
+     }
+ 
++    #[test]
++    fn grid_dda_endpoint_boundary_does_not_step_past_target_column() {
++        let mut terrain = Terrain::flat(2048.0, 2048.0, 16.0);
++        terrain.heights[0] = 100.0;
++        terrain.refresh_derived();
++        let from = Vec2::new(1551.98, 1599.9995);
++        let to = Vec2::new(1168.0, 1600.0);
++        assert!(terrain.has_line_of_sight_3d(from, 53.0, to, 81.5, 0.5));
++        assert!(terrain.has_line_of_sight_3d(to, 81.5, from, 53.0, 0.5));
++        terrain.heights[99 * terrain.cols + 90] = 100.0;
++        terrain.refresh_derived();
++        assert!(!terrain.has_line_of_sight_3d(from, 53.0, to, 81.5, 0.5));
++    }
++
+     #[test]
+     fn grid_dda_advances_both_axes_at_exact_corners() {
+         let mut terrain = Terrain::flat(64.0, 64.0, 16.0);

@@ -1,0 +1,206 @@
+--- a/crates/ach-core/src/terrain_navigation.rs
++++ b/crates/ach-core/src/terrain_navigation.rs
+@@ -76,2 +76,6 @@
+     pub unknown_threats: usize,
++    /// Units that borrowed an equivalent route query after the search budget ran
++    /// out this pass (ACH-1310). Zero, and therefore unserialized, otherwise.
++    #[serde(skip_serializing_if = "is_zero")]
++    pub shared_queries: usize,
+     pub entries: Vec<RouteUnitDecision>,
+@@ -140,2 +144,60 @@
+ }
++fn is_zero(count: &usize) -> bool {
++    *count == 0
++}
++/// (movement class, body radius bits, start cell, goal cell) of one route query.
++type QueryKey = (String, u32, (i64, i64), (i64, i64));
++/// Pass-local record of a real search, kept only so units that would otherwise
++/// be `search_deferred` can borrow it. It is never stored on the navigator.
++struct SharedQuery {
++    shortest: Option<TerrainRoute>,
++    safer: Option<TerrainRoute>,
++    has_shortest: bool,
++    has_safer: bool,
++}
++/// Movement-layer cell of a point; None for an unknown class or a bad layer.
++fn query_cell(
++    map: &crate::terrain::TerrainKnowledge,
++    class: &str,
++    point: Point2,
++) -> Option<(i64, i64)> {
++    let layer = map.passability.iter().find(|l| l.movement_class == class)?;
++    (point.finite() && layer.cell_size_x > 0. && layer.cell_size_z > 0.).then(|| {
++        (
++            (point.x / layer.cell_size_x).floor() as i64,
++            (point.z / layer.cell_size_z).floor() as i64,
++        )
++    })
++}
++/// Re-anchor a donor's polyline at this unit's pose and exact goal and re-price
++/// it. Returns None when the donor cannot be used; legality is checked by the caller.
++fn rebase_shared(
++    donor: &TerrainRoute,
++    start: Point2,
++    goal: Point2,
++    threats: &[DisclosedThreat],
++) -> Option<TerrainRoute> {
++    if donor.waypoints.len() < 2 || donor.waypoints.len() > MAX_PATH_POINTS {
++        return None;
++    }
++    let mut waypoints = donor.waypoints.clone();
++    waypoints[0] = start;
++    *waypoints.last_mut()? = goal;
++    let length: f64 = waypoints
++        .windows(2)
++        .map(|w| f64::from(w[0].distance(w[1])))
++        .sum();
++    let straight = f64::from(start.distance(goal));
++    let threat_cost = path_threat_cost(&waypoints, threats).ok()?;
++    Some(TerrainRoute {
++        waypoints,
++        cells: donor.cells.clone(),
++        length,
++        straight_line_distance: straight,
++        detour_ratio: if straight > 0. { length / straight } else { 1. },
++        threat_cost,
++        weighted_cost: length + threat_cost,
++        expanded: 0,
++    })
++}
+ impl TerrainNavigator {
+@@ -171,2 +233,3 @@
+         debug_assert_eq!(safe_report.searches,0,"prepared-only route execution must not search");
++        safer.cursor=shortest.cursor;
+         shortest.paired_kind=None;shortest.prepared_only=false;
+@@ -370,2 +433,6 @@
+         let mut replacements = BTreeMap::new();
++        // ACH-1310: first unit, in rotation order, left without a search or a
++        // refresh this pass; the next pass starts there. Pass-local query memo.
++        let mut first_unserved: Option<usize> = None;
++        let mut shared_queries: BTreeMap<QueryKey, SharedQuery> = BTreeMap::new();
+         for offset in 0..count {
+@@ -516,2 +583,5 @@
+                 geometry_valid && refresh_due && report.searches + required_searches > MAX_SEARCHES;
++            if refresh_deferred {
++                first_unserved.get_or_insert(index);
++            }
+             let reused = geometry_valid && (!refresh_due || refresh_deferred);
+@@ -537,12 +607,2 @@
+                 self.routes.remove(&unit_id);
+-                if report.searches + required_searches > MAX_SEARCHES {
+-                    replacements.insert(index, unit.position);
+-                    report.entries.push(empty_decision(
+-                        unit_id,
+-                        goal,
+-                        snapshot.tick,
+-                        "search_deferred",
+-                    ));
+-                    continue;
+-                }
+                 let mut failures = [None, None];
+@@ -553,2 +613,63 @@
+                 };
++                let needs_shortest = !direct;
++                let needs_safer = !threats.is_empty() && mode != TerrainNavigation::Shortest;
++                let query_key: Option<QueryKey> = query_cell(map, class, unit.position)
++                    .zip(query_cell(map, class, goal))
++                    .map(|(start, end)| (class.clone(), radius.to_bits(), start, end));
++                let search_mark = report.searches;
++                // Overflow only: below the cap every unit searches exactly as before.
++                // A unit the budget cannot serve may borrow a route searched this pass
++                // for the same class, radius, start cell and goal cell. The borrowed
++                // polyline is re-anchored at this unit and every segment must pass this
++                // unit's own legality, guard and body-clearance checks; otherwise it
++                // is deferred as before.
++                let mut borrowed: Option<(Option<TerrainRoute>, Option<TerrainRoute>)> = None;
++                if report.searches + required_searches > MAX_SEARCHES {
++                    borrowed = query_key
++                        .as_ref()
++                        .and_then(|key| shared_queries.get(key))
++                        .and_then(|donor| {
++                            let take = |route: &Option<TerrainRoute>| {
++                                route
++                                    .as_ref()
++                                    .and_then(|r| rebase_shared(r, unit.position, goal, &threats))
++                                    .filter(|r| {
++                                        r.waypoints.windows(2).all(|w| {
++                                            allows_segment(w[0], w[1])
++                                                && service
++                                                    .segment_with_obstacles_passable(
++                                                        class, w[0], w[1], radius, &obstacles,
++                                                    )
++                                                    .ok()
++                                                    == Some(Some(true))
++                                        })
++                                    })
++                            };
++                            let shortest = if needs_shortest {
++                                if !donor.has_shortest { return None; }
++                                Some(take(&donor.shortest)?)
++                            } else {
++                                None
++                            };
++                            let safer = if needs_safer {
++                                if !donor.has_safer { return None; }
++                                Some(take(&donor.safer)?)
++                            } else {
++                                None
++                            };
++                            Some((shortest, safer))
++                        });
++                    if borrowed.is_none() {
++                        first_unserved.get_or_insert(index);
++                        replacements.insert(index, unit.position);
++                        report.entries.push(empty_decision(
++                            unit_id,
++                            goal,
++                            snapshot.tick,
++                            "search_deferred",
++                        ));
++                        continue;
++                    }
++                    report.shared_queries += 1;
++                }
+                 let mut shortest = if direct {
+@@ -564,2 +685,4 @@
+                     })
++                } else if let Some(route) = borrowed.as_ref().and_then(|b| b.0.clone()) {
++                    Some(route)
+                 } else {
+@@ -593,2 +716,4 @@
+                     shortest.clone()
++                } else if let Some(route) = borrowed.as_ref().and_then(|b| b.1.clone()) {
++                    Some(route)
+                 } else {
+@@ -611,2 +736,23 @@
+                 };
++                // Remember this unit's real searches (never a borrowed route) so later
++                // units that the budget cannot serve may reuse them this pass.
++                if borrowed.is_none()
++                    && report.searches > search_mark
++                    && let Some(key) = query_key
++                {
++                    let better = shared_queries
++                        .get(&key)
++                        .is_none_or(|old| needs_shortest && !old.has_shortest);
++                    if better && shared_queries.len() < MAX_SEARCHES {
++                        shared_queries.insert(
++                            key,
++                            SharedQuery {
++                                shortest: shortest.clone(),
++                                safer: safer.clone(),
++                                has_shortest: needs_shortest,
++                                has_safer: needs_safer,
++                            },
++                        );
++                    }
++                }
+                 let bounded = |route: &TerrainRoute| {
+@@ -857,3 +1003,6 @@
+         }
+-        self.cursor = (begin + 16) % count.max(1);
++        // Fair rotation of unserved search slots: resume at the first unit the
++        // budget left without a route or refresh. Passes with no such unit keep
++        // the original fixed stride, so their order and fingerprints are unchanged.
++        self.cursor = first_unserved.unwrap_or((begin + 16) % count.max(1));
+         // A grid corner is a route fact, not a station shared by a squad.

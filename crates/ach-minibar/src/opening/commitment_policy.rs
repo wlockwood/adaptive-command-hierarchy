@@ -442,7 +442,27 @@ impl OpeningOperations {
                 }
             }
         }
-        result.sort_by_key(|p| (std::cmp::Reverse(p.priority), p.id));
+        if self.learned.is_some() {
+            let missions = team.missions();
+            let reserve = team.assignments().members(None);
+            result.retain(|p| {
+                p.settings.mission != MissionKind::Raid
+                    || self.learned_selects(p.settings.mission, p.settings.target, s)
+                    || missions
+                        .iter()
+                        .find(|(id, ..)| *id == p.id)
+                        .is_some_and(|(_, m, ..)| {
+                            reserve
+                                .iter()
+                                .any(|u| self.bound_supply_missions.get(u) == Some(&m.key()))
+                        })
+            });
+        }
+        result.sort_by_key(|p| (
+            !self.learned.as_ref().is_some_and(|learned| learned.selects(p.settings.mission, p.settings.target)),
+            std::cmp::Reverse(p.priority),
+            p.id,
+        ));
         result
     }
 }

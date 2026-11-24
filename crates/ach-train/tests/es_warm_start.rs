@@ -1,7 +1,7 @@
 use ach_core::policy::DensePolicy;
 use ach_core::{Tick, platoon_policy};
 use ach_minibar::EpisodeConfig;
-use ach_train::{TrainingConfig, resume_run, run_new};
+use ach_train::{TrainingConfig, resume_run, run_new_research as run_new};
 use minibar::learn::content_hash::sha256;
 use std::{
     fs,
@@ -121,8 +121,8 @@ fn relative_warm_policy_is_bound_and_split_resume_is_exact() {
     let uninterrupted = json(&direct.join("checkpoint.json"));
     assert_eq!(resumed, uninterrupted);
     assert_eq!(
-        fs::read(split.join("best-policy.json")).unwrap(),
-        fs::read(direct.join("best-policy.json")).unwrap()
+        fs::read(split.join("research-best-policy.json")).unwrap(),
+        fs::read(direct.join("research-best-policy.json")).unwrap()
     );
     assert_eq!(resumed["es"]["generation"], 2);
 }
@@ -198,7 +198,7 @@ fn explicit_initial_theta_and_best_models_are_the_supplied_policy() {
         serde_json::to_value(&model).unwrap()
     );
     assert_eq!(
-        fs::read_to_string(output.join("best-policy.json")).unwrap(),
+        fs::read_to_string(output.join("research-best-policy.json")).unwrap(),
         model.to_json().unwrap()
     );
     assert_eq!(checkpoint["best_generation"], 0);

@@ -1,0 +1,8 @@
+{
+  "schema": "operations-delivery-v1",
+  "case_sha256": "19f8dd9944b5ff6fb485c6f1d88dd9e37ff401df2bbe69034c59fa00bda47e5d",
+  "trace_sha256": "f024bad5e39cfe4ebc2e986ab173ea261813741cbc01317657bb9dd43948f713",
+  "status": "completed",
+  "event_count": 21,
+  "last_tick": 50
+}

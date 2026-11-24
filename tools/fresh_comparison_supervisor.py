@@ -11,13 +11,13 @@ Source-backed facts it is built on (crates/ach-train, read-only):
   is written during the counted startup (record_initial_state), i.e. before that first update, but the process does not wait.
 * ``--gradient-resume RUN_DIR --iterations ADDITIONAL`` continues the same run directory.
 * ``--pipeline-job ABS_JOB.json --out NEW_DIR`` with ``operation: evaluate`` is the supported frozen-policy evaluator
-  (one scenario and seed per call, resource_value_v1); it writes ``result.json`` last, atomically.
+  (one scenario and seed per call, under the reward profile pinned in both configs); it writes ``result.json`` last, atomically.
 * ``ACH_TRAIN_ACTIVITY_FILE`` makes the trainer atomically write a JSON heartbeat with the phase, finished episodes and
   native ticks; progress is read from it, never inferred.
 
 Staged plan (unchanged 336-episode total): S1 = both arms ``--iterations 1`` (startup 48 + first update phase 32 = 80 each),
 then BOTH immutable initial snapshots are compared; S2 = ``--gradient-resume --iterations 2`` (64 each, 144 per arm);
-the development-selected ``best-policy.json`` of each arm is frozen and hashed; S3 = 48 single-episode ``evaluate`` jobs
+the development-selected policy of each arm is frozen and hashed; S3 = 48 single-episode ``evaluate`` jobs
 (the shared initial actor once and each frozen winner once on each of the 16 final cases). The first update phase of each
 arm (32 episodes) is NOT gated by the proof: that is a limit of the ordinary CLI, stated rather than hidden. A mismatch found
 after S1 halts the run and the work already spent stays charged.
@@ -172,6 +172,13 @@ def _argv(info, tail):
 def build_plan(info, out):
     """The exact prospective registration: stages, argv, environment, episode accounting. Pure; launches nothing."""
     out = Path(out)
+    configs = {arm: _config(info, arm) for arm in ARMS}
+    profiles = {config.get('reward_profile') for config in configs.values()}
+    modes = {config.get('research_only', False) for config in configs.values()}
+    if len(profiles) != 1 or next(iter(profiles)) not in ('resource_value_v1', 'resource_value_v2', 'resource_value_v3') or len(modes) != 1:
+        raise Refused('both arms require the same explicit resource reward profile and research mode')
+    profile = next(iter(profiles))
+    research_only = next(iter(modes)) is True
     pairs, manifest = info["pairs"], info["manifest"]
     startup = pairs["monitor"] + 2 * pairs["train"]  # D + T + reference T
     phase = pairs["train"] + pairs["monitor"]
@@ -194,8 +201,9 @@ def build_plan(info, out):
                        "managed_dir": str(run_dir),
                        "expect": {"completed_iterations": iterations, "completed_episodes": startup + iterations * phase}})
     stages.append({"key": "gate:freeze", "stage": "gate", "arm": None, "episodes": 0, "argv": None,
-                   "note": "freeze each arm's development-selected best-policy.json (copy + hash) before any final evaluation"})
-    policies = [("initial", info["initial_policy"]["path"])] + [(arm, str(out / "final" / "frozen" / f"{arm}-winner.json")) for arm in ARMS]
+                   "note": "freeze each arm's development-selected policy (copy + hash) before any final evaluation"})
+    winner_name = lambda arm: f"{arm}-research-winner.json" if research_only else f"{arm}-winner.json"
+    policies = [("initial", info["initial_policy"]["path"])] + [(arm, str(out / "final" / "frozen" / winner_name(arm))) for arm in ARMS]
     for label, policy in policies:
         for index, row in enumerate(manifest["panels"]["final"]["cases_used"]):
             job = out / "final" / "jobs" / f"{label}-{index:02d}.json"
@@ -204,11 +212,11 @@ def build_plan(info, out):
                            "env": {}, "managed_dir": str(out / "final" / "results" / f"{label}-{index:02d}"),
                            "job": {"schema_version": 1, "operation": "evaluate", "policy": policy,
                                    "scenario": str(info["prepared"] / "panels" / "final" / row["file"]), "seed": row["seed"],
-                                   "side": 0, "reward_profile": "resource_value_v1"},
+                                   "side": 0, "reward_profile": profile},
                            "job_path": str(job), "case_sha256": row["sha256"]})
     trainer_episodes = sum(s["episodes"] for s in stages if s["stage"] in ("s1", "s2"))
     final_episodes = sum(s["episodes"] for s in stages if s["stage"] == "final")
-    plan = {"format": PLAN_FORMAT, "schema_version": 1,
+    plan = {"format": PLAN_FORMAT, "schema_version": 1, "reward_profile": profile, "research_only": research_only,
             "bundle_manifest_sha256": info["manifest_sha256"], "trainer": info["trainer"], "initial_policy": info["initial_policy"],
             "config_sha256": info["manifest"]["configs"], "out": str(out), "stages": stages,
             "accounting": {"trainer_episodes": trainer_episodes, "final_episodes": final_episodes,
@@ -457,6 +465,8 @@ def verify_stage(stage, plan, out):
             problems.append(f"{stage['key']}: result is not a valid evaluation of the requested seed")
         if result.get("policy_sha256") != sha256_file(job["policy"]):
             problems.append(f"{stage['key']}: result policy hash differs from the frozen policy")
+        if result.get("reward_profile") != job["reward_profile"]:
+            problems.append(f"{stage['key']}: result reward profile differs from the planned contract")
         if Path(str(result.get("scenario", ""))).resolve() != Path(job["scenario"]).resolve():
             problems.append(f"{stage['key']}: result scenario differs from the requested case")
     return problems
@@ -475,11 +485,14 @@ def freeze_winners(plan, ledger):
     out = Path(plan["out"])
     (out / "final" / "frozen").mkdir(parents=True, exist_ok=True)
     for arm in ARMS:
-        source = out / "runs" / arm / "best-policy.json"
         checkpoint = read_json(out / "runs" / arm / "checkpoint.json")
+        config = checkpoint.get('config') or {}
+        if config.get('reward_profile') != plan['reward_profile'] or bool(config.get('research_only', False)) != plan['research_only']:
+            raise Refused(f"{arm}: checkpoint reward profile or research mode differs from the planned final evaluation")
+        source = out / "runs" / arm / ("research-best-policy.json" if plan['research_only'] else "best-policy.json")
         if not source.is_file():
-            raise Refused(f"{arm}: best-policy.json (the development-selected winner) is missing")
-        target = out / "final" / "frozen" / f"{arm}-winner.json"
+            raise Refused(f"{arm}: selected policy is missing: {source.name}")
+        target = out / "final" / "frozen" / (f"{arm}-research-winner.json" if plan['research_only'] else f"{arm}-winner.json")
         if target.exists():
             raise Refused(f"{target} already exists")
         shutil.copyfile(source, target)
@@ -501,6 +514,11 @@ def execute(bundle, out, contract_path, contract_sha256, *, do_execute=False, ru
         raise Refused(problems)
     plan = build_plan(info, out)
     plan["manifest_path"] = str(info["prepared"] / "ablation-manifest.json")
+    if do_execute and not Ledger(out).of('contract_accepted'):
+        if not plan['research_only']:
+            raise Refused('new comparisons require research_only=true in both pinned configs; existing frozen bundles remain unchanged')
+        if plan['reward_profile'] != 'resource_value_v3' and not all(_config(info, arm).get('allow_unsafe_reward') is True for arm in ARMS):
+            raise Refused('pre-V3 rewards require explicit allow_unsafe_reward=true in both configs')
     contract = load_contract(contract_path, contract_sha256, plan, int(clock()))
     report = {"plan_sha256": plan["plan_sha256"], "executed": [], "would_run": [], "launched": 0}
     out = Path(out)

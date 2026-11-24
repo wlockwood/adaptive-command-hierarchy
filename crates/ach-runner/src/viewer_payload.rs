@@ -139,9 +139,11 @@ pub(crate) fn html(value: &Value) -> Result<String, Error> {
         include_str!("../viewer/app.js").to_owned()
     };
     let app = format!(
-        "{}\n{}\n{}",
+        "{}\n{}\n{}\n{}\n{}",
         include_str!("../viewer/viewport.js"),
         include_str!("../viewer/icons.js"),
+        include_str!("../viewer/annotations.js"),
+        include_str!("../viewer/explanations.js"),
         page_app
     );
     let mut template = include_str!("../viewer/index.html").to_owned();
@@ -191,6 +193,11 @@ mod viewport_icon_tests {
         let rendered = html(&value).unwrap();
         assert!(rendered.contains("id=\"ach-icon-data\""));
         assert!(rendered.contains("ACHViewport"));
+        assert!(rendered.contains("id=\"annotation-panel\""));
+        let annotations = rendered.find("root.ACHAnnotations = api").unwrap();
+        let explanations = rendered.find("root.ACHExplanations = api").unwrap();
+        let app = rendered.find("globalThis.ACHInspector =").unwrap();
+        assert!(annotations < app && explanations < app);
         assert!(rendered.contains("Middle-drag to pan"));
         assert!(rendered.contains("vehicle_arty.png"));
         assert!(!rendered.contains("<script>bad()</script>"));

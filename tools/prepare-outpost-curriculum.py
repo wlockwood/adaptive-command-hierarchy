@@ -424,7 +424,7 @@ def build_manifest(catalog):
             "verified": [{"id": i, "statement": s, "source": src, "verified_by": "source reading 2026-10-25, not execution"} for i, s, src in MECHANICS_VERIFIED],
             "missing": [{"id": i, "statement": s} for i, s in MECHANICS_MISSING],
         },
-        "bridge": {"available": False, "contract_reference": "agent-board/ACH-1087-outpost-readiness.md (OutpostJob) and agent-board/ACH-1052-report.md",
+        "bridge": {"available": False, "contract_reference": "agent-board/completed/2026-10.md#ach-1087 (OutpostJob) and agent-board/completed/2026-10.md#ach-1052",
                    "minimal_vertical_slice": "one owned constructor builds one extractor at one selected legal site, records first real income, then hands that exact extractor to an armed Defend force until a fixed horizon"},
         "batches": [{"id": b, "title": t, "decision": d, "metrics": m, "failure_gates": g, "native_runnable": False} for b, t, d, m, g in BATCHES],
         "metric_components": METRIC_COMPONENTS, "scalar_reward": None,
@@ -623,7 +623,7 @@ def render_readme(manifest):
         "**Specification only. Not natively runnable.** This directory holds a machine-readable plan, not scenarios.", "",
         "- Regenerate: `python tools/prepare-outpost-curriculum.py`. Check: `python tools/prepare-outpost-curriculum.py --check`.",
         "- Tests: `python -B -m unittest discover -s tools -p test_prepare_outpost_curriculum.py`.",
-        "- Report and bridge contract: `agent-board/completed/ACH-1052-report.md`, `agent-board/completed/ACH-1087-outpost-readiness.md`.", "",
+        "- Report and bridge contract: `agent-board/completed/2026-10.md#ach-1052`, `agent-board/completed/2026-10.md#ach-1087`.", "",
         f"The capability smoke has {smoke['pairs']} contract pairs x 2 mirrors, {smoke['episodes']} episodes in all, development seeds "
         f"{smoke['seeds'][0]} to {smoke['seeds'][1]}, no retries, no learning. Six training families are declared with predeclared learning, "
         "development and held-out seed ranges and whole held-out layout families; none is generated.", "",

@@ -1,0 +1,73 @@
+use ach_core::policy::DensePolicy;
+use ach_train::squad_ppo;
+use minibar::learn::content_hash::sha256;
+use serde::Serialize;
+use std::fs::{self, File};
+use std::path::Path;
+
+fn main() {
+    if let Err(error) = run() {
+        eprintln!("{error}");
+        std::process::exit(1);
+    }
+}
+
+fn run() -> Result<(), String> {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    match args.as_slice() {
+        [command, output, rest @ ..] if command == "headroom" && rest.len() <= 1 => {
+            let interval = number(rest.first(), 15)?;
+            let report = squad_ppo::measure_headroom(interval)?;
+            write_json(Path::new(output), &report)
+        }
+        [command, output, rest @ ..] if command == "train" && rest.len() <= 2 => {
+            let updates = number(rest.first(), 8)?;
+            let interval = number(rest.get(1), 15)?;
+            let output = Path::new(output);
+            fs::create_dir(output).map_err(|err| format!("create {}: {err}", output.display()))?;
+            let (actor, report) = squad_ppo::train(updates, interval)?;
+            write_json(&output.join("training.json"), &report)?;
+            write_json(&output.join("best-policy.json"), &actor)
+        }
+        [command, platoon, squad, output] if command == "ground" => {
+            let (platoon_model, platoon_sha256) = load_policy(Path::new(platoon))?;
+            let (squad_model, squad_sha256) = load_policy(Path::new(squad))?;
+            let grounding = squad_ppo::ground(&platoon_model, &squad_model)?;
+            let passed = grounding.passed;
+            write_json(
+                Path::new(output),
+                &serde_json::json!({
+                    "platoon_checkpoint": platoon,
+                    "platoon_sha256": platoon_sha256,
+                    "squad_checkpoint": squad,
+                    "squad_sha256": squad_sha256,
+                    "grounding": grounding,
+                }),
+            )?;
+            if !passed {
+                return Err(format!("Squad grounding gate did not pass. See {output}."));
+            }
+            Ok(())
+        }
+        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30]\n  ach-squad-train train <new-output-directory> [updates] [15|30]\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>".into()),
+    }
+}
+
+fn number<T: std::str::FromStr>(value: Option<&String>, default: T) -> Result<T, String> {
+    value.map_or(Ok(default), |value| {
+        value.parse().map_err(|_| format!("invalid number {value}"))
+    })
+}
+
+fn load_policy(path: &Path) -> Result<(DensePolicy, String), String> {
+    let bytes = fs::read(path).map_err(|err| format!("read {}: {err}", path.display()))?;
+    let model =
+        serde_json::from_slice(&bytes).map_err(|err| format!("parse {}: {err}", path.display()))?;
+    Ok((model, sha256(&bytes)))
+}
+
+fn write_json(path: &Path, value: &impl Serialize) -> Result<(), String> {
+    let file = File::create_new(path).map_err(|err| format!("create {}: {err}", path.display()))?;
+    serde_json::to_writer_pretty(file, value)
+        .map_err(|err| format!("write {}: {err}", path.display()))
+}

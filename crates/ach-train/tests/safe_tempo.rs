@@ -61,6 +61,7 @@ fn launch(config: &Path, output: &Path, n: &str) {
     let result = cli(&[
         "--safe-tempo-config",
         config.to_str().unwrap(),
+        "--research-only",
         "--out",
         output.to_str().unwrap(),
         "--generations",
@@ -92,6 +93,9 @@ fn reference_safe_incumbent_counts_and_split_resume_are_exact() {
     let reference = fs::read(split.join("safe-tempo-reference.json")).unwrap();
     let first = read(split.join("safe-tempo-checkpoint.json"));
     assert_eq!(first["mode"], "safe_tempo_v1");
+    assert_eq!(first["research_only"], true);
+    assert!(first["data_usage"].as_str().unwrap().contains("not qualified"));
+    assert_eq!(read(split.join("safe-tempo-progress.json"))["promotion_status"], "research_only_unqualified");
     assert_eq!(first["completed_episodes"], 12);
     assert_eq!(first["reference_episodes"], 3);
     assert_eq!(first["candidate_evaluations"], 2);
@@ -139,6 +143,7 @@ fn infeasible_initial_policy_is_refused_unless_explicitly_allowed() {
     let result = cli(&[
         "--safe-tempo-config",
         config.to_str().unwrap(),
+        "--research-only",
         "--out",
         refused.to_str().unwrap(),
         "--generations",
@@ -601,6 +606,7 @@ fn missing_explicit_initializer_and_invalid_baseline_create_no_outputs() {
     let result = cli(&[
         "--safe-tempo-config",
         config.to_str().unwrap(),
+        "--research-only",
         "--out",
         output.to_str().unwrap(),
     ]);
@@ -620,6 +626,7 @@ fn missing_explicit_initializer_and_invalid_baseline_create_no_outputs() {
     let result = cli(&[
         "--safe-tempo-config",
         config.to_str().unwrap(),
+        "--research-only",
         "--out",
         output.to_str().unwrap(),
     ]);

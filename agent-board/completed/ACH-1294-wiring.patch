@@ -1,0 +1,24 @@
+diff --git a/crates/ach-core/src/lib.rs b/crates/ach-core/src/lib.rs
+index 1111111..2222222 100644
+--- a/crates/ach-core/src/lib.rs
++++ b/crates/ach-core/src/lib.rs
+@@ -84,3 +84,4 @@ pub use own_lifecycle::{OwnLifecycleEvent, OwnLifecycleKind};
+ 
+ pub mod whole_job_allocation;
+ pub mod operations_ranking;
++pub mod build_power_allocation;
+diff --git a/crates/ach-minibar/src/opening/builder_work.rs b/crates/ach-minibar/src/opening/builder_work.rs
+index 1111111..2222222 100644
+--- a/crates/ach-minibar/src/opening/builder_work.rs
++++ b/crates/ach-minibar/src/opening/builder_work.rs
+@@ -54,6 +54,10 @@ pub struct BuilderScheduling {
+     /// during ACH-1126 integration.
+     pub reserve_ready_steps: bool,
+     pub incremental_extractors: Option<IncrementalExtractors>,
++    /// Opt-in advisory multi-builder build-power allocator (ACH-1294).
++    /// Default off so frozen opening selection behavior is unchanged.
++    #[serde(skip_serializing_if = "refill_disabled")]
++    pub advisory_build_power_allocation: bool,
+ }
+ fn refill_disabled(enabled: &bool) -> bool {
+     !*enabled

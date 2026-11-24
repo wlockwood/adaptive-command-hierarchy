@@ -42,6 +42,11 @@ pub struct BuilderScheduling {
     /// newly active owned builder, retaining ordinary periodic retries.
     #[serde(skip_serializing_if = "refill_disabled")]
     pub event_driven_refill: bool,
+    /// ACH-1306: finite count of EXTRA off-cadence economic passes a completion
+    /// wake may start under the Teacher investment policy. Absent keeps the
+    /// refill/investment combination refused; learned policies stay refused.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub investment_refill_allowance: Option<u64>,
     /// Record each builder's idle reason whenever it changes, and the realized
     /// construction work clock. Diagnostics only: neither feeds fitness.
     pub record_diagnostics: bool,
@@ -176,15 +181,32 @@ pub fn scan_threats(
     body_radius: f32,
     unknown_reach: Option<f32>,
 ) -> Result<ThreatScan, CoreError> {
+    scan_threats_with_capture(snapshot, body_radius, unknown_reach, None)
+}
+
+pub(super) fn scan_threats_with_capture(
+    snapshot: &ActorSnapshot,
+    body_radius: f32,
+    unknown_reach: Option<f32>,
+    mut capture: Option<&mut super::construction_safety_capture::SafetyThreatScan>,
+) -> Result<ThreatScan, CoreError> {
+    #[cfg(test)]
+    safety_test_count(true);
     let mut discs = vec![];
     for contact in snapshot.current_contacts() {
         // An unidentified current echo has unknown weapon reach. Do not price
         // it with a guessed catalog identity or pretend that unknown is safe.
-        let range = match snapshot.profile_for_contact(contact) {
-            Some(profile) => profile.range,
+        use super::construction_safety_capture::SafetyRangeProvenance as P;
+        let (range, provenance) = match snapshot.profile_for_contact(contact) {
+            Some(profile) => (profile.range, P::IdentifiedActorProfile),
             None => match unknown_reach {
-                Some(range) => range,
-                None => return Ok(ThreatScan::UnboundedUnknown),
+                Some(range) => (range, P::ProvidedUnknownBound),
+                None => {
+                    if let Some(trace) = capture.as_deref_mut() {
+                        trace.original_contact(contact, None, P::UnboundedUnknown, None);
+                    }
+                    return Ok(ThreatScan::UnboundedUnknown);
+                }
             },
         };
         if range > 0. {
@@ -192,10 +214,13 @@ pub fn scan_threats(
             if !reach.is_finite() {
                 return Err(CoreError::InvalidInput);
             }
-            discs.push(ThreatDisc {
-                center: contact.position,
-                radius: reach,
-            });
+            let disc = ThreatDisc { center: contact.position, radius: reach };
+            if let Some(trace) = capture.as_deref_mut() {
+                trace.original_contact(contact, Some(range), provenance, Some(&disc));
+            }
+            discs.push(disc);
+        } else if let Some(trace) = capture.as_deref_mut() {
+            trace.original_contact(contact, Some(range), provenance, None);
         }
     }
     Ok(ThreatScan::Discs(discs))
@@ -203,6 +228,8 @@ pub fn scan_threats(
 
 /// True when the segment stays outside every disc.
 pub fn segment_clear(discs: &[ThreatDisc], a: Point2, b: Point2) -> bool {
+    #[cfg(test)]
+    safety_test_count(false);
     discs
         .iter()
         .all(|d| segment_distance(d.center, a, b) > d.radius)
@@ -806,4 +833,15 @@ fn segment_distance(point: Point2, start: Point2, end: Point2) -> f32 {
     }
     .clamp(0., 1.);
     point.distance(Point2::new(start.x + t * dx, start.z + t * dz))
+}
+
+#[cfg(test)]
+std::thread_local! { static SAFETY_TEST_CALLS: std::cell::Cell<(u64, u64)> = const { std::cell::Cell::new((0, 0)) }; }
+#[cfg(test)]
+fn safety_test_count(scan: bool) {
+    SAFETY_TEST_CALLS.with(|counts| { let (a,b) = counts.get(); counts.set((a + u64::from(scan), b + u64::from(!scan))); });
+}
+#[cfg(test)]
+pub(super) fn safety_test_calls(reset: bool) -> (u64, u64) {
+    SAFETY_TEST_CALLS.with(|counts| { let value = counts.get(); if reset { counts.set((0,0)); } value })
 }

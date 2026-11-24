@@ -57,6 +57,9 @@ impl SharedFireLifecycle {
     pub(super) fn managed(&self) -> impl Iterator<Item = UnitId> + '_ {
         self.possible.keys().copied()
     }
+    pub(super) fn may_target_other_than(&self, unit: UnitId, allowed: UnitId) -> bool {
+        self.possible.get(&unit).is_some_and(|sets| sets.values().any(|target| *target != allowed))
+    }
     pub(super) fn clear_pending(
         &self,
         unit: UnitId,

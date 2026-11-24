@@ -1,6 +1,6 @@
 # ACH five-minute commander opening
 
-Status: approved by the user on 2026-10-26; implementation in progress. User selected **commander-start opening, built in stages**. Source audit: [ACH-1106](../agent-board/completed/ACH-1106-report.md). Coordination: [ACH-1104](../agent-board/completed/ACH-1104-five-minute-opening.md); independent fitness/placement review assigned to Claude under [ACH-1105](../agent-board/completed/ACH-1105-opening-fitness-defense-review.md).
+Status: approved by the user on 2026-10-26; implementation in progress. User selected **commander-start opening, built in stages**. Source audit: [ACH-1106](../agent-board/completed/2026-10.md#ach-1106). Coordination: [ACH-1104](../agent-board/completed/2026-11.md#ach-1104); independent fitness/placement review assigned to Claude under [ACH-1105](../agent-board/completed/2026-10.md#ach-1105).
 
 ## Purpose and delivery
 

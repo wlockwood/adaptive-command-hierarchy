@@ -551,8 +551,14 @@ fn batches_are_bounded_and_count_what_they_drop() {
 #[test]
 fn ingress_planner_still_has_exactly_one_route_query_call_site() {
     let source = include_str!("factory_release_ingress.rs");
-    assert_eq!(source.matches(".route_with_constraints(").count(), 1);
+    let constrained = source.matches(".route_with_constraints(").count()
+        + source.matches(".route_with_constraints_and_start_connectors(").count()
+        + source.matches(".route_with_constraints_and_start_connector_fallbacks(").count();
+    assert_eq!(constrained, 1, "ingress has one guarded query, including the bounded connector API");
     assert_eq!(source.matches("route_search(").count(), 0);
+    for unguarded in [".route(", ".route_with_obstacles(", ".route_candidates("] {
+        assert_eq!(source.matches(unguarded).count(), 0, "no alternative unconstrained query: {unguarded}");
+    }
 }
 
 #[test]

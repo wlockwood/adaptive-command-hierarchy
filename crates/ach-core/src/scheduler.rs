@@ -32,6 +32,7 @@ pub struct Scheduler {
     invalidated_fire: BTreeSet<ProposalId>,
     invalidated_primary: BTreeSet<ProposalId>,
     paired_cancel_ids: BTreeSet<ProposalId>,
+    solo_initial_cancel_ids: BTreeSet<ProposalId>,
     pub suppressed: usize,
     pub rejected: usize,
     mission: Option<MissionKey>,
@@ -196,6 +197,11 @@ impl Scheduler {
     pub(crate) fn mark_paired_cancel_delivery(&mut self, ids: BTreeSet<ProposalId>) {
         self.paired_cancel_ids = ids;
     }
+    /// A solo initial stop requires its own native answer. Only the exact
+    /// pending proposal can bypass duplicate suppression for this drain.
+    pub(crate) fn mark_solo_initial_cancel_delivery(&mut self, ids: BTreeSet<ProposalId>) {
+        self.solo_initial_cancel_ids = ids;
+    }
     /// Forget in-flight proposals whose acknowledgement never arrived. Without
     /// this a lost ack leaks the entry forever and lets it suppress a genuinely
     /// new equivalent command. The grace period is far longer than any normal
@@ -220,6 +226,7 @@ impl Scheduler {
     }
     pub fn drain(&mut self, now: Tick, r: &Roster) -> Vec<CommandProposal> {
         self.prune_stale_inflight(now);
+        let solo_initial_cancels = std::mem::take(&mut self.solo_initial_cancel_ids);
         let mut output = vec![];
         self.pending.sort_by_key(|p| p.id);
         let mut pending = std::mem::take(&mut self.pending);
@@ -283,7 +290,9 @@ impl Scheduler {
                         !self.invalidated_primary.contains(&old.id) && equivalent(old, &p)
                     })
             };
-            if duplicate && !supersedes_inflight_move {
+            let solo_initial_cancel = solo_initial_cancels.contains(&p.id)
+                && matches!(p.command, CoreCommand::CancelOrders { .. });
+            if duplicate && !supersedes_inflight_move && !solo_initial_cancel {
                 self.suppressed += 1;
                 continue;
             }

@@ -168,7 +168,7 @@ def terrain_map(size,classes,kind,rng,opening,*,differential_terrain=False,shelf
             h=0
             if kind=='ridge':h=relief*max(0,min(1,(x*step-mid+512)/1024))
             elif kind=='choke':h=relief if wall(x*step,z*step) else 0
-            if shelf(x*step,z*step):h=max(h,relief)
+            if shelf(x*step,z*step):h=max(h,min(relief,160) if kind=='choke' else relief)
             heights.append(h)
     height_grid={'cols':cols+1,'rows':rows+1,'origin_x':0,'origin_z':0,'step_x':step,'step_z':step,'values':heights}
     result={'source_version':1,'map_name':f'ACH procedural {kind}','width':size['x'],'depth':size['z'],
@@ -242,7 +242,8 @@ def encounter(match,units,pools,factions,rng,index,seed,*,differential_terrain=F
         scouts=[s for s in spawns if s['side']==side and s['definition'] in pools[factions[side]].get('scouts',[])]
         attached=len(rosters[side])-len(scouts);attached_counts.append(attached)
         scout_assignments.append([{'name':s['name'],'job':'reconnaissance','from':0,'until':horizon} for s in scouts])
-        bots.append({'mission':'defend' if side==owner else 'raid','rally':asset,
+        rally=asset if side==owner else {'x':round(centers[side][0]/16)*16,'z':round(centers[side][1]/16)*16}
+        bots.append({'mission':'defend' if side==owner else 'raid','rally':rally,
             'region':{'center':{'x':size['x']/2,'z':size['z']/2},'radius':math.hypot(size['x'],size['z'])/2+64},
             'deadline':horizon,'expires':horizon+30,'cadences':{'execution':15},
             'combat_execution':'coordinated','platoon_policy':'coordinated' if side==0 else 'legacy',
@@ -257,9 +258,15 @@ def encounter(match,units,pools,factions,rng,index,seed,*,differential_terrain=F
     opening=max(512,spacing*2)
     if kind=='choke' and any(abs(s['position']['x']-size['x']/2)<256 for s in spawns):
         kind='ridge'
+    if kind!='flat':
+        for bot in bots:
+            if bot['platoon_policy']!='legacy':
+                bot['terrain_navigation']='shortest'
     shelf_center=None
     if differential_terrain:
         bots[0]['terrain_positioning']='tactical_high_ground'
+        if bots[0]['mission']=='raid':
+            bots[0]['raid_plan_mask']='assault_only'
         if kind!='flat':
             left=centers[0][0]+dims[0][0]/2
             right=centers[1][0]-dims[1][0]/2

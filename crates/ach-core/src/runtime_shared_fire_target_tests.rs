@@ -484,6 +484,36 @@ fn objective_fixture(mode: &str) -> (HierarchyBot, ActorSnapshot) {
 }
 
 #[test]
+fn raid_strike_prefers_reachable_objective_even_if_screen_is_out_of_shooter_range() {
+    let run = |mode| {
+        let (mut bot, mut s) = objective_fixture(mode);
+        s.units[1].range = 200.;
+        s.contacts[0].position = Point2::new(200., 393.);
+        let first = bot.step(&s, &Default::default()).unwrap();
+        let primary = |out: &BotStep| out.commands.iter()
+            .filter(|p| !matches!(p.command, CoreCommand::SetFireTarget { .. }))
+            .map(|p| p.command.clone()).collect::<Vec<_>>();
+        (fire(&first), primary(&first))
+    };
+    let (baseline_fire, baseline_move) = run("mission_target_first");
+    let (strike_fire, strike_move) = run("raid_strike_target_first");
+    assert!(!baseline_fire.iter().any(|(id, _)| *id == UnitId(1)));
+    assert!(strike_fire.contains(&(UnitId(1), Some(UnitId(91)))));
+    assert_eq!(strike_move, baseline_move);
+}
+
+#[test]
+fn raid_strike_clears_still_current_out_of_range_objective_off_cadence() {
+    let (mut bot, mut s) = objective_fixture("raid_strike_target_first");
+    let first = bot.step(&s, &Default::default()).unwrap();
+    assert!(fire(&first).contains(&(UnitId(1), Some(UnitId(91)))));
+    s.tick = Tick(1);
+    s.contacts[1].position = Point2::new(500., 200.);
+    let next = bot.step(&s, &feedback(&first.commands, true)).unwrap();
+    assert!(fire(&next).contains(&(UnitId(1), None)));
+}
+
+#[test]
 fn mission_target_first_overrides_per_unit_only_inside_existing_focus_eligible_cohort() {
     let (mut bot, s) = objective_fixture("mission_target_first");
     let out = bot.step(&s, &Default::default()).unwrap();

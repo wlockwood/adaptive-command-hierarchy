@@ -8,7 +8,7 @@
 
 **Tech Stack:** Existing Rust ACH Core/MiniBAR adapter, Python preparation and bounded native qualification.
 
-**Spec:** [ACH-1240](../../../agent-board/ACH-1240-investment-opportunities.md), implementing the accepted [ACH-1235 proposal](../../../agent-board/completed/ACH-1235-report.md).
+**Spec:** [ACH-1240](../../../agent-board/ACH-1240-investment-opportunities.md), implementing the accepted [ACH-1235 proposal](../../../agent-board/completed/2026-11.md#ach-1235).
 
 ## Global Constraints
 

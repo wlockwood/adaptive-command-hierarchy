@@ -1,0 +1,115 @@
+diff --git a/src/engine.rs b/src/engine.rs
+index 4ac43e6e6..83771a5dd 100644
+--- a/src/engine.rs
++++ b/src/engine.rs
+@@ -431,6 +431,35 @@ pub struct CombatDeath {
+     pub key: CombatKey,
+     pub side: u8,
+     pub position: Vec2,
++    /// A single known source of all positive non-paralyzing impacts in the
++    /// lethal tick. Multiple or unknown sources are deliberately unattributed.
++    /// This is lethal-tick attribution, not a claim about earlier damage.
++    pub sole_lethal_tick_source: Option<(CombatKey, u8)>,
++}
++
++fn sole_lethal_tick_source(
++    target_index: usize,
++    damage_events: &[DamageEvent],
++    units: &[UnitState],
++    keys: &[Option<CombatKey>],
++) -> Option<(CombatKey, u8)> {
++    let mut sole = None;
++    for event in damage_events.iter().filter(|event| {
++        event.target_index == target_index && !event.paralyzer && event.damage > 0.0
++    }) {
++        let source_index = event.source_id.checked_sub(1)? as usize;
++        let source = units.get(source_index)?;
++        if source.id != event.source_id || source.side != event.source_side {
++            return None;
++        }
++        let source_key = keys.get(source_index).copied().flatten()?;
++        let contributor = (source_key, event.source_side);
++        if sole.is_some_and(|previous| previous != contributor) {
++            return None;
++        }
++        sole = Some(contributor);
++    }
++    sole
+ }
+ 
+ #[derive(Clone, Copy, Debug, PartialEq)]
+@@ -2074,6 +2103,7 @@ impl CombatStepper {
+                     key,
+                     side: unit.side,
+                     position: unit.position,
++                    sole_lethal_tick_source: sole_lethal_tick_source(index, &self.damage_events, &self.units, &self.keys),
+                 });
+             }
+         }
+@@ -8359,9 +8389,23 @@ mod lead_tests {
+ 
+         assert_eq!(summary.deaths, 1);
+         assert_eq!(stepper.deaths()[0].key, 200);
++        assert_eq!(stepper.deaths()[0].sole_lethal_tick_source, Some((100, 0)));
+         assert!(!stepper.combatant(200).unwrap().alive);
+     }
+ 
++    #[test]
++    fn combat_death_is_unattributed_when_multiple_sources_hit_lethal_tick() {
++        let definitions = vec![stepper_weapon(150.0), stepper_target()];
++        let mut stepper = CombatStepper::new(Terrain::flat(400.0, 200.0, 16.0), definitions, 4);
++        insert_stepper_pair(&mut stepper);
++        stepper.insert(CombatSpawn { key: 300, side: 0, definition: CombatDefinitionId(0),
++            position: Vec2::new(100.0, 130.0), heading: 0.0, hp: None }).unwrap();
++        stepper.set_command(300, CombatCommand { target: Some(200), ..Default::default() }).unwrap();
++        stepper.step();
++        assert_eq!(stepper.deaths().len(), 1);
++        assert_eq!(stepper.deaths()[0].sole_lethal_tick_source, None);
++    }
++
+     #[test]
+     fn combat_stepper_state_is_deterministic() {
+         fn configured() -> CombatStepper {
+diff --git a/src/world.rs b/src/world.rs
+index 7db1f9b89..568ca6a74 100644
+--- a/src/world.rs
++++ b/src/world.rs
+@@ -621,6 +621,12 @@ pub struct World {
+ }
+ 
+ impl World {
++    /// Combat-engine deaths from the most recent combat step. Lethal-tick
++    /// source attribution is absent when multiple or unknown sources hit.
++    /// Direct strategic removals are not represented in this evidence stream.
++    pub fn combat_deaths(&self) -> &[crate::engine::CombatDeath] {
++        self.combat.as_ref().map_or(&[], |combat| combat.stepper.deaths())
++    }
+     /// Enables physical-tick per-entity gross generation evidence.
+     /// Disabled by default; does not change economy, observation memory or physics.
+     pub fn set_generation_evidence_enabled(&mut self, enabled: bool) {
+@@ -6096,6 +6102,25 @@ mod tests {
+         .unwrap()
+     }
+ 
++    #[test]
++    fn combat_death_evidence_uses_world_entity_keys_and_preserves_world_events() {
++        let mut w = combat_world(10000.0);
++        let attacker = w.spawn_active(0, UnitDefId(0), Vec2::new(24.0, 32.0), BuildFacing::East).unwrap();
++        let victim = w.spawn_active(1, UnitDefId(1), Vec2::new(64.0, 32.0), BuildFacing::West).unwrap();
++        w.entities.get_mut(victim).unwrap().health = 1.0;
++        w.enable_combat(7, "BOT", 16.0).unwrap();
++        order_attack(&mut w, attacker, victim);
++        for _ in 0..60 {
++            w.step_seconds(1.0 / 30.0);
++            if let Some(death) = w.combat_deaths().iter().find(|d| d.key == victim.to_raw()) {
++                assert_eq!(death.sole_lethal_tick_source, Some((attacker.to_raw(), 0)));
++                assert!(w.events.iter().any(|e| matches!(e, WorldEvent::EntityDestroyed { entity } if *entity == victim)));
++                return;
++            }
++        }
++        panic!("expected combat death");
++    }
++
+     fn order_attack(world: &mut World, attacker: EntityId, target: EntityId) {
+         world.enqueue_action(QueuedAction {
+             side: 0,

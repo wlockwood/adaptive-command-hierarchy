@@ -1,5 +1,29 @@
 use ach_minibar::*;
 #[test]
+fn episode_records_action_counts_for_each_controller() {
+    let c = EpisodeConfig { max_ticks: 20, ..EpisodeConfig::default() };
+    let run = run_episode(&c).unwrap();
+    let counts = run.summary.issued_actions_by_side.unwrap();
+    for side in 0..2 {
+        assert_eq!(counts[side], run.actions.iter().filter(|a| a.side as usize == side).count());
+    }
+    assert_eq!(counts.iter().sum::<usize>(), run.summary.issued_actions);
+    assert_eq!(run.summary.actions_for_reward(0, true), Some(counts[0]));
+    assert_eq!(run.summary.actions_for_reward(1, true), Some(counts[1]));
+    assert_eq!(run.summary.actions_for_reward(0, false), Some(run.summary.issued_actions));
+    assert_eq!(run.summary.actions_for_reward(2, true), None);
+    let mut more_enemy_actions = run.summary.clone();
+    more_enemy_actions.issued_actions_by_side.as_mut().unwrap()[1] += 500;
+    more_enemy_actions.issued_actions += 500;
+    assert_eq!(more_enemy_actions.actions_for_reward(0, true), run.summary.actions_for_reward(0, true));
+    assert_ne!(more_enemy_actions.actions_for_reward(0, false), run.summary.actions_for_reward(0, false));
+    let mut json = serde_json::to_value(&run.summary).unwrap();
+    json.as_object_mut().unwrap().remove("issued_actions_by_side");
+    let old: EpisodeSummary = serde_json::from_value(json).unwrap();
+    assert_eq!(old.actions_for_reward(0, true), None);
+    assert_eq!(old.actions_for_reward(0, false), Some(old.issued_actions));
+}
+#[test]
 fn native_ticks_timeout_and_deterministic_traces() {
     let c = EpisodeConfig {
         max_ticks: 20,

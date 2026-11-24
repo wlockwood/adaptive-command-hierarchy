@@ -2,6 +2,7 @@
 //! The caller must atomically validate/commit this delta with the roster delta.
 use super::reserve_delivery_geometry::StepQualification;
 use super::reserve_delivery_types::*;
+use super::SpatialAnchorObservation;
 use crate::{OwnershipToken, Point2, ProposalId, Tick, UnitId};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,6 +41,7 @@ pub struct EpisodeObservation {
     /// Current legal own hull heading; missing cannot establish turn progress.
     pub heading: Option<f32>,
     pub anchor: Option<Point2>,
+    pub spatial_anchor: Option<SpatialAnchorObservation>,
     pub authority: Fact<DeliveryAuthority>,
     pub step: Option<StepQualification>,
     pub requalification: Option<QualifiedCandidate>,
@@ -55,6 +57,7 @@ pub struct AdmittedEpisode {
     pub admitted_value: f64,
     pub rendezvous: Point2,
     pub captured_anchor: Point2,
+    pub spatial_anchor: Option<SpatialAnchorObservation>,
     pub waypoints: Vec<Point2>,
     pub guard_origin: Point2,
     pub initial_position: Point2,
@@ -155,7 +158,8 @@ pub struct EpisodeRecord {
     last_route_rebuild: Tick,
     replans: u8,
     barrier: Option<Barrier>,
-    confirmation: Option<Tick>,
+    confirmation: Option<(Tick, Option<SpatialAnchorObservation>)>,
+    pub(crate) joined_anchor_confirmation: Option<[SpatialAnchorObservation; 2]>,
     progress: (Point2, Tick),
     turn: Option<TurnProgress>,
     lifetime: Tick,
@@ -170,6 +174,23 @@ struct TurnProgress {
     observed_at: Tick,
     improved_at: Tick,
 }
+
+fn valid_spatial_observation(
+    proof: &SpatialAnchorObservation,
+    key: EpisodeKey,
+    binding: &MissionBinding,
+    position: Point2,
+    anchor: Point2,
+) -> bool {
+    proof.tick == binding.observed_at
+        && proof.member.unit != key.unit
+        && binding.assigned.contains(&proof.member.unit)
+        && proof.member.owner.0 != 0
+        && proof.member.epoch != 0
+        && proof.source_position == position
+        && proof.member_position == anchor
+}
+
 #[derive(Clone, Debug, PartialEq)]
 struct DemandAge {
     recipient: crate::PlatoonId,
@@ -866,6 +887,15 @@ impl Ledger {
                 || !admission.rendezvous.finite()
                 || !admission.initial_position.finite()
                 || !admission.binding.assigned.contains(&admission.key.unit)
+                || admission.spatial_anchor.as_ref().is_some_and(|proof| {
+                    !valid_spatial_observation(
+                        proof,
+                        admission.key,
+                        &admission.binding,
+                        admission.initial_position,
+                        admission.captured_anchor,
+                    )
+                })
                 || staged.episodes.iter().any(|e| {
                     e.admission.key.unit == admission.key.unit
                         && e.outcome != DeliveryOutcome::Joined
@@ -934,6 +964,7 @@ impl Ledger {
                 replans: 0,
                 barrier: None,
                 confirmation: None,
+                joined_anchor_confirmation: None,
                 progress: (admission.initial_position, frame.tick),
                 turn: None,
                 lifetime,
@@ -1244,6 +1275,15 @@ impl Ledger {
                 );
                 continue;
             };
+            if record.admission.spatial_anchor.is_some() != obs.spatial_anchor.is_some()
+                || obs.spatial_anchor.as_ref().is_some_and(|proof| {
+                    !obs.binding.as_ref().is_some_and(|binding| {
+                        valid_spatial_observation(proof, obs.key, binding, position, anchor)
+                    })
+                })
+            {
+                return Err(err(DeliveryReason::AuthorityInvalid));
+            }
             if position.distance(record.progress.0) >= 8.0 {
                 record.progress = (position, frame.tick);
             }
@@ -1279,6 +1319,8 @@ impl Ledger {
                             .ok_or(err(DeliveryReason::AuthorityUnknown))?
                     || candidate.authority.guard_origin != record.admission.guard_origin
                     || candidate.anchor != anchor
+                    || candidate.anchor_member
+                        != obs.spatial_anchor.as_ref().map(|proof| proof.member.unit)
                 {
                     return Err(err(DeliveryReason::StalePlan));
                 }
@@ -1328,7 +1370,7 @@ impl Ledger {
                     }
                     continue;
                 }
-                if let Some(first) = record.confirmation {
+                if let Some((first, first_anchor)) = &record.confirmation {
                     if frame
                         .tick
                         .0
@@ -1338,10 +1380,14 @@ impl Ledger {
                         record.outcome = DeliveryOutcome::Joined;
                         record.joined_at = Some(frame.tick);
                         record.ended_at = Some(frame.tick);
+                        record.joined_anchor_confirmation =
+                            first_anchor.clone().zip(obs.spatial_anchor.clone()).map(
+                                |(start, end)| [start, end],
+                            );
                         record.confirmation = None;
                     }
                 } else {
-                    record.confirmation = Some(frame.tick);
+                    record.confirmation = Some((frame.tick, obs.spatial_anchor.clone()));
                 }
                 continue;
             }

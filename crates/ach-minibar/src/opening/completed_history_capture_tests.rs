@@ -102,10 +102,15 @@ fn side(side: u8, objectives: usize, closures: usize) -> OpeningSideResult {
         factory_egress: None,
         construction_risk: vec![],
         investment_decisions: vec![],
+        investment_refill_budget: None,
         investment_offer_census: None,
+        investment_site_witnesses: None,
+        construction_safety: None,
+        safe_power_siting: None,
         macro_strategy: None,
         capability_supply: None,
         selective_commitment: None,
+        combat_policy_report: None,
     }
 }
 

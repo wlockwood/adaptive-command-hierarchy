@@ -44,3 +44,33 @@ fn feasible_supply_refuses_disabled_continuation() {
     let error = config.validate().unwrap_err();
     assert!(error.0.contains("feasible supply requires continued_production"), "{error}");
 }
+
+#[test]
+fn observed_delivery_requires_feasible_supply_and_omits_default_off() {
+    let original = serde_json::to_value(baseline()).unwrap();
+    assert!(original.get("observed_capability_delivery").is_none());
+    let mut invalid = original;
+    invalid["observed_capability_delivery"] = json!(true);
+    let config: OpeningConfig = serde_json::from_value(invalid).unwrap();
+    assert!(config.validate().unwrap_err().0.contains("requires feasible supply"));
+    let mut enabled = wire(true);
+    enabled["observed_capability_delivery"] = json!(true);
+    let config: OpeningConfig = serde_json::from_value(enabled).unwrap();
+    config.validate().unwrap();
+}
+
+#[test]
+fn learned_operations_is_side_scoped_and_validates_the_checkpoint() {
+    let model = ach_core::operations_policy::identity_model().unwrap();
+    let mut value = wire(true);
+    assert!(value.get("operations_policy_per_side").is_none());
+    value["operations_policy_per_side"] = json!([null, model]);
+    let config: OpeningConfig = serde_json::from_value(value.clone()).unwrap();
+    assert!(config.validate().unwrap_err().0.contains("side1"));
+    value["operations_policy_per_side"] = json!([model, null]);
+    let config: OpeningConfig = serde_json::from_value(value.clone()).unwrap();
+    config.validate().unwrap();
+    assert_eq!(serde_json::to_value(config).unwrap(), value);
+    value["operations_policy_per_side"][0]["feature_schema"] = json!("wrong-schema");
+    assert!(serde_json::from_value::<OpeningConfig>(value).unwrap().validate().is_err());
+}

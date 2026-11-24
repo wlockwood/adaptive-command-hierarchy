@@ -732,5 +732,353 @@ fn full_work_release_enrollment_reset_and_explicit_loss_are_distinct() {
     assert_eq!(observe(&mut h, &s, index), CapabilityWorkState::Lost);
 }
 
+#[test]
+fn observed_delivery_keeps_purchased_force_pending_until_assembly() {
+    observed_delivery_timeline(false);
+}
+
+#[test]
+fn learned_operations_prioritizes_only_legal_new_raid_work() {
+    use ach_core::operations_policy::{ACTION_DEFER, ACTION_RAID_PRIMARY, FEATURE_COUNT, zeroed_model};
+    for choice in [ACTION_DEFER, ACTION_RAID_PRIMARY] {
+        let (mut host, mut snapshot) = fixture();
+        let mut policy = zeroed_model(0).unwrap();
+        policy.parameters[choice * (FEATURE_COUNT + 1)] = 20.;
+        host.operations.as_mut().unwrap().set_learned_policy(policy).unwrap();
+        snapshot.contacts.push(Contact {
+            id: UnitId(250),
+            position: snapshot.units[0].position,
+            identity: Some("armmex".into()),
+            health_fraction: Some(1.),
+            visibility: Visibility::LineOfSight,
+            age_seconds: 0.,
+            position_error: 0.,
+        });
+        host.refresh_operations_policy_supply(&snapshot);
+        let rows = host.operations.as_mut().unwrap().update(&mut host.team, &snapshot).unwrap();
+        let row = rows.iter().find(|row| row.event == "opening_learned_operations").unwrap();
+        let decision: ach_core::operations_policy::OperationsPolicyDecision = serde_json::from_str(&row.detail).unwrap();
+        assert_eq!(decision.action, choice);
+        let missions = host.team.missions();
+        assert_eq!(missions.iter().filter(|(_, order, ..)| order.kind == MissionKind::Defend).count(), 2);
+        let scopes = host.learned_supply_scope(&snapshot).unwrap();
+        if choice == ACTION_RAID_PRIMARY {
+            let raid = &missions.iter().find(|(_, order, ..)| order.kind == MissionKind::Raid).unwrap().1;
+            assert_eq!(raid.target, Some(UnitId(250)));
+            assert_eq!(scopes, BTreeSet::from([raid.key()]));
+            snapshot.contacts[0].identity = None;
+            assert!(host.learned_supply_scope(&snapshot).unwrap().is_empty());
+        } else {
+            assert!(scopes.is_empty());
+            assert!(missions.iter().all(|(_, order, ..)| order.kind != MissionKind::Raid));
+        }
+    }
+}
+
+#[test]
+fn revised_request_does_not_inherit_original_purchase() {
+    observed_delivery_timeline(true);
+}
+
+fn observed_delivery_timeline(revise_before_arrival: bool) {
+    let (mut h, mut s) = fixture();
+    h.capability_supply = h
+        .capability_supply
+        .take()
+        .map(|runtime| runtime.with_observed_delivery(true));
+    let target = UnitId(250);
+    s.contacts.push(Contact {
+        id: target,
+        position: s.own(UnitId(1)).unwrap().position,
+        identity: Some("armlab".into()),
+        health_fraction: Some(1.),
+        visibility: Visibility::LineOfSight,
+        age_seconds: 0.,
+        position_error: 0.,
+    });
+    let events = h.operations.as_mut().unwrap().update(&mut h.team, &s).unwrap();
+    h.capture_operations_source(&s, &events);
+    if !revise_before_arrival {
+        use ach_core::operations_policy::{ACTION_DEFEND_URGENT, FEATURE_COUNT, zeroed_model};
+        let mut policy = zeroed_model(0).unwrap();
+        policy.parameters[ACTION_DEFEND_URGENT * (FEATURE_COUNT + 1)] = 20.;
+        h.operations.as_mut().unwrap().set_learned_policy(policy).unwrap();
+        h.refresh_operations_policy_supply(&s);
+        let events = h.operations.as_mut().unwrap().update(&mut h.team, &s).unwrap();
+        h.capture_operations_source(&s, &events);
+    }
+    let index = one(&mut h, &s);
+    let row = h.capability_supply.as_ref().unwrap().work[&index]
+        .row
+        .clone();
+    hold(&mut h, &s, index);
+    let tracked = &mut h
+        .capability_supply
+        .as_mut()
+        .unwrap()
+        .work
+        .get_mut(&index)
+        .unwrap()
+        .row;
+    tracked.sequence = Some(789);
+    tracked.state = CapabilityWorkState::EmittedUnresolved;
+    h.bridge
+        .register_production(ConstructionSubmission {
+            job: row.job,
+            builder: row.offer.key.producer,
+            definition: row.offer.key.definition.clone(),
+            deadline: row.offer.expires,
+            proposal: ProposalId(789),
+            sequence: 789,
+            tick: s.tick,
+        })
+        .unwrap();
+    let p = &s.profiles[&row.offer.key.definition];
+    let unit = UnitId(199);
+    let project = ach_core::opening::ConstructionId(900);
+    for event in [
+        E::Accepted,
+        E::Ordered { project },
+        E::Placed {
+            project,
+            frame: unit,
+        },
+        E::Progress {
+            project,
+            progress: 1.,
+            spent: row.offer.cost,
+        },
+        E::Completed {
+            project,
+            frame: unit,
+        },
+    ] {
+        h.bridge.record(row.job, s.tick, event).unwrap();
+    }
+    s.units.push(OwnUnit {
+        id: unit,
+        definition: row.offer.key.definition.clone(),
+        position: Point2::new(32., 32.),
+        health: p.health,
+        max_health: p.health,
+        active: true,
+        role: UnitRole::Combat,
+        range: p.range,
+        speed: p.speed,
+    });
+    s.tick = Tick(2);
+    h.team.step(&s, &AdapterFeedback::default()).unwrap();
+    let transfer = h.team.transfer_reserve(unit, row.platoon, s.tick).unwrap();
+    s.tick = Tick(3);
+    let mut resets = h.team.step(&s, &AdapterFeedback::default()).unwrap();
+    resets.decision.transfers.push(transfer);
+    h.observe_purchased_delivery(
+        &s,
+        &AdapterFeedback::default(),
+        &resets.decision,
+        &resets.commands,
+    )
+    .unwrap();
+    let feedback = AdapterFeedback {
+        commands: resets
+            .commands
+            .iter()
+            .filter(|p| p.command.unit() == unit)
+            .map(|p| CommandResult {
+                proposal: p.id,
+                accepted: true,
+                reason: None,
+            })
+            .collect(),
+        ..Default::default()
+    };
+    s.tick = Tick(4);
+    let step = h.team.step(&s, &feedback).unwrap();
+    h.observe_purchased_delivery(&s, &feedback, &step.decision, &step.commands)
+        .unwrap();
+    assert!(h.team.opening_member_ready(unit));
+    assert_eq!(
+        observe(&mut h, &s, index),
+        CapabilityWorkState::AwaitingAssembly
+    );
+    assert_eq!(
+        h.operations
+            .as_ref()
+            .unwrap()
+            .ready_source_value(&h.team, &s, unit),
+        Some(0.)
+    );
+    let binding = |h: &OpeningHost| {
+        h.capability_supply.as_ref().unwrap().requests[&(row.platoon, row.binding.mission)]
+            .demand
+            .binding
+            .clone()
+    };
+    h.operations
+        .as_mut()
+        .unwrap()
+        .update(&mut h.team, &s)
+        .unwrap();
+    let mut views = h.capability_views(&s).unwrap();
+    if revise_before_arrival {
+        views
+            .iter_mut()
+            .find(|view| view.mission == row.binding.mission)
+            .unwrap()
+            .priority ^= 1;
+    }
+    let auth = h.ledger.authorization(AuthorizationId(1)).unwrap().clone();
+    h.capability_supply
+        .as_mut()
+        .unwrap()
+        .sync_requests(0, s.tick, &auth, &views);
+    assert_eq!(
+        binding(&h).revision,
+        row.binding.revision + u32::from(revise_before_arrival)
+    );
+    s.tick = Tick(5);
+    let assembly = h.team.opening_assembly_region(row.platoon).unwrap().center;
+    s.units.iter_mut().find(|u| u.id == unit).unwrap().position = assembly;
+    let step = h.team.step(&s, &AdapterFeedback::default()).unwrap();
+    h.observe_purchased_delivery(
+        &s,
+        &AdapterFeedback::default(),
+        &step.decision,
+        &step.commands,
+    )
+    .unwrap();
+    let work = observe(&mut h, &s, index);
+    if revise_before_arrival {
+        assert_eq!(work, CapabilityWorkState::AwaitingAssembly);
+        assert_eq!(
+            h.operations
+                .as_ref()
+                .unwrap()
+                .ready_source_value(&h.team, &s, unit),
+            Some(0.)
+        );
+        let capture = h
+            .capability_supply
+            .as_ref()
+            .unwrap()
+            .report()
+            .observed_delivery
+            .unwrap();
+        assert!(capture.deliveries.iter().any(|fact| fact.binding == row.binding
+            && fact.disposition == crate::opening::capability_delivery_facts::CapabilityDeliveryDisposition::HistoricalBinding));
+        return;
+    }
+    assert_eq!(work, CapabilityWorkState::ReadyForRequest);
+    assert!(
+        h.operations
+            .as_ref()
+            .unwrap()
+            .ready_source_value(&h.team, &s, unit)
+            .unwrap()
+            > 0.
+    );
+    let captured = h
+        .capability_supply
+        .as_ref()
+        .unwrap()
+        .report()
+        .observed_delivery
+        .unwrap();
+    assert!(
+        captured
+            .deliveries
+            .iter()
+            .any(|value| value.ready_for_request && value.binding == row.binding)
+    );
+    assert!(captured.feedback.iter().any(|entry| {
+        entry.platoon == row.platoon
+            && entry.decision.delivery.as_ref().is_some_and(|fact| {
+                fact.outcome == crate::opening::operations_feedback::DeliveryOutcome::Arrived
+            })
+    }));
+    s.tick = Tick(6);
+    h.delivery_native_effects = vec![super::super::super::capability_delivery_facts::DeliveryNativeEffect {
+        event_sequence: 800,
+        tick: s.tick,
+        source: unit,
+        target,
+        kind: super::super::super::capability_delivery_facts::DeliveryEffectKind::Launch,
+    }];
+    let step = h.team.step(&s, &AdapterFeedback::default()).unwrap();
+    h.observe_purchased_delivery(&s, &AdapterFeedback::default(), &step.decision, &step.commands).unwrap();
+    s.tick = Tick(30);
+    let step = h.team.step(&s, &AdapterFeedback::default()).unwrap();
+    h.observe_purchased_delivery(&s, &AdapterFeedback::default(), &step.decision, &step.commands).unwrap();
+    let trace = h.capability_supply.as_ref().unwrap().report().observed_delivery.unwrap().source_trace.unwrap();
+    assert!(!trace.overflow);
+    for kind in ["candidate", "mission", "policy", "request", "admission", "payment", "production", "release", "join", "arrival", "effect", "report", "decision"] {
+        assert!(trace.events.iter().any(|event| event.kind == kind), "missing {kind}");
+    }
+    assert!(trace.events.iter().any(|event| event.kind == "mission" && event.fact["order"]["kind"] == "raid"));
+    if let Some(path) = std::env::var_os("ACH_OPERATIONS_SOURCE_TRACE") {
+        std::fs::write(path, serde_json::to_vec_pretty(&trace).unwrap()).unwrap();
+    }
+}
+
+#[test]
+fn scoped_protection_blocker_defers_new_supply_and_preserves_mission() {
+    let (mut h, mut s) = fixture();
+    h.capability_supply = h
+        .capability_supply
+        .take()
+        .map(|runtime| runtime.with_observed_delivery(true));
+    let index = one(&mut h, &s);
+    let row = h.capability_supply.as_ref().unwrap().work[&index]
+        .row
+        .clone();
+    s.tick = Tick(2);
+    let mut step = h.team.step(&s, &AdapterFeedback::default()).unwrap();
+    let platoon = step
+        .decision
+        .platoons
+        .iter_mut()
+        .find(|p| p.platoon == row.platoon)
+        .unwrap();
+    platoon.decision.reports = vec![MissionReport {
+        mission: row.binding.mission,
+        status: MissionStatus::Active,
+        kind: ReportKind::Refusal,
+        feasibility: Feasibility::Infeasible,
+        basis: Basis::Rule,
+        progress: 0.,
+        blocker: Some(Blocker::NoRoute),
+        recommended: None,
+        terminal_reason: None,
+    }];
+    h.observe_purchased_delivery(
+        &s,
+        &AdapterFeedback::default(),
+        &step.decision,
+        &step.commands,
+    )
+    .unwrap();
+    let runtime = h.capability_supply.as_ref().unwrap();
+    assert!(!runtime.request_allowed(row.binding.mission));
+    assert!(!h.capability_identity(&s, index, row.offer.key.producer));
+    assert!(
+        h.team
+            .missions()
+            .iter()
+            .any(|(id, order, status, _)| *id == row.platoon
+                && order.key() == row.binding.mission
+                && !status.terminal())
+    );
+    assert!(
+        runtime
+            .report()
+            .observed_delivery
+            .unwrap()
+            .feedback
+            .iter()
+            .any(|event| event.defers_new_admission
+                && event.decision.current.mission == row.binding.mission)
+    );
+}
+
 #[path = "whole_job_capability_host_tests.rs"]
 mod whole_job_capability_host_tests;

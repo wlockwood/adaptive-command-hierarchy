@@ -76,8 +76,14 @@ class CampaignTests(unittest.TestCase):
 
     def controller(self, fake=None, resume=False, disk=lambda _: 10000):
         fake = fake or FakeChild(self.clock)
-        value = campaign.Campaign(self.root / "out", plan_path=None if resume else self.plan, clock=self.clock, sleep=self.clock.sleep, disk_free=disk, launch=fake, poll_seconds=0.1, console=lambda _: None)
+        value = campaign.Campaign(self.root / "out", plan_path=None if resume else self.plan, research_only=not resume, clock=self.clock, sleep=self.clock.sleep, disk_free=disk, launch=fake, poll_seconds=0.1, console=lambda _: None)
         return value, fake
+
+    def test_new_campaign_requires_research_opt_in_before_creating_output(self):
+        output = self.root / "refused"
+        with self.assertRaisesRegex(ValueError, "research-only"):
+            campaign.Campaign(output, plan_path=self.plan)
+        self.assertFalse(output.exists())
 
     def test_round_robin_exact_resume_and_counts(self):
         controller, fake = self.controller()
@@ -86,7 +92,11 @@ class CampaignTests(unittest.TestCase):
         self.assertEqual([Path(p).name for p in ids], ["seed83", "seed89"] * 3)
         self.assertEqual([int(job["command"][-1]) for job, _ in fake.calls], [2, 2, 2, 2, 1, 1])
         self.assertEqual(sum("--safe-tempo-config" in j["command"] for j, _ in fake.calls), 2)
+        self.assertTrue(all("--research-only" in j["command"] for j, _ in fake.calls if "--safe-tempo-config" in j["command"]))
         state = campaign.read_json(self.root / "out/state.json")
+        self.assertTrue(state["research_only"])
+        status = campaign.read_json(self.root / "out/status.json")
+        self.assertEqual(status["promotion_status"], "research_only_unqualified")
         self.assertEqual([s["generation"] for s in state["seeds"]], [5, 5])
         self.assertTrue(all("last_reference_guarded_proposals" not in s for s in state["seeds"]))
         self.assertNotIn("reference_guard_semantics", campaign.read_json(self.root / "out/status.json"))
@@ -99,7 +109,7 @@ class CampaignTests(unittest.TestCase):
     def test_reference_guard_count_reaches_campaign_status_and_console_cautiously(self):
         lines = []
         fake = FakeChild(self.clock, reference_guarded=1)
-        controller = campaign.Campaign(self.root / "guarded-out", plan_path=self.plan, clock=self.clock,
+        controller = campaign.Campaign(self.root / "guarded-out", plan_path=self.plan, research_only=True, clock=self.clock,
                                        sleep=self.clock.sleep, disk_free=lambda _: 10000, launch=fake,
                                        poll_seconds=0.1, console=lines.append)
         self.assertEqual(controller.run(), 0)
@@ -120,7 +130,7 @@ class CampaignTests(unittest.TestCase):
             with self.subTest(name=name):
                 plan = dict(original); plan.update(update); campaign.atomic_json(self.plan, plan)
                 fake = FakeChild(self.clock, delay=delay)
-                controller = campaign.Campaign(self.root / name, plan_path=self.plan, clock=self.clock, sleep=self.clock.sleep, disk_free=disk, launch=fake, console=lambda _: None)
+                controller = campaign.Campaign(self.root / name, plan_path=self.plan, research_only=True, clock=self.clock, sleep=self.clock.sleep, disk_free=disk, launch=fake, console=lambda _: None)
                 self.assertEqual(controller.run(), 0)
                 self.assertEqual(controller.state["stop_reason"], expected)
 
@@ -256,6 +266,28 @@ class CampaignTests(unittest.TestCase):
         resumed, second = self.controller(resume=True)
         self.assertEqual(resumed.run(), 0)
         self.assertEqual(len(fake.calls) + len(second.calls), 6)
+
+    def test_legacy_pending_resume_preserves_original_command_identity(self):
+        fake = FakeChild(self.clock)
+        def interrupted(job, folder):
+            fake(job, folder)
+            raise KeyboardInterrupt
+        controller, _ = self.controller(interrupted)
+        # Model a pre-change state before the first persisted job was launched.
+        controller.state.pop("research_only")
+        controller.save()
+        self.assertEqual(controller.run(), 130)
+        pending = controller.state["pending"]
+        original_job = pending["job"].copy()
+        self.assertNotIn("--research-only", original_job["command"])
+        state_path = self.root / "out/state.json"
+        self.assertNotIn("research_only", campaign.read_json(state_path))
+        resumed, second = self.controller(resume=True)
+        self.assertEqual(resumed.state["pending"]["job"], original_job)
+        self.assertNotIn("research_only", resumed.state)
+        self.assertEqual(resumed.run(), 0)
+        self.assertEqual(len(fake.calls) + len(second.calls), 6)
+        self.assertTrue(all("--research-only" not in job["command"] for job, _ in second.calls))
 
     def test_ambiguous_pending_directory_is_never_relaunched(self):
         def ambiguous(job, folder):

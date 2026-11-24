@@ -84,6 +84,7 @@ class ProceduralBattles(unittest.TestCase):
             self.assertEqual(special,masks['TBOT3']['passable'])
             self.assertTrue(all(not t or b for t,b in zip(tank,bot)))
             self.assertTrue(all(not b or a for b,a in zip(bot,special)))
+            self.assertTrue(any(b and not t for b,t in zip(bot,tank)),kind)
             self.assertTrue(any(a and not b for a,b in zip(special,tank)))
             cols=masks['tank3']['cols'];rows=masks['tank3']['rows']
             # Isolated flat tops may be valid stations. Require the exterior
@@ -112,6 +113,13 @@ class ProceduralBattles(unittest.TestCase):
                 scenario=json.loads((base/'a'/case['file']).read_text())
                 self.assertEqual(scenario['bots'][0]['terrain_positioning'],'tactical_high_ground')
                 self.assertNotIn('terrain_positioning',scenario['bots'][1])
+                asset_pos=next(s['position'] for s in scenario['spawns'] if s['name']=='protected-asset')
+                if scenario['bots'][0]['mission']=='raid':
+                    self.assertEqual(scenario['bots'][0]['raid_plan_mask'],'assault_only')
+                    self.assertNotEqual(scenario['bots'][0]['rally'],asset_pos)
+                if case['terrain']!='flat':
+                    self.assertEqual(scenario['bots'][0]['terrain_navigation'],'shortest')
+                    self.assertNotIn('terrain_navigation',scenario['bots'][1])
                 terrain=json.loads((base/'a/inputs'/case['map_file']).read_text())
                 mask=terrain['passability'][0]
                 for spawn in scenario['spawns']:
@@ -204,6 +212,10 @@ class ProceduralBattles(unittest.TestCase):
                 self.assertGreaterEqual(scenario['base_storage']['energy'],scenario['starting_resources']['energy'])
                 self.assertIn(scenario['bots'][0]['mission'],('raid','defend'))
                 self.assertEqual({bot['mission'] for bot in scenario['bots']},{'raid','defend'})
+                asset_pos=next(s['position'] for s in scenario['spawns'] if s['name']=='protected-asset')
+                for bot in scenario['bots']:
+                    if bot['mission']=='defend':self.assertEqual(bot['rally'],asset_pos)
+                    else:self.assertNotEqual(bot['rally'],asset_pos)
                 self.assertEqual(row['positive_teaching_label'],False)
                 gen.validate_layout(scenario['spawns'],units,scenario['map_size'])
                 for side in (0,1):

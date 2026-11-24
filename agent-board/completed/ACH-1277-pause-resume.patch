@@ -1,0 +1,304 @@
+# ACH-1277 explicit pause/resume/stop for fresh resilient campaigns.
+# Apply from the repository root with:  git apply -p1 agent-board/ACH-1277-pause-resume.patch
+# Requires NEW file tools/resilient_training_pause.py. Base file sha256 (verify before applying):
+#   7f72aafa0f14847343d3fba27fc688653079b223d4205e76f09b9a09f9c28f9e *tools/resilient_training.py
+#   9413d50347bb3300031fe50b645d8b37536c31fe6742a868246f0b9b2e5963b9 *tools/resilient_training_guardian.py
+#   4130e74827cbe372468f88f70d32dd63f6819cf20f60a4495bbbf03fa8d3581d *tools/resilient_training_scheduler.py
+#   c7e729b04ddb28af5acd1b4ff499b16310d8612d135db98f6bd84b7ffc4033a0 *docs/UNATTENDED-TRAINING.md
+diff --git a/docs/UNATTENDED-TRAINING.md b/docs/UNATTENDED-TRAINING.md
+index d733c3b..898bb59 100644
+--- a/docs/UNATTENDED-TRAINING.md
++++ b/docs/UNATTENDED-TRAINING.md
+@@ -172,6 +172,47 @@ or the machine restarts, it does not automatically relaunch. A prior unclean
+ guardian receipt refuses a manual duplicate launch until ownership is inspected.
+ Never delete its ledger/lock/status to pretend an attempted package is new.
+ 
++## Pause, resume and stop
++
++A package prepared after ACH-1277 has an explicit operator control. It exists
++only in packages whose frozen scripts include `resilient_training_pause.py`; an
++older package has no `pause-state.json`, and the commands refuse it rather than
++guess. Use the frozen entry point of the package you mean to control:
++
++```powershell
++python -B <campaign>/frozen/scripts/resilient_training.py pause-status --root <campaign>
++python -B <campaign>/frozen/scripts/resilient_training.py pause  --root <campaign>
++python -B <campaign>/frozen/scripts/resilient_training.py resume --root <campaign>
++python -B <campaign>/frozen/scripts/resilient_training.py stop   --root <campaign>
++```
++
++The commands write one request file naming the live scheduler session and wait
++for its acknowledgement; they never open, signal or enumerate a process.
++`pause` suspends every native attempt (training and final) that the scheduler
++itself started, including its whole Job Object tree, and blocks every new launch
++while queued work, retries and reserves wait. The scheduler loop, heartbeat,
++journal and guardian keep running, so a paused campaign shows
++`control_state: paused` on a live heartbeat and in `status.json`, whereas a hung
++scheduler still lets its loop lease lapse and is recovered by the guardian.
++
++Pause time is removed from each attempt's awake allowance and no-progress age,
++by shifting the timers forward. Stall age accumulated before the pause is
++preserved, never reset. Nothing else changes: the absolute training and final
++cutoffs keep running in wall-clock time, a spent attempt/episode charge is not
++refunded, and a pause never extends a deadline. If the cutoff arrives while
++paused, the suspended trees are terminated.
++
++`resume` names the `pause_id` it read and resumes only the handles held for that
++pause. If the guardian replaces a scheduler while paused, the replacement boots
++paused from `pause-ledger.jsonl` (its old attempts were terminated with the old
++tree and are recovered as interrupted), launches nothing, and needs a fresh
++`resume` against its new session and `pause_id`. `stop` is terminal: it works
++while paused, terminates the owned trees directly (never resuming them first)
++and blocks the campaign with `operator_stop`. A request for another session, an
++expired or replayed request, or a resume naming another `pause_id` is rejected
++and recorded in `pause-ledger.jsonl`. Pause is not a retrofit: do not send it
++to a campaign that was launched without it.
++
+ ## Verification
+ 
+ `tools/verify_resilient_training.py build --out <new-directory>` freezes source
+diff --git a/tools/resilient_training.py b/tools/resilient_training.py
+index 087438e..2253c82 100644
+--- a/tools/resilient_training.py
++++ b/tools/resilient_training.py
+@@ -16,12 +16,13 @@ import types
+ 
+ import overnight_fixed_training as fixed
+ import ach_data_paths as storage
++import resilient_training_pause as pause_control
+ 
+ HERE = Path(__file__).resolve().parent
+ FORMAT = 'ach-resilient-fixed-ppo-v1'
+ SCRIPTS = ('resilient_training.py', 'resilient_training_state.py',
+            'resilient_training_process.py', 'resilient_training_scheduler.py',
+-           'resilient_training_guardian.py', 'overnight_fixed_training.py', 'hybrid_registry.py',
++           'resilient_training_guardian.py', 'resilient_training_pause.py', 'overnight_fixed_training.py', 'hybrid_registry.py',
+            'run-procedural-training.py', 'procedural_telemetry.py', 'supervise-training.py',
+            'prepare-procedural-battles.py', 'movement_terrain.py')
+ 
+@@ -401,6 +402,7 @@ def parser():
+         command = sub.add_parser(name)
+         command.add_argument('--root', type=Path, required=True)
+         command.add_argument('--contract-sha256', required=name != 'check')
++    pause_control.add_parsers(sub)
+     return parser
+ 
+ 
+@@ -411,6 +413,8 @@ def main():
+     if args.mode == 'prepare':
+         prepare(args)
+         return 0
++    if args.mode in pause_control.CLI_MODES:
++        return pause_control.command(args)
+     root = args.root.resolve()
+     manifest = check(root, args.contract_sha256)
+     if args.mode == 'check':
+diff --git a/tools/resilient_training_guardian.py b/tools/resilient_training_guardian.py
+index e54c0cf..97ebbaf 100644
+--- a/tools/resilient_training_guardian.py
++++ b/tools/resilient_training_guardian.py
+@@ -79,6 +79,7 @@ def guard(root, manifest, digest, factory=OwnedProcess):
+                 owned = None
+                 with (root/'guardian-events.jsonl').open('ab') as stream:
+                     stream.write(json.dumps(dict(utc=fixed.stamp(), reason=fault, recoveries=count,
++                        last_heartbeat_control_state=(heartbeat or {}).get('control_state'),
+                         cleanup='owned tree confirmed empty')).encode()+b'\n')
+                     stream.flush()
+                     os.fsync(stream.fileno())
+diff --git a/tools/resilient_training_scheduler.py b/tools/resilient_training_scheduler.py
+index 2be043c..50a004e 100644
+--- a/tools/resilient_training_scheduler.py
++++ b/tools/resilient_training_scheduler.py
+@@ -10,6 +10,7 @@ import time
+ 
+ import overnight_fixed_training as fixed
+ from resilient_training_process import OwnedProcess
++import resilient_training_pause as pause_control
+ from resilient_training_state import Journal, OutputLock, reserve
+ 
+ 
+@@ -30,8 +31,33 @@ class WorkWatch:
+         self.reset_allowed = set()
+         self.max_gap = 0
+         self.activity_view = {}
++        self.pause_mark, self.paused_seconds = None, 0.
++
++    def set_paused(self, paused):
++        """Explicit operator pause: the paused interval is not awake runtime nor stall age."""
++        if paused:
++            if self.pause_mark is None:
++                self.pause_mark = self.clock()
++        else:
++            self.account_pause()
++            self.pause_mark = None
++
++    def account_pause(self):
++        """Shift both timers forward by the pause just elapsed, so prior stall age is preserved, never reset."""
++        if self.pause_mark is None:
++            return 0.
++        now = self.clock()
++        elapsed = max(0., now-self.pause_mark)
++        self.pause_mark = now
++        self.started += elapsed
++        self.last_progress += elapsed
++        self.paused_seconds += elapsed
++        return elapsed
+ 
+     def poll(self):
++        if self.pause_mark is not None:
++            self.account_pause()
++            return None  # a suspended attempt can produce neither progress nor evidence of a stall
+         now = self.clock()
+         self.max_gap = max(self.max_gap, now-self.last_progress)
+         if now-self.started >= self.runtime:
+@@ -115,6 +141,7 @@ class Scheduler:
+                 self.save('initialized')
+             self.next_status = self.next_resource = self.next_review = 0
+             self.loop_sequence = 0
++            self.pause = pause_control.PauseController(self.root, self.clock, epoch=self.wall)
+             self.pause_mark = (self.clock(), self.wall())
+             self.resume_review = False
+             # The guardian proves its previous tree empty before restarting us.
+@@ -127,6 +154,13 @@ class Scheduler:
+     def save(self, event, **fields):
+         self.journal.commit(self.state, event, **fields)
+ 
++    def cancel(self, identity, owned, reason):
++        """Terminate one owned tree. A suspended tree is killed directly, never resumed first."""
++        try:
++            owned.stop()
++        finally:
++            self.pause.forget(identity, reason)
++
+     def lane_root(self, index):
+         return Path(self.manifest['lanes'][index]['root'])
+ 
+@@ -261,6 +295,8 @@ class Scheduler:
+         self.save('attempt_finished', **result)
+ 
+     def charge_and_launch(self, job):
++        if self.pause.launches_blocked:
++            return False  # callers also gate, so nothing was charged or mutated for this job
+         # Verification can span an explicit suspension; recheck cutoff afterwards.
+         fixed.verify(self.lane_manifests[job['lane']]['pins'])
+         if self.wall() >= job['deadline']:
+@@ -339,7 +375,8 @@ class Scheduler:
+         updates = sum(lane['last_commit'] for lane in lanes)
+         episodes = sum(lane['snapshot'].get('completed_episodes', 0) or 0 for lane in lanes)
+         elapsed = max(1, self.wall()-self.state['started_wall'])
+-        active = sum(watch.activity_view.get('active_workers', 0) for _, watch in self.running.values())
++        paused = self.pause.paused
++        active = 0 if paused else sum(watch.activity_view.get('active_workers', 0) for _, watch in self.running.values())
+         return dict(utc=fixed.stamp(), terminal=self.state['terminal'], blocked=self.state['blocked'],
+             completed_updates=updates, committed_episodes=episodes, episodes_per_wall_second=episodes/elapsed,
+             charged_attempts=self.state['attempts'], charged_episodes=self.state['episodes'],
+@@ -348,12 +385,15 @@ class Scheduler:
+             recoveries=sum(lane['recoveries'] for lane in lanes),
+             last_error=self.state.get('last_error'),
+             next_action='terminal receipt available' if self.state['terminal'] else
++                        'paused by operator; resume or stop' if paused else
+                         'collect native work and recover failed attempts',
++            pause=self.pause.snapshot(), suspended_workers=len(self.running) if paused else 0,
+             running=[dict(attempt=identity, lane=self.state['pending'][identity]['lane'],
+                 kind=self.state['pending'][identity]['kind'], phase=watch.activity_view.get('phase'),
+                 finished_episodes=watch.activity_view.get('finished_episodes'),
+                 total_episodes=watch.activity_view.get('total_episodes'),
+                 active_workers=watch.activity_view.get('active_workers', 0),
++                suspended=paused, paused_seconds=watch.paused_seconds,
+                 unchanged_awake_seconds=self.clock()-watch.last_progress)
+                 for identity, (_, watch) in self.running.items()],
+             train_deadline=self.controls['train_deadline'], final_deadline=self.controls['final_deadline'],
+@@ -364,7 +404,8 @@ class Scheduler:
+     def heartbeat(self):
+         self.loop_sequence += 1
+         fixed.persist(self.root/'scheduler-heartbeat.json', dict(pid=os.getpid(), loop_sequence=self.loop_sequence,
+-            loop_awake=self.clock(), utc=fixed.stamp(), terminal=self.state['terminal']))
++            loop_awake=self.clock(), utc=fixed.stamp(), terminal=self.state['terminal'],
++            control_state=self.pause.control_state))
+ 
+     def report(self):
+         now, wall = self.clock(), self.wall()
+@@ -384,7 +425,7 @@ class Scheduler:
+     def block(self, reason):
+         self.state['blocked'] = reason
+         for identity, (owned, _) in list(self.running.items()):
+-            owned.stop()  # cleanup uncertainty propagates; never launch a replacement
++            self.cancel(identity, owned, 'campaign_blocked: '+reason)  # cleanup uncertainty propagates; never launch a replacement
+             self.running.pop(identity)
+             self.finish(self.state['pending'][identity], 'campaign_blocked: '+reason)
+         for index, lane in enumerate(self.state['lanes']):
+@@ -395,6 +436,23 @@ class Scheduler:
+         self.save('blocked', reason=reason)
+ 
+     def tick(self):
++        done = self._tick()
++        if done:
++            self.pause.close()
++        return done
++
++    def _tick(self):
++        if self.state['terminal']:
++            self.report()
++            self.heartbeat()
++            return True
++        try:
++            self.pause.service(self.running)
++        except pause_control.PauseFault as error:
++            self.block('pause_fault: '+str(error))  # fail closed; trees are terminated, never resumed
++        else:
++            if self.pause.stop_pending:
++                self.block('operator_stop')
+         if self.state['terminal']:
+             self.report()
+             self.heartbeat()
+@@ -417,13 +475,16 @@ class Scheduler:
+             if code is not None:
+                 reason = 'exited' if code == 0 else 'process_failed'
+             elif wall >= job['deadline']:
+-                reason = 'deadline'
++                reason = 'deadline'  # absolute cutoffs keep running while paused
++            elif self.pause.paused:
++                reason = None  # explicit pause is not evidence of a hung attempt
+             else:
+                 reason = watch.poll()
+             if reason:
+                 job['observations'] = dict(max_no_progress_seconds=watch.max_gap,
+-                                           awake_seconds=self.clock()-watch.started)
+-                owned.stop()
++                                           awake_seconds=self.clock()-watch.started,
++                                           paused_seconds=watch.paused_seconds)
++                self.cancel(identity, owned, reason)
+                 self.running.pop(identity)
+                 self.finish(job, reason)
+         if self.wall() >= self.controls['train_deadline']:
+@@ -438,7 +499,7 @@ class Scheduler:
+             self.heartbeat()
+             return True
+         training = [job['lane'] for job in self.state['pending'].values() if job['kind'] == 'train']
+-        if self.wall() < self.controls['train_deadline']:
++        if self.wall() < self.controls['train_deadline'] and not self.pause.launches_blocked:
+             active = [i for i, lane in enumerate(self.state['lanes']) if lane['stage'] in ('training', 'recovering')]
+             reserves = [i for i, lane in enumerate(self.state['lanes']) if lane['stage'] == 'reserve']
+             candidates = active + reserves[:max(0, self.controls['slots'] - len(active))]
+@@ -465,7 +526,7 @@ class Scheduler:
+                 keys = [f'final-{label}-{i:02d}' for label in ('initial', 'winner')
+                         for i in range(self.controls['final_cases'])]
+                 for key in keys:
+-                    if len(self.running) >= self.controls['workers']:
++                    if self.pause.launches_blocked or len(self.running) >= self.controls['workers']:
+                         break
+                     pending = any(job['lane'] == index and job.get('final_key') == key for job in self.state['pending'].values())
+                     if key not in lane['final_results'] and key not in lane['final_failed'] and not pending:
+@@ -493,9 +554,10 @@ class Scheduler:
+             return completion_code(self.state)
+         finally:
+             try:
+-                for owned, _ in self.running.values():
+-                    owned.stop()
++                for identity, (owned, _) in list(self.running.items()):
++                    self.cancel(identity, owned, "scheduler_shutdown")
+             finally:
++                self.pause.close()
+                 self.lock.close()
+ 
+ 

@@ -1,0 +1,9 @@
+diff --git a/crates/ach-core/src/lib.rs b/crates/ach-core/src/lib.rs
+index 1111111..2222222 100644
+--- a/crates/ach-core/src/lib.rs
++++ b/crates/ach-core/src/lib.rs
+@@ -84,3 +84,4 @@ pub use own_lifecycle::{OwnLifecycleEvent, OwnLifecycleKind};
+ 
+ pub mod whole_job_allocation;
+ pub mod operations_ranking;
++pub mod operations_continuity;

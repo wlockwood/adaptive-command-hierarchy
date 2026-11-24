@@ -1,0 +1,91 @@
+{
+  "_comment": "Synthetic team replay for side 0. Two simultaneous platoons both own a local squad '1' (controllers 501 and 731, never merged). The aggregate root repeats child commands and ACKs. At tick 20 unit ud transfers from p-raid to p-def and mission m-r moves to revision 2 without a new recorded plan.",
+  "decisions": [
+    { "schema_version": 1, "tick": 0, "side": 0, "mission": null, "ownership": [], "reports": [], "squads": [], "events": [],
+      "proposed": 1, "suppressed": 0,
+      "issued": [{ "id": "300", "owner": "501", "epoch": 7, "mission": { "id": "m-r", "revision": 1 }, "valid_until": 60, "command": { "kind": "combat_intent", "unit": "ua", "destination": { "x": 90, "z": 120 } } }],
+      "feedback": { "commands": [] }, "order_acks": [],
+      "team": { "tick": 0, "side": 0,
+        "operations": [{ "tier": "operations", "event": "allocation_blocked", "detail": "no qualified route" }],
+        "assignments": [
+          { "unit": "ua", "platoon": "p-raid", "state": "assigned" }, { "unit": "ud", "platoon": "p-raid", "state": "assigned" },
+          { "unit": "ub", "platoon": "p-def", "state": "assigned" }, { "unit": "uc", "platoon": null, "state": "reserve" }],
+        "transfers": [],
+        "platoons": [
+          { "platoon": "p-raid", "squad_owners": [{ "squad": "1", "owner": "501" }], "scout_owner": "502",
+            "decision": { "tick": 0, "side": 0, "mission": { "id": "m-r", "revision": 1, "kind": "raid", "issued": 0, "expires": 900, "deadline": 400 },
+              "ownership": [{ "unit": "ua", "owner": "501", "epoch": 7 }, { "unit": "ud", "owner": "501", "epoch": 7 }],
+              "reports": [],
+              "squads": [{ "squad": "1", "assignment": { "id": "m-r", "revision": 1 }, "requested": "line", "accepted": "line", "executing": "column", "quality": 0.5, "blocker": null }],
+              "events": [
+                { "tier": "platoon", "event": "platoon_plan", "mission": { "id": "m-r", "revision": 1 },
+                  "detail": { "mission": { "id": "m-r", "revision": 1 }, "plan": "pincer", "stage": "staging", "started": 0, "stage_started": 0, "requested": "pincer", "pending": null,
+                    "squads": [{ "squad": "1", "role": "main", "anchor": { "x": 90, "z": 120 }, "target": "e5", "target_state": "live_unidentified", "mode": "line", "units": 2 }],
+                    "rationale": "heuristic: pincer; engagement ended before the front was in place; stage Staging" } },
+                { "tier": "unit", "event": "assault_navigation", "mission": { "id": "m-r", "revision": 1 }, "unit": "ua",
+                  "detail": { "proposal_id": "300", "unit": "ua", "intent": "assault", "threat": "e5", "threat_range": 80, "original_destination": { "x": 100, "z": 100 }, "actual_destination": { "x": 90, "z": 120 }, "reason": "avoid_enemy_weapon_range" } }],
+              "issued": [{ "id": "300", "owner": "501", "epoch": 7, "mission": { "id": "m-r", "revision": 1 }, "valid_until": 60, "command": { "kind": "combat_intent", "unit": "ua", "destination": { "x": 90, "z": 120 } } }],
+              "proposed": 1, "suppressed": 0, "feedback": { "commands": [] }, "order_acks": [] } },
+          { "platoon": "p-def", "squad_owners": [{ "squad": "1", "owner": "731" }], "scout_owner": "732",
+            "decision": { "tick": 0, "side": 0, "mission": { "id": "m-d", "revision": 1, "kind": "defend", "issued": 0, "expires": 900, "deadline": 500 },
+              "ownership": [{ "unit": "ub", "owner": "731", "epoch": 4 }], "reports": [], "squads": [],
+              "events": [{ "tier": "platoon", "event": "platoon_plan", "mission": { "id": "m-d", "revision": 1 },
+                "detail": { "mission": { "id": "m-d", "revision": 1 }, "plan": "screen", "stage": "screen", "started": 0, "stage_started": 0, "requested": "screen", "pending": null,
+                  "squads": [{ "squad": "1", "role": "screen", "anchor": { "x": 10, "z": 10 }, "target": null, "target_state": "none", "mode": "hold", "units": 1 }],
+                  "rationale": "requested: fixed plan; stage Screen" } }],
+              "issued": [], "proposed": 0, "suppressed": 0, "feedback": { "commands": [] }, "order_acks": [] } }
+        ] } },
+    { "schema_version": 1, "tick": 10, "side": 0, "mission": null, "ownership": [], "reports": [], "squads": [], "events": [],
+      "proposed": 2, "suppressed": 1,
+      "issued": [
+        { "id": "301", "owner": "501", "epoch": 7, "mission": { "id": "m-r", "revision": 1 }, "valid_until": 70, "command": { "kind": "set_fire_target", "unit": "ud", "target": "e9" } },
+        { "id": "310", "owner": "731", "epoch": 4, "mission": { "id": "m-d", "revision": 1 }, "valid_until": 70, "command": { "kind": "combat_intent", "unit": "ub", "destination": { "x": 12, "z": 14 } } }],
+      "feedback": { "commands": [{ "proposal": "300", "accepted": true, "reason": null }] }, "order_acks": [],
+      "team": { "tick": 10, "side": 0, "operations": [],
+        "assignments": [
+          { "unit": "ua", "platoon": "p-raid", "state": "assigned" }, { "unit": "ud", "platoon": "p-raid", "state": "assigned" },
+          { "unit": "ub", "platoon": "p-def", "state": "assigned" }, { "unit": "uc", "platoon": null, "state": "reserve" }],
+        "transfers": [],
+        "platoons": [
+          { "platoon": "p-raid", "squad_owners": [{ "squad": "1", "owner": "501" }], "scout_owner": "502",
+            "decision": { "tick": 10, "side": 0, "mission": { "id": "m-r", "revision": 1, "kind": "raid", "issued": 0, "expires": 900, "deadline": 400 },
+              "ownership": [{ "unit": "ua", "owner": "501", "epoch": 7 }, { "unit": "ud", "owner": "501", "epoch": 7 }],
+              "reports": [], "squads": [],
+              "events": [
+                { "tier": "unit", "event": "shared_fire_selection", "mission": { "id": "m-r", "revision": 1 },
+                  "detail": { "focus": "e9", "units": [{ "unit": "ua", "reason": "approach_held", "range": 50 }, { "unit": "ud", "reason": "requested", "range": 70 }] } },
+                { "tier": "unit", "event": "shared_fire_target", "mission": { "id": "m-r", "revision": 1 }, "unit": "ud",
+                  "detail": { "focus": "e9", "request": "set", "delivery": "suppressed", "range": 70, "distance": 150, "contact_error": 5 } }],
+              "issued": [{ "id": "301", "owner": "501", "epoch": 7, "mission": { "id": "m-r", "revision": 1 }, "valid_until": 70, "command": { "kind": "set_fire_target", "unit": "ud", "target": "e9" } }],
+              "proposed": 1, "suppressed": 1, "feedback": { "commands": [{ "proposal": "300", "accepted": true, "reason": null }] }, "order_acks": [] } },
+          { "platoon": "p-def", "squad_owners": [{ "squad": "1", "owner": "731" }], "scout_owner": "732",
+            "decision": { "tick": 10, "side": 0, "mission": { "id": "m-d", "revision": 1, "kind": "defend", "issued": 0, "expires": 900, "deadline": 500 },
+              "ownership": [{ "unit": "ub", "owner": "731", "epoch": 4 }], "reports": [], "squads": [],
+              "events": [{ "tier": "unit", "event": "terrain_refusal", "mission": { "id": "m-d", "revision": 1 }, "unit": "ub",
+                "detail": { "schema": "synthetic", "tick": 10, "request": { "unit": "ub", "mission": { "id": "m-d", "revision": 1 } }, "status": "observed_stopped", "gated": true, "stopped_observation_ticks": [8, 9] } }],
+              "issued": [{ "id": "310", "owner": "731", "epoch": 4, "mission": { "id": "m-d", "revision": 1 }, "valid_until": 70, "command": { "kind": "combat_intent", "unit": "ub", "destination": { "x": 12, "z": 14 } } }],
+              "proposed": 1, "suppressed": 0, "feedback": { "commands": [] }, "order_acks": [] } }
+        ] } },
+    { "schema_version": 1, "tick": 20, "side": 0, "mission": null, "ownership": [], "reports": [], "squads": [], "events": [],
+      "proposed": 0, "suppressed": 0, "issued": [],
+      "feedback": { "commands": [{ "proposal": "301", "accepted": true, "reason": null }, { "proposal": "310", "accepted": false, "reason": "UnknownIdentity" }] }, "order_acks": [],
+      "team": { "tick": 20, "side": 0, "operations": [],
+        "assignments": [
+          { "unit": "ua", "platoon": "p-raid", "state": "assigned" }, { "unit": "ud", "platoon": "p-def", "state": "assigned" },
+          { "unit": "ub", "platoon": "p-def", "state": "assigned" }, { "unit": "uc", "platoon": null, "state": "reserve" }],
+        "transfers": [{ "unit": "ud", "from": "p-raid", "to": "p-def", "old_owner": "501", "new_owner": "731", "old_epoch": 7, "new_epoch": 8, "tick": 20 }],
+        "platoons": [
+          { "platoon": "p-raid", "squad_owners": [{ "squad": "1", "owner": "501" }], "scout_owner": "502",
+            "decision": { "tick": 20, "side": 0, "mission": { "id": "m-r", "revision": 2, "kind": "raid", "issued": 20, "expires": 900, "deadline": 450 },
+              "ownership": [{ "unit": "ua", "owner": "501", "epoch": 7 }], "reports": [], "squads": [], "events": [],
+              "issued": [], "proposed": 0, "suppressed": 0, "feedback": { "commands": [] },
+              "order_acks": [
+                { "proposed": { "id": "m-r", "revision": 2 }, "active_revision": null, "result": "accepted" },
+                { "proposed": { "id": "m-r", "revision": 1 }, "active_revision": 2, "result": "rejected", "reason": "stale_revision" }] } },
+          { "platoon": "p-def", "squad_owners": [{ "squad": "1", "owner": "731" }], "scout_owner": "732",
+            "decision": { "tick": 20, "side": 0, "mission": { "id": "m-d", "revision": 1, "kind": "defend", "issued": 0, "expires": 900, "deadline": 500 },
+              "ownership": [{ "unit": "ub", "owner": "731", "epoch": 4 }, { "unit": "ud", "owner": "731", "epoch": 8 }],
+              "reports": [], "squads": [], "events": [], "issued": [], "proposed": 0, "suppressed": 0, "feedback": { "commands": [] }, "order_acks": [] } }
+        ] } }
+  ]
+}

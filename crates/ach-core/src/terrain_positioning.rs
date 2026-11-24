@@ -26,6 +26,7 @@ impl TerrainPositioning {
 pub(crate) struct SecondaryCompatibility {
     original: SlotRequest,
     tempo: SecondaryTempo,
+    safety_only: bool,
 }
 #[derive(Clone, Copy)]
 enum SecondaryTempo {
@@ -36,6 +37,7 @@ impl SecondaryCompatibility {
     pub(crate) fn new(original: &SlotRequest, mode: RaidManeuverAnchor) -> Self {
         Self {
             original: original.clone(),
+            safety_only: false,
             tempo: if mode == RaidManeuverAnchor::ObservedObjectiveTempo {
                 SecondaryTempo::ObjectiveTempo
             } else {
@@ -43,7 +45,25 @@ impl SecondaryCompatibility {
             },
         }
     }
+    pub(crate) fn objective_safety(original:&SlotRequest, actual_f:Point2, raid:bool)->Option<Self> {
+        let (center,outer)=original.firing_limit?;
+        if !raid || original.fixed || original.movement_limit.is_some() || center!=actual_f
+            || !outer.is_finite() || outer<=0. || !original.minimum_firing_distance.is_finite()
+            || original.minimum_firing_distance<0. || original.minimum_firing_distance>outer {return None;}
+        let mut view=Self::new(original,RaidManeuverAnchor::ObservedObjectiveTempo);
+        view.safety_only=true; Some(view)
+    }
     pub(crate) fn allows_endpoint(&self, point: Point2, region: Region, map: Point2) -> bool {
+        if self.safety_only {
+            let r=&self.original; let Some((f,_))=r.firing_limit else {return false;};
+            return point.finite() && region.contains(point)
+                && point.x>=r.boundary_margin && point.z>=r.boundary_margin
+                && point.x<=map.x-r.boundary_margin && point.z<=map.z-r.boundary_margin
+                && point.distance(f)>=r.minimum_firing_distance
+                && r.forward_limit.is_none_or(|(a,b)|(point.x-a.x)*(b.x-a.x)+(point.z-a.z)*(b.z-a.z)<=0.001)
+                && r.exclusion_zones.iter().all(|(c,d)|point.distance(*c)>=*d
+                    && r.path_start.is_none_or(|start|crate::formation_slots::segment_distance(start,point,*c)+0.001>=f64::from(*d).min(f64::from(start.distance(*c)))));
+        }
         geometry_conjunction(&self.original, point, region, map,
             matches!(self.tempo, SecondaryTempo::PreferredDistance))
     }
@@ -602,7 +622,9 @@ impl TerrainState {
                 current_height
             };
             if general {
-                let combat = snapshot.profiles[&u.definition].combat;
+                let Some(combat) = snapshot.profiles.get(&u.definition).map(|p| p.combat) else {
+                    continue;
+                };
                 pass.tactical = Some(HeightValue {
                     weight: if combat.primary_ballistic {
                         if combat.primary_high_trajectory {

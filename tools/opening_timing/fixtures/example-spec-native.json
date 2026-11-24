@@ -1,0 +1,216 @@
+{
+ "audit": {
+  "launcher": [
+   "ABSOLUTE/python.exe",
+   "-B"
+  ],
+  "path": "ABSOLUTE/frozen/raw_intake_v2.py",
+  "proposal_base": {
+   "helpers": {
+    "ROOT_SUPPLIED": "pins of the audit helper modules, as in the pilot proposal"
+   },
+   "schema_contract": {
+    "ROOT_SUPPLIED": "runtime_manifest_bindings and definition_id_map, as in the pilot proposal"
+   }
+  },
+  "required_gates": [
+   "zero_unresolved_jobs"
+  ]
+ },
+ "candidate_rule": "final_checkpoint",
+ "credit_requirements": {
+  "max_approx_kl": 0.05,
+  "min_actor_samples": 8,
+  "min_pair_keys": 2,
+  "min_physical_seeds": 2
+ },
+ "deadlines": {
+  "final_cutoff": "2026-11-13T11:00:00-08:00",
+  "train_cutoff": "2026-11-13T09:00:00-08:00"
+ },
+ "decision_interval_ticks": 90,
+ "final": [
+  {
+   "simulator_seed": 9000,
+   "template": "D-A"
+  },
+  {
+   "simulator_seed": 9001,
+   "template": "D-B"
+  },
+  {
+   "simulator_seed": 9002,
+   "template": "D-A"
+  },
+  {
+   "simulator_seed": 9003,
+   "template": "D-B"
+  }
+ ],
+ "focal_side": 0,
+ "format": "opening-timing-campaign-spec",
+ "horizon_ticks": 9000,
+ "limits": {
+  "audit_summary_bytes": 8388608,
+  "case_bytes": 1644167168,
+  "child_bytes": 1610612736,
+  "closure_bytes": 67108864,
+  "compact_case_bytes": 4194304,
+  "converter_output_bytes": 4194304,
+  "learner_output_bytes": 16777216,
+  "ledger_bytes": 4194304,
+  "max_learning_episodes": 12,
+  "max_native_calls": 32,
+  "max_raw_hold_cases": 2,
+  "max_updates": 3,
+  "min_free_bytes": 21474836480,
+  "native_seconds": 180,
+  "preview_output_bytes": 2097152,
+  "preview_seconds": 20,
+  "shared_bytes": 33554432,
+  "tool_seconds": 60,
+  "window_bytes": 42949672960,
+  "workers": 2
+ },
+ "mode": "native",
+ "model": {
+  "actor": "ABSOLUTE/root-model-preparation/actor.json",
+  "checkpoint": "ABSOLUTE/root-model-preparation/checkpoint.json",
+  "ppo": "ABSOLUTE/root-model-preparation/ppo.json",
+  "reward": "ABSOLUTE/root-model-preparation/reward.json",
+  "reward_identity": "ach-opening-reward:ROOT_SUPPLIED_SHA256_FROM_ach-opening-evidence_reward-id",
+  "teacher_actor": "ABSOLUTE/root-model-preparation/teacher_actor.json"
+ },
+ "non_sampled_action_seed": 1240,
+ "reference_cache": {
+  "enabled": false,
+  "proof": null
+ },
+ "retention": {
+  "compact": true,
+  "compact_phases": [
+   "train_teacher",
+   "train_sampled",
+   "final_teacher",
+   "final_greedy"
+  ],
+  "diagnostic_slots": [
+   5
+  ],
+  "hold_keys": [
+   "forecast_capture"
+  ],
+  "pinned_case_ids": []
+ },
+ "rounds": [
+  {
+   "pairs": [
+    {
+     "action_seed": 5000,
+     "simulator_seed": 1000,
+     "template": "D-A"
+    },
+    {
+     "action_seed": 5001,
+     "simulator_seed": 1001,
+     "template": "D-B"
+    },
+    {
+     "action_seed": 5002,
+     "simulator_seed": 1002,
+     "template": "D-A"
+    },
+    {
+     "action_seed": 5003,
+     "simulator_seed": 1003,
+     "template": "D-B"
+    }
+   ]
+  },
+  {
+   "pairs": [
+    {
+     "action_seed": 5004,
+     "simulator_seed": 1004,
+     "template": "D-A"
+    },
+    {
+     "action_seed": 5005,
+     "simulator_seed": 1005,
+     "template": "D-B"
+    },
+    {
+     "action_seed": 5006,
+     "simulator_seed": 1006,
+     "template": "D-A"
+    },
+    {
+     "action_seed": 5007,
+     "simulator_seed": 1007,
+     "template": "D-B"
+    }
+   ]
+  },
+  {
+   "pairs": [
+    {
+     "action_seed": 5008,
+     "simulator_seed": 1008,
+     "template": "D-A"
+    },
+    {
+     "action_seed": 5009,
+     "simulator_seed": 1009,
+     "template": "D-B"
+    },
+    {
+     "action_seed": 5010,
+     "simulator_seed": 1010,
+     "template": "D-A"
+    },
+    {
+     "action_seed": 5011,
+     "simulator_seed": 1011,
+     "template": "D-B"
+    }
+   ]
+  }
+ ],
+ "schema_version": 1,
+ "source_identities": {
+  "native_map_identity": "fnv1a64:ROOT_SUPPLIED",
+  "native_patch_identity": "fnv1a64:ROOT_SUPPLIED",
+  "native_placement_identity": "fnv1a64:ROOT_SUPPLIED",
+  "native_strategy_identity": "fnv1a64:ROOT_SUPPLIED",
+  "native_world_identity": "fnv1a64:ROOT_SUPPLIED"
+ },
+ "study": "ACH-1272-EXAMPLE-NOT-A-CONTRACT",
+ "templates": {
+  "D-A": {
+   "catalog": "ABSOLUTE/prepared/D-A-catalog.json",
+   "map": "ABSOLUTE/prepared/D-A-map.json",
+   "prepared_preview": "ABSOLUTE/prepared/D-A-prepared_preview.json",
+   "scenario": "ABSOLUTE/prepared/D-A-scenario.json"
+  },
+  "D-B": {
+   "catalog": "ABSOLUTE/prepared/D-B-catalog.json",
+   "map": "ABSOLUTE/prepared/D-B-map.json",
+   "prepared_preview": "ABSOLUTE/prepared/D-B-prepared_preview.json",
+   "scenario": "ABSOLUTE/prepared/D-B-scenario.json"
+  }
+ },
+ "tools": {
+  "evidence": {
+   "launcher": [],
+   "path": "ABSOLUTE/frozen/ach-opening-evidence.exe"
+  },
+  "learner": {
+   "launcher": [],
+   "path": "ABSOLUTE/frozen/ach-opening-learn.exe"
+  },
+  "native": {
+   "launcher": [],
+   "path": "ABSOLUTE/frozen/ach-opening.exe"
+  }
+ }
+}

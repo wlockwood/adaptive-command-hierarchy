@@ -236,7 +236,7 @@ def snapshot(run):
 
 
 class Campaign:
-    def __init__(self, root, plan_path=None, *, clock=time.time, sleep=time.sleep,
+    def __init__(self, root, plan_path=None, *, research_only=False, clock=time.time, sleep=time.sleep,
                  disk_free=lambda path: shutil.disk_usage(path).free, launch=launch_owned,
                  poll_seconds=1, console=print):
         self.root = Path(root).resolve()
@@ -245,7 +245,7 @@ class Campaign:
         self.orphan_grace_seconds = ORPHAN_GRACE_SECONDS
         self._lock = None
         try:
-            self.initialize(plan_path)
+            self.initialize(plan_path, research_only)
         except BaseException:
             self.close()
             raise
@@ -255,8 +255,10 @@ class Campaign:
             self._lock.close()
             self._lock = None
 
-    def initialize(self, plan_path):
+    def initialize(self, plan_path, research_only):
         if plan_path is not None:
+            if not research_only:
+                raise ValueError("new campaigns require --research-only; mission qualification is unavailable")
             source = absolute_file(str(plan_path))
             plan_bytes = source.read_bytes()
             self.plan = json.loads(plan_bytes)
@@ -267,7 +269,7 @@ class Campaign:
             self.root.mkdir(exist_ok=False)
             self._lock = acquire_output_lock(self.root)
             (self.root / "plan.json").write_bytes(plan_bytes)
-            self.state = {"schema_version": 1, "plan_sha256": plan_sha, "inputs": inputs, "input_resolutions": resolutions, "started_epoch": self.clock(), "next_index": 0, "pending": None, "stage": "ready", "stop_reason": None, "last_child_exit": None, "observed_child_seconds": 0.0,
+            self.state = {"schema_version": 1, "research_only": True, "plan_sha256": plan_sha, "inputs": inputs, "input_resolutions": resolutions, "started_epoch": self.clock(), "next_index": 0, "pending": None, "stage": "ready", "stop_reason": None, "last_child_exit": None, "observed_child_seconds": 0.0,
                           "seeds": [{"id": item["id"], "config": item["config"], "generation": 0, "completed_episodes": 0, "candidate_evaluations": 0, "native_ticks": 0, "last_progress_generation": 0, "last_key_progress_generation": 0, "key": None, "feasible": None, "bootstrap_reward_sum": None, "chunks": 0} for item in self.plan["configs"]]}
             self.save()
             self.event("campaign_created", plan_sha256=self.state["plan_sha256"])
@@ -324,6 +326,9 @@ class Campaign:
             observed += max(0, self.clock() - pending["started_epoch"])
         value = {"schema_version": 1, "stage": self.state["stage"], "stop_reason": self.state["stop_reason"], "updated_utc": datetime.datetime.fromtimestamp(self.clock(), datetime.timezone.utc).isoformat(), "elapsed_seconds": elapsed, "limits": {name: self.plan[name] for name in ("chunk_generations", "max_generations", "max_hours", "patience_generations", "minimum_free_bytes")}, "current_chunk": pending, "seeds": seeds, "completed_episodes": episodes, "native_ticks": sum(s["native_ticks"] for s in seeds), "candidate_evaluations": sum(s["candidate_evaluations"] for s in seeds), "episodes_per_observed_child_second": episodes / observed if observed > 0 else None, "last_child_exit": self.state["last_child_exit"], "qualification": "No policy qualification is inferred; infeasible incumbents are bootstrap search artifacts.",
                  "patience_semantics": "Strict constraint-key improvements at completed chunk boundaries; equal-key reward adoptions do not reset patience. First completed chunk initializes key progress; legacy states use their completed generation once."}
+        if self.state.get("research_only") is True:
+            value["research_only"] = True
+            value["promotion_status"] = "research_only_unqualified"
         if self.state.get("unreconciled_launch") is not None:
             value["unreconciled_launch"] = self.state["unreconciled_launch"]
         if any("last_reference_guarded_proposals" in seed for seed in seeds):
@@ -380,6 +385,8 @@ class Campaign:
         count = min(self.plan["chunk_generations"], self.plan["max_generations"] - seed["generation"])
         run = self.inside(self.root / "runs" / seed["id"])
         command = [self.plan["trainer"], "--safe-tempo-config", seed["config"], "--out", str(run)] if seed["generation"] == 0 else [self.plan["trainer"], "--safe-tempo-resume", str(run)]
+        if seed["generation"] == 0 and self.state.get("research_only") is True:
+            command.append("--research-only")
         expected_job = {"command": command + ["--generations", str(count)], "cwd": str(self.root), "expected_image": self.plan["trainer"], "expected_image_sha256": self.plan["trainer_sha256"]}
         if pending["job"] != expected_job or pending["target_generation"] != seed["generation"] + count or pending["chunk"] != seed["chunks"] or pending["seed"] != seed["id"]:
             raise ValueError("pending launch differs from frozen campaign job")
@@ -493,6 +500,8 @@ class Campaign:
                 seed["chunks"] += 1
                 folder = self.inside(self.root / "jobs" / seed["id"] / f'chunk-{seed["chunks"]:06d}')
                 command = [self.plan["trainer"], "--safe-tempo-config", seed["config"], "--out", str(run)] if seed["generation"] == 0 else [self.plan["trainer"], "--safe-tempo-resume", str(run)]
+                if seed["generation"] == 0 and self.state.get("research_only") is True:
+                    command.append("--research-only")
                 command += ["--generations", str(count)]
                 job = {"command": command, "cwd": str(self.root), "expected_image": self.plan["trainer"], "expected_image_sha256": self.plan["trainer_sha256"]}
                 run.parent.mkdir(parents=True, exist_ok=True)
@@ -513,13 +522,16 @@ def main():
     group.add_argument("--plan", type=Path)
     group.add_argument("--resume", type=Path)
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--research-only", action="store_true", help="start an explicitly unqualified research campaign")
     args = parser.parse_args()
     if (args.plan is not None) != (args.out is not None):
         parser.error("--plan requires --out; --resume loads the existing output root")
+    if args.resume is not None and args.research_only:
+        parser.error("--research-only applies only to new campaigns; resume uses stored state")
     if sys.platform != "win32":
         parser.error("real owned child launch requires Windows; tests use injected fake children")
     try:
-        return Campaign(args.resume or args.out, plan_path=args.plan).run()
+        return Campaign(args.resume or args.out, plan_path=args.plan, research_only=args.research_only).run()
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(1, f"campaign: {error}\n")
 

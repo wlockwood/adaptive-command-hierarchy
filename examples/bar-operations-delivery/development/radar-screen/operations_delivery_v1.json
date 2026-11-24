@@ -1,0 +1,14 @@
+{
+  "schema": "ach-operations-delivery-arm-v1",
+  "family": "radar-screen",
+  "mode": "operations_delivery_v1",
+  "scenario": "development/radar-screen/scenario.json",
+  "scenario_canonical_sha256": "b7c884ded9e75dec48dd8028d16db7d3acdd7f16edb68727023ce94ed2c16dc9",
+  "config_overlay": null,
+  "native_episodes": 1,
+  "overlay_status": "blocked_on_ACH-1322",
+  "differs_from_baseline_only_in": [
+    "side-0 Operations selector",
+    "observed capability delivery"
+  ]
+}

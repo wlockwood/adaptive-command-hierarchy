@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "scenario": "bar-skirmish-crossing",
+  "seed": 42,
+  "bundle_label": "candidate-ops-v2",
+  "ticks_per_second": 30,
+  "final_tick": 180,
+  "map_size": { "x": 1024, "z": 1024 },
+  "frames": [
+    {
+      "tick": 0,
+      "referee": {
+        "units": [
+          { "id": "501", "side": 0, "definition": "armcom", "position": { "x": 180, "z": 180 }, "health": 3000, "max_health": 3000 },
+          { "id": "601", "side": 1, "definition": "corcom", "position": { "x": 840, "z": 840 }, "health": 3000, "max_health": 3000 }
+        ]
+      },
+      "actors": [
+        {
+          "side": 0,
+          "units": [
+            { "id": "501", "side": 0, "definition": "armcom", "position": { "x": 180, "z": 180 }, "health": 3000, "max_health": 3000 }
+          ],
+          "contacts": [],
+          "resources": { "metal": 1000, "energy": 1000 }
+        },
+        {
+          "side": 1,
+          "units": [
+            { "id": "601", "side": 1, "definition": "corcom", "position": { "x": 840, "z": 840 }, "health": 3000, "max_health": 3000 }
+          ],
+          "contacts": [],
+          "resources": { "metal": 1000, "energy": 1000 }
+        }
+      ]
+    },
+    {
+      "tick": 120,
+      "referee": {
+        "units": [
+          { "id": "501", "side": 0, "definition": "armcom", "position": { "x": 280, "z": 260 }, "health": 3000, "max_health": 3000 },
+          { "id": "502", "side": 0, "definition": "armwar", "position": { "x": 420, "z": 390 }, "health": 1050, "max_health": 1100 },
+          { "id": "601", "side": 1, "definition": "corcom", "position": { "x": 760, "z": 740 }, "health": 2400, "max_health": 3000 }
+        ]
+      },
+      "actors": [
+        {
+          "side": 0,
+          "units": [
+            { "id": "501", "side": 0, "definition": "armcom", "position": { "x": 280, "z": 260 }, "health": 3000, "max_health": 3000 },
+            { "id": "502", "side": 0, "definition": "armwar", "position": { "x": 420, "z": 390 }, "health": 1050, "max_health": 1100 }
+          ],
+          "contacts": [],
+          "resources": { "metal": 540, "energy": 920 }
+        },
+        {
+          "side": 1,
+          "units": [
+            { "id": "601", "side": 1, "definition": "corcom", "position": { "x": 760, "z": 740 }, "health": 2400, "max_health": 3000 }
+          ],
+          "contacts": [],
+          "resources": { "metal": 620, "energy": 850 }
+        }
+      ]
+    },
+    {
+      "tick": 180,
+      "referee": {
+        "units": [
+          { "id": "501", "side": 0, "definition": "armcom", "position": { "x": 310, "z": 290 }, "health": 3000, "max_health": 3000 },
+          { "id": "502", "side": 0, "definition": "armwar", "position": { "x": 510, "z": 500 }, "health": 980, "max_health": 1100 },
+          { "id": "601", "side": 1, "definition": "corcom", "position": { "x": 730, "z": 710 }, "health": 1100, "max_health": 3000 }
+        ]
+      },
+      "actors": [
+        {
+          "side": 0,
+          "units": [
+            { "id": "501", "side": 0, "definition": "armcom", "position": { "x": 310, "z": 290 }, "health": 3000, "max_health": 3000 },
+            { "id": "502", "side": 0, "definition": "armwar", "position": { "x": 510, "z": 500 }, "health": 980, "max_health": 1100 }
+          ],
+          "contacts": [],
+          "resources": { "metal": 490, "energy": 950 }
+        },
+        {
+          "side": 1,
+          "units": [
+            { "id": "601", "side": 1, "definition": "corcom", "position": { "x": 730, "z": 710 }, "health": 1100, "max_health": 3000 }
+          ],
+          "contacts": [],
+          "resources": { "metal": 500, "energy": 810 }
+        }
+      ]
+    }
+  ],
+  "decisions": [
+    {
+      "tick": 0,
+      "side": 0,
+      "mission": {
+        "id": "7",
+        "revision": 2,
+        "kind": "hold",
+        "deadline": 600,
+        "success": { "kind": "occupy_until", "tick": 600 }
+      },
+      "ownership": [{ "unit": "501", "owner": "11", "epoch": 1 }],
+      "squads": [],
+      "reports": [],
+      "events": []
+    }
+  ]
+}

@@ -253,6 +253,7 @@ fn record_bound_marks_truncation_and_cannot_report_a_successful_trace() {
             schema: 1,
             config: cfg.clone(),
             context: "standard TeamRuntime::new; no external pre-step setters".into(),
+            trace_limit_bytes: None,
         },
         MAX_RECORD_BYTES,
     )
@@ -267,6 +268,111 @@ fn record_bound_marks_truncation_and_cannot_report_a_successful_trace() {
     assert!(std::fs::metadata(&path).unwrap().len() <= limit as u64);
     assert!(replay(&path).unwrap_err().to_string().contains("truncated"));
     std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn explicit_default_capacity_preserves_legacy_header_and_trace_bytes() {
+    #[derive(Serialize)]
+    #[serde(rename_all = "snake_case")]
+    enum LegacyHeader {
+        Header { schema: u32, config: TeamConfig, context: String },
+    }
+    let a = path("default-capacity");
+    let b = path("explicit-default-capacity");
+    let cfg = config();
+    let mut expected = serde_json::to_vec(&LegacyHeader::Header {
+        schema: 1, config: cfg.clone(),
+        context: "standard TeamRuntime::new; no external pre-step setters".into(),
+    }).unwrap();
+    expected.push(b'\n');
+    expected.extend_from_slice(b"\"complete\"\n");
+    let mut old = InputTrace::new(&a, &cfg).unwrap();
+    let mut explicit = InputTrace::with_capacity(&b, &cfg, MAX_TRACE_BYTES).unwrap();
+    old.complete().unwrap();explicit.complete().unwrap();drop(old);drop(explicit);
+    assert_eq!(std::fs::read(&a).unwrap(), expected);
+    assert_eq!(std::fs::read(&b).unwrap(), expected);
+    std::fs::remove_file(a).unwrap();std::fs::remove_file(b).unwrap();
+}
+
+#[test]
+fn capacity_bounds_refuse_before_file_or_episode_construction() {
+    for capacity in [0, RESERVE_BYTES, MAX_SUPPORTED_TRACE_BYTES + 1] {
+        let p = path("invalid-capacity");
+        assert!(InputTrace::with_capacity(&p, &config(), capacity).is_err());
+        assert!(!p.exists());
+        // Even the scenario's unsupported schema/team setup is not touched.
+        let c = crate::EpisodeConfig {schema_version: 99, ..Default::default()};
+        assert!(crate::run_episode_with_team_input_trace_capacity(&c, &p, capacity)
+            .err().unwrap().to_string().contains("trace capacity"));
+        assert!(!p.exists());
+    }
+}
+
+#[test]
+fn nondefault_capacity_is_bound_and_requires_explicit_replay_admission() {
+    let p = path("bound-capacity");
+    let capacity = MAX_TRACE_BYTES + 1024;
+    let mut trace = InputTrace::with_capacity(&p, &config(), capacity).unwrap();
+    trace.complete().unwrap();drop(trace);
+    let first = std::fs::read_to_string(&p).unwrap().lines().next().unwrap().to_owned();
+    let header: serde_json::Value = serde_json::from_str(&first).unwrap();
+    assert_eq!(header["header"]["trace_limit_bytes"], capacity);
+    assert!(replay(&p).unwrap_err().to_string().contains("capacity"));
+    assert!(replay_with_capacity(&p, capacity).is_ok());
+    std::fs::remove_file(p).unwrap();
+}
+
+#[test]
+fn greater_than_legacy_capacity_roundtrips_core_only_with_bounded_temporary_data() {
+    struct Remove(std::path::PathBuf);
+    impl Drop for Remove {
+        fn drop(&mut self) { let _ = std::fs::remove_file(&self.0); }
+    }
+    let file = Remove(path("large-explicit-capacity"));
+    let capacity = MAX_TRACE_BYTES + 32 * 1024 * 1024;
+    let mut writer = InputTrace::with_capacity(&file.0, &config(), capacity).unwrap();
+    let mut runtime = TeamRuntime::new(config()).unwrap();
+    let mut s = snapshot(0);
+    // Valid unused known profiles stress serialization only, not units/World.
+    // One record remains far below the unchanged4MiB ceiling.
+    let profile = s.profiles["own"].clone();
+    for index in 0..64 {
+        let name = format!("capacity-fixture-{index}-{}", "x".repeat(4096));
+        let mut extra = profile.clone();extra.name = name.clone();
+        s.profiles.insert(name, extra);
+    }
+    s.validate().unwrap();
+    let feedback = AdapterFeedback::default();
+    let mut count = 0;
+    while writer.written <= MAX_TRACE_BYTES + 1024 * 1024 {
+        assert!(count < 512, "temporary stress fixture must terminate");
+        s.tick = Tick(count);
+        let step = runtime.step(&s, &feedback).unwrap();
+        writer.input(&s, &feedback, false);writer.output(&step);
+        assert!(writer.problem.is_none(), "large fixture must not truncate");
+        count += 1;
+    }
+    writer.complete().unwrap();drop(writer);
+    let bytes = std::fs::metadata(&file.0).unwrap().len();
+    assert!(bytes > MAX_TRACE_BYTES as u64 && bytes <= capacity as u64);
+    assert!(replay(&file.0).is_err());
+    let report = replay_with_capacity(&file.0, capacity).unwrap();
+    assert_eq!((report.verified_inputs, report.verified_outputs), (count, count));
+    assert_eq!(report.worlds_constructed, 0);
+    assert!(report.failure_error.is_none());
+}
+
+#[test]
+fn greater_file_capacity_never_relaxes_the_record_bound_or_truncation_failure() {
+    let p = path("large-record-still-refused");
+    let mut trace = InputTrace::with_capacity(&p, &config(), MAX_SUPPORTED_TRACE_BYTES).unwrap();
+    let mut s = snapshot(0);
+    s.profiles.get_mut("own").unwrap().name = "x".repeat(MAX_RECORD_BYTES + 1);
+    trace.input(&s, &Default::default(), false);
+    assert!(trace.complete().is_err());drop(trace);
+    assert!(std::fs::metadata(&p).unwrap().len() < 32 * 1024);
+    assert!(replay_with_capacity(&p, MAX_SUPPORTED_TRACE_BYTES).unwrap_err().to_string().contains("truncated"));
+    std::fs::remove_file(p).unwrap();
 }
 #[test]
 fn changed_output_and_unsupported_parent_context_are_refused() {

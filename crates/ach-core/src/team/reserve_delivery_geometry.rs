@@ -303,7 +303,7 @@ fn physical_segment(
     }
     Ok(())
 }
-#[expect(clippy::too_many_arguments, reason = "The established route check keeps terrain, body, authority, threat, and endpoint facts explicit.")]
+#[expect(clippy::too_many_arguments, reason = "The certificate checks independent physical, mission, terrain, and threat facts for one segment.")]
 fn segment(
     snapshot: &ActorSnapshot,
     service: &TerrainService<'_>,
@@ -350,7 +350,7 @@ fn movement(snapshot: &ActorSnapshot, unit: UnitId) -> Result<(&str, f32, f32), 
     }
     Ok((class, own.speed, radius))
 }
-#[expect(clippy::too_many_arguments, reason = "The established motion check keeps terrain, body, authority, threat, and startup facts explicit.")]
+#[expect(clippy::too_many_arguments, reason = "The certificate checks independent physical, mission, terrain, and threat facts for native motion.")]
 fn motion_check(
     snapshot: &ActorSnapshot,
     service: &TerrainService<'_>,
@@ -509,7 +509,52 @@ pub fn validate_step(input: &CurrentStepInput<'_>) -> Result<StepQualification, 
         exposure,
     })
 }
+pub(crate) const MAX_SPATIAL_MEMBERS: usize = 512;
+
+/// A current ground-combat member neighborhood. This selects a geometric
+/// anchor only; it grants neither movement nor transfer authority.
+pub(crate) fn nearest_current_member(
+    snapshot: &ActorSnapshot,
+    eligible: &[UnitId],
+    source: UnitId,
+    from: Point2,
+) -> Result<(UnitId, Point2), DeliveryError> {
+    if eligible.len()>MAX_SPATIAL_MEMBERS {return Err(err(DeliveryReason::CapacityExceeded));}
+    if !from.finite() || eligible.windows(2).any(|w|w[0]>=w[1]) || eligible.contains(&source) {
+        return Err(err(DeliveryReason::AuthorityInvalid));
+    }
+    let mut best: Option<(f64,UnitId,Point2)>=None;
+    for id in eligible {
+        let member=snapshot.own(*id).ok_or(err(DeliveryReason::NoObservableAnchor))?;
+        if !member.active || member.health<=0. || member.role!=UnitRole::Combat {continue;}
+        if !member.position.finite() {return Err(err(DeliveryReason::NoObservableAnchor));}
+        let p=snapshot.profiles.get(&member.definition).ok_or(err(DeliveryReason::MovementFactsUnknown))?;
+        if p.role!=UnitRole::Combat || !p.combat.radius.is_finite() || p.combat.radius<=0.
+            || !p.damage.is_finite() || !p.combat.nominal_dps.is_finite() {
+            return Err(err(DeliveryReason::MovementFactsUnknown));
+        }
+        if !p.combat.ground_movement || (p.damage<=0. && p.combat.nominal_dps<=0.) {continue;}
+        let dx=f64::from(member.position.x)-f64::from(from.x);
+        let dz=f64::from(member.position.z)-f64::from(from.z);
+        let distance=dx*dx+dz*dz;
+        if best.is_none_or(|(old,old_id,_)|distance.total_cmp(&old).then(id.cmp(&old_id)).is_lt()) {
+            best=Some((distance,*id,member.position));
+        }
+    }
+    best.map(|(_, id, position)| (id, position))
+        .ok_or(err(DeliveryReason::NoObservableAnchor))
+}
+
 pub fn qualify(input: &GeometryInput<'_>) -> Result<GeometryQualification, DeliveryError> {
+    qualify_with_anchor(input,false)
+}
+
+/// Opt-in spatial V2 uses the same original guards, route queries and prices.
+pub fn qualify_spatial(input: &GeometryInput<'_>) -> Result<GeometryQualification, DeliveryError> {
+    qualify_with_anchor(input,true)
+}
+
+fn qualify_with_anchor(input: &GeometryInput<'_>, spatial: bool) -> Result<GeometryQualification, DeliveryError> {
     let snapshot = input.snapshot;
     let authority = input.authority;
     check_authority(snapshot, authority, input.source_token)?;
@@ -529,31 +574,12 @@ pub fn qualify(input: &GeometryInput<'_>) -> Result<GeometryQualification, Deliv
     let own = snapshot
         .own(authority.unit)
         .ok_or(err(DeliveryReason::OwnObservationUnavailable))?;
-    let mut sum = (0.0_f64, 0.0_f64, 0_u64);
-    for id in input.eligible_members {
-        if let Some(member) = snapshot
-            .own(*id)
-            .filter(|u| u.active && u.health > 0.0 && u.role == UnitRole::Combat)
-        {
-            sum.0 += f64::from(member.position.x);
-            sum.1 += f64::from(member.position.z);
-            sum.2 += 1;
-        }
-    }
-    let anchor = if sum.2 > 0 {
-        Point2 {
-            x: (sum.0 / sum.2 as f64) as f32,
-            z: (sum.1 / sum.2 as f64) as f32,
-        }
-    } else if authority.binding.kind == RecipientKind::Defend {
-        input
-            .protected_asset
-            .and_then(|id| snapshot.own(id))
-            .filter(|u| u.health > 0.0 && u.active)
-            .map(|u| u.position)
-            .ok_or(err(DeliveryReason::NoObservableAnchor))?
+    let (anchor_member, anchor) = if spatial {
+        let (id, position) =
+            nearest_current_member(snapshot, input.eligible_members, authority.unit, own.position)?;
+        (Some(id), position)
     } else {
-        return Err(err(DeliveryReason::NoObservableAnchor));
+        (None, centroid_or_defend_anchor(input)?)
     };
     if !anchor.finite() {
         return Err(err(DeliveryReason::NoObservableAnchor));
@@ -717,6 +743,7 @@ pub fn qualify(input: &GeometryInput<'_>) -> Result<GeometryQualification, Deliv
             speed,
             body_radius: radius,
             anchor,
+            anchor_member,
             rendezvous: endpoint,
             waypoints: route.waypoints,
             authority: authority.clone(),
@@ -733,6 +760,34 @@ pub fn qualify(input: &GeometryInput<'_>) -> Result<GeometryQualification, Deliv
         return Ok(GeometryQualification { candidate });
     }
     Err(err(DeliveryReason::NoQualifiedRendezvous))
+}
+
+fn centroid_or_defend_anchor(input: &GeometryInput<'_>) -> Result<Point2, DeliveryError> {
+    let mut sum = (0.0_f64, 0.0_f64, 0_u64);
+    for id in input.eligible_members {
+        if let Some(member) = input
+            .snapshot
+            .own(*id)
+            .filter(|u| u.active && u.health > 0.0 && u.role == UnitRole::Combat)
+        {
+            sum.0 += f64::from(member.position.x);
+            sum.1 += f64::from(member.position.z);
+            sum.2 += 1;
+        }
+    }
+    if sum.2 > 0 {
+        return Ok(Point2 {
+            x: (sum.0 / sum.2 as f64) as f32,
+            z: (sum.1 / sum.2 as f64) as f32,
+        });
+    }
+    (input.authority.binding.kind == RecipientKind::Defend)
+        .then_some(input.protected_asset)
+        .flatten()
+        .and_then(|id| input.snapshot.own(id))
+        .filter(|u| u.health > 0.0 && u.active)
+        .map(|u| u.position)
+        .ok_or(err(DeliveryReason::NoObservableAnchor))
 }
 
 /// Actor-legal protected bases for D1. The objective disk comes from the exact

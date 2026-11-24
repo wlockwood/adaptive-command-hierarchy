@@ -474,7 +474,7 @@ fn spaced_gate(splash: f32) {
 }
 
 #[test]
-fn route_query_budget_is_bounded_and_deferred_units_receive_a_later_turn() {
+fn large_route_borrowing_preserves_guards_and_passive_capture_is_observe_only() {
     let (mut s, order, mut roster, p) = setup();
     structure(&mut s);
     let mut commands = vec![];
@@ -498,41 +498,86 @@ fn route_query_budget_is_bounded_and_deferred_units_receive_a_later_turn() {
         commands.push(command);
     }
     s.units.retain(|u| u.id != UnitId(1));
+    let (ordinary_commands, shared) = TerrainNavigator::default().process(
+        TerrainNavigation::Shortest, None, &order, &s, &roster,
+        commands.clone(), &BTreeSet::new(),
+    );
+    assert!(shared.searches <= 32);
+    assert!(!shared.entries.iter().any(|e| e.status == "search_deferred"));
+
+    // A same-cell unit still has its own hard movement guard and cannot use
+    // a donor route just because the query keys coincide.
+    let guarded_unit = UnitId(147);
+    let guards = std::collections::BTreeMap::from([(
+        guarded_unit,
+        ach_core::terrain_route_guards::RouteMovementGuard {
+            movement_limit: Some((Point2::new(160., 384.), 64.)),
+            ..Default::default()
+        },
+    )]);
+    let (_, guarded) = TerrainNavigator::default().process_with_guards(
+        TerrainNavigation::Shortest, None, &order, &s, &roster,
+        commands.clone(), &BTreeSet::new(), &guards,
+    );
+    assert!(guarded.entries.iter().any(|e| e.unit == guarded_unit && e.status == "search_deferred"));
+    assert_eq!(guarded.shared_queries, 15);
+
+    // Tracing doesn't change execution or count borrowed routes as searches.
     let mut nav = TerrainNavigator::default();
-    let (_, first) = nav.process(
-        TerrainNavigation::Shortest,
-        None,
-        &order,
-        &s,
-        &roster,
-        commands.clone(),
-        &BTreeSet::new(),
+    nav.configure_headroom_capture(true);
+    nav.configure_route_capture(TerrainRoutePin::Off, true);
+    let (captured_commands, captured) = nav.process(
+        TerrainNavigation::Shortest, None, &order, &s, &roster,
+        commands.clone(), &BTreeSet::new(),
     );
-    assert!(first.searches <= 32);
-    let deferred: BTreeSet<_> = first
-        .entries
-        .iter()
-        .filter(|e| e.status == "search_deferred")
-        .map(|e| e.unit)
-        .collect();
-    assert!(!deferred.is_empty());
-    s.tick = Tick(11);
-    let (_, second) = nav.process(
-        TerrainNavigation::Shortest,
-        None,
-        &order,
-        &s,
-        &roster,
-        commands,
-        &BTreeSet::new(),
-    );
-    assert!(second.searches <= 32);
-    assert!(
-        second
-            .entries
-            .iter()
-            .any(|e| deferred.contains(&e.unit) && e.choice.is_some())
-    );
+    assert_eq!(ordinary_commands, captured_commands);
+    assert_eq!(captured.searches, shared.searches);
+    assert_eq!(captured.borrowed_route_units, shared.borrowed_route_units);
+    let producer = captured.producer_evidence.unwrap();
+    assert!(producer.overflow);
+    assert!(producer.updates.is_empty());
+}
+
+#[test]
+fn distinct_large_route_queries_get_a_turn_without_borrowing() {
+    let (mut s, order, mut roster, base) = setup();
+    let layer = &mut Arc::make_mut(s.known_terrain.as_mut().unwrap()).passability[0];
+    for row in 1..11 {
+        layer.passable[row * 16 + 7] = false;
+    }
+    let template = s.units.pop().unwrap();
+    let mut commands = Vec::new();
+    for i in 0..96 {
+        let id = UnitId(100 + i);
+        let mut unit = template.clone();
+        unit.id = id;
+        unit.position = Point2::new(96. + (i % 5) as f32 * 64., 96. + ((i / 5) % 10) as f32 * 64.);
+        s.units.push(unit);
+        s.own_movement_classes.insert(id, "BOT".into());
+        roster.insert(id, ControllerId(10), UnitRole::Combat).unwrap();
+        let mut proposal = base.clone();
+        proposal.id = ProposalId(i);
+        proposal.command = CoreCommand::CombatIntent {
+            unit: id,
+            destination: Some(Point2::new(864., 352. + (i / 50) as f32 * 64.)),
+            target: None, pursuit: false,
+        };
+        commands.push(proposal);
+    }
+    let mut nav = TerrainNavigator::default();
+    let mut served = BTreeSet::new();
+    let mut saw_defer = false;
+    for tick in 10..=12 {
+        s.tick = Tick(tick);
+        let (_, report) = nav.process(TerrainNavigation::Shortest, None, &order, &s, &roster,
+                                      commands.clone(), &BTreeSet::new());
+        assert!(report.searches <= 32);
+        assert_eq!(report.shared_queries, 0);
+        saw_defer |= report.entries.iter().any(|e| e.status == "search_deferred");
+        served.extend(report.entries.iter().filter(|e| e.choice.is_some()).map(|e| e.unit));
+    }
+    assert!(saw_defer);
+    assert_eq!(served.len(), 96);
 }
 
 #[test]

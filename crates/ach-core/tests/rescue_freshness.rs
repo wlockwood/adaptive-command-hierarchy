@@ -109,6 +109,7 @@ fn supplied_readiness_and_unknown_route_are_captured_without_pretending_escape()
     let route=RefugeRouteEvidence {observed_at:Tick(10),route:RefugeRoute::Unknown,scope:"actual incomplete query",public_static_blockers_known:false,
         exposure_unknown:true,unknown_current_threats:1,units:vec![],route_budget_deferred:true,
         local_budget_deferred:false,coarse_queries:0,local_candidate_paths:0,local_segment_checks:0,
+        discovery_operations:0,discovery_scratch_capacity_bytes:0,
         failed_unit:None,failure:None,coarse_failure:None};
     let queried=CapturedRescueEvidence::capture(&o,&o,&s,&r,&c,SuppliedRescueFacts {route:Some(&route),..Default::default()},Tick(100)).unwrap();
     assert!(!capture(&o,&s,&r,&c).same_substance(&queried));
@@ -166,7 +167,7 @@ fn original_mission_is_valid_and_its_goal_and_identity_cannot_be_substituted() {
     for change in 0..6 {
         let mut original=o.clone();
         match change {0=>original.kind=MissionKind::Hold,1=>original.revision=0,
-            2=>original.revision=2,3=>original.region.radius= -1.,
+            2=>original.revision=2,3=>original.region.radius = -1.,
             4=>original.target=Some(UnitId(99)),_=>original.issued=Tick(11)}
         assert!(matches!(CapturedRescueEvidence::capture(&original,&o,&s,&r,&c,
             Default::default(),Tick(100)),Err(EvidenceRefusal::Invalid)),"change {change}");

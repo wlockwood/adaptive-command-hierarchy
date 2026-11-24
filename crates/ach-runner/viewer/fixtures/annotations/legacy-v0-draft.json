@@ -1,0 +1,46 @@
+{
+  "version": 0,
+  "replay": "synthetic-replay-0001",
+  "bundle": "synthetic-bundle-A",
+  "policy": "synthetic-policy-v3",
+  "items": [
+    {
+      "id": "legacy-a",
+      "tick": 1250,
+      "decision_tick": 1200,
+      "unit": 4411,
+      "platoon": 2,
+      "mission": "m-synthetic-7",
+      "mission_revision": 3,
+      "side": 0,
+      "referee": false,
+      "tier": "squad",
+      "effectiveness": 2,
+      "efficiency": 3,
+      "sanity": 4,
+      "unusual": false,
+      "why": "Held while the objective required advancing.",
+      "conf": "medium",
+      "alt": "advance",
+      "note_at": "2026-11-12T10:00:00Z",
+      "label": true
+    },
+    {
+      "id": "legacy-b",
+      "tick": 1250,
+      "side": 0,
+      "referee": true,
+      "tier": "brigade",
+      "unusual": true,
+      "why": "Debug view of the same moment.",
+      "conf": "high",
+      "hidden": "Synthetic hidden battery at (1800, 900) was never disclosed to side 0."
+    },
+    {
+      "tick": 2450,
+      "side": 1,
+      "tier": "platoon",
+      "sanity": 3
+    }
+  ]
+}

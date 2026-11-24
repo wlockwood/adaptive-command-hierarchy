@@ -56,6 +56,7 @@ fn candidate(binding: &MissionBinding, id: u64, value: f64) -> QualifiedCandidat
         speed: 40.0,
         body_radius: 4.0,
         anchor: p,
+        anchor_member: None,
         rendezvous: p,
         waypoints: vec![p],
         authority: DeliveryAuthority {

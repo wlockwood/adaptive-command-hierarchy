@@ -67,9 +67,9 @@ fn run(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
         std::fs::copy(&config.map_path, inputs.join("map.json"))?;
         std::fs::copy(&config.catalog_path, inputs.join("catalog.json"))?;
         std::fs::copy(&args.qualification, inputs.join("path-contract.json"))?;
-        if let Some(energy) = &config.adaptive_energy {
+        if let Some(path) = config.wind_contract_path() {
             std::fs::copy(
-                &energy.wind_contract_path,
+                path,
                 inputs.join("wind-contract.json"),
             )?;
         }

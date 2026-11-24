@@ -116,32 +116,18 @@ pub(crate) fn eligible_shooters(
         return BTreeSet::new();
     };
 
-    snapshot
-        .units
-        .iter()
-        .filter(|unit| {
-            engagement.contains(&unit.id)
-                && !approach_held.contains(&unit.id)
-                && unit.active
-                && unit.health > 0.0
-                && unit.role == UnitRole::Combat
-                && unit.range.is_finite()
-                && unit.range > 0.0
-                && unit.position.distance(contact.position) + contact.position_error <= unit.range
-                && snapshot
-                    .profiles
-                    .get(&unit.definition)
-                    .is_some_and(|profile| {
-                        profile.role == UnitRole::Combat
-                            && profile.range.is_finite()
-                            && profile.range > 0.0
-                            && profile.damage.is_finite()
-                            && profile.damage > 0.0
-                            && !profile.combat.front_limited
-                    })
-        })
-        .map(|unit| unit.id)
-        .collect()
+    snapshot.units.iter().filter(|unit| eligible_shooter(snapshot,unit,engagement,approach_held,contact))
+        .map(|unit|unit.id).collect()
+}
+pub(crate) fn eligible_shooter(snapshot:&ActorSnapshot,unit:&crate::OwnUnit,
+    engagement:&BTreeSet<UnitId>,approach_held:&BTreeSet<UnitId>,contact:&Contact)->bool {
+    engagement.contains(&unit.id) && !approach_held.contains(&unit.id)
+        && unit.active && unit.health>0. && unit.role==UnitRole::Combat
+        && unit.range.is_finite() && unit.range>0.
+        && unit.position.distance(contact.position)+contact.position_error<=unit.range
+        && snapshot.profiles.get(&unit.definition).is_some_and(|profile|
+            profile.role==UnitRole::Combat && profile.range.is_finite() && profile.range>0.
+                && profile.damage.is_finite() && profile.damage>0. && !profile.combat.front_limited)
 }
 
 #[cfg(test)]

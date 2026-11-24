@@ -1,0 +1,70 @@
+diff --git a/crates/ach-minibar/src/opening/investment_refill_budget_config_tests.rs b/crates/ach-minibar/src/opening/investment_refill_budget_config_tests.rs
+--- a/crates/ach-minibar/src/opening/investment_refill_budget_config_tests.rs
++++ b/crates/ach-minibar/src/opening/investment_refill_budget_config_tests.rs
+@@ -93,3 +93,66 @@
+         serde_json::from_value(serde_json::json!({"event_driven_refill": true})).unwrap();
+     assert_eq!(legacy.investment_refill_allowance, None);
+ }
++// ACH-1313: additional config/validation controls, appended to the ACH-1306 file.
++#[test]
++fn refill_allowance_learned_policy_on_either_side_is_refused_beside_a_teacher() {
++    let teacher = serde_json::json!({"behavior": "teacher", "seed": 17});
++    for behavior in ["greedy", "sampled"] {
++        let learned = serde_json::json!({"behavior": behavior, "seed": 18});
++        for sides in [[teacher.clone(), learned.clone()], [learned, teacher.clone()]] {
++            let mut wire = refill_allowance_wire(Some(8));
++            wire["investment_policy_per_side"] = serde_json::json!(sides);
++            let error = refill_allowance_verdict(wire).unwrap_err();
++            assert!(error.contains("separate decision budget"), "{behavior}: {error}");
++        }
++    }
++}
++#[test]
++fn refill_allowance_two_teacher_sides_are_both_metered() {
++    let mut wire = refill_allowance_wire(Some(8));
++    wire["investment_policy_per_side"] = serde_json::json!([
++        {"behavior": "teacher", "seed": 17},
++        {"behavior": "teacher", "seed": 18}
++    ]);
++    refill_allowance_verdict(wire.clone()).unwrap();
++    for side in [0, 1] {
++        let host = investment_scope_host(wire.clone(), side);
++        assert_eq!(host.refill_budget.counters().unwrap().configured, 8, "side {side}");
++    }
++}
++#[test]
++fn refill_allowance_does_not_excuse_an_oversized_periodic_bound() {
++    // 9000 / 30 + 1 = 301 periodic opportunities exceed 256 before any allowance counts.
++    let mut wire = refill_allowance_wire(Some(1));
++    wire["adaptive_economy"]["interval_ticks"] = serde_json::json!(30);
++    let error = refill_allowance_verdict(wire).unwrap_err();
++    assert!(error.contains("exceeds 256") && error.contains("301"), "{error}");
++}
++#[test]
++fn refill_allowance_wire_must_be_a_nonnegative_integer_and_null_is_absent() {
++    for bad in [
++        serde_json::json!(-1),
++        serde_json::json!(1.5),
++        serde_json::json!("8"),
++        serde_json::json!(true),
++    ] {
++        let mut wire = refill_allowance_wire(None);
++        wire["builder_scheduling"]["investment_refill_allowance"] = bad.clone();
++        assert!(
++            serde_json::from_value::<OpeningConfig>(wire).is_err(),
++            "{bad}"
++        );
++    }
++    let mut wire = refill_allowance_wire(None);
++    wire["builder_scheduling"]["investment_refill_allowance"] = serde_json::Value::Null;
++    let cfg: OpeningConfig = serde_json::from_value(wire.clone()).unwrap();
++    assert_eq!(cfg.builder_scheduling.investment_refill_allowance, None);
++    let error = refill_allowance_verdict(wire).unwrap_err();
++    assert!(error.contains("separate decision budget"), "{error}");
++    // Re-serializing never emits the field when it is absent or null.
++    assert!(
++        serde_json::to_value(&cfg).unwrap()["builder_scheduling"]
++            .get("investment_refill_allowance")
++            .is_none()
++    );
++}

@@ -38,7 +38,7 @@ The inspector now names the actual objective and protected asset, including its 
 
 The [portable receipt](qualification/2026-10-19-contested-objectives.json) records executable/source identities, native pressure metrics, outcomes and browser qualification. Local episode evidence is in `runs/defense-qualification-final-20261019/`; browser screenshots and receipt are in `runs/defense-browser-qualified/`. Generated runs remain ignored by Git.
 
-The [one-pass review](../agent-board/completed/ACH-302-defense-review.md) found one Important edge case: switching from one protected asset to another canceled the original protection as an ordinary supersede. The coordinator corrected the closure to failed protection abandonment and verified both changed-target and unchanged-target revisions with a failing/passing regression. No second independent review is implied.
+The [one-pass review](../agent-board/completed/2026-10.md#ach-302) found one Important edge case: switching from one protected asset to another canceled the original protection as an ordinary supersede. The coordinator corrected the closure to failed protection abandonment and verified both changed-target and unchanged-target revisions with a failing/passing regression. No second independent review is implied.
 
 ## Limits
 

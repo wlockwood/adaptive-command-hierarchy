@@ -1,0 +1,333 @@
+"""Train isolated ACH layers, evaluate a registered MiniBAR matrix and publish passing actors."""
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+
+if __package__:
+    from .ach_data_paths import cargo_target_root, data_root, runs_root
+    from .ach_hierarchical_grounding import ARMS, LAYERS, evaluate, freeze_cases, read, score_panel, sha256
+    from .overnight_fixed_training import persist
+    from .resilient_training_process import OwnedProcess
+    from .resilient_training_state import OutputLock
+else:
+    from ach_data_paths import cargo_target_root, data_root, runs_root
+    from ach_hierarchical_grounding import ARMS, LAYERS, evaluate, freeze_cases, read, score_panel, sha256
+    from overnight_fixed_training import persist
+    from resilient_training_process import OwnedProcess
+    from resilient_training_state import OutputLock
+
+
+ROOT = Path(__file__).resolve().parents[1]
+BUNDLE_SCHEMA = "ach-hierarchical-active-bundle-v1"
+RUN_SCHEMA = "ach-hierarchical-campaign-v1"
+TRAINERS = {
+    "operations": "ach-operations-ppo",
+    "quartermaster": "ach-quartermaster-sandbox",
+    "strategy": "ach-strategy-ppo",
+}
+ACTOR_SCHEMAS = {
+    "operations": "ach-operations-policy-v1",
+    "quartermaster": "ach-opening-investment-v1",
+    "strategy": "ach-strategy-policy-v1",
+}
+CHECKPOINT_SCHEMAS = {
+    "operations": "ach-operations-ppo-v1",
+    "quartermaster": "ach-opening-ppo-v1",
+    "strategy": "ach-strategy-ppo-v1",
+}
+BINARIES = (*TRAINERS.values(), "ach-opening")
+
+
+def binary_name(name):
+    return name + (".exe" if os.name == "nt" else "")
+
+
+def utc(epoch=None):
+    return datetime.fromtimestamp(time.time() if epoch is None else epoch, timezone.utc).isoformat()
+
+
+def current_bundle(path):
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+def publish_bundle(path, expected, bundle):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with OutputLock(path.with_suffix(".publication.lock")):
+        if current_bundle(path) != expected:
+            raise ValueError(f"active bundle changed during the campaign: {path}")
+        persist(path, bundle)
+
+
+def reserve_panel(bundle_path, output, cases):
+    """Precharge map/seed identities before native work, including interrupted runs."""
+    history = bundle_path.with_suffix(".grounding-panels.json")
+    history.parent.mkdir(parents=True, exist_ok=True)
+    with OutputLock(history.with_suffix(".lock")):
+        previous = read(history) if history.exists() else []
+        maps = {inputs["map_path"] for _, inputs in cases.values()}
+        seeds = {config["seed"] for config, _ in cases.values()}
+        fresh = not any(maps.intersection(row["maps"]) or seeds.intersection(row["seeds"]) for row in previous)
+        previous.append(dict(campaign=str(output), maps=sorted(maps), seeds=sorted(seeds)))
+        persist(history, previous)
+        return fresh
+
+
+def load_artifact(layer, entry, parent):
+    files = {}
+    for name in ("actor", "checkpoint"):
+        path = (parent / entry[name]).resolve(strict=True)
+        if sha256(path) != entry[f"{name}_sha256"]:
+            raise ValueError(f"{layer} {name} hash mismatch: {path}")
+        files[name] = path
+    actor, checkpoint = read(files["actor"]), read(files["checkpoint"])
+    if (actor["feature_schema"] != ACTOR_SCHEMAS[layer]
+            or checkpoint["schema"] != CHECKPOINT_SCHEMAS[layer] or checkpoint["actor"] != actor):
+        raise ValueError(f"{layer} actor schema or checkpoint mismatch: {files['actor']}")
+    return actor
+
+
+def load_bundle(path, snapshot):
+    if snapshot is None:
+        return {"schema": BUNDLE_SCHEMA, "layers": {}}, dict.fromkeys(LAYERS)
+    bundle = json.loads(snapshot)
+    if bundle["schema"] != BUNDLE_SCHEMA or not set(bundle["layers"]) <= set(LAYERS):
+        raise ValueError(f"unsupported active bundle: {path}")
+    return bundle, {
+        layer: load_artifact(layer, bundle["layers"][layer], path.parent) if layer in bundle["layers"] else None
+        for layer in LAYERS
+    }
+
+
+def training_artifacts(layer, output):
+    report_path = output / "report.json"
+    report = read(report_path)
+    entry = {"report": str(report_path), "report_sha256": sha256(report_path)}
+    for name in ("actor", "checkpoint"):
+        entry[name] = str(output / f"{name}.json")
+        entry[f"{name}_sha256"] = report[f"{name}_sha256"]
+    return entry, load_artifact(layer, entry, output), report
+
+
+def run_command(argv, logs, deadline, *, cwd=ROOT, env=None):
+    if time.time() >= deadline:
+        raise TimeoutError("campaign cutoff reached")
+    process = OwnedProcess(argv, cwd, logs, env=env, deadline=deadline)
+    try:
+        while (code := process.poll()) is None:
+            remaining = deadline - time.time()
+            if remaining <= 0:
+                raise TimeoutError(f"campaign cutoff reached while running {argv[0]}")
+            time.sleep(min(remaining, 0.25))
+        if code:
+            raise RuntimeError(f"{argv[0]} exited {code}. See {logs / 'stderr.log'}")
+    finally:
+        process.stop()
+
+
+def launch_capture_sources(output):
+    """Build from the current sources with the existing passive launch patch."""
+    build_root = output / "build-source"
+    ach = build_root / "ach"
+    minibar = build_root / "minibar"
+    ach.mkdir(parents=True)
+    minibar.mkdir()
+    for source, destination, trees in (
+            (ROOT, ach, ("crates", "patches")),
+            (ROOT.parent / "minibar", minibar, ("src", "viewer"))):
+        for file in ("Cargo.toml", "Cargo.lock"):
+            shutil.copyfile(source / file, destination / file)
+        for tree in trees:
+            shutil.copytree(source / tree, destination / tree)
+    catalog = Path("examples/bar-opening/strategic-v1/inputs/catalog.json")
+    (ach / catalog).parent.mkdir(parents=True)
+    shutil.copyfile(ROOT / catalog, ach / catalog)
+    patch = ach / "patches/minibar-weapon-launch-capture.patch"
+    result = subprocess.run(["git", "apply", "--reverse", "--check", str(patch)],
+                            cwd=minibar, capture_output=True, timeout=15)
+    if result.returncode:
+        result = subprocess.run(["git", "apply", str(patch)], cwd=minibar,
+                                capture_output=True, text=True, timeout=15)
+        if result.returncode:
+            raise ValueError(f"isolated MiniBAR launch-capture patch failed: {result.stderr.strip()}")
+    return ach
+
+
+def freeze_binaries(output, bin_dir, command):
+    if bin_dir is None:
+        run_key = hashlib.sha256(os.fsencode(output)).hexdigest()[:16]
+        target = cargo_target_root(ROOT).parent / f"hierarchical-{run_key}"
+        sources = launch_capture_sources(output)
+        env = dict(os.environ)
+        if "CARGO_ENCODED_RUSTFLAGS" in env:
+            flags = env["CARGO_ENCODED_RUSTFLAGS"]
+            env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(
+                [argument for argument in (flags, "--cfg", "ach_minibar_weapon_launch_capture") if argument])
+        else:
+            env["RUSTFLAGS"] = f"{env.get('RUSTFLAGS', '')} --cfg ach_minibar_weapon_launch_capture".strip()
+        command(["cargo", "build", "--release", "--locked", "--offline", "--target-dir", target,
+                 "-p", "ach-train", "-p", "ach-runner",
+                 *(arg for name in BINARIES for arg in ("--bin", name))], output / "build-process",
+                cwd=sources, env=env)
+        bin_dir = target / "release"
+    frozen = output / "bin"
+    frozen.mkdir()
+    paths = {}
+    for name in BINARIES:
+        source = bin_dir / binary_name(name)
+        path = frozen / source.name
+        shutil.copy2(source, path)
+        paths[name] = path
+    return paths
+
+
+def run_campaign(args, output, bundle_path, deadline):
+    output.mkdir(parents=True, exist_ok=False)
+    status_path = output / "status.json"
+    status = dict(schema=RUN_SCHEMA, start_utc=utc(), cutoff_utc=utc(deadline), bundle=str(bundle_path),
+                  seed=args.seed, state="initializing")
+    persist(status_path, status)
+
+    def stage(state, **details):
+        status.update(state=state, updated_utc=utc(), **details)
+        persist(status_path, status)
+        print(f"{status['updated_utc']} {state}", flush=True)
+
+    def command(argv, logs, **options):
+        run_command(argv, logs, deadline, **options)
+
+    try:
+        expected = current_bundle(bundle_path)
+        bundle, baseline = load_bundle(bundle_path, expected)
+        if expected is not None:
+            (output / "baseline-bundle.json").write_bytes(expected)
+        stage("freezing_inputs")
+        cases = freeze_cases(args.fixtures, output / "held-out")
+        qm_fixtures = output / "quartermaster-fixtures"
+        shutil.copytree(ROOT / "examples/quartermaster-stress", qm_fixtures)
+        executables = freeze_binaries(output, args.bin_dir, command)
+        persist(output / "inputs.json", {
+            "executables": {name: {"path": str(path), "sha256": sha256(path)}
+                            for name, path in executables.items()},
+            "launch_patch_sha256": sha256(output / "build-source/ach/patches/minibar-weapon-launch-capture.patch")
+            if args.bin_dir is None else None,
+            "quartermaster_fixtures": {path.relative_to(qm_fixtures).as_posix(): sha256(path)
+                                       for path in sorted(qm_fixtures.rglob("*")) if path.is_file()},
+            "fixed_policies": {"strategy": "scripted per scenario", "platoon": "scripted",
+                               "squad": "scripted", "opponent": "scripted per scenario"},
+        })
+        strategy_config = output / "strategy-config.json"
+        persist(strategy_config, dict(updates=64, episodes_per_update=32, validation_episodes=48,
+                                      assessment_episodes=128, seed=args.seed))
+        train_output = output / "sandbox"
+        train_output.mkdir()
+        artifact_entries, actors, training_reports = {}, {}, {}
+        for layer, flags in (
+                ("operations", [train_output / "operations", str(args.seed)]),
+                ("quartermaster", ["--out", train_output / "quartermaster", "--fixtures", qm_fixtures,
+                                   "--seed", str(args.seed)]),
+                ("strategy", [train_output / "strategy", strategy_config])):
+            stage(f"training_{layer}")
+            command([executables[TRAINERS[layer]], *flags], output / f"{layer}-process")
+            artifact_entries[layer], actors[layer], training_reports[layer] = training_artifacts(
+                layer, train_output / layer)
+        persist(output / "sandbox-artifacts.json", artifact_entries)
+        new_to_bundle = reserve_panel(bundle_path, output, cases)
+        stage("grounding", new_to_bundle=new_to_bundle, analysis_only=args.analysis_only)
+        grounding = evaluate(executables["ach-opening"], output / "grounding", cases,
+                             baseline, actors, command)
+        # A sandbox holdout decline independently disqualifies a trained actor.
+        ops = training_reports["operations"]["holdout"]
+        qm = training_reports["quartermaster"]["holdout"]
+        held_out = {"operations": ops["candidate_score"] - ops["baseline_score"],
+                    "quartermaster": qm["candidate"]["mean_score"] - qm["teacher"]["mean_score"]}
+        eligible = [layer for layer in grounding["promote"] if held_out[layer] > 0]
+        winners = eligible if new_to_bundle and not args.analysis_only else []
+        decision = dict(eligible=eligible, sandbox_holdout_deltas=held_out,
+                        grounding_report=str(output / "grounding/report.json"),
+                        strategy="sandbox_only", new_to_bundle=new_to_bundle,
+                        analysis_only=args.analysis_only)
+        if winners:
+            if time.time() >= deadline:
+                raise TimeoutError("campaign cutoff reached before promotion")
+            # Recheck the artifact pairs immediately before updating the live pointer.
+            for layer in winners:
+                load_artifact(layer, artifact_entries[layer], output)
+            layers = dict(bundle["layers"])
+            for layer in winners:
+                layers[layer] = artifact_entries[layer]
+            publish_bundle(bundle_path, expected, dict(bundle, layers=layers, last_promotion={
+                "campaign": str(output), "grounding_report": decision["grounding_report"],
+                "grounding_sha256": sha256(output / "grounding/report.json"), "utc": utc(),
+            }))
+        decision["promoted"] = winners
+        persist(output / "decision.json", decision)
+        state = "promoted" if winners else "diagnostic" if args.analysis_only or not new_to_bundle else "rejected"
+        stage(state, **decision)
+        return 0
+    except TimeoutError as error:
+        stage("cutoff", error=str(error))
+        return 124
+    except (OSError, ValueError, RuntimeError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
+        stage("failed", error=str(error))
+        print(error, file=sys.stderr)
+        return 1
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", nargs="?", choices=["run"], default="run")
+    parser.add_argument("--out", type=Path, help="new campaign output directory")
+    parser.add_argument("--bundle", type=Path, help="active Operations/Quartermaster bundle pointer")
+    parser.add_argument("--bin-dir", type=Path, help="use built binaries from this directory")
+    parser.add_argument("--fixtures", type=Path, default=ROOT / "examples/bar-operations-delivery",
+                        help="panel root containing transfer/<case>/scenario.json and its map and catalog")
+    parser.add_argument("--analysis-only", action="store_true", help="run the comparison without publishing")
+    parser.add_argument("--seed", type=int, default=20261123, help="positive sandbox training seed")
+    duration = parser.add_mutually_exclusive_group()
+    duration.add_argument("--hours", type=float, help="wall-clock limit, default 1 hour")
+    duration.add_argument("--until", help="absolute cutoff as an ISO 8601 date/time with UTC offset")
+    args = parser.parse_args(argv)
+    if not 1 <= args.seed < 2**64:
+        parser.error("--seed must be a positive unsigned 64-bit integer")
+    start = time.time()
+    if args.until is not None:
+        try:
+            limit = datetime.fromisoformat(args.until.replace("Z", "+00:00"))
+            if limit.tzinfo is None or limit.timestamp() <= start:
+                raise ValueError()
+            deadline = limit.timestamp()
+        except (ValueError, OverflowError):
+            parser.error("--until must be a future ISO 8601 time with UTC offset")
+    else:
+        hours = 1.0 if args.hours is None else args.hours
+        if not math.isfinite(hours) or not 0 < hours <= 72:
+            parser.error("--hours must be greater than 0 and at most 72")
+        deadline = start + hours * 3600
+    suffix = datetime.fromtimestamp(start, timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    output = (args.out or runs_root(ROOT) / f"hierarchical-{suffix}").resolve()
+    bundle = (args.bundle or data_root(ROOT) / "models/hierarchical/active.json").resolve()
+    if args.bin_dir:
+        args.bin_dir = args.bin_dir.resolve()
+    args.fixtures = args.fixtures.resolve()
+    try:
+        return run_campaign(args, output, bundle, deadline)
+    except OSError as error:
+        print(error, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

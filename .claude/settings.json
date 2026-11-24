@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -B .claude/skills/agent-board/scripts/board_check.py)",
+      "Bash(git apply --check *)",
+      "Bash(git -c core.autocrlf=false apply --check *)",
+      "Bash(rustc --version)",
+      "Bash(cargo --version)",
+      "PowerShell(Get-CimInstance Win32_Process *)"
+    ]
+  }
+}

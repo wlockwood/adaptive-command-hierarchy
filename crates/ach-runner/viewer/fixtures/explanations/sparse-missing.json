@@ -1,0 +1,9 @@
+{
+  "_comment": "Synthetic. Deliberately incomplete: one decision with no mission, ownership, feedback, counts or valid_until; an invalid record; an ACK for a proposal that was never recorded as issued.",
+  "decisions": [
+    { "tick": "not-a-tick", "side": 0 },
+    { "schema_version": 1, "tick": 50, "side": 0,
+      "issued": [{ "id": "900", "owner": "11", "epoch": 1, "command": { "kind": "combat_intent", "unit": "u9", "destination": { "x": 1, "z": 2 } } }] },
+    { "schema_version": 1, "tick": 60, "side": 0, "feedback": { "commands": [{ "proposal": "999", "accepted": true }] } }
+  ]
+}

@@ -56,7 +56,7 @@ impl OpeningOperations {
         })
     }
 
-    pub(super) fn is_construction_guard(&self, id: PlatoonId) -> bool {
+    pub(crate) fn is_construction_guard(&self, id: PlatoonId) -> bool {
         self.protected_sites
             .values()
             .any(|site| site.platoon == Some(id))
@@ -477,10 +477,20 @@ impl OpeningOperations {
             ));
         }
         let assigned = self.assigned_value(team, s, id);
+        let guard_key = team
+            .missions()
+            .into_iter()
+            .find(|(p, ..)| *p == id)
+            .map(|(_, o, ..)| o.key());
         let reserve_value: f64 = s
             .units
             .iter()
             .filter(|u| team.assignments().assignment(u.id) == Some(None))
+            .filter(|u| {
+                guard_key.is_none_or(|key| {
+                    !self.reserve_unit_bound_to_other_live_mission(team, s, u.id, key)
+                })
+            })
             .filter(|u| qualified_eta(u, &spec, s).is_some())
             .filter_map(|u| self.combat_value(u, s))
             .sum();
@@ -667,6 +677,26 @@ impl OpeningOperations {
         self.fill_combat_inner(team, s, spec, events, true)
     }
 
+    pub(super) fn reserve_unit_bound_to_other_live_mission(
+        &self,
+        team: &TeamRuntime,
+        s: &ActorSnapshot,
+        unit: UnitId,
+        target_mission: MissionKey,
+    ) -> bool {
+        let Some(&bound_mission) = self.bound_supply_missions.get(&unit) else {
+            return false;
+        };
+        if bound_mission == target_mission {
+            return false;
+        }
+        team.missions().iter().any(|(_, order, status, _)| {
+            !status.terminal()
+                && s.tick < order.deadline.min(order.expires)
+                && order.key() == bound_mission
+        })
+    }
+
     fn fill_combat_inner(
         &self,
         team: &mut TeamRuntime,
@@ -675,31 +705,43 @@ impl OpeningOperations {
         events: &mut Vec<DecisionEvent>,
         ordinary: bool,
     ) -> Result<(), CoreError> {
-        if team
+        let Some((_, order, status, _)) = team
             .missions()
-            .iter()
+            .into_iter()
             .find(|(id, ..)| *id == spec.id)
-            .is_none_or(|(_, order, status, _)| {
-                status.terminal() || s.tick >= order.deadline.min(order.expires)
-            })
-        {
+        else {
+            return Ok(());
+        };
+        if status.terminal() || s.tick >= order.deadline.min(order.expires) {
             return Ok(());
         }
+        let mission_key = order.key();
         let selective = self.commitment.is_some() && ordinary;
-        let mut value = if selective {
-            team.assignments()
-                .members(Some(spec.id))
-                .iter()
-                .filter_map(|id| s.own(*id))
-                .filter_map(|own| self.ordinary_ground_value(own, s))
-                .sum()
-        } else {
-            self.assigned_value(team, s, spec.id)
-        };
+        let mut value: f64 = team
+            .assignments()
+            .members(Some(spec.id))
+            .iter()
+            .filter(|id| {
+                !(self.observed_supply_readiness.get(id) == Some(&None)
+                    && self
+                        .bound_supply_missions
+                        .get(id)
+                        .is_some_and(|&bound| bound != mission_key))
+            })
+            .filter_map(|id| s.own(*id))
+            .filter_map(|own| {
+                if selective {
+                    self.ordinary_ground_value(own, s)
+                } else {
+                    self.combat_value(own, s)
+                }
+            })
+            .sum();
         let mut candidates: Vec<_> = s
             .units
             .iter()
             .filter(|own| team.assignments().assignment(own.id) == Some(None))
+            .filter(|own| !self.reserve_unit_bound_to_other_live_mission(team, s, own.id, mission_key))
             .filter_map(|own| {
                 Some((
                     own,

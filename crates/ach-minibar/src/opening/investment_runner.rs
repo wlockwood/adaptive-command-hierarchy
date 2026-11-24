@@ -28,6 +28,8 @@ pub struct InvestmentOfferCensus {
 
 pub(super) struct InvestmentRuntime {
     pub(super) census: Option<InvestmentOfferCensus>,
+    pub(super) site_witnesses: Option<InvestmentSiteWitnesses>,
+    pub(super) pending_site_witness: Option<investment_site_witness::PassSiteWitness>,
     config: Option<OpeningInvestmentConfig>,
     model: Option<DensePolicy>,
     rng: policy::InvestmentRng,
@@ -49,12 +51,18 @@ impl InvestmentRuntime {
         let seed = config.as_ref().map_or(0, |c| c.seed);
         Ok(Self {
             census: None,
+            site_witnesses: None,
+            pending_site_witness: None,
             config,
             model,
             rng: policy::InvestmentRng::for_side(seed, side),
             commander_definition: commander.into(),
             decisions: vec![],
         })
+    }
+    pub(super) fn with_site_witnesses(mut self, enabled: bool) -> Self {
+        self.site_witnesses = enabled.then(InvestmentSiteWitnesses::default);
+        self
     }
     pub(super) fn with_census(mut self, enabled: bool) -> Self {
         self.census = enabled.then(|| InvestmentOfferCensus {
@@ -81,6 +89,7 @@ impl InvestmentRuntime {
         row: Option<crate::opening::EconomicOfferCensusRow>,
         status: &str,
     ) {
+        if let Some(witness) = &mut self.site_witnesses { witness.status(status); }
         if let (Some(census), Some(mut row)) = (&mut self.census, row) {
             row.host_status = status.into();
             census.rows.push(row);
@@ -235,6 +244,10 @@ impl OpeningHost {
                     .ok_or_else(|| err("investment mask/offer mismatch"))?,
             )
         };
+        if let Some(witness) = &mut self.investment.site_witnesses {
+            witness.decision(s, self.investment.decisions.len(), offers, &current,
+                self.investment.pending_site_witness.take());
+        }
         self.investment.decisions.push(row);
         Ok(index)
     }
@@ -406,4 +419,5 @@ mod tests {
         assert!(host.investment.decisions.is_empty());
     }
     include!("investment_scope_tests.rs");
+    include!("investment_refill_budget_config_tests.rs");
 }

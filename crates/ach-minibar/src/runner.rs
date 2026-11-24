@@ -205,6 +205,26 @@ pub struct CombatValueOutcome {
     pub minimum_initial_unit_value: f64,
 }
 
+/// Additional referee-side damage and asset evidence. The health-weighted
+/// combat value is a physical damage proxy, not a prediction of fighting power.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CombatReadinessOutcome {
+    /// None means health or catalog data was invalid or unavailable.
+    pub health_weighted_surviving: Option<ResourceTotals>,
+    /// Health-weighted value of the exact initial roster only; historical
+    /// records without identity-backed evidence leave this unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub initial_combat_health_weighted_surviving: Option<ResourceTotals>,
+    /// Combat losses outside the initial roster, tracked by entity identity.
+    /// None means the initial roster was unavailable; do not infer zero.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reinforcement_combat_lost: Option<ResourceTotals>,
+    /// Losses of entities classified outside combat (builders, factories and
+    /// structures), including reinforcements, without replacement credit.
+    pub noncombat_lost: ResourceTotals,
+    pub noncombat_losses: usize,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SideOutcome {
     pub side: u8,
@@ -231,6 +251,9 @@ pub struct SideOutcome {
     pub economy: Option<EconomyOutcome>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub combat_value: Option<CombatValueOutcome>,
+    /// Absent from historical summaries; never infer full health from absence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub combat_readiness: Option<CombatReadinessOutcome>,
 }
 
 /// Referee objective result. Resource losses belong to the assignment at destruction.
@@ -293,11 +316,28 @@ pub struct EpisodeSummary {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub team_outcomes: Vec<TeamOutcome>,
     pub issued_actions: usize,
+    /// Counts emitted by each controller; absent in historical summaries.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issued_actions_by_side: Option<[usize; 2]>,
     pub proposed: usize,
     pub suppressed: usize,
     pub rejected: usize,
     pub completion_disagreements: usize,
     pub tiers: std::collections::BTreeMap<Tier, usize>,
+}
+impl EpisodeSummary {
+    /// Use the frozen episode-wide count or a side-specific count for a new contract.
+    /// Missing historical side counts must not silently become zero or total counts.
+    pub fn actions_for_reward(&self, side: usize, side_specific: bool) -> Option<usize> {
+        if side >= 2 {
+            return None;
+        }
+        if side_specific {
+            self.issued_actions_by_side.map(|counts| counts[side])
+        } else {
+            Some(self.issued_actions)
+        }
+    }
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProfileTimes {
@@ -360,6 +400,31 @@ pub struct EpisodeMetrics {
     pub profile: ProfileTimes,
 }
 
+/// Referee summary and opt-in formation evidence without replay frames,
+/// command retention or per-tick state hashing.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SquadPolicyEpisode {
+    pub summary: EpisodeSummary,
+    pub objective_success_ticks: [Option<u64>; 2],
+    pub traces: [Vec<ach_core::squad_policy::SquadExecutionTrace>; 2],
+    pub platoon_decisions: [usize; 2],
+}
+
+/// Referee-only episode state captured alongside actor policy queries for dense
+/// training-time reward shaping. Never exposed to the acting core.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PolicyStepSnapshot {
+    pub side: u8,
+    pub tick: u64,
+    pub own_combat_value: f64,
+    pub enemy_combat_value: f64,
+    pub own_lost_value: f64,
+    pub enemy_lost_value: f64,
+    pub protected_asset_health_fraction: Option<f32>,
+    pub raid_target_damage_fraction: Option<f32>,
+    pub objective_succeeded: bool,
+}
+
 /// Native episode outcomes and compact, actor-visible policy decisions.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PolicyEpisode {
@@ -368,6 +433,8 @@ pub struct PolicyEpisode {
     pub objective_success_ticks: [Option<u64>; 2],
     pub final_state_hash: u64,
     pub decisions: Vec<ach_core::platoon_policy::PolicyDecision>,
+    pub step_snapshots: Vec<PolicyStepSnapshot>,
+    pub final_step_snapshots: [Option<PolicyStepSnapshot>; 2],
     pub route_selections: Vec<CompactRouteSelection>,
     /// Opt-in native execution evidence (ACH-1220). `None` unless the run asked for it.
     pub route_execution: Option<crate::route_execution::RouteExecutionTrace>,
@@ -431,6 +498,7 @@ pub struct PreparedEpisode {
     refuge_configs:[Option<crate::refuge_host::ArmedRefugeHostConfig>;2],
     refuge_tables:[Option<ach_core::armed_refuge::ArmedDefinitionTable>;2],
     consumed_catalog_sha256:Option<String>,
+    consumed_map_sha256:Option<String>,
     map_size: Point2,
     catalog_path: Option<PathBuf>,
     map_path: Option<PathBuf>,
@@ -445,8 +513,10 @@ pub struct PreparedEpisode {
 impl PreparedEpisode {
     pub fn new(c: &EpisodeConfig) -> Result<Self, AdapterError> {
         c.validate()?;
+        let mut consumed_map_sha256=None;
         let map = if let Some(path) = &c.map_path {
             let json = std::fs::read_to_string(path).map_err(err)?;
+            if c.bots[0].terrain_headroom_capture {consumed_map_sha256=Some(minibar::learn::content_hash::sha256(json.as_bytes()));}
             let (source, _) =
                 minibar::MapSource::from_json(&json, minibar::map::HelloMapOptions::default())
                     .map_err(err)?;
@@ -464,7 +534,7 @@ impl PreparedEpisode {
         }
         let mut consumed_catalog_sha256=None;
         let defs = if let Some(path) = &c.catalog_path {
-            let catalog=if c.armed_refuge.iter().any(Option::is_some) {
+            let catalog=if c.armed_refuge.iter().any(Option::is_some) || c.bots[0].terrain_headroom_capture {
                 let (catalog,hash)=crate::refuge_host::load_pinned_catalog(path)?;
                 consumed_catalog_sha256=Some(hash);catalog
             } else {minibar::catalog::load_catalog(path).map_err(err)?};
@@ -495,7 +565,7 @@ impl PreparedEpisode {
             }
         }
         Ok(Self {
-            refuge_configs:c.armed_refuge.clone(),refuge_tables,consumed_catalog_sha256,
+            refuge_configs:c.armed_refuge.clone(),refuge_tables,consumed_catalog_sha256,consumed_map_sha256,
             map_size: c.map_size,
             catalog_path: c.catalog_path.clone(),
             map_path: c.map_path.clone(),
@@ -585,6 +655,23 @@ impl PreparedEpisode {
         })
     }
 
+    pub fn run_squad_policy_episode(
+        &self,
+        c: &EpisodeConfig,
+    ) -> Result<SquadPolicyEpisode, AdapterError> {
+        if c.teams.iter().any(Option::is_some) || !c.bots.iter().any(|bot| bot.squad_trace) {
+            return Err(err("squad capture requires an opted-in standalone bot"));
+        }
+        self.validate_frozen_inputs(c)?;
+        let run = run_prepared(c, self, false, false, false)?;
+        Ok(SquadPolicyEpisode {
+            summary: run.summary,
+            objective_success_ticks: run.objective_success_ticks,
+            traces: run.squad_traces,
+            platoon_decisions: run.platoon_decisions,
+        })
+    }
+
     /// Same episode as `run_metrics`, with opt-in observe-only controller
     /// stage timers and host-loop timers reported in
     /// `profile.controller_stages` (ACH-1093). Configuration identity,
@@ -613,6 +700,8 @@ impl PreparedEpisode {
             objective_success_ticks: run.objective_success_ticks,
             final_state_hash: run.final_state_hash,
             decisions: run.policy_decisions,
+            step_snapshots: run.step_snapshots,
+            final_step_snapshots: run.final_step_snapshots,
             route_selections: run.route_selections,
             route_execution: run.route_execution,
         })
@@ -637,6 +726,8 @@ impl PreparedEpisode {
             objective_success_ticks: run.objective_success_ticks,
             final_state_hash: run.final_state_hash,
             decisions: run.policy_decisions,
+            step_snapshots: run.step_snapshots,
+            final_step_snapshots: run.final_step_snapshots,
             route_selections: run.route_selections,
             route_execution: run.route_execution,
         })
@@ -690,9 +781,60 @@ struct PreparedRun {
     final_state_hash: u64,
     profile: ProfileTimes,
     full: Option<EpisodeResult>,
+    squad_traces: [Vec<ach_core::squad_policy::SquadExecutionTrace>; 2],
+    platoon_decisions: [usize; 2],
     policy_decisions: Vec<ach_core::platoon_policy::PolicyDecision>,
+    step_snapshots: Vec<PolicyStepSnapshot>,
+    final_step_snapshots: [Option<PolicyStepSnapshot>; 2],
     route_selections: Vec<CompactRouteSelection>,
     route_execution: Option<crate::route_execution::RouteExecutionTrace>,
+    headroom_capture: Option<crate::route_headroom_capture::CaptureReport>,
+}
+
+fn capture_step_snapshot(
+    w: &World,
+    c: &EpisodeConfig,
+    losses: &crate::evaluation::LossLedger,
+    targets: &[Option<UnitId>; 2],
+    target_health_progress: &[Option<TargetHealthProgress>; 2],
+    succeeded: bool,
+    side: usize,
+) -> PolicyStepSnapshot {
+    let val = |r: ResourceTotals| r.metal + r.energy / 60.0;
+    let own_side = side as u8;
+    let enemy_side = 1 - own_side;
+    let protected_asset_health_fraction = if c.bots[side].mission == MissionKind::Defend {
+        targets[side].map(|target| {
+            w.entities
+                .get(minibar::EntityId::from_raw(target.0))
+                .filter(|u| u.owner == own_side && u.is_active())
+                .and_then(|u| {
+                    w.catalog
+                        .get(u.definition)
+                        .map(|d| (u.health / d.health as f64) as f32)
+                })
+                .unwrap_or(0.0)
+                .clamp(0.0, 1.0)
+        })
+    } else {
+        None
+    };
+    let raid_target_damage_fraction = if c.bots[side].mission == MissionKind::Raid {
+        target_health_progress[side].map(TargetHealthProgress::fraction)
+    } else {
+        None
+    };
+    PolicyStepSnapshot {
+        side: own_side,
+        tick: w.tick,
+        own_combat_value: val(crate::evaluation::combat_resources(w, own_side)),
+        enemy_combat_value: val(crate::evaluation::combat_resources(w, enemy_side)),
+        own_lost_value: val(losses.resources(own_side)),
+        enemy_lost_value: val(losses.resources(enemy_side)),
+        protected_asset_health_fraction,
+        raid_target_damage_fraction,
+        objective_succeeded: succeeded,
+    }
 }
 
 fn record_success_tick(success: bool, tick: u64, first_tick: &mut Option<u64>) {
@@ -1086,6 +1228,24 @@ fn build_world_with_prepared(
         .collect();
     Ok((w, targets, jobs, names))
 }
+/// One separately registered native episode with a bounded passive source trace.
+pub fn run_episode_with_headroom_capture(c:&EpisodeConfig,path:&std::path::Path)
+    ->Result<(EpisodeMetrics,crate::route_headroom_capture::CaptureReport),AdapterError> {
+    if c.max_ticks==0 || c.max_ticks>30000 || c.teams.iter().any(Option::is_some)
+        || !c.bots[0].terrain_headroom_capture || c.bots[1].terrain_headroom_capture
+        || c.bots[0].cadences.execution!=15 || c.bots[0].request_reinforcement
+        || c.bots[0].coherent_terrain_execution.is_some() {
+        return Err(err("headroom capture requires declared ordinary single-mover30000/15 contract"));
+    }
+    let prepared=PreparedEpisode::new(c)?;
+    if prepared.initial_combat_count(c,0)?!=1 {return Err(err("exactly one actual initial controlled combat mover required"));}
+    let run=run_prepared_with_trace(c,&prepared,false,false,false,false,None,Some(path))?;
+    let mut capture=run.headroom_capture.ok_or_else(||err("headroom capture missing"))?;
+    capture.consumed_catalog_sha256=prepared.consumed_catalog_sha256.clone();
+    capture.consumed_map_sha256=prepared.consumed_map_sha256.clone();
+    Ok((EpisodeMetrics {summary:run.summary,objective_success_ticks:run.objective_success_ticks,
+        final_state_hash:run.final_state_hash,profile:run.profile},capture))
+}
 pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
     PreparedEpisode::new(c)?.run(c)
 }
@@ -1093,6 +1253,10 @@ pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
 /// scenario, control cadence, physics and RNG remain unchanged. Trace output
 /// is separate from the normal create-new result directory.
 pub fn run_episode_with_team_input_trace(c:&EpisodeConfig,directory:&std::path::Path)->Result<EpisodeResult,AdapterError> {
+    run_episode_with_team_input_trace_capacity(c,directory,crate::team_host::input_trace::MAX_TRACE_BYTES)
+}
+pub fn run_episode_with_team_input_trace_capacity(c:&EpisodeConfig,directory:&std::path::Path,capacity:usize)->Result<EpisodeResult,AdapterError> {
+    crate::team_host::input_trace::validate_trace_capacity(capacity)?;
     if c.teams.iter().filter(|t|t.is_some()).count()!=1 {
         return Err(err("team input trace requires exactly one standard team"));
     }
@@ -1100,7 +1264,7 @@ pub fn run_episode_with_team_input_trace(c:&EpisodeConfig,directory:&std::path::
     prepared.validate_frozen_inputs(c)?;
     if let Some(parent)=directory.parent() {std::fs::create_dir_all(parent).map_err(err)?;}
     std::fs::create_dir(directory).map_err(err)?;
-    run_prepared_with_trace(c,&prepared,true,false,false,false,Some(directory))
+    run_prepared_with_trace(c,&prepared,true,false,false,false,Some((directory,capacity)),None)
         .map(|run|run.full.expect("full evidence requested"))
 }
 
@@ -1142,16 +1306,19 @@ fn run_prepared_with(
     profile_stages: bool,
     route_execution: bool,
 ) -> Result<PreparedRun, AdapterError> {
-    run_prepared_with_trace(c,prepared,retain_evidence,retain_policy,profile_stages,route_execution,None)
+    run_prepared_with_trace(c,prepared,retain_evidence,retain_policy,profile_stages,route_execution,None,None)
 }
+#[expect(clippy::too_many_arguments, reason = "Prepared execution has independent retention and optional evidence trace controls.")]
 fn run_prepared_with_trace(
     c:&EpisodeConfig,prepared:&PreparedEpisode,retain_evidence:bool,retain_policy:bool,
-    profile_stages:bool,route_execution:bool,team_trace:Option<&std::path::Path>,
+    profile_stages:bool,route_execution:bool,team_trace:Option<(&std::path::Path,usize)>,
+    headroom_trace:Option<&std::path::Path>,
 )->Result<PreparedRun,AdapterError> {
     let run_started = Instant::now();
     let (mut w, targets, scout_jobs, names) = build_world_with_prepared(c, prepared)?;
     let initial_combat_value: [ResourceTotals; 2] =
         std::array::from_fn(|side| crate::evaluation::combat_resources(&w, side as u8));
+    let initial_combat_rosters = std::array::from_fn::<_, 2, _>(|side| crate::evaluation::initial_combat_roster(&w, side as u8));
     let minimum_initial_unit_value: [f64; 2] =
         std::array::from_fn(|side| crate::evaluation::minimum_combat_value(&w, side as u8));
     let known_terrain = Arc::clone(&prepared.known_terrain);
@@ -1181,8 +1348,8 @@ fn run_prepared_with_trace(
                 )?;
                 c.apply_observation_profile(&w.catalog, &mut snapshot)?;
                 let resolved=team.resolve(&names,&snapshot)?;
-                let host=if let Some(directory)=team_trace {
-                    crate::team_host::MiniBarTeamStrategy::new_with_input_trace(resolved,&directory.join(format!("team-side-{side}.jsonl")))?
+                let host=if let Some((directory,capacity))=team_trace {
+                    crate::team_host::MiniBarTeamStrategy::new_with_input_trace_capacity(resolved,&directory.join(format!("team-side-{side}.jsonl")),capacity)?
                 } else {crate::team_host::MiniBarTeamStrategy::new(resolved)?};
                 crate::side_host::EpisodeHost::Team(host)
             } else {
@@ -1213,13 +1380,18 @@ fn run_prepared_with_trace(
             })
         });
     let mut decisions = retain_evidence.then(Vec::new);
+    let mut squad_traces = [Vec::new(), Vec::new()];
+    let mut platoon_decisions = [0, 0];
     let mut policy_decisions = Vec::new();
+    let mut step_snapshots = Vec::new();
     let mut route_selections = Vec::new();
     let mut route_recorder =
         route_execution.then(crate::route_execution::RouteExecutionRecorder::new);
+    let mut headroom_recorder=headroom_trace.map(crate::route_headroom_capture::HeadroomRecorder::create).transpose().map_err(err)?;
     let mut state_hashes = retain_evidence.then(Vec::new);
     let mut actions = retain_evidence.then(Vec::new);
     let mut issued_actions = 0usize;
+    let mut issued_actions_by_side = [0usize; 2];
     let mut proposed = 0usize;
     let mut suppressed = 0usize;
     let mut tiers = BTreeMap::new();
@@ -1270,6 +1442,7 @@ fn run_prepared_with_trace(
             times.observation_ns += t.elapsed().as_nanos();
             host.stop(1, h);
             let h = host.start();
+            if let Some(recorder)=&mut headroom_recorder {recorder.on_snapshot(side as u8,&snapshot);}
             if let Some(recorder) = &mut route_recorder {
                 recorder.on_snapshot(side as u8, &snapshot);
             }
@@ -1288,6 +1461,16 @@ fn run_prepared_with_trace(
                 return Err(e);
             }
             if let Some(step) = controller.strategy_mut().take_last() {
+                if c.bots[side].squad_trace {
+                    platoon_decisions[side] += usize::from(step.policy_decision.is_some());
+                    for event in step.decision.events.iter().filter(|event| event.event == "squad_policy") {
+                        squad_traces[side].push(serde_json::from_str(&event.detail).map_err(err)?);
+                    }
+                }
+                if let Some(recorder)=&mut headroom_recorder {
+                    let episode_host=controller.strategy();
+                    recorder.on_decision(side as u8,&step.decision,&|id|episode_host.sequence_for_proposal(id));
+                }
                 if let Some(recorder) = &mut route_recorder {
                     let episode_host = controller.strategy();
                     recorder.on_decision(side as u8, &step.decision, &|id| {
@@ -1299,6 +1482,15 @@ fn run_prepared_with_trace(
                 }
                 if retain_policy && let Some(trace) = step.policy_decision {
                     policy_decisions.push(trace);
+                    step_snapshots.push(capture_step_snapshot(
+                        &w,
+                        c,
+                        &losses,
+                        &targets,
+                        &target_health_progress,
+                        objective_success[side],
+                        side,
+                    ));
                 }
                 proposed += step.decision.proposed;
                 suppressed += step.decision.suppressed;
@@ -1310,6 +1502,7 @@ fn run_prepared_with_trace(
                 }
             }
             issued_actions += commands.len();
+            issued_actions_by_side[side] += commands.len();
             if let Some(actions) = &mut actions {
                 actions.extend(commands.iter().cloned());
             }
@@ -1350,6 +1543,7 @@ fn run_prepared_with_trace(
             let side_host = controller.strategy_mut();
             let h = host.start();
             let (commands, production) = side_host.feedback(&w, side as u8);
+            if let Some(recorder)=&mut headroom_recorder {recorder.on_native_results(side as u8,w.tick,&commands);}
             if let Some(recorder) = &mut route_recorder {
                 recorder.on_native_results(side as u8, w.tick, &commands);
             }
@@ -1410,6 +1604,10 @@ fn run_prepared_with_trace(
     // controller cadences. Observe that state through the same legal boundary.
     for (side, controller) in controllers.iter_mut().enumerate() {
         let decision = controller.strategy_mut().finish(&w, side as u8)?;
+        if let Some(recorder)=&mut headroom_recorder {
+            let episode_host=controller.strategy();
+            recorder.on_decision(side as u8,&decision,&|id|episode_host.sequence_for_proposal(id));
+        }
         proposed += decision.proposed;
         suppressed += decision.suppressed;
         for event in &decision.events {
@@ -1540,6 +1738,13 @@ fn run_prepared_with_trace(
                 surviving: crate::evaluation::combat_resources(&w, side as u8),
                 minimum_initial_unit_value: minimum_initial_unit_value[side],
             }),
+            combat_readiness: Some(CombatReadinessOutcome {
+                health_weighted_surviving: crate::evaluation::combat_health_weighted_resources(&w, side as u8),
+                initial_combat_health_weighted_surviving: initial_combat_rosters[side].as_ref().and_then(|ids| crate::evaluation::initial_combat_health_weighted_resources(&w, side as u8, ids)),
+                reinforcement_combat_lost: initial_combat_rosters[side].as_ref().map(|ids| losses.reinforcement_resources(side as u8, ids)),
+                noncombat_lost: losses.noncombat_resources(side as u8),
+                noncombat_losses: losses.noncombat_count(side as u8),
+            }),
         });
         if retain_evidence {
             jobs.push(job);
@@ -1563,6 +1768,7 @@ fn run_prepared_with_trace(
         platoon_outcomes: platoon_outcomes.clone(),
         team_outcomes,
         issued_actions,
+        issued_actions_by_side: Some(issued_actions_by_side),
         proposed,
         suppressed,
         rejected,
@@ -1594,15 +1800,39 @@ fn run_prepared_with_trace(
         jobs,
         profile: times.clone(),
     });
+    let final_step_snapshots = std::array::from_fn(|side| {
+        retain_policy.then(|| {
+            let succeeded = outcomes
+                .iter()
+                .find(|o| o.side as usize == side)
+                .is_some_and(|o| o.success)
+                || objective_success[side];
+            capture_step_snapshot(
+                &w,
+                c,
+                &losses,
+                &targets,
+                &target_health_progress,
+                succeeded,
+                side,
+            )
+        })
+    });
+    let headroom_capture=headroom_recorder.map(|recorder|recorder.finish(&summary));
     Ok(PreparedRun {
         summary,
         objective_success_ticks,
         final_state_hash,
         profile: times,
         full,
+        squad_traces,
+        platoon_decisions,
         policy_decisions,
+        step_snapshots,
+        final_step_snapshots,
         route_selections,
         route_execution: route_recorder.map(|recorder| recorder.finish()),
+        headroom_capture,
     })
 }
 pub(crate) fn production_feedback(

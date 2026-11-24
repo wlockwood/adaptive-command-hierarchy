@@ -2,7 +2,18 @@
 
 The optional opening controller now chooses further metal, power and local defenses after its commander/factory/constructor bootstrap. It runs real MiniBAR construction, streamed spending, production and combat. These are finite qualification episodes; they do not train or promote a learned economy policy.
 
-The sibling MiniBAR checkout must include the [opening protocol](../patches/minibar-opening-protocol.patch), [builder utility](../patches/minibar-builder-utility.patch), [canonical build priority](../patches/minibar-build-priority.patch) and [nearest discrete metal](../patches/minibar-discrete-metal-nearest.patch) layers. These are already applied in the current qualified workspace. The older combat bootstrap's eight patch flags do not install these additional opening layers. For another checkout, inspect their baseline hashes and run `git apply --check` before application; never force a patch over unrelated edits. The canonical priority patch includes its incremental and expiry-test fixes, so do not apply those again. Baseline/application details are in the [priority integration report](../agent-board/completed/ACH-1127-report.md).
+The sibling MiniBAR checkout must include the [opening protocol](../patches/minibar-opening-protocol.patch), [builder utility](../patches/minibar-builder-utility.patch), [canonical build priority](../patches/minibar-build-priority.patch) and [nearest discrete metal](../patches/minibar-discrete-metal-nearest.patch) layers. These are already applied in the current qualified workspace. The older combat bootstrap's eight patch flags do not install these additional opening layers. For another checkout, inspect their baseline hashes and run `git apply --check` before application; never force a patch over unrelated edits. The canonical priority patch includes its incremental and expiry-test fixes, so do not apply those again. Baseline/application details are in the [priority integration report](../agent-board/completed/2026-11.md#ach-1127).
+
+Current power forecasts also require the read-only
+[owned current-work API](../patches/minibar-own-current-work.patch), applied
+after those opening layers. It exposes only an owned live unit's currently
+applied construction, repair and reclaim orders. It changes no resource income,
+unit statistics or command behavior. This lets the Adapter distinguish confirmed
+zero-expense reclaim from an unconfirmed request; expected future reclaim income
+is still excluded. The patch includes four native API regressions. Check it with
+`git -C ../minibar apply --check ../adaptive-command-hierarchy/patches/minibar-own-current-work.patch`
+before applying it to another compatible checkout. Frozen older trainers retain
+their original Native source and must not be silently rebuilt or replaced.
 
 Build the runner with `cargo build -p ach-runner --release --bin ach-opening`. Use a fresh output directory for each episode. Frozen qualification contracts and their ledgers must never be edited or reset.
 

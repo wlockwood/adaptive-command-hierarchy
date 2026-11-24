@@ -2,7 +2,7 @@
 use crate::ResourceTotals;
 use ach_core::*;
 use minibar::World;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug)]
 struct Loss {
@@ -73,6 +73,27 @@ impl LossLedger {
         self.destroyed
             .values()
             .filter(|loss| loss.side == side && loss.combat)
+            .fold(ResourceTotals::default(), |mut total, loss| {
+                total.metal += loss.resources.metal;
+                total.energy += loss.resources.energy;
+                total
+            })
+    }
+    /// Combat losses not present in the initial identity-backed roster.
+    pub(crate) fn reinforcement_resources(&self, side: u8, initial_roster: &BTreeSet<u64>) -> ResourceTotals {
+        self.destroyed.iter()
+            .filter(|(id, loss)| loss.side == side && loss.combat && !initial_roster.contains(id))
+            .fold(ResourceTotals::default(), |mut total, (_, loss)| {
+                total.metal += loss.resources.metal;
+                total.energy += loss.resources.energy;
+                total
+            })
+    }
+    pub(crate) fn noncombat_count(&self, side: u8) -> usize {
+        self.destroyed.values().filter(|loss| loss.side == side && !loss.combat).count()
+    }
+    pub(crate) fn noncombat_resources(&self, side: u8) -> ResourceTotals {
+        self.destroyed.values().filter(|loss| loss.side == side && !loss.combat)
             .fold(ResourceTotals::default(), |mut total, loss| {
                 total.metal += loss.resources.metal;
                 total.energy += loss.resources.energy;
@@ -225,6 +246,54 @@ pub(crate) fn combat_resources(w: &World, side: u8) -> ResourceTotals {
         })
 }
 
+/// Resource cost weighted by health of active combat units. This is a damage
+/// proxy, not a forecast of combat effectiveness or readiness to execute orders.
+/// Invalid or unavailable health/cost facts make the whole measurement unknown.
+pub(crate) fn combat_health_weighted_resources(w: &World, side: u8) -> Option<ResourceTotals> {
+    health_weighted_resources(w, side, None)
+}
+
+/// Bind the initial roster to stable generational entity identities so later
+/// reinforcements cannot replace a damaged or destroyed original.
+pub(crate) fn initial_combat_roster(w: &World, side: u8) -> Option<BTreeSet<u64>> {
+    let mut roster = BTreeSet::new();
+    for (id, unit) in w.entities.iter().filter(|(_, unit)| unit.owner == side && unit.is_active()) {
+        let def = w.catalog.get(unit.definition)?;
+        if crate::observation::role(def) == UnitRole::Combat {
+            roster.insert(id.to_raw());
+        }
+    }
+    Some(roster)
+}
+
+pub(crate) fn initial_combat_health_weighted_resources(
+    w: &World,
+    side: u8,
+    roster: &BTreeSet<u64>,
+) -> Option<ResourceTotals> {
+    health_weighted_resources(w, side, Some(roster))
+}
+
+fn health_weighted_resources(w: &World, side: u8, roster: Option<&BTreeSet<u64>>) -> Option<ResourceTotals> {
+    let mut total = ResourceTotals::default();
+    for (id, unit) in w.entities.iter().filter(|(_, unit)| unit.owner == side && unit.is_active()) {
+        if roster.is_some_and(|ids| !ids.contains(&id.to_raw())) { continue; }
+        let def = w.catalog.get(unit.definition)?;
+        if crate::observation::role(def) != UnitRole::Combat { continue; }
+        let max_health = f64::from(def.health);
+        let metal = f64::from(def.metal_cost);
+        let energy = f64::from(def.energy_cost);
+        if !max_health.is_finite() || max_health <= 0.0 || !unit.health.is_finite()
+            || !metal.is_finite() || metal < 0.0 || !energy.is_finite() || energy < 0.0 {
+            return None;
+        }
+        let health = (unit.health / max_health).clamp(0.0, 1.0);
+        total.metal += metal * health;
+        total.energy += energy * health;
+    }
+    Some(total)
+}
+
 pub(crate) fn minimum_combat_value(w: &World, side: u8) -> f64 {
     w.entities
         .iter()
@@ -261,6 +330,42 @@ pub fn controls_region(w: &World, side: u8, region: Region) -> bool {
 mod tests {
     use super::*;
     use minibar::{Vec2, placement::BuildFacing};
+
+    #[test]
+    fn readiness_weights_remaining_health_and_noncombat_losses_are_not_erased() {
+        let mut combat = crate::fixtures::synthetic_unit("readiness-combat", 100.0);
+        combat.metal_cost = 100.0;
+        combat.energy_cost = 600.0;
+        let mut builder = crate::fixtures::synthetic_unit("readiness-builder", 0.0);
+        builder.strategic.is_builder = true;
+        builder.metal_cost = 80.0;
+        builder.energy_cost = 120.0;
+        let catalog = std::sync::Arc::new(minibar::WorldCatalog::new(vec![combat, builder]).unwrap());
+        let mut world = World::new(crate::fixtures::flat_map(1024.0, 512.0), catalog, minibar::WorldConfig::default()).unwrap();
+        let fighter = world.spawn_active(0, world.catalog.id("readiness-combat").unwrap(), Vec2::new(200.0, 200.0), BuildFacing::East).unwrap();
+        let original = world.spawn_active(0, world.catalog.id("readiness-builder").unwrap(), Vec2::new(300.0, 200.0), BuildFacing::East).unwrap();
+        let initial_roster = initial_combat_roster(&world, 0).unwrap();
+        let mut losses = LossLedger::default();
+        losses.before_step(&world);
+        world.entities.get_mut(fighter).unwrap().health = 50.0;
+        assert!(world.destroy_entity(original));
+        losses.after_step(&world);
+        world.spawn_active(0, world.catalog.id("readiness-builder").unwrap(), Vec2::new(400.0, 200.0), BuildFacing::East).unwrap();
+        world.spawn_active(0, world.catalog.id("readiness-combat").unwrap(), Vec2::new(500.0, 200.0), BuildFacing::East).unwrap();
+        let readiness = combat_health_weighted_resources(&world, 0).unwrap();
+        assert_eq!(readiness, ResourceTotals { metal: 125.0, energy: 750.0 });
+        assert_eq!(initial_combat_health_weighted_resources(&world, 0, &initial_roster), Some(ResourceTotals { metal: 25.0, energy: 150.0 }));
+        assert_eq!(losses.noncombat_count(0), 1);
+        assert_eq!(losses.noncombat_resources(0), ResourceTotals { metal: 80.0, energy: 120.0 });
+        assert_eq!(losses.count(0), 0);
+        let replacement = world.spawn_active(0, world.catalog.id("readiness-combat").unwrap(), Vec2::new(600.0, 200.0), BuildFacing::East).unwrap();
+        losses.before_step(&world);
+        assert!(world.destroy_entity(fighter));
+        assert!(world.destroy_entity(replacement));
+        losses.after_step(&world);
+        assert_eq!(losses.resources(0), ResourceTotals { metal: 200.0, energy: 1200.0 });
+        assert_eq!(losses.reinforcement_resources(0, &initial_roster), ResourceTotals { metal: 100.0, energy: 600.0 });
+    }
 
     #[test]
     fn source_costs_include_unarmed_combat_and_exclude_builders() {

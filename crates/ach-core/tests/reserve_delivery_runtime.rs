@@ -197,6 +197,139 @@ fn counts_partition(r: &ReserveDeliveryReport) {
     );
 }
 
+fn spatial_fixture() -> (TeamConfig, ActorSnapshot) {
+    let policy: AllocationPolicy=serde_json::from_str("\"reserve_by_delivery_spatial_v2\"").unwrap();
+    let (mut config,mut snapshot)=fixture(policy,&[3]);
+    snapshot.map_size=Point2::new(1000.,1000.);
+    let authority=region(512.,512.,720.);
+    for p in &mut config.platoons {p.settings.region=authority;}
+    config.platoons[0].members.push(UnitId(4));
+    config.platoons[1].desired_combat_value=120.;
+    config.reserve_region=region(120.,348.,40.);
+    for u in &mut snapshot.units {
+        u.position=match u.id.0 {1=>Point2::new(100.,300.),2=>Point2::new(500.,700.),3=>Point2::new(120.,348.),_=>unreachable!()};
+    }
+    let mut other=snapshot.units[0].clone();other.id=UnitId(4);other.health=100.;other.position=Point2::new(700.,300.);
+    snapshot.units.push(other);
+    snapshot.own_movement_classes.insert(UnitId(4),"bot".into());
+    snapshot.own_kinematics.insert(UnitId(4),snapshot.own_kinematics[&UnitId(1)]);
+    snapshot.own_ground_motion.insert(UnitId(4),snapshot.own_ground_motion[&UnitId(1)]);
+    snapshot.known_static_blockers=Some(Arc::new(static_blockers::StaticBlockerInventory::known(snapshot.map_size,vec![])));
+    let terrain=Arc::make_mut(snapshot.known_terrain.as_mut().unwrap());
+    terrain.map_size=snapshot.map_size;terrain.heights.step_x=100.;terrain.heights.step_z=100.;
+    terrain.passability[0].cell_size_x=100.;terrain.passability[0].cell_size_z=100.;
+    (config,snapshot)
+}
+
+#[test]
+fn spatial_join_reaches_existing_flank_without_centroid_move_and_v1_stays_outside() {
+    let (config,base)=spatial_fixture();
+    let mut legacy=config.clone();legacy.allocation=AllocationPolicy::ReserveByDeliveryV1;
+    for (configuration,expected) in [(config,true),(legacy,false)] {
+        let mut team=TeamRuntime::new(configuration).unwrap();let mut feedback=AdapterFeedback::default();let mut joined=false;
+        for tick in 0..=40 {
+            let step=team.step(&at(&base,tick),&feedback).unwrap();
+            let rep=report(&step);joined|=rep.counts[1]>0;
+            if !expected {
+                for episode in &rep.episodes {
+                    assert!(serde_json::to_value(episode).unwrap().get("spatial_anchor").is_none());
+                }
+            }
+            if expected && tick==0 {assert_eq!(rep.admitted_this_tick,1,"{rep:#?}");}
+            if expected && !joined {
+                assert!(unit_commands(&step.commands,3).iter().all(|c|matches!(c.command,
+                    CoreCommand::CancelOrders{..}|CoreCommand::SetFireTarget{target:None,..})),"flank arrival must not issue a centroid Move: {:?}",step.commands);
+            }
+            if let Some(e)=rep.episodes.first()&& let Some(joined_at)=e.joined_at {assert!(joined_at.0>=16,"original confirmation retained");}
+            feedback=accept(&step.commands);
+        }
+        assert_eq!(joined,expected,"wide formation result; current stationary force never moves in this source-only test");
+    }
+}
+
+#[test]
+fn spatial_join_requires_real_reset_stop_acknowledgments() {
+    let (config,base)=spatial_fixture();let mut team=TeamRuntime::new(config).unwrap();
+    for tick in 0..=40 {
+        let step=team.step(&at(&base,tick),&AdapterFeedback::default()).unwrap();
+        assert_eq!(report(&step).counts[1],0);
+        let evidence = serde_json::to_value(&report(&step).episodes[0]).unwrap();
+        assert!(evidence["spatial_anchor"]["confirmation"].is_null());
+        assert!(unit_commands(&step.commands,3).iter().all(|c|!matches!(c.command,CoreCommand::CombatIntent{..})));
+    }
+}
+
+#[test]
+fn spatial_join_uses_current_member_geometry_when_the_original_anchor_moves() {
+    let (config, mut base) = spatial_fixture();
+    let mut team = TeamRuntime::new(config).unwrap();
+    let first = team.step(&base, &AdapterFeedback::default()).unwrap();
+    assert_eq!(report(&first).admitted_this_tick, 1);
+    let qualification = &serde_json::to_value(&report(&first).episodes[0]).unwrap()
+        ["spatial_anchor"]["qualification"];
+    assert_eq!(qualification["member"]["unit"], 1);
+    assert_eq!(qualification["tick"], 0);
+    assert_eq!(qualification["member_position"], serde_json::json!({"x": 100.0, "z": 300.0}));
+    // The selected flank member leaves and a second eligible member replaces it.
+    // The delivered unit and both members remain known to their own side.
+    base.units.iter_mut().find(|u| u.id == UnitId(1)).unwrap().position =
+        Point2::new(700., 500.);
+    base.units.iter_mut().find(|u| u.id == UnitId(4)).unwrap().position =
+        Point2::new(96., 304.);
+    let mut feedback = accept(&first.commands);
+    let mut joined_at = None;
+    for tick in 1..=40 {
+        if tick == 10 {
+            base.units.iter_mut().find(|u| u.id == UnitId(1)).unwrap().position =
+                Point2::new(100., 300.);
+            base.units.iter_mut().find(|u| u.id == UnitId(4)).unwrap().position =
+                Point2::new(700., 500.);
+        }
+        let step = team.step(&at(&base, tick), &feedback).unwrap();
+        let delivery = &report(&step).episodes[0];
+        joined_at = delivery.joined_at;
+        if let Some(joined) = joined_at {
+            let evidence = serde_json::to_value(delivery).unwrap();
+            let proof = &evidence["spatial_anchor"];
+            assert_eq!(&proof["qualification"], qualification);
+            let start = &proof["confirmation"][0];
+            let end = &proof["confirmation"][1];
+            assert_eq!(start["member"]["unit"], 4);
+            assert_eq!(end["member"]["unit"], 1);
+            assert_eq!(end["member_position"], serde_json::json!({"x": 100.0, "z": 300.0}));
+            assert_eq!(start["member_position"], serde_json::json!({"x": 96.0, "z": 304.0}));
+            assert_eq!(end["tick"], joined.0);
+            assert_eq!(end["tick"].as_u64().unwrap() - start["tick"].as_u64().unwrap(), 15);
+            for observation in [qualification, start, end] {
+                let member = UnitId(observation["member"]["unit"].as_u64().unwrap());
+                let token = team.roster().token(member).unwrap();
+                assert_eq!(observation["member"]["owner"], token.owner.0);
+                assert_eq!(observation["member"]["epoch"], token.epoch);
+                assert_eq!(observation["source_position"], serde_json::json!({"x": 120.0, "z": 348.0}));
+            }
+            break;
+        }
+        assert!(unit_commands(&step.commands, 3).iter().all(|command|
+            matches!(command.command, CoreCommand::CancelOrders { .. }
+                | CoreCommand::SetFireTarget { target: None, .. })));
+        feedback = accept(&step.commands);
+    }
+    assert!(joined_at.is_some_and(|tick| tick.0 >= 16));
+}
+
+#[test]
+fn spatial_join_cannot_use_itself_or_a_structure_when_existing_members_are_inactive() {
+    let (config,mut base)=spatial_fixture();
+    let mut team=TeamRuntime::new(config).unwrap();
+    let first=team.step(&base,&AdapterFeedback::default()).unwrap();
+    assert_eq!(report(&first).admitted_this_tick,1);
+    for u in &mut base.units {if u.id==UnitId(1)||u.id==UnitId(4) {u.active=false;}}
+    base.tick=Tick(1);
+    let step=team.step(&base,&accept(&first.commands)).unwrap();
+    assert_eq!(report(&step).counts[1],0);
+    assert!(report(&step).episodes[0].joined_at.is_none());
+}
+
 #[test]
 fn a_reserve_unit_is_admitted_once_acknowledged_stopped_confirmed_and_joined() {
     let (config, base) = fixture(AllocationPolicy::ReserveByDeliveryV1, &[3]);

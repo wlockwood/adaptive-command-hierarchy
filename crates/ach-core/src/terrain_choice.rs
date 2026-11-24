@@ -30,10 +30,11 @@
 pub const FEATURE_SCHEMA: &str = "ach-terrain-choice-features-v1";
 pub const FEATURE_VERSION: u32 = 1;
 pub const ROUTE_SCHEMA_V1: &str = "ach-terrain-route-features-v1";
-pub const PLATOON_SCHEMAS: [&str; 3] = [
+pub const PLATOON_SCHEMAS: [&str; 4] = [
     "ach-platoon-features-v1",
     "ach-platoon-features-v2",
     "ach-platoon-features-v3",
+    "ach-platoon-features-v4",
 ];
 
 pub const SLOTS: usize = 5;

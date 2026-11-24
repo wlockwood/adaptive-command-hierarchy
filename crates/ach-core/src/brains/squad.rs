@@ -1,3 +1,7 @@
+use crate::policy::DensePolicy;
+use crate::squad_policy::{
+    SquadDecision, SquadPolicyContext, action_index, decide_squad_action, lifecycle_legal,
+};
 use crate::*;
 pub struct SquadController {
     pub executor: FormationExecutor,
@@ -6,6 +10,7 @@ pub struct SquadController {
     /// configured policy here before every update.
     pub selector: SelectorPolicy,
     next_selection: Tick,
+    learned_authority: bool,
     pub selection_ns: u128,
     pub execution_ns: u128,
     pub selections: u64,
@@ -18,6 +23,7 @@ impl Default for SquadController {
             selection_interval: 15,
             selector: SelectorPolicy::Heuristic,
             next_selection: Tick(0),
+            learned_authority: false,
             selection_ns: 0,
             execution_ns: 0,
             selections: 0,
@@ -33,6 +39,7 @@ impl SquadController {
     /// Standing safety policy after a mission closes. Reset persistent modes
     /// so a previous Kite/Charge cannot continue under expired authority.
     pub fn fallback(&mut self, a: &SquadAssignment, s: &ActorSnapshot) -> SquadOutput {
+        self.learned_authority = false;
         self.executor.state = None;
         self.executor
             .select(FormationMode::Hold, a, &a.units, s.tick);
@@ -130,7 +137,7 @@ impl SquadController {
     ///
     /// With no live member to act the rule answers Hold: nothing can execute
     /// and an empty squad must not read as vacuously outranging everyone.
-    fn tactical_mode(a: &SquadAssignment, s: &ActorSnapshot) -> FormationMode {
+    pub(crate) fn tactical_mode(a: &SquadAssignment, s: &ActorSnapshot) -> FormationMode {
         /// Same 15% margin the scripted rule uses for "clearly outranges".
         const RANGE_MARGIN: f32 = 1.15;
         let ranges: Vec<f32> = a
@@ -151,19 +158,7 @@ impl SquadController {
             .filter(|u| u.active && u.health > 0.0);
         let contacts: Vec<&Contact> = s
             .current_contacts()
-            .filter(|contact| match a.kind {
-                MissionKind::Hold => a.region.contains(contact.position),
-                MissionKind::Defend => match asset {
-                    Some(asset) => {
-                        let reach = s
-                            .profile_for_contact(contact)
-                            .map_or(longest, |profile| longest.max(profile.range));
-                        contact.position.distance(asset.position) <= reach
-                    }
-                    None => a.region.contains(contact.position),
-                },
-                _ => true,
-            })
+            .filter(|contact| Self::tactical_contact(a, s, longest, asset, contact))
             .collect();
         // None when any current contact is unidentified; otherwise the largest
         // identified range (0 for an empty list, which no branch uses).
@@ -193,6 +188,28 @@ impl SquadController {
                     FormationMode::Hold
                 }
             }
+        }
+    }
+
+    pub(crate) fn tactical_contact(
+        a: &SquadAssignment,
+        s: &ActorSnapshot,
+        longest: f32,
+        asset: Option<&OwnUnit>,
+        contact: &Contact,
+    ) -> bool {
+        match a.kind {
+            MissionKind::Hold => a.region.contains(contact.position),
+            MissionKind::Defend => match asset {
+                Some(asset) => {
+                    let reach = s
+                        .profile_for_contact(contact)
+                        .map_or(longest, |profile| longest.max(profile.range));
+                    contact.position.distance(asset.position) <= reach
+                }
+                None => a.region.contains(contact.position),
+            },
+            _ => true,
         }
     }
     /// The mode this squad asks for. Scripted lifecycle (withdrawal and
@@ -239,6 +256,77 @@ impl SquadController {
             self.executor.select(retained, a, &a.units, s.tick);
         }
         self.selection_ns += selection_time.elapsed().as_nanos();
+        self.execute(a, s)
+    }
+
+    /// Evaluate the actor only on selection polls. Loss of a required contact
+    /// or withdrawal/expiry can revoke a previously accepted mode between polls.
+    pub fn update_learned(
+        &mut self,
+        a: &SquadAssignment,
+        s: &ActorSnapshot,
+        model: &DensePolicy,
+        seed: Option<u64>,
+    ) -> Result<(SquadOutput, Option<SquadDecision>), CoreError> {
+        let selection_time = std::time::Instant::now();
+        let reset = self.executor.assignment_resets(a);
+        let previous = self.executor.state.as_ref();
+        let due = !self.learned_authority
+            || s.tick >= self.next_selection
+            || reset
+            || previous.is_some_and(|state| state.assignment.key != a.key);
+        let legal = lifecycle_legal(a, s);
+        let decision = due
+            .then(|| {
+                let state = if reset { None } else { previous };
+                decide_squad_action(model, &SquadPolicyContext::observe(a, s, state), seed)
+            })
+            .transpose()?;
+        let mode = if let Some(decision) = &decision {
+            self.next_selection = Tick(s.tick.0.saturating_add(self.selection_interval.max(1)));
+            self.selections += 1;
+            decision.mode()
+        } else {
+            let state = previous.expect("an uninitialized formation always selects");
+            if legal[action_index(state.requested)] && legal[action_index(state.accepted)] {
+                state.requested
+            } else if legal[action_index(FormationMode::Charge)] && a.kind == MissionKind::Raid {
+                FormationMode::Charge
+            } else {
+                FormationMode::Hold
+            }
+        };
+        if let Some(state) = self.executor.state.as_mut()
+            && (!legal[action_index(state.accepted)]
+                || state
+                    .return_state
+                    .as_ref()
+                    .is_some_and(|saved| !legal[action_index(saved.accepted)]))
+        {
+            state.dwell_until = s.tick;
+            state.return_state = None;
+            state.interrupt_until = None;
+        }
+        self.executor.select(mode, a, &a.units, s.tick);
+        self.learned_authority = true;
+        self.selection_ns += selection_time.elapsed().as_nanos();
+        Ok((self.execute(a, s), decision))
+    }
+
+    pub(crate) fn end_learned_authority(&mut self, now: Tick) -> bool {
+        if !std::mem::take(&mut self.learned_authority) {
+            return false;
+        }
+        self.next_selection = now;
+        if let Some(state) = self.executor.state.as_mut() {
+            state.dwell_until = now;
+            state.return_state = None;
+            state.interrupt_until = None;
+        }
+        true
+    }
+
+    fn execute(&mut self, a: &SquadAssignment, s: &ActorSnapshot) -> SquadOutput {
         let execution_time = std::time::Instant::now();
         let formation = self.executor.execute(s);
         self.execution_ns += execution_time.elapsed().as_nanos();

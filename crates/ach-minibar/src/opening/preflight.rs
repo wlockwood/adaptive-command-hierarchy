@@ -37,6 +37,16 @@ pub fn validate_opening_catalog(
             if step.kind == OpeningStepKind::Build && !target.strategic.is_building {
                 return Err(err("opening builder plan requires a static building"));
             }
+            if matches!(&step.siting,Some(super::OpeningSitePolicy::SafePower{..})) {
+                let power=match step.definition.as_str() {
+                    "armsolar"|"corsolar"=>target.strategic.energy_make>0. || target.strategic.energy_upkeep<0.,
+                    "armwin"|"corwin"=>target.strategic.wind_generator>0.,
+                    _=>false,
+                };
+                if !power || target.strategic.is_factory || target.strategic.is_builder {
+                    return Err(err("SafePower requires the current source ordinary power generator definition"));
+                }
+            }
             if step.kind == OpeningStepKind::Produce && !target.strategic.is_mobile {
                 return Err(err("factory plan requires a mobile product"));
             }

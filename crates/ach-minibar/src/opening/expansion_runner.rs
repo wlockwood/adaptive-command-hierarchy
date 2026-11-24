@@ -266,13 +266,17 @@ impl OpeningHost {
                 // the border; withhold that node without aborting other work.
                 continue;
             }
-            if let Some(observer) = crate::opening::footprint_ground_los_witness(
+            let observer = crate::opening::footprint_ground_los_witness(
                 s,
                 &self.siting.map,
                 &self.siting.catalog,
                 position,
                 ledger.config().footprint_radius,
-            )? {
+            )?;
+            if let Some(witness) = &mut self.investment.site_witnesses {
+                witness.ground_los(s,key.0,position,half,observer);
+            }
+            if let Some(observer) = observer {
                 ledger.apply(
                     s.tick,
                     SiteEvidence::vacant(*key, s.tick, Some(observer), true, true),
@@ -312,10 +316,11 @@ impl OpeningHost {
         }
         if node_bound {self.expansion.node_facts=facts;}
         for key in keys {
-            let label = match ledger
-                .knowledge(key, s.tick)
-                .unwrap_or(SiteKnowledge::Unknown)
-            {
+            let knowledge = ledger.knowledge(key,s.tick).unwrap_or(SiteKnowledge::Unknown);
+            if let Some(witness) = &mut self.investment.site_witnesses {
+                witness.ledger(key.0,s.tick,knowledge);
+            }
+            let label = match knowledge {
                 SiteKnowledge::Unknown => "unknown",
                 SiteKnowledge::ObservedVacant { .. } => "observed_vacant",
                 SiteKnowledge::ObservedOccupied { .. } => "observed_occupied",

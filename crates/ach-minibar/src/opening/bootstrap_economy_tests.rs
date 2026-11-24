@@ -238,6 +238,58 @@ fn bootstrap_economy_host_never_skips_a_failed_mandatory_product() {
 }
 
 #[test]
+fn bootstrap_economy_keeps_verified_production_complete_after_combat_loss() {
+    use ach_core::opening::ConstructionId;
+    let (mut host, mut snapshot) = bootstrap_economic_host(true, true);
+    let job = JobId(2);
+    let reservation = ReservationId(job.0);
+    let cost = snapshot.profiles["armpw"].cost;
+    host.ledger.reserve(ReservationRequest {
+        id: reservation,
+        authorization: AuthorizationId(1),
+        owner: ControllerId(3),
+        amount: cost,
+    }, Tick(0)).unwrap();
+    host.ledger.commit(reservation, Tick(0)).unwrap();
+    host.ledger.record_spend(reservation, cost).unwrap();
+    host.reservations.insert(job, reservation);
+    host.submitted.insert(1);
+    let factory = UnitId(3);
+    let product = UnitId(4);
+    host.bridge.register_production(ConstructionSubmission {
+        job,
+        builder: factory,
+        definition: "armpw".into(),
+        deadline: host.limit,
+        proposal: ProposalId(2),
+        sequence: 2,
+        tick: Tick(0),
+    }).unwrap();
+    let project = ConstructionId(2);
+    for (tick, event) in [
+        (1, E::Accepted),
+        (2, E::Ordered { project }),
+        (3, E::Placed { project, frame: product }),
+        (4, E::Progress { project, progress: 1., spent: cost }),
+    ] {
+        host.bridge.record(job, Tick(tick), event).unwrap();
+    }
+    host.bridge.ingest(Tick(5), &[minibar::WorldEvent::FactoryReleased {
+        factory: minibar::EntityId::from_raw(factory.0),
+        entity: minibar::EntityId::from_raw(product.0),
+    }]).unwrap();
+    host.bridge.record(job, Tick(6), E::Activated { frame: product }).unwrap();
+    host.refresh_strategic(&snapshot).unwrap();
+    assert!(host.bootstrap_commander_economy_ready());
+    host.bridge.record(job, Tick(91), E::Lost { project: Some(project), spent: cost }).unwrap();
+    snapshot.tick = Tick(91);
+    host.team.step(&snapshot, &AdapterFeedback::default()).unwrap();
+    host.refresh_strategic(&snapshot).unwrap();
+    assert!(host.bootstrap_commander_economy_ready());
+    assert_eq!(host.ledger.reservation_charge(reservation), Some(cost));
+}
+
+#[test]
 fn bootstrap_economy_pending_price_increase_blocks_between_decision_ticks() {
     let (mut h, mut s) = bootstrap_economic_host(true, true);
     h.refresh_strategic(&s).unwrap();

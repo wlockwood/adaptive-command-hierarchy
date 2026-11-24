@@ -49,7 +49,7 @@ An unchanged six-unit Armada export has no unresolved sources. Continuous-slope 
 
 The first three fixture versions exposed authoring mistakes or confounds: missing trusted destruction evidence, stepped-cliff obstruction, and inherited maps missing the selected bot movement layers. All results are retained and unsuitable as teaching evidence. V4 explicitly supplies every selected movement class and uses a continuous height ramp; its open masks isolate range integration rather than validate real slope traversal.
 
-The full 43-unit elevation export still needs [ACH-1090](../agent-board/completed/ACH-1090-elevation-export-nil.md): Lua `nil` must mean an absent field rather than `float(None)`. The six-unit mechanism export does not establish full-faction catalog qualification. The primary-mount approximation does not combine all mounts or certify a shot through terrain.
+The full 43-unit elevation export still needs [ACH-1090](../agent-board/completed/2026-10.md#ach-1090): Lua `nil` must mean an absent field rather than `float(None)`. The six-unit mechanism export does not establish full-faction catalog qualification. The primary-mount approximation does not combine all mounts or certify a shot through terrain.
 
 ## Replays and verification
 
@@ -81,7 +81,7 @@ Use `policy-01-safer.json` or `policy-01-learned-safer.json` in the same directo
 
 [ACH-1092](../agent-board/ACH-1092-route-learning-readiness.md) proposes one designated mover and one effective route intervention per episode, a separate two-action actor and optimizer, exact sampled-decision transport, and a frozen Shortest continuation/reference. Cached frames must not duplicate learning credit. Deterministic first-choice comparisons must show useful headroom before gradients or a long route campaign.
 
-For outposts, [ACH-1087](../agent-board/completed/ACH-1087-outpost-readiness.md) narrows the next vertical slice to one owned constructor building one extractor, attributable first income, then armed defense of that exact completed asset. Claude has [ACH-1091](../agent-board/completed/ACH-1091-outpost-outcome-contract.md) for the pure evidence/accounting contract. Native Build/cancel transport, builder leases, project events and phase handoff remain unimplemented. The prepared outpost curriculum is explicitly not runnable construction training.
+For outposts, [ACH-1087](../agent-board/completed/2026-10.md#ach-1087) narrows the next vertical slice to one owned constructor building one extractor, attributable first income, then armed defense of that exact completed asset. Claude has [ACH-1091](../agent-board/completed/2026-10.md#ach-1091) for the pure evidence/accounting contract. Native Build/cancel transport, builder leases, project events and phase handoff remain unimplemented. The prepared outpost curriculum is explicitly not runnable construction training.
 
 Existing platoon training can use the improved throughput controls **in a new frozen campaign**; see the [training guide](../examples/bar-procedural-training/README.md). A launch-disabled 32-worker, 128-case campaign is prepared at `runs/ach-1080/fused-campaign-ready`, with an October 26 07:00 Pacific cutoff. It records an immutable snapshot of the default bootstrap actor as its starting policy; subsequent PPO updates can change the actor. It starts fresh critic/optimizer/RNG state and does not inherit either running learner. There are no batches and no controller lock. To launch it after confirming both current controllers have exited, while leaving the terminal open:
 

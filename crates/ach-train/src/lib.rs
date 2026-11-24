@@ -1,3 +1,4 @@
+pub mod counterfactual;
 pub mod feasible_search;
 pub mod gradient;
 pub mod gradient_training;
@@ -134,14 +135,14 @@ impl TrainingConfig {
         if self.workers == 0 || self.workers > MAX_WORKERS {
             return Err(format!("workers must be between 1 and {MAX_WORKERS}"));
         }
-        if self.hidden > 32
+        if self.hidden > 256
             || !self.sigma.is_finite()
             || self.sigma <= 0.0
             || !self.learning_rate.is_finite()
             || self.learning_rate <= 0.0
         {
             return Err(
-                "hidden must be 0..=32 and sigma/learning_rate must be finite and positive".into(),
+                "hidden must be 0..=256 and sigma/learning_rate must be finite and positive".into(),
             );
         }
         let train: BTreeSet<_> = self.train.iter().map(|p| normalize_lexical(p)).collect();
@@ -362,6 +363,8 @@ struct BaselineResult {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct Checkpoint {
     schema_version: u32,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    research_only: bool,
     build_identity: serde_json::Value,
     config: TrainingConfig,
     bundle_fingerprint: String,
@@ -409,6 +412,15 @@ struct GenerationRecord {
 }
 
 pub fn run_new(
+    _config_path: &Path,
+    _output: &Path,
+    _generations_override: Option<usize>,
+) -> Result<(), String> {
+    Err("ES starts require explicit research-only opt-in; mission-effect qualification is unavailable".into())
+}
+
+/// Start an explicitly unqualified research experiment.
+pub fn run_new_research(
     config_path: &Path,
     output: &Path,
     generations_override: Option<usize>,
@@ -450,6 +462,7 @@ pub fn run_new(
     let pool = worker_pool(config.workers)?;
     let mut checkpoint = Checkpoint {
         schema_version: CHECKPOINT_VERSION,
+        research_only: true,
         build_identity: build_identity(),
         config,
         bundle_fingerprint: fingerprint,
@@ -493,7 +506,7 @@ pub fn run_new(
         .sum::<u64>()
         + center_train.native_ticks
         + center_dev.native_ticks;
-    save_policy(output, &checkpoint.best_model)?;
+    save_policy(output, &checkpoint.best_model, checkpoint.research_only)?;
     save_checkpoint(output, &checkpoint)?;
     write_report(output, &checkpoint)?;
     let target = checkpoint.config.generations;
@@ -714,7 +727,7 @@ fn train_loop(
             best_generation: checkpoint.best_generation,
         };
         append_history(output, &record)?;
-        save_policy(output, &checkpoint.best_model)?;
+        save_policy(output, &checkpoint.best_model, checkpoint.research_only)?;
         save_checkpoint(output, checkpoint)?;
         write_report(output, checkpoint)?;
         println!(
@@ -836,7 +849,7 @@ fn accumulate(
             profile,
             side,
             outcome,
-            metrics.summary.issued_actions,
+            metrics.summary.actions_for_reward(side, profile.uses_side_action_count()).expect("live episode has action counts"),
             &metrics.objective_success_ticks,
             metrics.summary.ticks,
         );
@@ -1134,9 +1147,10 @@ fn append_history(output: &Path, row: &GenerationRecord) -> Result<(), String> {
     file.write_all(b"\n").map_err(display_err)
 }
 
-fn save_policy(output: &Path, model: &ach_core::policy::DensePolicy) -> Result<(), String> {
+fn save_policy(output: &Path, model: &ach_core::policy::DensePolicy, research_only: bool) -> Result<(), String> {
     let json = model.to_json().map_err(display_err)?;
-    atomic_write(&output.join("best-policy.json"), json.as_bytes())
+    let filename = if research_only { "research-best-policy.json" } else { "best-policy.json" };
+    atomic_write(&output.join(filename), json.as_bytes())
 }
 
 fn save_checkpoint(output: &Path, checkpoint: &Checkpoint) -> Result<(), String> {
@@ -1154,7 +1168,7 @@ fn write_report(output: &Path, checkpoint: &Checkpoint) -> Result<(), String> {
         .baselines
         .iter()
         .max_by(|a, b| a.stats.score.total_cmp(&b.stats.score));
-    object.insert("promotion_status".into(), serde_json::json!("unpromoted"));
+    object.insert("promotion_status".into(), serde_json::json!(if checkpoint.research_only { "research_only_unqualified" } else { "unpromoted" }));
     object.insert(
         "reward_contract".into(),
         reward::es_contract(checkpoint.config.reward_profile),
@@ -1173,13 +1187,10 @@ fn write_report(output: &Path, checkpoint: &Checkpoint) -> Result<(), String> {
     )
 }
 
+mod atomic_publication;
+
 fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let temp = path.with_extension(format!(
-        "{}.tmp",
-        path.extension().and_then(|x| x.to_str()).unwrap_or("json")
-    ));
-    fs::write(&temp, bytes).map_err(display_err)?;
-    fs::rename(&temp, path).map_err(display_err)
+    atomic_publication::write(path, bytes)
 }
 
 fn display_err(error: impl std::fmt::Display) -> String {
@@ -1190,6 +1201,26 @@ fn display_err(error: impl std::fmt::Display) -> String {
 mod tests {
     use super::*;
     use ach_core::MissionStatus;
+
+    #[test]
+    fn unqualified_es_and_safe_tempo_new_runs_fail_before_reading_inputs() {
+        let input = Path::new("missing-input.json");
+        let output = Path::new("missing-output-directory");
+        assert!(run_new(input, output, None).unwrap_err().contains("research"));
+        assert!(safe_tempo::run_new(input, output, None).unwrap_err().contains("qualification"));
+    }
+
+    #[test]
+    fn research_es_policy_uses_distinct_name() {
+        let dir = std::env::temp_dir().join(format!("ach-es-research-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let model = platoon_policy::new_model(0).unwrap();
+        save_policy(&dir, &model, true).unwrap();
+        assert!(dir.join("research-best-policy.json").exists());
+        assert!(!dir.join("best-policy.json").exists());
+        std::fs::remove_file(dir.join("research-best-policy.json")).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
 
     #[test]
     fn raid_progress_is_bounded_and_only_rewards_the_retained_raid() {
@@ -1234,6 +1265,7 @@ mod tests {
             protected_target_health_deficit: None,
             raid_target_damage_fraction: None,
             economy: None,
+            combat_readiness: None,
             combat_value: None,
         }
     }
@@ -1386,4 +1418,8 @@ mod tests {
 }
 pub mod safe_tempo;
 pub mod opening_ppo;
+pub mod quartermaster_sandbox;
 pub mod opening_evidence;
+pub mod operations_ppo;
+pub mod squad_ppo;
+pub mod strategy_ppo;

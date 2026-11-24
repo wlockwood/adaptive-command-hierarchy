@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "name": "Quartermaster Economic-Shock Stress Fixtures",
+  "fixture_count": 10,
+  "catalog_sources": [
+    "examples/bar-opening/strategic-v1/inputs/catalog.json",
+    "examples/bar-multiple-platoons/inputs/catalog.json"
+  ],
+  "fixtures": [
+    {
+      "id": "qm-stress-01-zero-wind",
+      "path": "fixtures/01-zero-wind-solar-fallback.json",
+      "sha256": "523a8944c9b76d4a448704bf4d1759d1e409369fa74207db86a1a74f82484aa3",
+      "faction": "armada",
+      "stress_regime": "zero_wind",
+      "seed": 101
+    },
+    {
+      "id": "qm-stress-02-high-wind",
+      "path": "fixtures/02-high-wind-surge-production.json",
+      "sha256": "2c4418053c74df20c89876dd24cb1479806a598ac0f55c9cafa6dd1ef0f3074a",
+      "faction": "cortex",
+      "stress_regime": "high_wind",
+      "seed": 202
+    },
+    {
+      "id": "qm-stress-03-energy-stall",
+      "path": "fixtures/03-variable-wind-energy-stall.json",
+      "sha256": "1a3f257b8fde628673e207572aa3c7e7b4c7d5ea15391a23b7104639cc3b27c9",
+      "faction": "legion",
+      "stress_regime": "variable_wind_and_energy_stall",
+      "seed": 303
+    },
+    {
+      "id": "qm-stress-04-reclaim-windfall",
+      "path": "fixtures/04-reclaim-windfall-acceleration.json",
+      "sha256": "a4cf1fe63bf4d6a934c53f9c002dae884171fff52e8c4e86a30eddad6a9c2b72",
+      "faction": "armada",
+      "stress_regime": "reclaim_windfall",
+      "seed": 404
+    },
+    {
+      "id": "qm-stress-05-factory-loss",
+      "path": "fixtures/05-constructor-and-factory-loss.json",
+      "sha256": "5ad5b4be49f5cffc495454d9cc770eb369940a43272ee7d04182f60fe1402998",
+      "faction": "cortex",
+      "stress_regime": "constructor_and_factory_loss",
+      "seed": 505
+    },
+    {
+      "id": "qm-stress-06-blocked-release",
+      "path": "fixtures/06-blocked-factory-exit-quarantine.json",
+      "sha256": "9e627e413400dc3976719743ba54011e537288351db402a70f59dbc27fe1bdd8",
+      "faction": "legion",
+      "stress_regime": "blocked_release",
+      "seed": 606
+    },
+    {
+      "id": "qm-stress-07-urgent-request",
+      "path": "fixtures/07-urgent-capability-supersede.json",
+      "sha256": "01e49986f384ba274aac6ec3034c1c91a6f004e5698f53cddb502e0e6d2fb50d",
+      "faction": "armada",
+      "stress_regime": "urgent_capability_request",
+      "seed": 707
+    },
+    {
+      "id": "qm-stress-08-insufficient-tech",
+      "path": "fixtures/08-insufficient-tech-refusal.json",
+      "sha256": "a7b83d9c91b3af50f2f6ae5f9329fa8fef6ae1093495a61cd22f44555ad1d089",
+      "faction": "cortex",
+      "stress_regime": "insufficient_tech",
+      "seed": 808
+    },
+    {
+      "id": "qm-stress-09-changing-priorities",
+      "path": "fixtures/09-changing-priorities-bounded.json",
+      "sha256": "9807e9cd83cf5e06ae7b454b8fcc540541f87806be617e1d8d840268e192178e",
+      "faction": "legion",
+      "stress_regime": "changing_priorities",
+      "seed": 909
+    },
+    {
+      "id": "qm-stress-10-competing-deadlines",
+      "path": "fixtures/10-competing-deadlines.json",
+      "sha256": "93ccaf388eb4730832d1ff3af5874db93f6e9fe05f8f7601daad6860e5c611cf",
+      "faction": "armada",
+      "stress_regime": "competing_deadlines",
+      "seed": 1010
+    }
+  ],
+  "later_evaluation_proposal": {
+    "executed": false,
+    "prerequisite_for_delivery": false,
+    "summary": "Deferred finite A/B comparison (no training/World required now): compare deterministic Quartermaster priority ordering vs learned priority ranker on these 10 shock fixtures across 2 paired seeds per fixture (20 finite trace evaluations max) reporting deadline hit-rate, sunk waste, and zero accounting errors."
+  }
+}

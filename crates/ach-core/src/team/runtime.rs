@@ -126,7 +126,7 @@ impl TeamRuntime {
             last_tick: None,
             identity: None,
             ledger: Default::default(),
-            delivery: (config_allocation == AllocationPolicy::ReserveByDeliveryV1)
+            delivery: config_allocation.delivery_enabled()
                 .then(DeliveryRuntime::new),
             quartermaster: Default::default(),
         })

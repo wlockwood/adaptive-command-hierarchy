@@ -11,6 +11,10 @@ use crate::{
 #[path = "actual_factory_ingress_budget_tests.rs"]
 mod actual_factory_ingress_budget_tests;
 
+#[cfg(test)]
+#[path = "factory_release_connector_tests.rs"]
+mod factory_release_connector_tests;
+
 // Engineering bound for this already-authorized ingress only. The reproduced
 // factory jam has a fully guarded 1754-unit route; parent authority/ETA and
 // the independent 128-waypoint/8192-expansion bounds remain mandatory.
@@ -229,6 +233,45 @@ fn legal_point(order: &MissionOrder, point: Point2) -> bool {
         })
 }
 
+/// Bounded nominations only: the route service evaluates these iff its
+/// original start-grid connectors are all refused. The current full edge
+/// predicate, not the lane direction, decides whether each prefix is legal.
+fn start_connectors(
+    lanes: &FactoryReleaseLanes,
+    origin: Point2,
+    radius: f32,
+    continuation: Option<&IngressCohort>,
+) -> Vec<Point2> {
+    let factory = continuation.map(|cohort| cohort.factory)
+        .or_else(|| source_lane(lanes, origin, radius));
+    let Some(lane) = lanes.lanes.iter().find(|lane| Some(lane.factory) == factory) else {
+        return vec![];
+    };
+    let dx = lane.end.x - lane.start.x;
+    let dz = lane.end.z - lane.start.z;
+    let length = dx.hypot(dz);
+    if !length.is_finite() || length <= 0. {
+        return vec![];
+    }
+    [16., 32., 64., 128.].into_iter().map(|span| Point2::new(
+        origin.x + dx / length * span,
+        origin.z + dz / length * span,
+    )).collect()
+}
+
+/// The same bounded lane-relative spans, rotated onto both lane normals.
+/// These remain FIRST vertices checked from the actual pose. The route service
+/// never consults them while an original or primary grid connector exists.
+fn secondary_start_connectors(origin: Point2, primary: &[Point2]) -> Vec<Point2> {
+    if primary.len() > 4 { return vec![]; }
+    primary.iter().flat_map(|point| {
+        let dx = point.x - origin.x;
+        let dz = point.z - origin.z;
+        [Point2::new(origin.x - dz, origin.z + dx),
+            Point2::new(origin.x + dz, origin.z - dx)]
+    }).collect()
+}
+
 /// Exactly one route query for an already-selected legal final station. Every
 /// actual edge is checked against current bodies, public rectangles and threats;
 /// the caller must not issue an unchecked chord to a later route vertex. The
@@ -344,13 +387,17 @@ pub(crate) fn plan(
     // tangency at the original pose. TerrainService's obstacle API deliberately
     // rejects tangency even at the query origin, which cannot prove this exit.
     facts.query_issued = true;
-    let route = service.route_with_constraints(
+    let connectors = start_connectors(lanes, own.position, radius, continued);
+    let secondary = secondary_start_connectors(own.position, &connectors);
+    let route = service.route_with_constraints_and_start_connector_fallbacks(
         class,
         own.position,
         final_station,
         radius,
         &[],
         &[],
+        &connectors,
+        &secondary,
         allows,
     );
     // Search-time counts only; the later re-checks below do not count.

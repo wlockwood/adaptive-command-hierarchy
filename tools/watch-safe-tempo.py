@@ -224,6 +224,7 @@ def load_snapshot(directory):
         "raw_score": record.get("raw_development_best_score"),
         "raw_generation": as_int(record.get("raw_development_best_generation")),
         "data_usage": record.get("data_usage"),
+        "research_only": record.get("research_only") is True or (checkpoint or {}).get("research_only") is True,
         "search": config.get("safe_search") if isinstance(config.get("safe_search"), dict) else None,
         "has_feasible_incumbent": key_feasible(safe_key) and record.get("has_feasible_incumbent") is not False,
     })
@@ -568,12 +569,14 @@ def render(snap, supervisor=None, tracker=None, now=None, campaign=None, chunk_s
         out.append("  last observed change %s ago" % fmt_duration(tracker.idle(now)))
 
     score = snap["raw_score"]
-    artifact = ("Use safe-policy.json, never this, as the feasible incumbent." if snap["has_feasible_incumbent"] else
+    artifact = ("safe-policy.json is feasible against recorded training constraints only; it is not qualified for deployment." if snap["has_feasible_incumbent"] else
                 "No feasible artifact is available; search-policy.json is a bootstrap diagnostic only.")
     out.append("Raw development best: DIAGNOSTIC ONLY, possibly UNSAFE (may violate constraints; not the safe policy): "
                "score %s at generation %s. %s"
                % ("n/a" if not isinstance(score, (int, float)) else "%.6f" % score, fmt_int(snap["raw_generation"]), artifact))
     out.extend(render_supervisor(supervisor, snap))
+    if snap.get("research_only"):
+        out.append("Research-only run: all resulting policies are unqualified for deployment.")
     out.append("Policy qualification: NOT ASSESSED by this tool. Tick gains here are training-data (optimization) numbers, "
                "not held-out qualification.")
     out.extend("Note: " + n for n in snap["notes"])

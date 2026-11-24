@@ -106,9 +106,9 @@ impl OpeningHost {
                                 )
                             }))
             })
-            .map(|(_, p)| super::super::ProposedFootprint {
+            .map(|(index, p)| super::super::ProposedFootprint {
                 definition: p.definition.clone(),
-                position: p.position,
+                position: self.safe_power_siting.as_ref().and_then(|r|r.position(index)).unwrap_or(p.position),
                 facing: p.facing,
             })
             .collect()
@@ -397,14 +397,38 @@ impl OpeningHost {
             // do not infer its current draw is zero from a missing breakdown.
             let mut consumer_operations=0;
             let mut current_own_consumers=Vec::new();
+            let mut current_reclaim=false;
             let current_consumer_capture_tick=self.current_own_power_consumers.as_ref().map(|c|c.tick);
             let capture=self.current_own_power_consumers.as_ref().filter(|c|c.known && c.tick==s.tick.0 && self.physical_tick==s.tick.0);
-            let consumer_known = s.units.len() <= 256 && s.units.iter().all(|u| {
+            let consumer_known = !self.pending.has_unsettled_actions() && s.units.len() <= 256 && s.units.iter().all(|u| {
                 consumer_operations+=1;
                 if !u.active || u.health <= 0. { return true; }
                 consumer_operations+=256; // upper charge for bounded 256-entry lookup
                 let Some(fact)=capture.and_then(|c|c.units.get(&u.id.0)) else {return false;};
                 current_own_consumers.push(fact.clone());
+                let Some(work)=fact.work.as_ref().filter(|w|w.tick==s.tick.0 && w.side==self.side
+                    && w.unit==u.id.0 && w.definition==fact.definition) else {return false;};
+                if work.repair_target.is_some() || work.unsupported_reclaim {return false;}
+                if let Some(project)=work.construction_project {
+                    // Current Native construction must be covered by the exact
+                    // bridge recipe or its already-counted Assist contribution.
+                    consumer_operations+=256; // bounded bridge prefix; absence remains Unknown
+                    if work.reclaim_target.is_some() || !self.bridge.jobs().take(256).any(|j| {
+                        j.project().is_some_and(|p|p.0==project) && j.progress()<1.
+                            && (j.builder()==u.id || (counted_assistants.contains(&u.id)
+                                && self.utility.get(&u.id).is_some_and(|(c,_)|c.destination.is_none()
+                                    && j.frame().is_some_and(|f|c.work==BuilderWorkKind::Assist{target:f}))))
+                    }) {return false;}
+                }
+                let desired=self.utility.get(&u.id);
+                match work.reclaim_target {
+                    Some(target)=>{
+                        if work.construction_project.is_some() || !desired.is_some_and(|(c,_)|
+                            c.destination.is_none() && c.work==BuilderWorkKind::Reclaim{target:UnitId(target)}) {return false;}
+                        current_reclaim=true;
+                    },
+                    None=>if desired.is_some_and(|(c,_)|matches!(c.work,BuilderWorkKind::Reclaim{..})) {return false;},
+                }
                 self.siting.catalog.get_by_name(&u.definition).is_some_and(|(id,d)| {
                     fact.definition==id.0 && !fact.paid_cloak_active
                         && d.weapons.len() <= 64 && d.weapons.iter().all(|w| {
@@ -412,13 +436,14 @@ impl OpeningHost {
                             w.energy_cost == 0. && w.metal_cost == 0. && w.shield_power_regen_energy == 0.
                         })
                 })
-            }) && !self.utility.values().any(|(choice,_)| {
-                matches!(choice.work, BuilderWorkKind::Reclaim { .. })
             });
             let net = forecast.income.energy - forecast.upkeep.energy - forecast.committed.energy;
             let row = resource_coupled_power::forecast(PowerForecastRecord {
                 tick:s.tick, physical_tick:self.physical_tick,
                 basis:PowerForecastBasis::ConstantObservedRates,
+                energy_demand_basis:if current_reclaim {resource_coupled_power::PowerEnergyDemandBasis::NominalCurrentRecipes}
+                    else {resource_coupled_power::PowerEnergyDemandBasis::MetalConstrainedCurrentRates},
+                workset_condition:current_reclaim.then_some(resource_coupled_power::PowerWorksetCondition::CurrentRecipesHeldConstant),
                 outcome:PowerForecastOutcome::Unavailable, reason:PowerForecastReason::None,
                 legacy_power_needed:net < 0. && forecast.stocks.energy < -net*cfg.energy_buffer_seconds,
                 horizon_seconds:cfg.energy_buffer_seconds.min(self.limit.0.saturating_sub(s.tick.0) as f64 / 30.),
@@ -470,7 +495,18 @@ impl OpeningHost {
         } else {
             super::super::rank_economic_construction_with_census
         };
-        let offers=if cfg.node_bound_extractor_sites {
+        let mut site_witness=self.investment.site_witnesses.as_ref()
+            .map(|_|investment_site_witness::PassSiteWitness::default());
+        let offers=if site_witness.is_some() {
+            let facts=cfg.node_bound_extractor_sites.then(||self.extractor_node_facts(s,None));
+            let mut sites=vec![];
+            let offers=crate::opening::economy::economic_construction_for_host_with_site_witness(
+                s,&self.siting.map,&self.siting.catalog,&cfg,&forecast,self.home,self.limit.0,
+                &busy,&claimed,&losses,&self.reservations_for(None),eligible_nodes.as_ref(),
+                census.as_mut(),whole_job,facts.as_ref(),power_override,&mut sites,site_witness.as_mut())?;
+            if cfg.node_bound_extractor_sites {self.install_extractor_sites(sites);}
+            offers
+        } else if cfg.node_bound_extractor_sites {
             let facts=self.extractor_node_facts(s,None);
             let mut sites=vec![];
             let offers=if power_override.is_some() {
@@ -645,6 +681,7 @@ impl OpeningHost {
             if capture_census { census } else { None },
             "offer_pass_evaluated",
         );
+        self.investment.pending_site_witness=site_witness;
         let Some(choice) = self.choose_investment_offer(s, &forecast, &legal, &busy)? else {
             return Ok(());
         };
@@ -782,7 +819,9 @@ impl OpeningHost {
             return Ok(true);
         };
         let losses = self.lost_sites.values().cloned().collect::<Vec<_>>();
-        let result = super::super::assess_construction_site(
+        let mut safety_trace = (self.construction_safety.is_some() && index < self.initial_plan_len)
+            .then(super::super::ConstructionSafetyTrace::default);
+        let result = super::super::security::assess_construction_site_with_capture(
             s,
             &self.siting.map,
             &self.siting.catalog,
@@ -794,10 +833,28 @@ impl OpeningHost {
             &cfg.safety,
             &losses,
             &self.reservations_for(Some(index)),
+            safety_trace.as_mut(),
         )?;
         let job = JobId(1 + index as u64 + self.side as u64 * 1_000_000);
         let status_changed =
             self.last_site_status.insert(index, result.status) != Some(result.status);
+        if !result.dispatchable()
+            && let (Some(capture), Some(trace)) = (&mut self.construction_safety, safety_trace)
+        {
+            // Several nominations can share the same refusal status. Keep the
+            // preferred footprint evidence even if a different site got there first.
+            let preferred_footprint = trace.refusal_branch == super::super::SafetyRefusalBranch::SiteFootprint
+                && self.plans.get(index).is_some_and(|original| {
+                    original.siting.is_some() && original.position == step.position
+                });
+            if status_changed || (preferred_footprint && !capture.records.iter().any(|row| {
+                row.job == Some(job) && row.builder == builder
+                    && row.trace.requested_site == Some(step.position)
+                    && row.trace.refusal_branch == trace.refusal_branch
+            })) {
+                capture.record_mandatory_refusal(s.tick, job, builder, &step.definition, result.status, trace);
+            }
+        }
         if status_changed {
             self.economic_decisions.push(EconomicDecisionRecord {
                 tick: s.tick,
@@ -918,6 +975,21 @@ impl OpeningHost {
         if self.economic.is_none() || !s.tick.0.is_multiple_of(15) {
             return Ok(());
         }
+        if let Some(runtime) = &mut self.bounded_builder_escape {
+            let current = super::super::bounded_builder_escape::input_capacity(
+                s.map_size, s.units.len(), s.contacts.len(), self.siting.map.static_blockers.len(),
+            ) && self.team.validate_opening_observation(s).is_ok();
+            runtime.reconcile(s.tick, |builder, epoch| {
+                current && s.own(builder).is_some_and(|u| u.active && u.health > 0. && u.role == UnitRole::Builder)
+                    && self.team.opening_member_ready(builder)
+                    && self.team.roster().token(builder).is_some_and(|t| t.owner == ControllerId(3) && t.epoch == epoch)
+            });
+        }
+        let monitor_capture_scope = self.construction_safety.is_some() && self.submitted.len() < self.initial_plan_len;
+        if monitor_capture_scope
+            && let Some(capture) = &mut self.construction_safety {
+                capture.monitor_unsubmitted_prefix_passes = capture.monitor_unsubmitted_prefix_passes.saturating_add(1);
+            }
         self.sample_construction_risk(s);
         let unknown = self
             .siting
@@ -1017,19 +1089,47 @@ impl OpeningHost {
         }
         self.retreating = unsafe_builders;
         for builder in self.retreating.clone() {
+            if monitor_capture_scope
+                && let Some(capture) = &mut self.construction_safety {
+                    capture.monitor_unsubmitted_prefix_attempts = capture.monitor_unsubmitted_prefix_attempts.saturating_add(1);
+                }
             let own = s.own(builder).expect("active retreat actor");
             let radius = s
                 .profiles
                 .get(&own.definition)
                 .map_or(16., |p| p.combat.radius);
+            // A still-unsubmitted mandatory prefix is necessarily pre-bootstrap.
+            // This diagnostic gate only reads existing queue/capture state.
+            let mut monitor_trace = (monitor_capture_scope
+                && self.construction_safety.as_ref().is_some_and(|c| c.wants_monitor(builder)))
+                .then(|| {
+                    let mut trace = super::super::ConstructionSafetyTrace { goals_not_evaluated: 5, ..Default::default() };
+                    trace.builder(own, radius);
+                    trace
+                });
             let discs = if let Some(discs) = self.risk.discs.get(&builder) {
+                if let Some(trace) = &mut monitor_trace {
+                    trace.copy_escape_discs(discs, super::super::SafetyDiscProvenance::RiskRuntimeCopy);
+                }
                 discs.clone()
             } else {
+                let scan_capture = monitor_trace.as_mut().map(|trace| {
+                    trace.disc_provenance = Some(super::super::SafetyDiscProvenance::ActorScan);
+                    trace.body_scan.insert(super::super::SafetyThreatScan::new(Some(unknown),
+                        super::super::SafetyBoundProvenance::ClosedCatalogDamagingMaximum))
+                });
                 let super::super::ThreatScan::Discs(discs) =
-                    super::super::scan_threats(s, radius, Some(unknown))?
+                    super::super::builder_work::scan_threats_with_capture(s, radius, Some(unknown), scan_capture)?
                 else {
+                    if let (Some(capture), Some(mut trace)) = (&mut self.construction_safety, monitor_trace) {
+                        trace.monitor_outcome = Some("scan_unbounded".into());
+                        capture.record_monitor(s.tick, builder, trace);
+                    }
                     continue;
                 };
+                if let Some(trace) = &mut monitor_trace {
+                    trace.copy_escape_discs(&discs, super::super::SafetyDiscProvenance::ActorScan);
+                }
                 discs
             };
             let escaping = |a: Point2, b: Point2| {
@@ -1043,33 +1143,44 @@ impl OpeningHost {
                 })
             };
             let mut destination = None;
-            for offset in [
+            for (goal_index, offset) in [
                 Point2::new(0., 0.),
                 Point2::new(-160., 0.),
                 Point2::new(160., 0.),
                 Point2::new(0., -160.),
                 Point2::new(0., 160.),
-            ] {
+            ].into_iter().enumerate() {
                 let goal = Point2::new(self.home.x + offset.x, self.home.z + offset.z);
-                if !super::super::segment_clear(&discs, goal, goal) {
+                let endpoint_clear = super::super::segment_clear(&discs, goal, goal);
+                if let Some(trace) = &mut monitor_trace { trace.goal(goal_index, goal, endpoint_clear); }
+                if !endpoint_clear {
                     continue;
                 }
-                if let Some(path) = super::super::security::body_route(
+                let original_path = super::super::security::body_route(
                     s,
                     &self.siting.map,
                     &self.siting.catalog,
                     builder,
                     goal,
                     escaping,
-                )? {
+                )?;
+                if let Some(path) = original_path {
                     destination = path
                         .into_iter()
                         .skip(1)
                         .find(|p| own.position.distance(*p) > 0.5);
+                    if let Some(trace) = &mut monitor_trace { trace.route_result(true, destination); }
                     if destination.is_some() {
                         break;
                     }
-                }
+                } else if let Some(trace) = &mut monitor_trace { trace.route_result(false, None); }
+            }
+            if let Some(trace) = &mut monitor_trace {
+                // This records the unchanged original five-goal producer only.
+                trace.monitor_outcome = Some(if destination.is_some() { "selected_destination" } else { "goals_exhausted" }.into());
+            }
+            if destination.is_none() && self.bounded_builder_escape.is_some() {
+                destination = self.bounded_escape_destination(s, builder, radius, unknown, &discs);
             }
             if let Some(destination) = destination {
                 let epoch = self
@@ -1109,8 +1220,56 @@ impl OpeningHost {
                             .into(),
                 });
             }
+            if let (Some(capture), Some(trace)) = (&mut self.construction_safety, monitor_trace) {
+                capture.record_monitor(s.tick, builder, trace);
+            }
         }
         Ok(())
+    }
+    /// Additional proposals only; original actual-pose/site admission retains Build authority.
+    fn bounded_escape_destination(
+        &mut self,
+        s: &ActorSnapshot,
+        builder: UnitId,
+        radius: f32,
+        unknown: f32,
+        original_discs: &[super::super::ThreatDisc],
+    ) -> Option<Point2> {
+        use super::super::bounded_builder_escape as extra;
+        if s.tick >= self.limit || original_discs.len() > extra::MAX_DISCS
+            || !extra::input_capacity(s.map_size, s.units.len(), s.contacts.len(), self.siting.map.static_blockers.len())
+            || self.team.validate_opening_observation(s).is_err()
+            || !self.team.opening_member_ready(builder)
+        { return None; }
+        let token = self.team.roster().token(builder)?;
+        if token.owner != ControllerId(3) { return None; }
+        let own = s.own(builder).filter(|u| u.active && u.health > 0. && u.role == UnitRole::Builder)?;
+        if !self.bounded_builder_escape.as_mut()?.begin(builder, token.epoch, s.tick, own.position) {
+            return None;
+        }
+        let mut full_discs = original_discs.to_vec();
+        if self.risk.discs.contains_key(&builder) {
+            // Preserve risk restrictions AND the unchanged full catalog-bound actor union.
+            let Ok(super::super::ThreatScan::Discs(actor_discs)) =
+                super::super::scan_threats(s, radius, Some(unknown)) else { return None; };
+            if full_discs.len().saturating_add(actor_discs.len()) > extra::MAX_DISCS { return None; }
+            full_discs.extend(actor_discs);
+        }
+        for goal in extra::nominate(&full_discs, own.position, s.map_size, radius)
+            .into_iter().take(extra::MAX_ROUTES_PER_PASS)
+        {
+            // Unknown/failed routes spend work and never acquire movement permission.
+            if !self.bounded_builder_escape.as_mut()?.route(builder) { break; }
+            let Ok(Some(path)) = super::super::security::body_route(
+                s, &self.siting.map, &self.siting.catalog, builder, goal,
+                |a,b| extra::escapes(&full_discs,a,b),
+            ) else { continue; };
+            let Some(destination) = path.into_iter().skip(1).find(|p| own.position.distance(*p) > 0.5)
+                else { continue; };
+            if self.bounded_builder_escape.as_mut()?.moved(builder) { return Some(destination); }
+            break;
+        }
+        None
     }
     pub(super) fn update_build_priorities(
         &mut self,
@@ -1613,4 +1772,5 @@ mod tests {
     }
     include!("reposition_wake_tests.rs");
     include!("refill_wake_tests.rs");
+    include!("refill_budget_host_tests.rs");
 }

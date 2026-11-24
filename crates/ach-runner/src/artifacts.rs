@@ -392,6 +392,11 @@ pub(crate) fn fire_target_overrides(config: &EpisodeConfig) -> Vec<serde_json::V
                 disclosure["contract"] = "mission-target-first-v1".into();
                 disclosure["target_priority"] = "diagnostic per-unit override only after unchanged current CombatPositioner-focus shooter eligibility: prefer the exact active Raid Destroy mission target only when it is current LOS/radar/sonar, alive if known, in the mission region, has position error at most 64, and distance plus error is within this shooter's observed range; otherwise request the existing combat focus; no cohort or movement change".into();
             }
+            if bot.shared_fire_target == ach_core::SharedFireTarget::RaidStrikeTargetFirst {
+                disclosure["contract"] = "raid-strike-target-first-v1".into();
+                disclosure["target_priority"] = "Direct Spearhead and Pincer flank squads in Commit or Engaged may prefer the current identified living Raid Destroy objective within their own guarded observed range, independently of screen reach. No movement or pursuit change.".into();
+                disclosure["focus_eligibility"] = "The ordinary focus remains unchanged; strike eligibility is checked separately against the exact ordered objective, with current identified positive-health observation in region and position error at most 48.".into();
+            }
             disclosure
         })
         .collect()
@@ -909,8 +914,35 @@ fn write_replay_exports(output:&Path,replay:&serde_json::Value,format:ArtifactFo
     if format==ArtifactFormat::Viewer&& let Some(html)=html {fs::write(output.join("replay.html"),html)?;}
     Ok(())
 }
-
-pub(crate) fn write_artifacts_with_format(output:&Path,c:&EpisodeConfig,r:&EpisodeResult,format:ArtifactFormat)->Result<(),Error> {
+fn bind_trace_capacity(manifest:&mut serde_json::Value,capacity:Option<usize>)->Result<(),Error> {
+    if let Some(bytes)=capacity {
+        ach_minibar::team_host::input_trace::validate_trace_capacity(bytes)?;
+        if bytes!=ach_minibar::team_host::input_trace::MAX_TRACE_BYTES {
+            manifest["team_input_trace_capture"]=serde_json::json!({"schema_version":1,"max_bytes":bytes,
+                "max_record_bytes":ach_minibar::team_host::input_trace::MAX_RECORD_BYTES});
+        }
+    }
+    Ok(())
+}
+#[cfg(test)]
+mod trace_capacity_manifest_tests {
+    use super::*;
+    #[test]
+    fn default_capacity_is_absent_and_nondefault_capacity_is_exactly_bound() {
+        let old=serde_json::json!({"schema_version":1,"artifact_format":"machine-full-json-v1"});
+        for option in [None,Some(128*1024*1024)] {
+            let mut actual=old.clone();bind_trace_capacity(&mut actual,option).unwrap();
+            assert_eq!(actual,old);
+        }
+        let mut actual=old.clone();bind_trace_capacity(&mut actual,Some(256*1024*1024)).unwrap();
+        assert_eq!(actual["team_input_trace_capture"],serde_json::json!({
+            "schema_version":1,"max_bytes":268435456,"max_record_bytes":4194304}));
+        let mut refused=old.clone();assert!(bind_trace_capacity(&mut refused,Some(536870913)).is_err());
+        assert_eq!(refused,old);
+    }
+}
+pub(crate) fn write_artifacts_with_trace_capacity(output:&Path,c:&EpisodeConfig,r:&EpisodeResult,format:ArtifactFormat,capacity:Option<usize>)->Result<(),Error> {
+    if let Some(bytes)=capacity {ach_minibar::team_host::input_trace::validate_trace_capacity(bytes)?;}
     // Reconstruct and verify before creating any output artifact.
     let capture = ach_minibar::replay::capture_replay(c, &r.actions, &r.state_hashes)?;
     let replay = crate::inspector::payload(c, capture, &r.decisions, &r.summary)?;
@@ -928,6 +960,7 @@ pub(crate) fn write_artifacts_with_format(output:&Path,c:&EpisodeConfig,r:&Episo
     let fire_target_overrides = fire_target_overrides(c);
     let mut manifest = serde_json::json!({"schema_version":1,"bot":"Adaptive Command Hierarchy","bundle":bundle,"actor_schema":1,"executor_version":executor,"mechanics":"MiniBAR approximate; BAR fidelity unverified","fixture_data":if c.catalog_path.is_none(){"illustrative synthetic units, not BAR stats"}else{"explicit external catalog"},"configuration":effective_configuration,"configuration_identity_version":2,"configuration_fingerprint":fingerprint(&config),"fingerprint_algorithm":"fnv1a64","catalog_fingerprint":external_fingerprint(&c.catalog_path)?,"map_fingerprint":external_fingerprint(&c.map_path)?,"build":build_identity(),"executable":executable_identity()?,"current_worktree":{"identity_stage":"artifact-write","ach":identity(&root)?,"minibar":identity(&minibar)?},"profiling":r.profile,"known_limits":["Loaded weights do not establish learned superiority; compare matched baselines","No BAR/Recoil validation","No explicit focus-fire in bounded formations; uses engine auto acquisition","Fixture ground combat only; no allied-platoon strategy or special abilities","Actor completion and referee outcome can disagree"],"views":{"decisions.jsonl":"side-tagged legal actor decisions","referee.json":"authoritative evaluation, never actor input","actions.jsonl":"actual side-tagged engine orders"}});
     if format==ArtifactFormat::Machine {manifest["artifact_format"]="machine-full-json-v1".into();}
+    bind_trace_capacity(&mut manifest,capacity)?;
     if let Some(team) = team_disclosure(c)? {
         manifest["team"] = team;
         manifest["known_limits"][0] = "Deterministic Operations is not learned; child weights do not establish learned superiority; compare matched baselines".into();
@@ -939,6 +972,11 @@ pub(crate) fn write_artifacts_with_format(output:&Path,c:&EpisodeConfig,r:&Episo
             .any(|bot| bot.shared_fire_target == ach_core::SharedFireTarget::MissionTargetFirst)
         {
             manifest["known_limits"][2] = "The diagnostic mission-target-first-v1 requests a soft per-unit mission-target preference after unchanged combat-focus eligibility, falling back to that focus; native mount, arc, reload, obstruction, and other launch gates still apply, so objective fire is not guaranteed; other enabled sides retain their disclosed preference contract".into();
+        }
+        if c.effective_bots()
+            .any(|bot| bot.shared_fire_target == ach_core::SharedFireTarget::RaidStrikeTargetFirst)
+        {
+            manifest["known_limits"][2] = "The opt-in raid-strike-target-first-v1 is a soft fire preference for each qualified strike unit, independent of its screen reach. Native firing gates still apply. Each side discloses its own fire preference contract.".into();
         }
         manifest["fire_target_overrides"] = fire_target_overrides.into();
     }

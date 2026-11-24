@@ -4,7 +4,7 @@ This guide preserves historical fixed-curriculum experiments and their exact-res
 
 The campaign tools freeze a trainer, model and inputs, run finite chunks, and stop when the generation, time, disk or progress limit is reached. They resume the same optimizer and preserve the child's actual exit code.
 
-The retained 64-input research initializer passes all 40 historical goal/casualty checks and 12 of 28 new cases, versus 10 for the old initializer. Its paired fixed-center seed reaches 10; the improvement covers two combat seeds in one geometry. Sixteen new cases remain unresolved. The completed 32-generation comparison binding all 68 cases retained competence but added no further mission successes. A day-long extension of that recipe is not recommended. See [current readiness](../agent-board/completed/ACH-1019-extended-training-readiness.md).
+The retained 64-input research initializer passes all 40 historical goal/casualty checks and 12 of 28 new cases, versus 10 for the old initializer. Its paired fixed-center seed reaches 10; the improvement covers two combat seeds in one geometry. Sixteen new cases remain unresolved. The completed 32-generation comparison binding all 68 cases retained competence but added no further mission successes. A day-long extension of that recipe is not recommended. See [current readiness](../agent-board/completed/2026-10.md#ach-1019).
 
 Recovery can leave gaps in the history log even when the optimizer checkpoint has advanced. History is an operational record, not checkpoint authority: a missing history row does not prove a missing update, and campaign decisions do not read that log. This is an accepted visibility limitation; use the owned completion receipt and checkpoint for progress.
 
@@ -50,4 +50,4 @@ A plateau stops a seed when its constraint key has not improved for the configur
 
 Once a recipe demonstrates continued useful improvement and passes the readiness gates, prepare a new campaign with the qualified initializer, `--hours 24`, a suitable generation ceiling and a longer patience limit. Do not merely extend a failed frozen recipe or reuse an output name. Training stores compact metrics/checkpoints rather than a replay per episode; request ordinary full replays only for selected review cases.
 
-For lower-level contracts and tests, see the [controller report](../agent-board/completed/ACH-1025-report.md), [policy interface](../agent-board/completed/ACH-1020-policy-interface-v2.md), [search](../agent-board/completed/ACH-1021-feasible-search.md), and the [gradient reference](GRADIENT-TRAINING.md).
+For lower-level contracts and tests, see the [controller report](../agent-board/completed/2026-10.md#ach-1025), [policy interface](../agent-board/completed/2026-10.md#ach-1020), [search](../agent-board/completed/2026-10.md#ach-1021), and the [gradient reference](GRADIENT-TRAINING.md).

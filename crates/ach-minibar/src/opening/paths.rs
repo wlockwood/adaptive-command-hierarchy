@@ -207,11 +207,7 @@ pub fn register_opening_path_call(
             )));
         }
     }
-    let wind = config
-        .adaptive_energy
-        .as_ref()
-        .map(|p| file_hash(&p.wind_contract_path))
-        .transpose()?;
+    let wind = config.wind_contract_path().map(file_hash).transpose()?;
     if wind != contract.wind_contract_sha256 {
         return Err(err("path contract wind input mismatch"));
     }

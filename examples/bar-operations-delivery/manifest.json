@@ -1,0 +1,5105 @@
+{
+  "schema": "ach-operations-delivery-fixtures-v1",
+  "horizon_ticks": 9000,
+  "model_constants": {
+    "ticks_per_second": 30,
+    "max_horizon_ticks": 9000,
+    "defend_value": 70.0,
+    "raid_value": 400.0,
+    "survey_radius": 700.0,
+    "assembly_radii": [
+      256,
+      128,
+      64,
+      32
+    ],
+    "assembly_min_distance": 300.0,
+    "assembly_margin": 32.0,
+    "footprint_scale": 8.0,
+    "strategic_poll_ticks": 150,
+    "operations_interval_ticks": 30,
+    "value_energy_divisor": 60.0,
+    "supply_window_seconds": 8.0,
+    "max_units_per_request": 1,
+    "postures": {
+      "ExpandEconomy": {
+        "economy_share": 0.75,
+        "defense_priority": 120,
+        "raid_priority": 80,
+        "defense_multiplier": 1.0,
+        "raid_multiplier": 0.5
+      },
+      "ReinforceDefense": {
+        "economy_share": 0.25,
+        "defense_priority": 200,
+        "raid_priority": 100,
+        "defense_multiplier": 1.5,
+        "raid_multiplier": 0.5
+      },
+      "ApplyPressure": {
+        "economy_share": 0.25,
+        "defense_priority": 140,
+        "raid_priority": 180,
+        "defense_multiplier": 1.0,
+        "raid_multiplier": 1.5
+      },
+      "RecoverEnergy": {
+        "economy_share": 1.0,
+        "defense_priority": 180,
+        "raid_priority": 60,
+        "defense_multiplier": 1.0,
+        "raid_multiplier": 0.25
+      }
+    },
+    "source_refs": {
+      "defend_value, raid_value, survey_radius": "crates/ach-minibar/src/opening/runner.rs OpeningOperationsConfig (70.0, 400.0, 700.0)",
+      "assembly rule": "crates/ach-minibar/src/opening/operations.rs OpeningOperations::assembly",
+      "posture table": "crates/ach-core/src/strategic_opening.rs (match posture)",
+      "offer ordering, value, gate": "crates/ach-core/src/capability_supply.rs candidates()",
+      "max_units 1": "crates/ach-minibar/src/opening/capability_runner.rs (SupplyDemand.max_units: 1)",
+      "ETA formula": "crates/ach-core/src/brains/quartermaster.rs (build_time/power + distance/speed) * 30",
+      "ticks_per_second": "crates/ach-core/src/opening_temporal.rs (TemporalOpening::new(30))",
+      "strategic poll": "crates/ach-core/src/strategic_opening.rs StrategicOpeningConfig::default 150"
+    }
+  },
+  "opponent": {
+    "id": "armada-scripted-two-front",
+    "policy": "Scripted Operations with side-1 macro and economy unset",
+    "composition": [
+      "armpw",
+      "armpw",
+      "armwar",
+      "armflea"
+    ]
+  },
+  "source_data": {
+    "declared_shared_across_splits": [
+      "catalog"
+    ],
+    "catalog": "examples/bar-opening/strategic-v1/inputs/catalog.json"
+  },
+  "lineage": {
+    "exposed_registry": {
+      "sources": [
+        "examples/bar-opening/**/*.json"
+      ],
+      "seeds": [
+        1104,
+        1105,
+        1133,
+        1168,
+        1169,
+        1226
+      ],
+      "start_pairs": [
+        [
+          [
+            640.0,
+            768.0
+          ],
+          [
+            2560.0,
+            1280.0
+          ]
+        ],
+        [
+          [
+            640.0,
+            768.0
+          ],
+          [
+            3456.0,
+            3328.0
+          ]
+        ]
+      ],
+      "scenario_names": [
+        "ACH bootstrap economic continuity: normal",
+        "ACH bootstrap economic continuity: resource-stress",
+        "ACH feasible strategic supply: normal",
+        "ACH feasible strategic supply: resource-stress",
+        "ACH protected expansion open baseline",
+        "ACH protected expansion open protected",
+        "ACH protected expansion open rolling",
+        "ACH protected expansion ridge baseline",
+        "ACH protected expansion ridge protected",
+        "ACH protected expansion ridge rolling",
+        "ACH side-scoped investment control: normal",
+        "ACH side-scoped investment control: resource-stress",
+        "ACH-1133 anonymous-outrange-enabled",
+        "ACH-1133 fragile-builder-enabled",
+        "ACH-1133 weak-raid-control",
+        "ACH-1133 weak-raid-enabled",
+        "ACH-1168 fe-calibration-risk-on",
+        "ACH-1168 fe-pressure-risk-off",
+        "ACH-1168 fe-pressure-risk-off-repeat",
+        "ACH-1168 fe-pressure-risk-on",
+        "ACH-1168 fe-pressure-risk-on-repeat",
+        "ACH-1226 strategic-v1 normal-disabled",
+        "ACH-1226 strategic-v1 normal-economy",
+        "ACH-1226 strategic-v1 normal-military",
+        "ACH-1226 strategic-v1 recovery-military",
+        "ACH-1226 strategic-v1 resource-stress-economy",
+        "ACH-1226 strategic-v1 resource-stress-military",
+        "Armada adaptive opening high-wind",
+        "Armada adaptive opening no-wind",
+        "Armada adaptive opening variable-wind",
+        "Armada commander mex and solar actual-income smoke",
+        "Armada commander no-build income control",
+        "Armada construction and actual income review",
+        "Armada five-minute compact qualification",
+        "Armada five-minute qualified lifecycle and terrain catalog",
+        "Armada integrated five-minute symmetric opening",
+        "Armada local cover versus mobile investment cover-force-a",
+        "Armada local cover versus mobile investment cover-force-b",
+        "Armada local cover versus mobile investment cover-force-held-seed",
+        "Armada parallel economy factory constructor and mixed-force qualification",
+        "Stage D layout0: choke side0 vs local-LLT",
+        "Stage D layout0: fortress side0 vs local-LLT",
+        "Stage D layout0: greed side0 vs local-LLT",
+        "Stage D layout0: no-defense side0 vs local-LLT",
+        "Stage D layout1: choke side1 vs local-LLT",
+        "Stage D layout1: fortress side1 vs local-LLT",
+        "Stage D layout1: greed side1 vs local-LLT",
+        "Stage D layout1: no-defense side1 vs local-LLT",
+        "refill-normal-event",
+        "refill-resource-stress-event"
+      ],
+      "map_content_hashes": [
+        "synthetic:ach-1123:high-wind",
+        "synthetic:ach-1123:no-wind",
+        "synthetic:ach-1123:variable-wind",
+        "synthetic:ach-opening-flat-v1:e7cbec9ca9617671beab8994e2029de1357aa5f35bb9017a84d7ea60373b3d2f",
+        "synthetic:ach-opening-placement-v1:33649c2908d053f6c48633558b3075085e38343288b29068039fb47c6b74ee40",
+        "synthetic:ach-opening-placement-v1:cbe02b8bab135414d04031b8faff32ab6119ecde8bb4e16e2ef22175978ee7ae",
+        "synthetic:ach-pressure-v2:5c8db1103a81e300c32583a53ed5ae30a95c35232c3637258fdb17a0f89b8364",
+        "synthetic:ach-protected-expansion:532e7b343956c8f9f549b318e4e67822dbc86239e7b9c64326258bd013113b62",
+        "synthetic:ach-protected-expansion:8cb51c3a36ee6b5d9c55c125be8b02409058f7459e084a8b9b638e3bc45380e7",
+        "synthetic:ach-strategic-v1:95948922300f7087eec775c17bc9000815bebe361d5698267b3f603096c4a971",
+        "synthetic:ach-strategic-v1:ead3d10ade7e79dcf2edd55f2858b221aff7a8ba835a2c6618d5cc7c4a70ce1a"
+      ]
+    },
+    "development": {
+      "derived_from": [],
+      "outcome_guided": false
+    },
+    "transfer": {
+      "derived_from": [],
+      "outcome_guided": false,
+      "frozen_before_development_outcomes": true
+    }
+  },
+  "timeline": {
+    "path": "development/east-extractor/legal-snapshot-timeline.json",
+    "canonical_sha256": "05f78c016cd00ed77c6ab1da3607187865c7c44d5d2a5003eb2bf5044771458a",
+    "raw_lf_sha256": "2e518c84344a5901bddf25a483fae5a422a0a72c97abf42295ff1775e16b7f51",
+    "family": "east-extractor"
+  },
+  "families": [
+    {
+      "id": "east-extractor",
+      "split": "development",
+      "role": "positive",
+      "scenario": "development/east-extractor/scenario.json",
+      "scenario_canonical_sha256": "53917f60a65351f157f7c9d7bbc02a75b71c68b592dd2a1734d6569cd0dccb73",
+      "scenario_raw_lf_sha256": "9f202f0daae5d440bde1bea470cd2077bb84559a6f87c244a24fa90ee25ad01c",
+      "catalog": {
+        "path": "development/inputs/catalog.json",
+        "canonical_sha256": "6b9f96e6cb670cd27af221c889db7508fec701f61082527babc9bfa063ca4d22",
+        "raw_lf_sha256": "e92377097eff2e496a5e3f9e556b232c4e5fa3be482ecb1fae24c4e3eb17c096"
+      },
+      "map": {
+        "path": "development/east-extractor/map.json",
+        "canonical_sha256": "cc1d7799138e6e529b4541732689331ebe785fe5aef6a3d6efe4e1ed863c3f69",
+        "raw_lf_sha256": "c57657566f9342e33b99e3a076d9f0258580af14149b075f5563beff2a8e529c"
+      },
+      "strategy": {
+        "primary_posture": "ReinforceDefense",
+        "postures_considered": [
+          "ReinforceDefense",
+          "ApplyPressure",
+          "ExpandEconomy",
+          "RecoverEnergy"
+        ]
+      },
+      "design": {
+        "lab_plan_index": 2,
+        "enemy_lab_plan_index": 2,
+        "defend_plan_indices": [
+          0,
+          1,
+          2
+        ],
+        "reserve_plan_indices": [
+          8
+        ],
+        "raid_expected": true,
+        "scout_plan_index": 9,
+        "enemy_radar_plan_index": 8
+      },
+      "assumptions": [
+        {
+          "id": "A_latch",
+          "kind": "estimate",
+          "value": 3300,
+          "bounds": [
+            2900,
+            3700
+          ],
+          "basis": "Initial jobs need construction, travel, production, activation, and a Strategy poll.",
+          "sensitivity": "A later latch postpones downstream decisions."
+        },
+        {
+          "id": "A_request_lag",
+          "kind": "estimate",
+          "value": 60,
+          "bounds": [
+            30,
+            90
+          ],
+          "basis": "One to three Operations polling intervals.",
+          "sensitivity": "Later requests shift production, assembly and the parent poll."
+        },
+        {
+          "id": "A_queue_wait",
+          "kind": "estimate",
+          "value": 60,
+          "bounds": [
+            0,
+            90
+          ],
+          "basis": "One factory and no planned side-0 production after bootstrap.",
+          "sensitivity": "Occupied lanes or a stock shortage reduce delivery slack."
+        },
+        {
+          "id": "A_reset_ticks",
+          "kind": "estimate",
+          "value": 45,
+          "bounds": [
+            30,
+            60
+          ],
+          "basis": "Explicit reset followed by a fresh adapter acknowledgment.",
+          "sensitivity": "Delivery remains pending if the acknowledgment is late."
+        },
+        {
+          "id": "A_contribution_min",
+          "kind": "estimate",
+          "value": 120,
+          "bounds": [
+            120,
+            180
+          ],
+          "basis": "Four to six seconds of post-arrival opportunity.",
+          "sensitivity": "Longer contribution requirements shorten pressure and horizon margins."
+        },
+        {
+          "id": "A_report_latency",
+          "kind": "estimate",
+          "value": 30,
+          "bounds": [
+            30,
+            60
+          ],
+          "basis": "One to two Operations intervals to surface an observed effect.",
+          "sensitivity": "The subsequent Strategy poll is budgeted separately."
+        },
+        {
+          "id": "A_reach_straight_line",
+          "kind": "estimate",
+          "value": 1,
+          "bounds": [
+            1,
+            1
+          ],
+          "basis": "Level synthetic map with passable authored ground movement layers.",
+          "sensitivity": "Formation turns, avoidance and collision can increase travel time."
+        },
+        {
+          "id": "A_headroom_free_fraction",
+          "kind": "estimate",
+          "value": 0.85,
+          "bounds": [
+            0.8,
+            1.0
+          ],
+          "basis": "Capped expansion slots and a bounded initial program.",
+          "sensitivity": "Reduced headroom can change the queued recipe or reject a request."
+        },
+        {
+          "id": "A_stream_committed",
+          "kind": "estimate",
+          "value": 8,
+          "bounds": [
+            0,
+            12
+          ],
+          "basis": "Provisional available-income deduction after five solar plants activate.",
+          "sensitivity": "Additional active draw can exclude the expensive Raid product."
+        },
+        {
+          "id": "A_enemy_release_offset",
+          "kind": "estimate",
+          "value": 1040,
+          "bounds": [
+            920,
+            1190
+          ],
+          "basis": "The first combat step has an authored earliest start and follows enemy factory activation.",
+          "sensitivity": "A later release pushes pressure toward the horizon."
+        },
+        {
+          "id": "A_pressure_dispatch",
+          "kind": "estimate",
+          "value": 1,
+          "bounds": [
+            0,
+            1
+          ],
+          "basis": "Radar supplies regional awareness and the fielded scout can establish current visual contact.",
+          "sensitivity": "The scripted opponent can keep reserve at home if it lacks an actionable contact."
+        },
+        {
+          "id": "A_pressure_duration_min",
+          "kind": "estimate",
+          "value": 1200,
+          "bounds": [
+            900,
+            1500
+          ],
+          "basis": "Two light combat units and one medium unit can sustain contact after reconnaissance.",
+          "sensitivity": "Fast defeat, retreat or missing contact can eliminate the contribution window."
+        }
+      ],
+      "arms": [
+        {
+          "mode": "scripted_feasible_supply",
+          "path": "development/east-extractor/scripted_feasible_supply.json",
+          "sha256_canonical": "efe783fc04a401b40878fe51f3d3020c7d7e31b8c3af8fd23f63ee1a9a46cbc6"
+        },
+        {
+          "mode": "operations_delivery_v1",
+          "path": "development/east-extractor/operations_delivery_v1.json",
+          "sha256_canonical": "92e9abce5f7440f601e19408a6207e6a30521c1a8577587842f777ddd000f381"
+        }
+      ],
+      "computed": {
+        "facts": {
+          "base_separation": 1730.6646122227148,
+          "lab_to_enemy_lab": 1248.9227358007379,
+          "plan_cost_side0": {
+            "metal": 1450.0,
+            "energy": 3150.0
+          },
+          "plan_cost_side1": {
+            "metal": 1834.0,
+            "energy": 7780.0
+          },
+          "investment_limit": {
+            "metal": 2700.0,
+            "energy": 18000.0
+          },
+          "headroom_after_plan": {
+            "metal": 1250.0,
+            "energy": 14850.0
+          },
+          "products": {
+            "armpw": {
+              "value": 69.0,
+              "metal": 54.0,
+              "energy": 900.0,
+              "build_time": 1650.0,
+              "build_ticks": 330,
+              "speed": 87.0,
+              "range": 180.0,
+              "nominal_dps": 90.0,
+              "stream_energy_per_second": 81.81818181818181
+            },
+            "armrock": {
+              "value": 136.66666666666666,
+              "metal": 120.0,
+              "energy": 1000.0,
+              "build_time": 2010.0,
+              "build_ticks": 402,
+              "speed": 50.7,
+              "range": 475.0,
+              "nominal_dps": 41.31578947368421,
+              "stream_energy_per_second": 74.6268656716418
+            },
+            "armwar": {
+              "value": 321.6666666666667,
+              "metal": 270.0,
+              "energy": 3100.0,
+              "build_time": 4200.0,
+              "build_ticks": 840,
+              "speed": 45.0,
+              "range": 325.0,
+              "nominal_dps": 183.33333333333334,
+              "stream_energy_per_second": 110.71428571428571
+            }
+          },
+          "rally": {
+            "defend:armmex@0": [
+              1138.105531413924,
+              789.7069197342356
+            ],
+            "defend:armmex@1": [
+              853.0551643588889,
+              1012.4656220135449
+            ],
+            "defend:armlab@2": [
+              1267.7963306037152,
+              984.180300426292
+            ],
+            "raid:enemy-lab": [
+              1267.7963306037152,
+              984.180300426292
+            ]
+          },
+          "observation": {
+            "target": [
+              2160.0,
+              944.0
+            ],
+            "target_distance_to_enemy_start": 208.61447696648477,
+            "target_inside_survey_region": true,
+            "scout_sight": 600.0,
+            "scout_plan_index": 9,
+            "own_los_margin_min": 958.9227358007379,
+            "own_radar_coverers_of_target": [],
+            "scout_path_to_los_point": 648.9227358007379,
+            "own_reachable_node_min_distance_to_enemy": 1366.7128447483033,
+            "enemy_staging_center": [
+              1804.6096390144958,
+              925.2952441586577
+            ],
+            "enemy_staging_los_margin_min": 349.09859351550847
+          },
+          "reserve": {
+            "count": 1,
+            "values": [
+              69.0
+            ],
+            "total_value": 69.0
+          }
+        },
+        "estimates": {
+          "energy_income_per_second": 124.0,
+          "postures": {
+            "ReinforceDefense": {
+              "economy_share": 0.25,
+              "military_allowance_est": {
+                "metal": 750.0000000000001,
+                "energy": 8910.000000000002
+              },
+              "gaps": [
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 200,
+                  "desired": 105.0,
+                  "ready": 69.0,
+                  "gap": 36.0
+                },
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 200,
+                  "desired": 105.0,
+                  "ready": 0.0,
+                  "gap": 105.0
+                },
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 200,
+                  "desired": 105.0,
+                  "ready": 0.0,
+                  "gap": 105.0
+                },
+                {
+                  "objective": "raid:enemy-lab",
+                  "kind": "raid",
+                  "priority": 100,
+                  "desired": 200.0,
+                  "ready": 0.0,
+                  "gap": 200.0
+                }
+              ],
+              "total_gap": 446.0,
+              "request": {
+                "objective": "defend:armmex@0",
+                "kind": "defend",
+                "gap": 36.0,
+                "offers": [
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 0.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 0.0,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 0.0,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  }
+                ],
+                "selected": "armpw",
+                "closes_fraction": 1.0
+              }
+            },
+            "ApplyPressure": {
+              "economy_share": 0.25,
+              "military_allowance_est": {
+                "metal": 750.0000000000001,
+                "energy": 8910.000000000002
+              },
+              "gaps": [
+                {
+                  "objective": "raid:enemy-lab",
+                  "kind": "raid",
+                  "priority": 180,
+                  "desired": 600.0,
+                  "ready": 69.0,
+                  "gap": 531.0
+                },
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 140,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 140,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 140,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                }
+              ],
+              "total_gap": 741.0,
+              "request": {
+                "objective": "raid:enemy-lab",
+                "kind": "raid",
+                "gap": 531.0,
+                "offers": [
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 209.33333333333331,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 394.33333333333337,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 462.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  }
+                ],
+                "selected": "armwar",
+                "closes_fraction": 0.6057752667922159
+              }
+            },
+            "ExpandEconomy": {
+              "economy_share": 0.75,
+              "military_allowance_est": {
+                "metal": 250.0,
+                "energy": 2970.0
+              },
+              "gaps": [
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 120,
+                  "desired": 70.0,
+                  "ready": 69.0,
+                  "gap": 1.0
+                },
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 120,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 120,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "raid:enemy-lab",
+                  "kind": "raid",
+                  "priority": 80,
+                  "desired": 200.0,
+                  "ready": 0.0,
+                  "gap": 200.0
+                }
+              ],
+              "total_gap": 341.0,
+              "request": {
+                "objective": "defend:armmex@0",
+                "kind": "defend",
+                "gap": 1.0,
+                "offers": [
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 0.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 0.0,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 0.0,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  }
+                ],
+                "selected": "armpw",
+                "closes_fraction": 1.0
+              }
+            },
+            "RecoverEnergy": {
+              "economy_share": 1.0,
+              "military_allowance_est": {
+                "metal": 0.0,
+                "energy": 0.0
+              },
+              "gaps": [
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 180,
+                  "desired": 70.0,
+                  "ready": 69.0,
+                  "gap": 1.0
+                },
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 180,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 180,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "raid:enemy-lab",
+                  "kind": "raid",
+                  "priority": 60,
+                  "desired": 100.0,
+                  "ready": 0.0,
+                  "gap": 100.0
+                }
+              ],
+              "total_gap": 241.0,
+              "request": {
+                "objective": "defend:armmex@0",
+                "kind": "defend",
+                "gap": 1.0,
+                "offers": [
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 0.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  },
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 0.0,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  },
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 0.0,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  }
+                ],
+                "selected": null,
+                "closes_fraction": 0.0
+              }
+            }
+          },
+          "pressure": {
+            "enemy_first_combat_gate_tick": 4040,
+            "enemy_release_floor_tick": 4370,
+            "enemy_travel_ticks": 525,
+            "start": {
+              "best": 4895,
+              "expected": 4895,
+              "worst": 5415.0
+            },
+            "end_conservative": 5795.0,
+            "enemy_to_ours_distance": 1522.1038072352358,
+            "enemy_radar_covers_our_start": true
+          },
+          "chain": {
+            "available": true,
+            "product": "armpw",
+            "objective": "defend:armmex@0",
+            "kind": "defend",
+            "price": {
+              "metal": 54.0,
+              "energy": 900.0
+            },
+            "qm_eta_ticks_formula": 435,
+            "production_ticks": 330,
+            "travel_to_rally_ticks": 105,
+            "march_to_target_ticks": 0,
+            "scout_discovery": null,
+            "best": {
+              "request": 2930.0,
+              "release": 3260.0,
+              "reset_done": 3290.0,
+              "assembly": 3395.0,
+              "on_target": 3395.0,
+              "contribution_end": 3515.0,
+              "parent_poll": 3695.0
+            },
+            "expected": {
+              "request": 3360.0,
+              "release": 3750.0,
+              "reset_done": 3795.0,
+              "assembly": 3900.0,
+              "on_target": 3900.0,
+              "contribution_end": 4020.0,
+              "parent_poll": 4200.0
+            },
+            "worst": {
+              "request": 3790.0,
+              "release": 4210.0,
+              "reset_done": 4270.0,
+              "assembly": 4375.0,
+              "on_target": 4375.0,
+              "contribution_end": 4555.0,
+              "parent_poll": 4765.0
+            }
+          },
+          "slack": {
+            "horizon_after_parent_poll_worst": 4235.0,
+            "reset_and_travel_before_pressure_start": 520.0,
+            "pressure_window": 720.0,
+            "required_pressure_ticks": 180.0,
+            "pressure_assumed_minus_required": 720.0,
+            "horizon_after_pressure_worst": 3195.0
+          },
+          "second_phase": {
+            "request": {
+              "objective": "raid:enemy-lab",
+              "kind": "raid",
+              "gap": 600.0,
+              "offers": [
+                {
+                  "definition": "armwar",
+                  "value": 321.6666666666667,
+                  "remaining": 278.3333333333333,
+                  "metal": 270.0,
+                  "energy": 3100.0,
+                  "gates": {
+                    "lifetime": true,
+                    "category": true,
+                    "stream": true
+                  },
+                  "passes": true
+                },
+                {
+                  "definition": "armrock",
+                  "value": 136.66666666666666,
+                  "remaining": 463.33333333333337,
+                  "metal": 120.0,
+                  "energy": 1000.0,
+                  "gates": {
+                    "lifetime": true,
+                    "category": true,
+                    "stream": true
+                  },
+                  "passes": true
+                },
+                {
+                  "definition": "armpw",
+                  "value": 69.0,
+                  "remaining": 531.0,
+                  "metal": 54.0,
+                  "energy": 900.0,
+                  "gates": {
+                    "lifetime": true,
+                    "category": true,
+                    "stream": true
+                  },
+                  "passes": true
+                }
+              ],
+              "selected": "armwar",
+              "closes_fraction": 0.5361111111111111
+            },
+            "gaps": [
+              {
+                "objective": "raid:enemy-lab",
+                "kind": "raid",
+                "priority": 180,
+                "desired": 600.0,
+                "ready": 0.0,
+                "gap": 600.0
+              },
+              {
+                "objective": "defend:armmex@0",
+                "kind": "defend",
+                "priority": 140,
+                "desired": 70.0,
+                "ready": 0.0,
+                "gap": 70.0
+              },
+              {
+                "objective": "defend:armmex@1",
+                "kind": "defend",
+                "priority": 140,
+                "desired": 70.0,
+                "ready": 0.0,
+                "gap": 70.0
+              },
+              {
+                "objective": "defend:armlab@2",
+                "kind": "defend",
+                "priority": 140,
+                "desired": 70.0,
+                "ready": 0.0,
+                "gap": 70.0
+              }
+            ],
+            "chain": {
+              "available": true,
+              "product": "armwar",
+              "objective": "raid:enemy-lab",
+              "kind": "raid",
+              "price": {
+                "metal": 270.0,
+                "energy": 3100.0
+              },
+              "qm_eta_ticks_formula": 1078,
+              "production_ticks": 840,
+              "travel_to_rally_ticks": 238,
+              "march_to_target_ticks": 379,
+              "scout_discovery": {
+                "best": 3208.0,
+                "expected": 3608.0,
+                "worst": 4008.0
+              },
+              "best": {
+                "request": 3725.0,
+                "release": 4565.0,
+                "reset_done": 4595.0,
+                "assembly": 4833.0,
+                "on_target": 5212.0,
+                "contribution_end": 5332.0,
+                "parent_poll": 5512.0
+              },
+              "expected": {
+                "request": 4260.0,
+                "release": 5160.0,
+                "reset_done": 5205.0,
+                "assembly": 5443.0,
+                "on_target": 5822.0,
+                "contribution_end": 5942.0,
+                "parent_poll": 6122.0
+              },
+              "worst": {
+                "request": 4855.0,
+                "release": 5785.0,
+                "reset_done": 5845.0,
+                "assembly": 6083.0,
+                "on_target": 6462.0,
+                "contribution_end": 6642.0,
+                "parent_poll": 6852.0
+              }
+            },
+            "horizon_after_parent_poll_worst": 2148.0
+          }
+        }
+      }
+    },
+    {
+      "id": "north-factory",
+      "split": "development",
+      "role": "positive",
+      "scenario": "development/north-factory/scenario.json",
+      "scenario_canonical_sha256": "f0e81e054b307f01455bd2ff9a64403f91a4f57aaa2a3160345fa0f637d50e96",
+      "scenario_raw_lf_sha256": "246eb56a8cdc25a313ef3dfcce86badd6718c5099ae5c52ed4ff7c0de74edc96",
+      "catalog": {
+        "path": "development/inputs/catalog.json",
+        "canonical_sha256": "6b9f96e6cb670cd27af221c889db7508fec701f61082527babc9bfa063ca4d22",
+        "raw_lf_sha256": "e92377097eff2e496a5e3f9e556b232c4e5fa3be482ecb1fae24c4e3eb17c096"
+      },
+      "map": {
+        "path": "development/north-factory/map.json",
+        "canonical_sha256": "200570d297f5edee3633096b76929f43d4e49ee7a3775069473ff6af366952ee",
+        "raw_lf_sha256": "a09e9f633a4868c42cb0d5845278eea2b904ab5bc164b170d7cd327f6ec6e4d3"
+      },
+      "strategy": {
+        "primary_posture": "ExpandEconomy",
+        "postures_considered": [
+          "ReinforceDefense",
+          "ApplyPressure",
+          "ExpandEconomy",
+          "RecoverEnergy"
+        ]
+      },
+      "design": {
+        "lab_plan_index": 2,
+        "enemy_lab_plan_index": 2,
+        "defend_plan_indices": [
+          2,
+          0,
+          1
+        ],
+        "reserve_plan_indices": [
+          8
+        ],
+        "raid_expected": true,
+        "scout_plan_index": 9,
+        "enemy_radar_plan_index": 8
+      },
+      "assumptions": [
+        {
+          "id": "A_latch",
+          "kind": "estimate",
+          "value": 3300,
+          "bounds": [
+            2900,
+            3700
+          ],
+          "basis": "Initial jobs need construction, travel, production, activation, and a Strategy poll.",
+          "sensitivity": "A later latch postpones downstream decisions."
+        },
+        {
+          "id": "A_request_lag",
+          "kind": "estimate",
+          "value": 60,
+          "bounds": [
+            30,
+            90
+          ],
+          "basis": "One to three Operations polling intervals.",
+          "sensitivity": "Later requests shift production, assembly and the parent poll."
+        },
+        {
+          "id": "A_queue_wait",
+          "kind": "estimate",
+          "value": 60,
+          "bounds": [
+            0,
+            90
+          ],
+          "basis": "One factory and no planned side-0 production after bootstrap.",
+          "sensitivity": "Occupied lanes or a stock shortage reduce delivery slack."
+        },
+        {
+          "id": "A_reset_ticks",
+          "kind": "estimate",
+          "value": 45,
+          "bounds": [
+            30,
+            60
+          ],
+          "basis": "Explicit reset followed by a fresh adapter acknowledgment.",
+          "sensitivity": "Delivery remains pending if the acknowledgment is late."
+        },
+        {
+          "id": "A_contribution_min",
+          "kind": "estimate",
+          "value": 120,
+          "bounds": [
+            120,
+            180
+          ],
+          "basis": "Four to six seconds of post-arrival opportunity.",
+          "sensitivity": "Longer contribution requirements shorten pressure and horizon margins."
+        },
+        {
+          "id": "A_report_latency",
+          "kind": "estimate",
+          "value": 30,
+          "bounds": [
+            30,
+            60
+          ],
+          "basis": "One to two Operations intervals to surface an observed effect.",
+          "sensitivity": "The subsequent Strategy poll is budgeted separately."
+        },
+        {
+          "id": "A_reach_straight_line",
+          "kind": "estimate",
+          "value": 1,
+          "bounds": [
+            1,
+            1
+          ],
+          "basis": "Level synthetic map with passable authored ground movement layers.",
+          "sensitivity": "Formation turns, avoidance and collision can increase travel time."
+        },
+        {
+          "id": "A_headroom_free_fraction",
+          "kind": "estimate",
+          "value": 0.85,
+          "bounds": [
+            0.8,
+            1.0
+          ],
+          "basis": "Capped expansion slots and a bounded initial program.",
+          "sensitivity": "Reduced headroom can change the queued recipe or reject a request."
+        },
+        {
+          "id": "A_stream_committed",
+          "kind": "estimate",
+          "value": 8,
+          "bounds": [
+            0,
+            12
+          ],
+          "basis": "Provisional available-income deduction after five solar plants activate.",
+          "sensitivity": "Additional active draw can exclude the expensive Raid product."
+        },
+        {
+          "id": "A_enemy_release_offset",
+          "kind": "estimate",
+          "value": 1280,
+          "bounds": [
+            1160,
+            1430
+          ],
+          "basis": "The first combat step has an authored earliest start and follows enemy factory activation.",
+          "sensitivity": "A later release pushes pressure toward the horizon."
+        },
+        {
+          "id": "A_pressure_dispatch",
+          "kind": "estimate",
+          "value": 1,
+          "bounds": [
+            0,
+            1
+          ],
+          "basis": "Radar supplies regional awareness and the fielded scout can establish current visual contact.",
+          "sensitivity": "The scripted opponent can keep reserve at home if it lacks an actionable contact."
+        },
+        {
+          "id": "A_pressure_duration_min",
+          "kind": "estimate",
+          "value": 1200,
+          "bounds": [
+            900,
+            1500
+          ],
+          "basis": "Two light combat units and one medium unit can sustain contact after reconnaissance.",
+          "sensitivity": "Fast defeat, retreat or missing contact can eliminate the contribution window."
+        }
+      ],
+      "arms": [
+        {
+          "mode": "scripted_feasible_supply",
+          "path": "development/north-factory/scripted_feasible_supply.json",
+          "sha256_canonical": "ede6e6785acdb459d4b70c6ed0db4c2a10cf714a239de7f7daa355e2c99d74c8"
+        },
+        {
+          "mode": "operations_delivery_v1",
+          "path": "development/north-factory/operations_delivery_v1.json",
+          "sha256_canonical": "15c2a2c465d8298c487fb36bdb64682a09b351c2044742a508d905d671097bbc"
+        }
+      ],
+      "computed": {
+        "facts": {
+          "base_separation": 1594.2295945063872,
+          "lab_to_enemy_lab": 1067.3331251301067,
+          "plan_cost_side0": {
+            "metal": 1450.0,
+            "energy": 3150.0
+          },
+          "plan_cost_side1": {
+            "metal": 1834.0,
+            "energy": 7780.0
+          },
+          "investment_limit": {
+            "metal": 2700.0,
+            "energy": 18000.0
+          },
+          "headroom_after_plan": {
+            "metal": 1250.0,
+            "energy": 14850.0
+          },
+          "products": {
+            "armpw": {
+              "value": 69.0,
+              "metal": 54.0,
+              "energy": 900.0,
+              "build_time": 1650.0,
+              "build_ticks": 330,
+              "speed": 87.0,
+              "range": 180.0,
+              "nominal_dps": 90.0,
+              "stream_energy_per_second": 81.81818181818181
+            },
+            "armrock": {
+              "value": 136.66666666666666,
+              "metal": 120.0,
+              "energy": 1000.0,
+              "build_time": 2010.0,
+              "build_ticks": 402,
+              "speed": 50.7,
+              "range": 475.0,
+              "nominal_dps": 41.31578947368421,
+              "stream_energy_per_second": 74.6268656716418
+            },
+            "armwar": {
+              "value": 321.6666666666667,
+              "metal": 270.0,
+              "energy": 3100.0,
+              "build_time": 4200.0,
+              "build_ticks": 840,
+              "speed": 45.0,
+              "range": 325.0,
+              "nominal_dps": 183.33333333333334,
+              "stream_energy_per_second": 110.71428571428571
+            }
+          },
+          "rally": {
+            "defend:armlab@2": [
+              985.9707344300417,
+              2349.066629456097
+            ],
+            "defend:armmex@0": [
+              741.2411461738604,
+              2472.0548905798905
+            ],
+            "defend:armmex@1": [
+              953.1981666516018,
+              2747.699177282001
+            ],
+            "raid:enemy-lab": [
+              985.9707344300417,
+              2349.066629456097
+            ]
+          },
+          "observation": {
+            "target": [
+              1200.0,
+              1664.0
+            ],
+            "target_distance_to_enemy_start": 307.7661449867415,
+            "target_inside_survey_region": true,
+            "scout_sight": 600.0,
+            "scout_plan_index": 9,
+            "own_los_margin_min": 777.3331251301067,
+            "own_radar_coverers_of_target": [],
+            "scout_path_to_los_point": 467.33312513010674,
+            "own_reachable_node_min_distance_to_enemy": 1255.8216433873083,
+            "enemy_staging_center": [
+              1087.4601508031526,
+              2001.619547590542
+            ],
+            "enemy_staging_los_margin_min": 167.85179832348774
+          },
+          "reserve": {
+            "count": 1,
+            "values": [
+              69.0
+            ],
+            "total_value": 69.0
+          }
+        },
+        "estimates": {
+          "energy_income_per_second": 124.0,
+          "postures": {
+            "ReinforceDefense": {
+              "economy_share": 0.25,
+              "military_allowance_est": {
+                "metal": 750.0000000000001,
+                "energy": 8910.000000000002
+              },
+              "gaps": [
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 200,
+                  "desired": 105.0,
+                  "ready": 69.0,
+                  "gap": 36.0
+                },
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 200,
+                  "desired": 105.0,
+                  "ready": 0.0,
+                  "gap": 105.0
+                },
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 200,
+                  "desired": 105.0,
+                  "ready": 0.0,
+                  "gap": 105.0
+                },
+                {
+                  "objective": "raid:enemy-lab",
+                  "kind": "raid",
+                  "priority": 100,
+                  "desired": 200.0,
+                  "ready": 0.0,
+                  "gap": 200.0
+                }
+              ],
+              "total_gap": 446.0,
+              "request": {
+                "objective": "defend:armlab@2",
+                "kind": "defend",
+                "gap": 36.0,
+                "offers": [
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 0.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 0.0,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 0.0,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  }
+                ],
+                "selected": "armpw",
+                "closes_fraction": 1.0
+              }
+            },
+            "ApplyPressure": {
+              "economy_share": 0.25,
+              "military_allowance_est": {
+                "metal": 750.0000000000001,
+                "energy": 8910.000000000002
+              },
+              "gaps": [
+                {
+                  "objective": "raid:enemy-lab",
+                  "kind": "raid",
+                  "priority": 180,
+                  "desired": 600.0,
+                  "ready": 69.0,
+                  "gap": 531.0
+                },
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 140,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 140,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 140,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                }
+              ],
+              "total_gap": 741.0,
+              "request": {
+                "objective": "raid:enemy-lab",
+                "kind": "raid",
+                "gap": 531.0,
+                "offers": [
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 209.33333333333331,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 394.33333333333337,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 462.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  }
+                ],
+                "selected": "armwar",
+                "closes_fraction": 0.6057752667922159
+              }
+            },
+            "ExpandEconomy": {
+              "economy_share": 0.75,
+              "military_allowance_est": {
+                "metal": 250.0,
+                "energy": 2970.0
+              },
+              "gaps": [
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 120,
+                  "desired": 70.0,
+                  "ready": 69.0,
+                  "gap": 1.0
+                },
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 120,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 120,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "raid:enemy-lab",
+                  "kind": "raid",
+                  "priority": 80,
+                  "desired": 200.0,
+                  "ready": 0.0,
+                  "gap": 200.0
+                }
+              ],
+              "total_gap": 341.0,
+              "request": {
+                "objective": "defend:armlab@2",
+                "kind": "defend",
+                "gap": 1.0,
+                "offers": [
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 0.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 0.0,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 0.0,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  }
+                ],
+                "selected": "armpw",
+                "closes_fraction": 1.0
+              }
+            },
+            "RecoverEnergy": {
+              "economy_share": 1.0,
+              "military_allowance_est": {
+                "metal": 0.0,
+                "energy": 0.0
+              },
+              "gaps": [
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 180,
+                  "desired": 70.0,
+                  "ready": 69.0,
+                  "gap": 1.0
+                },
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 180,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 180,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "raid:enemy-lab",
+                  "kind": "raid",
+                  "priority": 60,
+                  "desired": 100.0,
+                  "ready": 0.0,
+                  "gap": 100.0
+                }
+              ],
+              "total_gap": 241.0,
+              "request": {
+                "objective": "defend:armlab@2",
+                "kind": "defend",
+                "gap": 1.0,
+                "offers": [
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 0.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  },
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 0.0,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  },
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 0.0,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  }
+                ],
+                "selected": null,
+                "closes_fraction": 0.0
+              }
+            }
+          },
+          "pressure": {
+            "enemy_first_combat_gate_tick": 4280,
+            "enemy_release_floor_tick": 4610,
+            "enemy_travel_ticks": 472,
+            "start": {
+              "best": 5082,
+              "expected": 5082,
+              "worst": 5602.0
+            },
+            "end_conservative": 5982.0,
+            "enemy_to_ours_distance": 1366.10394919274,
+            "enemy_radar_covers_our_start": true
+          },
+          "chain": {
+            "available": true,
+            "product": "armpw",
+            "objective": "defend:armlab@2",
+            "kind": "defend",
+            "price": {
+              "metal": 54.0,
+              "energy": 900.0
+            },
+            "qm_eta_ticks_formula": 453,
+            "production_ticks": 330,
+            "travel_to_rally_ticks": 123,
+            "march_to_target_ticks": 0,
+            "scout_discovery": null,
+            "best": {
+              "request": 2930.0,
+              "release": 3260.0,
+              "reset_done": 3290.0,
+              "assembly": 3413.0,
+              "on_target": 3413.0,
+              "contribution_end": 3533.0,
+              "parent_poll": 3713.0
+            },
+            "expected": {
+              "request": 3360.0,
+              "release": 3750.0,
+              "reset_done": 3795.0,
+              "assembly": 3918.0,
+              "on_target": 3918.0,
+              "contribution_end": 4038.0,
+              "parent_poll": 4218.0
+            },
+            "worst": {
+              "request": 3790.0,
+              "release": 4210.0,
+              "reset_done": 4270.0,
+              "assembly": 4393.0,
+              "on_target": 4393.0,
+              "contribution_end": 4573.0,
+              "parent_poll": 4783.0
+            }
+          },
+          "slack": {
+            "horizon_after_parent_poll_worst": 4217.0,
+            "reset_and_travel_before_pressure_start": 689.0,
+            "pressure_window": 720.0,
+            "required_pressure_ticks": 180.0,
+            "pressure_assumed_minus_required": 720.0,
+            "horizon_after_pressure_worst": 3008.0
+          },
+          "second_phase": {
+            "request": {
+              "objective": "raid:enemy-lab",
+              "kind": "raid",
+              "gap": 600.0,
+              "offers": [
+                {
+                  "definition": "armwar",
+                  "value": 321.6666666666667,
+                  "remaining": 278.3333333333333,
+                  "metal": 270.0,
+                  "energy": 3100.0,
+                  "gates": {
+                    "lifetime": true,
+                    "category": true,
+                    "stream": true
+                  },
+                  "passes": true
+                },
+                {
+                  "definition": "armrock",
+                  "value": 136.66666666666666,
+                  "remaining": 463.33333333333337,
+                  "metal": 120.0,
+                  "energy": 1000.0,
+                  "gates": {
+                    "lifetime": true,
+                    "category": true,
+                    "stream": true
+                  },
+                  "passes": true
+                },
+                {
+                  "definition": "armpw",
+                  "value": 69.0,
+                  "remaining": 531.0,
+                  "metal": 54.0,
+                  "energy": 900.0,
+                  "gates": {
+                    "lifetime": true,
+                    "category": true,
+                    "stream": true
+                  },
+                  "passes": true
+                }
+              ],
+              "selected": "armwar",
+              "closes_fraction": 0.5361111111111111
+            },
+            "gaps": [
+              {
+                "objective": "raid:enemy-lab",
+                "kind": "raid",
+                "priority": 180,
+                "desired": 600.0,
+                "ready": 0.0,
+                "gap": 600.0
+              },
+              {
+                "objective": "defend:armlab@2",
+                "kind": "defend",
+                "priority": 140,
+                "desired": 70.0,
+                "ready": 0.0,
+                "gap": 70.0
+              },
+              {
+                "objective": "defend:armmex@0",
+                "kind": "defend",
+                "priority": 140,
+                "desired": 70.0,
+                "ready": 0.0,
+                "gap": 70.0
+              },
+              {
+                "objective": "defend:armmex@1",
+                "kind": "defend",
+                "priority": 140,
+                "desired": 70.0,
+                "ready": 0.0,
+                "gap": 70.0
+              }
+            ],
+            "chain": {
+              "available": true,
+              "product": "armwar",
+              "objective": "raid:enemy-lab",
+              "kind": "raid",
+              "price": {
+                "metal": 270.0,
+                "energy": 3100.0
+              },
+              "qm_eta_ticks_formula": 1078,
+              "production_ticks": 840,
+              "travel_to_rally_ticks": 238,
+              "march_to_target_ticks": 262,
+              "scout_discovery": {
+                "best": 3167.0,
+                "expected": 3567.0,
+                "worst": 3967.0
+              },
+              "best": {
+                "request": 3743.0,
+                "release": 4583.0,
+                "reset_done": 4613.0,
+                "assembly": 4851.0,
+                "on_target": 5113.0,
+                "contribution_end": 5233.0,
+                "parent_poll": 5413.0
+              },
+              "expected": {
+                "request": 4278.0,
+                "release": 5178.0,
+                "reset_done": 5223.0,
+                "assembly": 5461.0,
+                "on_target": 5723.0,
+                "contribution_end": 5843.0,
+                "parent_poll": 6023.0
+              },
+              "worst": {
+                "request": 4873.0,
+                "release": 5803.0,
+                "reset_done": 5863.0,
+                "assembly": 6101.0,
+                "on_target": 6363.0,
+                "contribution_end": 6543.0,
+                "parent_poll": 6753.0
+              }
+            },
+            "horizon_after_parent_poll_worst": 2247.0
+          }
+        }
+      }
+    },
+    {
+      "id": "radar-screen",
+      "split": "development",
+      "role": "negative_control",
+      "scenario": "development/radar-screen/scenario.json",
+      "scenario_canonical_sha256": "b7c884ded9e75dec48dd8028d16db7d3acdd7f16edb68727023ce94ed2c16dc9",
+      "scenario_raw_lf_sha256": "94b264d96cdcf41e44354bb6efd60fe0a6a29dc025481299dd095e4afd4378b3",
+      "catalog": {
+        "path": "development/inputs/catalog.json",
+        "canonical_sha256": "6b9f96e6cb670cd27af221c889db7508fec701f61082527babc9bfa063ca4d22",
+        "raw_lf_sha256": "e92377097eff2e496a5e3f9e556b232c4e5fa3be482ecb1fae24c4e3eb17c096"
+      },
+      "map": {
+        "path": "development/radar-screen/map.json",
+        "canonical_sha256": "cf253a886d313b4e550d5660fe679a01a070ed785aa87600ca5fa52480feb533",
+        "raw_lf_sha256": "a9bfd2f95b069ae988f2c1e5a49684ca6eb20652a379a8f04d91d76613f6aac7"
+      },
+      "strategy": {
+        "primary_posture": "ReinforceDefense",
+        "postures_considered": [
+          "ReinforceDefense",
+          "ApplyPressure",
+          "ExpandEconomy",
+          "RecoverEnergy"
+        ]
+      },
+      "design": {
+        "lab_plan_index": 2,
+        "enemy_lab_plan_index": 2,
+        "defend_plan_indices": [
+          0,
+          1,
+          2
+        ],
+        "reserve_plan_indices": [],
+        "raid_expected": false,
+        "scout_plan_index": null,
+        "enemy_radar_plan_index": 8
+      },
+      "assumptions": [
+        {
+          "id": "A_latch",
+          "kind": "estimate",
+          "value": 3300,
+          "bounds": [
+            2900,
+            3700
+          ],
+          "basis": "Initial jobs need construction, travel, production, activation, and a Strategy poll.",
+          "sensitivity": "A later latch postpones downstream decisions."
+        },
+        {
+          "id": "A_request_lag",
+          "kind": "estimate",
+          "value": 60,
+          "bounds": [
+            30,
+            90
+          ],
+          "basis": "One to three Operations polling intervals.",
+          "sensitivity": "Later requests shift production, assembly and the parent poll."
+        },
+        {
+          "id": "A_queue_wait",
+          "kind": "estimate",
+          "value": 60,
+          "bounds": [
+            0,
+            90
+          ],
+          "basis": "One factory and no planned side-0 production after bootstrap.",
+          "sensitivity": "Occupied lanes or a stock shortage reduce delivery slack."
+        },
+        {
+          "id": "A_reset_ticks",
+          "kind": "estimate",
+          "value": 45,
+          "bounds": [
+            30,
+            60
+          ],
+          "basis": "Explicit reset followed by a fresh adapter acknowledgment.",
+          "sensitivity": "Delivery remains pending if the acknowledgment is late."
+        },
+        {
+          "id": "A_contribution_min",
+          "kind": "estimate",
+          "value": 120,
+          "bounds": [
+            120,
+            180
+          ],
+          "basis": "Four to six seconds of post-arrival opportunity.",
+          "sensitivity": "Longer contribution requirements shorten pressure and horizon margins."
+        },
+        {
+          "id": "A_report_latency",
+          "kind": "estimate",
+          "value": 30,
+          "bounds": [
+            30,
+            60
+          ],
+          "basis": "One to two Operations intervals to surface an observed effect.",
+          "sensitivity": "The subsequent Strategy poll is budgeted separately."
+        },
+        {
+          "id": "A_reach_straight_line",
+          "kind": "estimate",
+          "value": 1,
+          "bounds": [
+            1,
+            1
+          ],
+          "basis": "Level synthetic map with passable authored ground movement layers.",
+          "sensitivity": "Formation turns, avoidance and collision can increase travel time."
+        },
+        {
+          "id": "A_headroom_free_fraction",
+          "kind": "estimate",
+          "value": 0.85,
+          "bounds": [
+            0.8,
+            1.0
+          ],
+          "basis": "Capped expansion slots and a bounded initial program.",
+          "sensitivity": "Reduced headroom can change the queued recipe or reject a request."
+        },
+        {
+          "id": "A_stream_committed",
+          "kind": "estimate",
+          "value": 8,
+          "bounds": [
+            0,
+            12
+          ],
+          "basis": "Provisional available-income deduction after five solar plants activate.",
+          "sensitivity": "Additional active draw can exclude the expensive Raid product."
+        }
+      ],
+      "arms": [
+        {
+          "mode": "scripted_feasible_supply",
+          "path": "development/radar-screen/scripted_feasible_supply.json",
+          "sha256_canonical": "c6150f31571a2ae8d81b96fe4b8faa7506f92a11caa1f2b14fd52f75ef436f37"
+        },
+        {
+          "mode": "operations_delivery_v1",
+          "path": "development/radar-screen/operations_delivery_v1.json",
+          "sha256_canonical": "506fd4ca2730051ea78c95cd7239fecb85aec8edbd0bb8d86358f16970cb3d89"
+        }
+      ],
+      "control_kind": "anonymous_radar_only",
+      "computed": {
+        "facts": {
+          "base_separation": 1984.5805602192117,
+          "lab_to_enemy_lab": 1571.9949109332383,
+          "plan_cost_side0": {
+            "metal": 1435.0,
+            "energy": 2580.0
+          },
+          "plan_cost_side1": {
+            "metal": 1834.0,
+            "energy": 7780.0
+          },
+          "investment_limit": {
+            "metal": 2700.0,
+            "energy": 18000.0
+          },
+          "headroom_after_plan": {
+            "metal": 1265.0,
+            "energy": 15420.0
+          },
+          "products": {
+            "armpw": {
+              "value": 69.0,
+              "metal": 54.0,
+              "energy": 900.0,
+              "build_time": 1650.0,
+              "build_ticks": 330,
+              "speed": 87.0,
+              "range": 180.0,
+              "nominal_dps": 90.0,
+              "stream_energy_per_second": 81.81818181818181
+            },
+            "armrock": {
+              "value": 136.66666666666666,
+              "metal": 120.0,
+              "energy": 1000.0,
+              "build_time": 2010.0,
+              "build_ticks": 402,
+              "speed": 50.7,
+              "range": 475.0,
+              "nominal_dps": 41.31578947368421,
+              "stream_energy_per_second": 74.6268656716418
+            },
+            "armwar": {
+              "value": 321.6666666666667,
+              "metal": 270.0,
+              "energy": 3100.0,
+              "build_time": 4200.0,
+              "build_ticks": 840,
+              "speed": 45.0,
+              "range": 325.0,
+              "nominal_dps": 183.33333333333334,
+              "stream_energy_per_second": 110.71428571428571
+            }
+          },
+          "rally": {
+            "defend:armmex@0": [
+              1054.213725369433,
+              1836.142422632726
+            ],
+            "defend:armmex@1": [
+              772.9031601515146,
+              2063.3058924207594
+            ],
+            "defend:armlab@2": [
+              1138.6752861285238,
+              2029.2851153684103
+            ],
+            "raid:enemy-lab": [
+              1138.6752861285238,
+              2029.2851153684103
+            ]
+          },
+          "observation": {
+            "target": [
+              2352.0,
+              2112.0
+            ],
+            "target_distance_to_enemy_start": 178.88543819998318,
+            "target_inside_survey_region": true,
+            "scout_sight": 600.0,
+            "scout_plan_index": null,
+            "own_los_margin_min": 1255.0245476479104,
+            "own_radar_coverers_of_target": [
+              "plan0[8]:armrad"
+            ],
+            "scout_path_to_los_point": 971.9949109332383,
+            "own_reachable_node_min_distance_to_enemy": 1660.033734596981,
+            "enemy_staging_center": [
+              1998.865915623684,
+              2067.8582394529603
+            ],
+            "enemy_staging_los_margin_min": 645.1722426806109
+          },
+          "reserve": {
+            "count": 0,
+            "values": [],
+            "total_value": 0
+          }
+        },
+        "estimates": {
+          "energy_income_per_second": 124.0,
+          "postures": {
+            "ReinforceDefense": {
+              "economy_share": 0.25,
+              "military_allowance_est": {
+                "metal": 759.0000000000001,
+                "energy": 9252.000000000002
+              },
+              "gaps": [
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 200,
+                  "desired": 105.0,
+                  "ready": 0.0,
+                  "gap": 105.0
+                },
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 200,
+                  "desired": 105.0,
+                  "ready": 0.0,
+                  "gap": 105.0
+                },
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 200,
+                  "desired": 105.0,
+                  "ready": 0.0,
+                  "gap": 105.0
+                }
+              ],
+              "total_gap": 315.0,
+              "request": {
+                "objective": "defend:armmex@0",
+                "kind": "defend",
+                "gap": 105.0,
+                "offers": [
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 0.0,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 0.0,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 36.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  }
+                ],
+                "selected": "armrock",
+                "closes_fraction": 1.0
+              }
+            },
+            "ApplyPressure": {
+              "economy_share": 0.25,
+              "military_allowance_est": {
+                "metal": 759.0000000000001,
+                "energy": 9252.000000000002
+              },
+              "gaps": [
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 140,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 140,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 140,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                }
+              ],
+              "total_gap": 210.0,
+              "request": {
+                "objective": "defend:armmex@0",
+                "kind": "defend",
+                "gap": 70.0,
+                "offers": [
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 0.0,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 0.0,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 1.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  }
+                ],
+                "selected": "armrock",
+                "closes_fraction": 1.0
+              }
+            },
+            "ExpandEconomy": {
+              "economy_share": 0.75,
+              "military_allowance_est": {
+                "metal": 253.0,
+                "energy": 3084.0
+              },
+              "gaps": [
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 120,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 120,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 120,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                }
+              ],
+              "total_gap": 210.0,
+              "request": {
+                "objective": "defend:armmex@0",
+                "kind": "defend",
+                "gap": 70.0,
+                "offers": [
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 0.0,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 0.0,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  },
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 1.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  }
+                ],
+                "selected": "armrock",
+                "closes_fraction": 1.0
+              }
+            },
+            "RecoverEnergy": {
+              "economy_share": 1.0,
+              "military_allowance_est": {
+                "metal": 0.0,
+                "energy": 0.0
+              },
+              "gaps": [
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 180,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 180,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 180,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                }
+              ],
+              "total_gap": 210.0,
+              "request": {
+                "objective": "defend:armmex@0",
+                "kind": "defend",
+                "gap": 70.0,
+                "offers": [
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 0.0,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  },
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 0.0,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  },
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 1.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  }
+                ],
+                "selected": null,
+                "closes_fraction": 0.0
+              }
+            }
+          },
+          "chain": {
+            "available": true,
+            "product": "armrock",
+            "objective": "defend:armmex@0",
+            "kind": "defend",
+            "price": {
+              "metal": 120.0,
+              "energy": 1000.0
+            },
+            "qm_eta_ticks_formula": 589,
+            "production_ticks": 402,
+            "travel_to_rally_ticks": 187,
+            "march_to_target_ticks": 0,
+            "scout_discovery": null,
+            "best": {
+              "request": 2930.0,
+              "release": 3332.0,
+              "reset_done": 3362.0,
+              "assembly": 3549.0,
+              "on_target": 3549.0,
+              "contribution_end": 3669.0,
+              "parent_poll": 3849.0
+            },
+            "expected": {
+              "request": 3360.0,
+              "release": 3822.0,
+              "reset_done": 3867.0,
+              "assembly": 4054.0,
+              "on_target": 4054.0,
+              "contribution_end": 4174.0,
+              "parent_poll": 4354.0
+            },
+            "worst": {
+              "request": 3790.0,
+              "release": 4282.0,
+              "reset_done": 4342.0,
+              "assembly": 4529.0,
+              "on_target": 4529.0,
+              "contribution_end": 4709.0,
+              "parent_poll": 4919.0
+            }
+          },
+          "slack": {
+            "horizon_after_parent_poll_worst": 4081.0
+          },
+          "second_phase": {
+            "available": false
+          }
+        }
+      }
+    },
+    {
+      "id": "late-recon",
+      "split": "development",
+      "role": "negative_control",
+      "scenario": "development/late-recon/scenario.json",
+      "scenario_canonical_sha256": "0a8c200dc9103df9bc236de4387779e028c4dedc91562816fa5bc493db8a2ac0",
+      "scenario_raw_lf_sha256": "60b3d8d43e344290c658d86edb220c8c16a1b88853031975e8ff591f5240e57e",
+      "catalog": {
+        "path": "development/inputs/catalog.json",
+        "canonical_sha256": "6b9f96e6cb670cd27af221c889db7508fec701f61082527babc9bfa063ca4d22",
+        "raw_lf_sha256": "e92377097eff2e496a5e3f9e556b232c4e5fa3be482ecb1fae24c4e3eb17c096"
+      },
+      "map": {
+        "path": "development/late-recon/map.json",
+        "canonical_sha256": "1a61e759bde20a5f46961c7c1474699a46cef03cf7478661b523ee06cb3e3f12",
+        "raw_lf_sha256": "4c48e6cda0310c5b9d10a634bdea2527e10511283e948f0effb1d97556616bc8"
+      },
+      "strategy": {
+        "primary_posture": "ApplyPressure",
+        "postures_considered": [
+          "ReinforceDefense",
+          "ApplyPressure",
+          "ExpandEconomy",
+          "RecoverEnergy"
+        ]
+      },
+      "design": {
+        "lab_plan_index": 2,
+        "enemy_lab_plan_index": 2,
+        "defend_plan_indices": [
+          0,
+          1,
+          2
+        ],
+        "reserve_plan_indices": [],
+        "raid_expected": true,
+        "scout_plan_index": 8,
+        "late_gate": {
+          "scout_plan_index": 8
+        },
+        "enemy_radar_plan_index": 8
+      },
+      "assumptions": [
+        {
+          "id": "A_latch",
+          "kind": "estimate",
+          "value": 8500,
+          "bounds": [
+            8350,
+            8650
+          ],
+          "basis": "Initial jobs need construction, travel, production, activation, and a Strategy poll.",
+          "sensitivity": "A later latch postpones downstream decisions."
+        },
+        {
+          "id": "A_request_lag",
+          "kind": "estimate",
+          "value": 60,
+          "bounds": [
+            30,
+            90
+          ],
+          "basis": "One to three Operations polling intervals.",
+          "sensitivity": "Later requests shift production, assembly and the parent poll."
+        },
+        {
+          "id": "A_queue_wait",
+          "kind": "estimate",
+          "value": 60,
+          "bounds": [
+            0,
+            90
+          ],
+          "basis": "One factory and no planned side-0 production after bootstrap.",
+          "sensitivity": "Occupied lanes or a stock shortage reduce delivery slack."
+        },
+        {
+          "id": "A_reset_ticks",
+          "kind": "estimate",
+          "value": 45,
+          "bounds": [
+            30,
+            60
+          ],
+          "basis": "Explicit reset followed by a fresh adapter acknowledgment.",
+          "sensitivity": "Delivery remains pending if the acknowledgment is late."
+        },
+        {
+          "id": "A_contribution_min",
+          "kind": "estimate",
+          "value": 120,
+          "bounds": [
+            120,
+            180
+          ],
+          "basis": "Four to six seconds of post-arrival opportunity.",
+          "sensitivity": "Longer contribution requirements shorten pressure and horizon margins."
+        },
+        {
+          "id": "A_report_latency",
+          "kind": "estimate",
+          "value": 30,
+          "bounds": [
+            30,
+            60
+          ],
+          "basis": "One to two Operations intervals to surface an observed effect.",
+          "sensitivity": "The subsequent Strategy poll is budgeted separately."
+        },
+        {
+          "id": "A_reach_straight_line",
+          "kind": "estimate",
+          "value": 1,
+          "bounds": [
+            1,
+            1
+          ],
+          "basis": "Level synthetic map with passable authored ground movement layers.",
+          "sensitivity": "Formation turns, avoidance and collision can increase travel time."
+        },
+        {
+          "id": "A_headroom_free_fraction",
+          "kind": "estimate",
+          "value": 0.85,
+          "bounds": [
+            0.8,
+            1.0
+          ],
+          "basis": "Capped expansion slots and a bounded initial program.",
+          "sensitivity": "Reduced headroom can change the queued recipe or reject a request."
+        },
+        {
+          "id": "A_stream_committed",
+          "kind": "estimate",
+          "value": 8,
+          "bounds": [
+            0,
+            12
+          ],
+          "basis": "Provisional available-income deduction after five solar plants activate.",
+          "sensitivity": "Additional active draw can exclude the expensive Raid product."
+        }
+      ],
+      "arms": [
+        {
+          "mode": "scripted_feasible_supply",
+          "path": "development/late-recon/scripted_feasible_supply.json",
+          "sha256_canonical": "452f6a39118d2b41af530c66179aa88ea671a8ab26d0ab7ef8f64e86aba88d1c"
+        },
+        {
+          "mode": "operations_delivery_v1",
+          "path": "development/late-recon/operations_delivery_v1.json",
+          "sha256_canonical": "4caf302e7582dd8789d91e01112ee53e5b4ff8879b3990b7d145e862e008660a"
+        }
+      ],
+      "control_kind": "late_delivery",
+      "computed": {
+        "facts": {
+          "base_separation": 2097.5261619345774,
+          "lab_to_enemy_lab": 1474.1723101455948,
+          "plan_cost_side0": {
+            "metal": 1396.0,
+            "energy": 2250.0
+          },
+          "plan_cost_side1": {
+            "metal": 1834.0,
+            "energy": 7780.0
+          },
+          "investment_limit": {
+            "metal": 2700.0,
+            "energy": 18000.0
+          },
+          "headroom_after_plan": {
+            "metal": 1304.0,
+            "energy": 15750.0
+          },
+          "products": {
+            "armpw": {
+              "value": 69.0,
+              "metal": 54.0,
+              "energy": 900.0,
+              "build_time": 1650.0,
+              "build_ticks": 330,
+              "speed": 87.0,
+              "range": 180.0,
+              "nominal_dps": 90.0,
+              "stream_energy_per_second": 81.81818181818181
+            },
+            "armrock": {
+              "value": 136.66666666666666,
+              "metal": 120.0,
+              "energy": 1000.0,
+              "build_time": 2010.0,
+              "build_ticks": 402,
+              "speed": 50.7,
+              "range": 475.0,
+              "nominal_dps": 41.31578947368421,
+              "stream_energy_per_second": 74.6268656716418
+            },
+            "armwar": {
+              "value": 321.6666666666667,
+              "metal": 270.0,
+              "energy": 3100.0,
+              "build_time": 4200.0,
+              "build_ticks": 840,
+              "speed": 45.0,
+              "range": 325.0,
+              "nominal_dps": 183.33333333333334,
+              "stream_energy_per_second": 110.71428571428571
+            }
+          },
+          "rally": {
+            "defend:armmex@0": [
+              1155.4761264984904,
+              266.38549030067327
+            ],
+            "defend:armmex@1": [
+              869.0378824899519,
+              499.9769717512653
+            ],
+            "defend:armlab@2": [
+              1315.6555021649035,
+              483.2980177798249
+            ],
+            "raid:enemy-lab": [
+              1315.6555021649035,
+              483.2980177798249
+            ]
+          },
+          "observation": {
+            "target": [
+              2432.0,
+              576.0
+            ],
+            "target_distance_to_enemy_start": 350.90739519138094,
+            "target_inside_survey_region": true,
+            "scout_sight": 600.0,
+            "scout_plan_index": 8,
+            "own_los_margin_min": 1184.1723101455948,
+            "own_radar_coverers_of_target": [],
+            "scout_path_to_los_point": 874.1723101455948,
+            "own_reachable_node_min_distance_to_enemy": 1644.3843832875573,
+            "enemy_staging_center": [
+              2078.9150702620877,
+              531.4667656186418
+            ],
+            "enemy_staging_los_margin_min": 573.4770323338753
+          },
+          "reserve": {
+            "count": 0,
+            "values": [],
+            "total_value": 0
+          }
+        },
+        "estimates": {
+          "energy_income_per_second": 124.0,
+          "postures": {
+            "ReinforceDefense": {
+              "economy_share": 0.25,
+              "military_allowance_est": {
+                "metal": 782.4000000000001,
+                "energy": 9450.000000000002
+              },
+              "gaps": [
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 200,
+                  "desired": 105.0,
+                  "ready": 0.0,
+                  "gap": 105.0
+                },
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 200,
+                  "desired": 105.0,
+                  "ready": 0.0,
+                  "gap": 105.0
+                },
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 200,
+                  "desired": 105.0,
+                  "ready": 0.0,
+                  "gap": 105.0
+                },
+                {
+                  "objective": "raid:enemy-lab",
+                  "kind": "raid",
+                  "priority": 100,
+                  "desired": 200.0,
+                  "ready": 0.0,
+                  "gap": 200.0
+                }
+              ],
+              "total_gap": 515.0,
+              "request": {
+                "objective": "defend:armmex@0",
+                "kind": "defend",
+                "gap": 105.0,
+                "offers": [
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 0.0,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 0.0,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 36.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  }
+                ],
+                "selected": "armrock",
+                "closes_fraction": 1.0
+              }
+            },
+            "ApplyPressure": {
+              "economy_share": 0.25,
+              "military_allowance_est": {
+                "metal": 782.4000000000001,
+                "energy": 9450.000000000002
+              },
+              "gaps": [
+                {
+                  "objective": "raid:enemy-lab",
+                  "kind": "raid",
+                  "priority": 180,
+                  "desired": 600.0,
+                  "ready": 0.0,
+                  "gap": 600.0
+                },
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 140,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 140,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 140,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                }
+              ],
+              "total_gap": 810.0,
+              "request": {
+                "objective": "raid:enemy-lab",
+                "kind": "raid",
+                "gap": 600.0,
+                "offers": [
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 278.3333333333333,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 463.33333333333337,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 531.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  }
+                ],
+                "selected": "armwar",
+                "closes_fraction": 0.5361111111111111
+              }
+            },
+            "ExpandEconomy": {
+              "economy_share": 0.75,
+              "military_allowance_est": {
+                "metal": 260.8,
+                "energy": 3150.0
+              },
+              "gaps": [
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 120,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 120,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 120,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "raid:enemy-lab",
+                  "kind": "raid",
+                  "priority": 80,
+                  "desired": 200.0,
+                  "ready": 0.0,
+                  "gap": 200.0
+                }
+              ],
+              "total_gap": 410.0,
+              "request": {
+                "objective": "defend:armmex@0",
+                "kind": "defend",
+                "gap": 70.0,
+                "offers": [
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 0.0,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 0.0,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  },
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 1.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  }
+                ],
+                "selected": "armrock",
+                "closes_fraction": 1.0
+              }
+            },
+            "RecoverEnergy": {
+              "economy_share": 1.0,
+              "military_allowance_est": {
+                "metal": 0.0,
+                "energy": 0.0
+              },
+              "gaps": [
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 180,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 180,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 180,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "raid:enemy-lab",
+                  "kind": "raid",
+                  "priority": 60,
+                  "desired": 100.0,
+                  "ready": 0.0,
+                  "gap": 100.0
+                }
+              ],
+              "total_gap": 310.0,
+              "request": {
+                "objective": "defend:armmex@0",
+                "kind": "defend",
+                "gap": 70.0,
+                "offers": [
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 0.0,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  },
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 0.0,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  },
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 1.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  }
+                ],
+                "selected": null,
+                "closes_fraction": 0.0
+              }
+            }
+          },
+          "chain": {
+            "available": true,
+            "product": "armwar",
+            "objective": "raid:enemy-lab",
+            "kind": "raid",
+            "price": {
+              "metal": 270.0,
+              "energy": 3100.0
+            },
+            "qm_eta_ticks_formula": 1078,
+            "production_ticks": 840,
+            "travel_to_rally_ticks": 238,
+            "march_to_target_ticks": 531,
+            "scout_discovery": {
+              "best": 8709.0,
+              "expected": 8859.0,
+              "worst": 9009.0
+            },
+            "best": {
+              "request": 8739.0,
+              "release": 9579.0,
+              "reset_done": 9609.0,
+              "assembly": 9847.0,
+              "on_target": 10378.0,
+              "contribution_end": 10498.0,
+              "parent_poll": 10678.0
+            },
+            "expected": {
+              "request": 8919.0,
+              "release": 9819.0,
+              "reset_done": 9864.0,
+              "assembly": 10102.0,
+              "on_target": 10633.0,
+              "contribution_end": 10753.0,
+              "parent_poll": 10933.0
+            },
+            "worst": {
+              "request": 9099.0,
+              "release": 10029.0,
+              "reset_done": 10089.0,
+              "assembly": 10327.0,
+              "on_target": 10858.0,
+              "contribution_end": 11038.0,
+              "parent_poll": 11248.0
+            }
+          },
+          "slack": {
+            "horizon_after_parent_poll_worst": -2248.0
+          },
+          "second_phase": {
+            "request": {
+              "objective": "raid:enemy-lab",
+              "kind": "raid",
+              "gap": 600.0,
+              "offers": [
+                {
+                  "definition": "armwar",
+                  "value": 321.6666666666667,
+                  "remaining": 278.3333333333333,
+                  "metal": 270.0,
+                  "energy": 3100.0,
+                  "gates": {
+                    "lifetime": true,
+                    "category": true,
+                    "stream": true
+                  },
+                  "passes": true
+                },
+                {
+                  "definition": "armrock",
+                  "value": 136.66666666666666,
+                  "remaining": 463.33333333333337,
+                  "metal": 120.0,
+                  "energy": 1000.0,
+                  "gates": {
+                    "lifetime": true,
+                    "category": true,
+                    "stream": true
+                  },
+                  "passes": true
+                },
+                {
+                  "definition": "armpw",
+                  "value": 69.0,
+                  "remaining": 531.0,
+                  "metal": 54.0,
+                  "energy": 900.0,
+                  "gates": {
+                    "lifetime": true,
+                    "category": true,
+                    "stream": true
+                  },
+                  "passes": true
+                }
+              ],
+              "selected": "armwar",
+              "closes_fraction": 0.5361111111111111
+            },
+            "gaps": [
+              {
+                "objective": "raid:enemy-lab",
+                "kind": "raid",
+                "priority": 180,
+                "desired": 600.0,
+                "ready": 0.0,
+                "gap": 600.0
+              },
+              {
+                "objective": "defend:armmex@0",
+                "kind": "defend",
+                "priority": 140,
+                "desired": 70.0,
+                "ready": 0.0,
+                "gap": 70.0
+              },
+              {
+                "objective": "defend:armmex@1",
+                "kind": "defend",
+                "priority": 140,
+                "desired": 70.0,
+                "ready": 0.0,
+                "gap": 70.0
+              },
+              {
+                "objective": "defend:armlab@2",
+                "kind": "defend",
+                "priority": 140,
+                "desired": 70.0,
+                "ready": 0.0,
+                "gap": 70.0
+              }
+            ],
+            "chain": {
+              "available": true,
+              "product": "armwar",
+              "objective": "raid:enemy-lab",
+              "kind": "raid",
+              "price": {
+                "metal": 270.0,
+                "energy": 3100.0
+              },
+              "qm_eta_ticks_formula": 1078,
+              "production_ticks": 840,
+              "travel_to_rally_ticks": 238,
+              "march_to_target_ticks": 531,
+              "scout_discovery": {
+                "best": 8709.0,
+                "expected": 8859.0,
+                "worst": 9009.0
+              },
+              "best": {
+                "request": 10708.0,
+                "release": 11548.0,
+                "reset_done": 11578.0,
+                "assembly": 11816.0,
+                "on_target": 12347.0,
+                "contribution_end": 12467.0,
+                "parent_poll": 12647.0
+              },
+              "expected": {
+                "request": 10993.0,
+                "release": 11893.0,
+                "reset_done": 11938.0,
+                "assembly": 12176.0,
+                "on_target": 12707.0,
+                "contribution_end": 12827.0,
+                "parent_poll": 13007.0
+              },
+              "worst": {
+                "request": 11338.0,
+                "release": 12268.0,
+                "reset_done": 12328.0,
+                "assembly": 12566.0,
+                "on_target": 13097.0,
+                "contribution_end": 13277.0,
+                "parent_poll": 13487.0
+              }
+            },
+            "horizon_after_parent_poll_worst": -4487.0
+          },
+          "late": {
+            "scout_gate_tick": 8200,
+            "earliest_legal_contact_tick": 8559,
+            "earliest_contribution_end_tick": 9487,
+            "fastest_product": "armpw",
+            "horizon": 9000,
+            "late_margin_ticks": 487,
+            "earliest_enemy_contact_with_our_sensors": 9089
+          }
+        }
+      }
+    },
+    {
+      "id": "southern-screen",
+      "split": "transfer",
+      "role": "positive",
+      "scenario": "transfer/southern-screen/scenario.json",
+      "scenario_canonical_sha256": "c901ac58ade7eee6ccf19983611fc6c92f2379356d788216e51cda9333bf5a1f",
+      "scenario_raw_lf_sha256": "93094856eb6f6f08ec65a97d6eb1dc28b3f97f87706d77a9d44a671f9550d26a",
+      "catalog": {
+        "path": "transfer/inputs/catalog.json",
+        "canonical_sha256": "6b9f96e6cb670cd27af221c889db7508fec701f61082527babc9bfa063ca4d22",
+        "raw_lf_sha256": "e92377097eff2e496a5e3f9e556b232c4e5fa3be482ecb1fae24c4e3eb17c096"
+      },
+      "map": {
+        "path": "transfer/southern-screen/map.json",
+        "canonical_sha256": "e531064240d1bbe5e30c827b8d0d44e975d98ce535a1d5a9a326ccd5963d5595",
+        "raw_lf_sha256": "a62497525d3fc20ad3cdcb276120ee6044d9bd612e81eaa951c7d833f8086f9f"
+      },
+      "strategy": {
+        "primary_posture": "ReinforceDefense",
+        "postures_considered": [
+          "ReinforceDefense",
+          "ApplyPressure",
+          "ExpandEconomy",
+          "RecoverEnergy"
+        ]
+      },
+      "design": {
+        "lab_plan_index": 2,
+        "enemy_lab_plan_index": 2,
+        "defend_plan_indices": [
+          1,
+          0,
+          2
+        ],
+        "reserve_plan_indices": [
+          8
+        ],
+        "raid_expected": true,
+        "scout_plan_index": 9,
+        "enemy_radar_plan_index": 8
+      },
+      "assumptions": [
+        {
+          "id": "A_latch",
+          "kind": "estimate",
+          "value": 3300,
+          "bounds": [
+            2900,
+            3700
+          ],
+          "basis": "Initial jobs need construction, travel, production, activation, and a Strategy poll.",
+          "sensitivity": "A later latch postpones downstream decisions."
+        },
+        {
+          "id": "A_request_lag",
+          "kind": "estimate",
+          "value": 60,
+          "bounds": [
+            30,
+            90
+          ],
+          "basis": "One to three Operations polling intervals.",
+          "sensitivity": "Later requests shift production, assembly and the parent poll."
+        },
+        {
+          "id": "A_queue_wait",
+          "kind": "estimate",
+          "value": 60,
+          "bounds": [
+            0,
+            90
+          ],
+          "basis": "One factory and no planned side-0 production after bootstrap.",
+          "sensitivity": "Occupied lanes or a stock shortage reduce delivery slack."
+        },
+        {
+          "id": "A_reset_ticks",
+          "kind": "estimate",
+          "value": 45,
+          "bounds": [
+            30,
+            60
+          ],
+          "basis": "Explicit reset followed by a fresh adapter acknowledgment.",
+          "sensitivity": "Delivery remains pending if the acknowledgment is late."
+        },
+        {
+          "id": "A_contribution_min",
+          "kind": "estimate",
+          "value": 120,
+          "bounds": [
+            120,
+            180
+          ],
+          "basis": "Four to six seconds of post-arrival opportunity.",
+          "sensitivity": "Longer contribution requirements shorten pressure and horizon margins."
+        },
+        {
+          "id": "A_report_latency",
+          "kind": "estimate",
+          "value": 30,
+          "bounds": [
+            30,
+            60
+          ],
+          "basis": "One to two Operations intervals to surface an observed effect.",
+          "sensitivity": "The subsequent Strategy poll is budgeted separately."
+        },
+        {
+          "id": "A_reach_straight_line",
+          "kind": "estimate",
+          "value": 1,
+          "bounds": [
+            1,
+            1
+          ],
+          "basis": "Level synthetic map with passable authored ground movement layers.",
+          "sensitivity": "Formation turns, avoidance and collision can increase travel time."
+        },
+        {
+          "id": "A_headroom_free_fraction",
+          "kind": "estimate",
+          "value": 0.85,
+          "bounds": [
+            0.8,
+            1.0
+          ],
+          "basis": "Capped expansion slots and a bounded initial program.",
+          "sensitivity": "Reduced headroom can change the queued recipe or reject a request."
+        },
+        {
+          "id": "A_stream_committed",
+          "kind": "estimate",
+          "value": 8,
+          "bounds": [
+            0,
+            12
+          ],
+          "basis": "Provisional available-income deduction after five solar plants activate.",
+          "sensitivity": "Additional active draw can exclude the expensive Raid product."
+        },
+        {
+          "id": "A_enemy_release_offset",
+          "kind": "estimate",
+          "value": 1200,
+          "bounds": [
+            1080,
+            1350
+          ],
+          "basis": "The first combat step has an authored earliest start and follows enemy factory activation.",
+          "sensitivity": "A later release pushes pressure toward the horizon."
+        },
+        {
+          "id": "A_pressure_dispatch",
+          "kind": "estimate",
+          "value": 1,
+          "bounds": [
+            0,
+            1
+          ],
+          "basis": "Radar supplies regional awareness and the fielded scout can establish current visual contact.",
+          "sensitivity": "The scripted opponent can keep reserve at home if it lacks an actionable contact."
+        },
+        {
+          "id": "A_pressure_duration_min",
+          "kind": "estimate",
+          "value": 1200,
+          "bounds": [
+            900,
+            1500
+          ],
+          "basis": "Two light combat units and one medium unit can sustain contact after reconnaissance.",
+          "sensitivity": "Fast defeat, retreat or missing contact can eliminate the contribution window."
+        }
+      ],
+      "arms": [
+        {
+          "mode": "scripted_feasible_supply",
+          "path": "transfer/southern-screen/scripted_feasible_supply.json",
+          "sha256_canonical": "977d286a9ab418661278632a94ad369eb9cc60d2f8f59e227b97fb92446048c1"
+        },
+        {
+          "mode": "operations_delivery_v1",
+          "path": "transfer/southern-screen/operations_delivery_v1.json",
+          "sha256_canonical": "c83762bcb2f51fc95d2c594fbad7fe9176dbbfe8ff69788b7767aa4ee93b4508"
+        }
+      ],
+      "computed": {
+        "facts": {
+          "base_separation": 1733.9896193460906,
+          "lab_to_enemy_lab": 1200.4265908417724,
+          "plan_cost_side0": {
+            "metal": 1450.0,
+            "energy": 3150.0
+          },
+          "plan_cost_side1": {
+            "metal": 1834.0,
+            "energy": 7780.0
+          },
+          "investment_limit": {
+            "metal": 2700.0,
+            "energy": 18000.0
+          },
+          "headroom_after_plan": {
+            "metal": 1250.0,
+            "energy": 14850.0
+          },
+          "products": {
+            "armpw": {
+              "value": 69.0,
+              "metal": 54.0,
+              "energy": 900.0,
+              "build_time": 1650.0,
+              "build_ticks": 330,
+              "speed": 87.0,
+              "range": 180.0,
+              "nominal_dps": 90.0,
+              "stream_energy_per_second": 81.81818181818181
+            },
+            "armrock": {
+              "value": 136.66666666666666,
+              "metal": 120.0,
+              "energy": 1000.0,
+              "build_time": 2010.0,
+              "build_ticks": 402,
+              "speed": 50.7,
+              "range": 475.0,
+              "nominal_dps": 41.31578947368421,
+              "stream_energy_per_second": 74.6268656716418
+            },
+            "armwar": {
+              "value": 321.6666666666667,
+              "metal": 270.0,
+              "energy": 3100.0,
+              "build_time": 4200.0,
+              "build_ticks": 840,
+              "speed": 45.0,
+              "range": 325.0,
+              "nominal_dps": 183.33333333333334,
+              "stream_energy_per_second": 110.71428571428571
+            }
+          },
+          "rally": {
+            "defend:armmex@1": [
+              3010.8852151006176,
+              1653.2423441213377
+            ],
+            "defend:armmex@0": [
+              3232.393663701976,
+              1936.5828963065057
+            ],
+            "defend:armlab@2": [
+              3011.9105578578124,
+              2067.860765060904
+            ],
+            "raid:enemy-lab": [
+              3011.9105578578124,
+              2067.860765060904
+            ]
+          },
+          "observation": {
+            "target": [
+              3040.0,
+              2912.0
+            ],
+            "target_distance_to_enemy_start": 256.4995126701024,
+            "target_inside_survey_region": true,
+            "scout_sight": 600.0,
+            "scout_plan_index": 9,
+            "own_los_margin_min": 910.4265908417724,
+            "own_radar_coverers_of_target": [],
+            "scout_path_to_los_point": 600.4265908417724,
+            "own_reachable_node_min_distance_to_enemy": 1327.37334612384,
+            "enemy_staging_center": [
+              3070.8299428746586,
+              2557.455656941425
+            ],
+            "enemy_staging_los_margin_min": 301.78704258551227
+          },
+          "reserve": {
+            "count": 1,
+            "values": [
+              69.0
+            ],
+            "total_value": 69.0
+          }
+        },
+        "estimates": {
+          "energy_income_per_second": 124.0,
+          "postures": {
+            "ReinforceDefense": {
+              "economy_share": 0.25,
+              "military_allowance_est": {
+                "metal": 750.0000000000001,
+                "energy": 8910.000000000002
+              },
+              "gaps": [
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 200,
+                  "desired": 105.0,
+                  "ready": 69.0,
+                  "gap": 36.0
+                },
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 200,
+                  "desired": 105.0,
+                  "ready": 0.0,
+                  "gap": 105.0
+                },
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 200,
+                  "desired": 105.0,
+                  "ready": 0.0,
+                  "gap": 105.0
+                },
+                {
+                  "objective": "raid:enemy-lab",
+                  "kind": "raid",
+                  "priority": 100,
+                  "desired": 200.0,
+                  "ready": 0.0,
+                  "gap": 200.0
+                }
+              ],
+              "total_gap": 446.0,
+              "request": {
+                "objective": "defend:armmex@1",
+                "kind": "defend",
+                "gap": 36.0,
+                "offers": [
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 0.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 0.0,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 0.0,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  }
+                ],
+                "selected": "armpw",
+                "closes_fraction": 1.0
+              }
+            },
+            "ApplyPressure": {
+              "economy_share": 0.25,
+              "military_allowance_est": {
+                "metal": 750.0000000000001,
+                "energy": 8910.000000000002
+              },
+              "gaps": [
+                {
+                  "objective": "raid:enemy-lab",
+                  "kind": "raid",
+                  "priority": 180,
+                  "desired": 600.0,
+                  "ready": 69.0,
+                  "gap": 531.0
+                },
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 140,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 140,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 140,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                }
+              ],
+              "total_gap": 741.0,
+              "request": {
+                "objective": "raid:enemy-lab",
+                "kind": "raid",
+                "gap": 531.0,
+                "offers": [
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 209.33333333333331,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 394.33333333333337,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 462.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  }
+                ],
+                "selected": "armwar",
+                "closes_fraction": 0.6057752667922159
+              }
+            },
+            "ExpandEconomy": {
+              "economy_share": 0.75,
+              "military_allowance_est": {
+                "metal": 250.0,
+                "energy": 2970.0
+              },
+              "gaps": [
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 120,
+                  "desired": 70.0,
+                  "ready": 69.0,
+                  "gap": 1.0
+                },
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 120,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 120,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "raid:enemy-lab",
+                  "kind": "raid",
+                  "priority": 80,
+                  "desired": 200.0,
+                  "ready": 0.0,
+                  "gap": 200.0
+                }
+              ],
+              "total_gap": 341.0,
+              "request": {
+                "objective": "defend:armmex@1",
+                "kind": "defend",
+                "gap": 1.0,
+                "offers": [
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 0.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 0.0,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 0.0,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  }
+                ],
+                "selected": "armpw",
+                "closes_fraction": 1.0
+              }
+            },
+            "RecoverEnergy": {
+              "economy_share": 1.0,
+              "military_allowance_est": {
+                "metal": 0.0,
+                "energy": 0.0
+              },
+              "gaps": [
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 180,
+                  "desired": 70.0,
+                  "ready": 69.0,
+                  "gap": 1.0
+                },
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 180,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 180,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "raid:enemy-lab",
+                  "kind": "raid",
+                  "priority": 60,
+                  "desired": 100.0,
+                  "ready": 0.0,
+                  "gap": 100.0
+                }
+              ],
+              "total_gap": 241.0,
+              "request": {
+                "objective": "defend:armmex@1",
+                "kind": "defend",
+                "gap": 1.0,
+                "offers": [
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 0.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  },
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 0.0,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  },
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 0.0,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  }
+                ],
+                "selected": null,
+                "closes_fraction": 0.0
+              }
+            }
+          },
+          "pressure": {
+            "enemy_first_combat_gate_tick": 4200,
+            "enemy_release_floor_tick": 4530,
+            "enemy_travel_ticks": 510,
+            "start": {
+              "best": 5040,
+              "expected": 5040,
+              "worst": 5560.0
+            },
+            "end_conservative": 5940.0,
+            "enemy_to_ours_distance": 1477.554736718745,
+            "enemy_radar_covers_our_start": true
+          },
+          "chain": {
+            "available": true,
+            "product": "armpw",
+            "objective": "defend:armmex@1",
+            "kind": "defend",
+            "price": {
+              "metal": 54.0,
+              "energy": 900.0
+            },
+            "qm_eta_ticks_formula": 351,
+            "production_ticks": 330,
+            "travel_to_rally_ticks": 21,
+            "march_to_target_ticks": 0,
+            "scout_discovery": null,
+            "best": {
+              "request": 2930.0,
+              "release": 3260.0,
+              "reset_done": 3290.0,
+              "assembly": 3311.0,
+              "on_target": 3311.0,
+              "contribution_end": 3431.0,
+              "parent_poll": 3611.0
+            },
+            "expected": {
+              "request": 3360.0,
+              "release": 3750.0,
+              "reset_done": 3795.0,
+              "assembly": 3816.0,
+              "on_target": 3816.0,
+              "contribution_end": 3936.0,
+              "parent_poll": 4116.0
+            },
+            "worst": {
+              "request": 3790.0,
+              "release": 4210.0,
+              "reset_done": 4270.0,
+              "assembly": 4291.0,
+              "on_target": 4291.0,
+              "contribution_end": 4471.0,
+              "parent_poll": 4681.0
+            }
+          },
+          "slack": {
+            "horizon_after_parent_poll_worst": 4319.0,
+            "reset_and_travel_before_pressure_start": 749.0,
+            "pressure_window": 720.0,
+            "required_pressure_ticks": 180.0,
+            "pressure_assumed_minus_required": 720.0,
+            "horizon_after_pressure_worst": 3050.0
+          },
+          "second_phase": {
+            "request": {
+              "objective": "raid:enemy-lab",
+              "kind": "raid",
+              "gap": 600.0,
+              "offers": [
+                {
+                  "definition": "armwar",
+                  "value": 321.6666666666667,
+                  "remaining": 278.3333333333333,
+                  "metal": 270.0,
+                  "energy": 3100.0,
+                  "gates": {
+                    "lifetime": true,
+                    "category": true,
+                    "stream": true
+                  },
+                  "passes": true
+                },
+                {
+                  "definition": "armrock",
+                  "value": 136.66666666666666,
+                  "remaining": 463.33333333333337,
+                  "metal": 120.0,
+                  "energy": 1000.0,
+                  "gates": {
+                    "lifetime": true,
+                    "category": true,
+                    "stream": true
+                  },
+                  "passes": true
+                },
+                {
+                  "definition": "armpw",
+                  "value": 69.0,
+                  "remaining": 531.0,
+                  "metal": 54.0,
+                  "energy": 900.0,
+                  "gates": {
+                    "lifetime": true,
+                    "category": true,
+                    "stream": true
+                  },
+                  "passes": true
+                }
+              ],
+              "selected": "armwar",
+              "closes_fraction": 0.5361111111111111
+            },
+            "gaps": [
+              {
+                "objective": "raid:enemy-lab",
+                "kind": "raid",
+                "priority": 180,
+                "desired": 600.0,
+                "ready": 0.0,
+                "gap": 600.0
+              },
+              {
+                "objective": "defend:armmex@1",
+                "kind": "defend",
+                "priority": 140,
+                "desired": 70.0,
+                "ready": 0.0,
+                "gap": 70.0
+              },
+              {
+                "objective": "defend:armmex@0",
+                "kind": "defend",
+                "priority": 140,
+                "desired": 70.0,
+                "ready": 0.0,
+                "gap": 70.0
+              },
+              {
+                "objective": "defend:armlab@2",
+                "kind": "defend",
+                "priority": 140,
+                "desired": 70.0,
+                "ready": 0.0,
+                "gap": 70.0
+              }
+            ],
+            "chain": {
+              "available": true,
+              "product": "armwar",
+              "objective": "raid:enemy-lab",
+              "kind": "raid",
+              "price": {
+                "metal": 270.0,
+                "energy": 3100.0
+              },
+              "qm_eta_ticks_formula": 1078,
+              "production_ticks": 840,
+              "travel_to_rally_ticks": 238,
+              "march_to_target_ticks": 347,
+              "scout_discovery": {
+                "best": 3197.0,
+                "expected": 3597.0,
+                "worst": 3997.0
+              },
+              "best": {
+                "request": 3641.0,
+                "release": 4481.0,
+                "reset_done": 4511.0,
+                "assembly": 4749.0,
+                "on_target": 5096.0,
+                "contribution_end": 5216.0,
+                "parent_poll": 5396.0
+              },
+              "expected": {
+                "request": 4176.0,
+                "release": 5076.0,
+                "reset_done": 5121.0,
+                "assembly": 5359.0,
+                "on_target": 5706.0,
+                "contribution_end": 5826.0,
+                "parent_poll": 6006.0
+              },
+              "worst": {
+                "request": 4771.0,
+                "release": 5701.0,
+                "reset_done": 5761.0,
+                "assembly": 5999.0,
+                "on_target": 6346.0,
+                "contribution_end": 6526.0,
+                "parent_poll": 6736.0
+              }
+            },
+            "horizon_after_parent_poll_worst": 2264.0
+          }
+        }
+      }
+    },
+    {
+      "id": "western-crossing",
+      "split": "transfer",
+      "role": "positive",
+      "scenario": "transfer/western-crossing/scenario.json",
+      "scenario_canonical_sha256": "bbc59e91ce8c5b218b3cf666065d7ec6135ff810828e48fa8c99907658b6c138",
+      "scenario_raw_lf_sha256": "11327c58a6fddb875d8b70aad573b3fe0e8ae41f8d7a8b47af95fea6899195c5",
+      "catalog": {
+        "path": "transfer/inputs/catalog.json",
+        "canonical_sha256": "6b9f96e6cb670cd27af221c889db7508fec701f61082527babc9bfa063ca4d22",
+        "raw_lf_sha256": "e92377097eff2e496a5e3f9e556b232c4e5fa3be482ecb1fae24c4e3eb17c096"
+      },
+      "map": {
+        "path": "transfer/western-crossing/map.json",
+        "canonical_sha256": "69f36ee22cebe8e7ddf7692409e387289507204efe2c85225098342fb2ac2db7",
+        "raw_lf_sha256": "470ee45a1f968d0fc4609313967dd938f7e752c6c2e31fef4360aac0dfe7877d"
+      },
+      "strategy": {
+        "primary_posture": "ExpandEconomy",
+        "postures_considered": [
+          "ReinforceDefense",
+          "ApplyPressure",
+          "ExpandEconomy",
+          "RecoverEnergy"
+        ]
+      },
+      "design": {
+        "lab_plan_index": 2,
+        "enemy_lab_plan_index": 2,
+        "defend_plan_indices": [
+          2,
+          1,
+          0
+        ],
+        "reserve_plan_indices": [
+          8
+        ],
+        "raid_expected": true,
+        "scout_plan_index": 9,
+        "enemy_radar_plan_index": 8
+      },
+      "assumptions": [
+        {
+          "id": "A_latch",
+          "kind": "estimate",
+          "value": 3300,
+          "bounds": [
+            2900,
+            3700
+          ],
+          "basis": "Initial jobs need construction, travel, production, activation, and a Strategy poll.",
+          "sensitivity": "A later latch postpones downstream decisions."
+        },
+        {
+          "id": "A_request_lag",
+          "kind": "estimate",
+          "value": 60,
+          "bounds": [
+            30,
+            90
+          ],
+          "basis": "One to three Operations polling intervals.",
+          "sensitivity": "Later requests shift production, assembly and the parent poll."
+        },
+        {
+          "id": "A_queue_wait",
+          "kind": "estimate",
+          "value": 60,
+          "bounds": [
+            0,
+            90
+          ],
+          "basis": "One factory and no planned side-0 production after bootstrap.",
+          "sensitivity": "Occupied lanes or a stock shortage reduce delivery slack."
+        },
+        {
+          "id": "A_reset_ticks",
+          "kind": "estimate",
+          "value": 45,
+          "bounds": [
+            30,
+            60
+          ],
+          "basis": "Explicit reset followed by a fresh adapter acknowledgment.",
+          "sensitivity": "Delivery remains pending if the acknowledgment is late."
+        },
+        {
+          "id": "A_contribution_min",
+          "kind": "estimate",
+          "value": 120,
+          "bounds": [
+            120,
+            180
+          ],
+          "basis": "Four to six seconds of post-arrival opportunity.",
+          "sensitivity": "Longer contribution requirements shorten pressure and horizon margins."
+        },
+        {
+          "id": "A_report_latency",
+          "kind": "estimate",
+          "value": 30,
+          "bounds": [
+            30,
+            60
+          ],
+          "basis": "One to two Operations intervals to surface an observed effect.",
+          "sensitivity": "The subsequent Strategy poll is budgeted separately."
+        },
+        {
+          "id": "A_reach_straight_line",
+          "kind": "estimate",
+          "value": 1,
+          "bounds": [
+            1,
+            1
+          ],
+          "basis": "Level synthetic map with passable authored ground movement layers.",
+          "sensitivity": "Formation turns, avoidance and collision can increase travel time."
+        },
+        {
+          "id": "A_headroom_free_fraction",
+          "kind": "estimate",
+          "value": 0.85,
+          "bounds": [
+            0.8,
+            1.0
+          ],
+          "basis": "Capped expansion slots and a bounded initial program.",
+          "sensitivity": "Reduced headroom can change the queued recipe or reject a request."
+        },
+        {
+          "id": "A_stream_committed",
+          "kind": "estimate",
+          "value": 8,
+          "bounds": [
+            0,
+            12
+          ],
+          "basis": "Provisional available-income deduction after five solar plants activate.",
+          "sensitivity": "Additional active draw can exclude the expensive Raid product."
+        },
+        {
+          "id": "A_enemy_release_offset",
+          "kind": "estimate",
+          "value": 1380,
+          "bounds": [
+            1260,
+            1530
+          ],
+          "basis": "The first combat step has an authored earliest start and follows enemy factory activation.",
+          "sensitivity": "A later release pushes pressure toward the horizon."
+        },
+        {
+          "id": "A_pressure_dispatch",
+          "kind": "estimate",
+          "value": 1,
+          "bounds": [
+            0,
+            1
+          ],
+          "basis": "Radar supplies regional awareness and the fielded scout can establish current visual contact.",
+          "sensitivity": "The scripted opponent can keep reserve at home if it lacks an actionable contact."
+        },
+        {
+          "id": "A_pressure_duration_min",
+          "kind": "estimate",
+          "value": 1200,
+          "bounds": [
+            900,
+            1500
+          ],
+          "basis": "Two light combat units and one medium unit can sustain contact after reconnaissance.",
+          "sensitivity": "Fast defeat, retreat or missing contact can eliminate the contribution window."
+        }
+      ],
+      "arms": [
+        {
+          "mode": "scripted_feasible_supply",
+          "path": "transfer/western-crossing/scripted_feasible_supply.json",
+          "sha256_canonical": "de2f5b4b19245f1209b9509e91f986fbd317b00a6ff5204e07783a71351eda04"
+        },
+        {
+          "mode": "operations_delivery_v1",
+          "path": "transfer/western-crossing/operations_delivery_v1.json",
+          "sha256_canonical": "fee4ea1bbd19530287c6ea83378ef1194b342d63a864385fe472fb9eb97b0272"
+        }
+      ],
+      "computed": {
+        "facts": {
+          "base_separation": 1748.0320363197009,
+          "lab_to_enemy_lab": 1152.2222007928854,
+          "plan_cost_side0": {
+            "metal": 1450.0,
+            "energy": 3150.0
+          },
+          "plan_cost_side1": {
+            "metal": 1834.0,
+            "energy": 7780.0
+          },
+          "investment_limit": {
+            "metal": 2700.0,
+            "energy": 18000.0
+          },
+          "headroom_after_plan": {
+            "metal": 1250.0,
+            "energy": 14850.0
+          },
+          "products": {
+            "armpw": {
+              "value": 69.0,
+              "metal": 54.0,
+              "energy": 900.0,
+              "build_time": 1650.0,
+              "build_ticks": 330,
+              "speed": 87.0,
+              "range": 180.0,
+              "nominal_dps": 90.0,
+              "stream_energy_per_second": 81.81818181818181
+            },
+            "armrock": {
+              "value": 136.66666666666666,
+              "metal": 120.0,
+              "energy": 1000.0,
+              "build_time": 2010.0,
+              "build_ticks": 402,
+              "speed": 50.7,
+              "range": 475.0,
+              "nominal_dps": 41.31578947368421,
+              "stream_energy_per_second": 74.6268656716418
+            },
+            "armwar": {
+              "value": 321.6666666666667,
+              "metal": 270.0,
+              "energy": 3100.0,
+              "build_time": 4200.0,
+              "build_ticks": 840,
+              "speed": 45.0,
+              "range": 325.0,
+              "nominal_dps": 183.33333333333334,
+              "stream_energy_per_second": 110.71428571428571
+            }
+          },
+          "rally": {
+            "defend:armlab@2": [
+              2810.9523863691097,
+              2592.9007434258183
+            ],
+            "defend:armmex@1": [
+              3230.2053481261046,
+              2325.5898716389797
+            ],
+            "defend:armmex@0": [
+              2931.4198826920738,
+              2581.8455227009977
+            ],
+            "raid:enemy-lab": [
+              2810.9523863691097,
+              2592.9007434258183
+            ]
+          },
+          "observation": {
+            "target": [
+              2096.0,
+              2944.0
+            ],
+            "target_distance_to_enemy_start": 303.5786553761644,
+            "target_inside_survey_region": true,
+            "scout_sight": 600.0,
+            "scout_plan_index": 9,
+            "own_los_margin_min": 862.2222007928854,
+            "own_radar_coverers_of_target": [],
+            "scout_path_to_los_point": 552.2222007928854,
+            "own_reachable_node_min_distance_to_enemy": 1243.7363064572812,
+            "enemy_staging_center": [
+              2418.89574100389,
+              2794.36538831527
+            ],
+            "enemy_staging_los_margin_min": 250.3714588639824
+          },
+          "reserve": {
+            "count": 1,
+            "values": [
+              69.0
+            ],
+            "total_value": 69.0
+          }
+        },
+        "estimates": {
+          "energy_income_per_second": 124.0,
+          "postures": {
+            "ReinforceDefense": {
+              "economy_share": 0.25,
+              "military_allowance_est": {
+                "metal": 750.0000000000001,
+                "energy": 8910.000000000002
+              },
+              "gaps": [
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 200,
+                  "desired": 105.0,
+                  "ready": 69.0,
+                  "gap": 36.0
+                },
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 200,
+                  "desired": 105.0,
+                  "ready": 0.0,
+                  "gap": 105.0
+                },
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 200,
+                  "desired": 105.0,
+                  "ready": 0.0,
+                  "gap": 105.0
+                },
+                {
+                  "objective": "raid:enemy-lab",
+                  "kind": "raid",
+                  "priority": 100,
+                  "desired": 200.0,
+                  "ready": 0.0,
+                  "gap": 200.0
+                }
+              ],
+              "total_gap": 446.0,
+              "request": {
+                "objective": "defend:armlab@2",
+                "kind": "defend",
+                "gap": 36.0,
+                "offers": [
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 0.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 0.0,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 0.0,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  }
+                ],
+                "selected": "armpw",
+                "closes_fraction": 1.0
+              }
+            },
+            "ApplyPressure": {
+              "economy_share": 0.25,
+              "military_allowance_est": {
+                "metal": 750.0000000000001,
+                "energy": 8910.000000000002
+              },
+              "gaps": [
+                {
+                  "objective": "raid:enemy-lab",
+                  "kind": "raid",
+                  "priority": 180,
+                  "desired": 600.0,
+                  "ready": 69.0,
+                  "gap": 531.0
+                },
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 140,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 140,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 140,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                }
+              ],
+              "total_gap": 741.0,
+              "request": {
+                "objective": "raid:enemy-lab",
+                "kind": "raid",
+                "gap": 531.0,
+                "offers": [
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 209.33333333333331,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 394.33333333333337,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 462.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  }
+                ],
+                "selected": "armwar",
+                "closes_fraction": 0.6057752667922159
+              }
+            },
+            "ExpandEconomy": {
+              "economy_share": 0.75,
+              "military_allowance_est": {
+                "metal": 250.0,
+                "energy": 2970.0
+              },
+              "gaps": [
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 120,
+                  "desired": 70.0,
+                  "ready": 69.0,
+                  "gap": 1.0
+                },
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 120,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 120,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "raid:enemy-lab",
+                  "kind": "raid",
+                  "priority": 80,
+                  "desired": 200.0,
+                  "ready": 0.0,
+                  "gap": 200.0
+                }
+              ],
+              "total_gap": 341.0,
+              "request": {
+                "objective": "defend:armlab@2",
+                "kind": "defend",
+                "gap": 1.0,
+                "offers": [
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 0.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 0.0,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": true,
+                      "stream": true
+                    },
+                    "passes": true
+                  },
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 0.0,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  }
+                ],
+                "selected": "armpw",
+                "closes_fraction": 1.0
+              }
+            },
+            "RecoverEnergy": {
+              "economy_share": 1.0,
+              "military_allowance_est": {
+                "metal": 0.0,
+                "energy": 0.0
+              },
+              "gaps": [
+                {
+                  "objective": "defend:armlab@2",
+                  "kind": "defend",
+                  "priority": 180,
+                  "desired": 70.0,
+                  "ready": 69.0,
+                  "gap": 1.0
+                },
+                {
+                  "objective": "defend:armmex@1",
+                  "kind": "defend",
+                  "priority": 180,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "defend:armmex@0",
+                  "kind": "defend",
+                  "priority": 180,
+                  "desired": 70.0,
+                  "ready": 0.0,
+                  "gap": 70.0
+                },
+                {
+                  "objective": "raid:enemy-lab",
+                  "kind": "raid",
+                  "priority": 60,
+                  "desired": 100.0,
+                  "ready": 0.0,
+                  "gap": 100.0
+                }
+              ],
+              "total_gap": 241.0,
+              "request": {
+                "objective": "defend:armlab@2",
+                "kind": "defend",
+                "gap": 1.0,
+                "offers": [
+                  {
+                    "definition": "armpw",
+                    "value": 69.0,
+                    "remaining": 0.0,
+                    "metal": 54.0,
+                    "energy": 900.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  },
+                  {
+                    "definition": "armrock",
+                    "value": 136.66666666666666,
+                    "remaining": 0.0,
+                    "metal": 120.0,
+                    "energy": 1000.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  },
+                  {
+                    "definition": "armwar",
+                    "value": 321.6666666666667,
+                    "remaining": 0.0,
+                    "metal": 270.0,
+                    "energy": 3100.0,
+                    "gates": {
+                      "lifetime": true,
+                      "category": false,
+                      "stream": true
+                    },
+                    "passes": false
+                  }
+                ],
+                "selected": null,
+                "closes_fraction": 0.0
+              }
+            }
+          },
+          "pressure": {
+            "enemy_first_combat_gate_tick": 4380,
+            "enemy_release_floor_tick": 4710,
+            "enemy_travel_ticks": 499,
+            "start": {
+              "best": 5209,
+              "expected": 5209,
+              "worst": 5729.0
+            },
+            "end_conservative": 6109.0,
+            "enemy_to_ours_distance": 1446.0318115449604,
+            "enemy_radar_covers_our_start": true
+          },
+          "chain": {
+            "available": true,
+            "product": "armpw",
+            "objective": "defend:armlab@2",
+            "kind": "defend",
+            "price": {
+              "metal": 54.0,
+              "energy": 900.0
+            },
+            "qm_eta_ticks_formula": 453,
+            "production_ticks": 330,
+            "travel_to_rally_ticks": 123,
+            "march_to_target_ticks": 0,
+            "scout_discovery": null,
+            "best": {
+              "request": 2930.0,
+              "release": 3260.0,
+              "reset_done": 3290.0,
+              "assembly": 3413.0,
+              "on_target": 3413.0,
+              "contribution_end": 3533.0,
+              "parent_poll": 3713.0
+            },
+            "expected": {
+              "request": 3360.0,
+              "release": 3750.0,
+              "reset_done": 3795.0,
+              "assembly": 3918.0,
+              "on_target": 3918.0,
+              "contribution_end": 4038.0,
+              "parent_poll": 4218.0
+            },
+            "worst": {
+              "request": 3790.0,
+              "release": 4210.0,
+              "reset_done": 4270.0,
+              "assembly": 4393.0,
+              "on_target": 4393.0,
+              "contribution_end": 4573.0,
+              "parent_poll": 4783.0
+            }
+          },
+          "slack": {
+            "horizon_after_parent_poll_worst": 4217.0,
+            "reset_and_travel_before_pressure_start": 816.0,
+            "pressure_window": 720.0,
+            "required_pressure_ticks": 180.0,
+            "pressure_assumed_minus_required": 720.0,
+            "horizon_after_pressure_worst": 2881.0
+          },
+          "second_phase": {
+            "request": {
+              "objective": "raid:enemy-lab",
+              "kind": "raid",
+              "gap": 600.0,
+              "offers": [
+                {
+                  "definition": "armwar",
+                  "value": 321.6666666666667,
+                  "remaining": 278.3333333333333,
+                  "metal": 270.0,
+                  "energy": 3100.0,
+                  "gates": {
+                    "lifetime": true,
+                    "category": true,
+                    "stream": true
+                  },
+                  "passes": true
+                },
+                {
+                  "definition": "armrock",
+                  "value": 136.66666666666666,
+                  "remaining": 463.33333333333337,
+                  "metal": 120.0,
+                  "energy": 1000.0,
+                  "gates": {
+                    "lifetime": true,
+                    "category": true,
+                    "stream": true
+                  },
+                  "passes": true
+                },
+                {
+                  "definition": "armpw",
+                  "value": 69.0,
+                  "remaining": 531.0,
+                  "metal": 54.0,
+                  "energy": 900.0,
+                  "gates": {
+                    "lifetime": true,
+                    "category": true,
+                    "stream": true
+                  },
+                  "passes": true
+                }
+              ],
+              "selected": "armwar",
+              "closes_fraction": 0.5361111111111111
+            },
+            "gaps": [
+              {
+                "objective": "raid:enemy-lab",
+                "kind": "raid",
+                "priority": 180,
+                "desired": 600.0,
+                "ready": 0.0,
+                "gap": 600.0
+              },
+              {
+                "objective": "defend:armlab@2",
+                "kind": "defend",
+                "priority": 140,
+                "desired": 70.0,
+                "ready": 0.0,
+                "gap": 70.0
+              },
+              {
+                "objective": "defend:armmex@1",
+                "kind": "defend",
+                "priority": 140,
+                "desired": 70.0,
+                "ready": 0.0,
+                "gap": 70.0
+              },
+              {
+                "objective": "defend:armmex@0",
+                "kind": "defend",
+                "priority": 140,
+                "desired": 70.0,
+                "ready": 0.0,
+                "gap": 70.0
+              }
+            ],
+            "chain": {
+              "available": true,
+              "product": "armwar",
+              "objective": "raid:enemy-lab",
+              "kind": "raid",
+              "price": {
+                "metal": 270.0,
+                "energy": 3100.0
+              },
+              "qm_eta_ticks_formula": 1078,
+              "production_ticks": 840,
+              "travel_to_rally_ticks": 238,
+              "march_to_target_ticks": 315,
+              "scout_discovery": {
+                "best": 3186.0,
+                "expected": 3586.0,
+                "worst": 3986.0
+              },
+              "best": {
+                "request": 3743.0,
+                "release": 4583.0,
+                "reset_done": 4613.0,
+                "assembly": 4851.0,
+                "on_target": 5166.0,
+                "contribution_end": 5286.0,
+                "parent_poll": 5466.0
+              },
+              "expected": {
+                "request": 4278.0,
+                "release": 5178.0,
+                "reset_done": 5223.0,
+                "assembly": 5461.0,
+                "on_target": 5776.0,
+                "contribution_end": 5896.0,
+                "parent_poll": 6076.0
+              },
+              "worst": {
+                "request": 4873.0,
+                "release": 5803.0,
+                "reset_done": 5863.0,
+                "assembly": 6101.0,
+                "on_target": 6416.0,
+                "contribution_end": 6596.0,
+                "parent_poll": 6806.0
+              }
+            },
+            "horizon_after_parent_poll_worst": 2194.0
+          }
+        }
+      }
+    }
+  ],
+  "native_proposal": {
+    "executed": false,
+    "max_episodes": 12,
+    "max_ticks_each": 9000,
+    "cases": [
+      {
+        "case": "east-extractor/scripted_feasible_supply",
+        "arm": "development/east-extractor/scripted_feasible_supply.json",
+        "max_ticks": 9000
+      },
+      {
+        "case": "east-extractor/operations_delivery_v1",
+        "arm": "development/east-extractor/operations_delivery_v1.json",
+        "max_ticks": 9000
+      },
+      {
+        "case": "north-factory/scripted_feasible_supply",
+        "arm": "development/north-factory/scripted_feasible_supply.json",
+        "max_ticks": 9000
+      },
+      {
+        "case": "north-factory/operations_delivery_v1",
+        "arm": "development/north-factory/operations_delivery_v1.json",
+        "max_ticks": 9000
+      },
+      {
+        "case": "radar-screen/scripted_feasible_supply",
+        "arm": "development/radar-screen/scripted_feasible_supply.json",
+        "max_ticks": 9000
+      },
+      {
+        "case": "radar-screen/operations_delivery_v1",
+        "arm": "development/radar-screen/operations_delivery_v1.json",
+        "max_ticks": 9000
+      },
+      {
+        "case": "late-recon/scripted_feasible_supply",
+        "arm": "development/late-recon/scripted_feasible_supply.json",
+        "max_ticks": 9000
+      },
+      {
+        "case": "late-recon/operations_delivery_v1",
+        "arm": "development/late-recon/operations_delivery_v1.json",
+        "max_ticks": 9000
+      },
+      {
+        "case": "southern-screen/scripted_feasible_supply",
+        "arm": "transfer/southern-screen/scripted_feasible_supply.json",
+        "max_ticks": 9000
+      },
+      {
+        "case": "southern-screen/operations_delivery_v1",
+        "arm": "transfer/southern-screen/operations_delivery_v1.json",
+        "max_ticks": 9000
+      },
+      {
+        "case": "western-crossing/scripted_feasible_supply",
+        "arm": "transfer/western-crossing/scripted_feasible_supply.json",
+        "max_ticks": 9000
+      },
+      {
+        "case": "western-crossing/operations_delivery_v1",
+        "arm": "transfer/western-crossing/operations_delivery_v1.json",
+        "max_ticks": 9000
+      }
+    ]
+  }
+}

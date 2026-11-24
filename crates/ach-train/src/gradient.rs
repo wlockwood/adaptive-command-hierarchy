@@ -197,6 +197,36 @@ pub(crate) fn ppo_accumulate_gradient_trusted(
 }
 
 #[allow(clippy::too_many_arguments)]
+pub fn ppo_accumulate_gradient_trusted_weighted(
+    model: &DensePolicy,
+    inputs: &[f32],
+    mask: &[bool],
+    action: usize,
+    old_log_prob: f32,
+    advantage: f32,
+    clip: f32,
+    entropy_coefficient: f32,
+    weight: f64,
+    accumulator: &mut GradientAccumulator,
+) -> Result<f64, String> {
+    ppo_loss_and_gradient_impl(
+        model,
+        inputs,
+        mask,
+        action,
+        old_log_prob,
+        advantage,
+        clip,
+        entropy_coefficient,
+        true,
+        |model, inputs, cache, dlogits| {
+            accumulator.accumulate_weighted(model, inputs, cache, dlogits, weight)
+        },
+    )
+    .map(|(loss, ())| loss)
+}
+
+#[allow(clippy::too_many_arguments)]
 fn ppo_loss_and_gradient_impl<G>(
     model: &DensePolicy,
     inputs: &[f32],
@@ -390,6 +420,153 @@ fn ppo_loss_and_gradient_precise_impl(
     Ok((loss, gradient))
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum CounterfactualLoss {
+    AdvantageMse,
+    ExpectedReward { entropy_coeff: f64 },
+    Hybrid { entropy_coeff: f64 },
+}
+
+pub fn is_bias_parameter(model: &DensePolicy, index: usize) -> bool {
+    if index >= model.parameters.len() {
+        return false;
+    }
+    let input_stride = model.input_names.len() + 1;
+    if model.hidden == 0 {
+        index.is_multiple_of(input_stride)
+    } else {
+        let output_start = model.hidden * input_stride;
+        if index < output_start {
+            index.is_multiple_of(input_stride)
+        } else {
+            (index - output_start).is_multiple_of(model.hidden + 1)
+        }
+    }
+}
+
+/// Exact 4-arm counterfactual policy loss and gradient without hidden-layer dropout.
+pub fn counterfactual_loss_and_gradient(
+    model: &DensePolicy,
+    inputs: &[f32],
+    mask: &[bool],
+    rewards: &[f64],
+    loss_kind: CounterfactualLoss,
+) -> Result<(f64, Vec<f32>), String> {
+    counterfactual_loss_and_gradient_with_dropout(model, inputs, mask, rewards, loss_kind, None)
+}
+
+/// Exact counterfactual loss and gradient with optional inverted hidden-layer dropout mask.
+pub fn counterfactual_loss_and_gradient_with_dropout(
+    model: &DensePolicy,
+    inputs: &[f32],
+    mask: &[bool],
+    rewards: &[f64],
+    loss_kind: CounterfactualLoss,
+    hidden_drop_mask: Option<&[f64]>,
+) -> Result<(f64, Vec<f32>), String> {
+    model
+        .validate()
+        .map_err(|e| format!("invalid policy: {e}"))?;
+    validate_mask(mask, model.action_names.len())?;
+    if rewards.len() != model.action_names.len() {
+        return Err("counterfactual rewards length does not match action count".into());
+    }
+    for (reward, &enabled) in rewards.iter().zip(mask) {
+        if enabled && !reward.is_finite() {
+            return Err("counterfactual reward for legal action must be finite".into());
+        }
+    }
+    if let Some(dm) = hidden_drop_mask {
+        if dm.len() != model.hidden {
+            return Err("hidden_drop_mask length does not match hidden units".into());
+        }
+        if dm.iter().any(|&v| !v.is_finite() || v < 0.0) {
+            return Err("hidden_drop_mask entries must be finite and nonnegative".into());
+        }
+    }
+    let (pre_drop_hidden, post_drop_hidden, logits) =
+        forward_with_dropout(model, inputs, hidden_drop_mask)?;
+    let legal_count = mask.iter().filter(|&&m| m).count();
+    if legal_count <= 1 {
+        return Ok((0.0, vec![0.0; model.parameters.len()]));
+    }
+
+    let mut loss = 0.0_f64;
+    let mut dlogits = vec![0.0_f64; logits.len()];
+
+    let add_advantage_mse = |loss: &mut f64, dlogits: &mut [f64]| {
+        let r_sum: f64 = rewards
+            .iter()
+            .zip(mask)
+            .filter_map(|(&r, &m)| m.then_some(r))
+            .sum();
+        let r_mean = r_sum / legal_count as f64;
+        let inv_n = 1.0 / legal_count as f64;
+        for a in 0..logits.len() {
+            if mask[a] {
+                let target = rewards[a] - r_mean;
+                let err = logits[a] - target;
+                *loss += 0.5 * err * err * inv_n;
+                dlogits[a] += err * inv_n;
+            }
+        }
+    };
+
+    let add_expected_reward = |entropy_coeff: f64,
+                               loss: &mut f64,
+                               dlogits: &mut [f64]|
+     -> Result<(), String> {
+        if !entropy_coeff.is_finite() || entropy_coeff < 0.0 {
+            return Err("entropy_coeff must be finite and nonnegative".into());
+        }
+        let (log_p, p) = masked_log_softmax(&logits, mask)?;
+        let mut v = 0.0_f64;
+        let mut neg_h = 0.0_f64;
+        for a in 0..logits.len() {
+            if mask[a] {
+                v += p[a] * rewards[a];
+                neg_h += p[a] * log_p[a];
+            }
+        }
+        *loss += -v + entropy_coeff * neg_h;
+        for a in 0..logits.len() {
+            if mask[a] {
+                dlogits[a] += -p[a] * (rewards[a] - v) + entropy_coeff * p[a] * (log_p[a] - neg_h);
+            }
+        }
+        Ok(())
+    };
+
+    match loss_kind {
+        CounterfactualLoss::AdvantageMse => {
+            add_advantage_mse(&mut loss, &mut dlogits);
+        }
+        CounterfactualLoss::ExpectedReward { entropy_coeff } => {
+            add_expected_reward(entropy_coeff, &mut loss, &mut dlogits)?;
+        }
+        CounterfactualLoss::Hybrid { entropy_coeff } => {
+            add_advantage_mse(&mut loss, &mut dlogits);
+            add_expected_reward(entropy_coeff, &mut loss, &mut dlogits)?;
+        }
+    }
+
+    if !loss.is_finite() {
+        return Err("counterfactual loss is non-finite".into());
+    }
+    let mut grad = vec![0.0_f64; model.parameters.len()];
+    backward_into_with_dropout(
+        model,
+        inputs,
+        &pre_drop_hidden,
+        &post_drop_hidden,
+        &dlogits,
+        hidden_drop_mask,
+        &mut grad,
+    )?;
+    Ok((loss, grad.into_iter().map(|v| v as f32).collect()))
+}
+
 /// Half squared error for a one-output value network.
 pub fn value_loss_and_gradient(
     model: &DensePolicy,
@@ -423,6 +600,25 @@ pub(crate) fn value_accumulate_gradient_trusted(
         return_target,
         true,
         |model, inputs, cache, dlogits| accumulator.accumulate(model, inputs, cache, dlogits),
+    )
+    .map(|(loss, ())| loss)
+}
+
+pub fn value_accumulate_gradient_trusted_weighted(
+    model: &DensePolicy,
+    inputs: &[f32],
+    return_target: f32,
+    weight: f64,
+    accumulator: &mut GradientAccumulator,
+) -> Result<f64, String> {
+    value_loss_and_gradient_impl(
+        model,
+        inputs,
+        return_target,
+        true,
+        |model, inputs, cache, dlogits| {
+            accumulator.accumulate_weighted(model, inputs, cache, dlogits, weight)
+        },
     )
     .map(|(loss, ())| loss)
 }
@@ -476,6 +672,48 @@ impl Adam {
         learning_rate: f32,
         max_grad_norm: f32,
     ) -> Result<(), String> {
+        self.update_impl(parameters, gradient, learning_rate, max_grad_norm, 0.0, None)
+    }
+
+    /// AdamW step applying decoupled L2 decay only to non-bias weights.
+    #[allow(clippy::too_many_arguments)]
+    pub fn update_with_weight_decay(
+        &mut self,
+        model_template: &DensePolicy,
+        parameters: &mut [f32],
+        gradient: &[f32],
+        learning_rate: f32,
+        max_grad_norm: f32,
+        weight_decay: f32,
+    ) -> Result<(), String> {
+        model_template
+            .validate()
+            .map_err(|e| format!("invalid policy template: {e}"))?;
+        if parameters.len() != model_template.parameters.len() {
+            return Err("AdamW parameter length does not match policy template".into());
+        }
+        if !weight_decay.is_finite() || weight_decay < 0.0 {
+            return Err("AdamW weight_decay must be finite and nonnegative".into());
+        }
+        self.update_impl(
+            parameters,
+            gradient,
+            learning_rate,
+            max_grad_norm,
+            weight_decay,
+            Some(model_template),
+        )
+    }
+
+    fn update_impl(
+        &mut self,
+        parameters: &mut [f32],
+        gradient: &[f32],
+        learning_rate: f32,
+        max_grad_norm: f32,
+        weight_decay: f32,
+        model_template: Option<&DensePolicy>,
+    ) -> Result<(), String> {
         if parameters.len() != self.first_moment.len()
             || parameters.len() != self.second_moment.len()
             || parameters.len() != gradient.len()
@@ -505,13 +743,19 @@ impl Adam {
         };
         let correction1 = 1.0 - 0.9_f64.powf(next_step as f64);
         let correction2 = 1.0 - 0.999_f64.powf(next_step as f64);
-        let next_values = |parameter: f32, first: f32, second: f32, gradient: f32| {
+        let next_values = |i: usize, parameter: f32, first: f32, second: f32, gradient: f32| {
             let g = f64::from(gradient) * scale;
             let first = 0.9 * f64::from(first) + 0.1 * g;
             let second = 0.999 * f64::from(second) + 0.001 * g * g;
             let update = f64::from(learning_rate) * (first / correction1)
                 / ((second / correction2).sqrt() + 1.0e-8);
-            let parameter = f64::from(parameter) - update;
+            let decay = match model_template {
+                Some(template) if weight_decay > 0.0 && !is_bias_parameter(template, i) => {
+                    f64::from(learning_rate) * f64::from(weight_decay) * f64::from(parameter)
+                }
+                _ => 0.0,
+            };
+            let parameter = f64::from(parameter) - decay - update;
             (first, second, parameter)
         };
         // Validate every candidate before writing any state. Recomputing each
@@ -520,6 +764,7 @@ impl Adam {
         let f32_max = f64::from(f32::MAX);
         for (i, &parameter) in parameters.iter().enumerate() {
             let (first, second, parameter) = next_values(
+                i,
                 parameter,
                 self.first_moment[i],
                 self.second_moment[i],
@@ -537,6 +782,7 @@ impl Adam {
         }
         for (i, parameter) in parameters.iter_mut().enumerate() {
             let (first, second, next_parameter) = next_values(
+                i,
                 *parameter,
                 self.first_moment[i],
                 self.second_moment[i],
@@ -567,14 +813,18 @@ fn forward(model: &DensePolicy, inputs: &[f32]) -> Result<ForwardCache, String> 
     forward_trusted(model, inputs)
 }
 
-/// Forward pass that assumes `model.validate()` already succeeded.
-fn forward_trusted(model: &DensePolicy, inputs: &[f32]) -> Result<ForwardCache, String> {
+fn forward_with_dropout(
+    model: &DensePolicy,
+    inputs: &[f32],
+    hidden_drop_mask: Option<&[f64]>,
+) -> Result<(Vec<f64>, Vec<f64>, Vec<f64>), String> {
     if inputs.len() != model.input_names.len() || inputs.iter().any(|x| !x.is_finite()) {
         return Err("input vector has the wrong size or a non-finite value".into());
     }
     let mut offset = 0;
-    let mut hidden_values = Vec::with_capacity(model.hidden);
-    for _ in 0..model.hidden {
+    let mut pre_drop_hidden = Vec::with_capacity(model.hidden);
+    let mut post_drop_hidden = Vec::with_capacity(model.hidden);
+    for h in 0..model.hidden {
         let mut activation = f64::from(model.parameters[offset]);
         offset += 1;
         for input in inputs {
@@ -585,16 +835,23 @@ fn forward_trusted(model: &DensePolicy, inputs: &[f32]) -> Result<ForwardCache, 
         if !value.is_finite() {
             return Err("hidden activation is non-finite".into());
         }
-        hidden_values.push(value);
+        pre_drop_hidden.push(value);
+        let scaled = match hidden_drop_mask {
+            Some(mask) => value * mask[h],
+            None => value,
+        };
+        if !scaled.is_finite() {
+            return Err("dropped hidden activation is non-finite".into());
+        }
+        post_drop_hidden.push(scaled);
     }
-    // Borrow the hidden activations; only the input-only (hidden == 0) layout
-    // needs an f64 copy of the inputs.
+    // Borrow the post-dropout hidden activations; only hidden == 0 copies inputs to f64.
     let widened_inputs: Vec<f64>;
     let sources: &[f64] = if model.hidden == 0 {
         widened_inputs = inputs.iter().map(|x| f64::from(*x)).collect();
         &widened_inputs
     } else {
-        &hidden_values
+        &post_drop_hidden
     };
     let mut logits = Vec::with_capacity(model.action_names.len());
     for _ in &model.action_names {
@@ -609,6 +866,12 @@ fn forward_trusted(model: &DensePolicy, inputs: &[f32]) -> Result<ForwardCache, 
         }
         logits.push(value);
     }
+    Ok((pre_drop_hidden, post_drop_hidden, logits))
+}
+
+/// Forward pass that assumes `model.validate()` already succeeded.
+fn forward_trusted(model: &DensePolicy, inputs: &[f32]) -> Result<ForwardCache, String> {
+    let (_, hidden_values, logits) = forward_with_dropout(model, inputs, None)?;
     Ok(ForwardCache {
         logits,
         hidden_values,
@@ -629,24 +892,24 @@ fn backward(
 /// Reusable parameter-sized scratch and minibatch totals. Each sample is
 /// checked and rounded to f32 before widening into the f64 sum, matching the
 /// allocating helpers exactly. A failed sample leaves the totals unchanged.
-pub(crate) struct GradientAccumulator {
+pub struct GradientAccumulator {
     sample: Vec<f64>,
     total: Vec<f64>,
 }
 
 impl GradientAccumulator {
-    pub(crate) fn new(parameters: usize) -> Self {
+    pub fn new(parameters: usize) -> Self {
         Self {
             sample: vec![0.0; parameters],
             total: vec![0.0; parameters],
         }
     }
 
-    pub(crate) fn clear(&mut self) {
+    pub fn clear(&mut self) {
         self.total.fill(0.0);
     }
 
-    pub(crate) fn sum(&self) -> &[f64] {
+    pub fn sum(&self) -> &[f64] {
         &self.total
     }
 
@@ -663,13 +926,33 @@ impl GradientAccumulator {
         }
         Ok(())
     }
+
+    fn accumulate_weighted(
+        &mut self,
+        model: &DensePolicy,
+        inputs: &[f32],
+        cache: &ForwardCache,
+        dlogits: &[f64],
+        weight: f64,
+    ) -> Result<(), String> {
+        if !weight.is_finite() || weight < 0.0 {
+            return Err("sample weight must be finite and nonnegative".into());
+        }
+        backward_into(model, inputs, cache, dlogits, &mut self.sample)?;
+        for (total, value) in self.total.iter_mut().zip(&self.sample) {
+            *total += f64::from(*value as f32) * weight;
+        }
+        Ok(())
+    }
 }
 
-fn backward_into(
+fn backward_into_with_dropout(
     model: &DensePolicy,
     inputs: &[f32],
-    cache: &ForwardCache,
+    pre_drop_hidden: &[f64],
+    post_drop_hidden: &[f64],
     dlogits: &[f64],
+    hidden_drop_mask: Option<&[f64]>,
     gradient: &mut [f64],
 ) -> Result<(), String> {
     if dlogits.len() != model.action_names.len() {
@@ -684,7 +967,7 @@ fn backward_into(
         widened_inputs = inputs.iter().map(|x| f64::from(*x)).collect();
         &widened_inputs
     } else {
-        &cache.hidden_values
+        post_drop_hidden
     };
     let output_row = output_sources.len() + 1;
     let output_start = model.hidden * (inputs.len() + 1);
@@ -700,7 +983,8 @@ fn backward_into(
         }
     }
     for (hidden, hidden_gradient) in dhidden.iter().enumerate() {
-        let delta = hidden_gradient * (1.0 - cache.hidden_values[hidden].powi(2));
+        let dm = hidden_drop_mask.map_or(1.0, |mask| mask[hidden]);
+        let delta = hidden_gradient * dm * (1.0 - pre_drop_hidden[hidden].powi(2));
         let start = hidden * (inputs.len() + 1);
         gradient[start] += delta;
         for (i, input) in inputs.iter().enumerate() {
@@ -713,6 +997,24 @@ fn backward_into(
         return Err("gradient is non-finite or outside f32 range".into());
     }
     Ok(())
+}
+
+fn backward_into(
+    model: &DensePolicy,
+    inputs: &[f32],
+    cache: &ForwardCache,
+    dlogits: &[f64],
+    gradient: &mut [f64],
+) -> Result<(), String> {
+    backward_into_with_dropout(
+        model,
+        inputs,
+        &cache.hidden_values,
+        &cache.hidden_values,
+        dlogits,
+        None,
+        gradient,
+    )
 }
 
 fn validate_mask(mask: &[bool], actions: usize) -> Result<(), String> {
@@ -984,5 +1286,81 @@ mod accumulation_tests {
         assert_eq!(totals.sum(), before);
         value_accumulate_gradient_trusted(&critic, &[0.0, 0.0], 1.0, &mut totals).unwrap();
         assert_eq!(totals.sum(), &[-2.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn counterfactual_gradients_match_finite_differences_across_masks_and_dropout() {
+        let losses = [
+            CounterfactualLoss::AdvantageMse,
+            CounterfactualLoss::ExpectedReward { entropy_coeff: 0.05 },
+            CounterfactualLoss::Hybrid { entropy_coeff: 0.05 },
+        ];
+        let masks = [[true, true, true, true], [true, false, true, false]];
+        let inputs = [0.65_f32, -0.45];
+        let rewards = [1.02, 0.15, 1.48, -0.25];
+        for hidden in [0usize, 4] {
+            let model = policy(hidden, 4);
+            let drop_masks: Vec<Option<&[f64]>> = if hidden == 0 {
+                vec![None]
+            } else {
+                vec![None, Some(&[0.0, 2.0, 0.0, 2.0])]
+            };
+            for loss_kind in losses {
+                for mask in masks {
+                    for dm in &drop_masks {
+                        let (_, grad) = counterfactual_loss_and_gradient_with_dropout(
+                            &model, &inputs, &mask, &rewards, loss_kind, *dm,
+                        )
+                        .unwrap();
+                        let eps = 5.0e-4_f32;
+                        for idx in 0..model.parameters.len() {
+                            let mut plus = model.clone();
+                            let mut minus = model.clone();
+                            plus.parameters[idx] += eps;
+                            minus.parameters[idx] -= eps;
+                            let step =
+                                f64::from(plus.parameters[idx]) - f64::from(minus.parameters[idx]);
+                            let (l_plus, _) = counterfactual_loss_and_gradient_with_dropout(
+                                &plus, &inputs, &mask, &rewards, loss_kind, *dm,
+                            )
+                            .unwrap();
+                            let (l_minus, _) = counterfactual_loss_and_gradient_with_dropout(
+                                &minus, &inputs, &mask, &rewards, loss_kind, *dm,
+                            )
+                            .unwrap();
+                            let fd = (l_plus - l_minus) / step;
+                            let diff = (f64::from(grad[idx]) - fd).abs();
+                            assert!(
+                                diff < 1.0e-3,
+                                "grad mismatch hidden={hidden} loss={loss_kind:?} mask={mask:?} dm={dm:?} idx={idx}: analytic={} fd={fd} diff={diff}",
+                                grad[idx]
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn adamw_weight_decay_skips_biases_and_decays_weights() {
+        for hidden in [0usize, 3] {
+            let template = policy(hidden, 4);
+            let mut params = vec![1.0_f32; template.parameters.len()];
+            let zero_grad = vec![0.0_f32; template.parameters.len()];
+            let mut adam = Adam::new(template.parameters.len());
+            adam.update_with_weight_decay(&template, &mut params, &zero_grad, 0.1, 5.0, 0.2)
+                .unwrap();
+            for (idx, &val) in params.iter().enumerate() {
+                if is_bias_parameter(&template, idx) {
+                    assert_eq!(val, 1.0, "bias at {idx} (hidden={hidden}) must not decay");
+                } else {
+                    assert!(
+                        (val - 0.98).abs() < 1e-6,
+                        "weight at {idx} (hidden={hidden}) expected 0.98 got {val}"
+                    );
+                }
+            }
+        }
     }
 }

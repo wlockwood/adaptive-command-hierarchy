@@ -147,6 +147,11 @@ where
         .collect();
     let max_radius = valid.iter().map(|r| r.radius).fold(0.0, f32::max);
     let mut placed_radii = BTreeMap::new();
+    // The fixed requests never change during the search; collect them once, in
+    // the same order `ordered.values()` yields them, instead of re-scanning
+    // every request for each candidate point.
+    let fixed_requests: Vec<&SlotRequest> = ordered.values().copied().filter(|o| o.fixed).collect();
+    let mut ring_directions: [Option<Vec<(f64, f64)>>; 12] = Default::default();
     let legal = |r: &SlotRequest, p: Point2| {
         p.finite()
             && candidate_allowed(r, p)
@@ -155,9 +160,9 @@ where
                     <= 0.001
             })
             && (r.fixed
-                || ordered
-                    .values()
-                    .filter(|other| other.fixed && other.unit != r.unit)
+                || fixed_requests
+                    .iter()
+                    .filter(|other| other.unit != r.unit)
                     .all(|other| {
                         distance(p, other.preferred)
                             >= f64::from(minimum_separation.max(r.radius + other.radius + 8.0))
@@ -246,14 +251,26 @@ where
             if selected.is_some() {
                 break;
             }
-            let mut candidates: Vec<_> = (0..6 * ring)
-                .map(|spoke| {
-                    let angle = std::f64::consts::TAU * f64::from(spoke) / f64::from(6 * ring);
+            // The unit-circle directions depend only on the ring, not on the
+            // unit, so compute each ring's cosines and sines once per call.
+            let directions = ring_directions[ring as usize - 1].get_or_insert_with(|| {
+                (0..6 * ring)
+                    .map(|spoke| {
+                        let angle =
+                            std::f64::consts::TAU * f64::from(spoke) / f64::from(6 * ring);
+                        (angle.cos(), angle.sin())
+                    })
+                    .collect::<Vec<_>>()
+            });
+            let mut candidates: Vec<_> = directions
+                .iter()
+                .enumerate()
+                .map(|(spoke, &(cos, sin))| {
                     (
-                        spoke,
+                        spoke as i32,
                         Point2::new(
-                            (f64::from(anchor.x) + angle.cos() * f64::from(ring) * step) as f32,
-                            (f64::from(anchor.z) + angle.sin() * f64::from(ring) * step) as f32,
+                            (f64::from(anchor.x) + cos * f64::from(ring) * step) as f32,
+                            (f64::from(anchor.z) + sin * f64::from(ring) * step) as f32,
                         ),
                     )
                 })
@@ -446,10 +463,17 @@ fn separated(
     radii: &BTreeMap<UnitId, f32>,
     minimum: f32,
 ) -> bool {
-    positions.iter().all(|(id, other)| {
-        distance(p, *other)
-            >= f64::from(minimum).max(f64::from(r.radius) + f64::from(radii[id]) + 8.0)
-    })
+    // `positions` and `radii` are always inserted together, so their sorted
+    // keys line up; walking them in step avoids a map lookup per placed unit.
+    debug_assert_eq!(positions.len(), radii.len());
+    let minimum = f64::from(minimum);
+    positions
+        .iter()
+        .zip(radii.iter())
+        .all(|((id, other), (radius_id, radius))| {
+            debug_assert_eq!(id, radius_id);
+            distance(p, *other) >= minimum.max(f64::from(r.radius) + f64::from(*radius) + 8.0)
+        })
 }
 
 fn project_circle(p: Point2, center: Point2, radius: f32) -> Point2 {

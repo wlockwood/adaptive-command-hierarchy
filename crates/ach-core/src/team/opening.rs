@@ -57,6 +57,13 @@ impl TeamRuntime {
             && !self.pending_resets.contains_key(&unit)
     }
 
+    pub fn opening_assembly_region(&self, platoon: PlatoonId) -> Option<Region> {
+        if !self.opening {
+            return None;
+        }
+        self.contexts.get(&platoon).map(|context| context.spec.assembly_region)
+    }
+
     /// Change only live allocation metadata. The mission order, tactical
     /// context, authoritative membership, ownership epochs and resets persist.
     pub fn update_opening_allocation(

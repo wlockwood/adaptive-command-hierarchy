@@ -24,7 +24,7 @@ Six full initial/final captures cover the large failed Raid, the successful cost
 - **Successful Raid, case 8:** the final force exhausts its shared energy by tick 488 versus 975 initially. Its railguns collectively fire only two shots in either arm. It wins sooner but loses five more units. The reward scores this costly success worse; the explicit time bonus does not finance those casualties.
 - **Large Raid, case 4:** 21 Mannis collectively fire one observed shot in either arm. That shot exhausts their shared 1,000-energy bank. The final actor loses an additional Manni and Warrior while preserving cheaper units: three fewer bodies lost still means 1,102 more lost resource value.
 
-The detailed [reward/trace audit](../agent-board/completed/ACH-1065-reward-diagnosis.md) and [encounter/resource audit](../agent-board/completed/ACH-1066-encounter-audit.md) distinguish source facts, measured behavior and hypotheses. Terminal-only credit, decision-sample weighting, high exploration temperature and raw learner drift remain hypotheses; these captures do not identify their causal contributions.
+The detailed [reward/trace audit](../agent-board/completed/2026-10.md#ach-1065) and [encounter/resource audit](../agent-board/completed/2026-10.md#ach-1066) distinguish source facts, measured behavior and hypotheses. Terminal-only credit, decision-sample weighting, high exploration temperature and raw learner drift remain hypotheses; these captures do not identify their causal contributions.
 
 ## Resource-capacity defect and correction
 

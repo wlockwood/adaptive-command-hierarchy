@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "scenario": "bar-high-plateau",
+  "seed": 99,
+  "policy_label": "alt-terrain-bundle",
+  "ticks_per_second": 30,
+  "final_tick": 60,
+  "map_size": { "x": 1536, "z": 1280 },
+  "frames": [
+    {
+      "tick": 0,
+      "referee": {
+        "units": [
+          { "id": "901", "side": 0, "definition": "armcom", "position": { "x": 300, "z": 300 }, "health": 3000, "max_health": 3000 }
+        ]
+      },
+      "actors": [
+        {
+          "side": 0,
+          "units": [
+            { "id": "901", "side": 0, "definition": "armcom", "position": { "x": 300, "z": 300 }, "health": 3000, "max_health": 3000 }
+          ],
+          "contacts": [],
+          "resources": { "metal": 1000, "energy": 1000 }
+        }
+      ]
+    },
+    {
+      "tick": 60,
+      "referee": {
+        "units": [
+          { "id": "901", "side": 0, "definition": "armcom", "position": { "x": 450, "z": 420 }, "health": 2950, "max_health": 3000 }
+        ]
+      },
+      "actors": [
+        {
+          "side": 0,
+          "units": [
+            { "id": "901", "side": 0, "definition": "armcom", "position": { "x": 450, "z": 420 }, "health": 2950, "max_health": 3000 }
+          ],
+          "contacts": [],
+          "resources": { "metal": 950, "energy": 980 }
+        }
+      ]
+    }
+  ],
+  "decisions": []
+}

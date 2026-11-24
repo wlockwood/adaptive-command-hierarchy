@@ -84,6 +84,7 @@ pub(super) struct OpeningStrategicRuntime {
     last_admission: BTreeMap<JobId, (macro_core::AdmissionOutcome, bool)>,
     last_refresh: Option<Tick>,
     last_decision: Option<Tick>,
+    last_refresh_deferred: bool,
     last_alarm: Option<StrategicAlarm>,
     admissions_truncated: bool,
     pub(super) whole_job_allocations: Vec<WholeJobAdmissionRecord>,
@@ -112,6 +113,7 @@ impl OpeningStrategicRuntime {
             last_admission: BTreeMap::new(),
             last_refresh: None,
             last_decision: None,
+            last_refresh_deferred: false,
             last_alarm: None,
             admissions_truncated: false,
             whole_job_allocations: vec![],
@@ -207,10 +209,20 @@ impl OpeningHost {
             if reservation.0 != id.0 || !charge.valid() || !cost.covers(charge) {
                 return None;
             }
-            let failed = matches!(
-                job.state(),
-                S::Canceled | S::Lost | S::Rejected | S::Unresolved
-            );
+            // A paid, released and activated mobile product completed its
+            // opening obligation even if combat destroyed it afterward.
+            let completed_product_lost = step.kind == OpeningStepKind::Produce
+                && job.state() == S::Lost
+                && job.completed_tick().is_some()
+                && job.activated()
+                && job.frame().is_some()
+                && job.progress() == 1.
+                && job.spent().covers(cost);
+            let failed = !completed_product_lost
+                && matches!(
+                    job.state(),
+                    S::Canceled | S::Lost | S::Rejected | S::Unresolved
+                );
             if !failed && !charge.covers(cost) {
                 return None;
             }
@@ -508,12 +520,16 @@ impl OpeningHost {
                 .controller
                 .intent()
                 .is_none_or(|intent| intent.posture != macro_core::StrategicPosture::RecoverEnergy);
-        let due = runtime
-            .last_decision
-            .or(runtime.last_refresh)
-            .is_none_or(|last| {
-                snapshot.tick.0.saturating_sub(last.0) >= runtime.config.decision_interval_ticks
-            });
+        // Throttle repeated deferrals while the observed reason stays the same.
+        // A maintained intent must still refresh on its original decision cadence.
+        let retry_anchor = if runtime.last_refresh_deferred {
+            runtime.last_refresh
+        } else {
+            runtime.last_decision.or(runtime.last_refresh)
+        };
+        let due = retry_anchor.is_none_or(|last| {
+            snapshot.tick.0.saturating_sub(last.0) >= runtime.config.decision_interval_ticks
+        });
         if !due && runtime.last_alarm == Some(alarm) && !energy_emergency {
             if runtime.config.whole_job_allocation
                 && runtime.config.bootstrap_economy
@@ -555,6 +571,7 @@ impl OpeningHost {
             urgent_defense,
             anonymous_contacts,
         })?;
+        runtime.last_refresh_deferred = decision.outcome == macro_core::DecisionOutcome::Deferred;
         if decision.outcome == macro_core::DecisionOutcome::Decided {
             runtime.last_decision = Some(snapshot.tick);
         }
@@ -785,6 +802,7 @@ fn allocation_count_zero(value: &u64) -> bool {
 mod tests {
     use super::*;
     include!("bootstrap_economy_tests.rs");
+    include!("protected_finance_readiness_tests.rs");
     include!("whole_job_partition_host_tests.rs");
     include!("funding_tests.rs");
     include!("whole_job_host_tests.rs");
@@ -793,6 +811,7 @@ mod tests {
     include!("construction_duration_host_tests.rs");
     include!("resource_coupled_power_host_tests.rs");
     include!("construction_duration_capture_tests.rs");
+    include!("refill_budget_whole_job_tests.rs");
 
     fn host(enabled: bool) -> (OpeningHost, ActorSnapshot) {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -1069,6 +1088,27 @@ mod tests {
                 )
                 .allowed()
         );
+    }
+
+    #[test]
+    fn established_strategy_throttles_identical_deferrals_and_wakes_when_accounting_returns() {
+        let (mut host, mut snapshot) = ready_host(macro_core::StrategicAssignment::EconomyFirst);
+        let (_, job, _) = dispatched_job(&mut host, &snapshot);
+        let reservation = host.reservations.remove(&job).unwrap();
+        let interval = host.macro_planner.as_ref().unwrap().config.decision_interval_ticks;
+        snapshot.tick = Tick(interval + 1);
+        host.team.step(&snapshot, &AdapterFeedback::default()).unwrap();
+        assert!(!host.refresh_strategic(&snapshot).unwrap().is_empty());
+        let decisions = host.macro_planner.as_ref().unwrap().controller.records().len();
+        snapshot.tick = Tick(interval + 2);
+        host.team.step(&snapshot, &AdapterFeedback::default()).unwrap();
+        assert!(host.refresh_strategic(&snapshot).unwrap().is_empty());
+        assert_eq!(host.macro_planner.as_ref().unwrap().controller.records().len(), decisions);
+        host.reservations.insert(job, reservation);
+        snapshot.tick = Tick(interval + 3);
+        host.team.step(&snapshot, &AdapterFeedback::default()).unwrap();
+        assert!(!host.refresh_strategic(&snapshot).unwrap().is_empty());
+        assert_eq!(host.macro_planner.as_ref().unwrap().controller.records().len(), decisions + 1);
     }
 
     #[test]

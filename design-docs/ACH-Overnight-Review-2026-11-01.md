@@ -49,10 +49,10 @@ The four-hour plan and live board allocate the remaining work to these implement
 ## Evidence
 
 - [Four-hour plan](ACH-Post-Overnight-2026-11-01-Plan.md)
-- [Fresh policy comparison](../agent-board/completed/ACH-1174-recovery-v2-report.md)
-- [Overnight learning audit](../agent-board/completed/ACH-1175-report.md)
-- [Conservative update probe](../agent-board/completed/ACH-1180-conservative-update-probe-report.md)
-- [Dense native profile](../agent-board/completed/ACH-1184-dense-native-profile-report.md)
+- [Fresh policy comparison](../agent-board/completed/2026-11.md#ach-1174)
+- [Overnight learning audit](../agent-board/completed/2026-11.md#ach-1175)
+- [Conservative update probe](../agent-board/completed/2026-11.md#ach-1180)
+- [Dense native profile](../agent-board/completed/2026-11.md#ach-1184)
 - [Core test log](../runs/ach-1179/core-integration.log)
 - [Native profiler qualification](../runs/ach-1179/profile-qualification-result.json)
 - [Opening calibration gate](../runs/ach-1179/pressure-v2/calibration-acceptance.json)

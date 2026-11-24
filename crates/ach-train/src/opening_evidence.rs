@@ -612,6 +612,9 @@ struct SideView {
     // Focal policy resolution and the nonempty decision gate remain mandatory.
     #[serde(default)]
     investment_decisions: Vec<ach_core::opening_investment::InvestmentDecision>,
+    // Disabled sides and all-defer policies omit this empty runtime trace.
+    // A selected focal spend still requires its exact matching offer below.
+    #[serde(default)]
     economic_decisions: Vec<OfferView>,
 }
 #[derive(Deserialize)]

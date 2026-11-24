@@ -95,3 +95,28 @@ fn invalid_names_schema_and_input_vectors_are_rejected() {
         Err(CoreError::InvalidInput)
     );
 }
+
+#[test]
+fn large_hidden_layers_64_and_128_validate_evaluate_and_roundtrip_json() {
+    for hidden in [64_usize, 128] {
+        let input_names: Vec<String> = (0..92).map(|i| format!("in_{i}")).collect();
+        let action_names: Vec<String> = (0..4).map(|i| format!("act_{i}")).collect();
+        let mut policy =
+            DensePolicy::zeroed("large-hidden-test", input_names, action_names, hidden).unwrap();
+        for (i, param) in policy.parameters.iter_mut().enumerate() {
+            *param = (((i % 29) as f32) - 14.0) * 0.015;
+        }
+        policy.validate().unwrap();
+        let inputs: Vec<f32> = (0..92).map(|i| ((i as f32) - 45.0) * 0.02).collect();
+        let logits = policy.logits(&inputs).unwrap();
+        assert_eq!(logits.len(), 4);
+        assert!(logits.iter().all(|v| v.is_finite()));
+        let chosen = policy.choose(&inputs, &[false, true, true, false]).unwrap();
+        assert!(chosen == 1 || chosen == 2);
+
+        let json = policy.to_json().unwrap();
+        let decoded = DensePolicy::from_json(&json).unwrap();
+        assert_eq!(decoded, policy);
+        assert_eq!(decoded.logits(&inputs).unwrap(), logits);
+    }
+}

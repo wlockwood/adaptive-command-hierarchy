@@ -1,0 +1,614 @@
+{
+  "schema_version": 1,
+  "id": "qm-stress-06-blocked-release",
+  "seed": 606,
+  "faction": "legion",
+  "stress_regime": "blocked_release",
+  "catalog_sources": [
+    "examples/bar-multiple-platoons/inputs/catalog.json"
+  ],
+  "max_ticks": 1200,
+  "max_events": 16,
+  "max_priority_ticks": 180,
+  "initial_resources": {
+    "metal": 300.0,
+    "energy": 1800.0
+  },
+  "authorization": {
+    "id": 1,
+    "metal": 120.0,
+    "energy": 2000.0,
+    "expires_tick": 1200
+  },
+  "unit_catalog": {
+    "leglab": {
+      "role": "factory",
+      "metal_cost": 470.0,
+      "energy_cost": 1050.0,
+      "build_time": 5000.0,
+      "build_power": 150.0,
+      "speed": 0.0,
+      "health": 2600.0,
+      "build_options": [
+        "leggob",
+        "legcen",
+        "legkark"
+      ],
+      "source_catalog": "examples/bar-multiple-platoons/inputs/catalog.json"
+    },
+    "leggob": {
+      "role": "combat",
+      "metal_cost": 30.0,
+      "energy_cost": 420.0,
+      "build_time": 900.0,
+      "build_power": 0.0,
+      "speed": 75.0,
+      "health": 260.0,
+      "build_options": [],
+      "source_catalog": "examples/bar-multiple-platoons/inputs/catalog.json"
+    },
+    "legcen": {
+      "role": "combat",
+      "metal_cost": 140.0,
+      "energy_cost": 2200.0,
+      "build_time": 2800.0,
+      "build_power": 0.0,
+      "speed": 90.0,
+      "health": 620.0,
+      "build_options": [],
+      "source_catalog": "examples/bar-multiple-platoons/inputs/catalog.json"
+    },
+    "legkark": {
+      "role": "combat",
+      "metal_cost": 310.0,
+      "energy_cost": 2400.0,
+      "build_time": 4400.0,
+      "build_power": 0.0,
+      "speed": 42.0,
+      "health": 1600.0,
+      "build_options": [],
+      "source_catalog": "examples/bar-multiple-platoons/inputs/catalog.json"
+    },
+    "legmed": {
+      "role": "combat",
+      "metal_cost": 1500.0,
+      "energy_cost": 22500.0,
+      "build_time": 30370.0,
+      "build_power": 0.0,
+      "speed": 39.0,
+      "health": 3500.0,
+      "build_options": [],
+      "source_catalog": "examples/bar-multiple-platoons/inputs/catalog.json"
+    }
+  },
+  "initial_units": [
+    {
+      "id": 1,
+      "definition": "leglab",
+      "role": "factory",
+      "position": {
+        "x": 200.0,
+        "z": 200.0
+      },
+      "health": 2600.0,
+      "max_health": 2600.0,
+      "active": true,
+      "range": 0.0,
+      "speed": 0.0
+    }
+  ],
+  "wind_schedule": [
+    {
+      "tick": 0,
+      "wind_min": 5.0,
+      "wind_max": 12.0,
+      "wind_speed": 8.0
+    }
+  ],
+  "observation_events": [
+    {
+      "event_id": "exit_blocked_obs",
+      "kind": "exit_blocked",
+      "occurred_tick": 180,
+      "observed_tick": 180,
+      "unit_id": 1
+    }
+  ],
+  "steps": [
+    {
+      "tick": 30,
+      "due": true,
+      "snapshot_units": [
+        {
+          "id": 1,
+          "definition": "leglab",
+          "role": "factory",
+          "position": {
+            "x": 200.0,
+            "z": 200.0
+          },
+          "health": 2600.0,
+          "max_health": 2600.0,
+          "active": true,
+          "range": 0.0,
+          "speed": 0.0
+        }
+      ],
+      "resources": {
+        "metal": 310.0,
+        "energy": 1900.0
+      },
+      "income_delta": {
+        "metal": 10.0,
+        "energy": 100.0,
+        "reclaim_metal": 0.0,
+        "reclaim_energy": 0.0
+      },
+      "request": {
+        "id": 6,
+        "revision": 1,
+        "product": "leggob",
+        "deadline": 330,
+        "rally": {
+          "x": 425.0,
+          "z": 200.0
+        }
+      },
+      "feedback": {
+        "commands": [],
+        "production": []
+      },
+      "ledger_events": [
+        {
+          "kind": "reserve",
+          "reservation": 1,
+          "metal": 30.0,
+          "energy": 420.0
+        }
+      ],
+      "expected_commands": [
+        {
+          "kind": "queue_production",
+          "factory": 1,
+          "job": 1
+        }
+      ],
+      "expected_deliveries": [],
+      "triggered_by_observations": [],
+      "mark_proposal_id": 601,
+      "expected_stage": "reserved",
+      "expected_blocker": null,
+      "expected_refusals": null,
+      "expect_unknown_or_insufficient_tech": false
+    },
+    {
+      "tick": 180,
+      "due": true,
+      "snapshot_units": [
+        {
+          "id": 1,
+          "definition": "leglab",
+          "role": "factory",
+          "position": {
+            "x": 200.0,
+            "z": 200.0
+          },
+          "health": 2600.0,
+          "max_health": 2600.0,
+          "active": true,
+          "range": 0.0,
+          "speed": 0.0
+        }
+      ],
+      "resources": {
+        "metal": 310.0,
+        "energy": 1680.0
+      },
+      "income_delta": {
+        "metal": 30.0,
+        "energy": 200.0,
+        "reclaim_metal": 0.0,
+        "reclaim_energy": 0.0
+      },
+      "request": {
+        "id": 6,
+        "revision": 1,
+        "product": "leggob",
+        "deadline": 330,
+        "rally": {
+          "x": 425.0,
+          "z": 200.0
+        }
+      },
+      "feedback": {
+        "commands": [
+          {
+            "proposal": 601,
+            "accepted": true,
+            "reason": null
+          }
+        ],
+        "production": [
+          {
+            "kind": "progress",
+            "job": 1,
+            "progress": 1.0,
+            "spent": {
+              "metal": 30.0,
+              "energy": 420.0
+            },
+            "spent_delta": {
+              "metal": 30.0,
+              "energy": 420.0
+            }
+          },
+          {
+            "kind": "blocked",
+            "job": 1,
+            "blocker": "exit_blocked"
+          }
+        ]
+      },
+      "ledger_events": [],
+      "expected_commands": [],
+      "expected_deliveries": [],
+      "triggered_by_observations": [
+        "exit_blocked_obs"
+      ],
+      "mark_proposal_id": null,
+      "expected_stage": "building",
+      "expected_blocker": "exit_blocked",
+      "expected_refusals": null,
+      "expect_unknown_or_insufficient_tech": false
+    },
+    {
+      "tick": 330,
+      "due": true,
+      "snapshot_units": [
+        {
+          "id": 1,
+          "definition": "leglab",
+          "role": "factory",
+          "position": {
+            "x": 200.0,
+            "z": 200.0
+          },
+          "health": 2600.0,
+          "max_health": 2600.0,
+          "active": true,
+          "range": 0.0,
+          "speed": 0.0
+        }
+      ],
+      "resources": {
+        "metal": 330.0,
+        "energy": 1800.0
+      },
+      "income_delta": {
+        "metal": 20.0,
+        "energy": 120.0,
+        "reclaim_metal": 0.0,
+        "reclaim_energy": 0.0
+      },
+      "request": {
+        "id": 6,
+        "revision": 1,
+        "product": "leggob",
+        "deadline": 330,
+        "rally": {
+          "x": 425.0,
+          "z": 200.0
+        }
+      },
+      "feedback": {
+        "commands": [],
+        "production": []
+      },
+      "ledger_events": [],
+      "expected_commands": [
+        {
+          "kind": "cancel_production",
+          "factory": 1,
+          "job": 1
+        }
+      ],
+      "expected_deliveries": [],
+      "triggered_by_observations": [],
+      "mark_proposal_id": 602,
+      "expected_stage": "building",
+      "expected_blocker": "exit_blocked",
+      "expected_refusals": null,
+      "expect_unknown_or_insufficient_tech": false
+    },
+    {
+      "tick": 360,
+      "due": true,
+      "snapshot_units": [
+        {
+          "id": 1,
+          "definition": "leglab",
+          "role": "factory",
+          "position": {
+            "x": 200.0,
+            "z": 200.0
+          },
+          "health": 2600.0,
+          "max_health": 2600.0,
+          "active": true,
+          "range": 0.0,
+          "speed": 0.0
+        }
+      ],
+      "resources": {
+        "metal": 340.0,
+        "energy": 1860.0
+      },
+      "income_delta": {
+        "metal": 10.0,
+        "energy": 60.0,
+        "reclaim_metal": 0.0,
+        "reclaim_energy": 0.0
+      },
+      "request": {
+        "id": 6,
+        "revision": 2,
+        "product": "leggob",
+        "deadline": 750,
+        "rally": {
+          "x": 425.0,
+          "z": 200.0
+        }
+      },
+      "feedback": {
+        "commands": [
+          {
+            "proposal": 602,
+            "accepted": true,
+            "reason": null
+          }
+        ],
+        "production": []
+      },
+      "ledger_events": [
+        {
+          "kind": "release",
+          "reservation": 1,
+          "spent_metal": 30.0,
+          "spent_energy": 420.0,
+          "unspent_metal": 0.0,
+          "unspent_energy": 0.0
+        }
+      ],
+      "expected_commands": [],
+      "expected_deliveries": [],
+      "triggered_by_observations": [],
+      "mark_proposal_id": null,
+      "expected_stage": "canceled",
+      "expected_blocker": "exit_blocked",
+      "expected_refusals": 1,
+      "expect_unknown_or_insufficient_tech": false
+    },
+    {
+      "tick": 420,
+      "due": true,
+      "snapshot_units": [
+        {
+          "id": 1,
+          "definition": "leglab",
+          "role": "factory",
+          "position": {
+            "x": 200.0,
+            "z": 200.0
+          },
+          "health": 2600.0,
+          "max_health": 2600.0,
+          "active": true,
+          "range": 0.0,
+          "speed": 0.0
+        },
+        {
+          "id": 61,
+          "definition": "leggob",
+          "role": "combat",
+          "position": {
+            "x": 220.0,
+            "z": 200.0
+          },
+          "health": 260.0,
+          "max_health": 260.0,
+          "active": true,
+          "range": 0.0,
+          "speed": 75.0
+        }
+      ],
+      "resources": {
+        "metal": 350.0,
+        "energy": 1920.0
+      },
+      "income_delta": {
+        "metal": 10.0,
+        "energy": 60.0,
+        "reclaim_metal": 0.0,
+        "reclaim_energy": 0.0
+      },
+      "request": {
+        "id": 7,
+        "revision": 1,
+        "product": "leggob",
+        "deadline": 800,
+        "rally": {
+          "x": 425.0,
+          "z": 200.0
+        }
+      },
+      "feedback": {
+        "commands": [],
+        "production": [
+          {
+            "kind": "released",
+            "job": 1,
+            "unit": 61,
+            "orphan": true
+          }
+        ]
+      },
+      "ledger_events": [
+        {
+          "kind": "reserve",
+          "reservation": 2,
+          "metal": 30.0,
+          "energy": 420.0
+        }
+      ],
+      "expected_commands": [
+        {
+          "kind": "queue_production",
+          "factory": 1,
+          "job": 2
+        }
+      ],
+      "expected_deliveries": [],
+      "triggered_by_observations": [],
+      "mark_proposal_id": 603,
+      "expected_stage": "reserved",
+      "expected_blocker": null,
+      "expected_refusals": null,
+      "expect_unknown_or_insufficient_tech": false
+    },
+    {
+      "tick": 750,
+      "due": true,
+      "snapshot_units": [
+        {
+          "id": 1,
+          "definition": "leglab",
+          "role": "factory",
+          "position": {
+            "x": 200.0,
+            "z": 200.0
+          },
+          "health": 2600.0,
+          "max_health": 2600.0,
+          "active": true,
+          "range": 0.0,
+          "speed": 0.0
+        },
+        {
+          "id": 61,
+          "definition": "leggob",
+          "role": "combat",
+          "position": {
+            "x": 220.0,
+            "z": 200.0
+          },
+          "health": 260.0,
+          "max_health": 260.0,
+          "active": true,
+          "range": 0.0,
+          "speed": 75.0
+        },
+        {
+          "id": 62,
+          "definition": "leggob",
+          "role": "combat",
+          "position": {
+            "x": 422.0,
+            "z": 200.0
+          },
+          "health": 260.0,
+          "max_health": 260.0,
+          "active": true,
+          "range": 0.0,
+          "speed": 75.0
+        }
+      ],
+      "resources": {
+        "metal": 350.0,
+        "energy": 1740.0
+      },
+      "income_delta": {
+        "metal": 30.0,
+        "energy": 240.0,
+        "reclaim_metal": 0.0,
+        "reclaim_energy": 0.0
+      },
+      "request": {
+        "id": 7,
+        "revision": 1,
+        "product": "leggob",
+        "deadline": 800,
+        "rally": {
+          "x": 425.0,
+          "z": 200.0
+        }
+      },
+      "feedback": {
+        "commands": [
+          {
+            "proposal": 603,
+            "accepted": true,
+            "reason": null
+          }
+        ],
+        "production": [
+          {
+            "kind": "progress",
+            "job": 2,
+            "progress": 1.0,
+            "spent": {
+              "metal": 30.0,
+              "energy": 420.0
+            },
+            "spent_delta": {
+              "metal": 30.0,
+              "energy": 420.0
+            }
+          },
+          {
+            "kind": "released",
+            "job": 2,
+            "unit": 62
+          }
+        ]
+      },
+      "ledger_events": [
+        {
+          "kind": "release",
+          "reservation": 2,
+          "spent_metal": 30.0,
+          "spent_energy": 420.0,
+          "unspent_metal": 0.0,
+          "unspent_energy": 0.0
+        }
+      ],
+      "expected_commands": [],
+      "expected_deliveries": [
+        {
+          "unit": 62,
+          "owner": "platoon_1"
+        }
+      ],
+      "triggered_by_observations": [],
+      "mark_proposal_id": null,
+      "expected_stage": "delivered",
+      "expected_blocker": null,
+      "expected_refusals": null,
+      "expect_unknown_or_insufficient_tech": false
+    }
+  ],
+  "invariants": {
+    "require_budget_conservation": true,
+    "require_unique_unit_handoff": true,
+    "require_priority_cleared_by_end": true,
+    "orphan_never_delivered": true
+  },
+  "expected": {
+    "quarantine_refusal": "factory_holds_finished_unit",
+    "orphan_units": [
+      61
+    ],
+    "delivered_units": [
+      62
+    ]
+  }
+}

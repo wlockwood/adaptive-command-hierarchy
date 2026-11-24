@@ -300,6 +300,8 @@ impl HierarchyBot {
     /// by reset/refusal/binding gates. Pair holds invalidate old cache ONCE.
     pub(super) fn refuge_recovery_pending_gate(&mut self,s:&ActorSnapshot){
         if let Some(a)=self.refuge_authority.as_mut().filter(|a|!a.closed){
+            self.scheduler
+                .mark_solo_initial_cancel_delivery(a.escapes.solo_initial_cancel_ids(s.tick));
             let units=a.escapes.participant_units();
             if units.is_empty(){return}
             let reset=a.escapes.take_pair_cache_resets();
@@ -608,6 +610,7 @@ impl HierarchyBot {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::brains::refuge_formation::captured_solo_recovery_frame;
     use crate::{armed_refuge::*, team::refuge_intake::RefugeEvaluation};
     fn bot_and_evaluation() -> (HierarchyBot, ActorSnapshot, RefugeDestinationAuthorization) {
         let mut bot = HierarchyBot::new(
@@ -700,6 +703,121 @@ mod tests {
         };
         bot.refuge_evaluation = Some(RefugeEvaluation::destination_fixture(request, assessment));
         (bot, s, a)
+    }
+
+    fn solo_recovery_behind_cached_cancel() -> (HierarchyBot, ActorSnapshot, CommandProposal) {
+        let (s, order, station, token, _, issued) = captured_solo_recovery_frame(318);
+        let recovery = issued
+            .into_iter()
+            .find(|proposal| proposal.id == ProposalId(1956))
+            .unwrap();
+        let old = CommandProposal {
+            id: ProposalId(1955),
+            ..recovery.clone()
+        };
+        let (mut bot, _, _) = bot_and_evaluation();
+        bot.roster = Roster::default();
+        bot.roster
+            .insert(station.unit, token.owner, UnitRole::Combat)
+            .unwrap();
+        bot.scheduler = Scheduler::default();
+        bot.scheduler.set_mission(Some(order.key()));
+        bot.scheduler.submit(old.clone());
+        assert_eq!(bot.scheduler.drain(Tick(317), &bot.roster)[0].id, old.id);
+        bot.scheduler
+            .acknowledge(CommandResult {
+                proposal: old.id,
+                accepted: true,
+                reason: None,
+            })
+            .unwrap();
+
+        let mut escapes = crate::brains::refuge_formation::RefugeEscapeLedger::default();
+        let command = escapes
+            .command(&order, &s, &station, token, &Default::default())
+            .unwrap();
+        assert_eq!(command, recovery.command);
+        escapes.proposal(station.unit, recovery.id, &command, s.tick);
+        bot.refuge_authority = Some(RefugeAuthorityLifetime {
+            order, bindings: vec![(station.unit, token)], closed: false,
+            support: None, escapes, navigation: Default::default(),
+        });
+        bot.scheduler.submit(recovery.clone());
+        (bot, s, recovery)
+    }
+
+    #[test]
+    fn cached_ordinary_cancel_does_not_suppress_first_solo_recovery_delivery() {
+        let (mut bot, s, recovery) = solo_recovery_behind_cached_cancel();
+        bot.refuge_recovery_pending_gate(&s);
+        let issued = bot.scheduler.drain(s.tick, &bot.roster);
+        assert_eq!(
+            issued.iter().map(|proposal| proposal.id).collect::<Vec<_>>(),
+            [recovery.id]
+        );
+        bot.refuge_recovery_issued(&s, &issued);
+        assert!(!bot.refuge_escape_reports()[0].initial_cancel.ack);
+
+        let (next, _, _, _, feedback, _) = captured_solo_recovery_frame(319);
+        bot.acknowledge_refuge_resets(&next, &feedback, &mut Vec::new(), &mut Vec::new());
+        assert!(bot.refuge_escape_reports()[0].initial_cancel.ack);
+        bot.scheduler
+            .acknowledge(CommandResult {
+                proposal: recovery.id,
+                accepted: true,
+                reason: None,
+            })
+            .unwrap();
+        bot.scheduler.submit(CommandProposal {
+            id: ProposalId(1957),
+            ..recovery
+        });
+        bot.refuge_recovery_pending_gate(&next);
+        assert!(bot.scheduler.drain(next.tick, &bot.roster).is_empty());
+    }
+
+    #[test]
+    fn old_solo_cancel_ack_cannot_acknowledge_the_fresh_recovery_stop() {
+        let (mut bot, s, recovery) = solo_recovery_behind_cached_cancel();
+        bot.refuge_recovery_pending_gate(&s);
+        let issued = bot.scheduler.drain(s.tick, &bot.roster);
+        assert!(issued.iter().any(|proposal| proposal.id == recovery.id));
+        bot.refuge_recovery_issued(&s, &issued);
+
+        let (next, _, _, _, _, _) = captured_solo_recovery_frame(319);
+        let stale_feedback = AdapterFeedback {
+            commands: vec![CommandResult {
+                proposal: ProposalId(1955),
+                accepted: true,
+                reason: None,
+            }],
+            ..Default::default()
+        };
+        bot.acknowledge_refuge_resets(&next, &stale_feedback, &mut Vec::new(), &mut Vec::new());
+        let report = &bot.refuge_escape_reports()[0];
+        assert!(!report.initial_cancel.ack);
+        assert_eq!(report.reason, "initial_cancel_ack_missing");
+    }
+
+    #[test]
+    fn exact_solo_recovery_delivery_cannot_revive_discarded_stale_or_foreign_commands() {
+        for case in ["discarded", "stale", "closed", "foreign"] {
+            let (mut bot, mut s, recovery) = solo_recovery_behind_cached_cancel();
+            let unit = recovery.command.unit();
+            match case {
+                "discarded" => bot.scheduler.discard_pending_units(&BTreeSet::from([unit])),
+                "stale" => s.tick = Tick(s.tick.0 + 1),
+                "closed" => bot.refuge_authority.as_mut().unwrap().closed = true,
+                "foreign" => {
+                    bot.roster.remove(unit);
+                    bot.roster.insert(unit, ControllerId(999), UnitRole::Combat).unwrap();
+                }
+                _ => unreachable!(),
+            }
+            bot.refuge_recovery_pending_gate(&s);
+            assert!(bot.scheduler.drain(s.tick, &bot.roster).is_empty(), "{case}");
+            assert!(bot.refuge_escape_reports()[0].initial_cancel.issued.is_none());
+        }
     }
     #[test]
     fn actual_bot_rejects_partial_and_foreign_cohorts_before_destination_mutation() {

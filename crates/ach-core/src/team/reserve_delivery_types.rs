@@ -177,6 +177,8 @@ pub struct QualifiedCandidate {
     pub speed: f32,
     pub body_radius: f32,
     pub anchor: Point2,
+    /// Exact selected member under Spatial V2. V1 uses a geometric centroid or asset.
+    pub anchor_member: Option<UnitId>,
     pub rendezvous: Point2,
     pub waypoints: Vec<Point2>,
     pub authority: DeliveryAuthority,
@@ -211,6 +213,9 @@ impl QualifiedCandidate {
             || self.authority.token != self.source_token
             || self.authority.observed_at != self.recipient.observed_at
             || self.facts.observed_at != self.recipient.observed_at
+            || self.anchor_member.is_some_and(|id| {
+                id == self.unit || !self.recipient.assigned.contains(&id)
+            })
         {
             return Err(DeliveryError(DeliveryReason::StalePlan));
         }

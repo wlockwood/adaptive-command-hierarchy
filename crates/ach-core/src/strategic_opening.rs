@@ -1,5 +1,6 @@
-//! Deterministic Strategy arbitration over one existing lifetime authorization.
-//! No world access, engine commands, budget grants, or learned-policy inputs.
+//! Strategy arbitration over one existing lifetime authorization.
+use crate::policy::DensePolicy;
+use crate::strategy_policy::{self, StrategyPolicyContext, StrategyPolicyDecision};
 use crate::{AuthorizationId, CoreError, JobId, ResourceAmount, Tick};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -32,6 +33,9 @@ pub struct StrategicOpeningConfig {
     pub whole_job_allocation: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cash_backed_authorization: Option<crate::budget_funding::CashBackedAuthorizationConfig>,
+    /// Optional greedy posture selector, scoped to this Strategy controller.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub posture_policy: Option<DensePolicy>,
 }
 impl Default for StrategicOpeningConfig {
     fn default() -> Self {
@@ -45,6 +49,7 @@ impl Default for StrategicOpeningConfig {
             bootstrap_economy: false,
             whole_job_allocation: false,
             cash_backed_authorization: None,
+            posture_policy: None,
         }
     }
 }
@@ -55,6 +60,9 @@ impl StrategicOpeningConfig {
     pub fn validate(&self) -> Result<(), CoreError> {
         if let Some(funding) = &self.cash_backed_authorization {
             funding.validate()?;
+        }
+        if let Some(model) = &self.posture_policy {
+            strategy_policy::validate_model(model)?;
         }
         if !(1..=9000).contains(&self.decision_interval_ticks)
             || self.minimum_posture_hold_ticks > 90000
@@ -141,6 +149,7 @@ pub enum StrategicReason {
     DefenseShortfall,
     VisibleOpportunity,
     EnergyStress,
+    LearnedPolicy,
     MinimumHold,
     NotDue,
     BootstrapIncomplete,
@@ -198,6 +207,8 @@ pub struct StrategicDecision {
     pub intent: Option<StrategicIntent>,
     pub input: StrategicInput,
     pub charges: CategoryAmounts,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy: Option<StrategyPolicyDecision>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -409,6 +420,26 @@ impl StrategicController {
         Ok(true)
     }
     pub fn decide(&mut self, input: StrategicInput) -> Result<StrategicDecision, CoreError> {
+        self.decide_inner(input, None)
+    }
+
+    /// Isolated rollout entry point. Production decisions use `decide`.
+    pub fn decide_sampled(
+        &mut self,
+        input: StrategicInput,
+        uniform_draw: f64,
+    ) -> Result<StrategicDecision, CoreError> {
+        if !(0.0..1.0).contains(&uniform_draw) || self.config.posture_policy.is_none() {
+            return Err(CoreError::InvalidInput);
+        }
+        self.decide_inner(input, Some(uniform_draw))
+    }
+
+    fn decide_inner(
+        &mut self,
+        input: StrategicInput,
+        sample: Option<f64>,
+    ) -> Result<StrategicDecision, CoreError> {
         self.bump_accounting_revision()?;
         if self.last_tick.is_some_and(|last| input.tick < last) {
             self.blocked = Some(AdmissionReason::InvalidInput);
@@ -528,17 +559,54 @@ impl StrategicController {
         if !due && !interrupted {
             return Ok(self.record(input, DecisionOutcome::Maintained, StrategicReason::NotDue));
         }
-        let mut posture = candidate;
-        if !emergency
+        let current = self.intent.as_ref().map(|intent| intent.posture);
+        let dwell_ticks = self
+            .posture_since
+            .map_or(0, |since| input.tick.0.saturating_sub(since.0));
+        let locked = !emergency
             && !phase_transition
-            && self.posture_since.is_some_and(|since| {
-                input.tick.0.saturating_sub(since.0) < self.config.minimum_posture_hold_ticks
+            && current.is_some()
+            && dwell_ticks < self.config.minimum_posture_hold_ticks;
+        let mut posture = if locked {
+            current.unwrap_or(candidate)
+        } else {
+            candidate
+        };
+        if posture != candidate {
+            reason = StrategicReason::MinimumHold;
+        }
+        let policy = self
+            .config
+            .posture_policy
+            .as_ref()
+            .map(|model| {
+                strategy_policy::decide_strategy_action(
+                    model,
+                    &input,
+                    StrategyPolicyContext {
+                        current,
+                        dwell_ticks,
+                        minimum_hold_ticks: self.config.minimum_posture_hold_ticks,
+                        baseline: posture,
+                        forced: emergency || locked || early_economy,
+                    },
+                    sample,
+                )
             })
-            && let Some(old) = &self.intent
-                && old.posture != candidate {
-                    posture = old.posture;
-                    reason = StrategicReason::MinimumHold;
-                }
+            .transpose();
+        let policy = match policy {
+            Ok(decision) => decision,
+            Err(error) => {
+                self.blocked = Some(AdmissionReason::InvalidInput);
+                return Err(error);
+            }
+        };
+        if let Some(decision) = &policy
+            && decision.action != decision.baseline
+        {
+            posture = strategy_policy::POSTURES[decision.action];
+            reason = StrategicReason::LearnedPolicy;
+        }
         let changed = self
             .intent
             .as_ref()
@@ -599,7 +667,7 @@ impl StrategicController {
         if changed {
             self.posture_since = Some(input.tick);
         }
-        Ok(self.record(input, DecisionOutcome::Decided, reason))
+        Ok(self.record_with_policy(input, DecisionOutcome::Decided, reason, policy))
     }
     fn new_work_authority(&self, tick: Tick) -> Result<&StrategicIntent, AdmissionReason> {
         if let Some(reason) = self.blocked {
@@ -752,6 +820,16 @@ impl StrategicController {
         outcome: DecisionOutcome,
         reason: StrategicReason,
     ) -> StrategicDecision {
+        self.record_with_policy(input, outcome, reason, None)
+    }
+
+    fn record_with_policy(
+        &mut self,
+        input: StrategicInput,
+        outcome: DecisionOutcome,
+        reason: StrategicReason,
+        policy: Option<StrategyPolicyDecision>,
+    ) -> StrategicDecision {
         let decision = StrategicDecision {
             tick: input.tick,
             outcome,
@@ -759,6 +837,7 @@ impl StrategicController {
             intent: self.intent.clone(),
             input,
             charges: self.current_charges(),
+            policy,
         };
         if self.records.len() < self.config.max_records {
             self.records.push(decision.clone());

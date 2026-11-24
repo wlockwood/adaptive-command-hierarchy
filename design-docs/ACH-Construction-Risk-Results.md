@@ -40,7 +40,7 @@ The four episodes used `ach-opening-risk.exe`, SHA256 `620bb39ab0bf83f87a47a59f8
 
 ## Review corrections and verification
 
-GPT review corrected source-range review/escape gaps, contact-loss damage review, exact frame authority and separate retreat-salvo pricing. Claude's [ACH-1132 review](../agent-board/completed/ACH-1132-report.md) then prompted additional corrections after the native freeze:
+GPT review corrected source-range review/escape gaps, contact-loss damage review, exact frame authority and separate retreat-salvo pricing. Claude's [ACH-1132 review](../agent-board/completed/2026-10.md#ach-1132) then prompted additional corrections after the native freeze:
 
 - Initial salvos are charged fully to the builder/frame; only sustained fire can be discounted by expected suppression.
 - Priority uses fresh per-tick survival checks and excludes pending cancellation.

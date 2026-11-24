@@ -207,7 +207,10 @@ impl RefugeIntake {
                 })
                 .map(|w| w.range)
                 .fold(0., f32::max);
-            let support_radius = snapshot.profiles[&support.definition].combat.radius.max(8.);
+            let support_radius = snapshot
+                .profiles
+                .get(&support.definition)
+                .map_or(8., |p| p.combat.radius.max(8.));
             if settled {
                 if let Ok((arrival, named)) = crate::brains::refuge_formation::support_layout(
                     snapshot, cohort, support.id, spacing,
@@ -464,6 +467,55 @@ impl RefugeIntake {
             spacing: self.spacing,
         };
         validate_request(s, &request).map_err(|_| CoreError::InvalidInput)?;
+        // Extra assignment is opt-in proposal work before the FIRST named
+        // destination. The shared public layout and all route functions stay
+        // exact. Once accepted, retain that actual contract only on an already
+        // legitimate same-arrival candidate; never rematch moving goals.
+        let station_matching=if self.settled {
+            use crate::brains::refuge_formation::{StationMatchingBudget,StationMatchingSiteReport,StationMatchingSummary};
+            let mut work=StationMatchingBudget::default();
+            work.capacity(16*1024+request.sites.len()*std::mem::size_of::<StationMatchingSiteReport>())
+                .map_err(|_|CoreError::InvalidInput)?;
+            work.charge(request.sites.len()+8).map_err(|_|CoreError::InvalidInput)?;
+            let mut reports=Vec::with_capacity(request.sites.len());
+            match &active.success {
+                SuccessCondition::Reach{..}=>{
+                    for site in &mut request.sites {
+                        let(replacement,report)=crate::brains::refuge_formation::repair_site_current_occupants(s,site,self.spacing,&mut work);
+                        if let Some(named)=replacement {
+                            site.entry=named[0].position;
+                            site.stations=named.into_iter().map(|p|RefugeStation{unit:p.unit,radius:p.radius,position:p.position}).collect();
+                        }
+                        reports.push(report);
+                    }
+                },
+                SuccessCondition::SettleFormation{region,stations,..}=>{
+                    if stations.is_empty()||stations.len()>128{return Err(CoreError::InvalidInput);}
+                    let before=work.used();
+                    // A <=128-entry copy of the actual accepted order, not
+                    // clearance or an invented missing support. Current route,
+                    // role, readiness and parent checks still run below.
+                    work.charge(16*(request.sites.len()+1)*(stations.len()+1)).map_err(|_|CoreError::InvalidInput)?;
+                    let mut index=None;let mut ambiguous=false;
+                    for(i,site)in request.sites.iter().enumerate(){
+                        if site.arrival==*region && site.stations.len()==stations.len()
+                            && site.stations.iter().zip(stations).all(|(a,b)|a.unit==b.unit){
+                            if index.is_some(){ambiguous=true;break;}index=Some(i);
+                        }
+                    }
+                    if let Some(i)=index.filter(|_|!ambiguous){
+                        let site=&mut request.sites[i];
+                        site.entry=stations[0].position;
+                        site.stations=stations.iter().map(|p|RefugeStation{unit:p.unit,radius:p.radius,position:p.position}).collect();
+                        reports.push(StationMatchingSiteReport{support:site.support,status:"accepted_contract_retained",
+                            changed_bindings:0,operations:work.used()-before,scratch_capacity_bytes:work.scratch_capacity_bytes(),reason:None});
+                    }
+                },
+                _=>{},
+            }
+            Some(StationMatchingSummary{operations:work.used(),remaining_operations:work.remaining(),
+                scratch_capacity_bytes:work.scratch_capacity_bytes(),sites:reports})
+        }else{None};
         let blockers_known = s.known_static_blockers.as_ref().is_some_and(|i| {
             i.validate().is_ok() && i.map_size == s.map_size && i.kind() != InventoryKind::Unknown
         });
@@ -490,6 +542,8 @@ impl RefugeIntake {
                 budget_report.local_candidate_paths+=e.local_candidate_paths;
                 budget_report.local_segment_checks+=e.local_segment_checks;
                 budget_report.local_deferred_sites+=usize::from(e.local_budget_deferred);
+                budget_report.discovery_operations+=e.discovery_operations;
+                budget_report.discovery_scratch_capacity_bytes=budget_report.discovery_scratch_capacity_bytes.max(e.discovery_scratch_capacity_bytes);
                 diagnostics.push(e.diagnostic(site.support));
             }
             routes.push(evidence);
@@ -515,6 +569,7 @@ impl RefugeIntake {
             route,
             budget: budget_report,
             route_diagnostics:diagnostics,
+            station_matching,
             decision,
         })
     }
@@ -529,8 +584,11 @@ pub struct RefugeEvaluation {
     pub route: Option<RefugeRouteEvidence>,
     pub budget: RouteBudgetReport,
     pub route_diagnostics:Vec<crate::armed_refuge_adapter::RefugeSiteRouteDiagnostic>,
+    pub station_matching:Option<crate::brains::refuge_formation::StationMatchingSummary>,
     decision: Option<ParentDecision>,
 }
+
+
 impl RefugeEvaluation {
     #[cfg(test)]
     pub(crate) fn destination_fixture(
@@ -548,6 +606,7 @@ impl RefugeEvaluation {
             route: None,
             budget: Default::default(),
             route_diagnostics:vec![],
+            station_matching:None,
             decision: None,
         }
     }
@@ -649,5 +708,61 @@ impl RefugeParentProposal {
             prices,
             loss_budget: a.loss_budget,
         })
+    }
+}
+
+#[cfg(test)]
+mod station_matching_phase_tests {
+    use super::*;
+    use std::collections::BTreeMap;
+    fn fixture()->(ActorSnapshot,Vec<UnitId>,ArmedDefinitionTable,BotConfig){
+        let v:serde_json::Value=serde_json::from_str(include_str!("../../tests/fixtures/refuge-roadmap-53-v1.json")).unwrap();
+        let m:serde_json::Value=serde_json::from_str(include_str!("../../tests/fixtures/refuge-station-ownership-53-v1.json")).unwrap();
+        (serde_json::from_value(v["snapshot"].clone()).unwrap(),serde_json::from_value(v["cohort"].clone()).unwrap(),
+            ArmedDefinitionTable{catalog_sha256:"5d9cd6db075042f033839e21b1f44f7410297ce3c37f7b79eea6d43aff489040".into(),
+                definitions:BTreeMap::from([("armhlt".into(),vec![DefinitionWeapon{index:0,range:620.}])])},
+            serde_json::from_value(m["config"].clone()).unwrap())
+    }
+    fn intake(s:&ActorSnapshot,ids:&[UnitId],table:&ArmedDefinitionTable)->RefugeIntake{
+        let readiness=s.units.iter().filter(|u|u.role==UnitRole::Structure).map(|u|ReadinessFact{
+            unit:u.id,definition:u.definition.clone(),weapon:0,observed_at:s.tick,
+            expires:Tick(s.tick.0+30),ready:true}).collect::<Vec<_>>();
+        RefugeIntake::from_owned_support_settled(s,table,ids,&readiness,96.,30,256).unwrap()
+    }
+    fn accepted()->(ActorSnapshot,Vec<UnitId>,ArmedDefinitionTable,MissionOrder){
+        let(s,ids,table,config)=fixture();let i=intake(&s,&ids,&table);
+        let mut bot=HierarchyBot::new(config).unwrap();bot.enable_refuge_settlement_destinations(Default::default(),true).unwrap();
+        bot.step_with_refuge(&s,&AdapterFeedback::default(),&i).unwrap();
+        let goal=bot.mission().unwrap().clone();assert!(matches!(goal.success,SuccessCondition::SettleFormation{..}));
+        (s,ids,table,goal)
+    }
+    fn later_pose(s:&mut ActorSnapshot,ids:&[UnitId]){
+        // Explicit supplied later-pose/current-readiness premises, not a native
+        // replay or invented ACK. The actual accepted goal above is source-made.
+        s.tick=Tick(30);
+        for(i,id)in ids.iter().enumerate(){s.units.iter_mut().find(|u|u.id==*id).unwrap().position=
+            Point2::new(2350.+(i%8)as f32*70.,160.+(i/8)as f32*170.);}
+    }
+    #[test]
+    fn current_occupant_accepted_goal_does_not_revert_when_original_cells_become_clear(){
+        let(mut s,ids,table,goal)=accepted();later_pose(&mut s,&ids);
+        let SuccessCondition::SettleFormation{region,stations,..}=&goal.success else{unreachable!()};
+        let i=intake(&s,&ids,&table);
+        let old=i.sites.iter().find(|site|site.arrival==*region).unwrap();
+        assert!(old.stations.iter().zip(stations).any(|(a,b)|a.position!=b.position),"meaningful old-binding reversion control");
+        let before=goal.clone();let e=i.evaluate(&s,&goal,&ids).unwrap();
+        let retained=e.request.sites.iter().find(|site|site.arrival==*region).unwrap();
+        assert!(retained.stations.iter().zip(stations).all(|(a,b)|a.unit==b.unit&&a.position==b.position&&a.radius==b.radius));
+        let summary=e.station_matching.unwrap();assert_eq!(summary.sites.len(),1);
+        assert_eq!(summary.sites[0].status,"accepted_contract_retained");assert_eq!(goal,before);
+    }
+    #[test]
+    fn current_occupant_retention_cannot_manufacture_a_missing_accepted_support_candidate(){
+        let(mut s,ids,table,goal)=accepted();later_pose(&mut s,&ids);
+        let SuccessCondition::SettleFormation{region,..}=&goal.success else{unreachable!()};
+        let mut i=intake(&s,&ids,&table);i.sites.retain(|site|site.arrival!=*region);let count=i.sites.len();
+        let e=i.evaluate(&s,&goal,&ids).unwrap();assert_eq!(e.request.sites.len(),count);
+        assert!(!e.request.sites.iter().any(|site|site.arrival==*region));
+        assert!(e.station_matching.unwrap().sites.is_empty());
     }
 }

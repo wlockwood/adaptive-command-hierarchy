@@ -1,0 +1,9 @@
+{
+  "schema": "ach-operations-delivery-arm-v1",
+  "family": "north-factory",
+  "mode": "scripted_feasible_supply",
+  "scenario": "development/north-factory/scenario.json",
+  "scenario_canonical_sha256": "f0e81e054b307f01455bd2ff9a64403f91a4f57aaa2a3160345fa0f637d50e96",
+  "config_overlay": {},
+  "native_episodes": 1
+}

@@ -7,7 +7,10 @@ plans the learned policy never selects are viable at all.
 import concurrent.futures, json, subprocess, sys, time, hashlib
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from _ach_paths import code_root
+ROOT = code_root(__file__)
 OUT = Path(__file__).resolve().parent / 'fixed'
 BUNDLE = ROOT / 'examples/bar-diverse-platoons'
 RUNNER = ROOT / 'runs/ach-1009/frozen/ach-runner.exe'

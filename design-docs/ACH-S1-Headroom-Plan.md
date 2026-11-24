@@ -19,7 +19,7 @@
 
 ## Tasks
 
-- [x] ACH-404, Claude: add `SelectorPolicy::Tactical`, explain range/composition/goal-aware decisions, test legality and state retention; [scope and handoff](../agent-board/completed/ACH-404-tactical-baseline.md).
+- [x] ACH-404, Claude: add `SelectorPolicy::Tactical`, explain range/composition/goal-aware decisions, test legality and state retention; [scope and handoff](../agent-board/completed/2026-10.md#ach-404).
 - [x] ACH-405, Codex: test seven-policy reports and candidate/fixed distinctions, observe failure, integrate CLI/reporting.
 - [x] ACH-405, Codex: test and supply eight separate families: range advantage/disadvantage, mixed ranges, numerical advantage/disadvantage, offset cover, spread duel and approach/contact transition. Prove same-seed replay and differing seeded outcomes/counts.
 - [x] Qualify old and new suites for both sides; retain truthful gains, regressions, seed diagnostics and build/input identities. Export representative replays.

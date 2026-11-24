@@ -1,0 +1,2 @@
+# The fixture manifest binds the exact JSON bytes on every checkout.
+fixtures/*.json -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

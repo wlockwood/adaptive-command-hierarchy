@@ -1,6 +1,6 @@
 use ach_core::{Tick, platoon_policy};
 use ach_minibar::EpisodeConfig;
-use ach_train::{TrainingConfig, resume_run, run_new};
+use ach_train::{TrainingConfig, resume_run, run_new_research as run_new};
 use minibar::learn::es::EsState;
 use std::{
     fs,
@@ -79,7 +79,7 @@ fn one_generation_train_resume_matches_uninterrupted_es_state() {
     assert_eq!(
         platoon_policy::validate_model(
             &ach_core::policy::DensePolicy::from_json(
-                &fs::read_to_string(resumed.join("best-policy.json")).unwrap()
+                &fs::read_to_string(resumed.join("research-best-policy.json")).unwrap()
             )
             .unwrap()
         ),
@@ -87,7 +87,7 @@ fn one_generation_train_resume_matches_uninterrupted_es_state() {
     );
     let report: serde_json::Value =
         serde_json::from_slice(&fs::read(resumed.join("report.json")).unwrap()).unwrap();
-    assert_eq!(report["promotion_status"], "unpromoted");
+    assert_eq!(report["promotion_status"], "research_only_unqualified");
     assert!(report["best_scripted_baseline"].is_object());
     assert!(report["bundle_inputs"].as_array().unwrap().len() >= 2);
     let checkpoint_path = resumed.join("checkpoint.json");

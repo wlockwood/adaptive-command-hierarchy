@@ -480,6 +480,12 @@ pub struct EconomicConstructionOffer {
 /// Strip only scripted expansion mexes from the optional rolling mode. Preserve
 /// bootstrap and all production dependencies via explicit aliases.
 pub fn rolling_bootstrap(plans: &[super::OpeningBuildStep]) -> Vec<super::OpeningBuildStep> {
+    rolling_bootstrap_with_preservation(plans, false)
+}
+pub(super) fn rolling_bootstrap_with_preservation(
+    plans: &[super::OpeningBuildStep],
+    preserve_authored_extractors: bool,
+) -> Vec<super::OpeningBuildStep> {
     let mut aliases: Vec<Vec<usize>> = vec![];
     let mut result = vec![];
     let first_mex = plans.iter().position(|p| p.definition == "armmex");
@@ -493,7 +499,7 @@ pub fn rolling_bootstrap(plans: &[super::OpeningBuildStep]) -> Vec<super::Openin
             .collect::<Vec<_>>();
         after.sort_unstable();
         after.dedup();
-        if Some(index) != first_mex && p.definition == "armmex" {
+        if !preserve_authored_extractors && Some(index) != first_mex && p.definition == "armmex" {
             aliases.push(after);
             continue;
         }
@@ -593,6 +599,7 @@ pub fn rank_economic_construction_with_census(
         None,
         None,
         None,
+        None,
     )
 }
 
@@ -630,6 +637,7 @@ pub fn prepare_economic_construction_with_census(
         None,
         None,
         None,
+        None,
     )
 }
 
@@ -658,7 +666,22 @@ pub(super) fn economic_construction_for_host_with_power_override(
     prepared_sites: &mut Vec<PreparedExtractorSite>,
 ) -> Result<Vec<EconomicConstructionOffer>, CoreError> {
     rank_economic_construction_inner(s,map,catalog,cfg,economy,home,horizon,busy,claimed,
-        losses,reserved,eligible_nodes,census,qualified_only,node_facts,Some(prepared_sites),power_needed_override)
+        losses,reserved,eligible_nodes,census,qualified_only,node_facts,Some(prepared_sites),power_needed_override,None)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn economic_construction_for_host_with_site_witness(
+    s: &ActorSnapshot, map: &CompiledMap, catalog: &WorldCatalog,
+    cfg: &AdaptiveEconomyConfig, economy: &EconomicForecast, home: Point2,
+    horizon: u64, busy: &BTreeSet<UnitId>, claimed: &[Point2],
+    losses: &[LostConstructionSite], reserved: &[ProposedFootprint],
+    eligible_nodes: Option<&BTreeSet<usize>>, census: Option<&mut EconomicOfferCensusRow>,
+    qualified_only: bool, node_facts: Option<&ExtractorNodeFacts>,
+    power_needed_override: Option<bool>, prepared_sites: &mut Vec<PreparedExtractorSite>,
+    witness: Option<&mut super::runner::investment_site_witness::PassSiteWitness>,
+) -> Result<Vec<EconomicConstructionOffer>, CoreError> {
+    rank_economic_construction_inner(s,map,catalog,cfg,economy,home,horizon,busy,claimed,
+        losses,reserved,eligible_nodes,census,qualified_only,node_facts,Some(prepared_sites),power_needed_override,witness)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -680,6 +703,7 @@ fn rank_economic_construction_inner(
     node_facts: Option<&ExtractorNodeFacts>,
     mut prepared_sites: Option<&mut Vec<PreparedExtractorSite>>,
     power_needed_override: Option<bool>,
+    mut witness: Option<&mut super::runner::investment_site_witness::PassSiteWitness>,
 ) -> Result<Vec<EconomicConstructionOffer>, CoreError> {
     cfg.validate()?;
     s.validate()?;
@@ -852,6 +876,7 @@ fn rank_economic_construction_inner(
                             p,
                             n.yield_value as f64 * target.strategic.extracts_metal as f64,
                             Some(index),
+                            None,
                         ));
                     }
                 }
@@ -878,7 +903,7 @@ fn rank_economic_construction_inner(
                     };
                     for x in [-192., -96., 0., 96., 192.] {
                         for z in [-192., -96., 96., 192.] {
-                            positions.push((Point2::new(home.x + x, home.z + z), output, None));
+                            positions.push((Point2::new(home.x + x, home.z + z), output, None, None));
                         }
                     }
                 }
@@ -901,13 +926,15 @@ fn rank_economic_construction_inner(
                             census_count(&mut census, definition, "asset_already_defended");
                             continue;
                         }
-                        if !s.current_contacts().any(|contact| {
+                        let pressure_contact=s.current_contacts().find(|contact| {
                             contact.position.distance(asset.position)
                                 < 1000. + contact.position_error
-                        }) {
+                        });
+                        let Some(pressure_contact)=pressure_contact else {
                             census_count(&mut census, definition, "no_current_pressure_near_asset");
                             continue;
-                        }
+                        };
+                        if let Some(witness)=witness.as_deref_mut() {witness.trigger(s,builder.id,asset,pressure_contact);}
                         for x in [-160., 0., 160.] {
                             for z in [-160., 0., 160.] {
                                 if x != 0. || z != 0. {
@@ -915,6 +942,7 @@ fn rank_economic_construction_inner(
                                         Point2::new(asset.position.x + x, asset.position.z + z),
                                         1.,
                                         None,
+                                        Some(asset.id),
                                     ));
                                 }
                             }
@@ -928,7 +956,7 @@ fn rank_economic_construction_inner(
             if let Some(row) = census.as_deref_mut() {
                 row.add(definition, "positions_generated", positions.len() as u32);
             }
-            positions.sort_by(|(a, _, _), (b, _, _)| {
+            positions.sort_by(|(a, _, _, _), (b, _, _, _)| {
                 builder
                     .position
                     .distance(*a)
@@ -941,7 +969,7 @@ fn rank_economic_construction_inner(
                         (positions.len() - 8) as u64,
                     );
                 }
-            for (mut position, mut output, node) in positions.into_iter().take(8) {
+            for (mut position, mut output, node, pressure_asset) in positions.into_iter().take(8) {
                 let mut node_binding=None;
                 let mut site_observer=None;
                 if cfg.node_bound_extractor_sites && definition=="armmex" {
@@ -1085,6 +1113,14 @@ fn rank_economic_construction_inner(
                         builder_position:builder.position,
                         observer_position:s.own(observer).expect("owned footprint witness").position,
                         observer_range:*s.own_sight_ranges.get(&observer).expect("actual sight witness")});
+                }
+                if let Some(witness)=witness.as_deref_mut() {
+                    witness.candidate(super::runner::investment_site_witness::RankedSiteWitness {
+                        builder:builder.id,builder_position:builder.position,definition:definition.into(),position,facing:BuildFacing::East,
+                        node,pressure_asset,expected_return,
+                        offset_ground_los:site_observer.map(|observer|
+                            super::runner::investment_site_witness::GroundLosWitness::copy(s,position,64.,Some(observer))),
+                    });
                 }
                 offers.push(EconomicConstructionOffer {
                     builder: builder.id,

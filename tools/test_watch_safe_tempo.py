@@ -63,6 +63,15 @@ def snapshot(folder, **kwargs):
 
 
 class SnapshotTests(unittest.TestCase):
+    def test_research_run_never_recommends_artifact_for_use(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_run(tmp, 1, research_only=True)
+            snap, text = snapshot(tmp)
+            self.assertTrue(snap["research_only"])
+            self.assertIn("Research-only run", text)
+            self.assertIn("not qualified for deployment", text)
+            self.assertNotIn("Use safe-policy.json", text)
+
     def test_safe_search_work_has_no_extra_center_evaluation(self):
         for mode in ("adaptive", "fixed_center"):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:

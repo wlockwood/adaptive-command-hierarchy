@@ -1,0 +1,11 @@
+--- a/crates/ach-minibar/src/opening/mod.rs
++++ b/crates/ach-minibar/src/opening/mod.rs
+@@ -13,6 +13,8 @@ mod records;
+ pub use records::*;
+ mod placement;
+ pub use placement::*;
++mod outpost_layout;
++pub use outpost_layout::*;
+ mod outcomes;
+ pub use outcomes::*;
+ mod preflight;

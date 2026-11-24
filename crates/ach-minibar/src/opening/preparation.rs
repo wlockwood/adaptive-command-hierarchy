@@ -288,16 +288,10 @@ pub fn prepare_opening(c: &OpeningConfig) -> Result<PreparedOpening, AdapterErro
     if Point2::new(map.width, map.depth) != c.map_size {
         return Err(err("opening map size mismatch"));
     }
-    let wind_bytes = c
-        .adaptive_energy
-        .as_ref()
-        .map(|p| std::fs::read(&p.wind_contract_path).map_err(err))
-        .transpose()?;
-    let expected_wind = c
-        .adaptive_energy
-        .as_ref()
-        .map(|p| super::wind_expectation(&p.wind_contract_path, map.wind_min, map.wind_max))
-        .transpose()?;
+    let wind_path = c.wind_contract_path();
+    let wind_bytes = wind_path.map(|p| std::fs::read(p).map_err(err)).transpose()?;
+    let expected_wind = wind_path
+        .map(|p| super::wind_expectation(p, map.wind_min, map.wind_max)).transpose()?;
     let catalog_bytes = std::fs::read(&c.catalog_path).map_err(err)?;
     let mut definitions = minibar::catalog::load_catalog(&c.catalog_path)
         .map_err(err)?
@@ -310,6 +304,9 @@ pub fn prepare_opening(c: &OpeningConfig) -> Result<PreparedOpening, AdapterErro
             d.strategic.build_options.retain(|name| name != "armwin");
         }
     }
+    if expected_wind.is_some_and(|(allowed,_)| !allowed) && c.plans.iter().flatten().any(|p| {
+        matches!(&p.siting,Some(super::OpeningSitePolicy::SafePower{..})) && matches!(p.definition.as_str(),"armwin"|"corwin")
+    }) {return Err(err("SafePower Wind refused by original source wind contract/map eligibility"));}
     let catalog = Arc::new(WorldCatalog::new(definitions).map_err(err)?);
     let siting = super::DefenseSiting::new(map.clone(), catalog.clone());
     if c.adaptive_energy.is_none() {
@@ -333,7 +330,7 @@ pub fn prepare_opening(c: &OpeningConfig) -> Result<PreparedOpening, AdapterErro
     }
     for (side, side_stages) in stages.iter_mut().enumerate() {
         let before = effective.plans[side].clone();
-        if let Some(wind) = expected_wind {
+        if let Some(wind) = expected_wind.filter(|_| c.adaptive_energy.is_some()) {
             let (plan, decision) = super::energy::prepare_energy_plan_with_wind(
                 &effective,
                 side,
@@ -356,7 +353,9 @@ pub fn prepare_opening(c: &OpeningConfig) -> Result<PreparedOpening, AdapterErro
     for (side, side_stages) in stages.iter_mut().enumerate() {
         let before = effective.plans[side].clone();
         if c.economy_for(side).is_some() {
-            effective.plans[side] = super::rolling_bootstrap(&before);
+            effective.plans[side] = super::economy::rolling_bootstrap_with_preservation(
+                &before, c.preserve_authored_extractors,
+            );
         }
         side_stages.push(stage("rolling_bootstrap", &before, &effective.plans[side])?);
     }
@@ -422,8 +421,8 @@ pub fn prepare_opening(c: &OpeningConfig) -> Result<PreparedOpening, AdapterErro
         &catalog,
         expected_wind.map_or(0., |(_, output)| output),
     )?;
-    if let (Some(policy), Some(bytes)) = (&c.adaptive_energy, &wind_bytes) {
-        stable(&policy.wind_contract_path, bytes)?;
+    if let (Some(path), Some(bytes)) = (wind_path, &wind_bytes) {
+        stable(path, bytes)?;
     }
     stable(&c.catalog_path, &catalog_bytes)?;
     stable(&c.map_path, &map_bytes)?;

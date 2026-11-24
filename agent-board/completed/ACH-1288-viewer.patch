@@ -1,0 +1,69 @@
+diff --git a/crates/ach-runner/viewer/app.js b/crates/ach-runner/viewer/app.js
+index f16ab7e..f15a8a5 100644
+--- a/crates/ach-runner/viewer/app.js
++++ b/crates/ach-runner/viewer/app.js
+@@ -8,6 +8,26 @@
+   let playing = false, lastTime = 0, fractionalTick = 0, eventLimit = 100, animationFrame = null;
+   let hitTargets = [], transform = null;
+   let terrainCache = null;
++  // ACH-1288: reuse pure snapshots of the immutable recording instead of rebuilding them per draw().
++  const initialSnapshots = [null, null];
++  function initialSnapshot(side) {
++    if (!initialSnapshots[side]) initialSnapshots[side] = M.snapshot(prepared, 0, `side${side}`, side);
++    return initialSnapshots[side];
++  }
++  let refereeContexts = null;
++  function refereeContext(side) {
++    if (refereeContexts?.tick !== tick) refereeContexts = { tick, sides: [null, null] };
++    if (!refereeContexts.sides[side]) refereeContexts.sides[side] = M.snapshot(prepared, tick, "referee", side);
++    return refereeContexts.sides[side];
++  }
++  let assignmentIndex = null;
++  function assignmentFor(unitId) {
++    if (!assignmentIndex) {
++      assignmentIndex = new Map();
++      for (const value of state.team.assignments) if (!assignmentIndex.has(value.unit)) assignmentIndex.set(value.unit, value);
++    }
++    return assignmentIndex.get(unitId);
++  }
+   let camera = null, icons = null;
+   const canvas = $("map"), ctx = canvas.getContext("2d");
+   const text = (element, value) => { element.textContent = value == null ? "—" : String(value); return element; };
+@@ -410,7 +430,7 @@
+     transform = V.project(data.map_size, { width, height }, camera);
+     const { scale, offsetX, offsetZ } = transform;
+     text($("map-zoom"), `${number(camera.zoom)}×`);
+-    hitTargets = [];
++    hitTargets = []; assignmentIndex = null;
+     ctx.fillStyle = "#14243a"; ctx.fillRect(offsetX, offsetZ, mapX * scale, mapZ * scale);
+     drawTerrain(offsetX, offsetZ, mapX * scale, mapZ * scale, ratio);
+     ctx.strokeStyle = "#24364d"; ctx.lineWidth = 1; ctx.beginPath();
+@@ -429,7 +449,7 @@
+     if ($("show-missions").checked) {
+       if (state.referee) {
+         for (const side of [0, 1]) {
+-          const context = M.snapshot(prepared, tick, "referee", side);
++          const context = refereeContext(side);
+           for (const mission of context.team ? context.objectives : context.mission ? [context.mission] : []) drawMission(mission, side, context);
+         }
+       } else for (const mission of state.team ? state.objectives : state.mission ? [state.mission] : []) drawMission(mission, state.side, state);
+@@ -533,9 +553,8 @@
+       // Team authority covers the map; label the legally known objective site.
+       // The initial disclosed site remains known after a protected asset dies.
+       const target = String(mission.target ?? mission.success?.target);
+-      const initial = M.snapshot(prepared, 0, `side${side}`, side);
+       const known = [...context.ownUnits, ...context.contacts].find(unit => String(unit.id) === target)
+-        || [...initial.ownUnits, ...initial.contacts].find(unit => String(unit.id) === target);
++        || (initial => [...initial.ownUnits, ...initial.contacts].find(unit => String(unit.id) === target))(initialSnapshot(side));
+       region = known ? { center: known.position, radius: 0 } : { center: mission.rally, radius: 0 };
+     }
+     if (!region?.center) return;
+@@ -675,7 +694,7 @@
+     if ($("show-health").checked && unit.max_health > 0) healthBar(x, z, unit.health / unit.max_health, color,iconRadius ?? 6);
+     if (!unit.active) { ctx.font = "8px Consolas,monospace"; ctx.textAlign = "center"; ctx.fillStyle = "#becbdb"; ctx.fillText("BUILDING", x, z + (iconRadius ?? 6) + 14); }
+     if (state.team && unit.side === state.side) {
+-      const assignment = state.team.assignments.find(value => value.unit === String(unit.id));
++      const assignment = assignmentFor(String(unit.id));
+       if (assignment) {
+         const label = assignment.state === "assigned" ? `P${shortId(assignment.platoon)}` : `${human(assignment.state)}${assignment.platoon == null ? "" : ` · P${shortId(assignment.platoon)}`}`;
+         ctx.font = "8px Consolas,monospace"; ctx.textAlign = "center"; ctx.fillStyle = color; ctx.fillText(label, x, z + (iconRadius ?? 6) + 23);

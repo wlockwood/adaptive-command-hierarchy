@@ -304,6 +304,9 @@ fn pipeline_retains_diagnostics_from_a_real_update_when_requested() {
     assert_eq!(update["ppo_diagnostics"]["schema_version"], 1);
     assert_eq!(update["ppo_diagnostics"]["source"], "train_ppo");
     assert!(update["ppo_diagnostics"]["statistics"].is_object());
+    assert!(update["actor_advantage"]["eligible"].as_u64().unwrap() > 0);
+    assert_eq!(update["actor_advantage_unclassified_eligible"], update["actor_advantage"]["eligible"]);
+    assert!(update.get("actor_advantage_by_stratum").is_none(), "the bundled map is unclassified");
     assert_eq!(update["accepted_episodes"], 1);
     assert_eq!(read(root.join("update/checkpoint.json"))["state"]["completed_episodes"], 1);
     let _ = fs::remove_dir_all(root);

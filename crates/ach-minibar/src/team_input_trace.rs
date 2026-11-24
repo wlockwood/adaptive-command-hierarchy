@@ -11,8 +11,16 @@ use std::{
 };
 
 pub const MAX_TRACE_BYTES: usize = 128 * 1024 * 1024;
-const MAX_RECORD_BYTES: usize = 4 * 1024 * 1024;
+pub const MAX_SUPPORTED_TRACE_BYTES: usize = 512 * 1024 * 1024;
+pub const MAX_RECORD_BYTES: usize = 4 * 1024 * 1024;
 const RESERVE_BYTES: usize = 4096;
+/// Diagnostic capacity only; no policy/physics/ActorSnapshot input changes.
+pub fn validate_trace_capacity(bytes: usize) -> Result<(), AdapterError> {
+    if bytes <= RESERVE_BYTES || bytes > MAX_SUPPORTED_TRACE_BYTES {
+        return Err(err("team trace capacity must exceed4096 and not exceed536870912 bytes"));
+    }
+    Ok(())
+}
 #[derive(Serialize, Deserialize)]
 // External variant tags keep JSON's typed map-key deserializer intact for
 // ActorSnapshot's BTreeMap<UnitId, _>; an internally tagged enum buffers those
@@ -23,6 +31,8 @@ enum Record {
         schema: u32,
         config: TeamConfig,
         context: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        trace_limit_bytes: Option<usize>,
     },
     Input {
         sequence: u64,
@@ -82,9 +92,17 @@ pub(super) struct InputTrace {
 }
 impl InputTrace {
     pub fn new(path: &Path, config: &TeamConfig) -> Result<Self, AdapterError> {
-        Self::with_limit(path, config, MAX_TRACE_BYTES)
+        Self::with_capacity(path, config, MAX_TRACE_BYTES)
     }
+    pub fn with_capacity(path: &Path, config: &TeamConfig, limit: usize) -> Result<Self, AdapterError> {
+        validate_trace_capacity(limit)?;
+        Self::create(path, config, limit, (limit != MAX_TRACE_BYTES).then_some(limit))
+    }
+    #[cfg(test)]
     fn with_limit(path: &Path, config: &TeamConfig, limit: usize) -> Result<Self, AdapterError> {
+        Self::create(path, config, limit, None)
+    }
+    fn create(path: &Path, config: &TeamConfig, limit: usize, declared: Option<usize>) -> Result<Self, AdapterError> {
         if limit <= RESERVE_BYTES {
             return Err(err("team trace limit below metadata reserve"));
         }
@@ -107,6 +125,7 @@ impl InputTrace {
             schema: 1,
             config: config.clone(),
             context: "standard TeamRuntime::new; no external pre-step setters".into(),
+            trace_limit_bytes: declared,
         });
         if let Some(problem) = trace.problem.as_ref() {
             return Err(err(problem.clone()));
@@ -234,8 +253,15 @@ pub struct ReplayReport {
 /// TeamRuntime. Requires exact successful outputs and the exact terminal error.
 /// This constructs no World, movement kernel, policy parent or native process.
 pub fn replay(path: &Path) -> Result<ReplayReport, AdapterError> {
+    replay_with_capacity(path, MAX_TRACE_BYTES)
+}
+/// Explicit per-study reader budget. The header must declare a matching or
+/// smaller capacity; a large trace never raises this selected budget itself.
+pub fn replay_with_capacity(path: &Path, limit: usize) -> Result<ReplayReport, AdapterError> {
+    validate_trace_capacity(limit)?;
     let file = File::open(path).map_err(err)?;
-    if file.metadata().map_err(err)?.len() > MAX_TRACE_BYTES as u64 {
+    let file_bytes = file.metadata().map_err(err)?.len();
+    if file_bytes > limit as u64 {
         return Err(err("team trace byte bound exceeded"));
     }
     let mut reader = BufReader::new(file);
@@ -265,6 +291,7 @@ pub fn replay(path: &Path) -> Result<ReplayReport, AdapterError> {
                 schema,
                 config,
                 context,
+                trace_limit_bytes,
             } => {
                 if runtime.is_some()
                     || sequence != 0
@@ -272,6 +299,11 @@ pub fn replay(path: &Path) -> Result<ReplayReport, AdapterError> {
                     || context != "standard TeamRuntime::new; no external pre-step setters"
                 {
                     return Err(err("unsupported team trace header/context"));
+                }
+                let declared = trace_limit_bytes.unwrap_or(MAX_TRACE_BYTES);
+                validate_trace_capacity(declared)?;
+                if declared > limit || file_bytes > declared as u64 {
+                    return Err(err("team trace capacity differs from selected reader/header budget"));
                 }
                 runtime = Some(TeamRuntime::new(config)?);
             }

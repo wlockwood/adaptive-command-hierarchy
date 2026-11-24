@@ -1,0 +1,24 @@
+{
+  "schema": "operations-delivery-v1",
+  "manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "source_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "build_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "policy_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "case_id": "portable-positive",
+  "arm": "candidate",
+  "pair_id": "portable-pair",
+  "match": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "requirement": "delivery",
+  "window": [
+    26,
+    36
+  ],
+  "max_tick": 50,
+  "max_events": 64,
+  "max_trace_bytes": 16384,
+  "objectives": [
+    "defend",
+    "raid"
+  ],
+  "operations_owner": "ops"
+}

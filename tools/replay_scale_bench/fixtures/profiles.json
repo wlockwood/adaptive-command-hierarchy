@@ -1,0 +1,25 @@
+{
+  "smoke": {
+    "base": { "seed": 1288, "units_per_side": 12, "buildings": 4, "contacts": 6, "launches": 3, "frames": 12, "stride": 30, "terrain": 24, "metal_nodes": 4, "features": 4, "events_per_decision": 2, "platoons": 0 },
+    "sweeps": { "units_per_side": [1, 24], "platoons": [0, 2] }
+  },
+  "sweep": {
+    "base": { "seed": 1288, "units_per_side": 50, "buildings": 10, "contacts": 20, "launches": 5, "frames": 100, "stride": 30, "terrain": 128, "metal_nodes": 16, "features": 0, "events_per_decision": 2, "operations_per_decision": 0, "platoons": 0 },
+    "sweeps": {
+      "units_per_side": [1, 10, 50, 100, 200, 400, 800],
+      "buildings": [0, 10, 50, 200, 400],
+      "contacts": [0, 10, 50, 200, 800],
+      "launches": [0, 5, 25, 100],
+      "terrain": [8, 32, 128, 256, 512],
+      "frames": [2, 20, 100, 500, 2000],
+      "features": [0, 50, 200, 800],
+      "platoons": [0, 2, 8, 32]
+    },
+    "sweep_base": {
+      "units_per_side": { "frames": 30 },
+      "buildings": { "frames": 30 },
+      "platoons": { "units_per_side": 200, "frames": 30 },
+      "frames": { "units_per_side": 10, "buildings": 2, "contacts": 4 }
+    }
+  }
+}

@@ -283,7 +283,9 @@ impl RefugeEscapeLedger {
                 let Some(cell) = grid.cell(mu.position) else {
                     continue;
                 };
-                let profile = s.profiles[&pu.definition].combat;
+                let Some(profile) = s.profiles.get(&pu.definition).map(|p| p.combat) else {
+                    continue;
+                };
                 self.attempts.insert(
                     m.unit,
                     Attempt {
@@ -306,6 +308,9 @@ impl RefugeEscapeLedger {
                         originals: vec![],
                         previous: vec![],
                         phase: Phase::WaitingForBraking,
+                        retarget_pending: false,
+                        observed_goal_blockers: Default::default(),
+                        peer_clearance_wait: PeerClearanceWait::Unused,
                         target: None,
                         started: None,
                         last_observed: s.tick,

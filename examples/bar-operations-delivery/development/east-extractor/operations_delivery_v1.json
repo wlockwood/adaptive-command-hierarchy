@@ -1,0 +1,14 @@
+{
+  "schema": "ach-operations-delivery-arm-v1",
+  "family": "east-extractor",
+  "mode": "operations_delivery_v1",
+  "scenario": "development/east-extractor/scenario.json",
+  "scenario_canonical_sha256": "53917f60a65351f157f7c9d7bbc02a75b71c68b592dd2a1734d6569cd0dccb73",
+  "config_overlay": null,
+  "native_episodes": 1,
+  "overlay_status": "blocked_on_ACH-1322",
+  "differs_from_baseline_only_in": [
+    "side-0 Operations selector",
+    "observed capability delivery"
+  ]
+}

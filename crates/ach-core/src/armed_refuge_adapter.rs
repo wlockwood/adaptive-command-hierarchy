@@ -27,20 +27,26 @@ pub const MAX_ROUTE_QUERIES_PER_ASSESSMENT: usize = 256;
 pub const MAX_LOCAL_PATHS_PER_ASSESSMENT:usize=8192;
 pub const MAX_LOCAL_SEGMENTS_PER_ASSESSMENT:usize=24576;
 #[derive(Clone,Debug)]
-pub struct RefugeLocalRouteBudget {remaining_paths:usize,remaining_segments:usize}
+pub struct RefugeLocalRouteBudget {remaining_paths:usize,remaining_segments:usize,discovery:crate::brains::refuge_formation::DiscoveryBudget}
 impl Default for RefugeLocalRouteBudget {
     fn default()->Self{Self::with_limits(MAX_LOCAL_PATHS_PER_ASSESSMENT,MAX_LOCAL_SEGMENTS_PER_ASSESSMENT)}
 }
 impl RefugeLocalRouteBudget {
     /// Callers may tighten the engineering cap; they cannot raise it.
-    pub fn with_limits(paths:usize,segments:usize)->Self{Self{remaining_paths:paths.min(MAX_LOCAL_PATHS_PER_ASSESSMENT),remaining_segments:segments.min(MAX_LOCAL_SEGMENTS_PER_ASSESSMENT)}}
+    pub fn with_limits(paths:usize,segments:usize)->Self{Self{remaining_paths:paths.min(MAX_LOCAL_PATHS_PER_ASSESSMENT),remaining_segments:segments.min(MAX_LOCAL_SEGMENTS_PER_ASSESSMENT),discovery:Default::default()}}
     pub fn remaining(&self)->(usize,usize){(self.remaining_paths,self.remaining_segments)}
+    pub fn with_discovery_limit(paths:usize,segments:usize,operations:usize)->Self{
+        Self{discovery:crate::brains::refuge_formation::DiscoveryBudget::with_limit(operations),..Self::with_limits(paths,segments)}
+    }
+    pub fn discovery_remaining(&self)->usize{self.discovery.remaining()}
+    pub fn discovery_operations(&self)->usize{self.discovery.used()}
+    pub fn discovery_scratch_capacity_bytes(&self)->usize{self.discovery.peak_scratch_bytes()}
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 pub enum RefugeRouteFailure {
     InvalidAuthorityOrGoal,MissingFacts,CoarseNoRoute,CoarseSearchLimit,
     CoarseUnknown,CoarseQueryBudget,LocalWorkBudget,LocalRouteSearchLimit,LocalFactsUnknown,
-    PhysicalBlocked,PhysicalFactsUnknown,
+    PhysicalBlocked,PhysicalFactsUnknown,DiscoveryWorkBudget,DiscoveryStorageLimit,
 }
 #[derive(Clone,Debug)]
 pub struct RefugeSiteRouteDiagnostic {
@@ -50,10 +56,11 @@ pub struct RefugeSiteRouteDiagnostic {
     pub local_candidate_paths:usize,pub local_segment_checks:usize,
     pub coarse_deferred:bool,pub local_deferred:bool,
     pub local_routes:usize,pub replaced_physically_invalid_coarse_paths:usize,
+    pub discovery_operations:usize,pub discovery_scratch_capacity_bytes:usize,
 }
 impl RefugeRouteEvidence {
     pub fn diagnostic(&self,support:UnitId)->RefugeSiteRouteDiagnostic{
-        RefugeSiteRouteDiagnostic{support,route:self.route,failed_unit:self.failed_unit,failure:self.failure,coarse_failure:self.coarse_failure,completed_members:self.units.iter().filter(|u|u.physical_static_shapes.admission_clear()==Some(true)&&u.current_bodies_clear!=Some(false)).count(),coarse_queries:self.coarse_queries,local_candidate_paths:self.local_candidate_paths,local_segment_checks:self.local_segment_checks,coarse_deferred:self.route_budget_deferred,local_deferred:self.local_budget_deferred,local_routes:self.units.iter().filter(|u|u.used_local_fallback).count(),replaced_physically_invalid_coarse_paths:self.units.iter().filter(|u|u.rejected_coarse_path.is_some()).count()}
+        RefugeSiteRouteDiagnostic{support,route:self.route,failed_unit:self.failed_unit,failure:self.failure,coarse_failure:self.coarse_failure,completed_members:self.units.iter().filter(|u|u.physical_static_shapes.admission_clear()==Some(true)&&u.current_bodies_clear!=Some(false)).count(),coarse_queries:self.coarse_queries,local_candidate_paths:self.local_candidate_paths,local_segment_checks:self.local_segment_checks,coarse_deferred:self.route_budget_deferred,local_deferred:self.local_budget_deferred,local_routes:self.units.iter().filter(|u|u.used_local_fallback).count(),replaced_physically_invalid_coarse_paths:self.units.iter().filter(|u|u.rejected_coarse_path.is_some()).count(),discovery_operations:self.discovery_operations,discovery_scratch_capacity_bytes:self.discovery_scratch_capacity_bytes}
     }
 }
 
@@ -67,6 +74,8 @@ pub struct RouteBudgetReport {
     pub local_candidate_paths:usize,
     pub local_segment_checks:usize,
     pub local_deferred_sites:usize,
+    pub discovery_operations:usize,
+    pub discovery_scratch_capacity_bytes:usize,
 }
 
 #[derive(Clone, Debug)]
@@ -87,6 +96,8 @@ pub struct RefugeRouteEvidence {
     pub failed_unit:Option<UnitId>,
     pub failure:Option<RefugeRouteFailure>,
     pub coarse_failure:Option<RefugeRouteFailure>,
+    pub discovery_operations:usize,
+    pub discovery_scratch_capacity_bytes:usize,
 }
 
 pub fn assess_site_route(
@@ -123,6 +134,7 @@ pub fn measure_settled_site_route_budgeted(snapshot:&ActorSnapshot,order:&Missio
 }
 fn measure_site_route_mode(snapshot:&ActorSnapshot,order:&MissionOrder,site:&RefugeSite,budget:&mut usize,mut local:Option<&mut RefugeLocalRouteBudget>)->RefugeRouteEvidence {
     let initial=*budget;let before=local.as_deref().map(RefugeLocalRouteBudget::remaining);
+    let discovery_before=local.as_deref().map_or(0,RefugeLocalRouteBudget::discovery_operations);
     let mut evidence = RefugeRouteEvidence {
         observed_at: snapshot.tick,
         route: RefugeRoute::Unknown,
@@ -136,11 +148,12 @@ fn measure_site_route_mode(snapshot:&ActorSnapshot,order:&MissionOrder,site:&Ref
         unknown_current_threats: 0,
         units: vec![],
         route_budget_deferred: false,
-        local_budget_deferred:false,coarse_queries:0,local_candidate_paths:0,local_segment_checks:0,failed_unit:None,failure:Some(RefugeRouteFailure::MissingFacts),coarse_failure:None,
+        local_budget_deferred:false,coarse_queries:0,local_candidate_paths:0,local_segment_checks:0,failed_unit:None,failure:Some(RefugeRouteFailure::MissingFacts),coarse_failure:None,discovery_operations:0,discovery_scratch_capacity_bytes:0,
     };
     evidence.route = query_route(snapshot, order, site, &mut evidence, budget,local.as_deref_mut());
     evidence.coarse_queries=initial-*budget;
     if let(Some((p,q)),Some(after))=(before,local.as_deref().map(RefugeLocalRouteBudget::remaining)){evidence.local_candidate_paths=p-after.0;evidence.local_segment_checks=q-after.1;}
+    if let Some(local)=local{evidence.discovery_operations=local.discovery_operations()-discovery_before;evidence.discovery_scratch_capacity_bytes=local.discovery_scratch_capacity_bytes();}
     evidence
 }
 
@@ -161,6 +174,10 @@ fn query_route(
     mut local:Option<&mut RefugeLocalRouteBudget>,
 ) -> RefugeRoute {
     let legal=|p|original_point_allowed(order,p);
+    // This cache cannot survive this immutable site query. Shared discovery
+    // credits remain in `local` across all sites in the assessment.
+    let mut roadmap=None;
+    let graph_radius=site.stations.iter().map(|s|s.radius).fold(0.,f32::max);
     if order.kind != MissionKind::Withdraw
         || order.validate(snapshot.tick).is_err()
         || snapshot.tick >= order.deadline
@@ -264,12 +281,14 @@ fn query_route(
             Err(TerrainError::NoRoute)=>{
                 evidence.coarse_failure=Some(RefugeRouteFailure::CoarseNoRoute);
                 let Some(local)=local.as_deref_mut()else{evidence.failure=Some(RefugeRouteFailure::CoarseNoRoute);return RefugeRoute::Blocked;};
-                match perform_local_detour(snapshot,order,unit.id,station.position,radius,class,&service,&guard,local){
+                match perform_local_detour(snapshot,order,unit.id,station.position,radius,graph_radius,class,&service,&guard,local,&mut roadmap){
                     Ok(Some(path))=>{used_local=true;path},
                     Ok(None)=>{evidence.failure=Some(RefugeRouteFailure::CoarseNoRoute);return RefugeRoute::Blocked;},
                     Err(crate::brains::refuge_formation::LocalDetourFailure::PerRouteLimit)=>{evidence.local_budget_deferred=true;evidence.failure=Some(RefugeRouteFailure::LocalRouteSearchLimit);return RefugeRoute::Unknown;},
                     Err(crate::brains::refuge_formation::LocalDetourFailure::SharedBudget)=>{evidence.local_budget_deferred=true;evidence.failure=Some(RefugeRouteFailure::LocalWorkBudget);return RefugeRoute::Unknown;},
                     Err(crate::brains::refuge_formation::LocalDetourFailure::UnknownGeometry)=>{evidence.failure=Some(RefugeRouteFailure::LocalFactsUnknown);return RefugeRoute::Unknown;},
+                    Err(crate::brains::refuge_formation::LocalDetourFailure::DiscoveryBudget)=>{evidence.local_budget_deferred=true;evidence.failure=Some(RefugeRouteFailure::DiscoveryWorkBudget);return RefugeRoute::Unknown;},
+                    Err(crate::brains::refuge_formation::LocalDetourFailure::DiscoveryStorage)=>{evidence.local_budget_deferred=true;evidence.failure=Some(RefugeRouteFailure::DiscoveryStorageLimit);return RefugeRoute::Unknown;},
                 }
             },
             Err(TerrainError::SearchLimit)=>{evidence.coarse_failure=Some(RefugeRouteFailure::CoarseSearchLimit);evidence.failure=evidence.coarse_failure;return RefugeRoute::Unknown;},
@@ -285,12 +304,14 @@ fn query_route(
             if shapes.admission_clear()==Some(false)||current_bodies==Some(false){
                 rejected_path=Some(path.clone());rejected_shapes=Some(shapes.clone());rejected_bodies=current_bodies;
                 let shared=local.as_deref_mut().unwrap();
-                match perform_local_detour(snapshot,order,unit.id,station.position,radius,class,&service,&guard,shared){
+                match perform_local_detour(snapshot,order,unit.id,station.position,radius,graph_radius,class,&service,&guard,shared,&mut roadmap){
                     Ok(Some(replacement))=>{path=replacement;used_local=true;shapes=crate::terrain_choice_facts::measure_path_shapes(snapshot,unit.id,radius,&path);current_bodies=crate::brains::refuge_formation::current_body_path_clear(snapshot,unit.id,radius,&path);},
                     Ok(None)=>{evidence.failure=Some(RefugeRouteFailure::PhysicalBlocked);return RefugeRoute::Blocked;},
                     Err(crate::brains::refuge_formation::LocalDetourFailure::PerRouteLimit)=>{evidence.local_budget_deferred=true;evidence.failure=Some(RefugeRouteFailure::LocalRouteSearchLimit);return RefugeRoute::Unknown;},
                     Err(crate::brains::refuge_formation::LocalDetourFailure::SharedBudget)=>{evidence.local_budget_deferred=true;evidence.failure=Some(RefugeRouteFailure::LocalWorkBudget);return RefugeRoute::Unknown;},
                     Err(crate::brains::refuge_formation::LocalDetourFailure::UnknownGeometry)=>{evidence.failure=Some(RefugeRouteFailure::LocalFactsUnknown);return RefugeRoute::Unknown;},
+                    Err(crate::brains::refuge_formation::LocalDetourFailure::DiscoveryBudget)=>{evidence.local_budget_deferred=true;evidence.failure=Some(RefugeRouteFailure::DiscoveryWorkBudget);return RefugeRoute::Unknown;},
+                    Err(crate::brains::refuge_formation::LocalDetourFailure::DiscoveryStorage)=>{evidence.local_budget_deferred=true;evidence.failure=Some(RefugeRouteFailure::DiscoveryStorageLimit);return RefugeRoute::Unknown;},
                 }
             }
         }
@@ -313,10 +334,10 @@ fn query_route(
     RefugeRoute::KnownClear
 }
 
-#[expect(clippy::too_many_arguments, reason = "Keep actor authority, physical geometry, terrain service, movement guard, and local search budget explicit.")]
-fn perform_local_detour(snapshot:&ActorSnapshot,order:&MissionOrder,unit:UnitId,to:Point2,radius:f32,class:&str,service:&TerrainService<'_>,guard:&RouteMovementGuard,local:&mut RefugeLocalRouteBudget)->Result<Option<Vec<Point2>>,crate::brains::refuge_formation::LocalDetourFailure>{
+#[expect(clippy::too_many_arguments, reason = "The local route boundary keeps geometry, mission authority, and charged search budgets explicit.")]
+fn perform_local_detour(snapshot:&ActorSnapshot,order:&MissionOrder,unit:UnitId,to:Point2,radius:f32,graph_radius:f32,class:&str,service:&TerrainService<'_>,guard:&RouteMovementGuard,local:&mut RefugeLocalRouteBudget,roadmap:&mut Option<crate::brains::refuge_formation::Roadmap>)->Result<Option<Vec<Point2>>,crate::brains::refuge_formation::LocalDetourFailure>{
     let origin=snapshot.own(unit).ok_or(crate::brains::refuge_formation::LocalDetourFailure::UnknownGeometry)?.position;
-    crate::brains::refuge_formation::bounded_body_detour(snapshot,unit,to,radius,&mut local.remaining_paths,&mut local.remaining_segments,|a,b|{
+    crate::brains::refuge_formation::bounded_body_detour_with_roadmap(snapshot,unit,to,radius,graph_radius,order.region,&mut local.remaining_paths,&mut local.remaining_segments,&mut local.discovery,roadmap,|a,b|{
         if !original_point_allowed(order,a)||!original_point_allowed(order,b)||!guard.allows_segment(origin,a,b){return Some(false);}
         let terrain=service.segment_passable(class,a,b,radius).ok().flatten();
         if terrain!=Some(true){return terrain;}

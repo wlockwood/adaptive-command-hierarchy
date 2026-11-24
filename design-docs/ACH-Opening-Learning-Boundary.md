@@ -1,6 +1,6 @@
 # Opening learning boundary: investment-class selection
 
-Status: proposal from [ACH-1141](../agent-board/completed/ACH-1141-report.md), updated 2026-10-29 after bounded implementation. The model interface, Teacher host hook, pure PPO kernel and offline optimizer command are implemented and tested. The instrumentation gate passed; real-run reward conversion and a bounded rollout driver remain outstanding. No opening PPO pilot or promotion has run. Proposed pilot budgets below remain proposals and do not extend an exhausted qualification contract. See [current results](ACH-Contested-Opening-Results.md).
+Status: proposal from [ACH-1141](../agent-board/completed/2026-10.md#ach-1141), updated 2026-10-29 after bounded implementation. The model interface, Teacher host hook, pure PPO kernel and offline optimizer command are implemented and tested. The instrumentation gate passed; real-run reward conversion and a bounded rollout driver remain outstanding. No opening PPO pilot or promotion has run. Proposed pilot budgets below remain proposals and do not extend an exhausted qualification contract. See [current results](ACH-Contested-Opening-Results.md).
 
 Scope: the existing platoon PPO does not train construction. Its action head is the four platoon plans, and its model validator rejects other heads. The new opening modules in ach-train are separate; their presence does not change the frozen overnight platoon campaign. A scripted parameter sweep is a tuned deterministic baseline, not neural learning, and remains a separate control arm below.
 

@@ -1,6 +1,67 @@
 # ACH-1048: independent scale and armed-support review
 
-Status: IN PROGRESS. Owner: Codex rescue_completion and root integration.
+Status: BLOCKED. Owner: Codex scale_run.
+
+## Root review, November 18
+
+Blocked on a verified strategic MiniBAR routing defect. Original geometry reached all 53 stations, passed 30 stationary frames and useful fire, and closed at tick 1995 under a fresh 2040/2160 contract. The only miss was one unit’s 13.06995 displacement versus the predeclared 16 minimum. All four separate start-depth variants preserved that minimum but failed joint settlement/support. Best fixed-matrix arm settled 51/53 with a useful shot and complete motor checks. At tick 213 a new neutral wreck 8589934655 covered the live guard_2’s start cell. The router accepted later moves but produced no path. Exact native GridRouter replay isolates the wreck as the sole changed fact between Unreachable with zero expansions and Complete with 29 expansions. The actor observation has no occupancy for the wreck. Independently, member_22 exhausted 144 local paths before roadmap. A same-intent stopped retry now reserves four of the same 144 checks, and the captured production replay verifies a legal 28-point path with unchanged search/body/terrain guards.
+
+Next action: add an actor-lawful, monotonic start-overlap escape to strategic MiniBAR routing and requalify full supported withdrawal.
+
+Blocking dependency: existing strategic World routing cannot leave this blocked starting cell, even with a valid ACH command. See [fixed native matrix](../.review/ach-1048-depth-neighbors2160-20261119/terminal.json), [guard2 exact router replay](../.review/ach-1048-slot1-routes-20261119/guard_native.json) and [member22 source regression](../crates/ach-core/tests/support/refuge_slot1_budget.rs).
+
+## Root review, November 18
+
+The fresh 2040/2160 same-geometry diagnostic independently verifies all 53 bodies settled and stationary, final 30-tick physical hold, successful objective revision 2 at 1995, zero rejects and original useful support/pressure. The only original gate still failing is member_29 maximum observed movement 13.06995 versus 16 required. Its authored start was only 13.45 from the assigned station. Next action: validate and run a single distinct same-cell start adjustment, with the original gate and all other inputs unchanged. Blocking dependency: the freshly authorized case must pass the full physical and independent motor checks. [Existing physical audit](../.review/ach-1048-consumed2160-native-v2-20261118/capture/matching_treatment/audit.stdout).
+
+## Root review, November 18
+
+The fresh 1980/2040 diagnostic reached 52/53 with all alive, original useful firing and pressure, and guard_3 settled. The solo recovery fix emitted and acknowledged an actual fresh stop and retargeted after a transient peer entered its goal. Member_43 still stopped 282.063 from station when the last three eligible in-cell choices were occupied temporarily by a previously moving peer. Next action: finish the captured regression for same-attempt safe waiting under unchanged guards and finite deadline, then measure the last member on fresh native evidence. Blocking dependency: none for the bounded source fix.
+
+## Root review, November 18
+
+The fresh original comparison produced 51/53 settlement including both prior storage failures, with original pressure and useful support fire satisfied and all members alive. The geometry-only aperture passed fire/pressure but regressed settlement and was retained as a separate negative. The recovered solo initial Cancel was suppressed by an already acknowledged ordinary Cancel. The exact correlated cache bypass passed the red/green Core regression. Next action: run the original matching case with that source fix, and diagnose guard_3’s insufficient travel time after the guarded route reopened at 1266. Blocking dependency: none for the registered matching successor.
+
+## Latest integration, November 18
+
+Next action: rebuild the relocated scope and prepare clear support apertures with original settlement/authority constraints. Exact retained ray audit found an allied body in all five nominal HLT firing paths; four ready-to-unready pairs had no launch. This explains why nominal range/LOS was insufficient. Six tests pass; direct per-mount veto and useful fire, plus full 53-unit settlement, remain to be measured.
+
+Blocking dependency: none.
+
+---
+
+## Root action follow-up, November 18
+
+Next action: replace the relocated V5 freeze with a fresh exact scope and diagnose native mount-origin/effective reach before authorizing support usefulness claims. Six exact-source tests pass: retained storage refusal plus recovery and post-Cancel zero-drive retarget. The full v4 sweep finds just five nominal range pairs at 619.395--619.965 vs 620, four ready and optically disclosed, yet zero support launches. V5 scope verifier currently fails after D: to E: resolution drift and a changed rustup pin; no path was rewritten.
+
+## Root review, November 18
+
+Reviewed closed native pair v4: two spent, no remaining calls, both arms unqualified. Maximum matched settlement was 50/53; member 22/23 reached roadmap storage refusal and member 43 began in static overlap (body margin -7.410). No support launch was recorded. Replay the captured geometry in a pure test to localize the storage failure, then independently prove cancel acknowledgment and zero drive before an in-attempt retarget. Do not fold this into the separate support feasibility gate.
+
+November 11 execution: bounded source routing is now implemented and peer
+accepted, with 568 Core unit tests and the requested legacy/paired lifecycle
+checks passing. Two actual Rust assessments contain all 53 guarded routes;
+all 311 legacy successes remain exact. The original snapshot still needs
+production unit-to-station rebinding at occupied peer endpoints: the retained
+diagnostic remapped goals, not observed poses or controller ownership.
+
+Root is executing the bounded current-occupant matching repair and a fresh
+standalone 53-unit comparison with the original four owners. The standard
+TeamRuntime trace CLI is not substituted for that standalone authority path.
+Actual settlement/stop acknowledgments and useful support fire remain open
+acceptance work, not a claim established by source routes. Current design and
+capture preparation: [scale readiness](../runs/ach-scale-native-readiness-20261111/DESIGN.md).
+
+November 11 review: the incremental two-site, 53-member diagnostic target in
+[ACH-1255](completed/2026-11.md#ach-1255) is accepted as useful preparation.
+Source readiness still requires finite graph discovery/storage limits and an
+executor-compatible route contract: the current source rejects paths longer
+than four points. ACH-1255 is READY for those revisions; ACH-1254 and physical
+scale/support qualification remain blocked on their delivery.
+
+November 10 execution: Claude's [exact full-cohort diagnostic](completed/2026-11.md#ach-1250) is reviewed and archived. Root verified all48 artifact pins and retained accounting; all113 old failures have at most four-point diagnostic witnesses. The two five-point examples are already old four-point successes. Codex implemented two separate private fully counted alternatives: strict append retains40/53; replacement fallback gives32/53 versus old40 and is rejected. No canonical routing change is integrated. ACH-1254 remains BLOCKED on an accepted bounded generator shared by admission/execution. Static route existence, charged search, endpoint ownership and physical53 settlement stay distinct. No53-unit native retry is registered.
+
+November 10 offline advancement: a fresh audit checks the exact53 cohort, all8 distinct retained remapped sites and aggregate23/2115/2727 work; every site remains Blocked without budget deferral. Source tracing identifies the all-member admission loop and bounded current-body detour seam. The failed member's rejected legs are absent, so longer-detour versus occupied-endpoint/staging causation is not yet established. The READY next job records exact failed predicates and requires all53 guarded routes before any full-cohort claim; source implementation is BLOCKED on an accepted witness/design. [Audit and source seam](../runs/ach-board-20261110/operations-scale/REPORT.md), [execution-ready packets](../runs/ach-board-20261110/operations-scale/JOBS.md). Eight pure audit checks pass; no source/Cargo/World/native/budget change. The accepted25-unit result and retained negative53 result keep their original scope.
 
 Current source: independently reviewed paired recovery and V12 guarded corridor fallback are integrated. Combined V22 passes 1,663 Core tests across 120 targets, 467 Host tests with two ignored, workspace/all-target checks and both actual CLIs; 1,402 pins are stable. [Recovery integration](../runs/ach-integrated-20261104/paired-recovery-integration-v3/receipt.json), [corridor integration](../runs/ach-integrated-20261104/refuge-corridor-integration-v12/receipt.json), [checks](../runs/ach-integrated-20261104/verification-v22/checks.json).
 
@@ -50,7 +111,7 @@ Status: REVIEW / REPORT DELIVERED (2026-10-25). Owner: Claude.
 
 ## Root review November 2, 2026
 
-Historical review reconciled with1081 static-body geometry and1181/1192 narrow builder recovery. Those are delivered; default Combat-unit stall detection/recovery and choosing actual armed refuges remain open. [ACH-1205](completed/ACH-1205-armed-refuge-progress-contract.md) owns the smallest remaining contract/design. Do not repeat absent old raw-capture claims:1097's four result-capture folders remain present; original1046 raw trajectories are absent. See [review](../runs/ach-1195/review-operations-scale.md).
+Historical review reconciled with1081 static-body geometry and1181/1192 narrow builder recovery. Those are delivered; default Combat-unit stall detection/recovery and choosing actual armed refuges remain open. [ACH-1205](completed/2026-11.md#ach-1205) owns the smallest remaining contract/design. Do not repeat absent old raw-capture claims:1097's four result-capture folders remain present; original1046 raw trajectories are absent. See [review](../runs/ach-1195/review-operations-scale.md).
 
 ## ACH-1217 execution update
 

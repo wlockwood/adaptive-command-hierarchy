@@ -1,0 +1,238 @@
+//! Dense posture selection over the actor observations used by Strategy.
+use crate::policy::DensePolicy;
+use crate::strategic_opening::{StrategicInput, StrategicPosture};
+use crate::{CoreError, Tick};
+use serde::{Deserialize, Serialize};
+
+pub const STRATEGY_POLICY_SCHEMA: &str = "ach-strategy-policy-v1";
+pub const ACTION_COUNT: usize = 4;
+pub const ACTION_NAMES: [&str; ACTION_COUNT] = [
+    "expand_economy",
+    "reinforce_defense",
+    "apply_pressure",
+    "recover_energy",
+];
+pub const POSTURES: [StrategicPosture; ACTION_COUNT] = [
+    StrategicPosture::ExpandEconomy,
+    StrategicPosture::ReinforceDefense,
+    StrategicPosture::ApplyPressure,
+    StrategicPosture::RecoverEnergy,
+];
+pub const FEATURE_COUNT: usize = 25;
+pub const INPUT_NAMES: [&str; FEATURE_COUNT] = [
+    "tick_fraction",
+    "metal_stock_scale",
+    "energy_stock_scale",
+    "net_energy_flow_scale",
+    "remaining_metal_authorization_fraction",
+    "remaining_energy_authorization_fraction",
+    "economy_metal_charge_fraction",
+    "economy_energy_charge_fraction",
+    "military_metal_charge_fraction",
+    "military_energy_charge_fraction",
+    "bootstrap_ready",
+    "defense_shortfall_scale",
+    "raid_shortfall_scale",
+    "visible_opportunity",
+    "urgent_defense",
+    "anonymous_contacts_scale",
+    "posture_dwell_fraction",
+    "current_expand_economy",
+    "current_reinforce_defense",
+    "current_apply_pressure",
+    "current_recover_energy",
+    "baseline_expand_economy",
+    "baseline_reinforce_defense",
+    "baseline_apply_pressure",
+    "baseline_recover_energy",
+];
+
+const CURRENT_OFFSET: usize = FEATURE_COUNT - 2 * ACTION_COUNT;
+const BASELINE_OFFSET: usize = FEATURE_COUNT - ACTION_COUNT;
+const IDENTITY_MARGIN: f32 = 16.;
+
+/// Captured only at eligible decisions, after the controller establishes the mask.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StrategyPolicyDecision {
+    pub tick: Tick,
+    pub inputs: [f32; FEATURE_COUNT],
+    pub logits: [f32; ACTION_COUNT],
+    pub mask: [bool; ACTION_COUNT],
+    pub action: usize,
+    pub baseline: usize,
+    pub log_probability: f32,
+}
+
+impl StrategyPolicyDecision {
+    pub fn forced(&self) -> bool {
+        self.mask.iter().filter(|&&enabled| enabled).count() == 1
+    }
+}
+
+/// The controller owns cadence and hard overrides for the candidate postures.
+pub(crate) struct StrategyPolicyContext {
+    pub current: Option<StrategicPosture>,
+    pub dwell_ticks: u64,
+    pub minimum_hold_ticks: u64,
+    pub baseline: StrategicPosture,
+    pub forced: bool,
+}
+
+pub fn new_model(hidden: usize) -> Result<DensePolicy, CoreError> {
+    DensePolicy::zeroed(
+        STRATEGY_POLICY_SCHEMA,
+        INPUT_NAMES.map(str::to_owned).to_vec(),
+        ACTION_NAMES.map(str::to_owned).to_vec(),
+        hidden,
+    )
+}
+
+/// The scripted action is encoded after cadence, emergency and dwell arbitration.
+pub fn identity_model() -> Result<DensePolicy, CoreError> {
+    let mut model = new_model(0)?;
+    for action in 0..ACTION_COUNT {
+        model.parameters[action * (FEATURE_COUNT + 1) + 1 + BASELINE_OFFSET + action] =
+            IDENTITY_MARGIN;
+    }
+    Ok(model)
+}
+
+pub fn validate_model(model: &DensePolicy) -> Result<(), CoreError> {
+    model.validate()?;
+    if model.feature_schema != STRATEGY_POLICY_SCHEMA
+        || model.input_names != INPUT_NAMES
+        || model.action_names != ACTION_NAMES
+    {
+        return Err(CoreError::UnsupportedSchema);
+    }
+    Ok(())
+}
+
+fn index(posture: StrategicPosture) -> usize {
+    match posture {
+        StrategicPosture::ExpandEconomy => 0,
+        StrategicPosture::ReinforceDefense => 1,
+        StrategicPosture::ApplyPressure => 2,
+        StrategicPosture::RecoverEnergy => 3,
+    }
+}
+
+fn fraction(value: f64, limit: f64) -> f32 {
+    if limit > 0. {
+        (value / limit).clamp(0., 1.) as f32
+    } else {
+        0.
+    }
+}
+
+fn scale(value: f64, typical: f64) -> f32 {
+    (value / typical).tanh() as f32
+}
+
+fn features(
+    input: &StrategicInput,
+    context: &StrategyPolicyContext,
+) -> Result<[f32; FEATURE_COUNT], CoreError> {
+    let charges = input.category_charges.ok_or(CoreError::Missing)?;
+    let pending = input
+        .bootstrap_economy
+        .as_ref()
+        .map_or(crate::ResourceAmount::default(), |proof| {
+            proof.unreserved_cost
+        });
+    let remaining = input
+        .lifetime_limit
+        .minus(input.lifetime_used.plus(pending));
+    let limit = input.lifetime_limit;
+    let mut features = [0.; FEATURE_COUNT];
+    features[..CURRENT_OFFSET].copy_from_slice(&[
+        fraction(input.tick.0 as f64, input.horizon.0 as f64),
+        scale(input.stocks.metal, 500.),
+        scale(input.stocks.energy, 2000.),
+        scale(input.net_energy_flow, 30.),
+        fraction(remaining.metal, limit.metal),
+        fraction(remaining.energy, limit.energy),
+        fraction(charges.economy.metal, limit.metal),
+        fraction(charges.economy.energy, limit.energy),
+        fraction(charges.military.metal, limit.metal),
+        fraction(charges.military.energy, limit.energy),
+        f32::from(input.bootstrap_ready),
+        scale(input.defense_shortfall.ok_or(CoreError::Missing)?, 100.),
+        scale(input.raid_shortfall.ok_or(CoreError::Missing)?, 100.),
+        f32::from(input.visible_opportunity),
+        f32::from(input.urgent_defense),
+        scale(f64::from(input.anonymous_contacts), 4.),
+        fraction(
+            context.dwell_ticks as f64,
+            context.minimum_hold_ticks.max(1) as f64,
+        ),
+    ]);
+    if let Some(current) = context.current {
+        features[CURRENT_OFFSET + index(current)] = 1.;
+    }
+    features[BASELINE_OFFSET + index(context.baseline)] = 1.;
+    Ok(features)
+}
+
+pub(crate) fn decide_strategy_action(
+    model: &DensePolicy,
+    input: &StrategicInput,
+    context: StrategyPolicyContext,
+    sample: Option<f64>,
+) -> Result<StrategyPolicyDecision, CoreError> {
+    let inputs = features(input, &context)?;
+    let baseline = index(context.baseline);
+    let mask = std::array::from_fn(|action| {
+        if context.forced {
+            action == baseline
+        } else {
+            POSTURES[action] != StrategicPosture::ApplyPressure || input.visible_opportunity
+        }
+    });
+    let logits: [f32; ACTION_COUNT] = model
+        .logits(&inputs)?
+        .try_into()
+        .map_err(|_| CoreError::InvalidInput)?;
+    let mut best = baseline;
+    for action in 0..ACTION_COUNT {
+        if mask[action] && logits[action] > logits[best] {
+            best = action;
+        }
+    }
+    let weights: [f64; ACTION_COUNT] = std::array::from_fn(|action| {
+        if mask[action] {
+            (f64::from(logits[action]) - f64::from(logits[best])).exp()
+        } else {
+            0.
+        }
+    });
+    let total = weights.iter().sum::<f64>();
+    let action = if let Some(draw) = sample {
+        let mut remaining = draw * total;
+        let mut action = best;
+        for (index, weight) in weights
+            .iter()
+            .enumerate()
+            .filter(|(_, weight)| **weight > 0.)
+        {
+            action = index;
+            remaining -= weight;
+            if remaining < 0. {
+                break;
+            }
+        }
+        action
+    } else {
+        best
+    };
+    Ok(StrategyPolicyDecision {
+        tick: input.tick,
+        inputs,
+        logits,
+        mask,
+        action,
+        baseline,
+        log_probability: (f64::from(logits[action]) - f64::from(logits[best]) - total.ln()) as f32,
+    })
+}

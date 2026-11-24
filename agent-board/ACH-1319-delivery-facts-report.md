@@ -1,0 +1,21 @@
+# ACH-1319 capability delivery facts
+
+[Task](ACH-1319-opening-supply-delivery-facts.md) · [Milestone](../docs/superpowers/plans/2026-11-20-operations-capability-delivery.md)
+
+The new projection joins one original Quartermaster binding to a factory job, native sequence and full-generation frame. It reports pending work, witnessed release, enrollment, reserve, reset, active mission assignment, assembly, diversion, historical binding and certified own loss. It preserves exact release, assignment, reset, assembly and optional native effect observations. A missing own unit or assembly observation stays unknown. Readiness requires current binding, authoritative live membership, a ground-combat catalog classification and observed post-handoff arrival before the exclusive deadline.
+
+## ACH-1322 mounting handoff
+
+Add `mod capability_delivery_facts;` and `pub use capability_delivery_facts::*;` in `crates/ach-minibar/src/opening/mod.rs`. The focused tests mount under that module. The projection depends on the existing public `ach-core` facts and has no host or engine side effects.
+
+- In `CapabilitySupplyRuntime`, take the historical binding, job, destination platoon, producer, native sequence, expected frame and definition from the original bound work and bridge. Use `DeliveryRelease::from_factory_job` only for the tracked Produce job. Its bridge records completion only after an exact native `FactoryReleased` frame and final spend. Pass the currently installed binding independently. Its deadline may shorten the original on the same identity.
+- Read enrollment and full-generation membership from TeamRuntime after it steps the same actor snapshot. Preserve the recipient scope and assignment tick at transfer. Keep the current nonterminal mission independently, including its assembly and objective regions. Feed the actual cancel movement and clear target proposal IDs, the final proposals, their accepted feedback, and original issue and observation ticks. Source the gate from `opening_member_ready`. If exact receipts are unavailable, report unknown/pending and request a bounded source tap on the reset lifecycle. Do not backfill the transfer's mission from the current mission after revision.
+- Pass the source product classification and own loss ledger. Keep the first verified in-region position as `prior_arrival`, keyed by the full `DeliveryScope`, and discard it on scope/region changes. Assembly requires an actor observation strictly after reset completion. A still-active unit may move outside assembly after that first observation.
+- For Operations, pass actor-side dispositions and timing only. Count a ready unit once under its full UnitId. Leave pending scheduling credit and live shortfall under their current owners. Replay is pure and yields the same fact. Use a separate monotonic feedback sequence for disposition changes. The native order sequence is stable across polls for the same job.
+- For the offline audit, retain the original `DemandBinding`, catalog provenance, bridge project/frame, full transfer scope and both reset commands and results. Serialize the assembly region and observed position/tick, then the native source and target identities and the contemporaneous pressure observation. Positive contribution requires an action strictly after the retained assembly sample and matching live hostile pressure within the mission objective. The passive `native_effect` input remains absent in actor-side projection.
+
+## Evidence
+
+Ten authored source tests passed in an isolated Cargo harness using the canonical `ach-core` workspace source. They cover the ready path, duplicate projection and ACK, wrong mission, reused generation, stale reset ACK, assembly missing or outside, release after deadline or revision, exclusive deadline, diversion, unverified capability, pre-handoff action and explicit own destruction.
+
+Current MiniBAR `WorldEvent::CombatDamage` has no attacker, and its `WorldEvent` enum exposes no target-attributed weapon launch. The projection accepts an exact native source/target observation when the evaluator has one. Existing counter deltas establish shooter activity but do not attribute a target. ACH-1322 must identify an exact source capture or preserve unknown contribution through native qualification.

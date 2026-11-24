@@ -34,6 +34,8 @@ enum Job {
         #[serde(default)]
         side: usize,
         reward_profile: RewardProfile,
+        #[serde(default)]
+        policy_decision_interval: Option<u64>,
     },
 }
 
@@ -93,6 +95,17 @@ fn ensure_pipeline_config(config: &GradientTrainingConfig) -> Result<(), String>
     }
     if !config.actor_advantage_normalization.is_standardize() {
         return Err("pipeline does not support a non-default actor advantage normalization".into());
+    }
+    if config.policy_decision_interval.is_some()
+        || !config.step_reward_mode.is_terminal_only()
+        || config.episode_weighted_loss
+        || config.rollouts_per_case != 1
+        || config.selection_window != 1
+        || config.feature_schema.is_some()
+        || config.learning_rate_final.is_some()
+        || config.learning_rate_decay_iterations.is_some()
+    {
+        return Err("pipeline does not support non-default PPO remediation controls".into());
     }
     Ok(())
 }
@@ -228,6 +241,7 @@ pub fn run_job(job_path: &Path, output: &Path) -> Result<(), String> {
             config,
         } => {
             verify_schema(schema_version)?;
+            require_pipeline_mission_evidence()?;
             let config_path = path(&config).canonicalize().map_err(display_err)?;
             let mut config: GradientTrainingConfig = read_json(&config_path)?;
             ensure_pipeline_config(&config)?;
@@ -258,6 +272,7 @@ pub fn run_job(job_path: &Path, output: &Path) -> Result<(), String> {
                 rng,
                 completed_iterations: 0,
                 best_development_score: 0.0,
+                recent_development_scores: Vec::new(),
                 best_train_rollout_score_before_update: 0.0,
                 best_train_rollout_behavior: RolloutBehavior::Greedy,
                 best_iteration: 0,
@@ -299,7 +314,7 @@ pub fn run_job(job_path: &Path, output: &Path) -> Result<(), String> {
             let state = &snapshot.state;
             let cases = prepare_cases(std::slice::from_ref(&scenario), state.config.side)?;
             let actor = actor_view(&state.actor, state.config.sampling_temperature)?;
-            let (_, episode, reward) = run_rollout_job(
+            let (_, _, episode, reward) = run_rollout_job(
                 &state.config,
                 &actor,
                 false,
@@ -354,6 +369,11 @@ pub fn run_job(job_path: &Path, output: &Path) -> Result<(), String> {
             let (mut snapshot, snapshot_sha256) = load_snapshot(&path(&snapshot))?;
             let mut ids = BTreeSet::new();
             let mut samples = Vec::new();
+            let mut advantage_by_stratum = snapshot
+                .state
+                .config
+                .diagnostics
+                .then(AdvantageByStratum::default);
             let mut ticks = 0_u64;
             let mut decision_count = 0_usize;
             for source in &experiences {
@@ -373,13 +393,25 @@ pub fn run_job(job_path: &Path, output: &Path) -> Result<(), String> {
                 ticks = ticks
                     .checked_add(experience.native_ticks)
                     .ok_or("pipeline tick overflow")?;
-                samples.extend(episode_ppo_samples(
+                let stratum = advantage_by_stratum
+                    .as_ref()
+                    .and_then(|_| experience_stratum(&experience));
+                let episode_samples = episode_ppo_samples(
                     experience.decisions,
                     experience.reward as f32 / 1000.0,
                     &snapshot.state.critic,
                     snapshot.state.config.gamma,
                     snapshot.state.config.gae_lambda,
-                )?);
+                )?;
+                if let Some(counts) = &mut advantage_by_stratum {
+                    counts.add(
+                        stratum,
+                        episode_samples
+                            .iter()
+                            .map(|s| (s.actor_eligible, s.advantage)),
+                    );
+                }
+                samples.extend(episode_samples);
             }
             if samples
                 .iter()
@@ -414,6 +446,9 @@ pub fn run_job(job_path: &Path, output: &Path) -> Result<(), String> {
             snapshot.used_job_ids.extend(ids);
             let mut receipt = serde_json::json!({"schema_version":SCHEMA,"operation":"update","snapshot_sha256":snapshot_sha256,"accepted_episodes":experiences.len(),"accepted_ticks":ticks,"decision_count":decision_count,"actor_optimizer_steps":snapshot.state.actor_optimizer.step(),"critic_optimizer_steps":snapshot.state.critic_optimizer.step(),"actor_optimizer_steps_added":snapshot.state.actor_optimizer.step()-previous_actor_steps,"critic_optimizer_steps_added":snapshot.state.critic_optimizer.step()-previous_critic_steps});
             attach_update_diagnostics(&mut receipt, diagnostics_requested, &update);
+            if let Some(counts) = advantage_by_stratum {
+                counts.write(&mut receipt);
+            }
             publish_snapshot(output, &snapshot, receipt)
         }
         Job::Evaluate {
@@ -423,12 +458,17 @@ pub fn run_job(job_path: &Path, output: &Path) -> Result<(), String> {
             seed,
             side,
             reward_profile,
+            policy_decision_interval,
         } => {
             verify_schema(schema_version)?;
-            if side > 1 || reward_profile != RewardProfile::ResourceValueV1 {
+            if side > 1 || !reward_profile.uses_resource_value() {
                 return Err(
-                    "pipeline evaluation requires side 0 or 1 and resource_value_v1".into(),
+                    "pipeline evaluation requires side 0 or 1 and a resource value reward profile"
+                        .into(),
                 );
+            }
+            if policy_decision_interval == Some(0) {
+                return Err("policy_decision_interval must be >= 1".into());
             }
             let policy = path(&policy);
             let bytes = read_bytes(&policy)?;
@@ -443,6 +483,7 @@ pub fn run_job(job_path: &Path, output: &Path) -> Result<(), String> {
             episode.seed = seed;
             episode.bots[side].platoon_policy = PlatoonPolicy::Learned;
             episode.bots[side].platoon_model = Some(model);
+            episode.bots[side].policy_decision_interval = policy_decision_interval;
             let metrics = case.prepared.run_metrics(&episode).map_err(display_err)?;
             let outcome = metrics
                 .summary
@@ -450,13 +491,13 @@ pub fn run_job(job_path: &Path, output: &Path) -> Result<(), String> {
                 .iter()
                 .find(|o| o.side as usize == side)
                 .ok_or("evaluation omitted controlled outcome")?;
-            let resource_valid = reward::resource_accounting_valid(outcome);
+            let resource_valid = reward::resource_accounting_valid_for(reward_profile, outcome);
             let score = case
                 .reward(
                     reward_profile,
                     side,
                     outcome,
-                    metrics.summary.issued_actions,
+                    metrics.summary.actions_for_reward(side, reward_profile.uses_side_action_count()).expect("live episode has action counts"),
                     &metrics.objective_success_ticks,
                     metrics.summary.ticks,
                 )
@@ -464,19 +505,22 @@ pub fn run_job(job_path: &Path, output: &Path) -> Result<(), String> {
             if !score.is_finite() || !resource_valid || metrics.summary.rejected > 0 {
                 return Err("invalid pipeline evaluation outcome or resource accounting".into());
             }
-            publish(
-                output,
-                Vec::new(),
-                serde_json::json!({"schema_version":SCHEMA,"operation":"evaluate","score":score,"success":evaluation_success(reward_profile, outcome, case.config.bots[side].mission, case.initial_combat),"raw_success":outcome.success,"requested_mission":case.config.bots[side].mission,"native_ticks":metrics.summary.ticks,"outcome_valid":true,"resource_valid":resource_valid,"policy_sha256":sha256(&bytes),"scenario":scenario,"bundle_inputs":inputs,"seed":seed,"side":side,"reward_profile":reward_profile,"outcome":outcome}),
-            )
+            let mut receipt = serde_json::json!({"schema_version":SCHEMA,"operation":"evaluate","score":score,"success":evaluation_success(reward_profile, outcome, case.config.bots[side].mission, case.initial_combat),"raw_success":outcome.success,"requested_mission":case.config.bots[side].mission,"native_ticks":metrics.summary.ticks,"outcome_valid":true,"resource_valid":resource_valid,"policy_sha256":sha256(&bytes),"scenario":scenario,"bundle_inputs":inputs,"seed":seed,"side":side,"reward_profile":reward_profile,"outcome":outcome});
+            if let Some(interval) = policy_decision_interval {
+                receipt["policy_decision_interval"] = serde_json::json!(interval);
+            }
+            publish(output, Vec::new(), receipt)
         }
     }
 }
 
+fn require_pipeline_mission_evidence() -> Result<(), String> {
+    Err("new pipeline initialization is disabled until actor exports enforce mission-effect qualification; existing snapshots remain readable".into())
+}
+
 /// The evaluation `success` field is the same profile-aware predicate that
-/// scores the episode (`reward::goal_qualified_for`): under `resource_value_v1`
-/// it also needs actor completion, and `Legacy` keeps the legacy gate. The
-/// referee's `outcome.success` stays available as `raw_success`.
+/// scores the episode (`reward::goal_qualified_for`). The referee's
+/// `outcome.success` stays available as `raw_success`.
 fn evaluation_success(
     profile: RewardProfile,
     outcome: &SideOutcome,
@@ -489,6 +533,79 @@ fn evaluation_success(
 /// Retain the diagnostics `train_ppo` actually returned in the update receipt.
 /// Nothing is recomputed or invented: statistics the optimizer does not return
 /// are listed as unavailable, and nothing is added when diagnostics are off.
+fn experience_stratum(e: &Experience) -> Option<String> {
+    // Labels are authored procedural families, not terrain inferred from a
+    // filename or from a reward. Recheck the exact bound bytes before labeling.
+    let verified_input = |role| {
+        let pin = e.bundle_inputs.iter().find(|pin| pin.role == role)?;
+        let bytes = read_bytes(&pin.path).ok()?;
+        (sha256(&bytes) == pin.sha256).then_some(bytes)
+    };
+    let config: EpisodeConfig =
+        serde_json::from_slice(&verified_input("pipeline_scenario")?).ok()?;
+    let map: serde_json::Value = serde_json::from_slice(&verified_input("pipeline_map")?).ok()?;
+    let terrain = match map.get("map_name")?.as_str()? {
+        "ACH procedural flat" => "flat",
+        "ACH procedural ridge" => "ridge",
+        "ACH procedural choke" => "choke",
+        _ => return None,
+    };
+    let mission = serde_json::to_value(config.bots.get(e.side)?.mission).ok()?;
+    Some(format!("{}/{terrain}", mission.as_str()?))
+}
+
+#[derive(Default, Serialize)]
+struct RawActorCredit {
+    eligible: usize,
+    raw_positive: usize,
+    raw_negative: usize,
+    raw_zero: usize,
+    raw_nonzero: usize,
+}
+
+impl RawActorCredit {
+    fn add(&mut self, value: f32) {
+        self.eligible += 1;
+        self.raw_positive += usize::from(value > 0.);
+        self.raw_negative += usize::from(value < 0.);
+        self.raw_zero += usize::from(value == 0.);
+        self.raw_nonzero = self.raw_positive + self.raw_negative;
+    }
+}
+
+#[derive(Default)]
+struct AdvantageByStratum {
+    total: RawActorCredit,
+    strata: BTreeMap<String, RawActorCredit>,
+    unclassified: usize,
+}
+
+impl AdvantageByStratum {
+    fn add(&mut self, stratum: Option<String>, samples: impl IntoIterator<Item = (bool, f32)>) {
+        let bucket = stratum.map(|key| self.strata.entry(key).or_default());
+        let mut bucket = bucket;
+        for (eligible, value) in samples {
+            if !eligible {
+                continue;
+            }
+            self.total.add(value);
+            if let Some(bucket) = &mut bucket {
+                bucket.add(value);
+            } else {
+                self.unclassified += 1;
+            }
+        }
+    }
+
+    fn write(&self, receipt: &mut serde_json::Value) {
+        receipt["actor_advantage"] = serde_json::json!(self.total);
+        receipt["actor_advantage_unclassified_eligible"] = self.unclassified.into();
+        if self.unclassified == 0 {
+            receipt["actor_advantage_by_stratum"] = serde_json::json!(self.strata);
+        }
+    }
+}
+
 fn attach_update_diagnostics(receipt: &mut serde_json::Value, requested: bool, update: &PpoUpdate) {
     if !requested {
         return;
@@ -603,6 +720,7 @@ mod reporting_tests {
             protected_target_health_deficit: None,
             raid_target_damage_fraction: None,
             economy: None,
+            combat_readiness: None,
             combat_value: Some(CombatValueOutcome {
                 initial: ResourceTotals {
                     metal: 1000.0,
@@ -719,6 +837,33 @@ mod reporting_tests {
 
     fn receipt() -> serde_json::Value {
         serde_json::json!({"schema_version":SCHEMA,"operation":"update","accepted_episodes":2})
+    }
+
+    #[test]
+    fn stratified_receipt_counts_only_eligible_raw_samples_and_holds_unknown_panel() {
+        let mut counts = AdvantageByStratum::default();
+        counts.add(
+            Some("raid/ridge".into()),
+            [(true, 0.5), (true, -0.25), (false, 7.)],
+        );
+        counts.add(Some("defend/flat".into()), [(true, 0.0), (true, 0.75)]);
+        let mut value = receipt();
+        counts.write(&mut value);
+        assert_eq!(value["actor_advantage"]["eligible"], 4);
+        assert_eq!(value["actor_advantage"]["raw_positive"], 2);
+        assert_eq!(
+            value["actor_advantage_by_stratum"]["raid/ridge"]["raw_negative"],
+            1
+        );
+        assert_eq!(
+            value["actor_advantage_by_stratum"]["defend/flat"]["raw_zero"],
+            1
+        );
+        counts.add(None, [(true, -0.25)]);
+        let mut value = receipt();
+        counts.write(&mut value);
+        assert_eq!(value["actor_advantage_unclassified_eligible"], 1);
+        assert!(value.get("actor_advantage_by_stratum").is_none());
     }
 
     #[test]

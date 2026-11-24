@@ -8,7 +8,29 @@
   let playing = false, lastTime = 0, fractionalTick = 0, eventLimit = 100, animationFrame = null;
   let hitTargets = [], transform = null;
   let terrainCache = null;
-  let camera = null, icons = null;
+  // Snapshots are pure functions of this page's immutable recording.
+  const initialSnapshots = [null, null];
+  function initialSnapshot(side) {
+    if (!initialSnapshots[side]) initialSnapshots[side] = M.snapshot(prepared, 0, `side${side}`, side);
+    return initialSnapshots[side];
+  }
+  let refereeContexts = null;
+  function refereeContext(side) {
+    if (refereeContexts?.tick !== tick) refereeContexts = { tick, sides: [null, null] };
+    if (!refereeContexts.sides[side]) refereeContexts.sides[side] = M.snapshot(prepared, tick, "referee", side);
+    return refereeContexts.sides[side];
+  }
+  let assignmentIndex = null;
+  function assignmentFor(unitId) {
+    if (!assignmentIndex) {
+      assignmentIndex = new Map();
+      for (const value of state.team.assignments) {
+        if (!assignmentIndex.has(value.unit)) assignmentIndex.set(value.unit, value);
+      }
+    }
+    return assignmentIndex.get(unitId);
+  }
+  let camera = null, icons = null, annotationPanel = null, explanationIndex = null;
   const canvas = $("map"), ctx = canvas.getContext("2d");
   const text = (element, value) => { element.textContent = value == null ? "—" : String(value); return element; };
   function element(tag, className, value) {
@@ -49,6 +71,7 @@
     $("brain-label").classList.toggle("side1", state.side === 1);
     renderPlatoons(); renderMetrics(); renderHierarchy(); renderMission(); renderSelection(); renderEvents(); renderOutcome(); renderFeatureStatus(); draw();
     if (globalThis.ACHOpening) globalThis.ACHOpening.render(data, tick, state.side, state.referee);
+    if (annotationPanel) annotationPanel.refresh();
   }
   function setPlatoon(value) {
     pause(); platoonId = value || null; eventLimit = 100; render();
@@ -288,6 +311,22 @@
       box.append(element("pre", "command-box", JSON.stringify(command.command, null, 2)));
       box.append(element("p", "detail-subtitle", `Proposal ${command.id} · owner ${command.owner} · epoch ${command.epoch}`));
     } else empty(box, item.side === state.side ? "No issued command recorded for this unit by this tick." : "Switch the inspected brain to this side to inspect its recorded commands.");
+    renderExplanation(box, item);
+  }
+  function renderExplanation(box, item) {
+    const X = globalThis.ACHExplanations;
+    if (!X || item.side !== state.side) return;
+    explanationIndex ??= X.prepare(data);
+    const unit = String(item.id);
+    const found = X.explainUnit(explanationIndex, { side: state.side, tick, unit }, { launch: state.launches[unit], damage: state.damage[unit] });
+    const card = element("div", "explanation-card");
+    card.append(element("strong", "", "Why this order?"));
+    for (const row of X.rows(found)) {
+      const line = element("p", `explanation-row basis-${row.basis}`);
+      line.append(element("span", "explanation-basis", row.basis), element("span", "explanation-tick", row.tickLabel), document.createTextNode(row.text));
+      card.append(line);
+    }
+    box.append(card);
   }
   const routine = new Set(["formation_execution", "command_proposals"]);
   function isRoutine(event) { return routine.has(event.event) || (event.event === "mission_report" && /^Active(?:\b|$)/i.test(event.detail)); }
@@ -369,6 +408,7 @@
   function resources(value) { return `Metal ${number(value?.metal)} · Energy ${number(value?.energy)}`; }
   function choose(value) {
     selection = M.select(state, value) ? value : null; renderHierarchy(); renderSelection(); draw();
+    if (annotationPanel) annotationPanel.refresh();
     text($("announcement"), selection ? `Selected ${selection.kind} ${selection.id}.` : "Selection cleared.");
   }
   function seek(value) { tick = Math.max(0, Math.min(data.final_tick, Math.round(Number(value) || 0))); fractionalTick = tick; render(); }
@@ -411,6 +451,7 @@
     const { scale, offsetX, offsetZ } = transform;
     text($("map-zoom"), `${number(camera.zoom)}×`);
     hitTargets = [];
+    assignmentIndex = null;
     ctx.fillStyle = "#14243a"; ctx.fillRect(offsetX, offsetZ, mapX * scale, mapZ * scale);
     drawTerrain(offsetX, offsetZ, mapX * scale, mapZ * scale, ratio);
     ctx.strokeStyle = "#24364d"; ctx.lineWidth = 1; ctx.beginPath();
@@ -429,7 +470,7 @@
     if ($("show-missions").checked) {
       if (state.referee) {
         for (const side of [0, 1]) {
-          const context = M.snapshot(prepared, tick, "referee", side);
+          const context = refereeContext(side);
           for (const mission of context.team ? context.objectives : context.mission ? [context.mission] : []) drawMission(mission, side, context);
         }
       } else for (const mission of state.team ? state.objectives : state.mission ? [state.mission] : []) drawMission(mission, state.side, state);
@@ -533,9 +574,11 @@
       // Team authority covers the map; label the legally known objective site.
       // The initial disclosed site remains known after a protected asset dies.
       const target = String(mission.target ?? mission.success?.target);
-      const initial = M.snapshot(prepared, 0, `side${side}`, side);
-      const known = [...context.ownUnits, ...context.contacts].find(unit => String(unit.id) === target)
-        || [...initial.ownUnits, ...initial.contacts].find(unit => String(unit.id) === target);
+      let known = [...context.ownUnits, ...context.contacts].find(unit => String(unit.id) === target);
+      if (!known) {
+        const initial = initialSnapshot(side);
+        known = [...initial.ownUnits, ...initial.contacts].find(unit => String(unit.id) === target);
+      }
       region = known ? { center: known.position, radius: 0 } : { center: mission.rally, radius: 0 };
     }
     if (!region?.center) return;
@@ -675,7 +718,7 @@
     if ($("show-health").checked && unit.max_health > 0) healthBar(x, z, unit.health / unit.max_health, color,iconRadius ?? 6);
     if (!unit.active) { ctx.font = "8px Consolas,monospace"; ctx.textAlign = "center"; ctx.fillStyle = "#becbdb"; ctx.fillText("BUILDING", x, z + (iconRadius ?? 6) + 14); }
     if (state.team && unit.side === state.side) {
-      const assignment = state.team.assignments.find(value => value.unit === String(unit.id));
+      const assignment = assignmentFor(String(unit.id));
       if (assignment) {
         const label = assignment.state === "assigned" ? `P${shortId(assignment.platoon)}` : `${human(assignment.state)}${assignment.platoon == null ? "" : ` · P${shortId(assignment.platoon)}`}`;
         ctx.font = "8px Consolas,monospace"; ctx.textAlign = "center"; ctx.fillStyle = color; ctx.fillText(label, x, z + (iconRadius ?? 6) + 23);
@@ -731,6 +774,10 @@
     else window.addEventListener("resize", draw);
     // Read-only state access plus the same user actions aid local browser qualification.
     globalThis.ACHInspector = { state: () => state, viewport:()=>({...camera}), select: choose, seek: value => { pause(); seek(value); }, setView };
+    if (globalThis.ACHAnnotations) annotationPanel = globalThis.ACHAnnotations.mountPanel($("annotation-panel"), {
+      data, getContext: () => ({ tick, mode, state, selection, platoonId }), isRoutine, pause,
+      seek: value => { pause(); seek(value); }, setView
+    });
     render();
   }
   try { initialize(); } catch (error) { $("error").hidden = false; text($("error"), `Unable to open this recording: ${error.message}`); }

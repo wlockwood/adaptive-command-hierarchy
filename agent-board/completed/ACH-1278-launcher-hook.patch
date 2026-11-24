@@ -1,0 +1,49 @@
+--- a/tools/resilient_training.py
++++ b/tools/resilient_training.py
+@@ -300,6 +300,17 @@
+             lanes=count, recoveries=controls['recoveries'], final_retries=controls['final_retries']))
+ 
+ 
++def resource_claim(path, root, report, cleanup):
++    """Reserve declared capacity until owned process cleanup is confirmed."""
++    import training_resource_claims as claims
++    workers = report['controls']['workers']
++    policy = claims.Policy(max(os.cpu_count() or 1, workers))
++    return claims.ClaimService(claims.default_registry_root(), policy).hold(claims.ClaimRequest(
++        profile=str(path), campaign=root.name, workers=workers,
++        outputs=(claims.OutputReservation(root, report['cap_bytes']),)),
++        release_when=lambda: cleanup['confirmed'])
++
++
+ def launch_profile(args):
+     import json
+     from resilient_training_process import OwnedProcess
+@@ -324,14 +335,16 @@
+             return owned.poll()
+         finally:
+             owned.stop()
+-    with OutputLock(path.parent/'launch.lock'):
+-        root = Path(profile['output_parent'])/('resilient-'+stamp)
++    root = Path(profile['output_parent'])/('resilient-'+stamp)
++    cleanup = {'confirmed': True}  # no worker has been created yet
++    with OutputLock(path.parent/'launch.lock'), resource_claim(path, root, report, cleanup):
+         prepare(parser().parse_args(profile_arguments(profile, args.hours, root)))
+         manifest = check(root)
+         if manifest['readiness_problems']:
+             raise ValueError('; '.join(manifest['readiness_problems']))
+         fixed.persist(path.parent/'latest-launch.json', dict(root=str(root), utc=fixed.stamp(),
+             contract_sha256=fixed.sha(root/'contract.json'), hours=args.hours))
++        cleanup['confirmed'] = False  # constructor failure may leave cleanup uncertain
+         owned = OwnedProcess([sys.executable, '-B', str(root/'frozen/scripts/resilient_training.py'),
+             'run', '--root', str(root), '--contract-sha256', fixed.sha(root/'contract.json')],
+             root, root/'launcher-attempt', deadline=manifest['controls']['final_deadline'],
+@@ -342,6 +355,9 @@
+             return owned.poll()
+         finally:
+             owned.stop()
++            cleanup['confirmed'] = owned.cleaned is True
++            if not cleanup['confirmed']:
++                raise RuntimeError('owned cleanup unknown; capacity claim retained')
+             status = fixed.read(root/'status.json') if (root/'status.json').exists() else {}
+             if not status.get('terminal'):
+                 status.update(terminal=True, blocked='launcher_interrupted', active_workers=0,

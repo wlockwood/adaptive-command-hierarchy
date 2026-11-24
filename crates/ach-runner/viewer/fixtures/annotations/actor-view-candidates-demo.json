@@ -1,0 +1,320 @@
+{
+  "candidates": [
+    {
+      "actor_side": 0,
+      "annotation_id": "demo-1",
+      "authorized_sacrifice": false,
+      "comparison": null,
+      "confidence": "medium",
+      "decision": {
+        "detail_hash": "a4dfd230",
+        "event": "mode_change",
+        "platoon": "2",
+        "side": 0,
+        "tick": 1200,
+        "tier": "squad"
+      },
+      "finding": "wrong_mode",
+      "identity": {
+        "bundle": {
+          "id": "synthetic-bundle-A",
+          "sha256": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+          "version": "1.0.0"
+        },
+        "policy": {
+          "id": "synthetic-policy-v3",
+          "sha256": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+          "version": "3"
+        },
+        "replay": {
+          "final_tick": 3000,
+          "id": "synthetic-replay-0001",
+          "id_source": "supplied",
+          "name": "synthetic-demo-replay",
+          "seed": 7,
+          "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "ticks_per_second": 30
+        }
+      },
+      "judgment": "preference",
+      "observation_facts": [
+        "A contact was listed 400 units ahead with radar-only visibility."
+      ],
+      "preferred_alternative": {
+        "candidate_ref": "mode:advance",
+        "kind": "mode",
+        "legality": "recorded_candidate",
+        "uses_referee_facts": false
+      },
+      "ratings": {
+        "effectiveness": {
+          "score": 2,
+          "status": "rated"
+        },
+        "efficiency": {
+          "score": 3,
+          "status": "rated"
+        },
+        "sanity": {
+          "score": 4,
+          "status": "rated"
+        }
+      },
+      "requires_explicit_promotion": true,
+      "responsible_tier": "squad",
+      "subject": {
+        "mission": {
+          "id": "m-synthetic-7",
+          "revision": 3
+        },
+        "platoon": "2",
+        "squad": null,
+        "unit": "4411",
+        "unit_kind": "own_unit"
+      },
+      "tick": 1250,
+      "training_use": "none",
+      "withheld_note_count": 0
+    },
+    {
+      "actor_side": 0,
+      "annotation_id": "demo-2",
+      "authorized_sacrifice": false,
+      "comparison": null,
+      "confidence": "high",
+      "decision": {
+        "detail_hash": "4b74f899",
+        "event": "mission_report",
+        "platoon": "2",
+        "side": 0,
+        "tick": 1800,
+        "tier": "operations"
+      },
+      "finding": null,
+      "identity": {
+        "bundle": {
+          "id": "synthetic-bundle-A",
+          "sha256": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+          "version": "1.0.0"
+        },
+        "policy": {
+          "id": "synthetic-policy-v3",
+          "sha256": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+          "version": "3"
+        },
+        "replay": {
+          "final_tick": 3000,
+          "id": "synthetic-replay-0001",
+          "id_source": "supplied",
+          "name": "synthetic-demo-replay",
+          "seed": 7,
+          "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "ticks_per_second": 30
+        }
+      },
+      "judgment": "unusual_but_effective",
+      "observation_facts": [],
+      "preferred_alternative": null,
+      "ratings": {
+        "effectiveness": {
+          "score": 5,
+          "status": "rated"
+        },
+        "efficiency": {
+          "score": 4,
+          "status": "rated"
+        },
+        "sanity": {
+          "score": 3,
+          "status": "rated"
+        }
+      },
+      "requires_explicit_promotion": true,
+      "responsible_tier": "platoon",
+      "subject": {
+        "mission": {
+          "id": "m-synthetic-7",
+          "revision": 3
+        },
+        "platoon": "2",
+        "squad": null,
+        "unit": "4412",
+        "unit_kind": "own_unit"
+      },
+      "tick": 1850,
+      "training_use": "none",
+      "withheld_note_count": 0
+    },
+    {
+      "actor_side": 0,
+      "annotation_id": "demo-3",
+      "authorized_sacrifice": false,
+      "comparison": {
+        "other": {
+          "tick": null
+        },
+        "relation": "tie"
+      },
+      "confidence": "low",
+      "decision": {
+        "detail_hash": "a4dfd230",
+        "event": "mode_change",
+        "platoon": "2",
+        "side": 0,
+        "tick": 1200,
+        "tier": "squad"
+      },
+      "finding": null,
+      "identity": {
+        "bundle": {
+          "id": "synthetic-bundle-A",
+          "sha256": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+          "version": "1.0.0"
+        },
+        "policy": {
+          "id": "synthetic-policy-v3",
+          "sha256": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+          "version": "3"
+        },
+        "replay": {
+          "final_tick": 3000,
+          "id": "synthetic-replay-0001",
+          "id_source": "supplied",
+          "name": "synthetic-demo-replay",
+          "seed": 7,
+          "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "ticks_per_second": 30
+        }
+      },
+      "judgment": "tie",
+      "observation_facts": [],
+      "preferred_alternative": null,
+      "ratings": {
+        "effectiveness": {
+          "score": 3,
+          "status": "rated"
+        },
+        "efficiency": {
+          "score": 3,
+          "status": "rated"
+        },
+        "sanity": {
+          "score": 3,
+          "status": "rated"
+        }
+      },
+      "requires_explicit_promotion": true,
+      "responsible_tier": "operations",
+      "subject": {
+        "mission": {
+          "id": "m-synthetic-7",
+          "revision": 3
+        },
+        "platoon": "2",
+        "squad": null,
+        "unit": null,
+        "unit_kind": null
+      },
+      "tick": 1850,
+      "training_use": "none",
+      "withheld_note_count": 0
+    },
+    {
+      "actor_side": 0,
+      "annotation_id": "demo-4",
+      "authorized_sacrifice": false,
+      "comparison": null,
+      "confidence": "low",
+      "decision": {
+        "detail_hash": "ff3cad0b",
+        "event": "platoon_plan",
+        "platoon": "3",
+        "side": 0,
+        "tick": 2400,
+        "tier": "platoon"
+      },
+      "finding": null,
+      "identity": {
+        "bundle": {
+          "id": "synthetic-bundle-A",
+          "sha256": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+          "version": "1.0.0"
+        },
+        "policy": {
+          "id": "synthetic-policy-v3",
+          "sha256": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+          "version": "3"
+        },
+        "replay": {
+          "final_tick": 3000,
+          "id": "synthetic-replay-0001",
+          "id_source": "supplied",
+          "name": "synthetic-demo-replay",
+          "seed": 7,
+          "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "ticks_per_second": 30
+        }
+      },
+      "judgment": "cannot_judge",
+      "observation_facts": [],
+      "preferred_alternative": null,
+      "ratings": {
+        "effectiveness": {
+          "score": null,
+          "status": "cannot_judge"
+        },
+        "efficiency": {
+          "score": null,
+          "status": "cannot_judge"
+        },
+        "sanity": {
+          "score": null,
+          "status": "cannot_judge"
+        }
+      },
+      "requires_explicit_promotion": true,
+      "responsible_tier": "platoon",
+      "subject": {
+        "mission": {
+          "id": "m-synthetic-9",
+          "revision": "r1"
+        },
+        "platoon": "3",
+        "squad": null,
+        "unit": null,
+        "unit_kind": null
+      },
+      "tick": 2450,
+      "training_use": "none",
+      "withheld_note_count": 0
+    }
+  ],
+  "excluded": {
+    "referee_view": 1
+  },
+  "requires_explicit_promotion": true,
+  "schema": "ach.replay-review-actor-view-candidates",
+  "schema_version": 1,
+  "session_identity": {
+    "bundle": {
+      "id": "synthetic-bundle-A",
+      "sha256": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+      "version": "1.0.0"
+    },
+    "policy": {
+      "id": "synthetic-policy-v3",
+      "sha256": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff",
+      "version": "3"
+    },
+    "replay": {
+      "final_tick": 3000,
+      "id": "synthetic-replay-0001",
+      "id_source": "supplied",
+      "name": "synthetic-demo-replay",
+      "seed": 7,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "ticks_per_second": 30
+    }
+  },
+  "training_use": "none"
+}

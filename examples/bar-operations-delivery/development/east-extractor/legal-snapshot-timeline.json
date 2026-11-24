@@ -1,0 +1,328 @@
+{
+  "schema": "ach-operations-delivery-timeline-v1",
+  "family": "east-extractor",
+  "kind": "authored_legal_actor_snapshots",
+  "scenario_canonical_sha256": "53917f60a65351f157f7c9d7bbc02a75b71c68b592dd2a1734d6569cd0dccb73",
+  "anchors": {
+    "request": 3360,
+    "release": 3750,
+    "reset_done": 3795,
+    "assembly": 3900
+  },
+  "snapshots": [
+    {
+      "id": "competing",
+      "tick": 3360,
+      "own": [
+        {
+          "id": "extractor",
+          "def": "armmex",
+          "pos": [
+            808,
+            744
+          ]
+        },
+        {
+          "id": "factory",
+          "def": "armlab",
+          "pos": [
+            912,
+            992
+          ]
+        },
+        {
+          "id": "reserve",
+          "def": "armpw",
+          "pos": [
+            810,
+            760
+          ]
+        },
+        {
+          "id": "commander",
+          "def": "armcom",
+          "pos": [
+            640,
+            864
+          ]
+        },
+        {
+          "id": "scout",
+          "def": "armflea",
+          "pos": [
+            1680,
+            985
+          ]
+        }
+      ],
+      "contacts": [
+        {
+          "id": "enemy-factory",
+          "visibility": "los",
+          "identity": "armlab",
+          "pos": [
+            2160,
+            944
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arrived",
+      "tick": 3900,
+      "own": [
+        {
+          "id": "extractor",
+          "def": "armmex",
+          "pos": [
+            808,
+            744
+          ]
+        },
+        {
+          "id": "factory",
+          "def": "armlab",
+          "pos": [
+            912,
+            992
+          ]
+        },
+        {
+          "id": "reserve",
+          "def": "armpw",
+          "pos": [
+            810,
+            760
+          ]
+        },
+        {
+          "id": "commander",
+          "def": "armcom",
+          "pos": [
+            640,
+            864
+          ]
+        },
+        {
+          "id": "scout",
+          "def": "armflea",
+          "pos": [
+            1680,
+            985
+          ]
+        },
+        {
+          "id": "reinforcement",
+          "def": "armpw",
+          "pos": [
+            1138.105531413924,
+            789.7069197342356
+          ]
+        }
+      ],
+      "contacts": [
+        {
+          "id": "enemy-factory",
+          "visibility": "los",
+          "identity": "armlab",
+          "pos": [
+            2160,
+            944
+          ]
+        }
+      ]
+    },
+    {
+      "id": "after-report",
+      "tick": 4950,
+      "own": [
+        {
+          "id": "extractor",
+          "def": "armmex",
+          "pos": [
+            808,
+            744
+          ]
+        },
+        {
+          "id": "factory",
+          "def": "armlab",
+          "pos": [
+            912,
+            992
+          ]
+        },
+        {
+          "id": "reserve",
+          "def": "armpw",
+          "pos": [
+            810,
+            760
+          ]
+        },
+        {
+          "id": "commander",
+          "def": "armcom",
+          "pos": [
+            640,
+            864
+          ]
+        },
+        {
+          "id": "reinforcement",
+          "def": "armpw",
+          "pos": [
+            1110,
+            780
+          ]
+        }
+      ],
+      "contacts": [
+        {
+          "id": "enemy-factory",
+          "visibility": "remembered",
+          "identity": "armlab",
+          "pos": [
+            2160,
+            944
+          ]
+        },
+        {
+          "id": "approaching-combat",
+          "visibility": "los",
+          "identity": "armpw",
+          "pos": [
+            1240,
+            790
+          ]
+        },
+        {
+          "id": "new-contact",
+          "visibility": "radar",
+          "identity": null,
+          "pos": [
+            1190,
+            1280
+          ]
+        }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "id": "admission",
+      "kind": "SupplyAdmitted",
+      "tick": 3361,
+      "request": "resupply-1"
+    },
+    {
+      "id": "payment",
+      "kind": "SupplyPaid",
+      "tick": 3362,
+      "request": "resupply-1",
+      "price": {
+        "metal": 54.0,
+        "energy": 900.0
+      }
+    },
+    {
+      "id": "release",
+      "kind": "ProductionReleased",
+      "tick": 3750,
+      "unit": "reinforcement"
+    },
+    {
+      "id": "reset",
+      "kind": "ResetAck",
+      "tick": 3795,
+      "unit": "reinforcement"
+    },
+    {
+      "id": "join",
+      "kind": "MissionJoined",
+      "tick": 3796,
+      "unit": "reinforcement",
+      "mission": "defend-extractor"
+    },
+    {
+      "id": "arrival",
+      "kind": "MissionArrived",
+      "tick": 3900,
+      "unit": "reinforcement",
+      "mission": "defend-extractor"
+    },
+    {
+      "id": "contribution",
+      "kind": "MissionEffect",
+      "tick": 4770,
+      "unit": "reinforcement",
+      "mission": "defend-extractor",
+      "effect": "engaged_incursion"
+    },
+    {
+      "id": "first-report",
+      "kind": "MissionReport",
+      "tick": 4800,
+      "mission": "defend-extractor",
+      "status": "active",
+      "effect": "engaged_incursion",
+      "remaining_shortfall": 0
+    }
+  ],
+  "decisions": [
+    {
+      "id": "first-decision",
+      "tick": 3360,
+      "decision_kind": "dispatch",
+      "cites": {
+        "snapshot": "competing",
+        "events": []
+      },
+      "opportunities": [
+        {
+          "kind": "defend",
+          "asset": "extractor"
+        },
+        {
+          "kind": "raid",
+          "contact": "enemy-factory"
+        }
+      ],
+      "chosen": "defend-extractor",
+      "deferred": [
+        "raid-factory"
+      ],
+      "shared_limited_resource": "one free reserve combat unit and one eligible factory admission",
+      "request": {
+        "id": "resupply-1",
+        "product": "armpw",
+        "price": {
+          "metal": 54.0,
+          "energy": 900.0
+        }
+      }
+    },
+    {
+      "id": "second-decision",
+      "tick": 4950,
+      "decision_kind": "continue",
+      "cites": {
+        "snapshot": "after-report",
+        "events": [
+          "arrival",
+          "contribution",
+          "first-report"
+        ]
+      },
+      "opportunities": [
+        {
+          "kind": "defend",
+          "asset": "extractor"
+        }
+      ],
+      "chosen": "defend-extractor",
+      "consumes_report": "first-report",
+      "reason": "The reinforcement contributed. Pressure persists and the factory contact is now remembered."
+    }
+  ]
+}

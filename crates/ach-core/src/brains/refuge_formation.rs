@@ -1,6 +1,6 @@
 //! Explicit named refuge deployment. No change to ordinary center-based Reach.
 use crate::static_blockers::BlockerInventory;
-use crate::static_footprint::{self as shape, CircleBody, Rect};
+use crate::static_footprint::{self as shape, CircleBody, Orientation, Rect};
 use crate::terrain::{TerrainObstacle, TerrainService};
 use crate::terrain_route_guards::RouteMovementGuard;
 use crate::*;
@@ -10,12 +10,20 @@ use std::collections::{BTreeMap, BTreeSet};
 #[path="refuge_formation_recovery.rs"]
 mod recovery;
 pub(crate) use recovery::RefugeEscapeLedger;
+#[cfg(test)]
+pub(crate) use recovery::captured_v6_phase_tests::frame as captured_solo_recovery_frame;
 pub use recovery::EscapeReport;
 #[path="refuge_formation_navigation.rs"]
 mod navigation;
 pub(crate) use navigation::RefugeNavigationLedger;
 pub use navigation::NavigationReport;
-pub(crate) use navigation::{bounded_body_detour, LocalDetourFailure};
+pub use navigation::{MAX_DISCOVERY_OPERATIONS,MAX_ROUTE_DISCOVERY_OPERATIONS,MAX_ROADMAP_POINTS};
+#[path="refuge_formation_station_matching.rs"]
+mod station_matching;
+pub use station_matching::{StationMatchingBudget,StationMatchingSiteReport,StationMatchingSummary,
+    MAX_STATION_MATCHING_OPERATIONS,MAX_STATION_MATCHING_SCRATCH_BYTES,support_layout_current_occupants};
+pub(crate) use station_matching::repair_site_current_occupants;
+pub(crate) use navigation::{bounded_body_detour_with_roadmap,LocalDetourFailure,DiscoveryBudget,Roadmap};
 pub(crate) fn current_body_path_clear(s:&ActorSnapshot,unit:UnitId,radius:f32,path:&[Point2])->Option<bool>{
     shapes(s,&BTreeSet::from([unit])).map(|b|physical(path,radius,&b))
 }
@@ -571,7 +579,7 @@ fn waypoint(service:&TerrainService<'_>,s:&ActorSnapshot,o:&MissionOrder,p:&Form
 
 /// The actual explicit formation controller. Outputs retain ordinary scheduler
 /// ownership checks; no target, pursuit, hidden route or unknown-body bypass.
-#[expect(clippy::too_many_arguments, reason = "Keep the established formation boundary explicit for authority, guards, proposal identity, and recovery ledgers.")]
+#[expect(clippy::too_many_arguments, reason = "Formation emission keeps ownership, movement guards, command identity, and optional recovery ledgers explicit.")]
 fn commands_inner(
     order: &MissionOrder,
     snapshot: &ActorSnapshot,
@@ -606,7 +614,8 @@ fn commands_inner(
         let token = roster.token(p.unit).ok_or(CoreError::NotOwner)?;
         let default_guard = RouteMovementGuard::default();
         let guard = guards.get(&p.unit).unwrap_or(&default_guard);
-        if escapes.as_deref().is_some_and(|e|e.paired_active(p.unit))&& let Some(nav)=navigation.as_deref_mut(){nav.invalidate(p.unit);}
+        if escapes.as_deref().is_some_and(|e|e.paired_active(p.unit))
+            && let Some(nav)=navigation.as_deref_mut(){nav.invalidate(p.unit);}
         let to = if targets_known && !escapes.as_deref().is_some_and(|e|e.paired_active(p.unit)) {
             map.as_ref()
                 .and_then(|map| match navigation.as_deref_mut(){
@@ -617,7 +626,7 @@ fn commands_inner(
             if let Some(nav)=navigation.as_deref_mut(){nav.invalidate(p.unit);}
             None
         };
-        if map.is_none()&& let Some(nav)=navigation.as_deref_mut(){nav.invalidate(p.unit);}
+        if map.is_none() && let Some(nav)=navigation.as_deref_mut(){nav.invalidate(p.unit);}
         let special=if targets_known {escapes.as_deref_mut().and_then(|e|e.command_in_context(order,snapshot,p,token,guard,&recovery_frame))}else{None};
         let command=special.unwrap_or_else(||to.map_or(CoreCommand::CancelOrders{unit:p.unit},|destination|CoreCommand::CombatIntent{unit:p.unit,destination:Some(destination),target:None,pursuit:false}));
         if matches!(command,CoreCommand::CancelOrders{..}) {report.held.push(p.unit);}
@@ -644,7 +653,7 @@ fn commands_inner(
 pub fn commands(order:&MissionOrder,s:&ActorSnapshot,controlled:&[UnitId],roster:&Roster,guards:&BTreeMap<UnitId,RouteMovementGuard>,next:&mut u64)->Result<(Vec<CommandProposal>,SettlementReport),CoreError>{
     commands_inner(order,s,controlled,roster,guards,next,None,None)
 }
-#[expect(clippy::too_many_arguments, reason = "Preserve the existing explicit recovery-controller wrapper and its two independent ledgers.")]
+#[expect(clippy::too_many_arguments, reason = "Recovery emission extends the ordinary owned formation command inputs with both state ledgers.")]
 pub(crate) fn commands_with_recovery(order:&MissionOrder,s:&ActorSnapshot,controlled:&[UnitId],roster:&Roster,guards:&BTreeMap<UnitId,RouteMovementGuard>,next:&mut u64,escapes:&mut RefugeEscapeLedger,navigation:&mut RefugeNavigationLedger)->Result<(Vec<CommandProposal>,SettlementReport),CoreError>{
     commands_inner(order,s,controlled,roster,guards,next,Some(escapes),Some(navigation))
 }

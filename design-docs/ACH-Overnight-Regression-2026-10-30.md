@@ -58,9 +58,9 @@ The reward prices this failure correctly: about 1033.60 for the win versus 16.96
 
 ## Follow-up work
 
-[ACH-1171](../agent-board/completed/ACH-1171-unbiased-pipeline-cohorts.md) assigns Claude a versioned preselected-cohort mode: membership fixed before launch, explicit failure/resume handling, strict on-policy checks, and useful alternate work during cohort tails. Frozen old contracts remain unchanged.
+[ACH-1171](../agent-board/completed/2026-10.md#ach-1171) assigns Claude a versioned preselected-cohort mode: membership fixed before launch, explicit failure/resume handling, strict on-policy checks, and useful alternate work during cohort tails. Frozen old contracts remain unchanged.
 
-[ACH-1172](../agent-board/completed/ACH-1172-pipeline-reporting-diagnostics.md) assigns Claude profile-consistent success reporting and retention of actual bounded pipeline PPO diagnostics. It changes neither fitness coefficients nor optimizer mathematics.
+[ACH-1172](../agent-board/completed/2026-10.md#ach-1172) assigns Claude profile-consistent success reporting and retention of actual bounded pipeline PPO diagnostics. It changes neither fitness coefficients nor optimizer mathematics.
 
 After those fixes, use a small preregistered comparison to test greedy incumbent preservation, sampling temperature, and episode/decision weighting. Treat this panel as exposed regression data and use fresh whole-layout evaluation before any improvement claim. Do not ship the hand-timed control or assume that masking Screen solves the problem.
 

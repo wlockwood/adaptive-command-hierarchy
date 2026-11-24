@@ -28,6 +28,7 @@ fn capabilities_are_pure_json_without_output_artifacts() {
         serde_json::json!({"schema_version": 1,
             "episode_schedule": ["input_order", "longest_estimated_work_first_v1"],
             "initial_phase_fusion": ["separate", "dev_train_first_rollout_v1"],
+            "parallel_initial_reference": {"supported": true, "default": false, "actor_advantage_baseline": "initial_reference"},
             "activity_schema_version": 2,
             "pipeline_job_schema_version": 1})
     );

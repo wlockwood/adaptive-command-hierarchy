@@ -192,6 +192,8 @@ pub struct PlatoonPlanReport {
 pub struct SquadDirective {
     pub assignment: SquadAssignment,
     pub mode: FormationMode,
+    /// Formation preference is delegated only during a committed engagement.
+    pub selector_allowed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -525,6 +527,16 @@ impl PlatoonPlanner {
     pub fn stage(&self) -> Option<PlanStage> {
         self.stage
     }
+    pub(crate) fn raid_strike_squad(&self, mission: MissionKey, squad: SquadId) -> bool {
+        if self.mission != Some(mission)
+            || !matches!(self.stage, Some(PlanStage::Commit | PlanStage::Engaged))
+        {
+            return false;
+        }
+        self.plan.zip(self.slots.get(&squad)).is_some_and(|(plan, slot)| {
+            matches!(role_at(plan, *slot).0, SquadRole::Spearhead | SquadRole::FlankLeft | SquadRole::FlankRight)
+        })
+    }
     pub fn reset(&mut self) {
         *self = Self::default();
     }
@@ -767,6 +779,13 @@ impl PlatoonPlanner {
                     preset_revision: 1,
                 },
                 mode,
+                selector_allowed: matches!(plan, PlatoonPlanKind::Direct | PlatoonPlanKind::Pincer)
+                    && stage == PlanStage::Engaged
+                    && matches!(
+                        role,
+                        SquadRole::Spearhead | SquadRole::FlankLeft | SquadRole::FlankRight | SquadRole::Fix
+                    )
+                    && mode != FormationMode::Hold,
             });
             squads.push(SquadPlanReport {
                 squad: sq.id,

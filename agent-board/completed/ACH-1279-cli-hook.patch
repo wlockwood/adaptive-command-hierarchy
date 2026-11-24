@@ -1,0 +1,21 @@
+--- a/tools/resilient_training.py
++++ b/tools/resilient_training.py
+@@ -356,6 +356,8 @@
+     launch.add_argument('--profile', type=Path, required=True)
+     launch.add_argument('--hours', type=float, default=10)
+     launch.add_argument('--check-only', action='store_true')
++    sub.add_parser('prepare-profile', add_help=False, help='ACH-1279: freeze a NEW launchable profile package '
++        '(never launches); all further arguments belong to tools/prepare_resilient_profile.py')
+     prep = sub.add_parser('prepare')
+     configured = storage.configured_data_root(HERE.parent)
+     output = storage.runs_root(HERE.parent)/('resilient-'+dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')) if configured else None
+@@ -382,6 +384,9 @@
+ 
+ 
+ def main():
++    if sys.argv[1:2] == ['prepare-profile']:
++        import prepare_resilient_profile
++        return prepare_resilient_profile.main(sys.argv[2:])
+     args = parser().parse_args()
+     if args.mode == 'launch':
+         return launch_profile(args)

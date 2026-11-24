@@ -206,7 +206,7 @@ impl OpeningOperations {
         }
     }
 
-    pub(super) fn ready_source_value(
+    pub(crate) fn ready_source_value(
         &self,
         team: &TeamRuntime,
         s: &ActorSnapshot,
@@ -222,6 +222,21 @@ impl OpeningOperations {
         }
         team.roster().token(unit)?;
         let own = s.own(unit)?;
+        if let Some(observed_mission) = self.observed_supply_readiness.get(&unit) {
+            let matched = observed_mission.is_some_and(|key| {
+                team.assignments()
+                    .assignment(unit)
+                    .flatten()
+                    .is_some_and(|platoon| {
+                        team.missions().iter().any(|(id, order, status, _)| {
+                            *id == platoon && order.key() == key && !status.terminal()
+                        })
+                    })
+            });
+            if !matched {
+                return Some(0.);
+            }
+        }
         if !own.active
             || own.health <= 0.
             || own.role != UnitRole::Combat

@@ -7,7 +7,10 @@ Optimisation cells: 4 D2-train + 3 original train scenarios (seeds 7,19) and
 import json, subprocess, sys, hashlib
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from _ach_paths import code_root
+ROOT = code_root(__file__)
 sys.path.insert(0, str(Path(__file__).parent))
 import evalkit as E
 

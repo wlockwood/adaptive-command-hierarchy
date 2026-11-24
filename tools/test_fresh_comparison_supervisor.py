@@ -46,23 +46,26 @@ if mode == "stall" and stage == fail_stage:
     time.sleep(60)
 if stage == "s1":
     out.mkdir(parents=True)
+    config = json.loads(Path(flag("--gradient-config")).read_text())
     (out / "initial-state.json").write_text(json.dumps({"arm": arm}))
-    (out / "best-policy.json").write_text(json.dumps({"winner_of": arm, "iteration": n}))
+    policy = "research-best-policy.json" if config.get("research_only") else "best-policy.json"
+    (out / policy).write_text(json.dumps({"winner_of": arm, "iteration": n}))
     done_i, done_e = n, int(os.environ["FAKE_STARTUP"]) + int(os.environ["FAKE_PHASE"]) * n
     if mode == "bad_count" and fail_arm in (None, arm): done_e += 1
-    (out / "checkpoint.json").write_text(json.dumps({"completed_iterations": done_i, "completed_episodes": done_e, "best_iteration": n, "best_development_score": 1.5}))
+    (out / "checkpoint.json").write_text(json.dumps({"completed_iterations": done_i, "completed_episodes": done_e, "best_iteration": n, "best_development_score": 1.5, "config": config}))
 elif stage == "s2":
     cp = json.loads((out / "checkpoint.json").read_text())
     cp["completed_iterations"] += n
     cp["completed_episodes"] += int(os.environ["FAKE_PHASE"]) * n
     (out / "checkpoint.json").write_text(json.dumps(cp))
-    (out / "best-policy.json").write_text(json.dumps({"winner_of": arm, "iteration": cp["completed_iterations"]}))
+    policy = "research-best-policy.json" if cp["config"].get("research_only") else "best-policy.json"
+    (out / policy).write_text(json.dumps({"winner_of": arm, "iteration": cp["completed_iterations"]}))
     (out / "initial-state.json").touch()  # resume must never rewrite it; the test compares bytes
 else:
     job = json.loads(Path(flag("--pipeline-job")).read_text())
     out = Path(flag("--out")); out.mkdir(parents=True)
     (out / "result.json").write_text(json.dumps({"operation": "evaluate", "seed": job["seed"], "outcome_valid": True, "resource_valid": True,
-        "policy_sha256": hashlib.sha256(Path(job["policy"]).read_bytes()).hexdigest(), "scenario": job["scenario"], "score": 0.0}))
+        "policy_sha256": hashlib.sha256(Path(job["policy"]).read_bytes()).hexdigest(), "scenario": job["scenario"], "reward_profile": job["reward_profile"], "score": 0.0}))
 '''
 
 
@@ -101,7 +104,8 @@ class Bundle:
                       "development": [f"../panels/monitor/{r['file']}" for r in panels["monitor"]["cases_used"]],
                       "scenario_seed_overrides": {f"../panels/{p}/{r['file']}": [r["seed"]] for p in ("train", "monitor")
                                                   for r in panels[{"train": "train", "monitor": "monitor"}[p]]["cases_used"]},
-                      "actor_advantage_normalization": arm, "iterations": iterations}
+                      "actor_advantage_normalization": arm, "iterations": iterations, "reward_profile": "resource_value_v1",
+                      "research_only": True, "allow_unsafe_reward": True}
             path = prepared / "configs" / f"{arm}.json"
             path.write_text(json.dumps(config), encoding="utf-8")
             configs[f"configs/{arm}.json"] = sha(path)
@@ -167,6 +171,23 @@ class Base(unittest.TestCase):
 
 
 class PlanAndCheck(Base):
+    def test_research_winner_uses_checkpoint_contract_and_frozen_name(self):
+        for arm in sup.ARMS:
+            path = self.info['prepared']/'configs'/f'{arm}.json'
+            config = json.loads(path.read_text())
+            config.update(reward_profile='resource_value_v3', research_only=True)
+            path.write_text(json.dumps(config))
+            run = self.out/'runs'/arm
+            run.mkdir(parents=True)
+            (run/'checkpoint.json').write_text(json.dumps({'config': config}))
+            (run/'research-best-policy.json').write_text(json.dumps({'arm': arm}))
+        plan = sup.build_plan(self.info, self.out)
+        self.assertTrue(all(s['job']['reward_profile'] == 'resource_value_v3' for s in plan['stages'] if s['stage'] == 'final'))
+        sup.freeze_winners(plan, sup.Ledger(self.out))
+        for arm in sup.ARMS:
+            self.assertTrue((self.out/'final'/'frozen'/f'{arm}-research-winner.json').is_file())
+            self.assertFalse((self.out/'final'/'frozen'/f'{arm}-winner.json').exists())
+
     def test_accounting_matches_the_budget_and_the_staged_plan_is_exact(self):
         accounting = self.plan["accounting"]
         self.assertTrue(accounting["matches_manifest_budget"])
@@ -333,7 +354,7 @@ class Execution(Base):
         for arm in sup.ARMS:
             checkpoint = json.loads((self.out / "runs" / arm / "checkpoint.json").read_text())
             self.assertEqual((checkpoint["completed_iterations"], checkpoint["completed_episodes"]), (3, self.b.startup + 3 * self.b.phase))
-            frozen = self.out / "final" / "frozen" / f"{arm}-winner.json"
+            frozen = self.out / "final" / "frozen" / f"{arm}-research-winner.json"
             self.assertEqual(sha(frozen), ledger.of("winner_frozen", arm)[0]["sha256"])
             self.assertEqual(json.loads(frozen.read_text())["winner_of"], arm)
         order = [r["kind"] for r in ledger.rows]
@@ -493,7 +514,7 @@ class LimitsBeforeLaunch(Base):
         self.run_sup(stop_after="s2:rms_scale")
         ledger = self.ledger()
         sup.freeze_winners(dict(self.plan, out=str(self.out)), ledger)
-        (self.out / "final" / "frozen" / "standardize-winner.json").write_text("{\"tampered\": 1}", encoding="utf-8")
+        (self.out / "final" / "frozen" / "standardize-research-winner.json").write_text("{\"tampered\": 1}", encoding="utf-8")
         with self.assertRaises(sup.Refused) as caught:
             self.run_sup()
         self.assertIn("stale pin", " ".join(caught.exception.problems))
