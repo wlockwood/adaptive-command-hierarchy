@@ -3,6 +3,7 @@ use ach_core::operations_policy::{
     self, OperationsRng, identity_model, identity_model_with_margin, new_critic,
 };
 use ach_core::platoon_policy::PolicyBehavior;
+use ach_core::policy::DensePolicy;
 use ach_train::native_retention::NativeRetention;
 use ach_train::operations_ppo::{
     OperationsPpoConfig, OperationsPpoState, OperationsTabletopScenario, TabletopArch,
@@ -13,7 +14,7 @@ use minibar::learn::content_hash::sha256;
 use serde::Deserialize;
 use std::{fs, path::PathBuf};
 
-const USAGE: &str = "Usage: ach-operations-ppo NEW_OUTPUT_DIRECTORY [SEED] [UPDATES] [DELIVERY_CALIBRATION.json] [NATIVE_RETENTION.json]";
+const USAGE: &str = "Usage: ach-operations-ppo NEW_OUTPUT_DIRECTORY [SEED] [UPDATES] [DELIVERY_CALIBRATION.json] [NATIVE_RETENTION.json] [INITIAL_ACTOR.json]";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -115,6 +116,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .unwrap_or(60);
     let calibration_bytes = args.next().map(fs::read).transpose()?;
     let retention_bytes = args.next().map(fs::read).transpose()?;
+    let warm_start_bytes = args.next().map(fs::read).transpose()?;
     if args.next().is_some() || !(1..=512).contains(&updates) {
         return Err(USAGE.into());
     }
@@ -136,12 +138,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             )
         })
         .transpose()?;
-    let starting_actor = identity_model_with_margin(1.0)?;
+    let starting_actor = if let Some(bytes) = &warm_start_bytes {
+        let actor: DensePolicy = serde_json::from_slice(bytes)?;
+        operations_policy::validate_model(&actor)?;
+        actor
+    } else {
+        identity_model_with_margin(1.0)?
+    };
     if let Some(profile) = &retention
         && !profile.accepts(&starting_actor, operations_policy::model_logits_f64)?
     {
         return Err(
-            "Operations identity does not reproduce the native retention observations".into(),
+            "Operations initial actor does not reproduce the native retention observations".into(),
         );
     }
     fs::create_dir(&output)?;
@@ -150,6 +158,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if let Some(bytes) = &retention_bytes {
         fs::write(output.join("native-retention.json"), bytes)?;
+    }
+    if let Some(bytes) = &warm_start_bytes {
+        fs::write(output.join("initial-actor.json"), bytes)?;
     }
     let suite = standard_tabletop_suite();
     let contract = if calibration
@@ -194,7 +205,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let identity = identity_model()?;
     let initial = evaluate_tabletop_suite(state.actor(), &validation, contract)?;
     let baseline = evaluate_tabletop_suite(&identity, &validation, contract)?;
-    if initial != baseline {
+    if warm_start_bytes.is_none() && initial != baseline {
         return Err("training initializer differs from the greedy identity baseline".into());
     }
     let mut selected = state.clone();
@@ -250,6 +261,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "actor_sha256": sha256(&actor),
         "checkpoint_sha256": sha256(checkpoint.as_bytes()),
         "delivery_calibration_sha256": calibration_bytes.as_deref().map(sha256),
+        "warm_start_sha256": warm_start_bytes.as_deref().map(sha256),
         "native_retention": retention.as_ref().map(|profile| serde_json::json!({
             "sha256": retention_bytes.as_deref().map(sha256),
             "witnesses": profile.count(), "rejected_updates": rejected_by_retention,

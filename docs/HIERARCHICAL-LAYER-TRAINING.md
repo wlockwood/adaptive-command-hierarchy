@@ -142,6 +142,8 @@ Use `--analysis-only` for exposed panels and design diagnostics. The campaign re
 
 `--operations-retention` and `--quartermaster-retention` accept `ach-native-policy-retention-v1` JSON. Include the actor's `feature_schema` and historical `witnesses` with the exact actor-visible `inputs`, legal-action `mask`, and `teacher_action`. Checkpoint selection excludes updates that change any of those greedy choices. Quartermaster scores eligible updates on a separate sandbox selection split before its final holdout. Keep witness layouts out of fresh MiniBAR qualification.
 
+`--operations-warm-start` starts a new calibrated sandbox run from a previously trained actor with the same feature schema. It requires both delivery calibration and retention inputs. The actor must reproduce those historical choices before training, and the campaign records the starting actor hash. The final holdout still compares the selected checkpoint with scripted identity.
+
 The remaining work extends this single cycle into a multi-layer loop. [`resilient_training.py`](../tools/resilient_training.py) supplies the longer-running Platoon workflow.
 
 ### Grounding experiments

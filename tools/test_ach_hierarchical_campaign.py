@@ -1,3 +1,5 @@
+import contextlib
+import io
 import tempfile
 import unittest
 from unittest import mock
@@ -149,6 +151,13 @@ class GroundingGateTests(unittest.TestCase):
             self.assertEqual(decision["eligible"], ["operations"])
             self.assertEqual(decision["promoted"], [])
             publish.assert_not_called()
+
+    def test_operations_warm_start_requires_frozen_calibration_and_retention(self):
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors), self.assertRaises(SystemExit):
+            campaign.main(["--operations-warm-start", "historical-actor.json"])
+        self.assertIn("--operations-warm-start requires --operations-calibration and --operations-retention",
+                      errors.getvalue())
 
     def test_active_bundle_has_compare_before_publish(self):
         with tempfile.TemporaryDirectory() as scratch:

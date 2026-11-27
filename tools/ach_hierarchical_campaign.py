@@ -260,6 +260,12 @@ def run_campaign(args, output, bundle_path, deadline):
         if args.operations_calibration is not None:
             operations_calibration = output / "operations-delivery-calibration.json"
             shutil.copyfile(args.operations_calibration, operations_calibration)
+        warm_start = None
+        warm_start_pin = None
+        if args.operations_warm_start is not None:
+            warm_start = output / "operations-initial-actor.json"
+            shutil.copyfile(args.operations_warm_start, warm_start)
+            warm_start_pin = sha256(warm_start)
         retention = {}
         for layer in LAYERS:
             source = getattr(args, f"{layer}_retention")
@@ -277,6 +283,7 @@ def run_campaign(args, output, bundle_path, deadline):
                                        for path in sorted(qm_fixtures.rglob("*")) if path.is_file()},
             "calibration": {
                 "operations_delivery_sha256": sha256(operations_calibration) if operations_calibration else None,
+                "operations_warm_start_sha256": warm_start_pin,
                 "quartermaster_assembly_seconds": args.quartermaster_assembly_seconds,
                 "quartermaster_decision_seconds": args.quartermaster_decision_seconds,
                 "native_retention_sha256": {layer: pin for layer, (_, pin) in retention.items()},
@@ -295,6 +302,8 @@ def run_campaign(args, output, bundle_path, deadline):
             operations_flags.extend(("60", operations_calibration))
         if "operations" in retention:
             operations_flags.append(retention["operations"][0])
+        if warm_start is not None:
+            operations_flags.append(warm_start)
         quartermaster_flags = ["--out", train_output / "quartermaster", "--fixtures", qm_fixtures,
                                "--seed", str(args.seed)]
         if args.quartermaster_assembly_seconds is not None:
@@ -317,6 +326,10 @@ def run_campaign(args, output, bundle_path, deadline):
                 if (applied.get("sha256") != pin or applied.get("selected_matches_witnesses") is not True
                         or sha256(train_output / layer / "native-retention.json") != pin):
                     raise ValueError(f"{layer} did not apply the frozen retention witnesses")
+        if warm_start_pin is not None and (
+                training_reports["operations"].get("warm_start_sha256") != warm_start_pin
+                or sha256(train_output / "operations/initial-actor.json") != warm_start_pin):
+            raise ValueError("Operations did not use the frozen warm-start actor")
         persist(output / "sandbox-artifacts.json", artifact_entries)
         new_to_bundle = reserve_panel(bundle_path, output, cases)
         promotion_panel = new_to_bundle and not args.analysis_only
@@ -356,6 +369,8 @@ def main(argv=None):
                         help="investment cadence in the Quartermaster sandbox")
     parser.add_argument("--operations-retention", type=Path,
                         help="historical Operations observations for checkpoint selection")
+    parser.add_argument("--operations-warm-start", type=Path,
+                        help="previously trained Operations actor with the same feature schema")
     parser.add_argument("--quartermaster-retention", type=Path,
                         help="historical Quartermaster observations for checkpoint selection")
     duration = parser.add_mutually_exclusive_group()
@@ -364,6 +379,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if not 1 <= args.seed < 2**64:
         parser.error("--seed must be a positive unsigned 64-bit integer")
+    if args.operations_warm_start is not None and (
+            args.operations_calibration is None or args.operations_retention is None):
+        parser.error("--operations-warm-start requires --operations-calibration and --operations-retention")
     if args.operations_retention is not None and args.operations_calibration is None:
         parser.error("--operations-retention requires --operations-calibration")
     if args.quartermaster_assembly_seconds is not None and not 0 <= args.quartermaster_assembly_seconds <= 120:
