@@ -1418,6 +1418,7 @@ mod tests {
 }
 pub mod safe_tempo;
 pub mod opening_ppo;
+pub mod native_retention;
 pub mod quartermaster_sandbox;
 pub mod opening_evidence;
 pub mod operations_ppo;

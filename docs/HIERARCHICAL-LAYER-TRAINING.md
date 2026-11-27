@@ -140,6 +140,8 @@ The evaluator runs scripted/active and trained Operations/Quartermaster policies
 
 Use `--analysis-only` for exposed panels and design diagnostics. The campaign records map and seed identities beside the bundle before launching MiniBAR. Reused identities stay ineligible for publication, and diagnostic panels retain the strict per-case casualty gate. Use `--operations-calibration` to freeze a native delivery profile for the Operations trainer and `--quartermaster-assembly-seconds` and `--quartermaster-decision-seconds` to apply measured timings to the Quartermaster sandbox.
 
+`--operations-retention` and `--quartermaster-retention` accept `ach-native-policy-retention-v1` JSON. Include the actor's `feature_schema` and historical `witnesses` with the exact actor-visible `inputs`, legal-action `mask`, and `teacher_action`. Checkpoint selection excludes updates that change any of those greedy choices. Quartermaster scores eligible updates on a separate sandbox selection split before its final holdout. Keep witness layouts out of fresh MiniBAR qualification.
+
 The remaining work extends this single cycle into a multi-layer loop. [`resilient_training.py`](../tools/resilient_training.py) supplies the longer-running Platoon workflow.
 
 ### Grounding experiments

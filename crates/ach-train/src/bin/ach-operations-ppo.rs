@@ -1,8 +1,9 @@
 //! Train and assess a bounded isolated Operations tabletop actor.
 use ach_core::operations_policy::{
-    OperationsRng, identity_model, identity_model_with_margin, new_critic,
+    self, OperationsRng, identity_model, identity_model_with_margin, new_critic,
 };
 use ach_core::platoon_policy::PolicyBehavior;
+use ach_train::native_retention::NativeRetention;
 use ach_train::operations_ppo::{
     OperationsPpoConfig, OperationsPpoState, OperationsTabletopScenario, TabletopArch,
     TabletopDeliveryOutcome, evaluate_tabletop_suite, simulate_tabletop_episode,
@@ -12,8 +13,7 @@ use minibar::learn::content_hash::sha256;
 use serde::Deserialize;
 use std::{fs, path::PathBuf};
 
-const USAGE: &str =
-    "Usage: ach-operations-ppo NEW_OUTPUT_DIRECTORY [SEED] [UPDATES] [DELIVERY_CALIBRATION.json]";
+const USAGE: &str = "Usage: ach-operations-ppo NEW_OUTPUT_DIRECTORY [SEED] [UPDATES] [DELIVERY_CALIBRATION.json] [NATIVE_RETENTION.json]";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -114,6 +114,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .transpose()?
         .unwrap_or(60);
     let calibration_bytes = args.next().map(fs::read).transpose()?;
+    let retention_bytes = args.next().map(fs::read).transpose()?;
     if args.next().is_some() || !(1..=512).contains(&updates) {
         return Err(USAGE.into());
     }
@@ -124,12 +125,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(profile) = &calibration {
         profile.validate()?;
     }
+    let retention = retention_bytes
+        .as_deref()
+        .map(|bytes| {
+            NativeRetention::parse(
+                bytes,
+                operations_policy::OPERATIONS_POLICY_SCHEMA,
+                operations_policy::FEATURE_COUNT,
+                operations_policy::ACTION_COUNT,
+            )
+        })
+        .transpose()?;
+    let starting_actor = identity_model_with_margin(1.0)?;
+    if let Some(profile) = &retention
+        && !profile.accepts(&starting_actor, operations_policy::model_logits_f64)?
+    {
+        return Err(
+            "Operations identity does not reproduce the native retention observations".into(),
+        );
+    }
     fs::create_dir(&output)?;
     if let Some(bytes) = &calibration_bytes {
         fs::write(output.join("delivery-calibration.json"), bytes)?;
     }
+    if let Some(bytes) = &retention_bytes {
+        fs::write(output.join("native-retention.json"), bytes)?;
+    }
     let suite = standard_tabletop_suite();
-    let contract = if calibration.as_ref().is_some_and(|p| p.route_supply_by_objective) {
+    let contract = if calibration
+        .as_ref()
+        .is_some_and(|p| p.route_supply_by_objective)
+    {
         "ops-tabletop-scoped-delivery-v1"
     } else if calibration.is_some() {
         "ops-tabletop-calibrated-delivery-v1"
@@ -159,7 +185,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     config.entropy_coefficient = 0.025;
     let mut state = OperationsPpoState::new(
         config,
-        identity_model_with_margin(1.0)?,
+        starting_actor,
         new_critic(32, seed)?,
         updates * episodes_per_update as u64,
         seed,
@@ -175,6 +201,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut selected_rng = rng.state();
     let mut selected_environment_rng = environments.state();
     let mut best = initial;
+    let mut rejected_by_retention = 0;
     for update in 0..updates {
         state.budget_mut().reserve(episodes_per_update as u64)?;
         let mut batch = Vec::with_capacity(episodes_per_update);
@@ -193,6 +220,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             )?);
         }
         state.update(&batch)?;
+        if let Some(profile) = &retention
+            && !profile.accepts(state.actor(), operations_policy::model_logits_f64)?
+        {
+            rejected_by_retention += 1;
+            continue;
+        }
         let score = evaluate_tabletop_suite(state.actor(), &validation, contract)?;
         if score > best {
             best = score;
@@ -217,6 +250,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "actor_sha256": sha256(&actor),
         "checkpoint_sha256": sha256(checkpoint.as_bytes()),
         "delivery_calibration_sha256": calibration_bytes.as_deref().map(sha256),
+        "native_retention": retention.as_ref().map(|profile| serde_json::json!({
+            "sha256": retention_bytes.as_deref().map(sha256),
+            "witnesses": profile.count(), "rejected_updates": rejected_by_retention,
+            "selected_matches_witnesses": true,
+        })),
         "episodes": state.budget().completed(), "updates": updates,
         "seed": seed, "train_seed": train_seed, "validation_seed": validation_seed,
         "selected_update": selected.updates(), "initial_score": initial,

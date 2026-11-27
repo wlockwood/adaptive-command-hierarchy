@@ -2,6 +2,7 @@
 
 use ach_core::{opening_investment, platoon_policy::PolicyBehavior, policy::DensePolicy};
 use ach_train::{
+    native_retention::NativeRetention,
     opening_ppo::{OpeningPpoConfig, OpeningPpoState, ReferenceCache},
     quartermaster_sandbox::{DEFAULT_DECISION_SECONDS, SandboxOutcome, SandboxScenarios},
 };
@@ -17,13 +18,14 @@ use std::{
 
 const HELP: &str = "ach-quartermaster-sandbox --out NEW_DIR [--fixtures DIR] [--seed N]
     [--updates N] [--batch N] [--holdout N] [--benchmark-pairs N] [--assembly-seconds N]
-    [--decision-seconds N]
+    [--decision-seconds N] [--native-retention FILE]
 
 Defaults: examples/quartermaster-stress, seed 17, 160 updates, 32 pairs/update,
 100 held-out pairs and 2000 benchmark pairs. Creates a fresh directory with
 an OpeningHost actor, PPO checkpoint and report. Uses the one-second tabletop.
 With --assembly-seconds, force becomes available after release and assembly.
 With --decision-seconds, set the investment poll interval (default 5 seconds).
+With --native-retention, select a sandbox checkpoint that retains the historical choices in FILE.
 ";
 
 #[derive(Serialize)]
@@ -99,6 +101,22 @@ fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
         .map_err(|error| format!("write {}: {error}", path.display()))
 }
 
+const SELECTION_PAIRS: u64 = 24;
+
+fn selection_score(
+    scenarios: &SandboxScenarios,
+    actor: &DensePolicy,
+    seed: u64,
+) -> Result<f64, String> {
+    let mut score = 0.0;
+    for index in 0..SELECTION_PAIRS {
+        let case = scenarios.sample(index, seed)?;
+        let (_, outcome) = case.episode(actor, PolicyBehavior::Greedy, 0)?;
+        score += outcome.score;
+    }
+    Ok(score / SELECTION_PAIRS as f64)
+}
+
 fn run() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args.is_empty() || args == ["--help"] {
@@ -133,6 +151,11 @@ fn run() -> Result<(), String> {
         DEFAULT_DECISION_SECONDS,
         30,
     )?;
+    let retention_bytes = flags
+        .remove("--native-retention")
+        .map(fs::read)
+        .transpose()
+        .map_err(|error| error.to_string())?;
     if let Some(flag) = flags.keys().next() {
         return Err(format!("unknown flag {flag}"));
     }
@@ -142,6 +165,24 @@ fn run() -> Result<(), String> {
         scenarios = scenarios.with_assembly_seconds(assembly_seconds)?;
     }
     let initial = opening_investment::identity_model_with_margin(0.7).map_err(|e| e.to_string())?;
+    let retention = retention_bytes
+        .as_deref()
+        .map(|bytes| {
+            NativeRetention::parse(
+                bytes,
+                opening_investment::INVESTMENT_SCHEMA,
+                opening_investment::FEATURE_COUNT,
+                opening_investment::ACTION_COUNT,
+            )
+        })
+        .transpose()?;
+    if let Some(profile) = &retention
+        && !profile.accepts(&initial, opening_investment::model_logits_f64)?
+    {
+        return Err(
+            "Quartermaster identity does not reproduce the native retention observations".into(),
+        );
+    }
     let critic = DensePolicy::zeroed(
         opening_investment::INVESTMENT_SCHEMA,
         initial.input_names.clone(),
@@ -164,6 +205,9 @@ fn run() -> Result<(), String> {
     )?;
     fs::create_dir(&output)
         .map_err(|error| format!("create fresh {}: {error}", output.display()))?;
+    if let Some(bytes) = &retention_bytes {
+        write_new(&output.join("native-retention.json"), bytes)?;
+    }
 
     let benchmark_seed = seed ^ 0xF14A_448B_D6DF_68AC;
     let started = Instant::now();
@@ -175,6 +219,16 @@ fn run() -> Result<(), String> {
     let benchmark_seconds = started.elapsed().as_secs_f64();
     let started = Instant::now();
     let mut history = Vec::with_capacity(updates as usize);
+    let selection_seed = seed ^ 0x4F6A_816D_70FE_44AC;
+    let mut selected = if retention.is_some() {
+        Some((
+            state.clone(),
+            selection_score(&scenarios, state.actor(), selection_seed)?,
+        ))
+    } else {
+        None
+    };
+    let mut rejected_by_retention = 0;
     for update in 0..updates {
         state.budget_mut().reserve(batch)?;
         let mut episodes = Vec::with_capacity(batch as usize);
@@ -187,8 +241,22 @@ fn run() -> Result<(), String> {
             episodes.push(episode);
         }
         history.push(state.update(&episodes, &references)?);
+        if let (Some(profile), Some((best, best_score))) = (&retention, &mut selected) {
+            if profile.accepts(state.actor(), opening_investment::model_logits_f64)? {
+                let score = selection_score(&scenarios, state.actor(), selection_seed)?;
+                if score > *best_score {
+                    *best = state.clone();
+                    *best_score = score;
+                }
+            } else {
+                rejected_by_retention += 1;
+            }
+        }
     }
     let train_seconds = started.elapsed().as_secs_f64();
+    let trained_episodes = state.budget().completed();
+    let selection_validation = selected.as_ref().map(|(_, score)| *score);
+    let state = selected.map(|(candidate, _)| candidate).unwrap_or(state);
 
     let holdout_seed = seed ^ 0x2755_F241_98C7_D99B;
     let mut pairs = Vec::with_capacity(holdout as usize);
@@ -234,6 +302,13 @@ fn run() -> Result<(), String> {
         "reward_contract": scenarios.reward_contract(),
         "assembly_seconds": assembly_seconds,
         "decision_seconds": decision_seconds,
+        "native_retention": retention.as_ref().map(|profile| json!({
+            "sha256": retention_bytes.as_deref().map(sha256),
+            "witnesses": profile.count(), "rejected_updates": rejected_by_retention,
+            "selected_matches_witnesses": true, "selected_update": state.updates(),
+            "selection_seed": selection_seed, "selection_pairs": SELECTION_PAIRS,
+            "selection_score": selection_validation,
+        })),
         "build_identity": {
             "algorithm": "fnv1a64-path-and-content-v1",
             "ach": env!("ACH_BUILD_ACH_FINGERPRINT"),
@@ -247,8 +322,8 @@ fn run() -> Result<(), String> {
         "ppo": config,
         "training": {
             "seed": seed, "updates": updates, "batch": batch,
-            "actor_episodes": state.budget().completed(),
-            "teacher_references": state.budget().completed(),
+            "actor_episodes": trained_episodes,
+            "teacher_references": trained_episodes,
             "seconds": train_seconds,
             "validated_pairs_per_second_including_updates": (updates * batch) as f64 / train_seconds,
             "history": history,

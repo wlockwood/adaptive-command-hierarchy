@@ -227,6 +227,13 @@ def run_campaign(args, output, bundle_path, deadline):
         if args.operations_calibration is not None:
             operations_calibration = output / "operations-delivery-calibration.json"
             shutil.copyfile(args.operations_calibration, operations_calibration)
+        retention = {}
+        for layer in LAYERS:
+            source = getattr(args, f"{layer}_retention")
+            if source is not None:
+                frozen = output / f"{layer}-native-retention.json"
+                shutil.copyfile(source, frozen)
+                retention[layer] = (frozen, sha256(frozen))
         executables = freeze_binaries(output, args.bin_dir, command)
         persist(output / "inputs.json", {
             "executables": {name: {"path": str(path), "sha256": sha256(path)}
@@ -239,6 +246,7 @@ def run_campaign(args, output, bundle_path, deadline):
                 "operations_delivery_sha256": sha256(operations_calibration) if operations_calibration else None,
                 "quartermaster_assembly_seconds": args.quartermaster_assembly_seconds,
                 "quartermaster_decision_seconds": args.quartermaster_decision_seconds,
+                "native_retention_sha256": {layer: pin for layer, (_, pin) in retention.items()},
             },
             "fixed_policies": {"strategy": "scripted per scenario", "platoon": "scripted",
                                "squad": "scripted", "opponent": "scripted per scenario"},
@@ -252,12 +260,16 @@ def run_campaign(args, output, bundle_path, deadline):
         operations_flags = [train_output / "operations", str(args.seed)]
         if operations_calibration is not None:
             operations_flags.extend(("60", operations_calibration))
+        if "operations" in retention:
+            operations_flags.append(retention["operations"][0])
         quartermaster_flags = ["--out", train_output / "quartermaster", "--fixtures", qm_fixtures,
                                "--seed", str(args.seed)]
         if args.quartermaster_assembly_seconds is not None:
             quartermaster_flags.extend(("--assembly-seconds", str(args.quartermaster_assembly_seconds)))
         if args.quartermaster_decision_seconds is not None:
             quartermaster_flags.extend(("--decision-seconds", str(args.quartermaster_decision_seconds)))
+        if "quartermaster" in retention:
+            quartermaster_flags.extend(("--native-retention", retention["quartermaster"][0]))
         for layer, flags in (
                 ("operations", operations_flags),
                 ("quartermaster", quartermaster_flags),
@@ -266,6 +278,12 @@ def run_campaign(args, output, bundle_path, deadline):
             command([executables[TRAINERS[layer]], *flags], output / f"{layer}-process")
             artifact_entries[layer], actors[layer], training_reports[layer] = training_artifacts(
                 layer, train_output / layer)
+            if layer in retention:
+                _, pin = retention[layer]
+                applied = training_reports[layer].get("native_retention") or {}
+                if (applied.get("sha256") != pin or applied.get("selected_matches_witnesses") is not True
+                        or sha256(train_output / layer / "native-retention.json") != pin):
+                    raise ValueError(f"{layer} did not apply the frozen retention witnesses")
         persist(output / "sandbox-artifacts.json", artifact_entries)
         new_to_bundle = reserve_panel(bundle_path, output, cases)
         promotion_panel = new_to_bundle and not args.analysis_only
@@ -326,12 +344,18 @@ def main(argv=None):
                         help="calibrated factory-release-to-assembly delay in the Quartermaster sandbox")
     parser.add_argument("--quartermaster-decision-seconds", type=int,
                         help="investment cadence in the Quartermaster sandbox")
+    parser.add_argument("--operations-retention", type=Path,
+                        help="historical Operations observations for checkpoint selection")
+    parser.add_argument("--quartermaster-retention", type=Path,
+                        help="historical Quartermaster observations for checkpoint selection")
     duration = parser.add_mutually_exclusive_group()
     duration.add_argument("--hours", type=float, help="wall-clock limit, default 1 hour")
     duration.add_argument("--until", help="absolute cutoff as an ISO 8601 date/time with UTC offset")
     args = parser.parse_args(argv)
     if not 1 <= args.seed < 2**64:
         parser.error("--seed must be a positive unsigned 64-bit integer")
+    if args.operations_retention is not None and args.operations_calibration is None:
+        parser.error("--operations-retention requires --operations-calibration")
     if args.quartermaster_assembly_seconds is not None and not 0 <= args.quartermaster_assembly_seconds <= 120:
         parser.error("--quartermaster-assembly-seconds must be between 0 and 120")
     if args.quartermaster_decision_seconds is not None and not 1 <= args.quartermaster_decision_seconds <= 30:
