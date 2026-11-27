@@ -292,6 +292,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn full_duration_development_preserves_original_setup() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .join(DEVELOPMENT_SOURCES[0]);
+        let original = load_scenario(&path).unwrap();
+        let mut cases = Vec::new();
+        append_full_duration_cases(&mut cases, &[path.to_str().unwrap()], 15).unwrap();
+        let prepared = &cases[0].config;
+        assert!(prepared.max_ticks > MICRO_TICKS);
+        assert_eq!(prepared.max_ticks, original.max_ticks);
+        assert_eq!(prepared.bots[0].deadline, original.bots[0].deadline);
+        assert_eq!(prepared.mission_targets, original.mission_targets);
+        assert_eq!(prepared.spawns[0].position, original.spawns[0].position);
+    }
+
+    #[test]
     fn delegated_rollout_credits_irregular_choices_and_ignores_absent_grants() {
         use ach_core::squad_policy::{SquadPolicyContext, decide_squad_action};
 
@@ -1103,6 +1119,7 @@ pub fn train_delegated(
     interval: u64,
     path: &Path,
     platoon: &DensePolicy,
+    full_duration: bool,
 ) -> Result<(DensePolicy, TrainingReport), String> {
     validate_frozen_platoon(platoon)?;
     let bank = ProjectionBank::load(path)?;
@@ -1111,7 +1128,7 @@ pub fn train_delegated(
         interval,
         Some(&bank),
         SquadFit::Standard,
-        Some(platoon),
+        Some((platoon, full_duration)),
     )
 }
 
@@ -1209,18 +1226,44 @@ fn training_panels(
     }
 }
 
+fn append_full_duration_cases(
+    cases: &mut Vec<MicroCase>,
+    sources: &[&str],
+    interval: u64,
+) -> Result<(), String> {
+    for source in sources {
+        let source = PathBuf::from(source);
+        let mut config = load_scenario(&source)?;
+        config.name.push_str("-full-duration");
+        config.bots[0].cadences.squad = interval;
+        let prepared = PreparedEpisode::new(&config)
+            .map_err(|error| format!("{}: {error}", source.display()))?;
+        cases.push(MicroCase {
+            source,
+            homogeneous: false,
+            config,
+            prepared,
+        });
+    }
+    Ok(())
+}
+
 fn train_in_arena(
     updates: usize,
     interval: u64,
     bank: Option<&ProjectionBank>,
     mode: SquadFit,
-    platoon: Option<&DensePolicy>,
+    platoon: Option<(&DensePolicy, bool)>,
 ) -> Result<(DensePolicy, TrainingReport), String> {
     if !(1..=128).contains(&updates) {
         return Err("Squad PPO update count must be between 1 and 128".into());
     }
     let (mut cases, mut development) = training_panels(bank, interval)?;
-    if let Some(platoon) = platoon {
+    if let Some((platoon, full_duration)) = platoon {
+        if full_duration {
+            append_full_duration_cases(&mut cases, &TRAINING_SOURCES, interval)?;
+            append_full_duration_cases(&mut development, &DEVELOPMENT_SOURCES, interval)?;
+        }
         configure_delegated_cases(&mut cases, platoon, CombatExecution::Coordinated);
         configure_delegated_cases(&mut development, platoon, CombatExecution::Coordinated);
     }
@@ -1346,11 +1389,21 @@ fn train_in_arena(
             .filter(|case| case.2.success)
             .count();
         let key = (development_successes, development_reward);
-        let retains_development = report
-            .initial_development_cases
-            .iter()
-            .zip(&development_cases)
-            .all(|(base, learned)| retains_arena_objective(&base.2, &learned.2));
+        let retains_development =
+            report
+                .initial_development_cases
+                .iter()
+                .zip(&development_cases)
+                .zip(development.iter().flat_map(|case| {
+                    [case.config.max_ticks > MICRO_TICKS; DEVELOPMENT_SEEDS.len()]
+                }))
+                .all(|((base, learned), full_duration)| {
+                    if full_duration {
+                        retains_outcome(&base.2, &learned.2)
+                    } else {
+                        retains_arena_objective(&base.2, &learned.2)
+                    }
+                });
         if let Some(priors) = report.mission_priors.as_mut() {
             for (index, prior) in priors.iter_mut().enumerate() {
                 if prior.consider(

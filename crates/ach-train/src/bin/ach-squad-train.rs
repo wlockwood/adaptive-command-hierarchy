@@ -41,10 +41,15 @@ fn run() -> Result<(), String> {
             }
         }
         [command, output, rest @ ..] if (command == "train" && rest.len() <= 4)
-            || (command == "train-delegated" && rest.len() == 4) =>
+            || (command == "train-delegated" && (4..=5).contains(&rest.len())) =>
         {
             let updates = number(rest.first(), 8)?;
             let interval = number(rest.get(1), 15)?;
+            let full_duration = match rest.get(4).map(String::as_str) {
+                None => false,
+                Some("--full-duration") => true,
+                Some(option) => return Err(format!("unknown delegated training option {option}")),
+            };
             let (mode, platoon) = if command == "train-delegated" {
                 (SquadFit::Standard, Some(load_policy(Path::new(&rest[3]))?))
             } else {
@@ -61,7 +66,7 @@ fn run() -> Result<(), String> {
             let bank = rest.get(2);
             let (actor, mut report) = match (bank, &platoon) {
                 (Some(bank), Some((parent, _))) => {
-                    squad_ppo::train_delegated(updates, interval, Path::new(bank), parent)?
+                    squad_ppo::train_delegated(updates, interval, Path::new(bank), parent, full_duration)?
                 }
                 (Some(bank), None) => squad_ppo::train_with_bank(updates, interval, Path::new(bank), mode)?,
                 (None, _) => squad_ppo::train(updates, interval)?,
@@ -125,7 +130,7 @@ fn run() -> Result<(), String> {
             }
             Ok(())
         }
-        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30] [projection-bank.json] [platoon-v4.json] [coordinated|historical]\n  ach-squad-train preflight <projection-bank.json> <15|30>\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json] [--counterfactual-teacher|--mission-priors]\n  ach-squad-train train-delegated <new-output-directory> <updates> <15|30> <projection-bank.json> <platoon-v4.json>\n  ach-squad-train assess-projections <squad-v1.json> <projection-bank.json> <15|30> <report.json>\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train ground-hold-delay <platoon-v4.json> <squad-v1.json> <report.json>".into()),
+        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30] [projection-bank.json] [platoon-v4.json] [coordinated|historical]\n  ach-squad-train preflight <projection-bank.json> <15|30>\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json] [--counterfactual-teacher|--mission-priors]\n  ach-squad-train train-delegated <new-output-directory> <updates> <15|30> <projection-bank.json> <platoon-v4.json> [--full-duration]\n  ach-squad-train assess-projections <squad-v1.json> <projection-bank.json> <15|30> <report.json>\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train ground-hold-delay <platoon-v4.json> <squad-v1.json> <report.json>".into()),
     }
 }
 
