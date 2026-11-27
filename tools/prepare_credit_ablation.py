@@ -61,19 +61,30 @@ FIXED = {"algorithm": "ppo", "gamma": 1.0, "gae_lambda": 1.0, "sampling_temperat
          "reward_profile": "resource_value_v1"}
 # Mirrors the fields of `GradientTrainingConfig` (crates/ach-train/src/gradient_training.rs, deny_unknown_fields).
 # `test_prepare_credit_ablation.TrainerShape` re-derives this tuple from the Rust source so it cannot silently drift.
-TRAINER_CONFIG_KEYS = (
+RUST_TRAINER_CONFIG_KEYS = (
     "schema_version", "algorithm", "train", "development", "seeds", "development_seeds", "scenario_seed_overrides", "side",
     "workers", "seed", "hidden", "iterations", "epochs", "batch_size", "learning_rate", "critic_learning_rate", "clip",
     "entropy", "gamma", "gae_lambda", "initial_policy", "teacher", "diagnostics", "record_initial_state", "reward_profile",
+    "allow_unsafe_reward", "research_only",
     "actor_advantage_baseline", "actor_advantage_normalization", "actor_archive_interval", "sampling_temperature",
-    "scripted_baselines", "parallel_evaluation", "episode_schedule", "initial_phase_fusion")
+    "scripted_baselines", "parallel_evaluation", "episode_schedule", "initial_phase_fusion",
+    "parallel_initial_reference", "policy_decision_interval", "step_reward_mode", "episode_weighted_loss",
+    "rollouts_per_case", "selection_window", "feature_schema", "learning_rate_final", "learning_rate_decay_iterations")
+# The historical matched ablation still admits only its reviewed config options.
+OUTSIDE_ABLATION_KEYS = frozenset((
+    "allow_unsafe_reward", "research_only", "parallel_initial_reference", "policy_decision_interval",
+    "step_reward_mode", "episode_weighted_loss", "rollouts_per_case", "selection_window", "feature_schema",
+    "learning_rate_final", "learning_rate_decay_iterations"))
+TRAINER_CONFIG_KEYS = tuple(key for key in RUST_TRAINER_CONFIG_KEYS if key not in OUTSIDE_ABLATION_KEYS)
 PATH_CONFIG_KEYS = ("train", "development", "initial_policy", "scenario_seed_overrides")
 # Exact top-level f32 fields in GradientTrainingConfig; pinned by a source-type test.
 CONFIG_F32_FIELDS = frozenset(("learning_rate", "critic_learning_rate", "clip", "entropy", "gamma", "gae_lambda",
                                "sampling_temperature"))
 EPISODE_SCHEDULES = ("input_order", "longest_estimated_work_first_v1")
 # Bounds mirrored from the trainer and DensePolicy; see `validate_trainer_config` and `policy_problems`.
-MAX_WORKERS, MAX_BATCH, MAX_EPOCHS, MAX_HIDDEN, MAX_INPUTS, MAX_ACTIONS = 64, 4096, 100, 32, 96, 16
+MAX_WORKERS, MAX_BATCH, MAX_EPOCHS, MAX_HIDDEN, MAX_INPUTS, MAX_ACTIONS = 64, 4096, 100, 256, 256, 16
+MAX_PARAMETERS = 65_536
+MAX_ABLATION_HIDDEN = 32
 CHECKPOINT_VERSION = 1
 POLICY_VERSION = 1
 POLICY_KEYS = ("schema_version", "feature_schema", "input_names", "action_names", "hidden", "parameters")
@@ -252,11 +263,14 @@ def policy_problems(policy, label):
         problems.append(f"{label}: hidden must be 0..={MAX_HIDDEN}")
     if problems:
         return problems
+    expected = expected_parameter_count(policy)
+    if expected > MAX_PARAMETERS:
+        return [f"{label}: declared shape exceeds {MAX_PARAMETERS} parameters"]
     parameters = policy["parameters"]
     if not (isinstance(parameters, list) and all(finite_f32(p) is not None for p in parameters)):
         return [f"{label}: parameters must be a list of finite f32 numbers"]
-    if len(parameters) != expected_parameter_count(policy):
-        problems.append(f"{label}: parameters has {len(parameters)} entries, the declared shape needs {expected_parameter_count(policy)}")
+    if len(parameters) != expected:
+        problems.append(f"{label}: parameters has {len(parameters)} entries, the declared shape needs {expected}")
     return problems
 
 
@@ -268,7 +282,7 @@ def validate_training(training, problems):
               ("epochs", _int(training["epochs"], 1, MAX_EPOCHS), f"1..{MAX_EPOCHS}"),
               ("batch_size", _int(training["batch_size"], 1, MAX_BATCH), f"1..{MAX_BATCH}"),
               ("workers", _int(training["workers"], 1, MAX_WORKERS), f"1..{MAX_WORKERS}"),
-              ("hidden", _int(training["hidden"], 0, MAX_HIDDEN), f"0..{MAX_HIDDEN}"),
+              ("hidden", _int(training["hidden"], 0, MAX_ABLATION_HIDDEN), f"0..{MAX_ABLATION_HIDDEN}"),
               ("seed", _int(training["seed"], 0, 2**64 - 1), "0..2**64-1"),
               ("side", training["side"] in (0, 1) and type(training["side"]) is int, "0 or 1"),
               ("learning_rate", finite_f32(training["learning_rate"]) is not None and 0 < finite_f32(training["learning_rate"]) <= 1, "(0, 1]"),
@@ -319,7 +333,9 @@ def template_problems(template):
     if not isinstance(template, dict):
         return ["template_config must be a JSON object"]
     problems = [f"template_config.{k} is not a trainer config key (the trainer rejects unknown fields)"
-                for k in sorted(set(template) - set(TRAINER_CONFIG_KEYS))]
+                for k in sorted(set(template) - set(RUST_TRAINER_CONFIG_KEYS))]
+    problems += [f"template_config.{k} is outside the matched ablation contract"
+                 for k in sorted(set(template) & OUTSIDE_ABLATION_KEYS)]
     problems += retained_config_problems(template, "template_config")
     for key in template:
         if any(word in str(key).lower() for word in FORBIDDEN_RESUME_KEYS):
@@ -774,7 +790,7 @@ def validate_spec(spec):
         found = policy_problems(policy, "initial_policy")
         problems += found
         training = spec.get("training")
-        if not found and isinstance(training, dict) and _int(training.get("hidden"), 0, MAX_HIDDEN) \
+        if not found and isinstance(training, dict) and _int(training.get("hidden"), 0, MAX_ABLATION_HIDDEN) \
                 and policy["hidden"] != training["hidden"]:
             problems.append("initial_policy.hidden differs from training.hidden; the trainer refuses a mismatched actor")
     resolved["policy"] = policy
@@ -801,9 +817,12 @@ def validate_trainer_config(config, label="config"):
     """Pure mirror of `GradientTrainingConfig::validate_shape` for the ablation's supported (PPO, initial_reference)
     shape, plus exhaustive scenario-seed-override coverage under the trainer's own path normalization."""
     problems = retained_config_problems(config, label)
-    extra = sorted(set(config) - set(TRAINER_CONFIG_KEYS))
-    if extra:
-        problems.append(f"{label}: keys the trainer rejects: {extra}")
+    unknown = sorted(set(config) - set(RUST_TRAINER_CONFIG_KEYS))
+    excluded = sorted(set(config) & OUTSIDE_ABLATION_KEYS)
+    if unknown:
+        problems.append(f"{label}: keys the trainer rejects: {unknown}")
+    if excluded:
+        problems.append(f"{label}: keys outside the matched ablation contract: {excluded}")
     if config.get("schema_version") != 1:
         problems.append(f"{label}: unsupported gradient training config schema")
     if config.get("actor_advantage_baseline") == "initial_reference" and not (
@@ -845,7 +864,7 @@ def validate_trainer_config(config, label="config"):
     for key, ok, bound in (("side", config.get("side") in (0, 1), "0 or 1"),
                            ("workers", _int(config.get("workers"), 1, MAX_WORKERS), f"1..{MAX_WORKERS}"),
                            ("iterations", _int(config.get("iterations"), 1, 100_000), "1..100000"),
-                           ("hidden", _int(config.get("hidden"), 0, MAX_HIDDEN), f"0..{MAX_HIDDEN}"),
+                           ("hidden", _int(config.get("hidden"), 0, MAX_ABLATION_HIDDEN), f"0..{MAX_ABLATION_HIDDEN}"),
                            ("epochs", _int(config.get("epochs"), 1, MAX_EPOCHS), f"1..{MAX_EPOCHS}"),
                            ("batch_size", _int(config.get("batch_size"), 1, MAX_BATCH), f"1..{MAX_BATCH}")):
         if not ok:

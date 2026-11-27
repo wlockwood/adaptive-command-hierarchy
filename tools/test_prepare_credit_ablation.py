@@ -445,7 +445,11 @@ class TrainerShape(unittest.TestCase):
     def test_the_config_key_list_is_exactly_the_rust_struct_fields(self):
         body = self.rust.split("pub struct GradientTrainingConfig {", 1)[1].split("\n}\n", 1)[0]
         fields = tuple(re.findall(r"^\s+pub (\w+):", body, flags=re.MULTILINE))
-        self.assertEqual(fields, prep.TRAINER_CONFIG_KEYS)
+        self.assertEqual(fields, prep.RUST_TRAINER_CONFIG_KEYS)
+        for key in prep.OUTSIDE_ABLATION_KEYS:
+            self.assertNotIn(key, prep.TRAINER_CONFIG_KEYS)
+            self.assertIn(f"template_config.{key} is outside the matched ablation contract",
+                          prep.template_problems({key: True}))
 
     def test_the_mirrored_numeric_bounds_match_the_rust_constants(self):
         self.assertIn(f"const MAX_WORKERS: usize = {prep.MAX_WORKERS};", self.lib)
@@ -454,6 +458,7 @@ class TrainerShape(unittest.TestCase):
         self.assertIn(f"const MAX_INPUTS: usize = {prep.MAX_INPUTS};", self.policy)
         self.assertIn(f"const MAX_ACTIONS: usize = {prep.MAX_ACTIONS};", self.policy)
         self.assertIn(f"const MAX_HIDDEN: usize = {prep.MAX_HIDDEN};", self.policy)
+        self.assertIn(f"const MAX_PARAMETERS: usize = {prep.MAX_PARAMETERS:_};", self.policy)
         self.assertIn(f"const POLICY_SCHEMA_VERSION: u32 = {prep.POLICY_VERSION};", self.policy)
         self.assertIn(f"self.hidden > {prep.MAX_HIDDEN} || self.epochs == 0 || self.epochs > {prep.MAX_EPOCHS}", self.rust)
         self.assertIn("if self.seeds.is_empty() || self.development_seeds.is_empty()", self.rust)
