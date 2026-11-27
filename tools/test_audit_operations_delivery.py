@@ -4,7 +4,7 @@ import json
 import unittest
 from pathlib import Path
 
-from tools.audit_operations_delivery import audit_case, matched_deltas
+from tools.audit_operations_delivery import SCHEMA, audit_case, audit_source_trace, matched_deltas
 
 
 FIXTURE = Path(__file__).parent / "operations_delivery_fixtures"
@@ -31,6 +31,57 @@ def evaluate(case, trace, receipt):
 
 
 class OperationsDeliveryAuditTests(unittest.TestCase):
+    def test_source_trace_scripted_supply_passthrough(self):
+        mission = {"id": 1, "revision": 1}
+        binding = {"mission": mission, "request": 1, "revision": 1, "issued": 2, "expires": 9}
+        poll = {"tick": 2, "action": 0, "mask": [True, False, False, False, False],
+                "teacher_action": 0, "selected_objective": None}
+        trace = {
+            "schema": SCHEMA, "evidence_class": "opening_host_source", "overflow": False, "last_tick": 10,
+            "events": [
+                {"tick": 1, "kind": "candidate",
+                 "fact": {"objective": "asset", "front": "defend", "target": 1, "evidence": "identified"}},
+                {"tick": 1, "kind": "mission", "fact": {"objective": "asset", "platoon": 1,
+                 "order": {**mission, "kind": "defend", "target": 1, "issued": 1, "deadline": 9, "expires": 9}}},
+                {"tick": 2, "kind": "request", "fact": {"binding": binding, "platoon": 1, "shortfall": 1}},
+                {"tick": 2, "kind": "policy", "fact": poll},
+                {"tick": 3, "kind": "admission", "fact": {"binding": binding, "producer": 2,
+                 "job": 1, "cost": {"metal": 25, "energy": 50}}},
+            ],
+        }
+        report = audit_source_trace(encode(trace))
+        self.assertEqual(report["reason"], "admission differs from selected Operations objective")
+        poll["applies_override"] = False
+        report = audit_source_trace(encode(trace))
+        self.assertEqual(report["disposition"], "incomplete")
+        self.assertEqual(report["reason"], "missing two actor-visible mission fronts")
+        poll["mask"][1] = True
+        poll["teacher_action"] = 1
+        report = audit_source_trace(encode(trace))
+        self.assertEqual(report["disposition"], "invalid")
+        self.assertEqual(report["reason"], "Operations override does not match the teacher comparison")
+
+    def test_source_trace_ignores_recon_hold_reports_but_requires_delivery_missions(self):
+        key = {"id": 5, "revision": 1}
+        scope = {"mission": key, "kind": "hold"}
+        trace = {
+            "schema": SCHEMA, "evidence_class": "opening_host_source", "overflow": False, "last_tick": 10,
+            "events": [{"tick": 2, "kind": "report", "fact": {
+                "platoon": 5, "scope": scope,
+                "report": {"report": {"mission": key}, "observed_at": 2, "sequence": 2},
+                "source": {"scope": {"mission": key, "owner": 10, "owner_epoch": 1},
+                           "observed_at": 2, "sequence": 2},
+            }}],
+        }
+        report = audit_source_trace(encode(trace))
+        self.assertEqual(report["disposition"], "incomplete")
+        self.assertEqual(report["reason"], "missing two actor-visible mission fronts")
+
+        scope["kind"] = "defend"
+        report = audit_source_trace(encode(trace))
+        self.assertEqual(report["disposition"], "invalid")
+        self.assertEqual(report["reason"], "delivery report lacks a registered mission")
+
     def setUp(self):
         self.case, self.trace, self.receipt = load_fixture()
 

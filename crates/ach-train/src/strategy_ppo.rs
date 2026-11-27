@@ -289,17 +289,20 @@ impl Theater {
         metrics.defense_damage += lost_assets;
         metrics.raid_value += raid_value;
         metrics.energy_stall_steps += u32::from(stalled);
-        (0.003 * production.metal + 0.012 * raid_value
-            - 0.030 * lost_assets
-            - 0.16 * f64::from(stalled)) as f32
+        (0.003 * production.metal + RAID_VALUE_WEIGHT * raid_value
+            - DEFENSE_DAMAGE_WEIGHT * lost_assets
+            - 0.08 * f64::from(stalled)) as f32
     }
 }
+
+const RAID_VALUE_WEIGHT: f64 = 0.030;
+const DEFENSE_DAMAGE_WEIGHT: f64 = 0.120;
 
 fn observed_frame(rng: &mut Rng, regime: usize, step: u32) -> Frame {
     let pressure_band = [37., 74., 45., 49.][regime];
     let attack_wave = if (step + 4) % 15 < 5 { 46. } else { 0. };
     let shock = if (step + 2) % 17 < 6 { 1. } else { 0. };
-    let wind = [23., 18., 22., 15.][regime] + 9. * rng.unit() - shock * [6., 8., 8., 21.][regime];
+    let wind = [38., 34., 38., 16.][regime] + 9. * rng.unit() - shock * [4., 6., 6., 22.][regime];
     let eligible = rng.unit() < [0.21, 0.23, 0.49, 0.26][regime];
     let opportunity = 4. + 12. * rng.unit();
     Frame {
@@ -436,6 +439,15 @@ pub struct StrategyTrainingConfig {
     pub validation_episodes: u32,
     pub assessment_episodes: u32,
     pub seed: u64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub preserve_validation_objectives: bool,
+    /// Multiplier for the one-sided objective cost against the paired teacher.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub objective_regression_penalty: u8,
+}
+
+fn is_zero(value: &u8) -> bool {
+    *value == 0
 }
 
 impl Default for StrategyTrainingConfig {
@@ -446,6 +458,8 @@ impl Default for StrategyTrainingConfig {
             validation_episodes: 48,
             assessment_episodes: 128,
             seed: 20261123,
+            preserve_validation_objectives: false,
+            objective_regression_penalty: 0,
         }
     }
 }
@@ -458,6 +472,9 @@ impl StrategyTrainingConfig {
             || !(4..=1024).contains(&self.assessment_episodes)
         {
             return Err("expected 1–256 updates, 2–256 rollout episodes per update, and 4–1024 episodes per evaluation panel".into());
+        }
+        if self.objective_regression_penalty > 16 {
+            return Err("objective regression penalty must be in 0..=16".into());
         }
         Ok(())
     }
@@ -472,6 +489,10 @@ pub struct StrategyUpdate {
     pub forced_samples: usize,
     pub mean_sampled_score: f64,
     pub validation_score: f64,
+    #[serde(default)]
+    pub validation_retained_objectives: bool,
+    #[serde(default)]
+    pub mean_training_objective_penalty: f64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -483,6 +504,13 @@ pub struct StrategyPanelMetrics {
     pub mean_raid_value: f64,
     pub mean_energy_stall_steps: f64,
     pub postures: [u32; ACTION_COUNT],
+}
+
+impl StrategyPanelMetrics {
+    fn retains_objectives(&self, baseline: &Self) -> bool {
+        self.mean_defense_damage <= baseline.mean_defense_damage
+            && self.mean_raid_value >= baseline.mean_raid_value
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -503,6 +531,8 @@ pub struct StrategyTrainingReport {
     pub assessment_baseline: StrategyPanelMetrics,
     pub assessment_candidate: StrategyPanelMetrics,
     pub assessment_delta: f64,
+    #[serde(default)]
+    pub assessment_retained_objectives: bool,
     pub assessment_standard_error: f64,
     pub assessment_wins: u32,
     pub assessment_ties: u32,
@@ -749,21 +779,43 @@ pub fn train_checkpoint(
     let mut optimizer = Optimizer::new()?;
     let mut shuffle = Rng(config.seed ^ 0xaa84_6078_e1dc_b7eb);
     let validation = || episode_seeds(config.seed, 1 << 32, config.validation_episodes);
-    let validation_baseline_score = evaluate(None, validation())?.mean_score;
+    let validation_baseline = evaluate(None, validation())?;
     let mut updates = Vec::new();
-    let mut best: Option<(f64, StrategyPpoCheckpoint)> = None;
+    let mut best = config.preserve_validation_objectives.then(|| {
+        (
+            validation_baseline.mean_score,
+            optimizer.checkpoint(config, 0, &shuffle),
+        )
+    });
     for update in 1..=config.updates {
         let mut examples = Vec::new();
         let mut sampled_score = 0.;
+        let mut training_objective_penalty = 0.;
         let training_start = u64::from(update - 1) * u64::from(config.episodes_per_update);
         for seed in episode_seeds(config.seed, training_start, config.episodes_per_update) {
-            let (metrics, steps) = rollout(seed, Some(&optimizer.actor), true)?;
+            let (metrics, mut steps) = rollout(seed, Some(&optimizer.actor), true)?;
             sampled_score += metrics.score;
+            if config.objective_regression_penalty > 0 && !steps.is_empty() {
+                let teacher = simulate_episode(seed, None)?;
+                let penalty = f64::from(config.objective_regression_penalty)
+                    * (DEFENSE_DAMAGE_WEIGHT * (metrics.defense_damage - teacher.defense_damage).max(0.)
+                        + RAID_VALUE_WEIGHT * (teacher.raid_value - metrics.raid_value).max(0.));
+                // The paired reference is training feedback. It never enters
+                // the decisions, or either of the independent evaluations.
+                let per_step = (penalty / steps.len() as f64) as f32;
+                for step in &mut steps {
+                    step.reward -= per_step;
+                }
+                training_objective_penalty += penalty;
+            }
             append_examples(&optimizer.critic, steps, &mut examples)?;
         }
         let prior_steps = optimizer.actor_adam.step();
         let actor_samples = optimizer.update(&mut examples, &mut shuffle)?;
-        let validation_score = evaluate(Some(&optimizer.actor), validation())?.mean_score;
+        let validation_candidate = evaluate(Some(&optimizer.actor), validation())?;
+        let validation_score = validation_candidate.mean_score;
+        let validation_retained_objectives =
+            validation_candidate.retains_objectives(&validation_baseline);
         updates.push(StrategyUpdate {
             update,
             sampled_episodes: config.episodes_per_update,
@@ -772,8 +824,11 @@ pub fn train_checkpoint(
             forced_samples: examples.len() - actor_samples,
             mean_sampled_score: sampled_score / f64::from(config.episodes_per_update),
             validation_score,
+            validation_retained_objectives,
+            mean_training_objective_penalty: training_objective_penalty / f64::from(config.episodes_per_update),
         });
-        if best
+        if (!config.preserve_validation_objectives || validation_retained_objectives)
+            && best
             .as_ref()
             .is_none_or(|(best_score, _)| validation_score > *best_score)
         {
@@ -806,6 +861,8 @@ pub fn train_checkpoint(
             .map(|case| Ok(case.candidate.clone())),
     )?;
     let assessment_delta = assessment_candidate.mean_score - assessment_baseline.mean_score;
+    let assessment_retained_objectives =
+        assessment_candidate.retains_objectives(&assessment_baseline);
     let mut wins = 0;
     let mut ties = 0;
     let mut losses = 0;
@@ -831,10 +888,11 @@ pub fn train_checkpoint(
             regimes: REGIMES.map(str::to_owned),
             updates,
             selected_update,
-            validation_baseline_score,
+            validation_baseline_score: validation_baseline.mean_score,
             assessment_baseline,
             assessment_candidate,
             assessment_delta,
+            assessment_retained_objectives,
             assessment_standard_error,
             assessment_wins: wins,
             assessment_ties: ties,

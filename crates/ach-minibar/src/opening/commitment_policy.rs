@@ -442,7 +442,8 @@ impl OpeningOperations {
                 }
             }
         }
-        if self.learned.is_some() {
+        let learned = self.learned_override();
+        if learned.is_some() {
             let missions = team.missions();
             let reserve = team.assignments().members(None);
             result.retain(|p| {
@@ -459,7 +460,7 @@ impl OpeningOperations {
             });
         }
         result.sort_by_key(|p| (
-            !self.learned.as_ref().is_some_and(|learned| learned.selects(p.settings.mission, p.settings.target)),
+            !learned.is_some_and(|learned| learned.selects(p.settings.mission, p.settings.target)),
             std::cmp::Reverse(p.priority),
             p.id,
         ));

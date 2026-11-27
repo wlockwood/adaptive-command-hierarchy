@@ -22,7 +22,7 @@ use ach_core::platoon_policy::PolicyBehavior;
 use ach_core::policy::DensePolicy;
 use ach_core::{Tick, UnitId};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const OPERATIONS_PPO_SCHEMA: &str = "ach-operations-ppo-v1";
 pub const FEATURE_SCHEMA: &str = OPERATIONS_POLICY_SCHEMA;
@@ -689,9 +689,30 @@ pub struct OperationsTabletopScenario {
     pub producible_ground_combat: bool,
     pub supply_affordable: bool,
     pub supply_delivery_steps: usize,
+    /// Latent outcome of a hypothetical request. With no calibration, use the
+    /// same deterministic delay for the forecast and the simulation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub realized_delivery: Option<TabletopDeliveryOutcome>,
+    /// Route paid supply to the authorized objective. An override scopes new
+    /// admissions, while agreement leaves the ordinary requests eligible.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub route_supply_by_objective: bool,
     pub supply_force_gain: f64,
     pub assets: Vec<TabletopAssetSpec>,
     pub raid: Option<TabletopRaidSpec>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TabletopDeliveryOutcome {
+    ReadyAfter(usize),
+    NoReadyAssembly,
+}
+
+struct PendingTabletopDelivery {
+    resolves_at: usize,
+    arrived: bool,
+    destination: Option<ObjectiveId>,
 }
 
 /// Deterministic suite covering all 4 Operations decision regimes.
@@ -710,6 +731,8 @@ pub fn standard_tabletop_suite() -> Vec<OperationsTabletopScenario> {
             producible_ground_combat: false,
             supply_affordable: false,
             supply_delivery_steps: 2,
+            realized_delivery: None,
+            route_supply_by_objective: false,
             supply_force_gain: 0.0,
             assets: vec![
                 TabletopAssetSpec {
@@ -752,6 +775,8 @@ pub fn standard_tabletop_suite() -> Vec<OperationsTabletopScenario> {
             producible_ground_combat: false,
             supply_affordable: false,
             supply_delivery_steps: 2,
+            realized_delivery: None,
+            route_supply_by_objective: false,
             supply_force_gain: 0.0,
             assets: vec![TabletopAssetSpec {
                 id: 111,
@@ -784,6 +809,8 @@ pub fn standard_tabletop_suite() -> Vec<OperationsTabletopScenario> {
             producible_ground_combat: true,
             supply_affordable: true,
             supply_delivery_steps: 1,
+            realized_delivery: None,
+            route_supply_by_objective: false,
             supply_force_gain: 340.0,
             assets: vec![TabletopAssetSpec {
                 id: 121,
@@ -816,6 +843,8 @@ pub fn standard_tabletop_suite() -> Vec<OperationsTabletopScenario> {
             producible_ground_combat: true,
             supply_affordable: false,
             supply_delivery_steps: 1,
+            realized_delivery: None,
+            route_supply_by_objective: false,
             supply_force_gain: 0.0,
             assets: vec![TabletopAssetSpec {
                 id: 131,
@@ -849,7 +878,36 @@ pub fn simulate_tabletop_episode(
     actor_update_index: u64,
 ) -> Result<OperationsEpisode, String> {
     validate_model(model).map_err(|e| format!("invalid operations policy: {e}"))?;
-    let horizon_ticks = (scenario.max_steps as u64) * scenario.decision_interval_ticks;
+    let horizon_ticks = (scenario.max_steps as u64)
+        .checked_mul(scenario.decision_interval_ticks)
+        .filter(|&ticks| ticks > 0 && scenario.max_steps <= MAX_STEPS_PER_EPISODE)
+        .ok_or("invalid tabletop horizon")?;
+    if scenario.supply_delivery_steps == 0
+        || matches!(
+            scenario.realized_delivery,
+            Some(TabletopDeliveryOutcome::ReadyAfter(0))
+        )
+    {
+        return Err("tabletop delivery delays must be positive".into());
+    }
+    let calibrated = scenario.realized_delivery.is_some();
+    let scoped = scenario.route_supply_by_objective;
+    let schedule_delivery = |step: usize, deadline, destination| {
+        let forecast = step.saturating_add(scenario.supply_delivery_steps);
+        if !scenario.supply_affordable || forecast >= deadline {
+            return None;
+        }
+        let ready_at = match scenario.realized_delivery {
+            Some(TabletopDeliveryOutcome::ReadyAfter(delay)) => step.saturating_add(delay),
+            Some(TabletopDeliveryOutcome::NoReadyAssembly) => deadline,
+            None => forecast,
+        };
+        Some(PendingTabletopDelivery {
+            resolves_at: ready_at.min(deadline),
+            arrived: ready_at < deadline,
+            destination,
+        })
+    };
 
     let mut available_force = scenario.initial_ready_force;
     let mut asset_defended = vec![false; scenario.assets.len()];
@@ -861,7 +919,8 @@ pub fn simulate_tabletop_episode(
     let mut raid_destroyed = false;
     let mut raid_active = false;
     let mut recon_arrives_step: Option<usize> = None;
-    let mut pending_delivery: Option<(usize, usize)> = None;
+    let mut pending_deliveries: Vec<PendingTabletopDelivery> = Vec::new();
+    let mut assigned_force = BTreeMap::<ObjectiveId, f64>::new();
     let mut recent_delivery_arrived = false;
     let mut recent_report_at_risk = false;
 
@@ -872,14 +931,24 @@ pub fn simulate_tabletop_episode(
         let mut step_reward = 0.0_f64;
 
         // 1. Resolve incoming delivery or recon completion at start of step.
-        if let Some((arrives, _)) = pending_delivery
-            && step_idx >= arrives
-        {
-            available_force += scenario.supply_force_gain;
-            recent_delivery_arrived = true;
-            pending_delivery = None;
-            step_reward += 0.2;
-        }
+        pending_deliveries.retain(|delivery| {
+            if step_idx < delivery.resolves_at {
+                return true;
+            }
+            if delivery.arrived {
+                if let Some(objective) = delivery.destination {
+                    *assigned_force.entry(objective).or_default() += scenario.supply_force_gain;
+                } else {
+                    available_force += scenario.supply_force_gain;
+                }
+                recent_delivery_arrived = true;
+                step_reward += 0.2;
+            } else {
+                recent_report_at_risk = true;
+                step_reward -= 0.7;
+            }
+            false
+        });
         if let Some(arrives) = recon_arrives_step
             && step_idx >= arrives
         {
@@ -894,22 +963,24 @@ pub fn simulate_tabletop_episode(
             if asset_destroyed[i] || asset_defended[i] || step_idx >= asset.deadline_step {
                 continue;
             }
-            let eta = if available_force >= asset.required_force {
+            let objective = ObjectiveId(asset.id);
+            let required = (asset.required_force - assigned_force.get(&objective).copied().unwrap_or_default()).max(0.0);
+            let eta = if available_force >= required {
                 1.0
             } else {
                 (scenario.supply_delivery_steps as f64)
                     * (scenario.decision_interval_ticks as f64 / 30.0)
             };
             candidates.push(ObjectiveCandidate {
-                id: ObjectiveId(asset.id),
+                id: objective,
                 kind: ObjectiveKind::DefendAsset,
                 strategic_value: asset.strategic_value * f64::from(scenario.defense_priority) / 100.0,
                 critical_defense_urgency: asset.threat_urgency,
                 protected_asset: Some(UnitId(asset.id)),
                 deadline: Tick((asset.deadline_step as u64) * scenario.decision_interval_ticks),
-                required_force_value: asset.required_force,
+                required_force_value: required,
                 required_capabilities: vec![Capability::GroundCombat],
-                matched_capabilities: if available_force > 0.0 {
+                matched_capabilities: if available_force > 0.0 || assigned_force.contains_key(&objective) {
                     vec![Capability::GroundCombat]
                 } else {
                     vec![]
@@ -928,22 +999,24 @@ pub fn simulate_tabletop_episode(
             && step_idx < raid.deadline_step
         {
             if raid_discovered {
-                let eta = if available_force >= raid.required_force {
+                let objective = ObjectiveId(raid.id);
+                let required = (raid.required_force - assigned_force.get(&objective).copied().unwrap_or_default()).max(0.0);
+                let eta = if available_force >= required {
                     1.0
                 } else {
                     (scenario.supply_delivery_steps as f64)
                         * (scenario.decision_interval_ticks as f64 / 30.0)
                 };
                 candidates.push(ObjectiveCandidate {
-                    id: ObjectiveId(raid.id),
+                    id: objective,
                     kind: ObjectiveKind::Raid,
                     strategic_value: raid.strategic_value * f64::from(scenario.raid_priority) / 100.0,
                     critical_defense_urgency: 0,
                     protected_asset: None,
                     deadline: Tick((raid.deadline_step as u64) * scenario.decision_interval_ticks),
-                    required_force_value: raid.required_force,
+                    required_force_value: required,
                     required_capabilities: vec![Capability::GroundCombat],
-                    matched_capabilities: if available_force > 0.0 {
+                    matched_capabilities: if available_force > 0.0 || assigned_force.contains_key(&objective) {
                         vec![Capability::GroundCombat]
                     } else {
                         vec![]
@@ -991,7 +1064,7 @@ pub fn simulate_tabletop_episode(
             raid_priority: scenario.raid_priority,
             active_defend_missions: asset_defended.iter().filter(|d| **d).count() as u32,
             active_raid_present: raid_active,
-            pending_supply_requests: u32::from(pending_delivery.is_some()),
+            pending_supply_requests: pending_deliveries.len() as u32,
             recent_delivery_arrived,
             recent_report_at_risk,
             anonymous_or_stale_contacts: anon_count,
@@ -1004,6 +1077,9 @@ pub fn simulate_tabletop_episode(
             .map_err(|e| format!("operations decision error: {e}"))?;
         recent_delivery_arrived = false;
         recent_report_at_risk = false;
+        let free_needed = |objective: ObjectiveId, total: f64| {
+            (total - assigned_force.get(&objective).copied().unwrap_or_default()).max(0.0)
+        };
 
         // 3. Apply chosen action.
         match decision.action {
@@ -1015,22 +1091,22 @@ pub fn simulate_tabletop_episode(
                         .enumerate()
                         .find(|(_, a)| a.id == obj_id.0)
                 {
-                    if available_force >= asset.required_force {
-                        available_force -= asset.required_force;
+                    let needed = free_needed(obj_id, asset.required_force);
+                    if available_force >= needed {
+                        available_force -= needed;
                         asset_defended[idx] = true;
                         step_reward += if asset.threat_urgency > 0 { 0.8 } else { 0.3 };
-                    } else if pending_delivery.is_none() && scenario.producible_ground_combat {
-                        if scenario.supply_affordable
-                            && step_idx + scenario.supply_delivery_steps < asset.deadline_step
-                        {
-                            pending_delivery =
-                                Some((step_idx + scenario.supply_delivery_steps, decision.action));
-                            step_reward += 0.15;
+                    } else if !scoped && pending_deliveries.is_empty() && scenario.producible_ground_combat {
+                        if let Some(delivery) = schedule_delivery(step_idx, asset.deadline_step, None) {
+                            pending_deliveries.push(delivery);
+                            if !calibrated {
+                                step_reward += 0.15;
+                            }
                         } else {
                             recent_report_at_risk = true;
                             step_reward -= 0.7;
                         }
-                    } else {
+                    } else if !scoped {
                         step_reward -= 0.25;
                     }
                 } else {
@@ -1042,29 +1118,29 @@ pub fn simulate_tabletop_episode(
                     && !raid_destroyed
                     && raid_discovered
                 {
-                    if available_force >= raid.required_force {
+                    let objective = ObjectiveId(raid.id);
+                    if available_force >= free_needed(objective, raid.required_force) {
                         if !scenario.supply_affordable && raid.threat_value > available_force * 1.4 {
                             available_force = 0.0;
                             step_reward -= 0.9;
                         } else {
                             raid_destroyed = true;
                             raid_active = true;
-                            available_force -= raid.required_force * 0.5;
+                            available_force -= free_needed(objective, raid.required_force * 0.5);
                             step_reward += raid.strategic_value / 600.0;
                         }
-                    } else if pending_delivery.is_none() && scenario.producible_ground_combat {
-                        if scenario.supply_affordable
-                            && step_idx + scenario.supply_delivery_steps < raid.deadline_step
-                        {
+                    } else if !scoped && pending_deliveries.is_empty() && scenario.producible_ground_combat {
+                        if let Some(delivery) = schedule_delivery(step_idx, raid.deadline_step, None) {
+                            pending_deliveries.push(delivery);
                             raid_active = true;
-                            pending_delivery =
-                                Some((step_idx + scenario.supply_delivery_steps, decision.action));
-                            step_reward += 0.15;
+                            if !calibrated {
+                                step_reward += 0.15;
+                            }
                         } else {
                             recent_report_at_risk = true;
                             step_reward -= 0.7;
                         }
-                    } else {
+                    } else if !scoped {
                         step_reward -= 0.25;
                     }
                 } else {
@@ -1082,16 +1158,49 @@ pub fn simulate_tabletop_episode(
             ACTION_DEFER => {
                 if scenario.arch == TabletopArch::UnaffordableOrLateDefer {
                     step_reward += 0.35;
-                } else if pending_delivery.is_some()
+                } else if !pending_deliveries.is_empty()
                     || recon_arrives_step.is_some()
                     || decision.forced()
                 {
-                    step_reward += 0.05;
+                    if !calibrated {
+                        step_reward += 0.05;
+                    }
                 } else {
                     step_reward -= 0.15;
                 }
             }
             _ => unreachable!(),
+        }
+
+        if scoped && scenario.producible_ground_combat {
+            // One new admission per poll. Forecasts and legal objective
+            // evidence determine eligibility. A defer override admits none.
+            let agreement = decision.action == decision.teacher_action;
+            let admission = ctx.candidates.iter().filter(|candidate| {
+                (agreement || Some(candidate.id) == decision.selected_objective)
+                    && candidate.kind != ObjectiveKind::Recon
+                    && candidate.required_force_value > available_force
+                    && !pending_deliveries.iter().any(|paid| paid.destination == Some(candidate.id))
+                    && match candidate.kind {
+                        ObjectiveKind::DefendAsset => scenario.assets.iter().enumerate()
+                            .any(|(i, asset)| asset.id == candidate.id.0 && !asset_defended[i]),
+                        ObjectiveKind::Raid => !raid_destroyed,
+                        _ => false,
+                    }
+            }).filter_map(|candidate| {
+                let deadline = (candidate.deadline.0 / scenario.decision_interval_ticks) as usize;
+                schedule_delivery(step_idx, deadline, Some(candidate.id)).map(|delivery| {
+                    let priority = if candidate.kind == ObjectiveKind::DefendAsset {
+                        scenario.defense_priority
+                    } else {
+                        scenario.raid_priority
+                    };
+                    (std::cmp::Reverse(priority), deadline, candidate.id, delivery)
+                })
+            }).min_by_key(|(priority, deadline, objective, _)| (*priority, *deadline, *objective));
+            if let Some((_, _, _, delivery)) = admission {
+                pending_deliveries.push(delivery);
+            }
         }
 
         // 4. Resolve enemy attacks scheduled for this step.
@@ -1107,6 +1216,13 @@ pub fn simulate_tabletop_episode(
             }
         }
 
+        // An unresolved request whose exclusive deadline equals the horizon
+        // has no following observation. Price the expiry in terminal credit.
+        if step_idx + 1 == scenario.max_steps {
+            step_reward -= 0.7 * pending_deliveries.iter().filter(|delivery| {
+                !delivery.arrived && delivery.resolves_at == scenario.max_steps
+            }).count() as f64;
+        }
         total_reward += step_reward;
         steps.push(OperationsStep {
             tick: tick.0,

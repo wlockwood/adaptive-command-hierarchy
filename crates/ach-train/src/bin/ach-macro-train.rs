@@ -1,7 +1,7 @@
 //! CLI for exact 4-arm counterfactual macro-plan collection, fitting, and sweeps.
 use ach_train::counterfactual::{
-    CONSTANT_PLANS, CollectConfig, CounterfactualDataset, DatasetEvalSummary, FitConfig,
-    SweepCandidateSummary, SweepConfig, collect_dataset, ensure_compatible_datasets,
+    BucketSummary, CONSTANT_PLANS, CollectConfig, CounterfactualDataset, DatasetEvalSummary,
+    FitConfig, SweepCandidateSummary, SweepConfig, collect_dataset, ensure_compatible_datasets,
     fit_counterfactual, load_dataset, save_dataset, sweep_counterfactual,
 };
 use ach_train::gradient::CounterfactualLoss;
@@ -224,6 +224,21 @@ fn prepare_new_dir(out: &Path) -> Result<(), String> {
     fs::create_dir(out).map_err(|e| format!("create output dir {}: {e}", out.display()))
 }
 
+fn constant_rates(bucket: &BucketSummary) -> String {
+    CONSTANT_PLANS
+        .iter()
+        .map(|(name, _)| {
+            let key = if bucket.constant_availability[*name].fallback > 0 {
+                format!("{name}_or_first_legal")
+            } else {
+                (*name).to_owned()
+            };
+            format!("{key}={:.1}%", bucket.policies[&key].win_rate * 100.0)
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn print_eval_line(label: &str, eval: &DatasetEvalSummary) {
     let o = &eval.overall;
     let p = &o.policies;
@@ -234,17 +249,14 @@ fn print_eval_line(label: &str, eval: &DatasetEvalSummary) {
         .unwrap_or_default();
     let orc = &o.oracle_by_win_then_score;
     println!(
-        "{label:5} (n={:4}): lrn={:5.2}%/{:5.1} ({:+.2}%/{:+.1} vs {}) | dir={:5.2}% scr={:5.2}% pin={:5.2}% reg={:5.2}%{} | orc={:5.2}%/{:5.1} | acts={:?}",
+        "{label:5} (n={:4}): lrn={:5.2}%/{:5.1} ({:+.2}%/{:+.1} vs {}) | {}{} | orc={:5.2}%/{:5.1} | acts={:?}",
         o.count,
         lrn.win_rate * 100.0,
         lrn.mean_score,
         eval.gain_over_best_global_win_rate * 100.0,
         eval.gain_over_best_global_score,
         o.best_global_constant.plan,
-        p["direct"].win_rate * 100.0,
-        p["screen"].win_rate * 100.0,
-        p["pincer"].win_rate * 100.0,
-        p["regroup"].win_rate * 100.0,
+        constant_rates(o),
         coord,
         orc.win_rate * 100.0,
         orc.mean_score,
@@ -259,11 +271,7 @@ fn print_stratum_breakdown(label: &str, eval: &DatasetEvalSummary) {
         let lrn = &p["learned"];
         let bg = &bucket.best_global_constant;
         let orc = &bucket.oracle_by_win_then_score;
-        let acts: String = CONSTANT_PLANS
-            .iter()
-            .map(|(n, _)| format!("{}:{:4.0}%", &n[..3], p[*n].win_rate * 100.0))
-            .collect::<Vec<_>>()
-            .join(" ");
+        let acts = constant_rates(bucket);
         println!(
             "  {key:24} (n={:3}): lrn={:5.1}%/{:5.1} vs {:7}={:5.1}%/{:5.1} | {acts} | orc={:5.1}%",
             bucket.count,

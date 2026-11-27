@@ -463,6 +463,20 @@ impl OpeningHost {
                 .identity
                 .as_ref()
                 .is_some_and(|name| snapshot.profiles.contains_key(name))
+        }) || self.team.missions().iter().any(|(_, order, status, _)| {
+            order.kind == MissionKind::Raid
+                && !status.terminal()
+                && snapshot.tick < order.deadline.min(order.expires)
+                && order.target.is_some_and(|target| {
+                    snapshot.contacts.iter().any(|contact| {
+                        contact.id == target
+                            && contact.health_fraction.is_none_or(|health| health > 0.)
+                            && contact
+                                .identity
+                                .as_ref()
+                                .is_some_and(|name| snapshot.profiles.contains_key(name))
+                    })
+                })
         });
         let urgent_defense = snapshot.current_contacts().any(|contact| {
             let damaging = contact

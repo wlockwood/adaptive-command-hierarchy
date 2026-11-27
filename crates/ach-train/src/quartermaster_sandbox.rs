@@ -27,7 +27,7 @@ use std::{
 
 pub const REWARD_CONTRACT: &str = "ach-quartermaster-tabletop-temporal-v1";
 pub const HORIZON_SECONDS: u64 = 300;
-const DECISION_SECONDS: u64 = 5;
+pub const DEFAULT_DECISION_SECONDS: u64 = 5;
 const POLICY_TICKS_PER_SECOND: u64 = 30;
 const FORECAST_SECONDS: f64 = 12.0;
 const ENERGY_STALL_WEIGHT: f64 = 2.0;
@@ -160,6 +160,9 @@ pub struct SandboxScenarios {
     fixtures: Vec<Fixture>,
     projects: [Project; 4],
     manifest_sha256: String,
+    assembly_seconds: u64,
+    decision_seconds: u64,
+    reward_contract: String,
 }
 
 impl SandboxScenarios {
@@ -232,7 +235,47 @@ impl SandboxScenarios {
             fixtures,
             projects,
             manifest_sha256: sha256(&bytes),
+            assembly_seconds: 0,
+            decision_seconds: DEFAULT_DECISION_SECONDS,
+            reward_contract: REWARD_CONTRACT.into(),
         })
+    }
+
+    pub fn with_assembly_seconds(mut self, seconds: u64) -> Result<Self, String> {
+        if !(1..=120).contains(&seconds) {
+            return Err("assembly delay must be in 1..=120 seconds".into());
+        }
+        self.assembly_seconds = seconds;
+        self.update_reward_contract();
+        Ok(self)
+    }
+
+    pub fn with_decision_seconds(mut self, seconds: u64) -> Result<Self, String> {
+        if !(1..=30).contains(&seconds) {
+            return Err("decision interval must be in 1..=30 seconds".into());
+        }
+        self.decision_seconds = seconds;
+        self.update_reward_contract();
+        Ok(self)
+    }
+
+    fn update_reward_contract(&mut self) {
+        self.reward_contract = if self.assembly_seconds == 0 {
+            REWARD_CONTRACT.into()
+        } else {
+            format!(
+                "ach-quartermaster-tabletop-assembly-v1-{}s",
+                self.assembly_seconds
+            )
+        };
+        if self.decision_seconds != DEFAULT_DECISION_SECONDS {
+            self.reward_contract
+                .push_str(&format!("-decision-{}s", self.decision_seconds));
+        }
+    }
+
+    pub fn reward_contract(&self) -> &str {
+        &self.reward_contract
     }
 
     pub fn manifest_sha256(&self) -> &str {
@@ -376,8 +419,11 @@ impl SandboxScenarios {
             .initial_resources
             .scale(0.65 + rng.next_unit() * 0.45);
         Ok(SandboxScenario {
-            key: format!("{}-{}-{seed}-{index}", REWARD_CONTRACT, fixture.id),
+            key: format!("{}-{}-{seed}-{index}", self.reward_contract, fixture.id),
             fixture_id: fixture.id.clone(),
+            reward_contract: self.reward_contract.clone(),
+            assembly_seconds: self.assembly_seconds,
+            decision_seconds: self.decision_seconds,
             policy_seed: rng.next_u64(),
             stocks,
             capacity: ResourceAmount::new(stocks.metal.max(525.0), stocks.energy.max(1800.0)),
@@ -421,6 +467,9 @@ struct Node {
 pub struct SandboxScenario {
     key: String,
     fixture_id: String,
+    reward_contract: String,
+    assembly_seconds: u64,
+    decision_seconds: u64,
     policy_seed: u64,
     stocks: ResourceAmount,
     capacity: ResourceAmount,
@@ -470,11 +519,11 @@ impl SandboxScenario {
             pair_key: self.key.clone(),
             side: 0,
             horizon_ticks: HORIZON_SECONDS * POLICY_TICKS_PER_SECOND,
-            decision_interval_ticks: DECISION_SECONDS * POLICY_TICKS_PER_SECOND,
+            decision_interval_ticks: self.decision_seconds * POLICY_TICKS_PER_SECOND,
             actor_update_index: update,
             feature_schema: investment::INVESTMENT_SCHEMA.into(),
             action_names: investment::ACTION_NAMES.map(str::to_owned).into(),
-            reward_contract: REWARD_CONTRACT.into(),
+            reward_contract: self.reward_contract.clone(),
             reward: Some(outcome.score),
             rejected_orders: 0,
             unresolved_jobs: 0,
@@ -489,8 +538,8 @@ impl SandboxScenario {
             pair_key: self.key.clone(),
             side: 0,
             horizon_ticks: HORIZON_SECONDS * POLICY_TICKS_PER_SECOND,
-            decision_interval_ticks: DECISION_SECONDS * POLICY_TICKS_PER_SECOND,
-            reward_contract: REWARD_CONTRACT.into(),
+            decision_interval_ticks: self.decision_seconds * POLICY_TICKS_PER_SECOND,
+            reward_contract: self.reward_contract.clone(),
             reward: Some(outcome.score),
             rejected_orders: 0,
             unresolved_jobs: 0,
@@ -505,8 +554,9 @@ impl SandboxScenario {
     ) -> Result<(SandboxOutcome, Vec<OpeningStep>), String> {
         let mut state = Economy::new(self);
         let mut temporal = TemporalOpening::new(1).map_err(err)?;
-        let mut steps =
-            Vec::with_capacity(actor.map_or(0, |_| (HORIZON_SECONDS / DECISION_SECONDS) as usize));
+        let mut steps = Vec::with_capacity(actor.map_or(0, |_| {
+            HORIZON_SECONDS.div_ceil(self.decision_seconds) as usize
+        }));
         let mut rng = InvestmentRng::new(self.policy_seed);
         for second in 0..HORIZON_SECONDS {
             state.observe(self, second);
@@ -520,7 +570,7 @@ impl SandboxScenario {
                 .map_err(err)?;
             let income = state.income(self);
             state.schedule_factory(self, second, income)?;
-            if second % DECISION_SECONDS == 0 {
+            if second.is_multiple_of(self.decision_seconds) {
                 let context = state.context(self, second, income)?;
                 let action = if let Some(actor) = actor {
                     let decision =
@@ -613,6 +663,12 @@ struct FactoryJob {
     job: Job,
 }
 
+struct FactoryAssembly {
+    ready_at: u64,
+    request_deadline: u64,
+    product: Product,
+}
+
 struct Economy {
     stocks: ResourceAmount,
     capacity: ResourceAmount,
@@ -623,6 +679,7 @@ struct Economy {
     construction_spent: ResourceAmount,
     working: Option<Construction>,
     producing: Option<FactoryJob>,
+    assembling: VecDeque<FactoryAssembly>,
     pending: VecDeque<Demand>,
     next_request: usize,
     wind_index: usize,
@@ -653,6 +710,7 @@ impl Economy {
             construction_spent: ResourceAmount::default(),
             working: None,
             producing: None,
+            assembling: VecDeque::new(),
             pending: VecDeque::new(),
             next_request: 0,
             wind_index: 0,
@@ -814,9 +872,14 @@ impl Economy {
         }
         let old_len = self.pending.len();
         self.pending.retain(|request| {
-            request
-                .product
-                .is_some_and(|product| second + product.seconds.ceil() as u64 <= request.deadline)
+            request.product.is_some_and(|product| {
+                let release = second + product.seconds.ceil() as u64;
+                if scenario.assembly_seconds == 0 {
+                    release <= request.deadline
+                } else {
+                    release + scenario.assembly_seconds < request.deadline
+                }
+            })
         });
         self.refused += (old_len - self.pending.len()) as u32;
         if self.producing.is_none() {
@@ -1058,10 +1121,23 @@ impl Economy {
                 .as_ref()
                 .is_none_or(|interval| !interval.contains(&(second + 1)));
             if work.job.remaining <= 1e-9 && can_release {
-                self.mobile.push(work.job.product);
-                self.deliveries += 1;
+                if scenario.assembly_seconds == 0 {
+                    self.mobile.push(work.job.product);
+                    self.deliveries += 1;
+                } else {
+                    self.assembling.push_back(FactoryAssembly {
+                        ready_at: second + 1 + scenario.assembly_seconds,
+                        request_deadline: work.deadline,
+                        product: work.job.product,
+                    });
+                }
                 self.producing = None;
             }
+        }
+        while self.assembling.front().is_some_and(|unit| unit.ready_at <= second + 1) {
+            let unit = self.assembling.pop_front().expect("assembly was due");
+            self.mobile.push(unit.product);
+            self.deliveries += usize::from(unit.ready_at < unit.request_deadline);
         }
     }
 

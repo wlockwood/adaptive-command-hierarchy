@@ -60,6 +60,47 @@ fn observed_delivery_requires_feasible_supply_and_omits_default_off() {
 }
 
 #[test]
+fn surplus_reserve_reuse_is_opt_in_and_requires_observed_delivery() {
+    let mut value = wire(true);
+    assert!(value.get("reuse_surplus_reserve").is_none());
+    value["reuse_surplus_reserve"] = json!(true);
+    let config: OpeningConfig = serde_json::from_value(value.clone()).unwrap();
+    assert!(config.validate().unwrap_err().0.contains("requires observed capability delivery"));
+    value["observed_capability_delivery"] = json!(true);
+    let config: OpeningConfig = serde_json::from_value(value).unwrap();
+    config.validate().unwrap();
+}
+
+#[test]
+fn surplus_operations_poll_requires_explicit_reuse_and_an_actor() {
+    let mut value = wire(true);
+    assert!(value.get("poll_operations_on_surplus").is_none());
+    value["poll_operations_on_surplus"] = json!(true);
+    value["observed_capability_delivery"] = json!(true);
+    let validate = |value: &Value| {
+        serde_json::from_value::<OpeningConfig>(value.clone())
+            .unwrap()
+            .validate()
+    };
+    assert!(
+        validate(&value)
+            .unwrap_err()
+            .0
+            .contains("require reserve reuse")
+    );
+    value["reuse_surplus_reserve"] = json!(true);
+    assert!(
+        validate(&value)
+            .unwrap_err()
+            .0
+            .contains("and an Operations policy")
+    );
+    value["operations_policy_per_side"] =
+        json!([ach_core::operations_policy::identity_model().unwrap(), null]);
+    validate(&value).unwrap();
+}
+
+#[test]
 fn learned_operations_is_side_scoped_and_validates_the_checkpoint() {
     let model = ach_core::operations_policy::identity_model().unwrap();
     let mut value = wire(true);

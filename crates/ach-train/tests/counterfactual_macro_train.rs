@@ -345,6 +345,45 @@ fn masked_constant_reports_its_fallback_and_availability() {
     assert_eq!(json["constant_availability"]["pincer"]["fallback"], 1);
 }
 
+#[test]
+fn fit_cli_prints_fallbacks_for_masked_constants() {
+    let dir = temp_dir("cf-cli-masked");
+    let train = build_xor_trap_dataset(12, 11, "train");
+    let mut dev = build_xor_trap_dataset(12, 19, "dev");
+    dev.rows[0].mask[2] = false;
+    dev.rows[0].arms[2] = None;
+    let train_path = dir.join("train.json");
+    let dev_path = dir.join("dev.json");
+    ach_train::counterfactual::save_dataset(&train_path, &train).unwrap();
+    ach_train::counterfactual::save_dataset(&dev_path, &dev).unwrap();
+
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_ach-macro-train"))
+        .arg("fit")
+        .arg("--train")
+        .arg(train_path)
+        .arg("--dev")
+        .arg(dev_path)
+        .args([
+            "--epochs",
+            "2",
+            "--restarts",
+            "1",
+            "--research-only",
+            "--out",
+        ])
+        .arg(dir.join("fit"))
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(stdout.contains("pincer_or_first_legal="), "{stdout}");
+    fs::remove_dir_all(dir).unwrap();
+}
+
 fn synthetic_defend_and_raid_configs() -> [EpisodeConfig; 2] {
     let mut base = EpisodeConfig::default();
     base.name = "cf_defend_fixture".into();

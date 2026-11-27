@@ -6,6 +6,280 @@ mod capability_allowance_host_tests;
 fn fixture() -> (OpeningHost, ActorSnapshot) {
     fixture_config(|_| {}, |_| {})
 }
+
+#[test]
+fn released_surplus_becomes_free_reserve_only_after_confirmed_zero_shortfall() {
+    check_surplus_reserve_handoff(false);
+}
+
+#[test]
+fn surplus_release_wakes_operations_before_allocation_and_keeps_regular_cadence() {
+    check_surplus_reserve_handoff(true);
+}
+
+fn check_surplus_reserve_handoff(poll_on_surplus: bool) {
+    let (mut h, mut s) = fixture();
+    h.capability_supply = h.capability_supply.take().map(|r| {
+        r.with_observed_delivery(true)
+            .with_surplus_reuse(true)
+            .with_surplus_operations_poll(poll_on_surplus)
+    });
+    let operations = h.operations.as_mut().unwrap();
+    operations
+        .set_learned_policy(ach_core::operations_policy::identity_model().unwrap())
+        .unwrap();
+    operations.update(&mut h.team, &s).unwrap();
+    let index = one(&mut h, &s);
+    let row = h.capability_supply.as_ref().unwrap().work[&index]
+        .row
+        .clone();
+    hold(&mut h, &s, index);
+    let work = h
+        .capability_supply
+        .as_mut()
+        .unwrap()
+        .work
+        .get_mut(&index)
+        .unwrap();
+    work.row.sequence = Some(789);
+    work.row.state = CapabilityWorkState::EmittedUnresolved;
+    h.bridge
+        .register_production(ConstructionSubmission {
+            job: row.job,
+            builder: row.offer.key.producer,
+            definition: row.offer.key.definition.clone(),
+            deadline: row.offer.expires,
+            proposal: ProposalId(789),
+            sequence: 789,
+            tick: s.tick,
+        })
+        .unwrap();
+    let unit = UnitId(199);
+    let project = ach_core::opening::ConstructionId(900);
+    for event in [
+        E::Accepted,
+        E::Ordered { project },
+        E::Placed {
+            project,
+            frame: unit,
+        },
+        E::Progress {
+            project,
+            progress: 1.,
+            spent: row.offer.cost,
+        },
+        E::Completed {
+            project,
+            frame: unit,
+        },
+    ] {
+        h.bridge.record(row.job, s.tick, event).unwrap();
+    }
+    let station = h.team.opening_assembly_region(row.platoon).unwrap().center;
+    let add = |s: &mut ActorSnapshot, id, definition: &str| {
+        let profile = &s.profiles[definition];
+        s.units.push(OwnUnit {
+            id,
+            definition: definition.into(),
+            position: station,
+            health: profile.health,
+            max_health: profile.health,
+            active: true,
+            role: UnitRole::Combat,
+            range: profile.range,
+            speed: profile.speed,
+        });
+    };
+    add(&mut s, unit, &row.offer.key.definition);
+    let support = [UnitId(200), UnitId(201)];
+    for id in support {
+        add(&mut s, id, "armpw");
+    }
+    s.tick = Tick(2);
+    let step = h.team.step(&s, &AdapterFeedback::default()).unwrap();
+    h.observe_purchased_delivery(
+        &s,
+        &AdapterFeedback::default(),
+        &step.decision,
+        &step.commands,
+    )
+    .unwrap();
+    let reserve = |h: &OpeningHost, s: &ActorSnapshot| {
+        h.operations
+            .as_ref()
+            .unwrap()
+            .project_candidates(&h.team, s)
+            .unwrap()
+            .ranking_input
+            .available_force_value
+    };
+    let with_support = reserve(&h, &s);
+    assert!(with_support > 0.);
+    for id in support {
+        h.team.transfer_reserve(id, row.platoon, s.tick).unwrap();
+    }
+    s.tick = Tick(3);
+    let step = h.team.step(&s, &AdapterFeedback::default()).unwrap();
+    let feedback = AdapterFeedback {
+        commands: step
+            .commands
+            .iter()
+            .filter(|p| support.contains(&p.command.unit()))
+            .map(|p| CommandResult {
+                proposal: p.id,
+                accepted: true,
+                reason: None,
+            })
+            .collect(),
+        ..Default::default()
+    };
+    s.tick = Tick(4);
+    let step = h.team.step(&s, &feedback).unwrap();
+    h.observe_purchased_delivery(&s, &feedback, &step.decision, &step.commands)
+        .unwrap();
+    assert_eq!(reserve(&h, &s), 0., "live request still owns the paid unit");
+    h.operations
+        .as_mut()
+        .unwrap()
+        .update(&mut h.team, &s)
+        .unwrap();
+    let views = h.capability_views(&s).unwrap();
+    let view = views
+        .iter()
+        .find(|v| v.mission == row.binding.mission)
+        .unwrap();
+    assert_eq!(view.ready_shortfall, Some(0.));
+    let auth = h.ledger.authorization(AuthorizationId(1)).unwrap().clone();
+    h.capability_supply
+        .as_mut()
+        .unwrap()
+        .sync_requests(0, s.tick, &auth, &views);
+
+    for u in s.units.iter_mut().filter(|u| support.contains(&u.id)) {
+        u.health = u.max_health * 0.25;
+    }
+    s.tick = Tick(5);
+    let step = h.team.step(&s, &AdapterFeedback::default()).unwrap();
+    h.observe_purchased_delivery(
+        &s,
+        &AdapterFeedback::default(),
+        &step.decision,
+        &step.commands,
+    )
+    .unwrap();
+    assert_eq!(
+        reserve(&h, &s),
+        0.,
+        "a stale zero shortfall cannot release the unit"
+    );
+
+    for u in s.units.iter_mut().filter(|u| support.contains(&u.id)) {
+        u.health = u.max_health;
+    }
+    s.tick = Tick(6);
+    let step = h.team.step(&s, &AdapterFeedback::default()).unwrap();
+    h.observe_purchased_delivery(
+        &s,
+        &AdapterFeedback::default(),
+        &step.decision,
+        &step.commands,
+    )
+    .unwrap();
+    assert!(
+        reserve(&h, &s) > 0.,
+        "closed, satisfied defense should release its paid reserve"
+    );
+    assert_eq!(
+        h.operations.as_ref().unwrap().learned_poll_due(s.tick),
+        poll_on_surplus
+    );
+    h.refresh_operations_policy_supply(&s);
+    let operations = h.operations.as_mut().unwrap();
+    let events = operations.update(&mut h.team, &s).unwrap();
+    let polls: Vec<_> = events
+        .iter()
+        .filter(|event| event.event == "opening_learned_operations")
+        .collect();
+    assert_eq!(polls.len(), usize::from(poll_on_surplus));
+    if let Some(event) = polls.first() {
+        let poll: ach_core::operations_policy::OperationsPolicyDecision =
+            serde_json::from_str(&event.detail).unwrap();
+        assert_eq!(poll.tick, s.tick);
+        let feature = ach_core::operations_policy::INPUT_NAMES
+            .iter()
+            .position(|&name| name == "available_force_scale")
+            .unwrap();
+        assert!(poll.inputs[feature] > 0.);
+        assert_eq!(poll.action, poll.teacher_action);
+    }
+    assert!(!operations.learned_poll_due(s.tick));
+    assert!(!operations.learned_poll_due(Tick(30)));
+    assert!(operations.learned_poll_due(Tick(31)));
+    assert_eq!(
+        observe(&mut h, &s, index),
+        CapabilityWorkState::SurplusReserve
+    );
+    assert_eq!(
+        h.capability_supply
+            .as_ref()
+            .unwrap()
+            .pending_value(row.platoon),
+        0.
+    );
+    let delivery = h
+        .capability_supply
+        .as_ref()
+        .unwrap()
+        .report()
+        .observed_delivery
+        .unwrap();
+    assert_eq!(delivery.surplus_reserve.len(), 1);
+    assert_eq!(delivery.surplus_reserve[0].unit, unit);
+    assert!(
+        delivery
+            .deliveries
+            .iter()
+            .filter(|fact| fact.job == row.job)
+            .all(|fact| !fact.ready_for_request)
+    );
+
+    for u in s.units.iter_mut().filter(|u| support.contains(&u.id)) {
+        u.health = u.max_health * 0.25;
+    }
+    s.tick = Tick(7);
+    let step = h.team.step(&s, &AdapterFeedback::default()).unwrap();
+    h.observe_purchased_delivery(
+        &s,
+        &AdapterFeedback::default(),
+        &step.decision,
+        &step.commands,
+    )
+    .unwrap();
+    h.operations
+        .as_mut()
+        .unwrap()
+        .update(&mut h.team, &s)
+        .unwrap();
+    let views = h.capability_views(&s).unwrap();
+    h.capability_supply
+        .as_mut()
+        .unwrap()
+        .sync_requests(0, s.tick, &auth, &views);
+    s.tick = Tick(8);
+    let step = h.team.step(&s, &AdapterFeedback::default()).unwrap();
+    h.observe_purchased_delivery(
+        &s,
+        &AdapterFeedback::default(),
+        &step.decision,
+        &step.commands,
+    )
+    .unwrap();
+    assert!(
+        reserve(&h, &s) > 0.,
+        "a renewed request cannot reclaim past surplus"
+    );
+}
+
 fn fixture_config(
     configure: impl FnOnce(&mut OpeningConfig),
     configure_host: impl FnOnce(&mut OpeningHost),
@@ -740,6 +1014,7 @@ fn observed_delivery_keeps_purchased_force_pending_until_assembly() {
 #[test]
 fn learned_operations_prioritizes_only_legal_new_raid_work() {
     use ach_core::operations_policy::{ACTION_DEFER, ACTION_RAID_PRIMARY, FEATURE_COUNT, zeroed_model};
+    let mut exercised_override = false;
     for choice in [ACTION_DEFER, ACTION_RAID_PRIMARY] {
         let (mut host, mut snapshot) = fixture();
         let mut policy = zeroed_model(0).unwrap();
@@ -761,7 +1036,13 @@ fn learned_operations_prioritizes_only_legal_new_raid_work() {
         assert_eq!(decision.action, choice);
         let missions = host.team.missions();
         assert_eq!(missions.iter().filter(|(_, order, ..)| order.kind == MissionKind::Defend).count(), 2);
-        let scopes = host.learned_supply_scope(&snapshot).unwrap();
+        let scopes = host.learned_supply_scope(&snapshot);
+        if decision.action == decision.teacher_action {
+            assert!(scopes.is_none());
+            continue;
+        }
+        exercised_override = true;
+        let scopes = scopes.unwrap();
         if choice == ACTION_RAID_PRIMARY {
             let raid = &missions.iter().find(|(_, order, ..)| order.kind == MissionKind::Raid).unwrap().1;
             assert_eq!(raid.target, Some(UnitId(250)));
@@ -773,6 +1054,7 @@ fn learned_operations_prioritizes_only_legal_new_raid_work() {
             assert!(missions.iter().all(|(_, order, ..)| order.kind != MissionKind::Raid));
         }
     }
+    assert!(exercised_override);
 }
 
 #[test]
@@ -1018,6 +1300,106 @@ fn observed_delivery_timeline(revise_before_arrival: bool) {
     if let Some(path) = std::env::var_os("ACH_OPERATIONS_SOURCE_TRACE") {
         std::fs::write(path, serde_json::to_vec_pretty(&trace).unwrap()).unwrap();
     }
+}
+
+#[test]
+fn construction_escort_reports_stay_out_of_paid_delivery_source_trace() {
+    use crate::opening::{ConstructionSecurityConfig, ProtectedSiteRequest};
+
+    let (mut h, mut s) = fixture();
+    h.capability_supply = h
+        .capability_supply
+        .take()
+        .map(|runtime| runtime.with_observed_delivery(true));
+    let builder = UnitId(170);
+    let frame = UnitId(171);
+    let position = Point2::new(s.map_size.x * 0.5, s.map_size.z * 0.5);
+    for (id, name, role, active) in [
+        (builder, "armcom", UnitRole::Builder, true),
+        (frame, "armmex", UnitRole::Structure, false),
+    ] {
+        let p = &s.profiles[name];
+        s.units.push(OwnUnit {
+            id,
+            definition: name.into(),
+            position,
+            health: p.health,
+            max_health: p.health,
+            active,
+            role,
+            range: p.range,
+            speed: p.speed,
+        });
+    }
+    s.tick = Tick(2);
+    h.team.step(&s, &AdapterFeedback::default()).unwrap();
+    let operations = h.operations.as_mut().unwrap();
+    operations
+        .update_construction_security(
+            &mut h.team,
+            &s,
+            &[ProtectedSiteRequest {
+                job: JobId(123),
+                builder,
+                definition: "armmex".into(),
+                position,
+                frame: Some(frame),
+                finished: false,
+                completed: false,
+            }],
+            &ConstructionSecurityConfig::default(),
+        )
+        .unwrap();
+    let (guard, order, _, _) = h
+        .team
+        .missions()
+        .into_iter()
+        .find(|(id, ..)| operations.is_construction_guard(*id))
+        .expect("a live construction escort");
+    assert_eq!(order.kind, MissionKind::Defend);
+
+    s.tick = Tick(3);
+    let mut step = h.team.step(&s, &AdapterFeedback::default()).unwrap();
+    let guard_decision = step
+        .decision
+        .platoons
+        .iter_mut()
+        .find(|p| p.platoon == guard)
+        .unwrap();
+    guard_decision.decision.reports = vec![MissionReport {
+        mission: order.key(),
+        status: MissionStatus::Active,
+        kind: ReportKind::Status,
+        feasibility: Feasibility::Feasible,
+        basis: Basis::Rule,
+        progress: 0.,
+        blocker: None,
+        recommended: None,
+        terminal_reason: None,
+    }];
+    h.observe_purchased_delivery(
+        &s,
+        &AdapterFeedback::default(),
+        &step.decision,
+        &step.commands,
+    )
+    .unwrap();
+    let report = h
+        .capability_supply
+        .as_ref()
+        .unwrap()
+        .report()
+        .observed_delivery
+        .unwrap();
+    assert!(report.feedback.iter().any(|event| event.platoon == guard));
+    assert!(
+        report
+            .source_trace
+            .unwrap()
+            .events
+            .iter()
+            .all(|event| event.fact["platoon"] != guard.0)
+    );
 }
 
 #[test]

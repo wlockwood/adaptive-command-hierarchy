@@ -749,6 +749,11 @@ def audit_source_trace(trace_bytes):
                 source = fact["source"]
                 if (source and source["sequence"] == report["sequence"]
                         and source["observed_at"] == report["observed_at"]):
+                    # Opening reconnaissance workers can report Hold without a
+                    # registered delivery mission or authority over paid work.
+                    if mission not in missions and fact["scope"].get("kind") == "hold":
+                        continue
+                    require(mission in missions, "delivery report lacks a registered mission")
                     recorded = missions[mission]
                     require(fact["platoon"] == recorded["platoon"]
                             and mission_key(source["scope"]["mission"]) == mission
@@ -788,7 +793,14 @@ def audit_source_trace(trace_bytes):
                 require(objective is None if action == 0 else
                         candidates.get(str(objective), {}).get("front") == ("defend", "defend", "raid", "recon")[action - 1],
                         "learned decision lacks its actor-visible candidate")
-                policy = fact
+                # Earlier captures bound admissions to every selector poll.
+                applies_override = fact.get("applies_override", True)
+                if "applies_override" in fact:
+                    teacher = fact["teacher_action"]
+                    require(integer(teacher) and teacher < len(mask) and mask[teacher] is True
+                            and applies_override is (action != teacher),
+                            "Operations override does not match the teacher comparison")
+                policy = fact if applies_override else None
             else:
                 raise InvalidEvidence(f"unknown source event kind {kind}")
         complete({"defend", "raid"} <= fronts.keys(), "missing two actor-visible mission fronts")

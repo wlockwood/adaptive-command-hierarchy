@@ -4,20 +4,50 @@ use ach_core::operations_policy::{
 };
 use ach_core::platoon_policy::PolicyBehavior;
 use ach_train::operations_ppo::{
-    OperationsPpoConfig, OperationsPpoState, OperationsTabletopScenario, evaluate_tabletop_suite,
-    simulate_tabletop_episode, standard_tabletop_suite,
+    OperationsPpoConfig, OperationsPpoState, OperationsTabletopScenario, TabletopArch,
+    TabletopDeliveryOutcome, evaluate_tabletop_suite, simulate_tabletop_episode,
+    standard_tabletop_suite,
 };
 use minibar::learn::content_hash::sha256;
+use serde::Deserialize;
 use std::{fs, path::PathBuf};
 
-const USAGE: &str = "Usage: ach-operations-ppo NEW_OUTPUT_DIRECTORY [SEED] [UPDATES]";
+const USAGE: &str =
+    "Usage: ach-operations-ppo NEW_OUTPUT_DIRECTORY [SEED] [UPDATES] [DELIVERY_CALIBRATION.json]";
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DeliveryCalibration {
+    horizon_steps: usize,
+    forecast_steps: usize,
+    outcomes: Vec<TabletopDeliveryOutcome>,
+    #[serde(default)]
+    route_supply_by_objective: bool,
+}
+
+impl DeliveryCalibration {
+    fn validate(&self) -> Result<(), &'static str> {
+        if !(8..=64).contains(&self.horizon_steps)
+            || !(1..self.horizon_steps).contains(&self.forecast_steps)
+            || !(1..=256).contains(&self.outcomes.len())
+            || self.outcomes.iter().any(|outcome| matches!(
+                outcome, TabletopDeliveryOutcome::ReadyAfter(delay) if !(1..=128).contains(delay)
+            ))
+        {
+            return Err("invalid Operations delivery calibration horizon, forecast or outcome");
+        }
+        Ok(())
+    }
+}
 
 fn panel(
     rng: &mut OperationsRng,
     base: &[OperationsTabletopScenario],
     repeats: usize,
+    calibration: Option<&DeliveryCalibration>,
 ) -> Vec<OperationsTabletopScenario> {
     let mut scenarios = Vec::with_capacity(base.len() * repeats);
+    let mut delivery_rng = OperationsRng::new(rng.state() ^ 0x361f_d080_d925_012c);
     for repeat in 0..repeats {
         for scenario in base {
             let mut row = scenario.clone();
@@ -34,6 +64,30 @@ fn panel(
                 raid.strategic_value *= scale();
                 raid.required_force *= scale();
                 raid.threat_value *= scale();
+            }
+            if row.arch == TabletopArch::ProducibleSupplyDelivery
+                && let Some(calibration) = calibration
+            {
+                row.route_supply_by_objective = calibration.route_supply_by_objective;
+                if row.route_supply_by_objective {
+                    let mut secondary = row.assets[0].clone();
+                    secondary.id += 1;
+                    secondary.strategic_value *= 0.65;
+                    row.assets.push(secondary);
+                }
+                for asset in &mut row.assets {
+                    asset.attack_arrives_step = (asset.attack_arrives_step
+                        * calibration.horizon_steps)
+                        .div_ceil(row.max_steps);
+                    asset.deadline_step = calibration.horizon_steps;
+                }
+                if let Some(raid) = &mut row.raid {
+                    raid.deadline_step = calibration.horizon_steps;
+                }
+                row.max_steps = calibration.horizon_steps;
+                row.supply_delivery_steps = calibration.forecast_steps;
+                let index = (delivery_rng.next_unit() * calibration.outcomes.len() as f64) as usize;
+                row.realized_delivery = Some(calibration.outcomes[index]);
             }
             scenarios.push(row);
         }
@@ -59,20 +113,47 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map(|arg| arg.to_string_lossy().parse())
         .transpose()?
         .unwrap_or(60);
+    let calibration_bytes = args.next().map(fs::read).transpose()?;
     if args.next().is_some() || !(1..=512).contains(&updates) {
         return Err(USAGE.into());
     }
+    let calibration: Option<DeliveryCalibration> = calibration_bytes
+        .as_deref()
+        .map(serde_json::from_slice)
+        .transpose()?;
+    if let Some(profile) = &calibration {
+        profile.validate()?;
+    }
     fs::create_dir(&output)?;
+    if let Some(bytes) = &calibration_bytes {
+        fs::write(output.join("delivery-calibration.json"), bytes)?;
+    }
     let suite = standard_tabletop_suite();
-    let contract = "ops-tabletop-v2";
+    let contract = if calibration.as_ref().is_some_and(|p| p.route_supply_by_objective) {
+        "ops-tabletop-scoped-delivery-v1"
+    } else if calibration.is_some() {
+        "ops-tabletop-calibrated-delivery-v1"
+    } else {
+        "ops-tabletop-v2"
+    };
     let repeats = 6;
     let episodes_per_update = suite.len() * repeats;
     let train_seed = seed ^ 0x392a_f778_d4e1_a2f0;
     let validation_seed = seed ^ 0x4b81_6884_706b_f215;
     let holdout_seed = seed ^ 0x9915_bd6c_e88b_3ad7;
     let mut environments = OperationsRng::new(train_seed);
-    let validation = panel(&mut OperationsRng::new(validation_seed), &suite, 8);
-    let holdout = panel(&mut OperationsRng::new(holdout_seed), &suite, 32);
+    let validation = panel(
+        &mut OperationsRng::new(validation_seed),
+        &suite,
+        8,
+        calibration.as_ref(),
+    );
+    let holdout = panel(
+        &mut OperationsRng::new(holdout_seed),
+        &suite,
+        32,
+        calibration.as_ref(),
+    );
     let mut config = OperationsPpoConfig::new(contract);
     config.critic_learning_rate = 0.01;
     config.entropy_coefficient = 0.025;
@@ -97,7 +178,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for update in 0..updates {
         state.budget_mut().reserve(episodes_per_update as u64)?;
         let mut batch = Vec::with_capacity(episodes_per_update);
-        for (index, entry) in panel(&mut environments, &suite, repeats).iter().enumerate() {
+        for (index, entry) in panel(&mut environments, &suite, repeats, calibration.as_ref())
+            .iter()
+            .enumerate()
+        {
             batch.push(simulate_tabletop_episode(
                 entry,
                 state.actor(),
@@ -121,12 +205,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let checkpoint = selected.to_json()?;
     fs::write(output.join("actor.json"), &actor)?;
     fs::write(output.join("checkpoint.json"), &checkpoint)?;
+    let delivery_holdout: Vec<_> = holdout
+        .iter()
+        .filter(|row| row.arch == TabletopArch::ProducibleSupplyDelivery)
+        .cloned()
+        .collect();
     let report = serde_json::json!({
         "schema": "ach-operations-sandbox-report-v1",
         "evidence_class": "tabletop_development",
         "reward_contract": contract,
         "actor_sha256": sha256(&actor),
         "checkpoint_sha256": sha256(checkpoint.as_bytes()),
+        "delivery_calibration_sha256": calibration_bytes.as_deref().map(sha256),
         "episodes": state.budget().completed(), "updates": updates,
         "seed": seed, "train_seed": train_seed, "validation_seed": validation_seed,
         "selected_update": selected.updates(), "initial_score": initial,
@@ -138,6 +228,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "seed": holdout_seed, "cases": holdout.len(),
             "candidate_score": evaluate_tabletop_suite(selected.actor(), &holdout, contract)?,
             "baseline_score": evaluate_tabletop_suite(&identity, &holdout, contract)?,
+            "supply_regime": {
+                "cases": delivery_holdout.len(),
+                "baseline_score": evaluate_tabletop_suite(&identity, &delivery_holdout, contract)?,
+                "candidate_score": evaluate_tabletop_suite(selected.actor(), &delivery_holdout, contract)?,
+            },
         },
     });
     fs::write(

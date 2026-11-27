@@ -16,6 +16,16 @@ pub struct ObservedDeliveryReport {
     pub native_launches_truncated: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_trace: Option<OperationsDeliverySourceTrace>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub surplus_reserve: Vec<SurplusReserveRelease>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SurplusReserveRelease {
+    pub job: JobId,
+    pub unit: UnitId,
+    pub mission: MissionKey,
+    pub tick: Tick,
 }
 
 /// Source-grounding wire. Capture is passive and uses the actor's observation
@@ -56,6 +66,8 @@ struct TrackedTransfer {
 
 #[derive(Clone, Default)]
 pub(super) struct ObservedDeliveryRuntime {
+    reuse_surplus_reserve: bool,
+    poll_operations_on_surplus: bool,
     transfers: BTreeMap<UnitId, TrackedTransfer>,
     arrivals: BTreeMap<UnitId, DeliveryAssembly>,
     ready: BTreeMap<UnitId, Option<MissionKey>>,
@@ -68,6 +80,7 @@ pub(super) struct ObservedDeliveryRuntime {
     source_events: Vec<OperationsDeliverySourceEvent>,
     source_keys: BTreeSet<String>,
     post_effect_reported: BTreeSet<JobId>,
+    surplus_reserve: BTreeMap<JobId, SurplusReserveRelease>,
     source_tick: Tick,
     source_truncated: bool,
 }
@@ -87,6 +100,7 @@ impl ObservedDeliveryRuntime {
                 overflow: self.source_truncated || self.native_launches_truncated,
                 events: self.source_events.clone(),
             }),
+            surplus_reserve: self.surplus_reserve.values().cloned().collect(),
         }
     }
 
@@ -115,6 +129,10 @@ impl ObservedDeliveryRuntime {
 
     pub(super) fn ready_for(&self, unit: UnitId, mission: MissionKey) -> bool {
         self.ready.get(&unit) == Some(&Some(mission))
+    }
+
+    pub(super) fn released_as_surplus(&self, job: JobId) -> bool {
+        self.surplus_reserve.contains_key(&job)
     }
 
     pub(super) fn fulfilled(&self, binding: &supply::DemandBinding) -> bool {
@@ -219,7 +237,8 @@ impl ObservedDeliveryRuntime {
                 let job = host.bridge.job(work.row.job)?;
                 let release =
                     DeliveryRelease::from_factory_job(host.side, work.row.sequence?, job)?;
-                Some((release.product, (work, release)))
+                (!self.released_as_surplus(work.row.job))
+                    .then_some((release.product, (work, release)))
             })
             .collect();
         self.transfers.retain(|unit, _| released.contains_key(unit));
@@ -300,12 +319,11 @@ impl ObservedDeliveryRuntime {
                 _ => (DeliveryMembership::Unknown, None, None),
             };
             let binding = &work.row.binding;
+            let request = runtime.requests.get(&(work.row.platoon, binding.mission));
             let current_binding = if self.ready_for(unit, binding.mission) {
                 Some(binding)
             } else {
-                runtime
-                    .requests
-                    .get(&(work.row.platoon, binding.mission))
+                request
                     .filter(|request| !request.demand.canceled || self.fulfilled(binding))
                     .map(|request| &request.demand.binding)
             };
@@ -394,7 +412,7 @@ impl ObservedDeliveryRuntime {
             // achieved request closes, while its mission and unit scope live.
             let prior = self.ready.get(&unit).copied().flatten();
             let still_assigned = mission.is_some_and(|m| Some(m.mission) == prior)
-                && transfer.is_some_and(|event| {
+                && transfer.as_ref().is_some_and(|event| {
                     host.team.roster().token(unit).is_some_and(|token| {
                         token.owner == event.scope.owner && token.epoch == event.scope.epoch
                     })
@@ -415,6 +433,37 @@ impl ObservedDeliveryRuntime {
                     || previous.handoff_at != fact.handoff_at
                     || previous.ready_for_request != fact.ready_for_request
             });
+            // Surrendering unassigned work permanently ends its original delivery
+            // chain. New assignments go through the ordinary roster and reset path.
+            if self.reuse_surplus_reserve
+                && transfer.is_none()
+                && fact.membership == DeliveryMembership::Reserve
+                && fact.disposition == CapabilityDeliveryDisposition::HistoricalBinding
+                && fact.release_timely == Some(true)
+                && !fact.deadline_elapsed
+                && host.team.opening_member_ready(unit)
+                && request.is_some_and(|r| {
+                    r.demand.binding.request == binding.request
+                        && r.demand.canceled
+                        && r.raw == Some(0.)
+                })
+                && s.own(unit)
+                    .is_some_and(|u| u.active && u.health.is_finite() && u.health > 0.)
+                && host.operations.as_ref().is_some_and(|op| {
+                    op.defense_confirmed_satisfied(&host.team, s, work.row.platoon, binding.mission)
+                })
+            {
+                self.ready.remove(&unit);
+                self.surplus_reserve.insert(
+                    fact.job,
+                    SurplusReserveRelease {
+                        job: fact.job,
+                        unit,
+                        mission: binding.mission,
+                        tick: s.tick,
+                    },
+                );
+            }
             let first_contribution = fact.contribution.is_some()
                 && !self
                     .deliveries
@@ -448,6 +497,23 @@ impl CapabilitySupplyRuntime {
 
     pub(in crate::opening::runner) fn with_observed_delivery(mut self, enabled: bool) -> Self {
         self.observed_delivery = enabled.then(ObservedDeliveryRuntime::default);
+        self
+    }
+
+    pub(in crate::opening::runner) fn with_surplus_reuse(mut self, enabled: bool) -> Self {
+        if let Some(delivery) = &mut self.observed_delivery {
+            delivery.reuse_surplus_reserve = enabled;
+        }
+        self
+    }
+
+    pub(in crate::opening::runner) fn with_surplus_operations_poll(
+        mut self,
+        enabled: bool,
+    ) -> Self {
+        if let Some(delivery) = &mut self.observed_delivery {
+            delivery.poll_operations_on_surplus = enabled;
+        }
         self
     }
     pub(super) fn request_allowed(&self, mission: MissionKey) -> bool {
@@ -563,11 +629,13 @@ impl OpeningHost {
                 ach_core::operations_policy::OperationsPolicyDecision,
             >(&row.detail)
             {
+                let mut fact = serde_json::json!(decision);
+                fact["applies_override"] = (decision.action != decision.teacher_action).into();
                 trace.source_event(
                     s.tick,
                     "policy",
                     format!("policy:{}", s.tick.0),
-                    serde_json::json!(decision),
+                    fact,
                 );
             }
         }
@@ -587,13 +655,20 @@ impl OpeningHost {
             self.capability_supply = Some(runtime);
             return Ok(());
         };
+        let previous_surplus = delivery.surplus_reserve.len();
         delivery.observe(&runtime, self, s, feedback, decision, commands);
         let result = (|| {
             if let Some(operations) = &mut self.operations {
+                if delivery.poll_operations_on_surplus
+                    && delivery.surplus_reserve.len() > previous_surplus
+                {
+                    operations.request_surplus_poll(s.tick);
+                }
                 operations.set_observed_supply_readiness(delivery.ready.clone());
                 let bound_missions: BTreeMap<UnitId, MissionKey> = runtime
                     .work
                     .values()
+                    .filter(|work| !delivery.released_as_surplus(work.row.job))
                     .filter(|work| {
                         !matches!(
                             work.row.state,
@@ -623,6 +698,18 @@ impl OpeningHost {
                     .into_iter()
                     .filter(|(_, _, status, _)| !status.terminal())
                     .filter_map(|(platoon, order, _, _)| {
+                        let prior = self.delivery_feedback.current_binding(platoon, order.key());
+                        let binding_compatible = |b: &supply::DemandBinding| {
+                            prior.is_none_or(|p| {
+                                b.request == p.request
+                                    && b.requester == p.requester
+                                    && b.epoch == p.epoch
+                                    && b.authorization == p.authorization
+                                    && b.issued == p.issued
+                                    && b.revision >= p.revision
+                                    && b.expires <= p.expires
+                            })
+                        };
                         let arrived_binding = delivery
                             .latest
                             .values()
@@ -631,6 +718,8 @@ impl OpeningHost {
                                     && fact.binding.mission == order.key()
                                     && fact.ready_for_request
                                     && fact.binding_current
+                                    && fact.observed_at < fact.binding.expires
+                                    && binding_compatible(&fact.binding)
                             })
                             .max_by_key(|fact| {
                                 (
@@ -650,6 +739,7 @@ impl OpeningHost {
                                     fact.platoon == platoon
                                         && fact.binding.mission == order.key()
                                         && fact.binding_current
+                                        && binding_compatible(&fact.binding)
                                 })
                                 .max_by_key(|fact| (fact.binding.revision, fact.job.0))
                                 .map(|fact| fact.binding.clone())
@@ -660,8 +750,9 @@ impl OpeningHost {
                                     .requests
                                     .get(&(platoon, order.key()))
                                     .filter(|request| {
-                                        !request.demand.canceled
-                                            || delivery.fulfilled(&request.demand.binding)
+                                        (!request.demand.canceled
+                                            || delivery.fulfilled(&request.demand.binding))
+                                            && binding_compatible(&request.demand.binding)
                                     })
                                     .map(|request| request.demand.binding.clone())
                             })
@@ -730,29 +821,33 @@ impl OpeningHost {
                             }) && delivery.post_effect_reported.insert(product.job)
                         });
                     if significant || first_post_effect {
-                        if let Some(report) = &decision.sequenced_report {
-                            delivery.source_event(
-                                s.tick,
-                                "report",
-                                format!(
-                                    "report:{}:{}:{}",
-                                    platoon.0, decision.current.mission.revision, report.sequence
-                                ),
-                                serde_json::json!({
-                                    "platoon": platoon, "scope": decision.current, "report": report,
-                                    "source": decision.report_source,
-                                }),
-                            );
-                        }
-                        if decision.sequenced_report.is_some() || decision.report_source.is_none() {
-                            delivery.source_event(
-                                s.tick,
-                                "decision",
-                                format!("decision:{}:{}", platoon.0, s.tick.0),
-                                serde_json::json!({
-                                    "platoon": platoon, "decision": decision,
-                                }),
-                            );
+                        // Construction guards remain in runtime feedback. They
+                        // have no registered mission in the paid-delivery trace.
+                        if !operations.is_construction_guard(platoon) {
+                            if let Some(report) = &decision.sequenced_report {
+                                delivery.source_event(
+                                    s.tick,
+                                    "report",
+                                    format!(
+                                        "report:{}:{}:{}",
+                                        platoon.0, decision.current.mission.revision, report.sequence
+                                    ),
+                                    serde_json::json!({
+                                        "platoon": platoon, "scope": decision.current, "report": report,
+                                        "source": decision.report_source,
+                                    }),
+                                );
+                            }
+                            if decision.sequenced_report.is_some() || decision.report_source.is_none() {
+                                delivery.source_event(
+                                    s.tick,
+                                    "decision",
+                                    format!("decision:{}:{}", platoon.0, s.tick.0),
+                                    serde_json::json!({
+                                        "platoon": platoon, "decision": decision,
+                                    }),
+                                );
+                            }
                         }
                         if delivery.feedback.len() < CAPTURE_LIMIT {
                             delivery.feedback.push(ObservedDeliveryFeedback {

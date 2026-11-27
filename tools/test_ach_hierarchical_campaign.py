@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 from tools import ach_hierarchical_campaign as campaign
+from tools.ach_hierarchical_grounding import physical_objective_evidence
 
 
 class GroundingGateTests(unittest.TestCase):
@@ -42,6 +43,32 @@ class GroundingGateTests(unittest.TestCase):
     def test_gain_cannot_replace_a_previously_successful_objective(self):
         panel = self.panel()
         panel[0]["both"]["successful_objectives"] = [["destroy", 5]]
+        self.assertEqual(campaign.score_panel(panel)["promote"], [])
+
+    def test_site_identity_survives_native_unit_renumbering(self):
+        def evidence(unit, x):
+            success = {"kind": "protect_until", "target": unit}
+            objective = {"physical_success": True, "mission": {"success": success}}
+            owned = {"unit": unit, "definition": "armmex", "role": "structure",
+                     "position": {"x": x, "z": 864.0}, "active": True, "health": 300.0}
+            sides = [{"side": 0, "units": [owned], "jobs": []},
+                     {"side": 1, "units": [], "jobs": []}]
+            return physical_objective_evidence(sides, [objective])
+
+        self.assertEqual(evidence(4294967317, 1216.0), evidence(4294967323, 1216.0))
+        self.assertNotEqual(evidence(4294967317, 1216.0), evidence(4294967317, 1120.0))
+
+    def test_destroyed_site_requires_a_completed_enemy_build_with_a_position(self):
+        objectives = [{"physical_success": True, "mission": {"success": {"kind": "destroy", "target": 9}}}]
+        building = {"frame": 9, "definition": "armlab", "requested_position": {"x": 72, "z": 64},
+                    "completed_tick": 42, "activated": True}
+        sides = [{"side": 0, "units": [], "jobs": []}, {"side": 1, "units": [], "jobs": [building]}]
+        self.assertEqual(physical_objective_evidence(sides, objectives),
+                         ([("destroy", 1, "armlab", 72, 64)], []))
+        building["requested_position"] = None
+        self.assertEqual(physical_objective_evidence(sides, objectives), ([], [("destroy", 9)]))
+        panel = self.panel()
+        panel[0]["both"]["unresolved_objective_targets"] = [("destroy", 9)]
         self.assertEqual(campaign.score_panel(panel)["promote"], [])
 
     def test_incomplete_matrix_is_rejected(self):

@@ -26,6 +26,7 @@ pub enum CapabilityWorkState {
     FullWorkUnreleased,
     ReleasedUnenrolled,
     ReleasedReserve,
+    SurplusReserve,
     ResetPending,
     AwaitingAssembly,
     ReadyForRequest,
@@ -36,7 +37,11 @@ impl CapabilityWorkState {
     fn suppresses_duplicate(self) -> bool {
         !matches!(
             self,
-            Self::RetiredUnsubmitted | Self::ReadyForRequest | Self::ReadyElsewhere | Self::Lost
+            Self::RetiredUnsubmitted
+                | Self::ReadyForRequest
+                | Self::ReadyElsewhere
+                | Self::SurplusReserve
+                | Self::Lost
         )
     }
 }
@@ -231,10 +236,18 @@ impl CapabilitySupplyRuntime {
             self.truncated = true;
         }
     }
+    fn work_suppresses_duplicate(&self, work: &BoundWork) -> bool {
+        work.row.state.suppresses_duplicate()
+            && self
+                .observed_delivery
+                .as_ref()
+                .is_none_or(|delivery| !delivery.released_as_surplus(work.row.job))
+    }
+
     fn pending_value(&self, platoon: PlatoonId) -> f64 {
         self.work
             .values()
-            .filter(|w| w.row.platoon == platoon && w.row.state.suppresses_duplicate())
+            .filter(|w| w.row.platoon == platoon && self.work_suppresses_duplicate(w))
             .filter(|w| {
                 self.observed_delivery
                     .as_ref()
@@ -443,14 +456,20 @@ impl CapabilitySupplyRuntime {
                     match job.frame() {
                         Some(unit) if self.losses.is_destroyed(unit) => CapabilityWorkState::Lost,
                         Some(unit) if s.own(unit).is_some_and(|u| u.active && u.health > 0.) => {
+                            let surplus = self
+                                .observed_delivery
+                                .as_ref()
+                                .is_some_and(|delivery| delivery.released_as_surplus(work.row.job));
                             match host.team.assignments().assignment(unit) {
                                 None => CapabilityWorkState::ReleasedUnenrolled,
+                                Some(None) if surplus => CapabilityWorkState::SurplusReserve,
                                 Some(None) => CapabilityWorkState::ReleasedReserve,
                                 Some(Some(_)) if !host.team.opening_member_ready(unit) => {
                                     CapabilityWorkState::ResetPending
                                 }
                                 Some(Some(id)) => {
-                                    let same = id == work.row.platoon
+                                    let same = !surplus
+                                        && id == work.row.platoon
                                         && host.team.missions().iter().any(|(p, m, status, _)| {
                                             *p == id
                                                 && !status.terminal()
@@ -497,13 +516,25 @@ impl CapabilitySupplyRuntime {
 
 impl OpeningHost {
     pub(super) fn refresh_operations_policy_supply(&mut self, s: &ActorSnapshot) {
+        if self.capability_supply.is_none()
+            || !self
+                .operations
+                .as_ref()
+                .is_some_and(|op| op.learned_poll_due(s.tick))
+        {
+            return;
+        }
+        let supply_funded = self
+            .capability_military_remaining(s.tick)
+            .is_some_and(|remaining| remaining.metal > 0. && remaining.energy > 0.);
         let (Some(operations), Some(runtime)) = (&mut self.operations, &self.capability_supply) else {
             return;
         };
-        if !operations.learned_poll_due(s.tick) { return }
-        let pending = runtime.work.values().filter(|w| {
-            w.row.state.suppresses_duplicate() && s.tick < w.row.binding.expires
-        }).count() as u32;
+        let pending = runtime
+            .work
+            .values()
+            .filter(|w| runtime.work_suppresses_duplicate(w) && s.tick < w.row.binding.expires)
+            .count() as u32;
         let (arrived, at_risk) = runtime.recent_operations_feedback(s.tick);
         let pending_by_platoon = self
             .team
@@ -514,6 +545,7 @@ impl OpeningHost {
         operations.observe_learned_supply(
             s,
             &runtime.products,
+            supply_funded,
             pending,
             arrived,
             at_risk,
@@ -522,7 +554,7 @@ impl OpeningHost {
     }
 
     fn learned_supply_scope(&self, s: &ActorSnapshot) -> Option<BTreeSet<MissionKey>> {
-        let operations = self.operations.as_ref().filter(|op| op.learned_policy_active())?;
+        let operations = self.operations.as_ref().filter(|op| op.learned_policy_overrides_script())?;
         Some(self.team.missions().into_iter()
             .filter(|(_, order, status, _)| !status.terminal() && operations.allows_new_supply(order, s))
             .map(|(_, order, ..)| order.key()).collect())

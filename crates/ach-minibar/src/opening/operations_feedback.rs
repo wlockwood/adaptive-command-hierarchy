@@ -202,6 +202,10 @@ impl OperationsFeedback {
         })
     }
 
+    pub fn current_binding(&self) -> Option<&DemandBinding> {
+        self.binding.as_ref()
+    }
+
     pub fn evaluate(&mut self, input: FeedbackInput<'_>) -> Result<FeedbackDecision, CoreError> {
         if input.order.key() != self.scope.mission
             || input.order.recipient != self.scope.owner

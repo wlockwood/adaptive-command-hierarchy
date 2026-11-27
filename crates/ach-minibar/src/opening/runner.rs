@@ -235,6 +235,12 @@ pub struct OpeningConfig {
     /// Count newly purchased capability only after observed post-reset arrival.
     #[serde(default, skip_serializing_if = "is_false")]
     pub observed_capability_delivery: bool,
+    /// Opt-in reuse of an unassigned paid release after its defense demand is satisfied.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub reuse_surplus_reserve: bool,
+    /// Let a configured Operations actor see a confirmed surplus release before allocation.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub poll_operations_on_surplus: bool,
     /// Frozen Operations selectors, one opt-in checkpoint per side.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operations_policy_per_side: Option<[Option<ach_core::policy::DensePolicy>; 2]>,
@@ -339,6 +345,16 @@ impl OpeningConfig {
             && !(0..2).any(|side| self.macro_for(side).is_some_and(|c| c.feasible_supply))
         {
             return Err(err("observed capability delivery requires feasible supply"));
+        }
+        if self.reuse_surplus_reserve && !self.observed_capability_delivery {
+            return Err(err("surplus reserve reuse requires observed capability delivery"));
+        }
+        if self.poll_operations_on_surplus
+            && (!self.reuse_surplus_reserve
+                || self.operations_policy_per_side.as_ref()
+                    .is_none_or(|actors| actors.iter().all(Option::is_none)))
+        {
+            return Err(err("surplus Operations polls require reserve reuse and an Operations policy"));
         }
         if self
             .capture_capability_supply_records
@@ -1085,6 +1101,8 @@ impl OpeningHost {
             Some(
                 capability_runner::CapabilitySupplyRuntime::new(products, revision)
                     .with_observed_delivery(config.observed_capability_delivery)
+                    .with_surplus_reuse(config.reuse_surplus_reserve)
+                    .with_surplus_operations_poll(config.poll_operations_on_surplus)
                     .with_capture_limit(config.capture_capability_supply_records)?,
             )
         } else {

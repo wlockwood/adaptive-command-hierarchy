@@ -36,16 +36,9 @@ impl OpeningOperations {
                 || order
                     .target
                     .is_some_and(|target| known_ground_supply_target(s, target));
-            let mut ready = Some(0.);
-            for unit in team.assignments().members(Some(id)) {
-                ready = ready
-                    .zip(self.ready_source_value(team, s, unit))
-                    .map(|(a, b)| a + b);
-            }
-            let gap = ground.then_some(ready).flatten().and_then(|value| {
-                let gap = (spec.desired_combat_value - value).max(0.);
-                gap.is_finite().then_some(gap)
-            });
+            let gap = ground
+                .then(|| self.ready_shortfall(team, s, spec))
+                .flatten();
             views.push(OpeningSupplyDemandView {
                 platoon: id,
                 mission: order.key(),
@@ -55,6 +48,49 @@ impl OpeningOperations {
             });
         }
         Ok(views)
+    }
+
+    fn ready_shortfall(
+        &self,
+        team: &TeamRuntime,
+        s: &ActorSnapshot,
+        spec: &PlatoonSpec,
+    ) -> Option<f64> {
+        let ready = team
+            .assignments()
+            .members(Some(spec.id))
+            .into_iter()
+            .try_fold(0., |sum, unit| {
+                Some(sum + self.ready_source_value(team, s, unit)?)
+            })?;
+        let gap = (spec.desired_combat_value - ready).max(0.);
+        gap.is_finite().then_some(gap)
+    }
+
+    pub(crate) fn defense_confirmed_satisfied(
+        &self,
+        team: &TeamRuntime,
+        s: &ActorSnapshot,
+        platoon: PlatoonId,
+        mission: MissionKey,
+    ) -> bool {
+        team.validate_opening_observation(s).is_ok()
+            && !self.is_construction_guard(platoon)
+            && team.missions().iter().any(|(id, order, status, _)| {
+                *id == platoon
+                    && order.key() == mission
+                    && !status.terminal()
+                    && order.kind == MissionKind::Defend
+                    && s.tick < order.expires.min(order.deadline)
+                    && order
+                        .target
+                        .and_then(|target| s.own(target))
+                        .is_some_and(|unit| unit.active && unit.health > 0.)
+            })
+            && self
+                .specs
+                .get(&platoon)
+                .is_some_and(|spec| self.ready_shortfall(team, s, spec) == Some(0.))
     }
 
     /// Mark the opt-in parent boundary before bootstrap can create objectives.

@@ -69,6 +69,8 @@ def score_panel(panel):
                 failures.append(f"{prefix}: elevated unserved delivery requests")
             if result["score"] < baseline["score"] - SCORE_EPSILON:
                 failures.append(f"{prefix}: score regressed against the matched baseline")
+            if result.get("unresolved_objective_targets"):
+                failures.append(f"{prefix}: unresolved physical objective identities")
             baseline_successes = set(map(tuple, baseline["successful_objectives"]))
             if not baseline_successes.issubset(map(tuple, result["successful_objectives"])):
                 failures.append(f"{prefix}: lost a baseline physical objective")
@@ -107,6 +109,38 @@ def resource_violations(sides):
     return violations
 
 
+def physical_objective_evidence(sides, objectives):
+    """Resolve targets inside their own native run before comparing arms."""
+    by_side = {side["side"]: side for side in sides}
+    owned_sites = {str(unit["unit"]): unit for unit in by_side[0]["units"]
+                   if unit["role"] in ("structure", "factory") and unit["active"] and unit["health"] > 0}
+    enemy_sites = {str(job["frame"]): job for job in by_side[1]["jobs"]
+                   if job["frame"] is not None and job["completed_tick"] is not None
+                   and job["requested_position"] is not None}
+    resolved, unresolved = set(), set()
+    for row in objectives:
+        if row["physical_success"] is not True:
+            continue
+        goal = row["mission"]["success"]
+        kind = goal["kind"]
+        if kind not in ("protect_until", "destroy"):
+            continue
+        target = goal["target"]
+        if kind == "protect_until":
+            evidence = owned_sites.get(str(target))
+            position = evidence["position"] if evidence else None
+            owner = 0
+        else:
+            evidence = enemy_sites.get(str(target))
+            position = evidence["requested_position"] if evidence else None
+            owner = 1
+        if position is None:
+            unresolved.add((kind, target))
+        else:
+            resolved.add((kind, owner, evidence["definition"], position["x"], position["z"]))
+    return sorted(resolved), sorted(unresolved)
+
+
 def summarize(result_path, scenario, output):
     result = read(result_path)
     if (result["name"], result["seed"], result["ticks"]) != (
@@ -143,16 +177,13 @@ def summarize(result_path, scenario, output):
                 for row in observed.get("deliveries", []) if row["ready_for_request"]}
     objectives = [{key: objective[key] for key in ("mission", "actor_status", "physical_success")}
                   for objective in side["objectives"]]
-    successful_objectives = sorted({
-        (success["kind"], success["target"])
-        for row in objectives if row["physical_success"] is True
-        for success in [row["mission"]["success"]] if success["kind"] in ("protect_until", "destroy")
-    })
+    successful_objectives, unresolved_objective_targets = physical_objective_evidence(sides, objectives)
     policy_events = (event["fact"] for event in (trace or {}).get("events", [])
                      if event["kind"] == "policy")
     return dict(score=side["temporal_score"]["total"] + len(successful_objectives),
                 temporal_score=side["temporal_score"], objectives=objectives,
                 successful_objectives=successful_objectives,
+                unresolved_objective_targets=unresolved_objective_targets,
                 casualties=sum(row["side"] == 0 for row in referee["casualties"]),
                 opponent_casualties=sum(row["side"] == 1 for row in referee["casualties"]),
                 resource_violations=resource_violations(sides), unserved_requests=len(pending - supplied),
@@ -262,8 +293,9 @@ def evaluate(opening, output, cases, baseline, candidates, run_command):
             for index, (row, expected) in enumerate(zip(registrations, expected_registrations), 1)):
         raise ValueError("native qualification ledger differs from the frozen matrix")
     report = score_panel(list(results.values()))
-    report.update(schema="ach-hierarchical-grounding-v1", cases=results, native_calls=calls,
-                  scoring={"temporal": TEMPORAL_SCORING, "per_distinct_physical_objective_success": 1},
+    report.update(schema="ach-hierarchical-grounding-v2", cases=results, native_calls=calls,
+                  scoring={"temporal": TEMPORAL_SCORING, "per_distinct_physical_objective_success": 1,
+                           "objective_identity": ["kind", "owner", "definition", "x", "z"]},
                   opening_sha256=opening_hash, qualification_sha256=qualification_hash,
                   native_ledger_sha256=sha256(ledger))
     persist(output / "report.json", report)

@@ -3,7 +3,7 @@
 use ach_core::{opening_investment, platoon_policy::PolicyBehavior, policy::DensePolicy};
 use ach_train::{
     opening_ppo::{OpeningPpoConfig, OpeningPpoState, ReferenceCache},
-    quartermaster_sandbox::{REWARD_CONTRACT, SandboxOutcome, SandboxScenarios},
+    quartermaster_sandbox::{DEFAULT_DECISION_SECONDS, SandboxOutcome, SandboxScenarios},
 };
 use minibar::learn::content_hash::sha256;
 use serde::Serialize;
@@ -16,11 +16,14 @@ use std::{
 };
 
 const HELP: &str = "ach-quartermaster-sandbox --out NEW_DIR [--fixtures DIR] [--seed N]
-    [--updates N] [--batch N] [--holdout N] [--benchmark-pairs N]
+    [--updates N] [--batch N] [--holdout N] [--benchmark-pairs N] [--assembly-seconds N]
+    [--decision-seconds N]
 
 Defaults: examples/quartermaster-stress, seed 17, 160 updates, 32 pairs/update,
 100 held-out pairs and 2000 benchmark pairs. Creates a fresh directory with
 an OpeningHost actor, PPO checkpoint and report. Uses the one-second tabletop.
+With --assembly-seconds, force becomes available after release and assembly.
+With --decision-seconds, set the investment poll interval (default 5 seconds).
 ";
 
 #[derive(Serialize)]
@@ -123,10 +126,21 @@ fn run() -> Result<(), String> {
     let batch = take_number(&mut flags, "--batch", 32, 64)?;
     let holdout = take_number(&mut flags, "--holdout", 100, 1000)?;
     let benchmark_pairs = take_number(&mut flags, "--benchmark-pairs", 2000, 25_000)?;
+    let assembly_seconds = take_number(&mut flags, "--assembly-seconds", 0, 120)?;
+    let decision_seconds = take_number(
+        &mut flags,
+        "--decision-seconds",
+        DEFAULT_DECISION_SECONDS,
+        30,
+    )?;
     if let Some(flag) = flags.keys().next() {
         return Err(format!("unknown flag {flag}"));
     }
-    let scenarios = SandboxScenarios::load(&fixtures)?;
+    let mut scenarios =
+        SandboxScenarios::load(&fixtures)?.with_decision_seconds(decision_seconds)?;
+    if assembly_seconds > 0 {
+        scenarios = scenarios.with_assembly_seconds(assembly_seconds)?;
+    }
     let initial = opening_investment::identity_model_with_margin(0.7).map_err(|e| e.to_string())?;
     let critic = DensePolicy::zeroed(
         opening_investment::INVESTMENT_SCHEMA,
@@ -135,7 +149,7 @@ fn run() -> Result<(), String> {
         0,
     )
     .map_err(|e| e.to_string())?;
-    let mut config = OpeningPpoConfig::new(REWARD_CONTRACT);
+    let mut config = OpeningPpoConfig::new(scenarios.reward_contract());
     config.actor_learning_rate = 0.004;
     config.critic_learning_rate = 0.006;
     config.epochs = 2;
@@ -217,7 +231,9 @@ fn run() -> Result<(), String> {
         "schema": "ach-quartermaster-sandbox-report-v1",
         "scope": "sandbox",
         "native_calls": 0,
-        "reward_contract": REWARD_CONTRACT,
+        "reward_contract": scenarios.reward_contract(),
+        "assembly_seconds": assembly_seconds,
+        "decision_seconds": decision_seconds,
         "build_identity": {
             "algorithm": "fnv1a64-path-and-content-v1",
             "ach": env!("ACH_BUILD_ACH_FINGERPRINT"),

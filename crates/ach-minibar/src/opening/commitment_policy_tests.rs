@@ -180,6 +180,39 @@ fn fixture_with_initial_sources(
 }
 
 #[test]
+fn operations_identity_preserves_scripted_supply_and_feedback_candidates() {
+    use ach_core::operations_policy::{OperationsPolicyDecision, identity_model};
+
+    let (scripted, team, snapshot) = fixture();
+    let (mut learned, _, _) = fixture();
+    learned
+        .set_learned_policy(identity_model().unwrap())
+        .unwrap();
+
+    let mut events = Vec::new();
+    learned
+        .poll_learned_policy(&team, &snapshot, &mut events)
+        .unwrap();
+    let decision: OperationsPolicyDecision = serde_json::from_str(&events[0].detail).unwrap();
+    assert_eq!(decision.action, decision.teacher_action);
+
+    let missions = team.missions();
+    assert!(missions.len() > 1);
+    for (_, order, ..) in missions {
+        assert_eq!(
+            learned.allows_new_supply(&order, &snapshot),
+            scripted.allows_new_supply(&order, &snapshot),
+            "identity changed supply eligibility for {:?}",
+            order.key()
+        );
+    }
+    assert_eq!(
+        learned.plan_candidates_for_feedback(&team, &snapshot),
+        scripted.plan_candidates_for_feedback(&team, &snapshot)
+    );
+}
+
+#[test]
 fn new_free_ground_member_prefers_one_raid_without_stealing_existing_primary_defenders() {
     let (mut ops, mut team, mut s) = fixture();
     let primary = team

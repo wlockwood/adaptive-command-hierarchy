@@ -142,6 +142,15 @@ impl OpeningOperations {
         team: &TeamRuntime,
         s: &ActorSnapshot,
     ) -> Result<super::operations_candidates::OperationsCandidateReport, CoreError> {
+        self.project_candidates_with_policy(team, s, self.learned.as_ref())
+    }
+
+    fn project_candidates_with_policy(
+        &self,
+        team: &TeamRuntime,
+        s: &ActorSnapshot,
+        policy: Option<&learned_operations::LearnedOperations>,
+    ) -> Result<super::operations_candidates::OperationsCandidateReport, CoreError> {
         use super::operations_candidates::{
             CandidateInputs, CandidateProjectionConfig, OperationBinding, ProductionFact,
             PublicTravel, ReadyForce, RouteFact, project_candidates,
@@ -170,9 +179,7 @@ impl OpeningOperations {
             if !seen_bindings.insert((kind, target)) {
                 continue;
             }
-            let pending = self
-                .learned
-                .as_ref()
+            let pending = policy
                 .and_then(|learned| learned.pending_by_platoon.get(&id).copied())
                 .unwrap_or(0.0);
             let ready_shortfall = self.specs.get(&id).and_then(|spec| {
@@ -331,7 +338,7 @@ impl OpeningOperations {
             }),
         };
         let empty = BTreeMap::<Capability, ProductionFact>::new();
-        let producible = self.learned.as_ref().map_or(&empty, |policy| &policy.production);
+        let producible = policy.map_or(&empty, |policy| &policy.production);
         let delivery_eta_seconds = if ready_value.unwrap_or(0.0) > 0.0 {
             Some(1.0)
         } else {
@@ -359,7 +366,7 @@ impl OpeningOperations {
             producible,
         };
         let mut config = CandidateProjectionConfig::default();
-        if self.learned.is_some() {
+        if policy.is_some() {
             config.defend_force_value = self.config.defend_value;
             config.raid_force_value = self.config.raid_value;
         }
@@ -375,7 +382,7 @@ impl OpeningOperations {
         use ach_core::operations_continuity::PlanCandidate;
         use ach_core::operations_ranking::ObjectiveKind;
 
-        let Ok(report) = self.project_candidates(team, s) else {
+        let Ok(report) = self.project_candidates_with_policy(team, s, self.learned_override()) else {
             return Vec::new();
         };
         let mut out = Vec::new();
@@ -491,7 +498,7 @@ impl OpeningOperations {
             })
             .map(|u| (u.id, u.position))
             .collect();
-        if let Some(learned) = &self.learned {
+        if let Some(learned) = self.learned_override() {
             economic.sort_by_key(|(target, _)| !learned.selects(MissionKind::Defend, Some(*target)));
         }
         for (target, position) in economic {
@@ -622,7 +629,7 @@ impl OpeningOperations {
             }) {
                 continue;
             }
-            if self.learned.as_ref().is_some_and(|p| !p.recon_selected()) {
+            if self.learned_override().is_some_and(|p| !p.recon_selected()) {
                 continue;
             }
             if !target_available(&spec, s) {

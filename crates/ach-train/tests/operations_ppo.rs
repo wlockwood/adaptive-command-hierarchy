@@ -6,8 +6,87 @@ use ach_core::operations_policy::{
 use ach_core::platoon_policy::PolicyBehavior;
 use ach_train::operations_ppo::{
     OperationsEpisode, OperationsPpoConfig, OperationsPpoState, OperationsStep,
-    evaluate_tabletop_suite, simulate_tabletop_episode, standard_tabletop_suite,
+    TabletopDeliveryOutcome, evaluate_tabletop_suite, simulate_tabletop_episode,
+    standard_tabletop_suite,
 };
+
+#[test]
+fn calibrated_delivery_keeps_realized_time_hidden_and_requires_on_time_assembly() {
+    use ach_core::operations_policy::{INPUT_NAMES, zeroed_model};
+
+    let mut scenario = standard_tabletop_suite().remove(2);
+    scenario.max_steps = 8;
+    scenario.raid.as_mut().unwrap().deadline_step = 6;
+    scenario.assets.clear();
+    scenario.supply_delivery_steps = 2;
+    let mut actor = zeroed_model(0).unwrap();
+    actor.parameters[ACTION_RAID_PRIMARY * (FEATURE_COUNT + 1)] = 16.0;
+    let arrival = INPUT_NAMES
+        .iter()
+        .position(|&name| name == "recent_delivery_arrived")
+        .unwrap();
+    let run = |outcome| {
+        let mut scenario = scenario.clone();
+        scenario.realized_delivery = Some(outcome);
+        simulate_tabletop_episode(
+            &scenario,
+            &actor,
+            PolicyBehavior::Greedy,
+            &mut OperationsRng::new(3),
+            "delivery-test",
+            "calibrated-test",
+            0,
+        )
+        .unwrap()
+    };
+    let early = run(TabletopDeliveryOutcome::ReadyAfter(3));
+    let exactly_at_deadline = run(TabletopDeliveryOutcome::ReadyAfter(6));
+    let unobserved = run(TabletopDeliveryOutcome::NoReadyAssembly);
+
+    assert_eq!(early.steps[0].action, ACTION_RAID_PRIMARY);
+    assert_eq!(early.steps[0].step_reward, 0.0);
+    assert_eq!(early.steps[..3], exactly_at_deadline.steps[..3]);
+    assert_eq!(early.steps[..3], unobserved.steps[..3]);
+    assert_eq!(early.steps[3].inputs[arrival], 1.0);
+    for episode in [exactly_at_deadline, unobserved] {
+        assert!(episode.steps.iter().all(|step| step.inputs[arrival] == 0.0));
+    }
+}
+
+#[test]
+fn scoped_operations_deferral_stops_new_admissions_and_preserves_existing_paid_work() {
+    use ach_core::operations_policy::INPUT_NAMES;
+
+    let mut scenario = standard_tabletop_suite().remove(2);
+    scenario.max_steps = 8;
+    scenario.route_supply_by_objective = true;
+    scenario.supply_delivery_steps = 2;
+    scenario.realized_delivery = Some(TabletopDeliveryOutcome::ReadyAfter(3));
+    scenario.raid = None;
+    scenario.assets[0].threat_urgency = 2;
+    scenario.assets[0].deadline_step = 7;
+    scenario.assets[0].attack_arrives_step = 7;
+    let mut secondary = scenario.assets[0].clone();
+    secondary.id += 1;
+    secondary.threat_urgency = 1;
+    scenario.assets.push(secondary);
+    let pending = INPUT_NAMES.iter().position(|&name| name == "pending_supply_requests_scale").unwrap();
+    let arrival = INPUT_NAMES.iter().position(|&name| name == "recent_delivery_arrived").unwrap();
+    let teacher = identity_model().unwrap();
+    let mut defer_after_first_admission = teacher.clone();
+    defer_after_first_admission.parameters[1 + pending] = 200.0;
+    let run = |actor| simulate_tabletop_episode(
+        &scenario, actor, PolicyBehavior::Greedy, &mut OperationsRng::new(3),
+        "scoped-defer", "scoped-test", 0,
+    ).unwrap();
+    let baseline = run(&teacher);
+    let alternate = run(&defer_after_first_admission);
+    assert!(baseline.steps[1].inputs[pending] > 0.0);
+    assert!(baseline.steps[2].inputs[pending] > baseline.steps[1].inputs[pending]);
+    assert_eq!(alternate.steps[1].action, ACTION_DEFER);
+    assert_eq!(alternate.steps[2].inputs[pending], baseline.steps[1].inputs[pending]);
+    assert_eq!(alternate.steps[3].inputs[arrival], 1.0);
+}
 
 #[test]
 fn validates_episodes_and_rejects_mismatched_log_probs_or_masks() {

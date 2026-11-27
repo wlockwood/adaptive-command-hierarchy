@@ -13,7 +13,7 @@ use ach_core::capability_supply::DemandBinding;
 use ach_core::evidence::EvidenceBook;
 use ach_core::operations_continuity::PlanCandidate;
 use ach_core::team::{TeamAssignmentState, TeamDecision};
-use ach_core::{ActorSnapshot, CoreError, MissionKind, PlatoonId, ResourceAmount};
+use ach_core::{ActorSnapshot, CoreError, MissionKey, MissionKind, PlatoonId, ResourceAmount};
 use std::collections::{BTreeMap, BTreeSet};
 
 struct LiveFeedback {
@@ -29,6 +29,17 @@ pub(super) struct DeliveryFeedbackHost {
 }
 
 impl DeliveryFeedbackHost {
+    pub(super) fn current_binding(
+        &self,
+        platoon: PlatoonId,
+        mission: MissionKey,
+    ) -> Option<&DemandBinding> {
+        self.live
+            .get(&platoon)
+            .filter(|live| live.scope.mission == mission)
+            .and_then(|live| live.adapter.current_binding())
+    }
+
     pub(super) fn observe(
         &mut self,
         snapshot: &ActorSnapshot,
@@ -215,7 +226,8 @@ fn project_delivery(
                 arrived_at: fact.assembly.as_ref().map(|assembly| assembly.tick),
             });
             if outcome == DeliveryOutcome::Arrived
-                && product.is_none_or(|product| product.arrived_at.is_none())
+                && (fact.observed_at >= binding.expires
+                    || product.is_none_or(|product| product.arrived_at.is_none()))
             {
                 return None;
             }

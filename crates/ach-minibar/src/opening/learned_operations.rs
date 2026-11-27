@@ -16,15 +16,23 @@ pub(super) struct LearnedOperations {
     model: DensePolicy,
     rng: OperationsRng,
     last_poll: Option<Tick>,
+    surplus_poll: Option<Tick>,
     selected: Option<(ObjectiveKind, ObjectiveSource)>,
+    overrides_script: bool,
     pub(super) production: BTreeMap<Capability, ProductionFact>,
     pub(super) pending_by_platoon: BTreeMap<PlatoonId, f64>,
+    supply_funded: bool,
     pending: u32,
     arrived: bool,
     at_risk: bool,
 }
 
 impl LearnedOperations {
+    fn regular_poll_due(&self, tick: Tick) -> bool {
+        self.last_poll
+            .is_none_or(|last| tick.0.saturating_sub(last.0) >= POLL_TICKS)
+    }
+
     pub(super) fn selects(&self, kind: MissionKind, target: Option<UnitId>) -> bool {
         matches!((self.selected, kind, target),
             (Some((ObjectiveKind::DefendAsset, ObjectiveSource::OwnAsset(id))), MissionKind::Defend, Some(target))
@@ -40,14 +48,16 @@ impl LearnedOperations {
 impl OpeningOperations {
     pub(crate) fn set_learned_policy(&mut self, model: DensePolicy) -> Result<(), CoreError> {
         policy::validate_model(&model)?;
-        self.enable_strategic_planning();
         self.learned = Some(LearnedOperations {
             model,
             rng: OperationsRng::new(self.config.seed),
             last_poll: None,
+            surplus_poll: None,
             selected: None,
+            overrides_script: false,
             production: BTreeMap::new(),
             pending_by_platoon: BTreeMap::new(),
+            supply_funded: false,
             pending: 0,
             arrived: false,
             at_risk: false,
@@ -58,15 +68,22 @@ impl OpeningOperations {
     pub(crate) fn learned_poll_due(&self, tick: Tick) -> bool {
         self.learned.as_ref().is_some_and(|p| {
             tick < self.config.deadline
-                && p.last_poll
-                    .is_none_or(|last| tick.0.saturating_sub(last.0) >= POLL_TICKS)
+                && (p.regular_poll_due(tick) || p.surplus_poll == Some(tick))
         })
     }
 
+    pub(crate) fn request_surplus_poll(&mut self, tick: Tick) {
+        if let Some(learned) = &mut self.learned {
+            learned.surplus_poll = Some(tick);
+        }
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "Capture the current supply and delivery observations together.")]
     pub(crate) fn observe_learned_supply(
         &mut self,
         s: &ActorSnapshot,
         products: &[ProductRequirements],
+        supply_funded: bool,
         pending: u32,
         arrived: bool,
         at_risk: bool,
@@ -75,6 +92,7 @@ impl OpeningOperations {
         let Some(learned) = &mut self.learned else {
             return;
         };
+        learned.supply_funded = supply_funded;
         learned.pending = pending;
         learned.arrived = arrived;
         learned.at_risk = at_risk;
@@ -136,7 +154,7 @@ impl OpeningOperations {
 
     pub(crate) fn allows_new_supply(&self, order: &MissionOrder, s: &ActorSnapshot) -> bool {
         if order.kind == MissionKind::Raid {
-            return self.learned.as_ref().is_none_or(|p| {
+            return self.learned_override().is_none_or(|p| {
                 p.selects(order.kind, order.target)
                     && s.contacts.iter().any(|c| {
                         Some(c.id) == order.target
@@ -155,7 +173,7 @@ impl OpeningOperations {
         target: Option<UnitId>,
         s: &ActorSnapshot,
     ) -> bool {
-        self.learned.as_ref().is_none_or(|p| {
+        self.learned_override().is_none_or(|p| {
             p.selects(kind, target)
                 && (kind != MissionKind::Raid
                     || s.current_contacts().any(|c| {
@@ -166,8 +184,12 @@ impl OpeningOperations {
         })
     }
 
-    pub(crate) fn learned_policy_active(&self) -> bool {
-        self.learned.is_some()
+    pub(super) fn learned_override(&self) -> Option<&LearnedOperations> {
+        self.learned.as_ref().filter(|p| p.overrides_script)
+    }
+
+    pub(crate) fn learned_policy_overrides_script(&self) -> bool {
+        self.learned_override().is_some()
     }
 
     pub(super) fn poll_learned_policy(
@@ -198,7 +220,7 @@ impl OpeningOperations {
         let raid_priority = self.strategic_allocation(MissionKind::Raid, s.tick).0;
         let active_raid_info = live
             .iter()
-            .filter(|_| !guard)
+            .filter(|_| !guard && raid_priority >= defense_priority)
             .find(|(_, order, ..)| order.kind == MissionKind::Raid)
             .and_then(|(platoon, order, ..)| {
                 let target = order.target?;
@@ -268,6 +290,21 @@ impl OpeningOperations {
                 }
             })
             .collect();
+        if raid.is_none()
+            && !guard
+            && !learned.supply_funded
+            && report.ranking_input.available_force_value <= 1e-6
+            && candidates.iter().any(|c| c.kind == ObjectiveKind::Raid)
+        {
+            candidates.retain(|c| {
+                c.kind != ObjectiveKind::DefendAsset
+                    || report
+                        .candidates
+                        .iter()
+                        .find(|r| r.source.objective == c.id)
+                        .is_none_or(|r| r.source.mission.is_none())
+            });
+        }
         let mut active_raid_continuation = None;
         if let Some((raid_platoon, raid_key, target, shortfall, deadline)) = active_raid_info
             && !candidates.iter().any(|c| c.kind == ObjectiveKind::Raid)
@@ -344,13 +381,21 @@ impl OpeningOperations {
             PolicyBehavior::Greedy,
             &mut learned.rng,
         )?;
+        // Agreement preserves the scripted executor, including its authority
+        // to serve several missions during the same policy polling interval.
+        learned.overrides_script = decision.action != decision.teacher_action;
+        // Overlap with a regular poll uses a single decision. An extra poll
+        // leaves the regular cadence anchored to its previous regular tick.
+        if learned.regular_poll_due(s.tick) {
+            learned.last_poll = Some(s.tick);
+        }
+        learned.surplus_poll = None;
         let selected = report
             .candidates
             .iter()
             .find(|c| Some(c.source.objective) == decision.selected_objective);
         if let Some(c) = selected {
             learned.selected = Some((c.source.kind, c.source.source));
-            learned.last_poll = Some(s.tick);
             events.push(event(
                 "opening_learned_operations",
                 c.source.mission,
@@ -361,7 +406,6 @@ impl OpeningOperations {
             && Some(obj_id) == decision.selected_objective
         {
             learned.selected = Some((ObjectiveKind::Raid, source));
-            learned.last_poll = Some(s.tick);
             events.push(event(
                 "opening_learned_operations",
                 Some(raid_key),
@@ -370,7 +414,6 @@ impl OpeningOperations {
             ));
         } else {
             learned.selected = None;
-            learned.last_poll = Some(s.tick);
             events.push(event(
                 "opening_learned_operations",
                 None,
