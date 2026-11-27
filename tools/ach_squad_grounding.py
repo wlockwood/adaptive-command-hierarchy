@@ -1,0 +1,204 @@
+"""Reserve fresh Squad panels and publish qualifying native checkpoints."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+import time
+
+if __package__:
+    from .ach_data_paths import data_root, runs_root
+    from .ach_hierarchical_grounding import read, sha256
+    from .overnight_fixed_training import persist
+    from .prepare_squad_grounding_panel import map_geometry_sha256
+    from .resilient_training_process import OwnedProcess
+    from .resilient_training_state import OutputLock
+else:
+    from ach_data_paths import data_root, runs_root
+    from ach_hierarchical_grounding import read, sha256
+    from overnight_fixed_training import persist
+    from prepare_squad_grounding_panel import map_geometry_sha256
+    from resilient_training_process import OwnedProcess
+    from resilient_training_state import OutputLock
+
+
+ROOT = Path(__file__).resolve().parents[1]
+MIN_DISK_BYTES = 40 * 1024 ** 3
+
+
+def verify_panel(manifest, panel, parent):
+    root = manifest.parent.resolve()
+    if ((root / panel["platoon_actor"]).resolve() != parent
+            or sha256(parent) != panel["platoon_actor_sha256"]):
+        raise ValueError("Squad panel requires the declared parent checkpoint")
+    if (panel["schema"] != "ach-squad-grounding-panel-v1"
+            or {case["mission"] for case in panel["cases"]} != {"raid", "defend", "hold", "delay"}):
+        raise ValueError("Squad panel must declare all four missions")
+    for case in panel["cases"]:
+        for name in ("scenario", "map", "catalog"):
+            relative = Path(case[name])
+            asset = (root / relative).resolve(strict=True)
+            if relative.is_absolute() or not asset.is_relative_to(root) or sha256(asset) != case[f"{name}_sha256"]:
+                raise ValueError(f"Squad panel changed or escapes the package: {relative}")
+            if name == "map" and map_geometry_sha256(read(asset)) != case["map_geometry_sha256"]:
+                raise ValueError(f"Squad panel geometry digest changed: {relative}")
+
+
+def reserve_panel(ledger, manifest, panel, output):
+    """Charge every declared map and seed before first native exposure."""
+    snapshot = manifest.read_bytes()
+    if json.loads(snapshot) != panel:
+        raise ValueError("panel manifest changed after reading")
+    maps = {case["map_sha256"] for case in panel["cases"]}
+    geometries = {case["map_geometry_sha256"] for case in panel["cases"]}
+    seeds = {seed for case in panel["cases"] for seed in case["seeds"]}
+    with OutputLock(ledger.with_suffix(".lock")):
+        if sha256(ledger) != panel["exposure_ledger_sha256"]:
+            raise ValueError("exposure ledger changed after authoring")
+        previous = read(ledger)
+        if any(maps.intersection(row["maps"]) or seeds.intersection(row["seeds"])
+               or geometries.intersection(row.get("geometries", [])) for row in previous):
+            raise ValueError("Squad panel uses previously exposed geometry or seeds")
+        reservation = {
+            "campaign": str(output.resolve()),
+            "panel_sha256": hashlib.sha256(snapshot).hexdigest(),
+            "maps": sorted(maps),
+            "geometries": sorted(geometries),
+            "seeds": sorted(seeds),
+        }
+        persist(ledger, [*previous, reservation])
+    return reservation
+
+
+def publish_first(pointer, manifest, reservation, actor, parent, fit, report_path, binary_sha256):
+    report = read(report_path)
+    model_bytes = actor.read_bytes()
+    model_sha256 = hashlib.sha256(model_bytes).hexdigest()
+    parent_sha256 = sha256(parent)
+    panel_sha256 = sha256(manifest)
+    grounding = report["grounding"]
+    if (report["panel_sha256"] != panel_sha256
+            or reservation["panel_sha256"] != panel_sha256
+            or report["squad_sha256"] != model_sha256
+            or report["platoon_sha256"] != parent_sha256
+            or grounding["schema"] != "ach-squad-native-grounding-v1"
+            or grounding["passed"] is not True):
+        raise ValueError("Squad publication requires matching passing native evidence")
+    if json.loads(model_bytes)["feature_schema"] != "ach-squad-policy-v1":
+        raise ValueError("unsupported Squad actor schema")
+    with OutputLock(pointer.with_suffix(".publication.lock")):
+        if pointer.exists():
+            raise ValueError("a Squad checkpoint was published during qualification")
+        artifact = pointer.parent / "squad" / f"{model_sha256}.json"
+        artifact.parent.mkdir(exist_ok=True)
+        if not artifact.exists():
+            candidate = None
+            try:
+                with tempfile.NamedTemporaryFile(dir=artifact.parent, delete=False) as temporary:
+                    candidate = Path(temporary.name)
+                    temporary.write(model_bytes)
+                    temporary.flush()
+                    os.fsync(temporary.fileno())
+                os.replace(candidate, artifact)
+            finally:
+                if candidate is not None:
+                    candidate.unlink(missing_ok=True)
+        if sha256(artifact) != model_sha256:
+            raise ValueError("published Squad actor bytes differ from the evaluated actor")
+        persist(pointer, {
+            "schema": "ach-squad-active-v1",
+            "actor": str(artifact.relative_to(pointer.parent)), "actor_sha256": model_sha256,
+            "platoon_checkpoint": str(parent), "platoon_sha256": parent_sha256,
+            "panel": str(manifest), "panel_sha256": panel_sha256,
+            "training": str(fit), "training_sha256": sha256(fit),
+            "grounding": str(report_path), "grounding_sha256": sha256(report_path),
+            "grounding_binary_sha256": binary_sha256,
+        })
+
+
+def qualify(args):
+    data = data_root(ROOT)
+    reserve = lambda: shutil.disk_usage(data).free
+    before = reserve()
+    if before < MIN_DISK_BYTES:
+        raise ValueError("insufficient ACH disk reserve for Squad qualification")
+    models = data / "models/hierarchical"
+    pointer = models / "squad-active.json"
+    if pointer.exists():
+        raise ValueError("a Squad checkpoint is already active")
+    panel = read(args.manifest)
+    fit = args.fit / "training.json"
+    training = read(fit)
+    actor = args.fit / "best-policy.json"
+    parent = args.platoon
+    verify_panel(args.manifest, panel, parent)
+    pins = {path: sha256(path) for path in (args.binary, args.manifest, parent, fit, actor)}
+    if (training["schema"] != "ach-squad-ppo-v1" or training["selected_update"] <= 0
+            or training["frozen_platoon_sha256"] != pins[parent]
+            or training["interval"] != panel["squad_selection_interval"]):
+        raise ValueError("Squad fit did not select a learned update under the frozen Platoon")
+    out = args.out.resolve()
+    if not out.is_relative_to(runs_root(ROOT).resolve()):
+        raise ValueError("Squad qualification outputs must be under the ACH runs directory")
+    out.mkdir()
+    report = out / "grounding.json"
+    persist(out / "reservation.json", reserve_panel(
+        models / "active.grounding-panels.json", args.manifest, panel, out,
+    ))
+    deadline = time.time() + args.seconds
+    temp = out / "tmp"
+    temp.mkdir()
+    env = dict(os.environ, TEMP=str(temp), TMP=str(temp), TEMPDIR=str(temp))
+    command = [str(p) for p in (args.binary, "ground-panel", parent, actor, args.manifest, report)]
+    process = OwnedProcess(command, ROOT, out / "native-process", env, deadline=deadline)
+    cutoff = None
+    code = None
+    try:
+        while (code := process.poll()) is None:
+            if time.time() >= deadline or reserve() < MIN_DISK_BYTES:
+                cutoff = "time or disk reserve"
+                break
+            time.sleep(2)
+    finally:
+        process.stop()
+        if not any(temp.iterdir()):
+            temp.rmdir()
+        persist(out / "receipt.json", {
+            "returncode": code, "cutoff": cutoff, "before": before, "after": reserve(),
+            "input_sha256": {str(path): pin for path, pin in pins.items()},
+            "result_sha256": sha256(report) if report.is_file() else None,
+        })
+    if cutoff or code:
+        return 124 if cutoff else code
+    if any(sha256(path) != pin for path, pin in pins.items()):
+        raise ValueError("Squad qualification inputs changed during native execution")
+    publish_first(pointer, args.manifest, read(out / "reservation.json"), actor, parent, fit,
+                  report, pins[args.binary])
+    return 0
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("binary", "platoon", "fit", "manifest", "out"):
+        parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--seconds", type=int, default=1800)
+    args = parser.parse_args(argv)
+    if args.seconds < 1:
+        parser.error("--seconds must be positive")
+    for name in ("binary", "platoon", "fit", "manifest", "out"):
+        setattr(args, name, getattr(args, name).resolve())
+    try:
+        return qualify(args)
+    except (OSError, KeyError, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

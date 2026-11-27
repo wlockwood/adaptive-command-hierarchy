@@ -527,11 +527,33 @@ pub struct PreparedEpisode {
 
 impl PreparedEpisode {
     pub fn new(c: &EpisodeConfig) -> Result<Self, AdapterError> {
+        Self::prepare(c, None)
+    }
+
+    /// Binds a prepared native episode to the exact map and catalog bytes consumed.
+    pub fn new_with_input_hashes(
+        c: &EpisodeConfig,
+        map_sha256: &str,
+        catalog_sha256: &str,
+    ) -> Result<Self, AdapterError> {
+        if c.map_path.is_none() || c.catalog_path.is_none() {
+            return Err(err("pinned native inputs require external map and catalog"));
+        }
+        Self::prepare(c, Some((map_sha256, catalog_sha256)))
+    }
+
+    fn prepare(c: &EpisodeConfig, hashes: Option<(&str, &str)>) -> Result<Self, AdapterError> {
         c.validate()?;
         let mut consumed_map_sha256=None;
         let map = if let Some(path) = &c.map_path {
             let json = std::fs::read_to_string(path).map_err(err)?;
-            if c.bots[0].terrain_headroom_capture {consumed_map_sha256=Some(minibar::learn::content_hash::sha256(json.as_bytes()));}
+            if c.bots[0].terrain_headroom_capture || hashes.is_some() {
+                let digest = minibar::learn::content_hash::sha256(json.as_bytes());
+                if hashes.is_some_and(|(expected, _)| digest != expected) {
+                    return Err(err("pinned map hash differs from consumed native input"));
+                }
+                consumed_map_sha256 = Some(digest);
+            }
             let (source, _) =
                 minibar::MapSource::from_json(&json, minibar::map::HelloMapOptions::default())
                     .map_err(err)?;
@@ -549,8 +571,11 @@ impl PreparedEpisode {
         }
         let mut consumed_catalog_sha256=None;
         let defs = if let Some(path) = &c.catalog_path {
-            let catalog=if c.armed_refuge.iter().any(Option::is_some) || c.bots[0].terrain_headroom_capture {
+            let catalog=if c.armed_refuge.iter().any(Option::is_some) || c.bots[0].terrain_headroom_capture || hashes.is_some() {
                 let (catalog,hash)=crate::refuge_host::load_pinned_catalog(path)?;
+                if hashes.is_some_and(|(_, expected)| hash != expected) {
+                    return Err(err("pinned catalog hash differs from consumed native input"));
+                }
                 consumed_catalog_sha256=Some(hash);catalog
             } else {minibar::catalog::load_catalog(path).map_err(err)?};
             catalog.units.into_values().collect()

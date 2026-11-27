@@ -20,6 +20,10 @@ use serde::Serialize;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+#[path = "squad_grounding_panel.rs"]
+mod grounding_panel;
+pub use grounding_panel::ground_native_panel;
+
 pub const TRAINING_SOURCES: [&str; 4] = [
     "examples/bar-formation-combat/training/raid-open-road-favorable-two-defenders.json",
     "examples/bar-formation-combat/training/raid-crossfire-moderate-three-defenders.json",
@@ -83,8 +87,12 @@ const BASELINES: [SelectorPolicy; 7] = [
 
 fn load_scenario(path: &Path) -> Result<EpisodeConfig, String> {
     let bytes = std::fs::read(path).map_err(|err| format!("read {}: {err}", path.display()))?;
+    parse_scenario(path, &bytes)
+}
+
+fn parse_scenario(path: &Path, bytes: &[u8]) -> Result<EpisodeConfig, String> {
     let mut scenario: EpisodeConfig =
-        serde_json::from_slice(&bytes).map_err(|err| format!("parse {}: {err}", path.display()))?;
+        serde_json::from_slice(bytes).map_err(|err| format!("parse {}: {err}", path.display()))?;
     let parent = path
         .parent()
         .ok_or("scenario requires a parent directory")?;
@@ -494,6 +502,11 @@ mod tests {
             mode(SelectorPolicy::Encircle, 1.35, false, true),
             mode(SelectorPolicy::Hold, 1.0, true, true),
         ];
+        let reference = [("sustained-hold".to_owned(), 19, identity.clone())];
+        let trials = [("sustained-hold".to_owned(), 19, modes[0].score.clone())];
+        let mut prior = MissionPrior::initial(MissionKind::Hold, &reference);
+        assert!(!prior.consider(1, &reference, &trials, &[true]));
+        assert!(prior.consider(1, &reference, &trials, &[false]));
         assert!(eligible_native_oracle(&identity, &modes).is_none());
         modes.push(mode(SelectorPolicy::Kite, 1.2, true, true));
         assert_eq!(
@@ -1334,6 +1347,18 @@ fn retains_arena_objective(baseline: &SquadScore, learned: &SquadScore) -> bool 
     !baseline.success || learned.success
 }
 
+fn retains_development_outcome(
+    baseline: &SquadScore,
+    learned: &SquadScore,
+    sustained: bool,
+) -> bool {
+    if sustained {
+        retains_outcome(baseline, learned)
+    } else {
+        retains_arena_objective(baseline, learned)
+    }
+}
+
 type PanelRow = (String, u64, SquadScore);
 
 #[derive(Serialize, Debug)]
@@ -1356,17 +1381,24 @@ impl MissionPrior {
         }
     }
 
-    fn consider(&mut self, update: usize, reference: &[PanelRow], trials: &[PanelRow]) -> bool {
+    fn consider(
+        &mut self,
+        update: usize,
+        reference: &[PanelRow],
+        trials: &[PanelRow],
+        sustained: &[bool],
+    ) -> bool {
         let cases: Vec<_> = reference
             .iter()
             .zip(trials)
-            .filter(|(base, _)| base.2.mission == self.mission)
+            .zip(sustained.iter().copied())
+            .filter(|((base, _), _)| base.2.mission == self.mission)
             .collect();
-        let reward = mean(cases.iter().map(|(_, trial)| trial.2.reward));
+        let reward = mean(cases.iter().map(|((_, trial), _)| trial.2.reward));
         if reward <= self.development_reward + 1e-6
-            || cases
-                .iter()
-                .any(|(base, trial)| !retains_arena_objective(&base.2, &trial.2))
+            || cases.iter().any(|((base, trial), sustained)| {
+                !retains_development_outcome(&base.2, &trial.2, *sustained)
+            })
         {
             return false;
         }
@@ -1442,13 +1474,31 @@ pub fn train_delegated(
     platoon: &DensePolicy,
     full_duration: bool,
 ) -> Result<(DensePolicy, TrainingReport), String> {
+    train_delegated_with_fit(
+        updates,
+        interval,
+        path,
+        platoon,
+        full_duration,
+        SquadFit::Standard,
+    )
+}
+
+pub fn train_delegated_with_fit(
+    updates: usize,
+    interval: u64,
+    path: &Path,
+    platoon: &DensePolicy,
+    full_duration: bool,
+    mode: SquadFit,
+) -> Result<(DensePolicy, TrainingReport), String> {
     validate_frozen_platoon(platoon)?;
     let bank = ProjectionBank::load(path)?;
     train_in_arena(
         updates,
         interval,
         Some(&bank),
-        SquadFit::Standard,
+        mode,
         Some((platoon, full_duration)),
     )
 }
@@ -1627,7 +1677,7 @@ fn train_in_arena(
         configure_delegated_cases(&mut cases, platoon, CombatExecution::Coordinated);
         configure_delegated_cases(&mut development, platoon, CombatExecution::Coordinated);
     }
-    if mode == SquadFit::MissionPriors {
+    if mode == SquadFit::MissionPriors && platoon.is_none() {
         for path in PRIOR_TRAINING_PAIRS {
             append_hold_delay_pair(&mut cases, path, interval)?;
         }
@@ -1635,6 +1685,10 @@ fn train_in_arena(
             append_hold_delay_pair(&mut development, path, interval)?;
         }
     }
+    let sustained_development: Vec<_> = development
+        .iter()
+        .flat_map(|case| [case.config.max_ticks > MICRO_TICKS; DEVELOPMENT_SEEDS.len()])
+        .collect();
     let matched: Vec<_> = cases
         .iter()
         .flat_map(|case| TRAINING_SEEDS.map(|seed| (case, seed)))
@@ -1749,27 +1803,21 @@ fn train_in_arena(
             .filter(|case| case.2.success)
             .count();
         let key = (development_successes, development_reward);
-        let retains_development =
-            report
-                .initial_development_cases
-                .iter()
-                .zip(&development_cases)
-                .zip(development.iter().flat_map(|case| {
-                    [case.config.max_ticks > MICRO_TICKS; DEVELOPMENT_SEEDS.len()]
-                }))
-                .all(|((base, learned), full_duration)| {
-                    if full_duration {
-                        retains_outcome(&base.2, &learned.2)
-                    } else {
-                        retains_arena_objective(&base.2, &learned.2)
-                    }
-                });
+        let retains_development = report
+            .initial_development_cases
+            .iter()
+            .zip(&development_cases)
+            .zip(&sustained_development)
+            .all(|((base, learned), sustained)| {
+                retains_development_outcome(&base.2, &learned.2, *sustained)
+            });
         if let Some(priors) = report.mission_priors.as_mut() {
             for (index, prior) in priors.iter_mut().enumerate() {
                 if prior.consider(
                     update,
                     &report.initial_development_cases,
                     &development_cases,
+                    &sustained_development,
                 ) {
                     for action in 0..MODES.len() {
                         let coefficient = action * (INPUT_NAMES.len() + 1) + index + 1;
@@ -1816,7 +1864,10 @@ fn train_in_arena(
             || reference
                 .iter()
                 .zip(assembled)
-                .any(|(base, trial)| !retains_arena_objective(&base.2, &trial.2))
+                .zip(&sustained_development)
+                .any(|((base, trial), sustained)| {
+                    !retains_development_outcome(&base.2, &trial.2, *sustained)
+                })
         {
             model = identity;
             *priors = PRIOR_MISSIONS.map(|mission| MissionPrior::initial(mission, reference));

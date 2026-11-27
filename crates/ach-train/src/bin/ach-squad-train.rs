@@ -52,17 +52,20 @@ fn run() -> Result<(), String> {
             }
         }
         [command, output, rest @ ..] if (command == "train" && rest.len() <= 4)
-            || (command == "train-delegated" && (4..=5).contains(&rest.len())) =>
+            || (command == "train-delegated" && (4..=6).contains(&rest.len())) =>
         {
             let updates = number(rest.first(), 8)?;
             let interval = number(rest.get(1), 15)?;
-            let full_duration = match rest.get(4).map(String::as_str) {
-                None => false,
-                Some("--full-duration") => true,
-                Some(option) => return Err(format!("unknown delegated training option {option}")),
-            };
-            let (mode, platoon) = if command == "train-delegated" {
-                (SquadFit::Standard, Some(load_policy(Path::new(&rest[3]))?))
+            let (mode, platoon, full_duration) = if command == "train-delegated" {
+                let (mode, full_duration) = match &rest[4..] {
+                    [] => (SquadFit::Standard, false),
+                    [duration] if duration == "--full-duration" => (SquadFit::Standard, true),
+                    [duration, fit] if duration == "--full-duration" && fit == "--mission-priors" => {
+                        (SquadFit::MissionPriors, true)
+                    }
+                    _ => return Err("expected --full-duration [--mission-priors]".into()),
+                };
+                (mode, Some(load_policy(Path::new(&rest[3]))?), full_duration)
             } else {
                 let mode = match rest.get(3).map(String::as_str) {
                     None => SquadFit::Standard,
@@ -70,14 +73,16 @@ fn run() -> Result<(), String> {
                     Some("--mission-priors") => SquadFit::MissionPriors,
                     Some(option) => return Err(format!("unknown Squad training option {option}")),
                 };
-                (mode, None)
+                (mode, None, false)
             };
             let output = Path::new(output);
             fs::create_dir(output).map_err(|err| format!("create {}: {err}", output.display()))?;
             let bank = rest.get(2);
             let (actor, mut report) = match (bank, &platoon) {
                 (Some(bank), Some((parent, _))) => {
-                    squad_ppo::train_delegated(updates, interval, Path::new(bank), parent, full_duration)?
+                    squad_ppo::train_delegated_with_fit(
+                        updates, interval, Path::new(bank), parent, full_duration, mode,
+                    )?
                 }
                 (Some(bank), None) => squad_ppo::train_with_bank(updates, interval, Path::new(bank), mode)?,
                 (None, _) => squad_ppo::train(updates, interval)?,
@@ -117,6 +122,30 @@ fn run() -> Result<(), String> {
                 "assessment": assessment,
             }))
         }
+        [command, platoon, squad, manifest, output] if command == "ground-panel" => {
+            if Path::new(output).exists() {
+                return Err(format!("Squad panel result already exists: {output}"));
+            }
+            let (platoon_model, platoon_sha256) = load_policy(Path::new(platoon))?;
+            let (squad_model, squad_sha256) = load_policy(Path::new(squad))?;
+            let grounding = squad_ppo::ground_native_panel(
+                Path::new(manifest), Path::new(platoon), &platoon_sha256, &platoon_model, &squad_model,
+            )?;
+            let passed = grounding.passed;
+            write_json(Path::new(output), &serde_json::json!({
+                "panel_path": manifest,
+                "panel_sha256": grounding.panel_sha256,
+                "platoon_checkpoint": platoon,
+                "platoon_sha256": platoon_sha256,
+                "squad_checkpoint": squad,
+                "squad_sha256": squad_sha256,
+                "grounding": grounding,
+            }))?;
+            if !passed {
+                return Err(format!("Squad native panel did not pass. See {output}."));
+            }
+            Ok(())
+        }
         [command, platoon, squad, output] if matches!(command.as_str(), "ground" | "ground-hold-delay") => {
             let (platoon_model, platoon_sha256) = load_policy(Path::new(platoon))?;
             let (squad_model, squad_sha256) = load_policy(Path::new(squad))?;
@@ -141,7 +170,7 @@ fn run() -> Result<(), String> {
             }
             Ok(())
         }
-        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30] [projection-bank.json] [platoon-v4.json] [coordinated|historical]\n  ach-squad-train headroom <report.json> --full-duration <15|30> <platoon-v4.json>\n  ach-squad-train preflight <projection-bank.json> <15|30>\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json] [--counterfactual-teacher|--mission-priors]\n  ach-squad-train train-delegated <new-output-directory> <updates> <15|30> <projection-bank.json> <platoon-v4.json> [--full-duration]\n  ach-squad-train assess-projections <squad-v1.json> <projection-bank.json> <15|30> <report.json>\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train ground-hold-delay <platoon-v4.json> <squad-v1.json> <report.json>".into()),
+        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30] [projection-bank.json] [platoon-v4.json] [coordinated|historical]\n  ach-squad-train headroom <report.json> --full-duration <15|30> <platoon-v4.json>\n  ach-squad-train preflight <projection-bank.json> <15|30>\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json] [--counterfactual-teacher|--mission-priors]\n  ach-squad-train train-delegated <new-output-directory> <updates> <15|30> <projection-bank.json> <platoon-v4.json> [--full-duration [--mission-priors]]\n  ach-squad-train assess-projections <squad-v1.json> <projection-bank.json> <15|30> <report.json>\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train ground-hold-delay <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train ground-panel <platoon-v4.json> <squad-v1.json> <manifest.json> <report.json>".into()),
     }
 }
 
