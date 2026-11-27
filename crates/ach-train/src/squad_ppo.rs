@@ -514,6 +514,32 @@ mod tests {
             SelectorPolicy::Kite
         );
     }
+
+    #[test]
+    fn compiled_mission_residual_preserves_greedy_policy_outside_its_mission() {
+        let identity = identity_model().unwrap();
+        let mut raid = identity.clone();
+        let width = INPUT_NAMES.len() + 1;
+        raid.parameters[action_index(ach_core::FormationMode::Orbit) * width + 14] = 1.75;
+        let models = [&identity, &identity, &raid, &identity, &identity];
+        let assembled = compose_mission_models(models).unwrap();
+        for mission in 0..models.len() {
+            for tactical in 0..MODES.len() {
+                for feature in [0.0, 0.4, 1.0] {
+                    let mut inputs = [0.0; INPUT_NAMES.len()];
+                    inputs[mission] = 1.0;
+                    inputs[13] = feature;
+                    inputs[INPUT_NAMES.len() - MODES.len() + tactical] = 1.0;
+                    for mask in [[true; 5], [true, true, false, true, true]] {
+                        assert_eq!(
+                            assembled.choose(&inputs, &mask).unwrap(),
+                            models[mission].choose(&inputs, &mask).unwrap(),
+                        );
+                    }
+                }
+            }
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -1455,6 +1481,38 @@ pub enum SquadFit {
     Standard,
     CounterfactualTeacher,
     MissionPriors,
+    MissionResiduals,
+}
+
+// Each mission input is one-hot. Disabled branches saturate to -1 for all
+// actions, and the active branch preserves its linear actor's greedy ranking.
+fn compose_mission_models(
+    models: [&DensePolicy; PRIOR_MISSIONS.len() + 1],
+) -> Result<DensePolicy, String> {
+    const INACTIVE: f32 = 24.0;
+    let width = INPUT_NAMES.len() + 1;
+    let hidden = models.len() * MODES.len();
+    let mut composed = ach_core::squad_policy::new_model(hidden).map_err(display_err)?;
+    for (mission, model) in models.into_iter().enumerate() {
+        let scale = model
+            .parameters
+            .chunks_exact(width)
+            .map(|row| row.iter().map(|weight| weight.abs()).sum::<f32>())
+            .fold(1.0, f32::max)
+            .recip();
+        for (action, row) in model.parameters.chunks_exact(width).enumerate() {
+            let neuron = mission * MODES.len() + action;
+            let inputs = &mut composed.parameters[neuron * width..(neuron + 1) * width];
+            for (output, weight) in inputs.iter_mut().zip(row) {
+                *output = *weight * scale;
+            }
+            inputs[0] -= INACTIVE;
+            inputs[1 + mission] += INACTIVE;
+            composed.parameters[hidden * width + action * (hidden + 1) + 1 + neuron] = 1.0;
+        }
+    }
+    composed.validate().map_err(display_err)?;
+    Ok(composed)
 }
 
 pub fn train_with_bank(
@@ -1718,9 +1776,12 @@ fn train_in_arena(
     } else {
         None
     };
-    let mission_priors = (mode == SquadFit::MissionPriors).then(|| {
-        PRIOR_MISSIONS.map(|mission| MissionPrior::initial(mission, &initial_development_cases))
-    });
+    let mission_priors =
+        matches!(mode, SquadFit::MissionPriors | SquadFit::MissionResiduals).then(|| {
+            PRIOR_MISSIONS.map(|mission| MissionPrior::initial(mission, &initial_development_cases))
+        });
+    let mut mission_models = (mode == SquadFit::MissionResiduals)
+        .then(|| std::array::from_fn::<_, { PRIOR_MISSIONS.len() + 1 }, _>(|_| identity.clone()));
     let mut report = TrainingReport {
         schema: "ach-squad-ppo-v1",
         interval,
@@ -1819,9 +1880,13 @@ fn train_in_arena(
                     &development_cases,
                     &sustained_development,
                 ) {
-                    for action in 0..MODES.len() {
-                        let coefficient = action * (INPUT_NAMES.len() + 1) + index + 1;
-                        best.1.parameters[coefficient] = actor.parameters[coefficient];
+                    if let Some(models) = &mut mission_models {
+                        models[index] = actor.clone();
+                    } else {
+                        for action in 0..MODES.len() {
+                            let coefficient = action * (INPUT_NAMES.len() + 1) + index + 1;
+                            best.1.parameters[coefficient] = actor.parameters[coefficient];
+                        }
                     }
                 }
             }
@@ -1857,6 +1922,11 @@ fn train_in_arena(
     }
     let (_, mut model) = best;
     if let Some(priors) = report.mission_priors.as_mut() {
+        if let Some(models) = &mission_models
+            && priors.iter().any(|prior| prior.selected_update > 0)
+        {
+            model = compose_mission_models(std::array::from_fn(|index| &models[index]))?;
+        }
         let assembled = greedy_panel(&development, &model, DEVELOPMENT_SEEDS)?;
         let reference = &report.initial_development_cases;
         if mean(assembled.iter().map(|row| row.2.reward))
