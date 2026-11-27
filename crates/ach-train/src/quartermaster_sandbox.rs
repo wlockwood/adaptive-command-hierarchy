@@ -5,7 +5,7 @@ use crate::opening_ppo::{DecisionBehavior, OpeningEpisode, OpeningStep, PairedRe
 use ach_core::{
     ResourceAmount, Tick,
     opening_investment::{
-        self as investment, InvestmentClass, InvestmentContext, InvestmentRng,
+        self as investment, InvestmentClass, InvestmentContext, InvestmentDecision, InvestmentRng,
         InvestmentSiteStatus, LegalInvestmentOffer,
     },
     opening_policy::CashFlow,
@@ -162,6 +162,7 @@ pub struct SandboxScenarios {
     manifest_sha256: String,
     assembly_seconds: u64,
     decision_seconds: u64,
+    native_llt_offers: bool,
     reward_contract: String,
 }
 
@@ -237,6 +238,7 @@ impl SandboxScenarios {
             manifest_sha256: sha256(&bytes),
             assembly_seconds: 0,
             decision_seconds: DEFAULT_DECISION_SECONDS,
+            native_llt_offers: false,
             reward_contract: REWARD_CONTRACT.into(),
         })
     }
@@ -259,6 +261,12 @@ impl SandboxScenarios {
         Ok(self)
     }
 
+    pub fn with_native_llt_offers(mut self) -> Self {
+        self.native_llt_offers = true;
+        self.update_reward_contract();
+        self
+    }
+
     fn update_reward_contract(&mut self) {
         self.reward_contract = if self.assembly_seconds == 0 {
             REWARD_CONTRACT.into()
@@ -271,6 +279,9 @@ impl SandboxScenarios {
         if self.decision_seconds != DEFAULT_DECISION_SECONDS {
             self.reward_contract
                 .push_str(&format!("-decision-{}s", self.decision_seconds));
+        }
+        if self.native_llt_offers {
+            self.reward_contract.push_str("-native-llt");
         }
     }
 
@@ -424,6 +435,7 @@ impl SandboxScenarios {
             reward_contract: self.reward_contract.clone(),
             assembly_seconds: self.assembly_seconds,
             decision_seconds: self.decision_seconds,
+            native_llt_offers: self.native_llt_offers,
             policy_seed: rng.next_u64(),
             stocks,
             capacity: ResourceAmount::new(stocks.metal.max(525.0), stocks.energy.max(1800.0)),
@@ -470,6 +482,7 @@ pub struct SandboxScenario {
     reward_contract: String,
     assembly_seconds: u64,
     decision_seconds: u64,
+    native_llt_offers: bool,
     policy_seed: u64,
     stocks: ResourceAmount,
     capacity: ResourceAmount,
@@ -513,7 +526,7 @@ impl SandboxScenario {
         update: u64,
     ) -> Result<(OpeningEpisode, SandboxOutcome), String> {
         investment::validate_model(actor).map_err(err)?;
-        let (outcome, steps) = self.rollout(Some(actor), behavior)?;
+        let (outcome, steps) = self.rollout(Some(actor), behavior, None)?;
         let episode = OpeningEpisode {
             episode_id: format!("{}-actor-{update}", self.key),
             pair_key: self.key.clone(),
@@ -533,7 +546,7 @@ impl SandboxScenario {
     }
 
     pub fn reference(&self) -> Result<(PairedReference, SandboxOutcome), String> {
-        let (outcome, _) = self.rollout(None, PolicyBehavior::Teacher)?;
+        let (outcome, _) = self.rollout(None, PolicyBehavior::Teacher, None)?;
         let reference = PairedReference {
             pair_key: self.key.clone(),
             side: 0,
@@ -547,10 +560,23 @@ impl SandboxScenario {
         Ok((reference, outcome))
     }
 
+    /// Native-shaped observations from the same sampled scenario and greedy actor.
+    pub fn trace_observations(
+        &self,
+        actor: &DensePolicy,
+    ) -> Result<(Vec<InvestmentDecision>, SandboxOutcome), String> {
+        investment::validate_model(actor).map_err(err)?;
+        let mut observations = Vec::new();
+        let (outcome, _) =
+            self.rollout(Some(actor), PolicyBehavior::Greedy, Some(&mut observations))?;
+        Ok((observations, outcome))
+    }
+
     fn rollout(
         &self,
         actor: Option<&DensePolicy>,
         behavior: PolicyBehavior,
+        mut observations: Option<&mut Vec<InvestmentDecision>>,
     ) -> Result<(SandboxOutcome, Vec<OpeningStep>), String> {
         let mut state = Economy::new(self);
         let mut temporal = TemporalOpening::new(1).map_err(err)?;
@@ -575,21 +601,26 @@ impl SandboxScenario {
                 let action = if let Some(actor) = actor {
                     let decision =
                         investment::decide(actor, &context, behavior, &mut rng).map_err(err)?;
-                    let behavior = match decision.behavior {
-                        PolicyBehavior::Sampled => DecisionBehavior::Sampled,
-                        PolicyBehavior::Greedy => DecisionBehavior::Greedy,
-                        PolicyBehavior::Teacher => DecisionBehavior::Teacher,
-                    };
-                    steps.push(OpeningStep {
-                        side: decision.side,
-                        tick: decision.tick.0,
-                        inputs: decision.inputs,
-                        mask: decision.mask,
-                        action: decision.action,
-                        log_probability: decision.log_probability,
-                        behavior,
-                    });
-                    decision.action
+                    let action = decision.action;
+                    if let Some(observations) = observations.as_deref_mut() {
+                        observations.push(decision);
+                    } else {
+                        let behavior = match decision.behavior {
+                            PolicyBehavior::Sampled => DecisionBehavior::Sampled,
+                            PolicyBehavior::Greedy => DecisionBehavior::Greedy,
+                            PolicyBehavior::Teacher => DecisionBehavior::Teacher,
+                        };
+                        steps.push(OpeningStep {
+                            side: decision.side,
+                            tick: decision.tick.0,
+                            inputs: decision.inputs,
+                            mask: decision.mask,
+                            action,
+                            log_probability: decision.log_probability,
+                            behavior,
+                        });
+                    }
+                    action
                 } else {
                     investment::baseline_action(&context).map_err(err)?
                 };
@@ -690,6 +721,7 @@ struct Economy {
     factory: bool,
     mobile: Vec<Product>,
     pressure: u32,
+    pressure_near_assets: u32,
     commander_health: f64,
     stalls: u64,
     deliveries: usize,
@@ -721,6 +753,7 @@ impl Economy {
             factory: true,
             mobile: Vec::new(),
             pressure: 0,
+            pressure_near_assets: 0,
             commander_health: 1.0,
             stalls: 0,
             deliveries: 0,
@@ -745,9 +778,23 @@ impl Economy {
             }
         }
         self.pressure = 0;
+        self.pressure_near_assets = 0;
         for raid in &scenario.raids {
             let strike = raid.sighted + 14;
-            self.pressure += u32::from((raid.sighted..strike).contains(&second));
+            if (raid.sighted..strike).contains(&second) {
+                self.pressure += 1;
+                if scenario.native_llt_offers {
+                    let near_asset = if raid.factory_target {
+                        self.factory
+                    } else {
+                        self.mex
+                            .iter()
+                            .zip(&scenario.nodes)
+                            .any(|(&built, node)| built && node.exposed)
+                    };
+                    self.pressure_near_assets += u32::from(near_asset);
+                }
+            }
             if strike != second {
                 continue;
             }
@@ -939,7 +986,11 @@ impl Economy {
             factory_count: u32::from(self.factory),
             combat_units: self.mobile.len() as u32,
             current_contacts: self.pressure,
-            contacts_near_assets: self.pressure,
+            contacts_near_assets: if scenario.native_llt_offers {
+                self.pressure_near_assets
+            } else {
+                self.pressure
+            },
             commander_health_fraction: self.commander_health,
             offers: Vec::new(),
         };
@@ -987,12 +1038,22 @@ impl Economy {
                 InvestmentSiteStatus::HomeClear,
             )?;
         }
-        if self.pressure > 0 && self.llt < 3 {
+        if ctx.contacts_near_assets > 0 && self.llt < 3 {
+            let travel = 1;
+            let expected_return = if scenario.native_llt_offers {
+                let turret = Build::Llt.project(scenario).product;
+                // Match the host's unit coverage output over the available
+                // productive time. A home-clear site needs no escort setup.
+                (HORIZON_SECONDS.saturating_sub(second + travel) as f64 - turret.seconds).max(0.0)
+                    / turret.cost.metal.max(1.0)
+            } else {
+                26.0
+            };
             add(
                 InvestmentClass::Llt,
                 Build::Llt,
-                26.0,
-                1,
+                expected_return,
+                travel,
                 InvestmentSiteStatus::HomeClear,
             )?;
         }
@@ -1021,7 +1082,7 @@ impl Economy {
                 InvestmentSiteStatus::HomeClear,
             )?;
         }
-        if self.pressure == 0 && self.llt == 0 {
+        if !scenario.native_llt_offers && self.pressure == 0 && self.llt == 0 {
             add(
                 InvestmentClass::Llt,
                 Build::Llt,
@@ -1134,7 +1195,11 @@ impl Economy {
                 self.producing = None;
             }
         }
-        while self.assembling.front().is_some_and(|unit| unit.ready_at <= second + 1) {
+        while self
+            .assembling
+            .front()
+            .is_some_and(|unit| unit.ready_at <= second + 1)
+        {
             let unit = self.assembling.pop_front().expect("assembly was due");
             self.mobile.push(unit.product);
             self.deliveries += usize::from(unit.ready_at < unit.request_deadline);

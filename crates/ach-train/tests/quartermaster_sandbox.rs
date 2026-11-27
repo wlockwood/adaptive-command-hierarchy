@@ -6,6 +6,101 @@ use ach_train::{
 use std::path::Path;
 
 #[test]
+fn observation_trace_matches_greedy_episode_and_exposes_legal_teacher() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/quartermaster-stress");
+    let scenarios = SandboxScenarios::load(&root)
+        .unwrap()
+        .with_decision_seconds(3)
+        .unwrap();
+    let scenario = scenarios.sample(1, 92).unwrap();
+    let actor = opening_investment::identity_model_with_margin(0.7).unwrap();
+    let (episode, outcome) = scenario.episode(&actor, PolicyBehavior::Greedy, 0).unwrap();
+    let (observations, traced_outcome) = scenario.trace_observations(&actor).unwrap();
+    assert_eq!(traced_outcome, outcome);
+    assert_eq!(observations.len(), episode.steps.len());
+    for (row, step) in observations.iter().zip(&episode.steps) {
+        assert_eq!(
+            (row.tick.0, &row.inputs, row.mask, row.action),
+            (step.tick, &step.inputs, step.mask, step.action)
+        );
+        assert!(row.mask[row.teacher_action]);
+        assert_eq!(row.inputs[23 + row.teacher_action], 1.0);
+        assert_eq!(
+            row.logits,
+            opening_investment::model_logits_f64(&actor, &row.inputs).unwrap()
+        );
+    }
+}
+
+#[test]
+fn native_llt_offers_use_disclosed_asset_pressure_and_remaining_work_horizon() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/quartermaster-stress");
+    let previous = SandboxScenarios::load(&root)
+        .unwrap()
+        .with_decision_seconds(3)
+        .unwrap();
+    let calibrated = SandboxScenarios::load(&root)
+        .unwrap()
+        .with_native_llt_offers()
+        .with_assembly_seconds(2)
+        .unwrap()
+        .with_decision_seconds(3)
+        .unwrap();
+    assert_eq!(
+        calibrated.reward_contract(),
+        "ach-quartermaster-tabletop-assembly-v1-2s-decision-3s-native-llt"
+    );
+    let actor = opening_investment::zeroed_model(0).unwrap();
+    let feature = |name| {
+        opening_investment::INPUT_NAMES
+            .iter()
+            .position(|entry| *entry == name)
+            .unwrap()
+    };
+    let nearby = feature("contacts_near_assets_scale");
+    let contacts = feature("current_contacts_scale");
+    let travel = feature("llt_travel_scale");
+    let expected_return = feature("llt_expected_return_scale");
+    let llt = opening_investment::ACTION_LLT;
+    let mut calm_legacy_offer = false;
+    let mut local_offer = false;
+    let mut distant_contact = false;
+    for index in 0..20 {
+        let old = previous
+            .sample(index, 17)
+            .unwrap()
+            .trace_observations(&actor)
+            .unwrap()
+            .0;
+        calm_legacy_offer |= old
+            .iter()
+            .any(|row| row.inputs[nearby] == 0.0 && row.mask[llt]);
+        let case = calibrated.sample(index, 17).unwrap();
+        let (rows, outcome) = case.trace_observations(&actor).unwrap();
+        assert!(outcome.conservation_error.metal.abs() < 1e-7);
+        assert!(outcome.conservation_error.energy.abs() < 1e-7);
+        for row in rows {
+            distant_contact |= row.inputs[contacts] > 0.0 && row.inputs[nearby] == 0.0;
+            if row.inputs[nearby] == 0.0 {
+                assert!(!row.mask[llt]);
+            }
+            if row.mask[llt] {
+                local_offer = true;
+                let seconds = row.tick.0 as f64 / 30.0;
+                let scaled_travel = f64::from(row.inputs[travel]);
+                let travel_seconds = 30.0 * scaled_travel / (1.0 - scaled_travel);
+                // The pinned ARM Commander builds an 85-metal LLT in 8 seconds.
+                let value = (300.0 - seconds - travel_seconds - 8.0) / 85.0;
+                assert!(
+                    (f64::from(row.inputs[expected_return]) - value / (value + 1.0)).abs() < 1e-6
+                );
+            }
+        }
+    }
+    assert!(calm_legacy_offer && local_offer && distant_contact);
+}
+
+#[test]
 fn native_investment_cadence_changes_polls_and_pairs_actor_to_same_teacher() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/quartermaster-stress");
     let scenarios = SandboxScenarios::load(&root)
@@ -42,7 +137,10 @@ fn native_investment_cadence_changes_polls_and_pairs_actor_to_same_teacher() {
 fn post_release_assembly_changes_delivery_timing_with_paired_resource_conservation() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/quartermaster-stress");
     let instant = SandboxScenarios::load(&root).unwrap();
-    let delayed = SandboxScenarios::load(&root).unwrap().with_assembly_seconds(11).unwrap();
+    let delayed = SandboxScenarios::load(&root)
+        .unwrap()
+        .with_assembly_seconds(11)
+        .unwrap();
     let actor = opening_investment::identity_model().unwrap();
     let mut delivery_changed = false;
     for index in 0..10 {

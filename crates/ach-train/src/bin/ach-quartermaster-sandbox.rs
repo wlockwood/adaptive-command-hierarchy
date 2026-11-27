@@ -18,7 +18,11 @@ use std::{
 
 const HELP: &str = "ach-quartermaster-sandbox --out NEW_DIR [--fixtures DIR] [--seed N]
     [--updates N] [--batch N] [--holdout N] [--benchmark-pairs N] [--assembly-seconds N]
-    [--decision-seconds N] [--native-retention FILE]
+    [--decision-seconds N] [--native-retention FILE] [--offer-calibration native-llt]
+
+ach-quartermaster-sandbox --out NEW_TRACE.json --trace-observations ACTOR.json
+    [--fixtures DIR] [--seed ORIGINAL_TRAINING_SEED] [--holdout N] [--assembly-seconds N]
+    [--decision-seconds N] [--offer-calibration native-llt]
 
 Defaults: examples/quartermaster-stress, seed 17, 160 updates, 32 pairs/update,
 100 held-out pairs and 2000 benchmark pairs. Creates a fresh directory with
@@ -26,7 +30,12 @@ an OpeningHost actor, PPO checkpoint and report. Uses the one-second tabletop.
 With --assembly-seconds, force becomes available after release and assembly.
 With --decision-seconds, set the investment poll interval (default 5 seconds).
 With --native-retention, select a sandbox checkpoint that retains the historical choices in FILE.
+With --offer-calibration native-llt, model turret offers under observed asset pressure and the
+remaining work horizon. Omit the option to reproduce historical tabletop observations.
+The trace mode runs the fixed actor on the greedy holdout and exports decision evidence without fitting.
 ";
+
+const HOLDOUT_SEED_XOR: u64 = 0x2755_F241_98C7_D99B;
 
 #[derive(Serialize)]
 struct Metrics {
@@ -66,6 +75,14 @@ struct PairResult {
     index: u64,
     candidate: SandboxOutcome,
     teacher: SandboxOutcome,
+}
+
+#[derive(Serialize)]
+struct Observation {
+    fixture: String,
+    index: u64,
+    #[serde(flatten)]
+    decision: opening_investment::InvestmentDecision,
 }
 
 fn main() {
@@ -117,6 +134,53 @@ fn selection_score(
     Ok(score / SELECTION_PAIRS as f64)
 }
 
+fn trace_observations(
+    scenarios: &SandboxScenarios,
+    output: &Path,
+    actor_path: &Path,
+    training_seed: u64,
+    holdout: u64,
+) -> Result<(), String> {
+    let source = fs::read_to_string(actor_path)
+        .map_err(|error| format!("read {}: {error}", actor_path.display()))?;
+    let actor = DensePolicy::from_json(&source).map_err(|error| error.to_string())?;
+    opening_investment::validate_model(&actor).map_err(|error| error.to_string())?;
+    let holdout_seed = training_seed ^ HOLDOUT_SEED_XOR;
+    let mut observations = Vec::new();
+    let mut outcomes = Vec::with_capacity(holdout as usize);
+    for index in 0..holdout {
+        let case = scenarios.sample(index, holdout_seed)?;
+        let (trace, outcome) = case.trace_observations(&actor)?;
+        observations.extend(trace.into_iter().map(|decision| Observation {
+            fixture: case.fixture_id().into(),
+            index,
+            decision,
+        }));
+        outcomes.push(outcome);
+    }
+    let report = json!({
+        "schema": "ach-quartermaster-sandbox-observations-v1",
+        "scope": "greedy_sandbox_holdout",
+        "native_calls": 0,
+        "actor_sha256": sha256(source.as_bytes()),
+        "feature_schema": opening_investment::INVESTMENT_SCHEMA,
+        "input_names": &opening_investment::INPUT_NAMES[..],
+        "action_names": opening_investment::ACTION_NAMES,
+        "reward_contract": scenarios.reward_contract(),
+        "fixture_manifest_sha256": scenarios.manifest_sha256(),
+        "armada_catalog_sha256": scenarios.catalog_sha256(),
+        "training_seed": training_seed,
+        "holdout_seed": holdout_seed,
+        "cases": holdout,
+        "candidate": Metrics::from_outcomes(&outcomes),
+        "observations": observations,
+    });
+    write_new(
+        output,
+        &serde_json::to_vec(&report).map_err(|error| error.to_string())?,
+    )
+}
+
 fn run() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args.is_empty() || args == ["--help"] {
@@ -134,6 +198,12 @@ fn run() -> Result<(), String> {
         }
     }
     let output = PathBuf::from(flags.remove("--out").ok_or("--out NEW_DIR is required")?);
+    let trace_actor = flags.remove("--trace-observations").map(PathBuf::from);
+    let native_llt = match flags.remove("--offer-calibration").as_deref() {
+        None => false,
+        Some("native-llt") => true,
+        Some(name) => return Err(format!("unknown offer calibration {name}")),
+    };
     let fixtures = PathBuf::from(
         flags
             .remove("--fixtures")
@@ -163,6 +233,12 @@ fn run() -> Result<(), String> {
         SandboxScenarios::load(&fixtures)?.with_decision_seconds(decision_seconds)?;
     if assembly_seconds > 0 {
         scenarios = scenarios.with_assembly_seconds(assembly_seconds)?;
+    }
+    if native_llt {
+        scenarios = scenarios.with_native_llt_offers();
+    }
+    if let Some(actor) = trace_actor {
+        return trace_observations(&scenarios, &output, &actor, seed, holdout);
     }
     let initial = opening_investment::identity_model_with_margin(0.7).map_err(|e| e.to_string())?;
     let retention = retention_bytes
@@ -258,7 +334,7 @@ fn run() -> Result<(), String> {
     let selection_validation = selected.as_ref().map(|(_, score)| *score);
     let state = selected.map(|(candidate, _)| candidate).unwrap_or(state);
 
-    let holdout_seed = seed ^ 0x2755_F241_98C7_D99B;
+    let holdout_seed = seed ^ HOLDOUT_SEED_XOR;
     let mut pairs = Vec::with_capacity(holdout as usize);
     for index in 0..holdout {
         let case = scenarios.sample(index, holdout_seed)?;
