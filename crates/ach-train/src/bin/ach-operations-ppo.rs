@@ -34,9 +34,11 @@ impl DeliveryCalibration {
             || !(1..self.horizon_steps).contains(&self.forecast_steps)
             || self.outcomes.len() > 256
             || (self.outcomes.is_empty() && self.admission_schedules.is_none())
-            || self.outcomes.iter().any(|outcome| matches!(
-                outcome, TabletopDeliveryOutcome::ReadyAfter(delay) if !(1..=128).contains(delay)
-            ))
+            || self.outcomes.iter().any(|outcome| match outcome {
+                TabletopDeliveryOutcome::ReadyAfter(delay) => !(1..=128).contains(delay),
+                TabletopDeliveryOutcome::ReadyThenEffect { .. } => true,
+                TabletopDeliveryOutcome::NoReadyAssembly => false,
+            })
         {
             return Err("invalid Operations delivery calibration horizon, forecast or outcome");
         }
@@ -132,7 +134,8 @@ mod tests {
             "horizon_steps": 8, "forecast_steps": 2, "outcomes": [],
             "route_supply_by_objective": true,
             "admission_schedules": [[{"step": 4, "offers": [
-                {"objective": "defend_secondary", "forecast_steps": 2, "outcome": "no_ready_assembly"}
+                {"objective": "defend_secondary", "forecast_steps": 2,
+                 "outcome": {"ready_then_effect": {"ready_after": 1, "effect_after": 2}}}
             ]}]]
         }"#;
         let mut explicit: DeliveryCalibration = serde_json::from_str(explicit).unwrap();
@@ -152,6 +155,13 @@ mod tests {
                 .all(|(index, case)| case.admission_schedule.is_some() == (index == 2))
         );
         assert_eq!(new[2].admission_schedule.as_ref().unwrap()[0].step, 4);
+        assert_eq!(
+            new[2].admission_schedule.as_ref().unwrap()[0].offers[0].outcome,
+            TabletopDeliveryOutcome::ReadyThenEffect {
+                ready_after: 1,
+                effect_after: Some(2),
+            }
+        );
         assert!(new[2].realized_delivery.is_none());
         explicit.admission_schedules.as_mut().unwrap()[0][0].step = 6;
         assert!(explicit.validate().is_err());

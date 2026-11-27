@@ -717,7 +717,31 @@ pub struct OperationsTabletopScenario {
 #[serde(rename_all = "snake_case")]
 pub enum TabletopDeliveryOutcome {
     ReadyAfter(usize),
+    /// Both delays are relative to the funded admission. `None` records an
+    /// on-time assembly that produced no observed scoped effect.
+    ReadyThenEffect {
+        ready_after: usize,
+        effect_after: Option<usize>,
+    },
     NoReadyAssembly,
+}
+
+impl TabletopDeliveryOutcome {
+    fn valid_for_admission(self) -> bool {
+        let bounds = 1..=MAX_STEPS_PER_EPISODE;
+        match self {
+            Self::ReadyAfter(delay) => bounds.contains(&delay),
+            Self::ReadyThenEffect {
+                ready_after,
+                effect_after,
+            } => {
+                bounds.contains(&ready_after)
+                    && effect_after
+                        .is_none_or(|effect| (ready_after..=MAX_STEPS_PER_EPISODE).contains(&effect))
+            }
+            Self::NoReadyAssembly => true,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -769,8 +793,7 @@ pub fn validate_admission_schedule(
                 !objectives.insert(offer.objective)
                     || offer.forecast_steps == 0
                     || window.step.saturating_add(offer.forecast_steps) >= horizon
-                    || matches!(offer.outcome, TabletopDeliveryOutcome::ReadyAfter(delay)
-                        if !(1..=MAX_STEPS_PER_EPISODE).contains(&delay))
+                    || !offer.outcome.valid_for_admission()
             })
         {
             return Err("invalid Operations admission window or quote");
@@ -783,6 +806,7 @@ pub fn validate_admission_schedule(
 struct PendingTabletopDelivery {
     resolves_at: usize,
     arrived: bool,
+    contributes_at: Option<usize>,
     destination: Option<ObjectiveId>,
 }
 
@@ -960,10 +984,16 @@ pub fn simulate_tabletop_episode(
     if scenario.supply_delivery_steps == 0
         || matches!(
             scenario.realized_delivery,
-            Some(TabletopDeliveryOutcome::ReadyAfter(0))
+            Some(
+                TabletopDeliveryOutcome::ReadyAfter(0)
+                    | TabletopDeliveryOutcome::ReadyThenEffect { .. }
+            )
         )
     {
-        return Err("tabletop delivery delays must be positive".into());
+        return Err(
+            "tabletop delivery delays must be positive and scoped effects require a funded offer"
+                .into(),
+        );
     }
     if let Some(schedule) = &scenario.admission_schedule {
         if !scenario.route_supply_by_objective || !scenario.producible_ground_combat {
@@ -987,13 +1017,24 @@ pub fn simulate_tabletop_episode(
             return None;
         }
         let ready_at = match outcome {
-            Some(TabletopDeliveryOutcome::ReadyAfter(delay)) => step.saturating_add(delay),
+            Some(
+                TabletopDeliveryOutcome::ReadyAfter(delay)
+                | TabletopDeliveryOutcome::ReadyThenEffect { ready_after: delay, .. },
+            ) => step.saturating_add(delay),
             Some(TabletopDeliveryOutcome::NoReadyAssembly) => deadline,
             None => forecast,
         };
+        let contributes_at = match outcome {
+            Some(TabletopDeliveryOutcome::ReadyThenEffect { effect_after, .. }) => {
+                effect_after.map(|delay| step.saturating_add(delay))
+            }
+            _ => Some(ready_at),
+        }
+        .filter(|&at| at < deadline);
         Some(PendingTabletopDelivery {
             resolves_at: ready_at.min(deadline),
             arrived: ready_at < deadline,
+            contributes_at,
             destination,
         })
     };
@@ -1052,18 +1093,26 @@ pub fn simulate_tabletop_episode(
             if step_idx < delivery.resolves_at {
                 return true;
             }
-            if delivery.arrived {
-                if let Some(objective) = delivery.destination {
-                    *assigned_force.entry(objective).or_default() += scenario.supply_force_gain;
-                } else {
-                    available_force += scenario.supply_force_gain;
-                }
-                recent_delivery_arrived = true;
-                step_reward += 0.2;
-            } else {
+            if !delivery.arrived {
                 recent_report_at_risk = true;
                 step_reward -= 0.7;
+                return false;
             }
+            if delivery.resolves_at == step_idx {
+                recent_delivery_arrived = true;
+            }
+            let Some(contributes_at) = delivery.contributes_at else {
+                return false;
+            };
+            if step_idx < contributes_at {
+                return true;
+            }
+            if let Some(objective) = delivery.destination {
+                *assigned_force.entry(objective).or_default() += scenario.supply_force_gain;
+            } else {
+                available_force += scenario.supply_force_gain;
+            }
+            step_reward += 0.2;
             false
         });
         if let Some(arrives) = recon_arrives_step
@@ -1181,7 +1230,10 @@ pub fn simulate_tabletop_episode(
             raid_priority: scenario.raid_priority,
             active_defend_missions: asset_defended.iter().filter(|d| **d).count() as u32,
             active_raid_present: raid_active,
-            pending_supply_requests: pending_deliveries.len() as u32,
+            pending_supply_requests: pending_deliveries
+                .iter()
+                .filter(|delivery| delivery.resolves_at > step_idx)
+                .count() as u32,
             recent_delivery_arrived,
             recent_report_at_risk,
             anonymous_or_stale_contacts: anon_count,
@@ -1206,9 +1258,9 @@ pub fn simulate_tabletop_episode(
                     .iter()
                     .filter(|candidate| {
                         candidate.required_force_value > force
-                            && !pending
-                                .iter()
-                                .any(|paid| paid.destination == Some(candidate.id))
+                            && !pending.iter().any(|paid| {
+                                paid.resolves_at > step_idx && paid.destination == Some(candidate.id)
+                            })
                             && match candidate.kind {
                                 ObjectiveKind::DefendAsset => {
                                     scenario.assets.iter().enumerate().any(|(index, asset)| {

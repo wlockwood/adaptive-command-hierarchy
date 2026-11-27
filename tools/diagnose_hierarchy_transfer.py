@@ -172,8 +172,8 @@ def analyze_attempt(attempt, sandbox_path=None, calibrated_path=None):
     }
 
 
-def admission_schedule(trace, horizon, forecast, step_ticks=150):
-    """Map observed paid admissions to the next tabletop poll and bound physical arrival."""
+def admission_schedule(trace, horizon, forecast, step_ticks=150, *, observed_effects=False):
+    """Map paid admissions to tabletop polls, bound arrivals and optional scoped effects."""
     events = trace["events"]
     if trace.get("overflow"):
         raise ValueError("cannot calibrate from truncated delivery events")
@@ -194,9 +194,16 @@ def admission_schedule(trace, horizon, forecast, step_ticks=150):
         missions[order["id"], order["revision"]] = slot
     paid = {event["fact"]["job"] for event in events if event["kind"] == "payment"}
     arrivals = {}
+    effects = {}
     for event in events:
         if event["kind"] == "arrival" and event["fact"]["ready_for_request"]:
             arrivals.setdefault(event["fact"]["job"], []).append(event)
+        if observed_effects and event["kind"] == "effect":
+            effects.setdefault(event["fact"]["job"], []).append(event)
+
+    def delay(admitted_at, observed_at):
+        return (observed_at - admitted_at + step_ticks - 1) // step_ticks
+
     schedule = {}
     for event in events:
         if event["kind"] != "admission" or event["fact"]["job"] not in paid:
@@ -211,15 +218,28 @@ def admission_schedule(trace, horizon, forecast, step_ticks=150):
         ready = next((row for row in arrivals.get(fact["job"], [])
                       if row["fact"]["binding"] == binding
                       and event["tick"] < row["tick"] < binding["expires"]), None)
-        outcome = ("no_ready_assembly" if ready is None else
-                   {"ready_after": (ready["tick"] - event["tick"] + step_ticks - 1) // step_ticks})
+        outcome = "no_ready_assembly"
+        if ready is not None:
+            ready_after = delay(event["tick"], ready["tick"])
+            outcome = {"ready_after": ready_after}
+            if observed_effects:
+                assembly = ready["fact"]["assembly"]
+                effect_after = None
+                for effect in effects.get(fact["job"], []):
+                    native = effect["fact"]["contribution"]["native"]
+                    if (native["source"] == assembly["scope"]["unit"]
+                            and assembly["tick"] < native["tick"] < binding["expires"]
+                            and ready["tick"] <= effect["tick"]):
+                        effect_after = delay(event["tick"], effect["tick"])
+                        break
+                outcome = {"ready_then_effect": {"ready_after": ready_after, "effect_after": effect_after}}
         schedule.setdefault(step, {}).setdefault(slot, {
             "objective": slot, "forecast_steps": forecast, "outcome": outcome,
         })
     return [{"step": step, "offers": list(offers.values())} for step, offers in sorted(schedule.items())]
 
 
-def freeze_admission_calibration(attempts, original, out):
+def freeze_admission_calibration(attempts, original, out, *, observed_effects=False):
     calibration = read(original)
     schedules = []
     pins = {}
@@ -231,7 +251,7 @@ def freeze_admission_calibration(attempts, original, out):
                 raise ValueError(f"unverified archived delivery audit: {audit}")
             source = baseline / "delivery-source-trace.json"
             schedule = admission_schedule(read(source), calibration["horizon_steps"],
-                                          calibration["forecast_steps"])
+                                          calibration["forecast_steps"], observed_effects=observed_effects)
             if not schedule:
                 raise ValueError(f"no proven funded admissions in {source}")
             pins[str(source)] = sha256(source)
@@ -239,11 +259,17 @@ def freeze_admission_calibration(attempts, original, out):
             schedules.append(schedule)
     calibration["admission_schedules"] = schedules
     persist(out, calibration)
+    offers = [offer["outcome"] for schedule in schedules for step in schedule for offer in step["offers"]]
+    observed = [outcome["ready_then_effect"] for outcome in offers
+                if isinstance(outcome, dict) and "ready_then_effect" in outcome]
     persist(out.with_suffix(".receipt.json"), {
         "calibration_sha256": sha256(out), "forecast_base_sha256": sha256(original),
         "step_ticks": 150, "sources": pins, "schedules": len(schedules),
-        "funded_offers": sum(len(step["offers"]) for schedule in schedules for step in schedule),
+        "funded_offers": len(offers),
         "method": "verified baseline paid admissions with a forecast inside the horizon and matching bound arrival",
+        **({"observed_assemblies": len(observed),
+            "observed_scoped_effects": sum(o["effect_after"] is not None for o in observed)}
+           if observed_effects else {}),
     })
 
 
@@ -254,6 +280,8 @@ def main():
     parser.add_argument("--calibrated-observations", type=Path, action="append")
     parser.add_argument("--forecast-base", type=Path)
     parser.add_argument("--freeze-admissions", type=Path)
+    parser.add_argument("--observed-effects", action="store_true",
+                        help="retain the first scoped native effect separately from ready assembly")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     captures = args.sandbox_observations or [None] * len(args.attempt)
@@ -264,6 +292,8 @@ def main():
         parser.error("diagnostic report already exists")
     if bool(args.forecast_base) != bool(args.freeze_admissions):
         parser.error("provide both the prior forecast calibration and the new admission output")
+    if args.observed_effects and not args.freeze_admissions:
+        parser.error("--observed-effects requires --freeze-admissions")
     if args.freeze_admissions and (args.freeze_admissions.exists()
                                    or args.freeze_admissions.with_suffix(".receipt.json").exists()):
         parser.error("admission calibration output already exists")
@@ -272,7 +302,8 @@ def main():
         for path, capture, fixed in zip(args.attempt, captures, calibrated)
     }})
     if args.freeze_admissions:
-        freeze_admission_calibration(args.attempt, args.forecast_base, args.freeze_admissions)
+        freeze_admission_calibration(args.attempt, args.forecast_base, args.freeze_admissions,
+                                     observed_effects=args.observed_effects)
 
 
 if __name__ == "__main__":

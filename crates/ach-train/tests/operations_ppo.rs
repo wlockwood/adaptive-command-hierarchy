@@ -232,6 +232,57 @@ fn windowed_no_ready_assembly_is_hidden_from_operations_until_resolution() {
 }
 
 #[test]
+fn windowed_delivery_observes_assembly_before_crediting_effect() {
+    use ach_core::operations_policy::INPUT_NAMES;
+
+    let mut scenario = standard_tabletop_suite().remove(2);
+    scenario.assets.clear();
+    scenario.max_steps = 8;
+    scenario.raid.as_mut().unwrap().deadline_step = 8;
+    scenario.route_supply_by_objective = true;
+    let run = |effect_after| {
+        let mut scenario = scenario.clone();
+        scenario.admission_schedule = Some(vec![TabletopAdmissionWindow {
+            step: 0,
+            offers: vec![TabletopAdmissionOffer {
+                objective: TabletopSupplyObjective::Raid,
+                forecast_steps: 2,
+                outcome: TabletopDeliveryOutcome::ReadyThenEffect {
+                    ready_after: 3,
+                    effect_after,
+                },
+            }],
+        }]);
+        simulate_tabletop_episode(
+            &scenario,
+            &identity_model().unwrap(),
+            PolicyBehavior::Greedy,
+            &mut OperationsRng::new(3),
+            "observed-effect",
+            "window-test",
+            0,
+        )
+    };
+    let effective = run(Some(5)).unwrap();
+    let quiet = run(None).unwrap();
+    let arrival = INPUT_NAMES
+        .iter()
+        .position(|&name| name == "recent_delivery_arrived")
+        .unwrap();
+    let pending = INPUT_NAMES
+        .iter()
+        .position(|&name| name == "pending_supply_requests_scale")
+        .unwrap();
+    assert_eq!(effective.steps[..5], quiet.steps[..5]);
+    assert_eq!(quiet.steps[3].inputs[arrival], 1.0);
+    assert_eq!(quiet.steps[3].inputs[pending], 0.0);
+    assert_eq!(quiet.steps[3].step_reward, 0.0);
+    assert_eq!(quiet.steps[5].inputs[arrival], 0.0);
+    assert!(effective.steps[5].step_reward > quiet.steps[5].step_reward);
+    assert!(run(Some(2)).is_err());
+}
+
+#[test]
 fn windowed_single_offer_has_no_credit_when_agreement_admits_the_same_work() {
     use ach_core::operations_policy::INPUT_NAMES;
 
