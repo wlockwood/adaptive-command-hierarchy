@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 
 #[path = "squad_grounding_panel.rs"]
 mod grounding_panel;
-pub use grounding_panel::ground_native_panel;
+pub use grounding_panel::{ground_native_panel, preflight_native_panel};
 
 pub const TRAINING_SOURCES: [&str; 4] = [
     "examples/bar-formation-combat/training/raid-open-road-favorable-two-defenders.json",

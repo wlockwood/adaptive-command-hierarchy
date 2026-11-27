@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -148,13 +149,24 @@ def qualify(args):
         raise ValueError("Squad qualification outputs must be under the ACH runs directory")
     out.mkdir()
     report = out / "grounding.json"
-    persist(out / "reservation.json", reserve_panel(
-        models / "active.grounding-panels.json", args.manifest, panel, out,
-    ))
     deadline = time.time() + args.seconds
     temp = out / "tmp"
     temp.mkdir()
     env = dict(os.environ, TEMP=str(temp), TMP=str(temp), TEMPDIR=str(temp))
+    preflight = subprocess.run([str(item) for item in (
+        args.binary, "preflight-ground-panel", parent, args.manifest,
+    )], cwd=ROOT, env=env, capture_output=True, text=True, timeout=min(30, args.seconds))
+    persist(out / "preflight.json", {"returncode": preflight.returncode,
+                                     "stdout": preflight.stdout, "stderr": preflight.stderr})
+    if preflight.returncode:
+        raise ValueError(preflight.stderr.strip() or "native Squad panel preflight failed")
+    if time.time() >= deadline or reserve() < MIN_DISK_BYTES:
+        raise ValueError("Squad preflight used the available time or disk reserve")
+    if any(sha256(path) != pin for path, pin in pins.items()):
+        raise ValueError("Squad qualification inputs changed during preflight")
+    persist(out / "reservation.json", reserve_panel(
+        models / "active.grounding-panels.json", args.manifest, panel, out,
+    ))
     command = [str(p) for p in (args.binary, "ground-panel", parent, actor, args.manifest, report)]
     process = OwnedProcess(command, ROOT, out / "native-process", env, deadline=deadline)
     cutoff = None
@@ -195,7 +207,7 @@ def main(argv=None):
         setattr(args, name, getattr(args, name).resolve())
     try:
         return qualify(args)
-    except (OSError, KeyError, ValueError) as error:
+    except (OSError, KeyError, ValueError, subprocess.TimeoutExpired) as error:
         print(error, file=sys.stderr)
         return 1
 

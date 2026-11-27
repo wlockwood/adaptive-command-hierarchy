@@ -2,6 +2,7 @@ import hashlib
 import json
 from pathlib import Path, PurePosixPath
 from posixpath import normpath
+import math
 import unittest
 
 from tools.prepare_squad_grounding_panel import build_payloads, map_geometry_sha256
@@ -41,6 +42,12 @@ class SquadGroundingPanelTests(unittest.TestCase):
             self.assertEqual(str(source_dir / scenario['map_path']), case['map'])
             self.assertEqual(normpath(source_dir / scenario['catalog_path']), case['catalog'])
             world = json.loads(payloads[case['map']])
+            for bot in scenario['bots']:
+                center = bot['region']['center']
+                for corner in ((0, 0), (0, world['depth']), (world['width'], 0),
+                               (world['width'], world['depth'])):
+                    self.assertLessEqual(math.dist((center['x'], center['z']), corner),
+                                         bot['region']['radius'])
             self.assertEqual(case['map_geometry_sha256'], map_geometry_sha256(world))
             world['map_name'] = 'renamed'
             world['content_hash'] = 'renamed'

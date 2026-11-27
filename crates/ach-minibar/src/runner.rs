@@ -678,6 +678,30 @@ impl PreparedEpisode {
         Ok(teams)
     }
 
+    /// Verify standalone mission targets against the actual initial actor views.
+    pub fn validate_initial_targets(&self, c: &EpisodeConfig) -> Result<(), AdapterError> {
+        let (world, targets, _, _) = build_world_with_prepared(c, self)?;
+        for (side, target) in targets.into_iter().enumerate() {
+            if c.teams[side].is_some() {
+                continue;
+            }
+            if c.bots[side].mission == MissionKind::Defend && target.is_none() {
+                return Err(err("DEFEND requires an explicit named protected target"));
+            }
+            if c.bots[side].mission == MissionKind::Raid && target.is_some() {
+                let mut snapshot = observation::from_observation_with_public_map(
+                    &world,
+                    &world.observation(side as u8).map_err(err)?,
+                    Arc::clone(&self.known_terrain),
+                    Arc::clone(&self.known_blockers),
+                )?;
+                c.apply_observation_profile(&world.catalog, &mut snapshot)?;
+                validate_named_raid_visibility(target, &snapshot)?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn run(&self, c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
         self.validate_frozen_inputs(c)?;
         run_prepared(c, self, true, false, false)
@@ -1463,6 +1487,19 @@ fn run_prepared_with(
         None,
     )
 }
+
+fn validate_named_raid_visibility(
+    target: Option<UnitId>,
+    snapshot: &ActorSnapshot,
+) -> Result<(), AdapterError> {
+    if target.is_some_and(|id| !snapshot.current_contacts().any(|contact| contact.id == id)) {
+        return Err(err(
+            "named RAID target must be disclosed at initial observation; adjust briefing/scenario or use untargeted search raid",
+        ));
+    }
+    Ok(())
+}
+
 #[expect(clippy::too_many_arguments, reason = "Prepared execution has independent retention and optional evidence trace controls.")]
 fn run_prepared_with_trace(
     c: &EpisodeConfig,
@@ -1588,17 +1625,8 @@ fn run_prepared_with_trace(
                 Arc::clone(&known_blockers),
             )?;
             c.apply_observation_profile(&w.catalog, &mut snapshot)?;
-            if w.tick == 0
-                && c.teams[side].is_none()
-                && c.bots[side].mission == MissionKind::Raid
-                && let Some(target) = targets[side]
-                && !snapshot
-                    .current_contacts()
-                    .any(|contact| contact.id == target)
-            {
-                return Err(err(
-                    "named RAID target must be disclosed at initial observation; adjust briefing/scenario or use untargeted search raid",
-                ));
+            if w.tick == 0 && c.teams[side].is_none() && c.bots[side].mission == MissionKind::Raid {
+                validate_named_raid_visibility(targets[side], &snapshot)?;
             }
             times.observation_ns += t.elapsed().as_nanos();
             host.stop(1, h);

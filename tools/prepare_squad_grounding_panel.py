@@ -35,7 +35,7 @@ class Layout:
 
 LAYOUTS = (
     Layout('raid', (2304, 1664), ((-95, -135), (-123, 10), (-208, -76), (-224, 125)),
-           ((60, -98), (128, 16), (108, 137), (210, -130)), (330, 55), (132, -96, 52), 1770),
+           ((60, -98), (128, 16), (108, 137), (210, -130)), (216, 75), (132, -96, 52), 1770),
     Layout('defend', (2176, 1920), ((-45, -138), (92, -63), (-106, 95), (11, 117)),
            ((226, -103), (169, 35), (263, 123), (330, -31)), (0, 0), (175, 120, 48), 1470),
     Layout('hold', (2048, 1536), ((-115, -18), (21, 4), (-126, 115), (118, 121)),
@@ -126,7 +126,10 @@ def encounter(layout, iteration, seed, size, units):
         spawns.append(dict(definition='armlab', side=int(mission == 'raid'),
                            position=point(layout.asset), name=asset_name))
     separate(spawns)
-    radius = 610 if asset_name else 360
+    # The native external-terrain adapter requires the movement region to
+    # cover its entire map. Occupation still requires no live enemy combat
+    # units in the region and a surviving friendly combat unit.
+    radius = math.ceil(max(math.dist(center, (x, z)) for x in (0, width) for z in (0, depth))) + 1
     bots = []
     for side, kind in enumerate((mission, 'defend' if mission == 'raid' else 'raid')):
         # In an occupation engagement the side-1 rally is the contested post.

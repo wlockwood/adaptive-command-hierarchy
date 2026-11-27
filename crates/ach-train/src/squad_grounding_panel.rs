@@ -197,6 +197,9 @@ fn load_case(root: &Path, pin: &CasePin, interval: u64) -> Result<MicroCase, Str
     let prepared =
         PreparedEpisode::new_with_input_hashes(&config, &pin.map_sha256, &pin.catalog_sha256)
             .map_err(|error| format!("prepare {}: {error}", source.display()))?;
+    prepared
+        .validate_initial_targets(&config)
+        .map_err(|error| format!("initial targets for {}: {error}", source.display()))?;
     Ok(MicroCase {
         source,
         homogeneous: false,
@@ -205,15 +208,19 @@ fn load_case(root: &Path, pin: &CasePin, interval: u64) -> Result<MicroCase, Str
     })
 }
 
-pub fn ground_native_panel(
+struct PreparedPanel {
+    manifest: Manifest,
+    cases: Vec<MicroCase>,
+    sha256: String,
+}
+
+fn prepare_panel(
     manifest_path: &Path,
     platoon_path: &Path,
     platoon_sha256: &str,
     platoon: &DensePolicy,
-    squad: &DensePolicy,
-) -> Result<NativeGroundingReport, String> {
+) -> Result<PreparedPanel, String> {
     validate_frozen_platoon(platoon)?;
-    validate_model(squad).map_err(display_err)?;
     let manifest_path = canonical_path(manifest_path)?;
     let root = manifest_path
         .parent()
@@ -231,6 +238,41 @@ pub fn ground_native_panel(
         .iter()
         .map(|pin| load_case(root, pin, manifest.squad_selection_interval))
         .collect::<Result<Vec<_>, _>>()?;
+    Ok(PreparedPanel {
+        manifest,
+        cases,
+        sha256: sha256(&bytes),
+    })
+}
+
+pub fn preflight_native_panel(
+    manifest_path: &Path,
+    platoon_path: &Path,
+    platoon_sha256: &str,
+    platoon: &DensePolicy,
+) -> Result<usize, String> {
+    let panel = prepare_panel(manifest_path, platoon_path, platoon_sha256, platoon)?;
+    Ok(panel
+        .manifest
+        .cases
+        .iter()
+        .map(|case| case.seeds.len())
+        .sum())
+}
+
+pub fn ground_native_panel(
+    manifest_path: &Path,
+    platoon_path: &Path,
+    platoon_sha256: &str,
+    platoon: &DensePolicy,
+    squad: &DensePolicy,
+) -> Result<NativeGroundingReport, String> {
+    validate_model(squad).map_err(display_err)?;
+    let PreparedPanel {
+        manifest,
+        cases,
+        sha256,
+    } = prepare_panel(manifest_path, platoon_path, platoon_sha256, platoon)?;
     let identity = identity_model().map_err(display_err)?;
     let matched: Vec<_> = cases
         .iter()
@@ -260,7 +302,7 @@ pub fn ground_native_panel(
     let interaction = frozen.mean_gain - scripted.mean_gain;
     Ok(NativeGroundingReport {
         schema: "ach-squad-native-grounding-v1",
-        panel_sha256: sha256(&bytes),
+        panel_sha256: sha256,
         pinned_exposure_ledger_sha256: manifest.exposure_ledger_sha256,
         squad_selection_interval: manifest.squad_selection_interval,
         passed: pair_passed(&scripted) && pair_passed(&frozen) && interaction >= -GAIN_TOLERANCE,
