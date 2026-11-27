@@ -56,6 +56,8 @@ pub(crate) struct CombatPositioner {
     capture_navigation_guards: bool,
     /// Narrower formation authority; refreshed for the complete execution batch.
     assignment_limits: BTreeMap<UnitId, Region>,
+    /// Units whose Squad actor may supply the preferred firing-station bearing this tick.
+    delegated_formation: BTreeSet<UnitId>,
 }
 #[derive(Clone)]
 struct SightWitness {
@@ -245,6 +247,10 @@ impl CombatPositioner {
         self.assignment_limits = limits;
     }
 
+    pub(crate) fn set_delegated_formation(&mut self, units: BTreeSet<UnitId>) {
+        self.delegated_formation = units;
+    }
+
     /// Opt-in passive witnesses for the factory station/ingress decision. The
     /// roster only names units for which a missing proposal can be reported.
     pub(crate) fn configure_ingress_witnesses(&mut self, enabled: bool, roster: BTreeSet<UnitId>) {
@@ -337,6 +343,7 @@ impl CombatPositioner {
         engagement_units: &BTreeSet<UnitId>,
         held_units: &BTreeSet<UnitId>,
     ) -> (Vec<CommandProposal>, Option<PositioningReport>) {
+        let delegated_formation = std::mem::take(&mut self.delegated_formation);
         self.set_factory_release_lanes(self.release_lanes.current(snapshot));
         self.navigation_guards.clear();
         self.witness_batch = None;
@@ -769,6 +776,18 @@ impl CombatPositioner {
                         flank,
                     ) {
                         preferred = point;
+                        if delegated_formation.contains(&u.id)
+                            && !keep
+                            && raw.distance(maximum.0) > 0.01
+                        {
+                            // Use the authorized formation's bearing on the
+                            // existing firing ring. The allocator and the
+                            // downstream movement guards still admit the slot.
+                            let (x, z) = direction(maximum.0, *raw);
+                            let reach = point.distance(maximum.0);
+                            preferred =
+                                Point2::new(maximum.0.x + x * reach, maximum.0.z + z * reach);
+                        }
                         minimum_firing_distance = minimum;
                         firing_limit = Some(maximum);
                     }

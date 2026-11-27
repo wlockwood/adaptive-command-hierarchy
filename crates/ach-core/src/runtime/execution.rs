@@ -6,6 +6,7 @@ struct ExecutionBatch {
     staged: Vec<CommandProposal>,
     approach_goals: BTreeMap<UnitId, Point2>,
     assignment_limits: BTreeMap<UnitId, Region>,
+    delegated_formation: BTreeSet<UnitId>,
 }
 impl HierarchyBot {
     pub(super) fn step_execution(
@@ -93,6 +94,7 @@ impl HierarchyBot {
         let mut staged = Vec::new();
         let mut approach_goals = BTreeMap::new();
         let mut assignment_limits = BTreeMap::new();
+        let mut delegated_formation = BTreeSet::new();
         let squad_loop = scope(Stage::SquadLoop);
         for (&id, units) in &self.members {
             let directive = (self.config.platoon_policy != PlatoonPolicy::Legacy && !terminal)
@@ -165,6 +167,9 @@ impl HierarchyBot {
             let (output, decision) = if terminal {
                 (controller.fallback(&a, s), None)
             } else if let Some(model) = model {
+                if self.config.platoon_policy != PlatoonPolicy::Legacy {
+                    delegated_formation.extend(a.units.iter().copied());
+                }
                 let seed = self.config.squad_sampling_seed.map(|seed| {
                     seed ^ id.0.rotate_left(17) ^ a.key.id.0.rotate_left(29)
                         ^ s.tick.0.rotate_left(43) ^ u64::from(s.side)
@@ -318,6 +323,7 @@ impl HierarchyBot {
             staged,
             approach_goals,
             assignment_limits,
+            delegated_formation,
         })
     }
     fn step_move_commands(
@@ -336,6 +342,7 @@ impl HierarchyBot {
             mut staged,
             approach_goals,
             assignment_limits,
+            delegated_formation,
         } = batch;
         // Tactical movement adapters see the complete controlled roster
         // and batch after navigation. Coordinated spacing and authority
@@ -512,6 +519,7 @@ impl HierarchyBot {
                 frame.coherent_record = Some(committed.record);
                 (committed.positioned, committed.positioning)
             } else {
+                self.combat_positioner.set_delegated_formation(delegated_formation);
                 self.combat_positioner.process(
                     order,
                     s,

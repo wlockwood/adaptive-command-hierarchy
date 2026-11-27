@@ -1,6 +1,49 @@
 use super::*;
 
 #[test]
+fn delegated_formation_bearing_reaches_the_existing_firing_ring() {
+    let (order, mut snapshot, proposals) = setup(3);
+    let target = Point2::new(650.0, 900.0);
+    for unit in &mut snapshot.units {
+        unit.position.x = 540.0;
+    }
+    snapshot.contacts.push(Contact {
+        id: UnitId(90),
+        position: target,
+        identity: Some("line".into()),
+        health_fraction: Some(1.0),
+        visibility: Visibility::LineOfSight,
+        age_seconds: 0.0,
+        position_error: 0.0,
+    });
+    let engaged = BTreeSet::from([UnitId(1), UnitId(2), UnitId(3)]);
+    let evaluate = |north: bool, delegated: bool| {
+        let mut requests = proposals.clone();
+        let CoreCommand::CombatIntent { destination, .. } = &mut requests[0].command else {
+            panic!("expected a formation move");
+        };
+        *destination = Some(Point2::new(
+            target.x,
+            target.z + if north { 320.0 } else { -320.0 },
+        ));
+        let mut positioner = CombatPositioner::default();
+        if delegated {
+            positioner.set_delegated_formation(BTreeSet::from([UnitId(1)]));
+        }
+        positioner.process(&order, &snapshot, requests, false, &engaged, &BTreeSet::new());
+        positioner.stations[&UnitId(1)].requested
+    };
+    let standard = evaluate(true, false);
+    let north = evaluate(true, true);
+    let south = evaluate(false, true);
+    assert_eq!(standard, evaluate(false, false));
+    assert!(north.z > target.z && south.z < target.z);
+    for point in [north, south] {
+        assert!((point.distance(target) - standard.distance(target)).abs() < 0.01);
+    }
+}
+
+#[test]
 fn codex_review_invalidated_cohort_is_not_reported_as_current_continuation() {
     let (order, mut snapshot, mut proposals, mut lanes) = leased_release_ingress_fixture();
     let mut positioner = CombatPositioner::default();
