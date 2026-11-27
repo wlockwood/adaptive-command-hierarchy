@@ -1,6 +1,11 @@
+import gzip
+import hashlib
+import json
+from pathlib import Path
+import tempfile
 import unittest
 
-from tools.harvest_opening_tactics import project_clip
+from tools.harvest_opening_tactics import harvest, project_clip
 
 
 def point(x, z):
@@ -8,6 +13,35 @@ def point(x, z):
 
 
 class TacticalClipTests(unittest.TestCase):
+    def test_archived_replay_is_verified_against_the_original_pinned_bytes(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            capture = root / "capture"
+            native = capture / "fixture" / "native"
+            (native / "inputs").mkdir(parents=True)
+
+            def put(name, value):
+                raw = json.dumps(value).encode()
+                (native / name).write_bytes(raw)
+                return hashlib.sha256(raw).hexdigest()
+
+            scenario = dict(name="fixture", seed=7, map_size=point(800, 600), max_ticks=900)
+            replay = dict(capture_mode="live_native_pass", ticks_per_second=30, name="fixture",
+                          map_size=scenario["map_size"], seed=7, final_tick=900, frames=[], decisions=[])
+            raw = json.dumps(replay).encode()
+            archive = native / "replay.json.gz"
+            archive.write_bytes(gzip.compress(raw))
+            row = dict(split="assessment", replay_sha256=hashlib.sha256(raw).hexdigest(),
+                       sha256=put("scenario.json", scenario),
+                       pins=dict(catalog_path=put("inputs/catalog.json", {"unit_catalog": {}}),
+                                 map_path=put("inputs/map.json", {})))
+            (capture / "receipt.json").write_text(json.dumps({"cases": {"fixture": row}}), encoding="utf-8")
+            self.assertEqual(harvest(capture, root / "clips", 1), [])
+            archive.write_bytes(gzip.compress(raw + b" "))
+            with self.assertRaisesRegex(ValueError, "frozen inputs changed"):
+                harvest(capture, root / "rejected", 1)
+            self.assertFalse((root / "rejected").exists())
+
     def test_clip_uses_assigned_own_units_and_precise_observed_contacts(self):
         def own(unit_id, definition, role, x):
             return {"id": unit_id, "side": 0, "definition": definition, "role": role,

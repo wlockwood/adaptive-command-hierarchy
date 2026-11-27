@@ -1,6 +1,7 @@
 """Project observed Opening engagements into bounded MiniBAR Platoon scenarios."""
 
 import argparse
+import gzip
 import hashlib
 import json
 import math
@@ -118,13 +119,18 @@ def project_clip(actor, team, platoon, catalog, map_size, name, seed):
     }
 
 
+def open_input(path):
+    return gzip.open(path, "rb") if path.suffix == ".gz" else path.open("rb")
+
+
 def read(path):
-    return json.loads(path.read_bytes())
+    with open_input(path) as source:
+        return json.load(source)
 
 
 def digest(path):
     result = hashlib.sha256()
-    with path.open("rb") as source:
+    with open_input(path) as source:
         for chunk in iter(lambda: source.read(1 << 20), b""):
             result.update(chunk)
     return result.hexdigest()
@@ -195,7 +201,10 @@ def harvest(captures, destination, limit, source_sides=(0,)):
                 or Path(match).name != match or match in (".", "..")):
             raise ValueError("invalid source match or split")
         native = captures / match / "native"
-        pinned = (("replay.json", row["replay_sha256"]), ("scenario.json", row["sha256"]),
+        replay_path = native / "replay.json"
+        if not replay_path.is_file():
+            replay_path = replay_path.with_suffix(".json.gz")
+        pinned = ((replay_path.name, row["replay_sha256"]), ("scenario.json", row["sha256"]),
                   ("inputs/catalog.json", row["pins"]["catalog_path"]),
                   ("inputs/map.json", row["pins"]["map_path"]))
         if any(digest(native / name) != sha for name, sha in pinned):
@@ -205,13 +214,13 @@ def harvest(captures, destination, limit, source_sides=(0,)):
         if group in matches:
             raise ValueError("a source map and seed appear more than once")
         matches.add(group)
-        sources.append((match, split, native, config, row))
+        sources.append((match, split, native, replay_path, config, row))
 
     destination.mkdir()
     cases = []
     source_counts = {}
-    for match, split, native, config, source in sources:
-        replay = read(native / "replay.json")
+    for match, split, native, replay_path, config, source in sources:
+        replay = read(replay_path)
         if (replay["capture_mode"] != "live_native_pass" or replay["ticks_per_second"] != 30
                 or replay["map_size"] != config["map_size"]
                 or (replay["name"], str(replay["seed"]), replay["final_tick"]) !=
