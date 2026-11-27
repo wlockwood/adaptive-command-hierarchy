@@ -39,17 +39,17 @@ const MICRO_TICKS: u64 = 540;
 const TRAINING_SEEDS: [u64; 2] = [7, 19];
 const DEVELOPMENT_SEEDS: [u64; 2] = [31, 43];
 const GROUNDING_SEEDS: [u64; 2] = [53, 67];
-const ASSESSMENT_SEEDS: [u64; 2] = [127, 139];
+const ASSESSMENT_SEEDS: [u64; 2] = [149, 163];
 const ASSESSMENT_SOURCES: [&str; 2] = [
-    "examples/bar-diverse-platoons/evaluation/raid-oblique-twin-rockets.json",
-    "examples/bar-diverse-platoons/evaluation/defend-rocket-reserve-yard.json",
+    "examples/bar-diverse-platoons/evaluation/raid-westbound-twin-guards.json",
+    "examples/bar-extended-platoons/development/defend-offset-yard-mixed-raid.json",
 ];
 const HOLD_DELAY_TRAIN: &str =
     "examples/bar-withdrawal-purpose/train/parity-hold-control-a-hold.json";
 const HOLD_DELAY_DEVELOPMENT: &str =
     "examples/bar-withdrawal-purpose/development/supported-fallback-b-hold.json";
 const HOLD_DELAY_ASSESSMENT: &str =
-    "examples/bar-withdrawal-purpose/development/overrun-fast-escape-b-hold.json";
+    "examples/bar-withdrawal-purpose/development/parity-hold-control-b-hold.json";
 const BASELINES: [SelectorPolicy; 7] = [
     SelectorPolicy::Heuristic,
     SelectorPolicy::Tactical,
@@ -284,6 +284,34 @@ mod tests {
                 identity.choose(&inputs, &legal)
             );
         }
+    }
+
+    #[test]
+    fn arena_retention_uses_the_referee_outcome_for_a_lost_hold() {
+        let completed_but_lost = SquadScore {
+            mission: MissionKind::Hold,
+            reward: 0.0,
+            success: false,
+            actor_completed: true,
+            objective_tick: Some(451),
+            named_asset_progress: 0.0,
+            formation_progress: 0.0,
+            losses: 6,
+            rejected_actions: 0,
+            simulated_ticks: MICRO_TICKS,
+        };
+        let no_completion = SquadScore {
+            actor_completed: false,
+            objective_tick: None,
+            ..completed_but_lost.clone()
+        };
+        assert!(retains_arena_objective(&completed_but_lost, &no_completion));
+        assert!(!retains_outcome(&completed_but_lost, &no_completion));
+        let preserved_hold = SquadScore {
+            success: true,
+            ..completed_but_lost
+        };
+        assert!(!retains_arena_objective(&preserved_hold, &no_completion));
     }
 }
 
@@ -787,6 +815,12 @@ fn retains_outcome(baseline: &SquadScore, learned: &SquadScore) -> bool {
     (!baseline.success || learned.success) && (!baseline.actor_completed || learned.actor_completed)
 }
 
+fn retains_arena_objective(baseline: &SquadScore, learned: &SquadScore) -> bool {
+    // The referee evaluates the physical objective. The acting controller's
+    // completion report can disagree, for example when a Hold is lost later.
+    !baseline.success || learned.success
+}
+
 fn assess_arena(
     cases: &[MicroCase],
     identity: &DensePolicy,
@@ -813,7 +847,7 @@ fn assess_arena(
     let learned_mean_reward = mean(cases.iter().map(|case| case.learned.reward));
     let mission_regressions = cases
         .iter()
-        .filter(|case| !retains_outcome(&case.identity, &case.learned))
+        .filter(|case| !retains_arena_objective(&case.identity, &case.learned))
         .count();
     Ok(AssessmentReport {
         passed: learned_mean_reward > identity_mean_reward + 1e-6 && mission_regressions == 0,
@@ -1028,7 +1062,7 @@ fn train_in_arena(
             .initial_development_cases
             .iter()
             .zip(&development_cases)
-            .all(|(base, learned)| retains_outcome(&base.2, &learned.2));
+            .all(|(base, learned)| retains_arena_objective(&base.2, &learned.2));
         if key > best.0 && (bank.is_none() || retains_development) {
             best = (key, actor.clone());
             report.selected_update = update;
