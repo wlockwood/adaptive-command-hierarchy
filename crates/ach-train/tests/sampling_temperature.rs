@@ -7,6 +7,9 @@
 //! finite-difference and optimizer-boundary tests live beside the private
 //! helpers in `gradient_training.rs`.
 
+#[path = "support/research_config.rs"]
+mod research_config;
+
 use ach_core::{MissionKind, Tick, platoon_policy};
 use ach_minibar::EpisodeConfig;
 use ach_train::gradient_training::{
@@ -97,7 +100,7 @@ fn setup(dir: &Path, temperature: Option<f32>, reference: bool, iterations: usiz
         config.sampling_temperature = temperature;
     }
     let path = dir.join("config.json");
-    fs::write(&path, serde_json::to_vec_pretty(&config).unwrap()).unwrap();
+    fs::write(&path, serde_json::to_vec_pretty(&research_config::wire(&config)).unwrap()).unwrap();
     path
 }
 
@@ -137,7 +140,7 @@ fn rows(dir: &Path) -> Vec<Value> {
 }
 
 fn assert_same_artifacts(a: &Path, b: &Path, iterations: usize) {
-    for file in ["checkpoint.json", "report.json", "best-policy.json"] {
+    for file in ["checkpoint.json", "report.json", "research-best-policy.json"] {
         assert_eq!(
             fs::read(a.join(file)).unwrap(),
             fs::read(b.join(file)).unwrap(),
@@ -339,7 +342,7 @@ fn enabled_run_is_deterministic_resumable_and_persists_only_base_actors() {
                 direct.join("actor-archive/iteration-000002.json"),
             )),
         ),
-        ("best", params(&read_json(direct.join("best-policy.json")))),
+        ("best", params(&read_json(direct.join("research-best-policy.json")))),
     ] {
         let largest = before
             .iter()

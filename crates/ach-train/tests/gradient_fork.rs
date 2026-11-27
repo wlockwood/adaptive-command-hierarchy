@@ -49,7 +49,7 @@ fn read(path: PathBuf) -> Value {
 }
 fn config(root: &std::path::Path, batch: u64) -> PathBuf {
     let path = root.join(format!("config-{batch}.json"));
-    fs::write(&path,serde_json::to_vec(&json!({"algorithm":"ppo","train":[format!("b{batch}-train.json")],"development":[format!("b{batch}-development.json")],"seeds":[7],"development_seeds":[11],"workers":1,"seed":19,"hidden":0,"iterations":1,"epochs":1,"batch_size":16,"initial_policy":"initial.json","scripted_baselines":false})).unwrap()).unwrap();
+    fs::write(&path,serde_json::to_vec(&json!({"algorithm":"ppo","reward_profile":"legacy","allow_unsafe_reward":true,"research_only":true,"train":[format!("b{batch}-train.json")],"development":[format!("b{batch}-development.json")],"seeds":[7],"development_seeds":[11],"workers":1,"seed":19,"hidden":0,"iterations":1,"epochs":1,"batch_size":16,"initial_policy":"initial.json","scripted_baselines":false})).unwrap()).unwrap();
     path
 }
 

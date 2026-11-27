@@ -66,7 +66,8 @@ fn fixture(label: &str) -> (PathBuf, PathBuf) {
             "workers":2, "seed":53, "hidden":2, "iterations":2, "epochs":2,
             "batch_size":2, "initial_policy":"initial.json", "scripted_baselines":false,
             "parallel_evaluation":true, "diagnostics":true,
-            "reward_profile":"resource_value_v1", "gamma":1.0, "gae_lambda":1.0,
+            "reward_profile":"resource_value_v1", "allow_unsafe_reward":true, "research_only":true,
+            "gamma":1.0, "gae_lambda":1.0,
             "actor_advantage_baseline":"initial_reference"
         }),
     );

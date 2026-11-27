@@ -36,7 +36,8 @@ fn history(fused: bool, activity: bool) -> (std::path::PathBuf, Vec<Value>) {
     for name in ["train.json", "development.json"] {
         fs::write(root.join(name), serde_json::to_vec(&episode).unwrap()).unwrap();
     }
-    let mut config = json!({"algorithm":"ppo", "train":["train.json"],
+    let mut config = json!({"algorithm":"ppo", "reward_profile":"legacy",
+        "allow_unsafe_reward":true, "research_only":true, "train":["train.json"],
         "development":["development.json"], "seeds":[7], "development_seeds":[11],
         "workers":2, "seed":19, "hidden":2, "iterations":2, "epochs":1,
         "batch_size":2, "initial_policy":"initial.json", "scripted_baselines":false,

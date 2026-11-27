@@ -1,3 +1,6 @@
+#[path = "support/research_config.rs"]
+mod research_config;
+
 use ach_core::{MissionKind, Point2, Tick};
 use ach_minibar::{EpisodeConfig, PreparedEpisode};
 use ach_train::gradient_training::{
@@ -72,7 +75,7 @@ fn setup(path: &Path, mode: ActorAdvantageBaseline) -> PathBuf {
         ..Default::default()
     };
     let config_path = path.join("config.json");
-    write(&config_path, &config);
+    write(&config_path, &research_config::wire(&config));
     config_path
 }
 
@@ -228,7 +231,7 @@ fn native_case_seed_rows_drive_sampled_deltas_before_actor_normalization() {
     raid.bots[0].region.radius = 2000.0;
     write(&root.join("raid.json"), &raid);
     config.train = vec!["raid.json".into(), "train.json".into()];
-    write(&config_path, &config);
+    write(&config_path, &research_config::wire(&config));
     let out = root.join("run");
     gradient_training::run_new(&config_path, &out, Some(1)).unwrap();
     let checkpoint = read(&out.join("checkpoint.json"));

@@ -1,3 +1,6 @@
+#[path = "support/research_config.rs"]
+mod research_config;
+
 use ach_core::{Tick, platoon_policy::PolicyTeacher};
 use ach_minibar::EpisodeConfig;
 use ach_train::gradient_training::{
@@ -57,7 +60,7 @@ fn fixture(root: &Path, iterations: usize, algorithm: GradientAlgorithm) -> Path
         ..GradientTrainingConfig::default()
     };
     let path = root.join("gradient.json");
-    fs::write(path.clone(), serde_json::to_vec_pretty(&config).unwrap()).unwrap();
+    fs::write(path.clone(), serde_json::to_vec_pretty(&research_config::wire(&config)).unwrap()).unwrap();
     path
 }
 
@@ -104,7 +107,7 @@ fn gradient_seed_overrides_reject_canonical_case_aliases_before_output() {
         ("TRAIN.json".into(), vec![19]),
     ]
     .into();
-    fs::write(&path, serde_json::to_vec(&config).unwrap()).unwrap();
+    fs::write(&path, serde_json::to_vec(&research_config::wire(&config)).unwrap()).unwrap();
     let output = root.join("run");
     let error = run_new(&path, &output, None).unwrap_err();
     assert!(error.contains("duplicate canonical"), "{error}");
@@ -167,7 +170,7 @@ fn exact_seed_fixture(root: &Path, algorithm: GradientAlgorithm) -> PathBuf {
         config.actor_advantage_baseline =
             ach_train::gradient_training::ActorAdvantageBaseline::InitialReference;
     }
-    fs::write(&path, serde_json::to_vec(&config).unwrap()).unwrap();
+    fs::write(&path, serde_json::to_vec(&research_config::wire(&config)).unwrap()).unwrap();
     path
 }
 
@@ -308,7 +311,7 @@ fn imitation_native_training_reduces_cross_entropy_on_hidden_network() {
             < rows[0]["imitation_loss_before"].as_f64().unwrap()
     );
     let model = ach_core::policy::DensePolicy::from_json(
-        &fs::read_to_string(output.join("best-policy.json")).unwrap(),
+        &fs::read_to_string(output.join("research-best-policy.json")).unwrap(),
     )
     .unwrap();
     assert_eq!(model.hidden, 2);
@@ -408,7 +411,7 @@ fn config_rejects_unknown_fields_and_out_of_range_optimizer_controls() {
     };
     config.clip = 2.0;
     let invalid = root.join("invalid.json");
-    fs::write(&invalid, serde_json::to_vec(&config).unwrap()).unwrap();
+    fs::write(&invalid, serde_json::to_vec(&research_config::wire(&config)).unwrap()).unwrap();
     assert!(run_new(&invalid, &root.join("invalid-run"), None).is_err());
     let _ = fs::remove_dir_all(root);
 }

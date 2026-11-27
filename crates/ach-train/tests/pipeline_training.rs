@@ -1,8 +1,11 @@
+#[path = "support/research_config.rs"]
+mod research_config;
+
 use ach_core::Tick;
 use ach_minibar::EpisodeConfig;
 use ach_train::{
     RewardProfile,
-    gradient_training::{GradientAlgorithm, GradientTrainingConfig},
+    gradient_training::{GradientAlgorithm, GradientTrainingConfig, run_new},
 };
 use serde_json::{Value, json};
 use std::{
@@ -46,18 +49,46 @@ fn fixture() -> PathBuf {
         epochs: 2,
         batch_size: 16,
         scripted_baselines: false,
+        record_initial_state: true,
         reward_profile: RewardProfile::ResourceValueV1,
         ..GradientTrainingConfig::default()
     };
     fs::write(
         root.join("config.json"),
-        serde_json::to_vec(&config).unwrap(),
+        serde_json::to_vec(&research_config::wire(&config)).unwrap(),
     )
     .unwrap();
     root
 }
 fn read(path: impl AsRef<Path>) -> Value {
     serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
+}
+// Start the rollout/update compatibility tests with a version-zero snapshot.
+// The production job interface deliberately rejects new snapshot initialization.
+fn initial_snapshot(root: &Path) -> Value {
+    let batch = root.join("fixture-batch");
+    run_new(&root.join("config.json"), &batch, Some(1)).unwrap();
+    let mut state = read(batch.join("initial-state.json"))["checkpoint"].clone();
+    assert_eq!(state["completed_iterations"], 0);
+    assert_eq!(state["baselines"], json!([]));
+    state["completed_episodes"] = json!(0);
+    state["native_ticks"] = json!(0);
+    let actor = ach_core::policy::DensePolicy::from_json(&state["actor"].to_string())
+        .unwrap()
+        .to_json()
+        .unwrap();
+    let snapshot = json!({"schema_version":1, "model_version":0, "parent_snapshot_sha256":null,
+        "used_job_ids":[], "state":state});
+    let checkpoint = serde_json::to_vec_pretty(&snapshot).unwrap();
+    let dir = root.join("initial");
+    fs::create_dir(&dir).unwrap();
+    fs::write(dir.join("checkpoint.json"), &checkpoint).unwrap();
+    fs::write(dir.join("actor.json"), &actor).unwrap();
+    json!({
+        "model_version": 0,
+        "checkpoint_sha256": minibar::learn::content_hash::sha256(&checkpoint),
+        "actor_sha256": minibar::learn::content_hash::sha256(actor.as_bytes()),
+    })
 }
 fn job(root: &Path, name: &str, value: Value) -> Output {
     let path = root.join(format!("{name}.job.json"));
@@ -99,11 +130,7 @@ fn rejected(root: &Path, name: &str, value: Value, reason: &str) {
 #[test]
 fn real_pipeline_preserves_state_and_rejects_unbound_experience() {
     let root = fixture();
-    let initial = success(
-        &root,
-        "initial",
-        json!({"schema_version":1,"operation":"initialize","config":"config.json"}),
-    );
+    let initial = initial_snapshot(&root);
     assert_eq!(initial["model_version"], 0);
     for (key, file) in [
         ("checkpoint_sha256", "checkpoint.json"),
@@ -200,11 +227,7 @@ fn real_pipeline_preserves_state_and_rejects_unbound_experience() {
 #[test]
 fn pipeline_rejects_corrupted_policy_evidence_and_changed_scenarios() {
     let root = fixture();
-    success(
-        &root,
-        "initial",
-        json!({"schema_version":1,"operation":"initialize","config":"config.json"}),
-    );
+    initial_snapshot(&root);
     success(
         &root,
         "rollout",
@@ -298,7 +321,7 @@ fn pipeline_retains_diagnostics_from_a_real_update_when_requested() {
     let mut config = read(&path);
     config["diagnostics"] = true.into();
     fs::write(&path, serde_json::to_vec(&config).unwrap()).unwrap();
-    success(&root, "initial", json!({"schema_version":1,"operation":"initialize","config":"config.json"}));
+    initial_snapshot(&root);
     success(&root, "rollout", json!({"schema_version":1,"operation":"rollout","snapshot":"initial/checkpoint.json","scenario":"train.json","seed":7,"sampler_seed":19,"job_id":"diagnostic-episode"}));
     let update = success(&root, "update", json!({"schema_version":1,"operation":"update","snapshot":"initial/checkpoint.json","experiences":["rollout/experience.json"]}));
     assert_eq!(update["ppo_diagnostics"]["schema_version"], 1);

@@ -4,6 +4,9 @@
 //! any model is injected, and `evaluate_baselines` clones that template with a
 //! fixed policy while retaining the setting.
 
+#[path = "support/research_config.rs"]
+mod research_config;
+
 use ach_core::{MissionKind, PlatoonPolicy, RaidPlanMask, Tick, platoon_policy::PolicyTeacher};
 use ach_minibar::EpisodeConfig;
 use ach_train::gradient_training::{self, GradientAlgorithm, GradientTrainingConfig};
@@ -67,7 +70,7 @@ fn fresh_ppo_preparation_and_fixed_baselines_accept_no_screen_on_coordinated_tem
         ..GradientTrainingConfig::default()
     };
     let config_path = root.join("gradient.json");
-    fs::write(&config_path, serde_json::to_vec_pretty(&config).unwrap()).unwrap();
+    fs::write(&config_path, serde_json::to_vec_pretty(&research_config::wire(&config)).unwrap()).unwrap();
 
     // Fresh preparation (templates -> PreparedEpisode::new), fixed-policy
     // baseline evaluation, and one tiny PPO iteration must all succeed.

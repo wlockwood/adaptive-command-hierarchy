@@ -1,3 +1,6 @@
+#[path = "support/research_config.rs"]
+mod research_config;
+
 use ach_core::{
     CombatExecution, Doctrine, MissionKind, Point2, Region, Tick,
     platoon_policy::{ACTION_NAMES, FEATURE_SCHEMA_V4},
@@ -379,7 +382,7 @@ fn minibar_end_to_end_remediated_ppo_learns_and_resumes_deterministically() {
     };
 
     let full_cfg_path = dir.join("full-cfg.json");
-    fs::write(&full_cfg_path, serde_json::to_vec(&full_cfg).unwrap()).unwrap();
+    fs::write(&full_cfg_path, serde_json::to_vec(&research_config::wire(&full_cfg)).unwrap()).unwrap();
     let full_out = dir.join("full-run");
     gradient_training::run_new(&full_cfg_path, &full_out, None).unwrap();
 
@@ -404,7 +407,7 @@ fn minibar_end_to_end_remediated_ppo_learns_and_resumes_deterministically() {
         );
     }
 
-    let best_actor_bytes = fs::read(full_out.join("best-policy.json")).unwrap();
+    let best_actor_bytes = fs::read(full_out.join("research-best-policy.json")).unwrap();
     let ckpt_val: serde_json::Value =
         serde_json::from_slice(&fs::read(full_out.join("checkpoint.json")).unwrap()).unwrap();
     let actor_bytes = serde_json::to_vec(&ckpt_val["actor"]).unwrap();
@@ -438,7 +441,7 @@ fn minibar_end_to_end_remediated_ppo_learns_and_resumes_deterministically() {
     let mut split_cfg = full_cfg;
     split_cfg.iterations = 3;
     let split_cfg_path = dir.join("split-cfg.json");
-    fs::write(&split_cfg_path, serde_json::to_vec(&split_cfg).unwrap()).unwrap();
+    fs::write(&split_cfg_path, serde_json::to_vec(&research_config::wire(&split_cfg)).unwrap()).unwrap();
     let split_out = dir.join("split-run");
     gradient_training::run_new(&split_cfg_path, &split_out, None).unwrap();
     gradient_training::resume_run(&split_out, 3).unwrap();
@@ -450,7 +453,7 @@ fn minibar_end_to_end_remediated_ppo_learns_and_resumes_deterministically() {
         actor_bytes
     );
     assert_eq!(
-        fs::read(split_out.join("best-policy.json")).unwrap(),
+        fs::read(split_out.join("research-best-policy.json")).unwrap(),
         best_actor_bytes
     );
 
@@ -547,11 +550,11 @@ fn learning_rate_decay_resumes_deterministically_and_pipeline_evaluates_interval
         learning_rate_final: Some(0.001),
         ..GradientTrainingConfig::default()
     };
-    fs::write(&invalid_cfg_path, serde_json::to_vec(&invalid_cfg).unwrap()).unwrap();
+    fs::write(&invalid_cfg_path, serde_json::to_vec(&research_config::wire(&invalid_cfg)).unwrap()).unwrap();
     assert!(gradient_training::run_new(&invalid_cfg_path, &dir.join("bad-out-1"), None).is_err());
 
     invalid_cfg.learning_rate_decay_iterations = Some(1);
-    fs::write(&invalid_cfg_path, serde_json::to_vec(&invalid_cfg).unwrap()).unwrap();
+    fs::write(&invalid_cfg_path, serde_json::to_vec(&research_config::wire(&invalid_cfg)).unwrap()).unwrap();
     assert!(gradient_training::run_new(&invalid_cfg_path, &dir.join("bad-out-2"), None).is_err());
 
     let full_cfg = GradientTrainingConfig {
@@ -585,14 +588,14 @@ fn learning_rate_decay_resumes_deterministically_and_pipeline_evaluates_interval
     };
 
     let full_cfg_path = dir.join("full.json");
-    fs::write(&full_cfg_path, serde_json::to_vec(&full_cfg).unwrap()).unwrap();
+    fs::write(&full_cfg_path, serde_json::to_vec(&research_config::wire(&full_cfg)).unwrap()).unwrap();
     let full_out = dir.join("full-run");
     gradient_training::run_new(&full_cfg_path, &full_out, None).unwrap();
 
     let mut split_cfg = full_cfg;
     split_cfg.iterations = 2;
     let split_cfg_path = dir.join("split.json");
-    fs::write(&split_cfg_path, serde_json::to_vec(&split_cfg).unwrap()).unwrap();
+    fs::write(&split_cfg_path, serde_json::to_vec(&research_config::wire(&split_cfg)).unwrap()).unwrap();
     let split_out = dir.join("split-run");
     gradient_training::run_new(&split_cfg_path, &split_out, None).unwrap();
     gradient_training::resume_run(&split_out, 2).unwrap();
@@ -605,7 +608,7 @@ fn learning_rate_decay_resumes_deterministically_and_pipeline_evaluates_interval
     assert_eq!(full_ckpt["best_actor"], split_ckpt["best_actor"]);
 
     // Job::Evaluate: None omits policy_decision_interval, Some(0) is rejected, Some(120) records 120.
-    let policy_path = full_out.join("best-policy.json");
+    let policy_path = full_out.join("research-best-policy.json");
     let eval_none_job = dir.join("eval-none.json");
     let eval_none_out = dir.join("eval-none-out");
     fs::write(

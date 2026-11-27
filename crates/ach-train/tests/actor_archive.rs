@@ -1,3 +1,6 @@
+#[path = "support/research_config.rs"]
+mod research_config;
+
 use ach_core::{Tick, platoon_policy::PolicyTeacher};
 use ach_minibar::EpisodeConfig;
 use ach_train::gradient_training::{
@@ -56,7 +59,7 @@ fn fixture(root: &Path, iterations: usize, archive_interval: Option<usize>) -> P
         teacher: PolicyTeacher::Coordinated,
         ..GradientTrainingConfig::default()
     };
-    let mut value = serde_json::to_value(config).unwrap();
+    let mut value = research_config::wire(&config);
     if let Some(interval) = archive_interval {
         value["actor_archive_interval"] = interval.into();
     }
@@ -129,7 +132,7 @@ fn omitted_and_zero_interval_preserve_default_serialized_behavior() {
             .get("actor_archive_interval")
             .is_none()
     );
-    for name in ["checkpoint.json", "report.json", "best-policy.json"] {
+    for name in ["checkpoint.json", "report.json", "research-best-policy.json"] {
         assert_eq!(
             fs::read(omitted.join(name)).unwrap(),
             fs::read(explicit.join(name)).unwrap(),
