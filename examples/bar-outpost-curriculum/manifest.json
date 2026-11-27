@@ -110,7 +110,7 @@
  ],
  "bridge": {
   "available": false,
-  "contract_reference": "agent-board/ACH-1087-outpost-readiness.md (OutpostJob) and agent-board/ACH-1052-report.md",
+  "contract_reference": "agent-board/completed/2026-10.md#ach-1087 (OutpostJob) and agent-board/completed/2026-10.md#ach-1052",
   "minimal_vertical_slice": "one owned constructor builds one extractor at one selected legal site, records first real income, then hands that exact extractor to an armed Defend force until a fixed horizon"
  },
  "budget_caps": {
@@ -1852,7 +1852,7 @@
   "free refunds or free repair on cancel"
  ],
  "generator": "tools/prepare-outpost-curriculum.py",
- "generator_sha256": "2e22eed1b8dc7f0f481d1fe7b52afda394a3e2779611b67a66b765ab8ef5cc65",
+ "generator_sha256": "7869c73084cdb1a58e103704e1b44c585c0b19f96703a370d21e4e7de239a991",
  "known_unknowns": [
   "whether the native engine accepts every authored site as written (nothing here was executed)",
   "BAR economic and extraction-radius parity beyond the MiniBAR fallback",

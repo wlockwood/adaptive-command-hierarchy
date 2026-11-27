@@ -4,7 +4,7 @@
 
 - Regenerate: `python tools/prepare-outpost-curriculum.py`. Check: `python tools/prepare-outpost-curriculum.py --check`.
 - Tests: `python -B -m unittest discover -s tools -p test_prepare_outpost_curriculum.py`.
-- Report and bridge contract: `agent-board/completed/ACH-1052-report.md`, `agent-board/completed/ACH-1087-outpost-readiness.md`.
+- Report and bridge contract: `agent-board/completed/2026-10.md#ach-1052`, `agent-board/completed/2026-10.md#ach-1087`.
 
 The capability smoke has 12 contract pairs x 2 mirrors, 54 episodes in all, development seeds 882001 to 882012, no retries, no learning. Six training families are declared with predeclared learning, development and held-out seed ranges and whole held-out layout families; none is generated.
 
