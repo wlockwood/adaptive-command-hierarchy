@@ -39,6 +39,10 @@ const MICRO_TICKS: u64 = 540;
 const TRAINING_SEEDS: [u64; 2] = [7, 19];
 const DEVELOPMENT_SEEDS: [u64; 2] = [31, 43];
 const GROUNDING_SEEDS: [u64; 2] = [53, 67];
+const HOLD_DELAY_GROUNDING_SEEDS: [u64; 2] = [191, 199];
+const HOLD_DELAY_GROUNDING_SOURCE: &str =
+    "examples/bar-extended-platoons/evaluation/defend-south-yard-rocket-pressure.json";
+const PROJECTION_ASSESSMENT_SEEDS: [u64; 2] = [211, 223];
 const ASSESSMENT_SEEDS: [u64; 2] = [173, 181];
 const ASSESSMENT_SOURCES: [&str; 2] = [
     "examples/bar-diverse-platoons/evaluation/raid-flank-artillery-support.json",
@@ -904,9 +908,10 @@ fn assess_arena(
     cases: &[MicroCase],
     identity: &DensePolicy,
     learned: &DensePolicy,
+    seeds: [u64; 2],
 ) -> Result<AssessmentReport, String> {
-    let baselines = greedy_panel(cases, identity, ASSESSMENT_SEEDS)?;
-    let outcomes = greedy_panel(cases, learned, ASSESSMENT_SEEDS)?;
+    let baselines = greedy_panel(cases, identity, seeds)?;
+    let outcomes = greedy_panel(cases, learned, seeds)?;
     let cases: Vec<_> = baselines
         .into_iter()
         .zip(outcomes)
@@ -996,7 +1001,26 @@ pub fn assess_with_bank(
     }
     let cases = assessment_panel(&bank, interval)?;
     let identity = identity_model().map_err(display_err)?;
-    assess_arena(&cases, &identity, actor)
+    assess_arena(&cases, &identity, actor, ASSESSMENT_SEEDS)
+}
+
+pub fn assess_frozen_projections(
+    actor: &DensePolicy,
+    interval: u64,
+    path: &Path,
+) -> Result<(String, AssessmentReport), String> {
+    validate_model(actor).map_err(display_err)?;
+    if !matches!(interval, 15 | 30) {
+        return Err("Squad selection interval must be 15 or 30 ticks".into());
+    }
+    let bank = ProjectionBank::load(path)?;
+    let cases = bank
+        .paths(Split::Assessment)
+        .map(|path| direct_micro(path, load_scenario(path)?, interval))
+        .collect::<Result<Vec<_>, String>>()?;
+    let identity = identity_model().map_err(display_err)?;
+    let result = assess_arena(&cases, &identity, actor, PROJECTION_ASSESSMENT_SEEDS)?;
+    Ok((bank.sha256, result))
 }
 
 fn training_panels(
@@ -1312,18 +1336,49 @@ pub struct GroundingReport {
 }
 
 pub fn ground(platoon: &DensePolicy, squad: &DensePolicy) -> Result<GroundingReport, String> {
+    let cases = GROUNDING_SOURCES.map(|path| (path, None));
+    ground_sources(platoon, squad, &cases, GROUNDING_SEEDS)
+}
+
+pub fn ground_hold_delay(
+    platoon: &DensePolicy,
+    squad: &DensePolicy,
+) -> Result<GroundingReport, String> {
+    let cases = [MissionKind::Hold, MissionKind::Delay]
+        .map(|mission| (HOLD_DELAY_GROUNDING_SOURCE, Some(mission)));
+    ground_sources(platoon, squad, &cases, HOLD_DELAY_GROUNDING_SEEDS)
+}
+
+fn ground_sources(
+    platoon: &DensePolicy,
+    squad: &DensePolicy,
+    sources: &[(&str, Option<MissionKind>)],
+    seeds: [u64; 2],
+) -> Result<GroundingReport, String> {
     platoon_policy::validate_model(platoon).map_err(display_err)?;
     if platoon.feature_schema != platoon_policy::FEATURE_SCHEMA_V4 {
         return Err("grounding requires a frozen ach-platoon-features-v4 actor".into());
     }
     validate_model(squad).map_err(display_err)?;
     let tactical = identity_model().map_err(display_err)?;
-    let cases = GROUNDING_SOURCES
+    let cases = sources
         .par_iter()
-        .map(|source| {
+        .map(|(source, mission)| {
             let source = PathBuf::from(source);
             let mut config = load_scenario(&source)?;
             let bot = &mut config.bots[0];
+            if let Some(mission) = mission {
+                config.name.push_str(if *mission == MissionKind::Hold {
+                    "-hold"
+                } else {
+                    "-delay"
+                });
+                config.mission_targets[0] = None;
+                bot.mission = *mission;
+                if *mission == MissionKind::Delay {
+                    bot.doctrine = Doctrine::Sacrifice;
+                }
+            }
             bot.platoon_policy = PlatoonPolicy::Learned;
             bot.platoon_model = Some(platoon.clone());
             bot.policy_sampling = None;
@@ -1332,7 +1387,7 @@ pub fn ground(platoon: &DensePolicy, squad: &DensePolicy) -> Result<GroundingRep
             bot.squad_trace = true;
             let prepared = PreparedEpisode::new(&config).map_err(display_err)?;
             let mut results = Vec::new();
-            for seed in GROUNDING_SEEDS {
+            for seed in seeds {
                 config.seed = seed;
                 let mut evaluate = |model: Option<&DensePolicy>| -> Result<_, String> {
                     config.bots[0].squad_model = model.cloned();

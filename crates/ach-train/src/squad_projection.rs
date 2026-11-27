@@ -120,7 +120,13 @@ impl ProjectionBank {
                     .components()
                     .all(|part| matches!(part, Component::Normal(_)))
                 || clip.path.extension().and_then(|ext| ext.to_str()) != Some("json")
-                || !matches!(clip.mission, MissionKind::Raid | MissionKind::Defend)
+                || !matches!(
+                    clip.mission,
+                    MissionKind::Raid
+                        | MissionKind::Defend
+                        | MissionKind::Hold
+                        | MissionKind::Delay
+                )
             {
                 return Err("invalid Squad source match or projection path".into());
             }

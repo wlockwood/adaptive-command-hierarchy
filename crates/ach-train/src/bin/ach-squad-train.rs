@@ -62,10 +62,26 @@ fn run() -> Result<(), String> {
             println!("Validated {cases} held-out Squad cases with the identity actor.");
             Ok(())
         }
-        [command, platoon, squad, output] if command == "ground" => {
+        [command, squad, bank, interval, output] if command == "assess-projections" => {
+            let interval = number(Some(interval), 15)?;
+            let (actor, actor_sha256) = load_policy(Path::new(squad))?;
+            let (bank_sha256, assessment) =
+                squad_ppo::assess_frozen_projections(&actor, interval, Path::new(bank))?;
+            write_json(Path::new(output), &serde_json::json!({
+                "projection_bank_sha256": bank_sha256,
+                "squad_sha256": actor_sha256,
+                "interval": interval,
+                "assessment": assessment,
+            }))
+        }
+        [command, platoon, squad, output] if matches!(command.as_str(), "ground" | "ground-hold-delay") => {
             let (platoon_model, platoon_sha256) = load_policy(Path::new(platoon))?;
             let (squad_model, squad_sha256) = load_policy(Path::new(squad))?;
-            let grounding = squad_ppo::ground(&platoon_model, &squad_model)?;
+            let grounding = if command == "ground-hold-delay" {
+                squad_ppo::ground_hold_delay(&platoon_model, &squad_model)?
+            } else {
+                squad_ppo::ground(&platoon_model, &squad_model)?
+            };
             let passed = grounding.passed;
             write_json(
                 Path::new(output),
@@ -82,7 +98,7 @@ fn run() -> Result<(), String> {
             }
             Ok(())
         }
-        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30] [projection-bank.json]\n  ach-squad-train preflight <projection-bank.json> <15|30>\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json] [--counterfactual-teacher|--mission-priors]\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>".into()),
+        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30] [projection-bank.json]\n  ach-squad-train preflight <projection-bank.json> <15|30>\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json] [--counterfactual-teacher|--mission-priors]\n  ach-squad-train assess-projections <squad-v1.json> <projection-bank.json> <15|30> <report.json>\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train ground-hold-delay <platoon-v4.json> <squad-v1.json> <report.json>".into()),
     }
 }
 
