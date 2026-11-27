@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from itertools import combinations
 import math
 from pathlib import Path
 from statistics import median
@@ -49,6 +50,24 @@ def feature_distribution(names, rows):
             for name, column in zip(names, zip(*(row["inputs"] for row in rows)))}
 
 
+def investment_choice_coverage(actions, rows):
+    legal = Counter()
+    pairs = Counter()
+    free = 0
+    colegal = 0
+    for row in rows:
+        mask = row["mask"]
+        if len(mask) != len(actions) or not mask[0]:
+            raise ValueError("invalid Quartermaster action mask")
+        available = [action for action, allowed in zip(actions[1:], mask[1:]) if allowed]
+        free += bool(available)
+        colegal += len(available) > 1
+        legal.update(available)
+        pairs.update("+".join(pair) for pair in combinations(available, 2))
+    return {"decisions": len(rows), "free_decisions": free, "colegal_decisions": colegal,
+            "legal_offers_by_class": dict(legal), "colegal_pairs": dict(pairs)}
+
+
 def quartermaster_summary(actor, rows, cases):
     names = actor["input_names"]
     if len(names) != 51:
@@ -59,7 +78,7 @@ def quartermaster_summary(actor, rows, cases):
     turret_rows = [row for row in free if row["mask"][turret]]
     margins = [legal_margins(actor, row) for row in free]
     return {
-        "decisions": len(rows), "free_decisions": len(free),
+        **investment_choice_coverage(actions, rows),
         "menu_sizes": dict(Counter(sum(row["mask"]) for row in rows)),
         "teacher_disagreements": sum(row["action"] != row["teacher_action"] for row in rows),
         "legal_turret_offers": len(turret_rows),

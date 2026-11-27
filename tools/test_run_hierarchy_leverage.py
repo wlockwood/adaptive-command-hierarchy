@@ -45,11 +45,22 @@ class OperationsLeverageTests(unittest.TestCase):
                                    mask=[True, False, False, True])
                 if action == 3:
                     observation["job"] = 11
+                colegal = dict(tick=2, action=1, teacher_action=1, job=12,
+                               mask=[True, True, False, True])
+                forced = dict(tick=3, action=0, teacher_action=0,
+                              mask=[True, False, False, False])
                 path = folder / "result.json"
-                path.write_text(json.dumps({"sides": [{"investment_decisions": [observation]}]}))
+                path.write_text(json.dumps({"sides": [
+                    {"investment_decisions": [observation, colegal, forced]},
+                ]}))
                 outcomes[arm] = dict(score=score, successful_objectives=[], casualty_metal=0,
                                      audit={"disposition": "verified"}, resource_violations=[],
                                      unresolved_objective_targets=[], result=str(path))
             report = assess_leverage(out, {"case": outcomes}, "quartermaster")
             self.assertTrue(report["eligible"])
-            self.assertIsNone(report["cases"]["case"]["overrides"][0]["job"])
+            evidence = report["cases"]["case"]
+            self.assertIsNone(evidence["overrides"][0]["job"])
+            self.assertEqual((evidence["decisions"], evidence["free_decisions"]), (3, 2))
+            for arm in outcomes:
+                self.assertEqual(evidence["investment_choice_coverage"][arm]["colegal_pairs"],
+                                 {"mex+llt": 1})

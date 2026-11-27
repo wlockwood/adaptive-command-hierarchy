@@ -13,16 +13,18 @@ import time
 if __package__:
     from .ach_data_paths import data_root, runs_root
     from .ach_hierarchical_grounding import execute_matrix, freeze_cases, read, sha256
-    from .diagnose_hierarchy_transfer import operations_summary
+    from .diagnose_hierarchy_transfer import investment_choice_coverage, operations_summary
     from .overnight_fixed_training import persist
+    from .prepare_quartermaster_leverage_panel import ACTIONS as INVESTMENT_ACTIONS
     from .prepare_squad_grounding_panel import map_geometry_sha256
     from .resilient_training_process import OwnedProcess
     from .resilient_training_state import OutputLock
 else:
     from ach_data_paths import data_root, runs_root
     from ach_hierarchical_grounding import execute_matrix, freeze_cases, read, sha256
-    from diagnose_hierarchy_transfer import operations_summary
+    from diagnose_hierarchy_transfer import investment_choice_coverage, operations_summary
     from overnight_fixed_training import persist
+    from prepare_quartermaster_leverage_panel import ACTIONS as INVESTMENT_ACTIONS
     from prepare_squad_grounding_panel import map_geometry_sha256
     from resilient_training_process import OwnedProcess
     from resilient_training_state import OutputLock
@@ -77,6 +79,11 @@ def assess_leverage(out, results, layer="operations"):
         else:
             reference, trials = [read(Path(result["result"]))["sides"][0]["investment_decisions"]
                                  for result in (left, right)]
+            coverage = {arm: investment_choice_coverage(INVESTMENT_ACTIONS, rows)
+                        for arm, rows in (("identity", reference), ("preference", trials))}
+            comparison.update(decisions=coverage["preference"]["decisions"],
+                              free_decisions=coverage["preference"]["free_decisions"],
+                              investment_choice_coverage=coverage)
             comparison["overrides"] = [dict(
                 {key: row[key] for key in ("tick", "action", "teacher_action", "mask")},
                 job=row.get("job"),
