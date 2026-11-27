@@ -15,13 +15,17 @@ import time
 
 if __package__:
     from .ach_data_paths import cargo_target_root, data_root, runs_root
-    from .ach_hierarchical_grounding import ARMS, LAYERS, evaluate, freeze_cases, read, score_panel, sha256
+    from .ach_hierarchical_grounding import (
+        ARMS, LAYERS, MIN_PROMOTION_CASES, evaluate, freeze_cases, read, score_panel, sha256,
+    )
     from .overnight_fixed_training import persist
     from .resilient_training_process import OwnedProcess
     from .resilient_training_state import OutputLock
 else:
     from ach_data_paths import cargo_target_root, data_root, runs_root
-    from ach_hierarchical_grounding import ARMS, LAYERS, evaluate, freeze_cases, read, score_panel, sha256
+    from ach_hierarchical_grounding import (
+        ARMS, LAYERS, MIN_PROMOTION_CASES, evaluate, freeze_cases, read, score_panel, sha256,
+    )
     from overnight_fixed_training import persist
     from resilient_training_process import OwnedProcess
     from resilient_training_state import OutputLock
@@ -215,8 +219,14 @@ def run_campaign(args, output, bundle_path, deadline):
             (output / "baseline-bundle.json").write_bytes(expected)
         stage("freezing_inputs")
         cases = freeze_cases(args.fixtures, output / "held-out")
+        if not args.analysis_only and len(cases) < MIN_PROMOTION_CASES:
+            raise ValueError("promotion requires at least four matched cases; use --analysis-only for smaller panels")
         qm_fixtures = output / "quartermaster-fixtures"
         shutil.copytree(ROOT / "examples/quartermaster-stress", qm_fixtures)
+        operations_calibration = None
+        if args.operations_calibration is not None:
+            operations_calibration = output / "operations-delivery-calibration.json"
+            shutil.copyfile(args.operations_calibration, operations_calibration)
         executables = freeze_binaries(output, args.bin_dir, command)
         persist(output / "inputs.json", {
             "executables": {name: {"path": str(path), "sha256": sha256(path)}
@@ -225,6 +235,11 @@ def run_campaign(args, output, bundle_path, deadline):
             if args.bin_dir is None else None,
             "quartermaster_fixtures": {path.relative_to(qm_fixtures).as_posix(): sha256(path)
                                        for path in sorted(qm_fixtures.rglob("*")) if path.is_file()},
+            "calibration": {
+                "operations_delivery_sha256": sha256(operations_calibration) if operations_calibration else None,
+                "quartermaster_assembly_seconds": args.quartermaster_assembly_seconds,
+                "quartermaster_decision_seconds": args.quartermaster_decision_seconds,
+            },
             "fixed_policies": {"strategy": "scripted per scenario", "platoon": "scripted",
                                "squad": "scripted", "opponent": "scripted per scenario"},
         })
@@ -234,10 +249,18 @@ def run_campaign(args, output, bundle_path, deadline):
         train_output = output / "sandbox"
         train_output.mkdir()
         artifact_entries, actors, training_reports = {}, {}, {}
+        operations_flags = [train_output / "operations", str(args.seed)]
+        if operations_calibration is not None:
+            operations_flags.extend(("60", operations_calibration))
+        quartermaster_flags = ["--out", train_output / "quartermaster", "--fixtures", qm_fixtures,
+                               "--seed", str(args.seed)]
+        if args.quartermaster_assembly_seconds is not None:
+            quartermaster_flags.extend(("--assembly-seconds", str(args.quartermaster_assembly_seconds)))
+        if args.quartermaster_decision_seconds is not None:
+            quartermaster_flags.extend(("--decision-seconds", str(args.quartermaster_decision_seconds)))
         for layer, flags in (
-                ("operations", [train_output / "operations", str(args.seed)]),
-                ("quartermaster", ["--out", train_output / "quartermaster", "--fixtures", qm_fixtures,
-                                   "--seed", str(args.seed)]),
+                ("operations", operations_flags),
+                ("quartermaster", quartermaster_flags),
                 ("strategy", [train_output / "strategy", strategy_config])):
             stage(f"training_{layer}")
             command([executables[TRAINERS[layer]], *flags], output / f"{layer}-process")
@@ -245,16 +268,17 @@ def run_campaign(args, output, bundle_path, deadline):
                 layer, train_output / layer)
         persist(output / "sandbox-artifacts.json", artifact_entries)
         new_to_bundle = reserve_panel(bundle_path, output, cases)
+        promotion_panel = new_to_bundle and not args.analysis_only
         stage("grounding", new_to_bundle=new_to_bundle, analysis_only=args.analysis_only)
         grounding = evaluate(executables["ach-opening"], output / "grounding", cases,
-                             baseline, actors, command)
+                             baseline, actors, command, bounded_losses=promotion_panel)
         # A sandbox holdout decline independently disqualifies a trained actor.
         ops = training_reports["operations"]["holdout"]
         qm = training_reports["quartermaster"]["holdout"]
         held_out = {"operations": ops["candidate_score"] - ops["baseline_score"],
                     "quartermaster": qm["candidate"]["mean_score"] - qm["teacher"]["mean_score"]}
         eligible = [layer for layer in grounding["promote"] if held_out[layer] > 0]
-        winners = eligible if new_to_bundle and not args.analysis_only else []
+        winners = eligible if promotion_panel else []
         decision = dict(eligible=eligible, sandbox_holdout_deltas=held_out,
                         grounding_report=str(output / "grounding/report.json"),
                         strategy="sandbox_only", new_to_bundle=new_to_bundle,
@@ -296,12 +320,22 @@ def main(argv=None):
                         help="panel root containing transfer/<case>/scenario.json and its map and catalog")
     parser.add_argument("--analysis-only", action="store_true", help="run the comparison without publishing")
     parser.add_argument("--seed", type=int, default=20261123, help="positive sandbox training seed")
+    parser.add_argument("--operations-calibration", type=Path,
+                        help="frozen Operations delivery calibration JSON")
+    parser.add_argument("--quartermaster-assembly-seconds", type=int,
+                        help="calibrated factory-release-to-assembly delay in the Quartermaster sandbox")
+    parser.add_argument("--quartermaster-decision-seconds", type=int,
+                        help="investment cadence in the Quartermaster sandbox")
     duration = parser.add_mutually_exclusive_group()
     duration.add_argument("--hours", type=float, help="wall-clock limit, default 1 hour")
     duration.add_argument("--until", help="absolute cutoff as an ISO 8601 date/time with UTC offset")
     args = parser.parse_args(argv)
     if not 1 <= args.seed < 2**64:
         parser.error("--seed must be a positive unsigned 64-bit integer")
+    if args.quartermaster_assembly_seconds is not None and not 0 <= args.quartermaster_assembly_seconds <= 120:
+        parser.error("--quartermaster-assembly-seconds must be between 0 and 120")
+    if args.quartermaster_decision_seconds is not None and not 1 <= args.quartermaster_decision_seconds <= 30:
+        parser.error("--quartermaster-decision-seconds must be between 1 and 30")
     start = time.time()
     if args.until is not None:
         try:

@@ -77,6 +77,62 @@ class GroundingGateTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             campaign.score_panel(panel)
 
+    def promotion_panel(self):
+        panel = self.panel() + self.panel()
+        for row in panel:
+            for arm in row.values():
+                arm.update(active_casualties=1, unfinished_casualties=0, casualty_metal=120.0)
+        return panel
+
+    def test_small_casualty_trade_can_pass_the_bounded_multi_seed_gate(self):
+        panel = self.promotion_panel()
+        for name in ("operations", "both"):
+            panel[0][name].update(casualties=2, active_casualties=2, casualty_metal=108.0)
+        report = campaign.score_panel(panel, bounded_losses=True)
+        self.assertEqual(report["promote"], ["operations", "quartermaster"])
+        self.assertEqual(report["loss_budget_use"]["operations"]["additional_active"], 1)
+        self.assertEqual(report["loss_budget_use"]["operations"]["additional_metal"], 0.0)
+        self.assertEqual(campaign.score_panel(panel)["promote"], [])
+        with self.assertRaisesRegex(ValueError, "at least four"):
+            campaign.score_panel(panel[:2], bounded_losses=True)
+
+    def test_bounded_losses_enforce_case_and_panel_limits(self):
+        for affected, count, metal, expected in (
+            (1, 3, 0, "active casualties"),
+            (3, 1, 0, "panel active casualty budget"),
+            (1, 0, 121, "casualty metal"),
+            (3, 0, 100, "panel casualty metal budget"),
+        ):
+            with self.subTest(expected=expected):
+                panel = self.promotion_panel()
+                for row in panel[:affected]:
+                    row["both"].update(casualties=1+count, active_casualties=1+count,
+                                       casualty_metal=120.0+metal)
+                report = campaign.score_panel(panel, bounded_losses=True)
+                self.assertEqual(report["promote"], [])
+                self.assertTrue(any(expected in failure for failure in report["failures"]))
+
+    def test_bounded_loss_budget_cannot_override_hard_failures(self):
+        for changes in (
+            {"audit": {"disposition": "invalid"}},
+            {"resource_violations": ["energy"]},
+            {"successful_objectives": []},
+            {"unserved_requests": 1},
+            {"unfinished_casualties": 1, "casualties": 2},
+        ):
+            with self.subTest(changes=changes):
+                panel = self.promotion_panel()
+                panel[0]["both"].update(changes)
+                self.assertEqual(campaign.score_panel(panel, bounded_losses=True)["promote"], [])
+
+    def test_bounded_gate_refuses_missing_or_non_finite_loss_evidence(self):
+        for metal in (None, float("nan"), -1.0):
+            with self.subTest(metal=metal):
+                panel = self.promotion_panel()
+                panel[0]["both"]["casualty_metal"] = metal
+                with self.assertRaisesRegex(ValueError, "casualty evidence"):
+                    campaign.score_panel(panel, bounded_losses=True)
+
     def test_active_bundle_has_compare_before_publish(self):
         with tempfile.TemporaryDirectory() as scratch:
             bundle = Path(scratch) / "active.json"

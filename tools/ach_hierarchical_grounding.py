@@ -23,6 +23,13 @@ ARMS = {
 }
 LAYERS = ("operations", "quartermaster")
 SCORE_EPSILON = 1e-6
+MIN_PROMOTION_CASES = 4
+LOSS_BUDGET = {
+    "active_per_case": 2,
+    "active_per_panel_case": 0.5,
+    "metal_per_case": 120.0,
+    "metal_per_panel_case": 60.0,
+}
 TEMPORAL_SCORING = {
     "normalizers": {"combat_dps": 30_000, "combat_hp": 300_000,
                     "usable_energy": 300_000, "usable_metal": 300_000},
@@ -45,9 +52,23 @@ def read(path: Path):
     return json.loads(path.read_bytes())
 
 
-def score_panel(panel):
+def casualty_evidence(arm):
+    active = arm.get("active_casualties")
+    unfinished = arm.get("unfinished_casualties")
+    metal = arm.get("casualty_metal")
+    if (type(active) is not int or active < 0
+            or type(unfinished) is not int or unfinished < 0
+            or active + unfinished != arm.get("casualties")
+            or type(metal) not in (int, float) or not math.isfinite(metal) or metal < 0):
+        raise ValueError("missing or invalid casualty evidence for bounded promotion")
+    return active, unfinished, metal
+
+
+def score_panel(panel, *, bounded_losses=False):
     if not panel or any(set(row) != set(ARMS) for row in panel):
         raise ValueError("the complete matched four-cell panel is required")
+    if bounded_losses and len(panel) < MIN_PROMOTION_CASES:
+        raise ValueError("bounded loss promotion requires at least four fresh matched cases")
     if any(not math.isfinite(row[arm]["score"]) for row in panel for arm in ARMS):
         raise ValueError("the panel contains a non-finite score")
     means = {arm: math.fsum(row[arm]["score"] for row in panel) / len(panel) for arm in ARMS}
@@ -55,15 +76,30 @@ def score_panel(panel):
     joint = means["both"] - means["baseline"]
     interaction = joint - sum(solo.values())
     failures = []
+    budget_use = {arm: dict(additional_active=0, additional_metal=0.0) for arm in ARMS if arm != "baseline"}
     for index, row in enumerate(panel):
         baseline = row["baseline"]
+        if bounded_losses:
+            baseline_active, baseline_unfinished, baseline_metal = casualty_evidence(baseline)
         for arm, result in row.items():
             prefix = f"case {index + 1}, {arm}"
             if result["audit"]["disposition"] != "verified":
                 failures.append(f"{prefix}: delivery audit {result['audit']['disposition']}")
             if result["resource_violations"]:
                 failures.append(f"{prefix}: resource conservation {result['resource_violations']}")
-            if result["casualties"] > baseline["casualties"]:
+            if bounded_losses:
+                active, unfinished, metal = casualty_evidence(result)
+                if arm != "baseline":
+                    added_active, added_metal = max(0, active - baseline_active), max(0.0, metal - baseline_metal)
+                    budget_use[arm]["additional_active"] += added_active
+                    budget_use[arm]["additional_metal"] += added_metal
+                    if added_active > LOSS_BUDGET["active_per_case"]:
+                        failures.append(f"{prefix}: elevated active casualties beyond the case limit")
+                    if added_metal > LOSS_BUDGET["metal_per_case"] + SCORE_EPSILON:
+                        failures.append(f"{prefix}: elevated casualty metal beyond the case limit")
+                    if unfinished > baseline_unfinished:
+                        failures.append(f"{prefix}: elevated unfinished casualties")
+            elif result["casualties"] > baseline["casualties"]:
                 failures.append(f"{prefix}: elevated side-0 casualties")
             if result["unserved_requests"] > baseline["unserved_requests"]:
                 failures.append(f"{prefix}: elevated unserved delivery requests")
@@ -79,6 +115,12 @@ def score_panel(panel):
                 failures.append(f"{prefix}: no actor-legal Operations choices")
             if quartermaster and not result["investment_choices"]:
                 failures.append(f"{prefix}: no actor-legal Quartermaster choices")
+    if bounded_losses:
+        for arm, additions in budget_use.items():
+            if additions["additional_active"] > len(panel) * LOSS_BUDGET["active_per_panel_case"]:
+                failures.append(f"{arm}: exceeded panel active casualty budget")
+            if additions["additional_metal"] > len(panel) * LOSS_BUDGET["metal_per_panel_case"] + SCORE_EPSILON:
+                failures.append(f"{arm}: exceeded panel casualty metal budget")
     if joint <= SCORE_EPSILON:
         failures.append("the joint cell did not improve over baseline")
     if interaction < -SCORE_EPSILON:
@@ -89,7 +131,8 @@ def score_panel(panel):
         failures.append("the joint cell regressed from the stronger solo cell")
     promote = [layer for layer, delta in solo.items() if delta > SCORE_EPSILON and not failures]
     return dict(means=means, solo_deltas=solo, joint_delta=joint, interaction=interaction,
-                promote=promote, failures=failures)
+                promote=promote, failures=failures, loss_budget=LOSS_BUDGET if bounded_losses else None,
+                loss_budget_use=budget_use if bounded_losses else None)
 
 
 def resource_violations(sides):
@@ -180,11 +223,15 @@ def summarize(result_path, scenario, output):
     successful_objectives, unresolved_objective_targets = physical_objective_evidence(sides, objectives)
     policy_events = (event["fact"] for event in (trace or {}).get("events", [])
                      if event["kind"] == "policy")
+    casualties = [row for row in referee["casualties"] if row["side"] == 0]
+    active_casualties = sum(row["was_active"] for row in casualties)
     return dict(score=side["temporal_score"]["total"] + len(successful_objectives),
                 temporal_score=side["temporal_score"], objectives=objectives,
                 successful_objectives=successful_objectives,
                 unresolved_objective_targets=unresolved_objective_targets,
-                casualties=sum(row["side"] == 0 for row in referee["casualties"]),
+                casualties=len(casualties), active_casualties=active_casualties,
+                unfinished_casualties=len(casualties) - active_casualties,
+                casualty_metal=math.fsum(row["source_cost"]["metal"] for row in casualties),
                 opponent_casualties=sum(row["side"] == 1 for row in referee["casualties"]),
                 resource_violations=resource_violations(sides), unserved_requests=len(pending - supplied),
                 operations_choices=sum(sum(event["mask"]) > 1 for event in policy_events),
@@ -224,7 +271,7 @@ def freeze_cases(source, destination):
     return cases
 
 
-def evaluate(opening, output, cases, baseline, candidates, run_command):
+def evaluate(opening, output, cases, baseline, candidates, run_command, *, bounded_losses=False):
     """Predeclare all overlays, charge each native call through ach-opening, and score."""
     output.mkdir()
     qualification = output / "qualification.json"
@@ -252,11 +299,14 @@ def evaluate(opening, output, cases, baseline, candidates, run_command):
                          inputs=cell["inputs"]) for arm, cell in cells.items()}
         for case, cells in matrix.items()
     })
+    expectations = ["complete the frozen matched four-cell horizon",
+                    "verify actor-legal delivery, physical objectives, economy and casualties"]
+    if bounded_losses:
+        expectations.append(f"apply the fresh-panel loss budget {json.dumps(LOSS_BUDGET, sort_keys=True)}")
     persist(qualification, dict(schema_version=2, max_calls=calls, max_captures=0,
                                 matrix_sha256=sha256(output / "matrix.json"),
                                 opening_sha256=opening_hash,
-                                expectations=["complete the frozen matched four-cell horizon",
-                                              "verify actor-legal delivery and compare objectives, economy and casualties"]))
+                                expectations=expectations))
     qualification_hash = sha256(qualification)
     # Preflight every arm before spending a single native call.
     for cells in matrix.values():
@@ -292,7 +342,7 @@ def evaluate(opening, output, cases, baseline, candidates, run_command):
             or row["call"] != index or row["recorded_before_execution"] is not True or row["full_capture"] is not False
             for index, (row, expected) in enumerate(zip(registrations, expected_registrations), 1)):
         raise ValueError("native qualification ledger differs from the frozen matrix")
-    report = score_panel(list(results.values()))
+    report = score_panel(list(results.values()), bounded_losses=bounded_losses)
     report.update(schema="ach-hierarchical-grounding-v2", cases=results, native_calls=calls,
                   scoring={"temporal": TEMPORAL_SCORING, "per_distinct_physical_objective_success": 1,
                            "objective_identity": ["kind", "owner", "definition", "x", "z"]},
