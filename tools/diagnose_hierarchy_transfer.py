@@ -206,7 +206,7 @@ def admission_schedule(trace, horizon, forecast, step_ticks=150):
         key = binding["mission"]
         slot = missions.get((key["id"], key["revision"]))
         step = (event["tick"] + step_ticks - 1) // step_ticks
-        if slot is None or step >= horizon:
+        if slot is None or step + forecast >= horizon:
             continue
         ready = next((row for row in arrivals.get(fact["job"], [])
                       if row["fact"]["binding"] == binding
@@ -243,7 +243,7 @@ def freeze_admission_calibration(attempts, original, out):
         "calibration_sha256": sha256(out), "forecast_base_sha256": sha256(original),
         "step_ticks": 150, "sources": pins, "schedules": len(schedules),
         "funded_offers": sum(len(step["offers"]) for schedule in schedules for step in schedule),
-        "method": "verified baseline paid admissions flanked by mission and matching ready-assembly evidence",
+        "method": "verified baseline paid admissions with a forecast inside the horizon and matching bound arrival",
     })
 
 

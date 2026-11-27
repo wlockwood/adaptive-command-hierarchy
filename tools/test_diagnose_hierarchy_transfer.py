@@ -40,10 +40,12 @@ class HierarchyTransferDiagnosticTests(unittest.TestCase):
             event("mission", 10, objective=1, order=dict(mission, kind="defend")),
             event("admission", 301, job=7, binding=binding),
             event("admission", 355, job=8, binding=binding),
+            event("admission", 610, job=9, binding=binding),
             event("payment", 399, job=7),
+            event("payment", 620, job=9),
             event("arrival", 410, job=7, binding=dict(binding, request=99), ready_for_request=True),
             event("arrival", 470, job=7, binding=binding, ready_for_request=True),
         ]}
-        self.assertEqual(admission_schedule(trace, 6, 3), [{"step": 3, "offers": [
+        self.assertEqual(admission_schedule(trace, 7, 3), [{"step": 3, "offers": [
             {"objective": "defend_primary", "forecast_steps": 3, "outcome": {"ready_after": 2}},
         ]}])

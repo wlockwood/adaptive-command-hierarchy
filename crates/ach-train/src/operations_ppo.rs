@@ -13,7 +13,8 @@ use ach_core::capability_supply::Capability;
 use ach_core::operations_policy::{
     ACTION_COUNT, ACTION_DEFEND_SECONDARY, ACTION_DEFEND_URGENT, ACTION_DEFER, ACTION_NAMES,
     ACTION_RAID_PRIMARY, ACTION_RECON, FEATURE_COUNT, OPERATIONS_POLICY_SCHEMA,
-    OperationsPolicyContext, OperationsRng, decide_operations_action, new_critic, validate_model,
+    OperationsPolicyContext, OperationsRng, decide_operations_action, new_critic, resolve_slots,
+    validate_model,
 };
 use ach_core::operations_ranking::{
     ObjectiveCandidate, ObjectiveId, ObjectiveKind, RankingConfig,
@@ -113,6 +114,10 @@ pub struct OperationsStep {
     pub log_probability: f32,
     pub behavior: PolicyBehavior,
     pub step_reward: f64,
+    /// Windowed tabletop credit requires a choice that can change execution.
+    /// Older episodes use the original mask-based eligibility rule.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actor_credit: Option<bool>,
 }
 
 impl OperationsStep {
@@ -125,7 +130,9 @@ impl OperationsStep {
     }
 
     pub fn actor_eligible(&self) -> bool {
-        self.behavior == PolicyBehavior::Sampled && !self.is_forced()
+        self.behavior == PolicyBehavior::Sampled
+            && !self.is_forced()
+            && self.actor_credit != Some(false)
     }
 }
 
@@ -697,6 +704,10 @@ pub struct OperationsTabletopScenario {
     /// admissions, while agreement leaves the ordinary requests eligible.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub route_supply_by_objective: bool,
+    /// A finite schedule of funded, executable quotes. An omitted schedule
+    /// retains legacy behavior. An empty schedule means no quote was available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub admission_schedule: Option<Vec<TabletopAdmissionWindow>>,
     pub supply_force_gain: f64,
     pub assets: Vec<TabletopAssetSpec>,
     pub raid: Option<TabletopRaidSpec>,
@@ -709,6 +720,66 @@ pub enum TabletopDeliveryOutcome {
     NoReadyAssembly,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TabletopSupplyObjective {
+    DefendPrimary,
+    DefendSecondary,
+    Raid,
+}
+
+impl TabletopSupplyObjective {
+    fn objective(self, scenario: &OperationsTabletopScenario) -> Option<ObjectiveId> {
+        let id = match self {
+            Self::DefendPrimary => scenario.assets.first()?.id,
+            Self::DefendSecondary => scenario.assets.get(1)?.id,
+            Self::Raid => scenario.raid.as_ref()?.id,
+        };
+        Some(ObjectiveId(id))
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TabletopAdmissionOffer {
+    pub objective: TabletopSupplyObjective,
+    pub forecast_steps: usize,
+    pub outcome: TabletopDeliveryOutcome,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TabletopAdmissionWindow {
+    pub step: usize,
+    pub offers: Vec<TabletopAdmissionOffer>,
+}
+
+pub fn validate_admission_schedule(
+    windows: &[TabletopAdmissionWindow],
+    horizon: usize,
+) -> Result<(), &'static str> {
+    if windows.windows(2).any(|pair| pair[0].step >= pair[1].step) {
+        return Err("Operations admission windows must be ordered and unique");
+    }
+    for window in windows {
+        let mut objectives = BTreeSet::new();
+        if window.step >= horizon
+            || window.offers.is_empty()
+            || window.offers.iter().any(|offer| {
+                !objectives.insert(offer.objective)
+                    || offer.forecast_steps == 0
+                    || window.step.saturating_add(offer.forecast_steps) >= horizon
+                    || matches!(offer.outcome, TabletopDeliveryOutcome::ReadyAfter(delay)
+                        if !(1..=MAX_STEPS_PER_EPISODE).contains(&delay))
+            })
+        {
+            return Err("invalid Operations admission window or quote");
+        }
+    }
+    Ok(())
+}
+
+#[derive(Clone, Copy)]
 struct PendingTabletopDelivery {
     resolves_at: usize,
     arrived: bool,
@@ -733,6 +804,7 @@ pub fn standard_tabletop_suite() -> Vec<OperationsTabletopScenario> {
             supply_delivery_steps: 2,
             realized_delivery: None,
             route_supply_by_objective: false,
+            admission_schedule: None,
             supply_force_gain: 0.0,
             assets: vec![
                 TabletopAssetSpec {
@@ -777,6 +849,7 @@ pub fn standard_tabletop_suite() -> Vec<OperationsTabletopScenario> {
             supply_delivery_steps: 2,
             realized_delivery: None,
             route_supply_by_objective: false,
+            admission_schedule: None,
             supply_force_gain: 0.0,
             assets: vec![TabletopAssetSpec {
                 id: 111,
@@ -811,6 +884,7 @@ pub fn standard_tabletop_suite() -> Vec<OperationsTabletopScenario> {
             supply_delivery_steps: 1,
             realized_delivery: None,
             route_supply_by_objective: false,
+            admission_schedule: None,
             supply_force_gain: 340.0,
             assets: vec![TabletopAssetSpec {
                 id: 121,
@@ -845,6 +919,7 @@ pub fn standard_tabletop_suite() -> Vec<OperationsTabletopScenario> {
             supply_delivery_steps: 1,
             realized_delivery: None,
             route_supply_by_objective: false,
+            admission_schedule: None,
             supply_force_gain: 0.0,
             assets: vec![TabletopAssetSpec {
                 id: 131,
@@ -890,14 +965,28 @@ pub fn simulate_tabletop_episode(
     {
         return Err("tabletop delivery delays must be positive".into());
     }
-    let calibrated = scenario.realized_delivery.is_some();
+    if let Some(schedule) = &scenario.admission_schedule {
+        if !scenario.route_supply_by_objective || !scenario.producible_ground_combat {
+            return Err("Operations admission windows require scoped, producible supply".into());
+        }
+        validate_admission_schedule(schedule, scenario.max_steps)?;
+        if schedule
+            .iter()
+            .flat_map(|window| &window.offers)
+            .any(|offer| offer.objective.objective(scenario).is_none())
+        {
+            return Err("Operations admission quote has no matching objective".into());
+        }
+    }
+    let windowed = scenario.admission_schedule.is_some();
+    let calibrated = scenario.realized_delivery.is_some() || windowed;
     let scoped = scenario.route_supply_by_objective;
-    let schedule_delivery = |step: usize, deadline, destination| {
-        let forecast = step.saturating_add(scenario.supply_delivery_steps);
-        if !scenario.supply_affordable || forecast >= deadline {
+    let delivery = |step: usize, deadline, destination, forecast_steps, outcome| {
+        let forecast = step.saturating_add(forecast_steps);
+        if forecast >= deadline {
             return None;
         }
-        let ready_at = match scenario.realized_delivery {
+        let ready_at = match outcome {
             Some(TabletopDeliveryOutcome::ReadyAfter(delay)) => step.saturating_add(delay),
             Some(TabletopDeliveryOutcome::NoReadyAssembly) => deadline,
             None => forecast,
@@ -907,6 +996,34 @@ pub fn simulate_tabletop_episode(
             arrived: ready_at < deadline,
             destination,
         })
+    };
+    let schedule_delivery = |step, deadline, destination| {
+        if let Some(schedule) = &scenario.admission_schedule {
+            let index = schedule
+                .binary_search_by_key(&step, |window| window.step)
+                .ok()?;
+            let offer = schedule[index]
+                .offers
+                .iter()
+                .find(|offer| offer.objective.objective(scenario) == destination)?;
+            return delivery(
+                step,
+                deadline,
+                destination,
+                offer.forecast_steps,
+                Some(offer.outcome),
+            );
+        }
+        if !scenario.supply_affordable {
+            return None;
+        }
+        delivery(
+            step,
+            deadline,
+            destination,
+            scenario.supply_delivery_steps,
+            scenario.realized_delivery,
+        )
     };
 
     let mut available_force = scenario.initial_ready_force;
@@ -1080,6 +1197,96 @@ pub fn simulate_tabletop_episode(
         let free_needed = |objective: ObjectiveId, total: f64| {
             (total - assigned_force.get(&objective).copied().unwrap_or_default()).max(0.0)
         };
+        let scoped_admissions =
+            |force: f64,
+             defended: &[bool],
+             raid_finished: bool,
+             pending: &[PendingTabletopDelivery]| {
+                ctx.candidates
+                    .iter()
+                    .filter(|candidate| {
+                        candidate.required_force_value > force
+                            && !pending
+                                .iter()
+                                .any(|paid| paid.destination == Some(candidate.id))
+                            && match candidate.kind {
+                                ObjectiveKind::DefendAsset => {
+                                    scenario.assets.iter().enumerate().any(|(index, asset)| {
+                                        asset.id == candidate.id.0 && !defended[index]
+                                    })
+                                }
+                                ObjectiveKind::Raid => !raid_finished,
+                                _ => false,
+                            }
+                    })
+                    .filter_map(|candidate| {
+                        let deadline =
+                            (candidate.deadline.0 / scenario.decision_interval_ticks) as usize;
+                        schedule_delivery(step_idx, deadline, Some(candidate.id)).map(|delivery| {
+                            let priority = if candidate.kind == ObjectiveKind::DefendAsset {
+                                scenario.defense_priority
+                            } else {
+                                scenario.raid_priority
+                            };
+                            (
+                                std::cmp::Reverse(priority),
+                                deadline,
+                                candidate.id,
+                                delivery,
+                            )
+                        })
+                    })
+                    .collect::<Vec<_>>()
+            };
+        let choose_admission = |admissions: &[(
+            std::cmp::Reverse<u8>,
+            usize,
+            ObjectiveId,
+            PendingTabletopDelivery,
+        )],
+                                action,
+                                objective| {
+            admissions
+                .iter()
+                .filter(|(_, _, id, _)| action == decision.teacher_action || Some(*id) == objective)
+                .min_by_key(|(priority, deadline, id, _)| (*priority, *deadline, *id))
+                .map(|(_, _, _, delivery)| *delivery)
+        };
+        let actor_credit = if windowed {
+            let (_, slots, _) =
+                resolve_slots(&ctx).map_err(|error| format!("Operations credit slots: {error}"))?;
+            let admissions = scoped_admissions(
+                available_force,
+                &asset_defended,
+                raid_destroyed,
+                &pending_deliveries,
+            );
+            let baseline = choose_admission(&admissions, decision.teacher_action, None)
+                .and_then(|delivery| delivery.destination);
+            Some(decision.mask.iter().enumerate().any(|(action, &legal)| {
+                if !legal {
+                    return false;
+                }
+                let candidate = action.checked_sub(1).and_then(|slot| slots[slot].as_ref());
+                let immediate = candidate.is_some_and(|candidate| match candidate.kind {
+                    ObjectiveKind::DefendAsset | ObjectiveKind::Raid => {
+                        candidate.required_force_value <= available_force
+                    }
+                    ObjectiveKind::Recon => !raid_discovered && recon_arrives_step.is_none(),
+                    _ => false,
+                });
+                immediate
+                    || choose_admission(
+                        &admissions,
+                        action,
+                        candidate.map(|candidate| candidate.id),
+                    )
+                    .and_then(|delivery| delivery.destination)
+                        != baseline
+            }))
+        } else {
+            None
+        };
 
         // 3. Apply chosen action.
         match decision.action {
@@ -1151,10 +1358,11 @@ pub fn simulate_tabletop_episode(
                 if !raid_discovered && recon_arrives_step.is_none() {
                     recon_arrives_step = Some(step_idx + 1);
                     step_reward += 0.5;
-                } else {
+                } else if !windowed {
                     step_reward -= 0.2;
                 }
             }
+            ACTION_DEFER if windowed => {}
             ACTION_DEFER => {
                 if scenario.arch == TabletopArch::UnaffordableOrLateDefer {
                     step_reward += 0.35;
@@ -1173,32 +1381,15 @@ pub fn simulate_tabletop_episode(
         }
 
         if scoped && scenario.producible_ground_combat {
-            // One new admission per poll. Forecasts and legal objective
-            // evidence determine eligibility. A defer override admits none.
-            let agreement = decision.action == decision.teacher_action;
-            let admission = ctx.candidates.iter().filter(|candidate| {
-                (agreement || Some(candidate.id) == decision.selected_objective)
-                    && candidate.kind != ObjectiveKind::Recon
-                    && candidate.required_force_value > available_force
-                    && !pending_deliveries.iter().any(|paid| paid.destination == Some(candidate.id))
-                    && match candidate.kind {
-                        ObjectiveKind::DefendAsset => scenario.assets.iter().enumerate()
-                            .any(|(i, asset)| asset.id == candidate.id.0 && !asset_defended[i]),
-                        ObjectiveKind::Raid => !raid_destroyed,
-                        _ => false,
-                    }
-            }).filter_map(|candidate| {
-                let deadline = (candidate.deadline.0 / scenario.decision_interval_ticks) as usize;
-                schedule_delivery(step_idx, deadline, Some(candidate.id)).map(|delivery| {
-                    let priority = if candidate.kind == ObjectiveKind::DefendAsset {
-                        scenario.defense_priority
-                    } else {
-                        scenario.raid_priority
-                    };
-                    (std::cmp::Reverse(priority), deadline, candidate.id, delivery)
-                })
-            }).min_by_key(|(priority, deadline, objective, _)| (*priority, *deadline, *objective));
-            if let Some((_, _, _, delivery)) = admission {
+            let offers = scoped_admissions(
+                available_force,
+                &asset_defended,
+                raid_destroyed,
+                &pending_deliveries,
+            );
+            if let Some(delivery) =
+                choose_admission(&offers, decision.action, decision.selected_objective)
+            {
                 pending_deliveries.push(delivery);
             }
         }
@@ -1232,6 +1423,7 @@ pub fn simulate_tabletop_episode(
             log_probability: decision.log_probability,
             behavior,
             step_reward,
+            actor_credit,
         });
     }
 

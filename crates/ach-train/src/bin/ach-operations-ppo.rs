@@ -6,9 +6,9 @@ use ach_core::platoon_policy::PolicyBehavior;
 use ach_core::policy::DensePolicy;
 use ach_train::native_retention::NativeRetention;
 use ach_train::operations_ppo::{
-    OperationsPpoConfig, OperationsPpoState, OperationsTabletopScenario, TabletopArch,
-    TabletopDeliveryOutcome, evaluate_tabletop_suite, simulate_tabletop_episode,
-    standard_tabletop_suite,
+    OperationsPpoConfig, OperationsPpoState, OperationsTabletopScenario, TabletopAdmissionWindow,
+    TabletopArch, TabletopDeliveryOutcome, evaluate_tabletop_suite, simulate_tabletop_episode,
+    standard_tabletop_suite, validate_admission_schedule,
 };
 use minibar::learn::content_hash::sha256;
 use serde::Deserialize;
@@ -24,18 +24,31 @@ struct DeliveryCalibration {
     outcomes: Vec<TabletopDeliveryOutcome>,
     #[serde(default)]
     route_supply_by_objective: bool,
+    #[serde(default)]
+    admission_schedules: Option<Vec<Vec<TabletopAdmissionWindow>>>,
 }
 
 impl DeliveryCalibration {
     fn validate(&self) -> Result<(), &'static str> {
         if !(8..=64).contains(&self.horizon_steps)
             || !(1..self.horizon_steps).contains(&self.forecast_steps)
-            || !(1..=256).contains(&self.outcomes.len())
+            || self.outcomes.len() > 256
+            || (self.outcomes.is_empty() && self.admission_schedules.is_none())
             || self.outcomes.iter().any(|outcome| matches!(
                 outcome, TabletopDeliveryOutcome::ReadyAfter(delay) if !(1..=128).contains(delay)
             ))
         {
             return Err("invalid Operations delivery calibration horizon, forecast or outcome");
+        }
+        if let Some(schedules) = &self.admission_schedules {
+            if !self.route_supply_by_objective || !(1..=256).contains(&schedules.len()) {
+                return Err(
+                    "Operations admission schedules require scoped delivery and 1–256 samples",
+                );
+            }
+            for schedule in schedules {
+                validate_admission_schedule(schedule, self.horizon_steps)?;
+            }
         }
         Ok(())
     }
@@ -87,13 +100,62 @@ fn panel(
                 }
                 row.max_steps = calibration.horizon_steps;
                 row.supply_delivery_steps = calibration.forecast_steps;
-                let index = (delivery_rng.next_unit() * calibration.outcomes.len() as f64) as usize;
-                row.realized_delivery = Some(calibration.outcomes[index]);
+                let sample = delivery_rng.next_unit();
+                if let Some(schedules) = &calibration.admission_schedules {
+                    row.admission_schedule =
+                        Some(schedules[(sample * schedules.len() as f64) as usize].clone());
+                } else {
+                    row.realized_delivery = Some(
+                        calibration.outcomes[(sample * calibration.outcomes.len() as f64) as usize],
+                    );
+                }
             }
             scenarios.push(row);
         }
     }
     scenarios
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn delivery_profiles_route_explicit_quotes_only_in_the_calibrated_regime() {
+        let legacy = r#"{
+            "horizon_steps": 8, "forecast_steps": 2,
+            "outcomes": [{"ready_after": 3}], "route_supply_by_objective": true
+        }"#;
+        let legacy: DeliveryCalibration = serde_json::from_str(legacy).unwrap();
+        legacy.validate().unwrap();
+        let explicit = r#"{
+            "horizon_steps": 8, "forecast_steps": 2, "outcomes": [],
+            "route_supply_by_objective": true,
+            "admission_schedules": [[{"step": 4, "offers": [
+                {"objective": "defend_secondary", "forecast_steps": 2, "outcome": "no_ready_assembly"}
+            ]}]]
+        }"#;
+        let mut explicit: DeliveryCalibration = serde_json::from_str(explicit).unwrap();
+        explicit.validate().unwrap();
+        let suite = standard_tabletop_suite();
+        let rollout = |profile| panel(&mut OperationsRng::new(9), &suite, 1, Some(profile));
+        let old = rollout(&legacy);
+        let new = rollout(&explicit);
+        assert!(old.iter().all(|case| case.admission_schedule.is_none()));
+        assert_eq!(
+            old[2].realized_delivery,
+            Some(TabletopDeliveryOutcome::ReadyAfter(3))
+        );
+        assert!(
+            new.iter()
+                .enumerate()
+                .all(|(index, case)| case.admission_schedule.is_some() == (index == 2))
+        );
+        assert_eq!(new[2].admission_schedule.as_ref().unwrap()[0].step, 4);
+        assert!(new[2].realized_delivery.is_none());
+        explicit.admission_schedules.as_mut().unwrap()[0][0].step = 6;
+        assert!(explicit.validate().is_err());
+    }
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -163,7 +225,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         fs::write(output.join("initial-actor.json"), bytes)?;
     }
     let suite = standard_tabletop_suite();
-    let contract = if calibration
+    let windowed = calibration
+        .as_ref()
+        .and_then(|profile| profile.admission_schedules.as_ref());
+    let contract = if windowed.is_some() {
+        "ops-tabletop-windowed-scoped-delivery-v1"
+    } else if calibration
         .as_ref()
         .is_some_and(|p| p.route_supply_by_objective)
     {
@@ -213,6 +280,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut selected_environment_rng = environments.state();
     let mut best = initial;
     let mut rejected_by_retention = 0;
+    let mut credited_windows = 0;
+    let mut excluded_windows = 0;
     for update in 0..updates {
         state.budget_mut().reserve(episodes_per_update as u64)?;
         let mut batch = Vec::with_capacity(episodes_per_update);
@@ -229,6 +298,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 contract,
                 state.updates(),
             )?);
+        }
+        for step in batch
+            .iter()
+            .flat_map(|episode| &episode.steps)
+            .filter(|step| !step.is_forced())
+        {
+            match step.actor_credit {
+                Some(true) => credited_windows += 1,
+                Some(false) => excluded_windows += 1,
+                None => {}
+            }
         }
         state.update(&batch)?;
         if let Some(profile) = &retention
@@ -254,7 +334,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .filter(|row| row.arch == TabletopArch::ProducibleSupplyDelivery)
         .cloned()
         .collect();
-    let report = serde_json::json!({
+    let mut report = serde_json::json!({
         "schema": "ach-operations-sandbox-report-v1",
         "evidence_class": "tabletop_development",
         "reward_contract": contract,
@@ -285,6 +365,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             },
         },
     });
+    if let Some(schedules) = windowed {
+        report["admission_schedules"] = serde_json::json!({
+            "samples": schedules.len(), "credited_polls": credited_windows, "excluded_polls": excluded_windows,
+        });
+    }
     fs::write(
         output.join("report.json"),
         serde_json::to_vec_pretty(&report)?,
