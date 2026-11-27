@@ -15,10 +15,16 @@ fn main() {
 fn run() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
-        [command, output, rest @ ..] if command == "headroom" && rest.len() <= 1 => {
+        [command, output, rest @ ..] if command == "headroom" && rest.len() <= 2 => {
             let interval = number(rest.first(), 15)?;
-            let report = squad_ppo::measure_headroom(interval)?;
-            write_json(Path::new(output), &report)
+            let output = Path::new(output);
+            if let Some(bank) = rest.get(1) {
+                let report = squad_ppo::measure_bank_headroom(interval, Path::new(bank))?;
+                write_json(output, &report)
+            } else {
+                let report = squad_ppo::measure_headroom(interval)?;
+                write_json(output, &report)
+            }
         }
         [command, output, rest @ ..] if command == "train" && rest.len() <= 3 => {
             let updates = number(rest.first(), 8)?;
@@ -52,7 +58,7 @@ fn run() -> Result<(), String> {
             }
             Ok(())
         }
-        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30]\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json]\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>".into()),
+        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30] [projection-bank.json]\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json]\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>".into()),
     }
 }
 

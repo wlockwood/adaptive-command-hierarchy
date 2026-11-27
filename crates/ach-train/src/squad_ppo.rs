@@ -39,17 +39,17 @@ const MICRO_TICKS: u64 = 540;
 const TRAINING_SEEDS: [u64; 2] = [7, 19];
 const DEVELOPMENT_SEEDS: [u64; 2] = [31, 43];
 const GROUNDING_SEEDS: [u64; 2] = [53, 67];
-const ASSESSMENT_SEEDS: [u64; 2] = [79, 97];
+const ASSESSMENT_SEEDS: [u64; 2] = [101, 113];
 const ASSESSMENT_SOURCES: [&str; 2] = [
-    "examples/bar-formation-curriculum/assessment/raid-narrow-center.json",
-    "examples/bar-formation-curriculum/assessment/defend-inner-crossing.json",
+    "examples/bar-formation-curriculum/transfer/raid-southeast-approach.json",
+    "examples/bar-formation-curriculum/transfer/defend-southwest-yard.json",
 ];
 const HOLD_DELAY_TRAIN: &str =
     "examples/bar-withdrawal-purpose/train/parity-hold-control-a-hold.json";
 const HOLD_DELAY_DEVELOPMENT: &str =
     "examples/bar-withdrawal-purpose/development/supported-fallback-b-hold.json";
 const HOLD_DELAY_ASSESSMENT: &str =
-    "examples/bar-withdrawal-purpose/development/outmatched-escape-b-hold.json";
+    "examples/bar-withdrawal-purpose/development/damaged-valuable-regroup-b-hold.json";
 const BASELINES: [SelectorPolicy; 7] = [
     SelectorPolicy::Heuristic,
     SelectorPolicy::Tactical,
@@ -400,9 +400,43 @@ pub struct HeadroomReport {
 
 pub fn measure_headroom(interval: u64) -> Result<HeadroomReport, String> {
     let cases = micro_cases(&TRAINING_SOURCES, interval)?;
+    measure_panel_headroom(&cases, TRAINING_SEEDS, interval, None)
+}
+
+#[derive(Serialize)]
+pub struct ArenaHeadroomReport {
+    schema: &'static str,
+    projection_bank_sha256: String,
+    training: HeadroomReport,
+    development: HeadroomReport,
+}
+
+pub fn measure_bank_headroom(interval: u64, path: &Path) -> Result<ArenaHeadroomReport, String> {
+    let bank = ProjectionBank::load(path)?;
+    let (training, development) = training_panels(Some(&bank), interval)?;
+    let identity = identity_model().map_err(display_err)?;
+    Ok(ArenaHeadroomReport {
+        schema: "ach-squad-arena-headroom-v1",
+        projection_bank_sha256: bank.sha256,
+        training: measure_panel_headroom(&training, TRAINING_SEEDS, interval, Some(&identity))?,
+        development: measure_panel_headroom(
+            &development,
+            DEVELOPMENT_SEEDS,
+            interval,
+            Some(&identity),
+        )?,
+    })
+}
+
+fn measure_panel_headroom(
+    cases: &[MicroCase],
+    seeds: [u64; 2],
+    interval: u64,
+    tactical_model: Option<&DensePolicy>,
+) -> Result<HeadroomReport, String> {
     let matched: Vec<_> = cases
         .iter()
-        .flat_map(|case| TRAINING_SEEDS.map(|seed| (case, seed)))
+        .flat_map(|case| seeds.map(|seed| (case, seed)))
         .collect();
     let cases: Vec<_> = matched
         .par_iter()
@@ -410,7 +444,8 @@ pub fn measure_headroom(interval: u64) -> Result<HeadroomReport, String> {
             let results: Vec<_> = BASELINES
                 .into_iter()
                 .map(|selector| {
-                    run_micro(case, seed, selector, None, None)
+                    let model = tactical_model.filter(|_| selector == SelectorPolicy::Tactical);
+                    run_micro(case, seed, selector, model, None)
                         .map(|(result, _)| (selector, result))
                 })
                 .collect::<Result<_, _>>()?;
@@ -578,6 +613,8 @@ pub struct TrainingUpdate {
     free_decisions: usize,
     forced_decisions: usize,
     mean_training_reward: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mean_training_gain_over_identity: Option<f32>,
     development_reward: f32,
     development_successes: usize,
     development_cases: Vec<(String, u64, SquadScore)>,
@@ -594,6 +631,8 @@ pub struct TrainingReport {
     initial_development_reward: f32,
     initial_development_successes: usize,
     initial_development_cases: Vec<(String, u64, SquadScore)>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    initial_training_reference: Option<Vec<(String, u64, SquadScore)>>,
     projection_bank_sha256: Option<String>,
     pub assessment: Option<AssessmentReport>,
     pub selected_update: usize,
@@ -689,16 +728,12 @@ pub fn train_with_bank(
     train_in_arena(updates, interval, Some(&bank))
 }
 
-fn train_in_arena(
-    updates: usize,
-    interval: u64,
+fn training_panels(
     bank: Option<&ProjectionBank>,
-) -> Result<(DensePolicy, TrainingReport), String> {
-    if !(1..=128).contains(&updates) {
-        return Err("Squad PPO update count must be between 1 and 128".into());
-    }
-    let (cases, development) = if let Some(bank) = bank {
-        (
+    interval: u64,
+) -> Result<(Vec<MicroCase>, Vec<MicroCase>), String> {
+    if let Some(bank) = bank {
+        Ok((
             arena_cases(
                 &TRAINING_SOURCES,
                 HOLD_DELAY_TRAIN,
@@ -713,13 +748,24 @@ fn train_in_arena(
                 Split::Development,
                 interval,
             )?,
-        )
+        ))
     } else {
-        (
+        Ok((
             micro_cases(&TRAINING_SOURCES, interval)?,
             micro_cases(&DEVELOPMENT_SOURCES, interval)?,
-        )
-    };
+        ))
+    }
+}
+
+fn train_in_arena(
+    updates: usize,
+    interval: u64,
+    bank: Option<&ProjectionBank>,
+) -> Result<(DensePolicy, TrainingReport), String> {
+    if !(1..=128).contains(&updates) {
+        return Err("Squad PPO update count must be between 1 and 128".into());
+    }
+    let (cases, development) = training_panels(bank, interval)?;
     let matched: Vec<_> = cases
         .iter()
         .flat_map(|case| TRAINING_SEEDS.map(|seed| (case, seed)))
@@ -736,6 +782,9 @@ fn train_in_arena(
     let mut actor_adam = Adam::new(actor.parameters.len());
     let mut critic_adam = Adam::new(critic.parameters.len());
     let initial_development_cases = greedy_panel(&development, &actor, DEVELOPMENT_SEEDS)?;
+    let initial_training_reference = bank
+        .map(|_| greedy_panel(&cases, &identity, TRAINING_SEEDS))
+        .transpose()?;
     let mut report = TrainingReport {
         schema: "ach-squad-ppo-v1",
         interval,
@@ -751,6 +800,7 @@ fn train_in_arena(
             .filter(|case| case.2.success)
             .count(),
         initial_development_cases,
+        initial_training_reference,
         projection_bank_sha256: bank.map(|bank| bank.sha256.clone()),
         assessment: None,
         selected_update: 0,
@@ -781,13 +831,19 @@ fn train_in_arena(
         let mut samples = Vec::new();
         let mut training_rewards = Vec::with_capacity(episodes.len());
         let mut rollout_ticks = 0;
-        for (result, traces) in episodes {
+        for (index, (result, traces)) in episodes.into_iter().enumerate() {
+            // Subtract a frozen identity episode on the same layout and seed
+            // so PPO credits improvements over the baseline for each case.
+            let reference_reward = report
+                .initial_training_reference
+                .as_ref()
+                .map_or(0.0, |reference| reference[index].2.reward);
             append_rollout(
                 &mut samples,
                 &actor,
                 &critic,
                 interval,
-                result.reward,
+                result.reward - reference_reward,
                 traces,
             )?;
             training_rewards.push(result.reward);
@@ -820,6 +876,15 @@ fn train_in_arena(
             "Squad PPO update {update}/{updates}, {free_decisions} free decisions, development {development_successes}/{} missions ({development_reward:.3})",
             development_cases.len()
         );
+        let mean_training_gain_over_identity =
+            report.initial_training_reference.as_ref().map(|reference| {
+                mean(
+                    training_rewards
+                        .iter()
+                        .zip(reference)
+                        .map(|(reward, row)| reward - row.2.reward),
+                )
+            });
         report.updates.push(TrainingUpdate {
             update,
             rollout_episodes: training_rewards.len(),
@@ -827,6 +892,7 @@ fn train_in_arena(
             free_decisions,
             forced_decisions: samples.len() - free_decisions,
             mean_training_reward: mean(training_rewards.into_iter()),
+            mean_training_gain_over_identity,
             development_reward,
             development_successes,
             development_cases,
