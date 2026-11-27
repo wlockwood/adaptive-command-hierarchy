@@ -114,6 +114,7 @@ fn directive(squad: u64, units: &[u64]) -> SquadDirective {
     SquadDirective {
         mode: FormationMode::Hold,
         selector_allowed: false,
+        selector_region: None,
         assignment: SquadAssignment {
             units: units.iter().map(|&id| UnitId(id)).collect(),
             key: MissionKey {

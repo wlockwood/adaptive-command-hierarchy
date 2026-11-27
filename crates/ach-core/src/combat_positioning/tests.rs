@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn delegated_formation_bearing_reaches_the_existing_firing_ring() {
+fn delegated_formation_preserves_bearing_and_depth_within_the_firing_ring() {
     let (order, mut snapshot, proposals) = setup(3);
     let target = Point2::new(650.0, 900.0);
     for unit in &mut snapshot.units {
@@ -17,30 +17,46 @@ fn delegated_formation_bearing_reaches_the_existing_firing_ring() {
         position_error: 0.0,
     });
     let engaged = BTreeSet::from([UnitId(1), UnitId(2), UnitId(3)]);
-    let evaluate = |north: bool, delegated: bool| {
+    let evaluate = |offset: Point2, focus: Option<UnitId>| {
         let mut requests = proposals.clone();
         let CoreCommand::CombatIntent { destination, .. } = &mut requests[0].command else {
             panic!("expected a formation move");
         };
-        *destination = Some(Point2::new(
-            target.x,
-            target.z + if north { 320.0 } else { -320.0 },
-        ));
+        *destination = Some(Point2::new(target.x + offset.x, target.z + offset.z));
         let mut positioner = CombatPositioner::default();
-        if delegated {
-            positioner.set_delegated_formation(BTreeSet::from([UnitId(1)]));
+        if let Some(focus) = focus {
+            positioner.set_delegated_formation(BTreeMap::from([(UnitId(1), focus)]));
         }
-        positioner.process(&order, &snapshot, requests, false, &engaged, &BTreeSet::new());
+        positioner.process(
+            &order,
+            &snapshot,
+            requests,
+            false,
+            &engaged,
+            &BTreeSet::new(),
+        );
         positioner.stations[&UnitId(1)].requested
     };
-    let standard = evaluate(true, false);
-    let north = evaluate(true, true);
-    let south = evaluate(false, true);
-    assert_eq!(standard, evaluate(false, false));
+    let north_offset = Point2::new(0.0, 320.0);
+    let south_offset = Point2::new(0.0, -320.0);
+    let delegated = Some(UnitId(90));
+    let standard = evaluate(north_offset, None);
+    let north = evaluate(north_offset, delegated);
+    let south = evaluate(south_offset, delegated);
+    assert_eq!(standard, evaluate(south_offset, None));
+    assert_eq!(standard, evaluate(north_offset, Some(UnitId(91))));
     assert!(north.z > target.z && south.z < target.z);
     for point in [north, south] {
-        assert!((point.distance(target) - standard.distance(target)).abs() < 0.01);
+        assert!(point.distance(target) <= 180.0 * 0.98);
+        assert!((point.distance(target) - 180.0 * 0.98).abs() < 0.05);
     }
+    let close = evaluate(Point2::new(-150.0, 0.0), delegated);
+    let far = evaluate(Point2::new(-168.0, 0.0), delegated);
+    assert!((close.distance(target) - 150.0).abs() < 0.01);
+    assert!((far.distance(target) - 168.0).abs() < 0.01);
+    let inside = evaluate(Point2::new(-70.0, 0.0), delegated);
+    assert!(inside.distance(target) >= 180.0 * 0.75);
+    assert!((inside.distance(target) - 180.0 * 0.75).abs() < 0.05);
 }
 
 #[test]
@@ -2825,7 +2841,9 @@ fn useful_front_limited_support_station_does_not_retreat() {
     if let CoreCommand::CombatIntent { destination, .. } = &mut p[0].command {
         *destination = Some(Point2::new(396.5, 1000.0));
     }
-    let (commands, _) = CombatPositioner::default().process(
+    let mut positioner = CombatPositioner::default();
+    positioner.set_delegated_formation(BTreeMap::from([(UnitId(1), UnitId(99))]));
+    let (commands, _) = positioner.process(
         &order,
         &s,
         p,
@@ -2897,14 +2915,22 @@ fn vastly_superior_wall_does_not_receive_a_charge() {
     }
     order.target = Some(UnitId(90));
     order.success = SuccessCondition::Destroy { target: UnitId(90) };
-    let (commands, report) = CombatPositioner::default().process(
+    let engaged = s.units.iter().map(|u| u.id).collect();
+    let (baseline, report) = CombatPositioner::default().process(
         &order,
         &s,
-        p,
+        p.clone(),
         false,
-        &s.units.iter().map(|u| u.id).collect(),
+        &engaged,
         &BTreeSet::new(),
     );
+    let report = report.unwrap();
+    assert_eq!(report.phase, "screen_superior");
+    let focus = report.focus.unwrap();
+    let mut positioner = CombatPositioner::default();
+    positioner.set_delegated_formation(s.units.iter().map(|unit| (unit.id, focus)).collect());
+    let (commands, report) = positioner.process(&order, &s, p, false, &engaged, &BTreeSet::new());
+    assert_eq!(points(&commands), points(&baseline));
     assert!(points(&commands).iter().all(|p| p.x < 800.0));
     assert_eq!(report.unwrap().phase, "screen_superior");
 }

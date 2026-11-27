@@ -56,8 +56,8 @@ pub(crate) struct CombatPositioner {
     capture_navigation_guards: bool,
     /// Narrower formation authority; refreshed for the complete execution batch.
     assignment_limits: BTreeMap<UnitId, Region>,
-    /// Units whose Squad actor may supply the preferred firing-station bearing this tick.
-    delegated_formation: BTreeSet<UnitId>,
+    /// The contact each delegated Squad mover used for its preferred station this tick.
+    delegated_formation: BTreeMap<UnitId, UnitId>,
 }
 #[derive(Clone)]
 struct SightWitness {
@@ -247,8 +247,8 @@ impl CombatPositioner {
         self.assignment_limits = limits;
     }
 
-    pub(crate) fn set_delegated_formation(&mut self, units: BTreeSet<UnitId>) {
-        self.delegated_formation = units;
+    pub(crate) fn set_delegated_formation(&mut self, focuses: BTreeMap<UnitId, UnitId>) {
+        self.delegated_formation = focuses;
     }
 
     /// Opt-in passive witnesses for the factory station/ingress decision. The
@@ -776,17 +776,21 @@ impl CombatPositioner {
                         flank,
                     ) {
                         preferred = point;
-                        if delegated_formation.contains(&u.id)
-                            && !keep
-                            && raw.distance(maximum.0) > 0.01
+                        if !keep
+                            && delegated_formation.get(&u.id) == Some(&f.id)
+                            && authorized.contains(&u.id)
                         {
-                            // Use the authorized formation's bearing on the
-                            // existing firing ring. The allocator and the
-                            // downstream movement guards still admit the slot.
-                            let (x, z) = direction(maximum.0, *raw);
-                            let reach = point.distance(maximum.0);
-                            preferred =
-                                Point2::new(maximum.0.x + x * reach, maximum.0.z + z * reach);
+                            let raw_reach = raw.distance(maximum.0);
+                            if raw_reach.is_finite() && raw_reach > 0.01 {
+                                // Keep the delegated bearing and depth where the
+                                // existing firing envelope permits them. Leave
+                                // room for coordinate rounding at the ring edges.
+                                let (x, z) = direction(maximum.0, *raw);
+                                let margin = 0.02_f32.min((maximum.1 - minimum) * 0.25);
+                                let reach = raw_reach.clamp(minimum + margin, maximum.1 - margin);
+                                preferred =
+                                    Point2::new(maximum.0.x + x * reach, maximum.0.z + z * reach);
+                            }
                         }
                         minimum_firing_distance = minimum;
                         firing_limit = Some(maximum);

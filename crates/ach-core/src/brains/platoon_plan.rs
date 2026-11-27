@@ -192,8 +192,17 @@ pub struct PlatoonPlanReport {
 pub struct SquadDirective {
     pub assignment: SquadAssignment,
     pub mode: FormationMode,
-    /// Formation preference is delegated only during a committed engagement.
+    /// Formation preference is delegated during authorized local combat.
     pub selector_allowed: bool,
+    /// Movement and contact authority for a defensive formation choice.
+    pub(crate) selector_region: Option<Region>,
+}
+
+pub(crate) fn is_formation_threat(snapshot: &ActorSnapshot, contact: &Contact) -> bool {
+    contact.position_error <= MAX_FLANK_ERROR
+        && snapshot.profile_for_contact(contact).is_some_and(|profile| {
+            profile.role == UnitRole::Combat && profile.range > 0.0 && profile.damage > 0.0
+        })
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -721,6 +730,26 @@ impl PlatoonPlanner {
         let mut directives = vec![];
         let mut squads = vec![];
         let scope = facts.in_scope();
+        let formation_authorized = lifecycle.is_none()
+            && order
+                .deviations
+                .contains(&PermittedDeviation::ChangeFormation)
+            && order.deviations.contains(&PermittedDeviation::Reposition);
+        let defensive_contact = execution.coordinates_engagement()
+            && matches!(
+                order.kind,
+                MissionKind::Defend | MissionKind::Hold | MissionKind::Delay
+            )
+            && scope.iter().any(|contact| {
+                order.region.contains(contact.position)
+                    && is_formation_threat(snapshot, contact)
+            });
+        let defensive_region = geometry
+            .defend_bound
+            .filter(|bound| {
+                order.region.center.distance(bound.center) + bound.radius <= order.region.radius
+            })
+            .unwrap_or_else(|| geometry.authority(SquadRole::Screen, order.region));
         for sq in &facts.squads {
             let slot = self.slots[&sq.id];
             let (base_role, _) = role_at(plan, slot);
@@ -760,6 +789,17 @@ impl PlatoonPlanner {
             } else {
                 order.kind
             };
+            let attacking = matches!(plan, PlatoonPlanKind::Direct | PlatoonPlanKind::Pincer)
+                && matches!(
+                    role,
+                    SquadRole::Spearhead | SquadRole::FlankLeft | SquadRole::FlankRight | SquadRole::Fix
+                );
+            let defensive = defensive_contact
+                && sq.longest > 0.0
+                && ((plan == PlatoonPlanKind::Screen
+                    && stage == PlanStage::Engaged
+                    && role == SquadRole::Screen)
+                    || (attacking && stage == PlanStage::Commit));
             directives.push(SquadDirective {
                 assignment: SquadAssignment {
                     units: sq.units.clone(),
@@ -779,13 +819,10 @@ impl PlatoonPlanner {
                     preset_revision: 1,
                 },
                 mode,
-                selector_allowed: matches!(plan, PlatoonPlanKind::Direct | PlatoonPlanKind::Pincer)
-                    && stage == PlanStage::Engaged
-                    && matches!(
-                        role,
-                        SquadRole::Spearhead | SquadRole::FlankLeft | SquadRole::FlankRight | SquadRole::Fix
-                    )
-                    && mode != FormationMode::Hold,
+                selector_allowed: formation_authorized
+                    && (defensive
+                        || (attacking && stage == PlanStage::Engaged && mode != FormationMode::Hold)),
+                selector_region: (formation_authorized && defensive).then_some(defensive_region),
             });
             squads.push(SquadPlanReport {
                 squad: sq.id,

@@ -128,6 +128,44 @@ fn within_scope(p: Point2, longest: f32) -> bool {
 }
 
 #[test]
+fn an_engaged_defensive_screen_delegates_formation_to_the_front_squad() {
+    for kind in [MissionKind::Defend, MissionKind::Hold, MissionKind::Delay] {
+        let mut order = order(kind);
+        let mut snapshot = world(100, vec![seen(8, at_distance(100.0), "foe")]);
+        if kind == MissionKind::Defend {
+            let mut asset = unit(3, SITE, 0.0);
+            asset.role = UnitRole::Factory;
+            snapshot.units.push(asset);
+            order.target = Some(UnitId(3));
+            order.success = SuccessCondition::ProtectUntil {
+                target: UnitId(3),
+                tick: order.deadline,
+            };
+        } else if kind == MissionKind::Delay {
+            order.intent = Doctrine::Sacrifice;
+            order.max_expected_loss_metal = 100.0;
+        }
+        let squads = BTreeMap::from([
+            (SquadId(1), vec![UnitId(1)]),
+            (SquadId(2), vec![UnitId(2)]),
+        ]);
+        let plan = |order: &MissionOrder, snapshot: &ActorSnapshot| {
+            PlatoonPlanner::new().update(order, snapshot, &squads, Some(PlatoonPlanKind::Screen))
+        };
+        let engaged = plan(&order, &snapshot);
+        assert_eq!(engaged.report.stage, PlanStage::Engaged, "{kind:?}");
+        for (directive, report) in engaged.directives.iter().zip(&engaged.report.squads) {
+            assert_eq!(directive.selector_allowed, report.role == SquadRole::Screen, "{kind:?}");
+        }
+        let mut restricted = order.clone();
+        restricted.deviations.retain(|&permission| permission != PermittedDeviation::Reposition);
+        assert!(plan(&restricted, &snapshot).directives.iter().all(|d| !d.selector_allowed));
+        snapshot.contacts[0].visibility = Visibility::Remembered;
+        assert!(plan(&order, &snapshot).directives.iter().all(|d| !d.selector_allowed));
+    }
+}
+
+#[test]
 fn a_distant_observed_enemy_does_not_pull_a_hold_guard_off_its_site() {
     let s = world(2974, vec![seen(7, FAR_ENEMY, "foe")]);
     let mut p = PlatoonPlanner::new();

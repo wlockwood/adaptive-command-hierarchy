@@ -34,6 +34,22 @@ pub struct FormationOutput {
 pub struct FormationExecutor {
     pub state: Option<FormationState>,
 }
+pub(crate) fn formation_contact<'a>(
+    assignment: &SquadAssignment,
+    view: &'a ActorSnapshot,
+) -> Option<&'a Contact> {
+    assignment
+        .target
+        .and_then(|id| view.current_contacts().find(|c| c.id == id))
+        .or_else(|| {
+            view.current_contacts().min_by(|a, b| {
+                a.position
+                    .distance(assignment.anchor)
+                    .total_cmp(&b.position.distance(assignment.anchor))
+                    .then_with(|| a.id.cmp(&b.id))
+            })
+        })
+}
 #[derive(Clone, Copy, Debug)]
 pub struct SelectionResult {
     pub accepted: FormationMode,
@@ -143,18 +159,7 @@ impl FormationExecutor {
             s.phase = (s.phase + dt * 0.7 * if s.clockwise { 1.0 } else { -1.0 })
                 .rem_euclid(std::f32::consts::TAU);
         }
-        let contact = s
-            .assignment
-            .target
-            .and_then(|id| view.current_contacts().find(|c| c.id == id))
-            .or_else(|| {
-                view.current_contacts().min_by(|a, b| {
-                    a.position
-                        .distance(s.assignment.anchor)
-                        .total_cmp(&b.position.distance(s.assignment.anchor))
-                        .then_with(|| a.id.cmp(&b.id))
-                })
-            });
+        let contact = formation_contact(&s.assignment, view);
         let mut intents = vec![];
         let mut in_slot = 0;
         // MiniBAR accepts half-open map coordinates, but tactical movers need

@@ -6,7 +6,7 @@ struct ExecutionBatch {
     staged: Vec<CommandProposal>,
     approach_goals: BTreeMap<UnitId, Point2>,
     assignment_limits: BTreeMap<UnitId, Region>,
-    delegated_formation: BTreeSet<UnitId>,
+    delegated_formation: BTreeMap<UnitId, UnitId>,
 }
 impl HierarchyBot {
     pub(super) fn step_execution(
@@ -94,7 +94,7 @@ impl HierarchyBot {
         let mut staged = Vec::new();
         let mut approach_goals = BTreeMap::new();
         let mut assignment_limits = BTreeMap::new();
-        let mut delegated_formation = BTreeSet::new();
+        let mut delegated_formation = BTreeMap::new();
         let squad_loop = scope(Stage::SquadLoop);
         for (&id, units) in &self.members {
             let directive = (self.config.platoon_policy != PlatoonPolicy::Legacy && !terminal)
@@ -133,14 +133,6 @@ impl HierarchyBot {
                 };
                 a.expires = Tick(s.tick.0.saturating_add(30));
             }
-            // Keep the planner's narrower movement authority through
-            // slot displacement, travel steering and route replacement.
-            // Other squads retain their own broad assignment region.
-            if a.region != order.region {
-                for unit in &a.units {
-                    assignment_limits.insert(*unit, a.region);
-                }
-            }
             let controller = self.squads.entry(id).or_default();
             controller.selection_interval = self.config.cadences.squad;
             controller.selector = self.config.selector;
@@ -153,23 +145,42 @@ impl HierarchyBot {
                     FormationMode::Kite => SelectorPolicy::Kite,
                 };
             }
+            let selector_region = directive.and_then(|d| d.selector_region);
+            let selector_allowed = self.config.platoon_policy == PlatoonPolicy::Legacy
+                || directive.is_some_and(|d| d.selector_allowed)
+                    && selector_region.is_none_or(|region| {
+                        // Revoke the grant between parent polls when the contact leaves its post.
+                        self.config.coherent_terrain_execution.is_none()
+                            && (order.kind != MissionKind::Defend
+                                || self.config.active_defense.is_off())
+                            && crate::formations::formation_contact(&a, s).is_some_and(|contact| {
+                                region.contains(contact.position)
+                                    && crate::brains::platoon_plan::is_formation_threat(s, contact)
+                            })
+                    });
             let model = self.config.squad_model.as_ref().filter(|_| {
-                !terminal && order.deviations.contains(&PermittedDeviation::ChangeFormation)
-                    && if self.config.platoon_policy == PlatoonPolicy::Legacy {
-                        true
-                    } else {
-                        directive.is_some_and(|directive| directive.selector_allowed)
-                    }
+                !terminal
+                    && selector_allowed
+                    && order
+                        .deviations
+                        .contains(&PermittedDeviation::ChangeFormation)
             });
+            if let Some(region) = selector_region.filter(|_| model.is_some()) {
+                a.region = region;
+            }
+            // Keep the planner's narrower movement authority through
+            // slot displacement, travel steering and route replacement.
+            if a.region != order.region {
+                for unit in &a.units {
+                    assignment_limits.insert(*unit, a.region);
+                }
+            }
             let before = self.config.squad_trace.then(|| controller.executor.state.clone()).flatten();
             let assignment_reset = self.config.squad_trace && (terminal || controller.executor.assignment_resets(&a));
             let mut authority_override = false;
             let (output, decision) = if terminal {
                 (controller.fallback(&a, s), None)
             } else if let Some(model) = model {
-                if self.config.platoon_policy != PlatoonPolicy::Legacy {
-                    delegated_formation.extend(a.units.iter().copied());
-                }
                 let seed = self.config.squad_sampling_seed.map(|seed| {
                     seed ^ id.0.rotate_left(17) ^ a.key.id.0.rotate_left(29)
                         ^ s.tick.0.rotate_left(43) ^ u64::from(s.side)
@@ -186,6 +197,14 @@ impl HierarchyBot {
                 authority_override = controller.end_learned_authority(s.tick);
                 (controller.update(&a, s), None)
             };
+            if model.is_some() && self.config.platoon_policy != PlatoonPolicy::Legacy {
+                delegated_formation.extend(output.formation.intents.iter().filter_map(
+                    |intent| match intent.target {
+                        Some(Target::Entity { unit }) => Some((intent.unit, unit)),
+                        _ => None,
+                    },
+                ));
+            }
             if self.config.squad_trace {
                 let after = controller.executor.state.as_ref().expect("squad executed");
                 let stable = !assignment_reset && !authority_override;
@@ -439,7 +458,7 @@ impl HierarchyBot {
             && !matches!(order.success, SuccessCondition::SettleFormation { .. })
         {
             let held_units = self.approach_pacer.held_units().into_iter().collect();
-            let engagement_units = self
+            let mut engagement_units: BTreeSet<_> = self
                 .members
                 .iter()
                 .filter(|(id, _)| {
@@ -519,6 +538,7 @@ impl HierarchyBot {
                 frame.coherent_record = Some(committed.record);
                 (committed.positioned, committed.positioning)
             } else {
+                engagement_units.extend(delegated_formation.keys().copied());
                 self.combat_positioner.set_delegated_formation(delegated_formation);
                 self.combat_positioner.process(
                     order,
