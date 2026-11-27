@@ -1,13 +1,13 @@
 //! MiniBAR Squad headroom, PPO, and frozen-Platoon grounding.
 use crate::gradient::{
     Adam, GradientAccumulator, action_log_probability, ppo_accumulate_gradient_trusted_weighted,
-    value_accumulate_gradient_trusted_weighted,
+    supervised_loss_and_gradient, value_accumulate_gradient_trusted_weighted,
 };
 use crate::squad_projection::{ProjectionBank, Split};
 use ach_core::policy::DensePolicy;
 use ach_core::squad_policy::{
-    FEATURE_SCHEMA, INPUT_NAMES, SquadDecision, SquadExecutionTrace, action_index, identity_model,
-    validate_model,
+    FEATURE_SCHEMA, INPUT_NAMES, MODES, SquadDecision, SquadExecutionTrace, action_index,
+    identity_model, validate_model,
 };
 use ach_core::{
     CombatExecution, DestructionEvidence, Doctrine, MissionKind, PlatoonPolicy, Point2, Region,
@@ -39,17 +39,17 @@ const MICRO_TICKS: u64 = 540;
 const TRAINING_SEEDS: [u64; 2] = [7, 19];
 const DEVELOPMENT_SEEDS: [u64; 2] = [31, 43];
 const GROUNDING_SEEDS: [u64; 2] = [53, 67];
-const ASSESSMENT_SEEDS: [u64; 2] = [101, 113];
+const ASSESSMENT_SEEDS: [u64; 2] = [127, 139];
 const ASSESSMENT_SOURCES: [&str; 2] = [
-    "examples/bar-formation-curriculum/transfer/raid-southeast-approach.json",
-    "examples/bar-formation-curriculum/transfer/defend-southwest-yard.json",
+    "examples/bar-diverse-platoons/evaluation/raid-oblique-twin-rockets.json",
+    "examples/bar-diverse-platoons/evaluation/defend-rocket-reserve-yard.json",
 ];
 const HOLD_DELAY_TRAIN: &str =
     "examples/bar-withdrawal-purpose/train/parity-hold-control-a-hold.json";
 const HOLD_DELAY_DEVELOPMENT: &str =
     "examples/bar-withdrawal-purpose/development/supported-fallback-b-hold.json";
 const HOLD_DELAY_ASSESSMENT: &str =
-    "examples/bar-withdrawal-purpose/development/damaged-valuable-regroup-b-hold.json";
+    "examples/bar-withdrawal-purpose/development/overrun-fast-escape-b-hold.json";
 const BASELINES: [SelectorPolicy; 7] = [
     SelectorPolicy::Heuristic,
     SelectorPolicy::Tactical,
@@ -264,6 +264,26 @@ mod tests {
         assert_eq!(case.config.bots[0].mission, MissionKind::Raid);
         assert_eq!(case.config.bots[0].rally, original_rally);
         assert_eq!(case.config.mission_targets[0], original_target);
+    }
+
+    #[test]
+    fn counterfactual_teacher_falls_back_to_tactical_when_its_mode_is_illegal() {
+        let identity = identity_model().unwrap();
+        let mut inputs = [0.0; INPUT_NAMES.len()];
+        let tactical = INPUT_NAMES
+            .iter()
+            .position(|name| *name == "tactical_hold")
+            .unwrap();
+        inputs[tactical] = 1.0;
+        for (mode, actor) in counterfactual_teachers(&identity).iter().enumerate() {
+            assert_eq!(actor.choose(&inputs, &[true; MODES.len()]).unwrap(), mode);
+            let mut legal = [true; MODES.len()];
+            legal[mode] = false;
+            assert_eq!(
+                actor.choose(&inputs, &legal),
+                identity.choose(&inputs, &legal)
+            );
+        }
     }
 }
 
@@ -605,6 +625,85 @@ fn ppo_update(
     Ok(free_samples.len())
 }
 
+fn counterfactual_teachers(identity: &DensePolicy) -> [DensePolicy; MODES.len()] {
+    std::array::from_fn(|action| {
+        let mut teacher = identity.clone();
+        // A legal preferred mode outranks the Tactical logit of 1. The
+        // identity ordering remains available when that mode is masked.
+        teacher.parameters[action * (INPUT_NAMES.len() + 1)] += 2.0;
+        teacher
+    })
+}
+
+#[derive(Debug, Serialize)]
+struct CounterfactualWarmStart {
+    improving_training_episodes: usize,
+    demonstrated_decisions: usize,
+    epochs: usize,
+}
+
+fn fit_counterfactual_warm_start(
+    actor: &mut DensePolicy,
+    matched: &[(&MicroCase, u64)],
+    reference: &[(String, u64, SquadScore)],
+) -> Result<CounterfactualWarmStart, String> {
+    let teachers = counterfactual_teachers(actor);
+    let demonstrations: Vec<_> = matched
+        .par_iter()
+        .zip(reference)
+        .map(|(&(case, seed), (_, _, identity))| {
+            let mut best_reward = identity.reward + 1e-6;
+            let mut best = Vec::new();
+            for teacher in &teachers {
+                let (score, traces) =
+                    run_micro(case, seed, SelectorPolicy::Tactical, Some(teacher), None)?;
+                if score.reward > best_reward && retains_outcome(identity, &score) {
+                    best_reward = score.reward;
+                    best = traces
+                        .into_iter()
+                        .filter_map(|trace| trace.decision)
+                        .filter(|choice| choice.mask.iter().filter(|&&legal| legal).count() > 1)
+                        .collect();
+                }
+            }
+            Ok(best)
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let improving_training_episodes = demonstrations
+        .iter()
+        .filter(|episode| !episode.is_empty())
+        .count();
+    if improving_training_episodes == 0 {
+        return Err("no objective-retaining Squad teacher improved upon identity".into());
+    }
+    let epochs = 12;
+    let mut optimizer = Adam::new(actor.parameters.len());
+    for _ in 0..epochs {
+        let mut gradient = vec![0.0_f64; actor.parameters.len()];
+        for episode in demonstrations.iter().filter(|episode| !episode.is_empty()) {
+            let weight = 1.0 / (improving_training_episodes * episode.len()) as f64;
+            for choice in episode {
+                let (_, sample) = supervised_loss_and_gradient(
+                    actor,
+                    &choice.inputs,
+                    &choice.mask,
+                    choice.action,
+                )?;
+                for (total, value) in gradient.iter_mut().zip(sample) {
+                    *total += f64::from(value) * weight;
+                }
+            }
+        }
+        let gradient: Vec<_> = gradient.into_iter().map(|value| value as f32).collect();
+        optimizer.update(&mut actor.parameters, &gradient, 0.015, 1.0)?;
+    }
+    Ok(CounterfactualWarmStart {
+        improving_training_episodes,
+        demonstrated_decisions: demonstrations.iter().map(Vec::len).sum(),
+        epochs,
+    })
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct TrainingUpdate {
     update: usize,
@@ -633,6 +732,8 @@ pub struct TrainingReport {
     initial_development_cases: Vec<(String, u64, SquadScore)>,
     #[serde(skip_serializing_if = "Option::is_none")]
     initial_training_reference: Option<Vec<(String, u64, SquadScore)>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    counterfactual_warm_start: Option<CounterfactualWarmStart>,
     pub projection_bank_sha256: Option<String>,
     pub assessment: Option<AssessmentReport>,
     pub selected_update: usize,
@@ -724,16 +825,17 @@ fn assess_arena(
 }
 
 pub fn train(updates: usize, interval: u64) -> Result<(DensePolicy, TrainingReport), String> {
-    train_in_arena(updates, interval, None)
+    train_in_arena(updates, interval, None, false)
 }
 
 pub fn train_with_bank(
     updates: usize,
     interval: u64,
     path: &Path,
+    use_counterfactual_teacher: bool,
 ) -> Result<(DensePolicy, TrainingReport), String> {
     let bank = ProjectionBank::load(path)?;
-    train_in_arena(updates, interval, Some(&bank))
+    train_in_arena(updates, interval, Some(&bank), use_counterfactual_teacher)
 }
 
 fn assessment_panel(bank: &ProjectionBank, interval: u64) -> Result<Vec<MicroCase>, String> {
@@ -808,6 +910,7 @@ fn train_in_arena(
     updates: usize,
     interval: u64,
     bank: Option<&ProjectionBank>,
+    use_counterfactual_teacher: bool,
 ) -> Result<(DensePolicy, TrainingReport), String> {
     if !(1..=128).contains(&updates) {
         return Err("Squad PPO update count must be between 1 and 128".into());
@@ -832,6 +935,16 @@ fn train_in_arena(
     let initial_training_reference = bank
         .map(|_| greedy_panel(&cases, &identity, TRAINING_SEEDS))
         .transpose()?;
+    let counterfactual_warm_start = if use_counterfactual_teacher {
+        let reference = initial_training_reference
+            .as_deref()
+            .ok_or("the Squad teacher requires a split projection bank")?;
+        Some(fit_counterfactual_warm_start(
+            &mut actor, &matched, reference,
+        )?)
+    } else {
+        None
+    };
     let mut report = TrainingReport {
         schema: "ach-squad-ppo-v1",
         interval,
@@ -848,6 +961,7 @@ fn train_in_arena(
             .count(),
         initial_development_cases,
         initial_training_reference,
+        counterfactual_warm_start,
         projection_bank_sha256: bank.map(|bank| bank.sha256.clone()),
         assessment: None,
         selected_update: 0,
@@ -858,7 +972,7 @@ fn train_in_arena(
             report.initial_development_successes,
             report.initial_development_reward,
         ),
-        actor.clone(),
+        identity.clone(),
     );
     for update in 1..=updates {
         let episodes: Vec<_> = matched
