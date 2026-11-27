@@ -49,6 +49,16 @@ const ARMADA_CATALOG: &[u8] =
     include_bytes!("../../../examples/bar-opening/strategic-v1/inputs/catalog.json");
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PressureOnsets {
+    schema: String,
+    source_sha256: String,
+    first_asset_pressure_ticks: Vec<u64>,
+    #[serde(skip)]
+    raw_sha256: String,
+}
+
+#[derive(Deserialize)]
 struct Manifest {
     schema_version: u32,
     fixture_count: usize,
@@ -163,6 +173,7 @@ pub struct SandboxScenarios {
     assembly_seconds: u64,
     decision_seconds: u64,
     native_llt_offers: bool,
+    pressure_onsets: Option<PressureOnsets>,
     reward_contract: String,
 }
 
@@ -239,6 +250,7 @@ impl SandboxScenarios {
             assembly_seconds: 0,
             decision_seconds: DEFAULT_DECISION_SECONDS,
             native_llt_offers: false,
+            pressure_onsets: None,
             reward_contract: REWARD_CONTRACT.into(),
         })
     }
@@ -267,6 +279,28 @@ impl SandboxScenarios {
         self
     }
 
+    pub fn with_pressure_onsets(mut self, bytes: &[u8]) -> Result<Self, String> {
+        let mut profile: PressureOnsets = serde_json::from_slice(bytes).map_err(err)?;
+        if profile.schema != "ach-quartermaster-pressure-onset-v1"
+            || profile.source_sha256.len() != 64
+            || !profile
+                .source_sha256
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+            || profile.first_asset_pressure_ticks.is_empty()
+            || profile
+                .first_asset_pressure_ticks
+                .iter()
+                .any(|&tick| tick >= HORIZON_SECONDS * POLICY_TICKS_PER_SECOND)
+        {
+            return Err("invalid Quartermaster pressure onset profile".into());
+        }
+        profile.raw_sha256 = sha256(bytes);
+        self.pressure_onsets = Some(profile);
+        self.update_reward_contract();
+        Ok(self)
+    }
+
     fn update_reward_contract(&mut self) {
         self.reward_contract = if self.assembly_seconds == 0 {
             REWARD_CONTRACT.into()
@@ -283,10 +317,26 @@ impl SandboxScenarios {
         if self.native_llt_offers {
             self.reward_contract.push_str("-native-llt");
         }
+        if let Some(profile) = &self.pressure_onsets {
+            self.reward_contract.push_str("-pressure-onsets-v1-");
+            self.reward_contract.push_str(&profile.raw_sha256);
+        }
     }
 
     pub fn reward_contract(&self) -> &str {
         &self.reward_contract
+    }
+
+    pub fn pressure_onsets_sha256(&self) -> Option<&str> {
+        self.pressure_onsets
+            .as_ref()
+            .map(|profile| profile.raw_sha256.as_str())
+    }
+
+    pub fn pressure_onsets_source_sha256(&self) -> Option<&str> {
+        self.pressure_onsets
+            .as_ref()
+            .map(|profile| profile.source_sha256.as_str())
     }
 
     pub fn manifest_sha256(&self) -> &str {
@@ -299,8 +349,8 @@ impl SandboxScenarios {
 
     pub fn sample(&self, index: u64, seed: u64) -> Result<SandboxScenario, String> {
         let fixture = &self.fixtures[(index % self.fixtures.len() as u64) as usize];
-        let mut rng =
-            InvestmentRng::new(seed ^ fixture.seed.rotate_left(17) ^ index.rotate_left(37));
+        let scenario_seed = seed ^ fixture.seed.rotate_left(17) ^ index.rotate_left(37);
+        let mut rng = InvestmentRng::new(scenario_seed);
         let initial = fixture
             .initial_units
             .iter()
@@ -375,8 +425,20 @@ impl SandboxScenarios {
         }
         requests.sort_by_key(|request| request.due);
 
+        // Consume the ordinary draw even when calibrated so unrelated
+        // requests, stress incidents, and resources retain their exact tapes.
+        let ordinary_onset = 32 + rng.next_u64() % 120;
+        let sighted = self
+            .pressure_onsets
+            .as_ref()
+            .map_or(ordinary_onset, |profile| {
+                let mut timing_rng = InvestmentRng::new(scenario_seed ^ 0x5052_4553_4F4E_5345);
+                let samples = &profile.first_asset_pressure_ticks;
+                let sample = samples[(timing_rng.next_u64() % samples.len() as u64) as usize];
+                sample.div_ceil(POLICY_TICKS_PER_SECOND)
+            });
         let mut raids = vec![Raid {
-            sighted: 32 + rng.next_u64() % 120,
+            sighted,
             strength: 10.0 + rng.next_unit() * 28.0,
             factory_target: false,
         }];

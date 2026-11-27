@@ -318,6 +318,11 @@ def run_campaign(args, output, bundle_path, deadline):
         if args.operations_calibration is not None:
             operations_calibration = output / "operations-delivery-calibration.json"
             shutil.copyfile(args.operations_calibration, operations_calibration)
+        pressure_onsets = None
+        if args.quartermaster_pressure_onsets is not None:
+            pressure_onsets = output / "quartermaster-pressure-onsets.json"
+            shutil.copyfile(args.quartermaster_pressure_onsets, pressure_onsets)
+        pressure_pin = sha256(pressure_onsets) if pressure_onsets else None
         warm_starts = {}
         for layer in LAYERS:
             source = getattr(args, f"{layer}_warm_start")
@@ -348,6 +353,7 @@ def run_campaign(args, output, bundle_path, deadline):
                 "quartermaster_assembly_seconds": args.quartermaster_assembly_seconds,
                 "quartermaster_decision_seconds": args.quartermaster_decision_seconds,
                 "quartermaster_offer_calibration": args.quartermaster_offer_calibration,
+                "quartermaster_pressure_onsets_sha256": pressure_pin,
                 "native_retention_sha256": {layer: pin for layer, (_, pin) in retention.items()},
             },
             "fixed_policies": {"strategy": "scripted per scenario", "platoon": "scripted",
@@ -374,6 +380,8 @@ def run_campaign(args, output, bundle_path, deadline):
             quartermaster_flags.extend(("--decision-seconds", str(args.quartermaster_decision_seconds)))
         if args.quartermaster_offer_calibration is not None:
             quartermaster_flags.extend(("--offer-calibration", args.quartermaster_offer_calibration))
+        if pressure_onsets is not None:
+            quartermaster_flags.extend(("--pressure-onsets", pressure_onsets))
         if "quartermaster" in retention:
             quartermaster_flags.extend(("--native-retention", retention["quartermaster"][0]))
         if "quartermaster" in warm_starts:
@@ -395,8 +403,11 @@ def run_campaign(args, output, bundle_path, deadline):
                         or sha256(train_output / layer / "native-retention.json") != pin):
                     raise ValueError(f"{layer} did not apply the frozen retention witnesses")
         if args.quartermaster_offer_calibration and "quartermaster" in training_reports:
-            if not training_reports["quartermaster"]["reward_contract"].endswith("-native-llt"):
+            if "-native-llt" not in training_reports["quartermaster"]["reward_contract"]:
                 raise ValueError("Quartermaster did not use the declared native offer calibration")
+        if pressure_pin and "quartermaster" in training_reports:
+            if training_reports["quartermaster"].get("pressure_onsets_sha256") != pressure_pin:
+                raise ValueError("Quartermaster did not use the frozen asset-pressure onset profile")
         for layer, (_, pin) in warm_starts.items():
             if layer in training_reports and (
                     training_reports[layer].get("warm_start_sha256") != pin
@@ -445,6 +456,8 @@ def main(argv=None):
                         help="investment cadence in the Quartermaster sandbox")
     parser.add_argument("--quartermaster-offer-calibration", choices=("native-llt",),
                         help="match native turret pressure and productive-horizon return")
+    parser.add_argument("--quartermaster-pressure-onsets", type=Path,
+                        help="pinned actor-visible pressure times from verified native openings")
     parser.add_argument("--operations-retention", type=Path,
                         help="historical Operations observations for checkpoint selection")
     parser.add_argument("--operations-warm-start", type=Path,

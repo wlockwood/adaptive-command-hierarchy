@@ -19,11 +19,11 @@ use std::{
 const HELP: &str = "ach-quartermaster-sandbox --out NEW_DIR [--fixtures DIR] [--seed N]
     [--updates N] [--batch N] [--holdout N] [--benchmark-pairs N] [--assembly-seconds N]
     [--decision-seconds N] [--native-retention FILE] [--initial-actor FILE]
-    [--offer-calibration native-llt]
+    [--offer-calibration native-llt] [--pressure-onsets FILE]
 
 ach-quartermaster-sandbox --out NEW_TRACE.json --trace-observations ACTOR.json
     [--fixtures DIR] [--seed ORIGINAL_TRAINING_SEED] [--holdout N] [--assembly-seconds N]
-    [--decision-seconds N] [--offer-calibration native-llt]
+    [--decision-seconds N] [--offer-calibration native-llt] [--pressure-onsets FILE]
 
 Defaults: examples/quartermaster-stress, seed 17, 160 updates, 32 pairs/update,
 100 held-out pairs and 2000 benchmark pairs. Creates a fresh directory with
@@ -34,6 +34,7 @@ With --native-retention, select a sandbox checkpoint that retains the historical
 With --initial-actor, start from a frozen actor that matches every required native-retention witness.
 With --offer-calibration native-llt, model turret offers under observed asset pressure and the
 remaining work horizon. Omit the option to reproduce historical tabletop observations.
+With --pressure-onsets, draw ordinary pressure onset from a pinned archive without retiming stress incidents.
 The trace mode runs the fixed actor on the greedy holdout and exports decision evidence without fitting.
 ";
 
@@ -169,6 +170,8 @@ fn trace_observations(
         "input_names": &opening_investment::INPUT_NAMES[..],
         "action_names": opening_investment::ACTION_NAMES,
         "reward_contract": scenarios.reward_contract(),
+        "pressure_onsets_sha256": scenarios.pressure_onsets_sha256(),
+        "pressure_onsets_source_sha256": scenarios.pressure_onsets_source_sha256(),
         "fixture_manifest_sha256": scenarios.manifest_sha256(),
         "armada_catalog_sha256": scenarios.catalog_sha256(),
         "training_seed": training_seed,
@@ -258,6 +261,11 @@ fn run() -> Result<(), String> {
         .map(fs::read)
         .transpose()
         .map_err(|error| error.to_string())?;
+    let pressure_onsets_bytes = flags
+        .remove("--pressure-onsets")
+        .map(fs::read)
+        .transpose()
+        .map_err(|error| error.to_string())?;
     if let Some(flag) = flags.keys().next() {
         return Err(format!("unknown flag {flag}"));
     }
@@ -268,6 +276,9 @@ fn run() -> Result<(), String> {
     }
     if native_llt {
         scenarios = scenarios.with_native_llt_offers();
+    }
+    if let Some(bytes) = &pressure_onsets_bytes {
+        scenarios = scenarios.with_pressure_onsets(bytes)?;
     }
     if let Some(actor) = trace_actor {
         if warm_start_bytes.is_some() {
@@ -314,6 +325,9 @@ fn run() -> Result<(), String> {
     }
     if let Some(bytes) = &warm_start_bytes {
         write_new(&output.join("initial-actor.json"), bytes)?;
+    }
+    if let Some(bytes) = &pressure_onsets_bytes {
+        write_new(&output.join("pressure-onsets.json"), bytes)?;
     }
 
     let benchmark_seed = seed ^ 0xF14A_448B_D6DF_68AC;
@@ -407,6 +421,8 @@ fn run() -> Result<(), String> {
         "scope": "sandbox",
         "native_calls": 0,
         "reward_contract": scenarios.reward_contract(),
+        "pressure_onsets_sha256": scenarios.pressure_onsets_sha256(),
+        "pressure_onsets_source_sha256": scenarios.pressure_onsets_source_sha256(),
         "assembly_seconds": assembly_seconds,
         "decision_seconds": decision_seconds,
         "native_retention": retention.as_ref().map(|profile| json!({

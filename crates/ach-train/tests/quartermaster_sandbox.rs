@@ -6,6 +6,103 @@ use ach_train::{
 use std::path::Path;
 
 #[test]
+fn pinned_pressure_profile_retimes_the_ordinary_wave_without_moving_stress_events() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/quartermaster-stress");
+    let source = "ab".repeat(32);
+    let bytes = serde_json::to_vec(&serde_json::json!({
+        "schema": "ach-quartermaster-pressure-onset-v1",
+        "source_sha256": source,
+        "first_asset_pressure_ticks": [5400],
+    }))
+    .unwrap();
+    let setup = || {
+        SandboxScenarios::load(&root)
+            .unwrap()
+            .with_decision_seconds(3)
+            .unwrap()
+    };
+    let legacy = setup();
+    let calibrated = setup().with_pressure_onsets(&bytes).unwrap();
+    assert_eq!(
+        calibrated.pressure_onsets_source_sha256(),
+        Some(source.as_str())
+    );
+    assert_eq!(
+        calibrated.pressure_onsets_sha256().unwrap(),
+        minibar::learn::content_hash::sha256(&bytes)
+    );
+    assert_eq!(
+        calibrated.reward_contract(),
+        format!(
+            "{}-pressure-onsets-v1-{}",
+            legacy.reward_contract(),
+            calibrated.pressure_onsets_sha256().unwrap()
+        )
+    );
+    let contacts = opening_investment::INPUT_NAMES
+        .iter()
+        .position(|name| *name == "current_contacts_scale")
+        .unwrap();
+    let actor = opening_investment::zeroed_model(0).unwrap();
+    let observations = |suite: &SandboxScenarios, index| {
+        suite
+            .sample(index, 17)
+            .unwrap()
+            .trace_observations(&actor)
+            .unwrap()
+            .0
+    };
+    let first_contact = |rows: &[opening_investment::InvestmentDecision]| {
+        rows.iter()
+            .find(|row| row.inputs[contacts] > 0.0)
+            .unwrap()
+            .tick
+            .0
+    };
+    let old = observations(&legacy, 0);
+    let new = observations(&calibrated, 0);
+    let previous_onset = first_contact(&old);
+    assert!(previous_onset < 5400);
+    assert_eq!(first_contact(&new), 5400);
+    assert_eq!(observations(&calibrated, 0), new);
+    assert_eq!(
+        old.iter()
+            .take_while(|row| row.tick.0 < previous_onset)
+            .collect::<Vec<_>>(),
+        new.iter()
+            .take_while(|row| row.tick.0 < previous_onset)
+            .collect::<Vec<_>>()
+    );
+
+    // Fixture 5 declares its own factory pressure at tick 2100 after
+    // tabletop scaling. The first three-second decision afterward is 2160.
+    assert_eq!(first_contact(&observations(&calibrated, 4)), 2160);
+}
+
+#[test]
+fn pressure_profile_rejects_out_of_horizon_observations_and_invalid_source_pins() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/quartermaster-stress");
+    for (source, ticks) in [
+        ("ab".repeat(32), vec![]),
+        ("ab".repeat(32), vec![9000]),
+        ("not-a-pin".into(), vec![5400]),
+    ] {
+        let profile = serde_json::to_vec(&serde_json::json!({
+            "schema": "ach-quartermaster-pressure-onset-v1",
+            "source_sha256": source,
+            "first_asset_pressure_ticks": ticks,
+        }))
+        .unwrap();
+        assert!(
+            SandboxScenarios::load(&root)
+                .unwrap()
+                .with_pressure_onsets(&profile)
+                .is_err()
+        );
+    }
+}
+
+#[test]
 fn observation_trace_matches_greedy_episode_and_exposes_legal_teacher() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/quartermaster-stress");
     let scenarios = SandboxScenarios::load(&root)
