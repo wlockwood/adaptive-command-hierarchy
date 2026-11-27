@@ -3,13 +3,14 @@ use crate::gradient::{
     Adam, GradientAccumulator, action_log_probability, ppo_accumulate_gradient_trusted_weighted,
     value_accumulate_gradient_trusted_weighted,
 };
+use crate::squad_projection::{ProjectionBank, Split};
 use ach_core::policy::DensePolicy;
 use ach_core::squad_policy::{
     FEATURE_SCHEMA, INPUT_NAMES, SquadDecision, SquadExecutionTrace, action_index, identity_model,
     validate_model,
 };
 use ach_core::{
-    CombatExecution, DestructionEvidence, MissionKind, PlatoonPolicy, Point2, Region,
+    CombatExecution, DestructionEvidence, Doctrine, MissionKind, PlatoonPolicy, Point2, Region,
     SelectorPolicy, Tick, platoon_policy,
 };
 use ach_minibar::{EpisodeConfig, PreparedEpisode, SquadPolicyEpisode};
@@ -38,6 +39,17 @@ const MICRO_TICKS: u64 = 540;
 const TRAINING_SEEDS: [u64; 2] = [7, 19];
 const DEVELOPMENT_SEEDS: [u64; 2] = [31, 43];
 const GROUNDING_SEEDS: [u64; 2] = [53, 67];
+const ASSESSMENT_SEEDS: [u64; 2] = [79, 97];
+const ASSESSMENT_SOURCES: [&str; 2] = [
+    "examples/bar-formation-curriculum/assessment/raid-narrow-center.json",
+    "examples/bar-formation-curriculum/assessment/defend-inner-crossing.json",
+];
+const HOLD_DELAY_TRAIN: &str =
+    "examples/bar-withdrawal-purpose/train/parity-hold-control-a-hold.json";
+const HOLD_DELAY_DEVELOPMENT: &str =
+    "examples/bar-withdrawal-purpose/development/supported-fallback-b-hold.json";
+const HOLD_DELAY_ASSESSMENT: &str =
+    "examples/bar-withdrawal-purpose/development/outmatched-escape-b-hold.json";
 const BASELINES: [SelectorPolicy; 7] = [
     SelectorPolicy::Heuristic,
     SelectorPolicy::Tactical,
@@ -88,7 +100,6 @@ fn micro_cases(paths: &[&str], interval: u64) -> Result<Vec<MicroCase>, String> 
             } else {
                 "-squad-mixed"
             });
-            config.max_ticks = MICRO_TICKS;
             config.spawns.retain(|spawn| {
                 !config
                     .scout_assignments
@@ -136,23 +147,14 @@ fn micro_cases(paths: &[&str], interval: u64) -> Result<Vec<MicroCase>, String> 
                     );
                 }
             }
-            for (side, bot) in config.bots.iter_mut().enumerate() {
-                bot.platoon_policy = PlatoonPolicy::Legacy;
-                bot.platoon_model = None;
-                bot.combat_execution = CombatExecution::Historical;
-                bot.destruction_evidence = DestructionEvidence::Witnessed;
-                bot.request_reinforcement = false;
-                bot.initial_squad_size = counts[side].max(1);
-                bot.cadences.execution = 3;
-                bot.cadences.squad = interval;
-                bot.deadline = Tick(MICRO_TICKS);
-                bot.expires = Tick(MICRO_TICKS + 30);
+            for bot in &mut config.bots {
                 bot.region = Region {
                     center: asset_position,
                     radius: map_radius,
                 };
                 bot.rally = asset_position;
             }
+            configure_micro(&mut config, counts, interval);
             let prepared = PreparedEpisode::new(&config).map_err(display_err)?;
             cases.push(MicroCase {
                 source: source.clone(),
@@ -165,13 +167,84 @@ fn micro_cases(paths: &[&str], interval: u64) -> Result<Vec<MicroCase>, String> 
     Ok(cases)
 }
 
+fn configure_micro(config: &mut EpisodeConfig, counts: [usize; 2], interval: u64) {
+    config.max_ticks = MICRO_TICKS;
+    for (side, bot) in config.bots.iter_mut().enumerate() {
+        bot.platoon_policy = PlatoonPolicy::Legacy;
+        bot.platoon_model = None;
+        bot.combat_execution = CombatExecution::Historical;
+        bot.destruction_evidence = DestructionEvidence::Witnessed;
+        bot.request_reinforcement = false;
+        bot.initial_squad_size = counts[side].max(1);
+        bot.cadences.execution = 3;
+        bot.cadences.squad = interval;
+        bot.deadline = Tick(MICRO_TICKS);
+        bot.expires = Tick(MICRO_TICKS + 30);
+    }
+}
+
+fn direct_micro(
+    source: &Path,
+    mut config: EpisodeConfig,
+    interval: u64,
+) -> Result<MicroCase, String> {
+    let mut counts = [0, 0];
+    config.spawns.retain(|spawn| {
+        !config
+            .scout_assignments
+            .iter()
+            .flatten()
+            .any(|job| spawn.name.as_ref() == Some(&job.name))
+    });
+    config.scout_assignments = Default::default();
+    for spawn in &config.spawns {
+        let slot = counts
+            .get_mut(usize::from(spawn.side))
+            .ok_or("invalid Squad spawn side")?;
+        *slot += 1;
+    }
+    configure_micro(&mut config, counts, interval);
+    let prepared =
+        PreparedEpisode::new(&config).map_err(|error| format!("{}: {error}", source.display()))?;
+    Ok(MicroCase {
+        source: source.to_owned(),
+        homogeneous: false,
+        config,
+        prepared,
+    })
+}
+
+fn arena_cases(
+    authored: &[&str],
+    hold_source: &str,
+    bank: &ProjectionBank,
+    split: Split,
+    interval: u64,
+) -> Result<Vec<MicroCase>, String> {
+    let mut cases = micro_cases(authored, interval)?;
+    for path in bank.paths(split) {
+        cases.push(direct_micro(path, load_scenario(path)?, interval)?);
+    }
+    let source = Path::new(hold_source);
+    let hold = load_scenario(source)?;
+    let mut delay = hold.clone();
+    delay.name.push_str("-delay");
+    delay.bots[0].mission = MissionKind::Delay;
+    delay.bots[0].doctrine = Doctrine::Sacrifice;
+    cases.push(direct_micro(source, hold, interval)?);
+    cases.push(direct_micro(source, delay, interval)?);
+    Ok(cases)
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct SquadScore {
+    pub mission: MissionKind,
     pub reward: f32,
     pub success: bool,
     pub actor_completed: bool,
     pub objective_tick: Option<u64>,
     pub named_asset_progress: f32,
+    pub formation_progress: f32,
     pub losses: usize,
     pub rejected_actions: usize,
     pub simulated_ticks: u64,
@@ -186,6 +259,21 @@ fn score(episode: &SquadPolicyEpisode, config: &EpisodeConfig) -> Result<SquadSc
         MissionKind::Defend => actor.protected_target_health_fraction.unwrap_or(0.0),
         _ => 0.0,
     };
+    let formation_progress = match config.bots[0].mission {
+        MissionKind::Hold | MissionKind::Delay => {
+            let total =
+                |resources: ach_minibar::ResourceTotals| resources.metal + resources.energy / 60.0;
+            actor
+                .combat_readiness
+                .and_then(|value| value.initial_combat_health_weighted_surviving)
+                .zip(actor.combat_value)
+                .filter(|(_, value)| total(value.initial) > 0.0)
+                .map_or(0.0, |(surviving, value)| {
+                    (total(surviving) / total(value.initial)) as f32
+                })
+        }
+        _ => progress,
+    };
     let time_bonus = if success && config.bots[0].mission == MissionKind::Raid {
         objective_tick.map_or(0.0, |tick| {
             0.15 * (1.0 - (tick as f32 / config.max_ticks as f32).min(1.0))
@@ -193,18 +281,20 @@ fn score(episode: &SquadPolicyEpisode, config: &EpisodeConfig) -> Result<SquadSc
     } else {
         0.0
     };
-    if !progress.is_finite() || episode.summary.rejected > 0 {
+    if !formation_progress.is_finite() || episode.summary.rejected > 0 {
         return Err(format!(
             "invalid episode {} ({} rejected actions)",
             config.name, episode.summary.rejected
         ));
     }
     Ok(SquadScore {
-        reward: f32::from(success) + 0.35 * progress.clamp(0.0, 1.0) + time_bonus,
+        mission: config.bots[0].mission,
+        reward: f32::from(success) + 0.35 * formation_progress.clamp(0.0, 1.0) + time_bonus,
         success,
         actor_completed: actor.actor_completed,
         objective_tick,
         named_asset_progress: progress,
+        formation_progress,
         losses: actor.losses,
         rejected_actions: episode.summary.rejected,
         simulated_ticks: episode.summary.ticks,
@@ -241,6 +331,15 @@ fn run_micro(
     {
         return Err(format!(
             "{} did not execute exactly one controlled squad",
+            config.name
+        ));
+    }
+    if traces
+        .iter()
+        .any(|trace| trace.dwell_violation || trace.persistence_violation)
+    {
+        return Err(format!(
+            "{} violated Squad dwell or assignment persistence",
             config.name
         ));
     }
@@ -464,17 +563,20 @@ pub struct TrainingReport {
     initial_development_reward: f32,
     initial_development_successes: usize,
     initial_development_cases: Vec<(String, u64, SquadScore)>,
+    projection_bank_sha256: Option<String>,
+    pub assessment: Option<AssessmentReport>,
     pub selected_update: usize,
     pub updates: Vec<TrainingUpdate>,
 }
 
-fn development_panel(
+fn greedy_panel(
     cases: &[MicroCase],
     actor: &DensePolicy,
+    seeds: [u64; 2],
 ) -> Result<Vec<(String, u64, SquadScore)>, String> {
     let matched: Vec<_> = cases
         .iter()
-        .flat_map(|case| DEVELOPMENT_SEEDS.map(|seed| (case, seed)))
+        .flat_map(|case| seeds.map(|seed| (case, seed)))
         .collect();
     matched
         .par_iter()
@@ -485,17 +587,114 @@ fn development_panel(
         .collect()
 }
 
+#[derive(Serialize, Debug)]
+struct AssessmentCase {
+    scenario: String,
+    seed: u64,
+    identity: SquadScore,
+    learned: SquadScore,
+}
+
+#[derive(Serialize, Debug)]
+pub struct AssessmentReport {
+    pub passed: bool,
+    pub identity_mean_reward: f32,
+    pub learned_mean_reward: f32,
+    pub mission_regressions: usize,
+    cases: Vec<AssessmentCase>,
+}
+
+fn retains_outcome(baseline: &SquadScore, learned: &SquadScore) -> bool {
+    (!baseline.success || learned.success) && (!baseline.actor_completed || learned.actor_completed)
+}
+
+fn assess_arena(
+    cases: &[MicroCase],
+    identity: &DensePolicy,
+    learned: &DensePolicy,
+) -> Result<AssessmentReport, String> {
+    let baselines = greedy_panel(cases, identity, ASSESSMENT_SEEDS)?;
+    let outcomes = greedy_panel(cases, learned, ASSESSMENT_SEEDS)?;
+    let cases: Vec<_> = baselines
+        .into_iter()
+        .zip(outcomes)
+        .map(|((scenario, seed, identity), (name, trial, learned))| {
+            if (scenario.as_str(), seed) != (name.as_str(), trial) {
+                return Err("Squad assessment arms differ in case or seed".into());
+            }
+            Ok(AssessmentCase {
+                scenario,
+                seed,
+                identity,
+                learned,
+            })
+        })
+        .collect::<Result<_, String>>()?;
+    let identity_mean_reward = mean(cases.iter().map(|case| case.identity.reward));
+    let learned_mean_reward = mean(cases.iter().map(|case| case.learned.reward));
+    let mission_regressions = cases
+        .iter()
+        .filter(|case| !retains_outcome(&case.identity, &case.learned))
+        .count();
+    Ok(AssessmentReport {
+        passed: learned_mean_reward > identity_mean_reward + 1e-6 && mission_regressions == 0,
+        identity_mean_reward,
+        learned_mean_reward,
+        mission_regressions,
+        cases,
+    })
+}
+
 pub fn train(updates: usize, interval: u64) -> Result<(DensePolicy, TrainingReport), String> {
+    train_in_arena(updates, interval, None)
+}
+
+pub fn train_with_bank(
+    updates: usize,
+    interval: u64,
+    path: &Path,
+) -> Result<(DensePolicy, TrainingReport), String> {
+    let bank = ProjectionBank::load(path)?;
+    train_in_arena(updates, interval, Some(&bank))
+}
+
+fn train_in_arena(
+    updates: usize,
+    interval: u64,
+    bank: Option<&ProjectionBank>,
+) -> Result<(DensePolicy, TrainingReport), String> {
     if !(1..=128).contains(&updates) {
         return Err("Squad PPO update count must be between 1 and 128".into());
     }
-    let cases = micro_cases(&TRAINING_SOURCES, interval)?;
-    let development = micro_cases(&DEVELOPMENT_SOURCES, interval)?;
+    let (cases, development) = if let Some(bank) = bank {
+        (
+            arena_cases(
+                &TRAINING_SOURCES,
+                HOLD_DELAY_TRAIN,
+                bank,
+                Split::Train,
+                interval,
+            )?,
+            arena_cases(
+                &DEVELOPMENT_SOURCES,
+                HOLD_DELAY_DEVELOPMENT,
+                bank,
+                Split::Development,
+                interval,
+            )?,
+        )
+    } else {
+        (
+            micro_cases(&TRAINING_SOURCES, interval)?,
+            micro_cases(&DEVELOPMENT_SOURCES, interval)?,
+        )
+    };
     let matched: Vec<_> = cases
         .iter()
         .flat_map(|case| TRAINING_SEEDS.map(|seed| (case, seed)))
         .collect();
     let mut actor = identity_model().map_err(display_err)?;
+    let identity = actor.clone();
     let mut critic = DensePolicy::zeroed(
         FEATURE_SCHEMA,
         INPUT_NAMES.map(String::from).into(),
@@ -505,7 +704,7 @@ pub fn train(updates: usize, interval: u64) -> Result<(DensePolicy, TrainingRepo
     .map_err(display_err)?;
     let mut actor_adam = Adam::new(actor.parameters.len());
     let mut critic_adam = Adam::new(critic.parameters.len());
-    let initial_development_cases = development_panel(&development, &actor)?;
+    let initial_development_cases = greedy_panel(&development, &actor, DEVELOPMENT_SEEDS)?;
     let mut report = TrainingReport {
         schema: "ach-squad-ppo-v1",
         interval,
@@ -521,6 +720,8 @@ pub fn train(updates: usize, interval: u64) -> Result<(DensePolicy, TrainingRepo
             .filter(|case| case.2.success)
             .count(),
         initial_development_cases,
+        projection_bank_sha256: bank.map(|bank| bank.sha256.clone()),
+        assessment: None,
         selected_update: 0,
         updates: Vec::new(),
     };
@@ -568,14 +769,19 @@ pub fn train(updates: usize, interval: u64) -> Result<(DensePolicy, TrainingRepo
             &mut critic_adam,
             &samples,
         )?;
-        let development_cases = development_panel(&development, &actor)?;
+        let development_cases = greedy_panel(&development, &actor, DEVELOPMENT_SEEDS)?;
         let development_reward = mean(development_cases.iter().map(|case| case.2.reward));
         let development_successes = development_cases
             .iter()
             .filter(|case| case.2.success)
             .count();
         let key = (development_successes, development_reward);
-        if key > best.0 {
+        let retains_development = report
+            .initial_development_cases
+            .iter()
+            .zip(&development_cases)
+            .all(|(base, learned)| retains_outcome(&base.2, &learned.2));
+        if key > best.0 && (bank.is_none() || retains_development) {
             best = (key, actor.clone());
             report.selected_update = update;
         }
@@ -597,6 +803,16 @@ pub fn train(updates: usize, interval: u64) -> Result<(DensePolicy, TrainingRepo
     }
     let (_, model) = best;
     validate_model(&model).map_err(display_err)?;
+    if let Some(bank) = bank {
+        let cases = arena_cases(
+            &ASSESSMENT_SOURCES,
+            HOLD_DELAY_ASSESSMENT,
+            bank,
+            Split::Assessment,
+            interval,
+        )?;
+        report.assessment = Some(assess_arena(&cases, &identity, &model)?);
+    }
     Ok((model, report))
 }
 
@@ -721,13 +937,9 @@ pub fn ground(platoon: &DensePolicy, squad: &DensePolicy) -> Result<GroundingRep
                         config.name
                     ));
                 }
-                let mission_regressed =
-                    [&authored_parent_result, &tactical_result]
-                        .iter()
-                        .any(|baseline| {
-                            (baseline.success && !learned_result.success)
-                                || (baseline.actor_completed && !learned_result.actor_completed)
-                        });
+                let mission_regressed = [&authored_parent_result, &tactical_result]
+                    .iter()
+                    .any(|baseline| !retains_outcome(baseline, &learned_result));
                 results.push(GroundingCase {
                     source: source.clone(),
                     scenario: config.name.clone(),

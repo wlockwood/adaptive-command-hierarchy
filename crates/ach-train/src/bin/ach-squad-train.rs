@@ -20,12 +20,15 @@ fn run() -> Result<(), String> {
             let report = squad_ppo::measure_headroom(interval)?;
             write_json(Path::new(output), &report)
         }
-        [command, output, rest @ ..] if command == "train" && rest.len() <= 2 => {
+        [command, output, rest @ ..] if command == "train" && rest.len() <= 3 => {
             let updates = number(rest.first(), 8)?;
             let interval = number(rest.get(1), 15)?;
             let output = Path::new(output);
             fs::create_dir(output).map_err(|err| format!("create {}: {err}", output.display()))?;
-            let (actor, report) = squad_ppo::train(updates, interval)?;
+            let (actor, report) = match rest.get(2) {
+                Some(bank) => squad_ppo::train_with_bank(updates, interval, Path::new(bank))?,
+                None => squad_ppo::train(updates, interval)?,
+            };
             write_json(&output.join("training.json"), &report)?;
             write_json(&output.join("best-policy.json"), &actor)
         }
@@ -49,7 +52,7 @@ fn run() -> Result<(), String> {
             }
             Ok(())
         }
-        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30]\n  ach-squad-train train <new-output-directory> [updates] [15|30]\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>".into()),
+        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30]\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json]\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>".into()),
     }
 }
 

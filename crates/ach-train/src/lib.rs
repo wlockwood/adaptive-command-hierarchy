@@ -1423,4 +1423,5 @@ pub mod quartermaster_sandbox;
 pub mod opening_evidence;
 pub mod operations_ppo;
 pub mod squad_ppo;
+pub mod squad_projection;
 pub mod strategy_ppo;
