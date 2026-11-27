@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from tools import ach_hierarchical_campaign as campaign
@@ -132,6 +133,22 @@ class GroundingGateTests(unittest.TestCase):
                 panel[0]["both"]["casualty_metal"] = metal
                 with self.assertRaisesRegex(ValueError, "casualty evidence"):
                     campaign.score_panel(panel, bounded_losses=True)
+
+    def test_publication_still_depends_on_positive_holdout_and_fresh_panel(self):
+        validation = {
+            "operations": {"holdout": {"candidate_score": 2, "baseline_score": 1}},
+            "quartermaster": {"holdout": {"candidate": {"mean_score": 1}, "teacher": {"mean_score": 1}}},
+        }
+        with tempfile.TemporaryDirectory() as scratch, mock.patch.object(campaign, "publish_bundle") as publish:
+            root = Path(scratch)
+            state, decision = campaign.finish_grounding(
+                root, root / "active.json", None, {}, validation,
+                {"promote": ["operations", "quartermaster"]}, False, False, 0,
+            )
+            self.assertEqual(state, "diagnostic")
+            self.assertEqual(decision["eligible"], ["operations"])
+            self.assertEqual(decision["promoted"], [])
+            publish.assert_not_called()
 
     def test_active_bundle_has_compare_before_publish(self):
         with tempfile.TemporaryDirectory() as scratch:

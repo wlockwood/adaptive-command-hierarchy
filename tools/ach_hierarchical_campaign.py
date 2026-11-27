@@ -197,6 +197,39 @@ def freeze_binaries(output, bin_dir, command):
     return paths
 
 
+def finish_grounding(output, bundle_path, expected, artifact_entries, training_reports,
+                     grounding, new_to_bundle, analysis_only, deadline):
+    # A sandbox holdout decline independently disqualifies a trained actor.
+    ops = training_reports["operations"]["holdout"]
+    qm = training_reports["quartermaster"]["holdout"]
+    held_out = {"operations": ops["candidate_score"] - ops["baseline_score"],
+                "quartermaster": qm["candidate"]["mean_score"] - qm["teacher"]["mean_score"]}
+    eligible = [layer for layer in grounding["promote"] if held_out[layer] > 0]
+    winners = eligible if new_to_bundle and not analysis_only else []
+    report_path = output / "grounding/report.json"
+    decision = dict(eligible=eligible, sandbox_holdout_deltas=held_out,
+                    grounding_report=str(report_path), strategy="sandbox_only",
+                    new_to_bundle=new_to_bundle, analysis_only=analysis_only)
+    if winners:
+        if time.time() >= deadline:
+            raise TimeoutError("campaign cutoff reached before promotion")
+        bundle, _ = load_bundle(bundle_path, expected)
+        # Recheck the artifact pairs immediately before updating the live pointer.
+        for layer in winners:
+            load_artifact(layer, artifact_entries[layer], output)
+        layers = dict(bundle["layers"])
+        for layer in winners:
+            layers[layer] = artifact_entries[layer]
+        publish_bundle(bundle_path, expected, dict(bundle, layers=layers, last_promotion={
+            "campaign": str(output), "grounding_report": str(report_path),
+            "grounding_sha256": sha256(report_path), "utc": utc(),
+        }))
+    decision["promoted"] = winners
+    persist(output / "decision.json", decision)
+    state = "promoted" if winners else "diagnostic" if analysis_only or not new_to_bundle else "rejected"
+    return state, decision
+
+
 def run_campaign(args, output, bundle_path, deadline):
     output.mkdir(parents=True, exist_ok=False)
     status_path = output / "status.json"
@@ -214,7 +247,7 @@ def run_campaign(args, output, bundle_path, deadline):
 
     try:
         expected = current_bundle(bundle_path)
-        bundle, baseline = load_bundle(bundle_path, expected)
+        _, baseline = load_bundle(bundle_path, expected)
         if expected is not None:
             (output / "baseline-bundle.json").write_bytes(expected)
         stage("freezing_inputs")
@@ -290,33 +323,10 @@ def run_campaign(args, output, bundle_path, deadline):
         stage("grounding", new_to_bundle=new_to_bundle, analysis_only=args.analysis_only)
         grounding = evaluate(executables["ach-opening"], output / "grounding", cases,
                              baseline, actors, command, bounded_losses=promotion_panel)
-        # A sandbox holdout decline independently disqualifies a trained actor.
-        ops = training_reports["operations"]["holdout"]
-        qm = training_reports["quartermaster"]["holdout"]
-        held_out = {"operations": ops["candidate_score"] - ops["baseline_score"],
-                    "quartermaster": qm["candidate"]["mean_score"] - qm["teacher"]["mean_score"]}
-        eligible = [layer for layer in grounding["promote"] if held_out[layer] > 0]
-        winners = eligible if promotion_panel else []
-        decision = dict(eligible=eligible, sandbox_holdout_deltas=held_out,
-                        grounding_report=str(output / "grounding/report.json"),
-                        strategy="sandbox_only", new_to_bundle=new_to_bundle,
-                        analysis_only=args.analysis_only)
-        if winners:
-            if time.time() >= deadline:
-                raise TimeoutError("campaign cutoff reached before promotion")
-            # Recheck the artifact pairs immediately before updating the live pointer.
-            for layer in winners:
-                load_artifact(layer, artifact_entries[layer], output)
-            layers = dict(bundle["layers"])
-            for layer in winners:
-                layers[layer] = artifact_entries[layer]
-            publish_bundle(bundle_path, expected, dict(bundle, layers=layers, last_promotion={
-                "campaign": str(output), "grounding_report": decision["grounding_report"],
-                "grounding_sha256": sha256(output / "grounding/report.json"), "utc": utc(),
-            }))
-        decision["promoted"] = winners
-        persist(output / "decision.json", decision)
-        state = "promoted" if winners else "diagnostic" if args.analysis_only or not new_to_bundle else "rejected"
+        state, decision = finish_grounding(
+            output, bundle_path, expected, artifact_entries, training_reports, grounding,
+            new_to_bundle, args.analysis_only, deadline,
+        )
         stage(state, **decision)
         return 0
     except TimeoutError as error:
