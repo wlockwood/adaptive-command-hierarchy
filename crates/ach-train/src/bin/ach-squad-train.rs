@@ -26,25 +26,38 @@ fn run() -> Result<(), String> {
                 write_json(output, &report)
             }
         }
-        [command, output, rest @ ..] if command == "train" && rest.len() <= 4 => {
+        [command, output, rest @ ..] if (command == "train" && rest.len() <= 4)
+            || (command == "train-delegated" && rest.len() == 4) =>
+        {
             let updates = number(rest.first(), 8)?;
             let interval = number(rest.get(1), 15)?;
-            let mode = match rest.get(3).map(String::as_str) {
-                None => SquadFit::Standard,
-                Some("--counterfactual-teacher") => SquadFit::CounterfactualTeacher,
-                Some("--mission-priors") => SquadFit::MissionPriors,
-                Some(option) => return Err(format!("unknown Squad training option {option}")),
+            let (mode, platoon) = if command == "train-delegated" {
+                (SquadFit::Standard, Some(load_policy(Path::new(&rest[3]))?))
+            } else {
+                let mode = match rest.get(3).map(String::as_str) {
+                    None => SquadFit::Standard,
+                    Some("--counterfactual-teacher") => SquadFit::CounterfactualTeacher,
+                    Some("--mission-priors") => SquadFit::MissionPriors,
+                    Some(option) => return Err(format!("unknown Squad training option {option}")),
+                };
+                (mode, None)
             };
             let output = Path::new(output);
             fs::create_dir(output).map_err(|err| format!("create {}: {err}", output.display()))?;
             let bank = rest.get(2);
-            let (actor, mut report) = match bank {
-                Some(bank) => squad_ppo::train_with_bank(updates, interval, Path::new(bank), mode)?,
-                None => squad_ppo::train(updates, interval)?,
+            let (actor, mut report) = match (bank, &platoon) {
+                (Some(bank), Some((parent, _))) => {
+                    squad_ppo::train_delegated(updates, interval, Path::new(bank), parent)?
+                }
+                (Some(bank), None) => squad_ppo::train_with_bank(updates, interval, Path::new(bank), mode)?,
+                (None, _) => squad_ppo::train(updates, interval)?,
             };
+            report.frozen_platoon_sha256 = platoon.as_ref().map(|(_, hash)| hash.clone());
             write_json(&output.join("best-policy.json"), &actor)?;
             let assessment = bank.zip(report.projection_bank_sha256.as_deref()).map(
-                |(path, pin)| squad_ppo::assess_with_bank(&actor, interval, Path::new(path), pin),
+                |(path, pin)| squad_ppo::assess_with_bank(
+                    &actor, interval, Path::new(path), pin, platoon.as_ref().map(|(parent, _)| parent)
+                ),
             ).transpose();
             let error = match assessment {
                 Ok(assessment) => {
@@ -98,7 +111,7 @@ fn run() -> Result<(), String> {
             }
             Ok(())
         }
-        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30] [projection-bank.json]\n  ach-squad-train preflight <projection-bank.json> <15|30>\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json] [--counterfactual-teacher|--mission-priors]\n  ach-squad-train assess-projections <squad-v1.json> <projection-bank.json> <15|30> <report.json>\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train ground-hold-delay <platoon-v4.json> <squad-v1.json> <report.json>".into()),
+        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30] [projection-bank.json]\n  ach-squad-train preflight <projection-bank.json> <15|30>\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json] [--counterfactual-teacher|--mission-priors]\n  ach-squad-train train-delegated <new-output-directory> <updates> <15|30> <projection-bank.json> <platoon-v4.json>\n  ach-squad-train assess-projections <squad-v1.json> <projection-bank.json> <15|30> <report.json>\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train ground-hold-delay <platoon-v4.json> <squad-v1.json> <report.json>".into()),
     }
 }
 

@@ -208,6 +208,19 @@ fn configure_micro(config: &mut EpisodeConfig, counts: [usize; 2], interval: u64
     }
 }
 
+fn configure_delegated_cases(cases: &mut [MicroCase], platoon: &DensePolicy) {
+    for case in cases {
+        let bot = &mut case.config.bots[0];
+        bot.platoon_policy = PlatoonPolicy::Learned;
+        bot.platoon_model = Some(platoon.clone());
+        bot.combat_execution = CombatExecution::Coordinated;
+        bot.initial_squad_size = 2;
+        bot.policy_sampling = None;
+        bot.policy_teacher_rollout = false;
+        bot.policy_trace = true;
+    }
+}
+
 fn direct_micro(
     source: &Path,
     mut config: EpisodeConfig,
@@ -275,6 +288,64 @@ mod tests {
     use super::*;
 
     #[test]
+    fn delegated_rollout_credits_irregular_choices_and_ignores_absent_grants() {
+        use ach_core::squad_policy::{SquadPolicyContext, decide_squad_action};
+
+        let actor = identity_model().unwrap();
+        let critic = DensePolicy::zeroed(
+            FEATURE_SCHEMA,
+            INPUT_NAMES.map(String::from).into(),
+            vec!["value".into()],
+            0,
+        )
+        .unwrap();
+        let inputs = [0.0; INPUT_NAMES.len()];
+        let decision = |mask| {
+            decide_squad_action(
+                &actor,
+                &SquadPolicyContext {
+                    inputs,
+                    mask,
+                    tactical: MODES[0],
+                },
+                Some(19),
+            )
+            .unwrap()
+        };
+        let trace = |tick, squad: &str, decision| SquadExecutionTrace {
+            squad: squad.into(),
+            tick: Tick(tick),
+            before: None,
+            accepted: MODES[0],
+            assignment_reset: false,
+            authority_override: false,
+            dwell_violation: false,
+            persistence_violation: false,
+            decision,
+        };
+        let free = decision([true, true, false, false, false]);
+        let forced = decision([true, false, false, false, false]);
+        let mut samples = Vec::new();
+        append_rollout(
+            &mut samples,
+            &actor,
+            &critic,
+            None,
+            0.25,
+            vec![
+                trace(12, "1", None),
+                trace(33, "1", Some(free.clone())),
+                trace(33, "2", Some(forced)),
+                trace(177, "2", Some(free)),
+            ],
+        )
+        .unwrap();
+        assert_eq!(samples.len(), 2);
+        assert!(samples.iter().all(|sample| sample.advantage == 0.25));
+        assert!(samples.iter().all(|sample| sample.return_target == 0.25));
+    }
+
+    #[test]
     fn direct_micro_accepts_coordinated_capture_with_navigation_and_surround() {
         let source = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
@@ -328,6 +399,7 @@ mod tests {
             losses: 6,
             rejected_actions: 0,
             simulated_ticks: MICRO_TICKS,
+            delegated_free_choices: None,
         };
         let no_completion = SquadScore {
             actor_completed: false,
@@ -356,6 +428,8 @@ pub struct SquadScore {
     pub losses: usize,
     pub rejected_actions: usize,
     pub simulated_ticks: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub delegated_free_choices: Option<usize>,
 }
 
 fn score(episode: &SquadPolicyEpisode, config: &EpisodeConfig) -> Result<SquadScore, String> {
@@ -406,6 +480,15 @@ fn score(episode: &SquadPolicyEpisode, config: &EpisodeConfig) -> Result<SquadSc
         losses: actor.losses,
         rejected_actions: episode.summary.rejected,
         simulated_ticks: episode.summary.ticks,
+        delegated_free_choices: (config.bots[0].platoon_policy == PlatoonPolicy::Learned).then(
+            || {
+                episode.traces[0]
+                    .iter()
+                    .filter_map(|trace| trace.decision.as_ref())
+                    .filter(|choice| is_free_choice(choice))
+                    .count()
+            },
+        ),
     })
 }
 
@@ -429,13 +512,14 @@ fn run_micro(
         .map_err(|err| format!("{} seed {seed} ({selector:?}): {err}", config.name))?;
     let result = score(&episode, &config)?;
     let [traces, _] = episode.traces;
-    if traces.is_empty()
-        || traces
-            .iter()
-            .map(|trace| trace.squad.as_str())
-            .collect::<BTreeSet<_>>()
-            .len()
-            != 1
+    if config.bots[0].platoon_policy == PlatoonPolicy::Legacy
+        && (traces.is_empty()
+            || traces
+                .iter()
+                .map(|trace| trace.squad.as_str())
+                .collect::<BTreeSet<_>>()
+                .len()
+                != 1)
     {
         return Err(format!(
             "{} did not execute exactly one controlled squad",
@@ -566,11 +650,15 @@ struct PpoSample {
     return_target: f32,
 }
 
+fn is_free_choice(choice: &SquadDecision) -> bool {
+    choice.mask.iter().filter(|&&legal| legal).count() > 1
+}
+
 fn append_rollout(
     batch: &mut Vec<PpoSample>,
     actor: &DensePolicy,
     critic: &DensePolicy,
-    interval: u64,
+    interval: Option<u64>,
     reward: f32,
     traces: Vec<SquadExecutionTrace>,
 ) -> Result<(), String> {
@@ -578,12 +666,16 @@ fn append_rollout(
         .into_iter()
         .filter_map(|trace| trace.decision.map(|choice| (trace.tick.0, choice)))
         .collect();
-    if choices.first().is_none_or(|(tick, _)| *tick != 0)
-        || choices
-            .windows(2)
-            .any(|pair| pair[1].0 - pair[0].0 != interval)
-    {
-        return Err("micro rollout violated fixed selection cadence".into());
+    if let Some(interval) = interval {
+        if choices.first().is_none_or(|(tick, _)| *tick != 0)
+            || choices
+                .windows(2)
+                .any(|pair| pair[1].0 - pair[0].0 != interval)
+        {
+            return Err("micro rollout violated fixed selection cadence".into());
+        }
+    } else {
+        choices.retain(|(_, choice)| is_free_choice(choice));
     }
     let mut next_value = 0.0;
     let mut advantage = 0.0;
@@ -599,12 +691,20 @@ fn append_rollout(
             return Err("Squad rollout log probability differs from its actor".into());
         }
         let value = critic.logits(&choice.inputs).map_err(display_err)?[0];
-        let delta = following_reward + 0.99 * next_value - value;
-        advantage = delta + 0.99 * 0.96 * advantage;
+        let return_target = if interval.is_some() {
+            let delta = following_reward + 0.99 * next_value - value;
+            advantage = delta + 0.99 * 0.96 * advantage;
+            value + advantage
+        } else {
+            // Orders may move between squads or return to the parent. Use the
+            // paired episode return without bootstrapping between those grants.
+            advantage = reward - value;
+            reward
+        };
         episode_samples.push(PpoSample {
             choice,
             advantage,
-            return_target: value + advantage,
+            return_target,
         });
         next_value = value;
         following_reward = 0.0;
@@ -621,7 +721,7 @@ fn ppo_update(
     samples: &[PpoSample],
     mode: SquadFit,
 ) -> Result<usize, String> {
-    let free = |sample: &PpoSample| sample.choice.mask.iter().filter(|&&legal| legal).count() > 1;
+    let free = |sample: &PpoSample| is_free_choice(&sample.choice);
     let free_samples: Vec<_> = samples.iter().filter(|sample| free(sample)).collect();
     if free_samples.is_empty() {
         return Err("Squad PPO batch contains no free decisions".into());
@@ -804,6 +904,8 @@ pub struct TrainingReport {
     #[serde(skip_serializing_if = "Option::is_none")]
     mission_priors: Option<[MissionPrior; PRIOR_MISSIONS.len()]>,
     pub projection_bank_sha256: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub frozen_platoon_sha256: Option<String>,
     pub assessment: Option<AssessmentReport>,
     pub selected_update: usize,
     pub updates: Vec<TrainingUpdate>,
@@ -943,7 +1045,7 @@ fn assess_arena(
 }
 
 pub fn train(updates: usize, interval: u64) -> Result<(DensePolicy, TrainingReport), String> {
-    train_in_arena(updates, interval, None, SquadFit::Standard)
+    train_in_arena(updates, interval, None, SquadFit::Standard, None)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -960,7 +1062,24 @@ pub fn train_with_bank(
     mode: SquadFit,
 ) -> Result<(DensePolicy, TrainingReport), String> {
     let bank = ProjectionBank::load(path)?;
-    train_in_arena(updates, interval, Some(&bank), mode)
+    train_in_arena(updates, interval, Some(&bank), mode, None)
+}
+
+pub fn train_delegated(
+    updates: usize,
+    interval: u64,
+    path: &Path,
+    platoon: &DensePolicy,
+) -> Result<(DensePolicy, TrainingReport), String> {
+    validate_frozen_platoon(platoon)?;
+    let bank = ProjectionBank::load(path)?;
+    train_in_arena(
+        updates,
+        interval,
+        Some(&bank),
+        SquadFit::Standard,
+        Some(platoon),
+    )
 }
 
 fn assessment_panel(bank: &ProjectionBank, interval: u64) -> Result<Vec<MicroCase>, String> {
@@ -993,13 +1112,18 @@ pub fn assess_with_bank(
     interval: u64,
     path: &Path,
     manifest_sha256: &str,
+    platoon: Option<&DensePolicy>,
 ) -> Result<AssessmentReport, String> {
     validate_model(actor).map_err(display_err)?;
     let bank = ProjectionBank::load(path)?;
     if bank.sha256 != manifest_sha256 {
         return Err("Squad projection bank changed between training and assessment".into());
     }
-    let cases = assessment_panel(&bank, interval)?;
+    let mut cases = assessment_panel(&bank, interval)?;
+    if let Some(platoon) = platoon {
+        validate_frozen_platoon(platoon)?;
+        configure_delegated_cases(&mut cases, platoon);
+    }
     let identity = identity_model().map_err(display_err)?;
     assess_arena(&cases, &identity, actor, ASSESSMENT_SEEDS)
 }
@@ -1057,11 +1181,16 @@ fn train_in_arena(
     interval: u64,
     bank: Option<&ProjectionBank>,
     mode: SquadFit,
+    platoon: Option<&DensePolicy>,
 ) -> Result<(DensePolicy, TrainingReport), String> {
     if !(1..=128).contains(&updates) {
         return Err("Squad PPO update count must be between 1 and 128".into());
     }
     let (mut cases, mut development) = training_panels(bank, interval)?;
+    if let Some(platoon) = platoon {
+        configure_delegated_cases(&mut cases, platoon);
+        configure_delegated_cases(&mut development, platoon);
+    }
     if mode == SquadFit::MissionPriors {
         for path in PRIOR_TRAINING_PAIRS {
             append_hold_delay_pair(&mut cases, path, interval)?;
@@ -1121,6 +1250,7 @@ fn train_in_arena(
         counterfactual_warm_start,
         mission_priors,
         projection_bank_sha256: bank.map(|bank| bank.sha256.clone()),
+        frozen_platoon_sha256: None,
         assessment: None,
         selected_update: 0,
         updates: Vec::new(),
@@ -1161,7 +1291,7 @@ fn train_in_arena(
                 &mut samples,
                 &actor,
                 &critic,
-                interval,
+                platoon.is_none().then_some(interval),
                 result.reward - reference_reward,
                 traces,
             )?;
@@ -1335,6 +1465,14 @@ pub struct GroundingReport {
     cases: Vec<GroundingCase>,
 }
 
+fn validate_frozen_platoon(platoon: &DensePolicy) -> Result<(), String> {
+    platoon_policy::validate_model(platoon).map_err(display_err)?;
+    if platoon.feature_schema != platoon_policy::FEATURE_SCHEMA_V4 {
+        return Err("Squad delegation requires a frozen ach-platoon-features-v4 actor".into());
+    }
+    Ok(())
+}
+
 pub fn ground(platoon: &DensePolicy, squad: &DensePolicy) -> Result<GroundingReport, String> {
     let cases = GROUNDING_SOURCES.map(|path| (path, None));
     ground_sources(platoon, squad, &cases, GROUNDING_SEEDS)
@@ -1355,10 +1493,7 @@ fn ground_sources(
     sources: &[(&str, Option<MissionKind>)],
     seeds: [u64; 2],
 ) -> Result<GroundingReport, String> {
-    platoon_policy::validate_model(platoon).map_err(display_err)?;
-    if platoon.feature_schema != platoon_policy::FEATURE_SCHEMA_V4 {
-        return Err("grounding requires a frozen ach-platoon-features-v4 actor".into());
-    }
+    validate_frozen_platoon(platoon)?;
     validate_model(squad).map_err(display_err)?;
     let tactical = identity_model().map_err(display_err)?;
     let cases = sources
