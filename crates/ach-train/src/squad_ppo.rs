@@ -39,17 +39,33 @@ const MICRO_TICKS: u64 = 540;
 const TRAINING_SEEDS: [u64; 2] = [7, 19];
 const DEVELOPMENT_SEEDS: [u64; 2] = [31, 43];
 const GROUNDING_SEEDS: [u64; 2] = [53, 67];
-const ASSESSMENT_SEEDS: [u64; 2] = [149, 163];
+const ASSESSMENT_SEEDS: [u64; 2] = [173, 181];
 const ASSESSMENT_SOURCES: [&str; 2] = [
-    "examples/bar-diverse-platoons/evaluation/raid-westbound-twin-guards.json",
-    "examples/bar-extended-platoons/development/defend-offset-yard-mixed-raid.json",
+    "examples/bar-diverse-platoons/evaluation/raid-flank-artillery-support.json",
+    "examples/bar-diverse-platoons/training/defend-reflected-yard.json",
 ];
 const HOLD_DELAY_TRAIN: &str =
     "examples/bar-withdrawal-purpose/train/parity-hold-control-a-hold.json";
 const HOLD_DELAY_DEVELOPMENT: &str =
     "examples/bar-withdrawal-purpose/development/supported-fallback-b-hold.json";
 const HOLD_DELAY_ASSESSMENT: &str =
-    "examples/bar-withdrawal-purpose/development/parity-hold-control-b-hold.json";
+    "examples/bar-withdrawal-purpose/train/outmatched-escape-a-hold.json";
+const HOLD_DELAY_ASSESSMENT_SECOND: &str =
+    "examples/bar-withdrawal-purpose/train/overrun-fast-escape-a-hold.json";
+const PRIOR_TRAINING_PAIRS: [&str; 2] = [
+    "examples/bar-withdrawal-purpose/train/damaged-valuable-regroup-a-hold.json",
+    "examples/bar-withdrawal-purpose/train/supported-fallback-a-hold.json",
+];
+const PRIOR_DEVELOPMENT_PAIRS: [&str; 2] = [
+    "examples/bar-withdrawal-purpose/development/damaged-valuable-regroup-b-hold.json",
+    "examples/bar-withdrawal-purpose/development/outmatched-escape-b-hold.json",
+];
+const PRIOR_MISSIONS: [MissionKind; 4] = [
+    MissionKind::Hold,
+    MissionKind::Defend,
+    MissionKind::Raid,
+    MissionKind::Delay,
+];
 const BASELINES: [SelectorPolicy; 7] = [
     SelectorPolicy::Heuristic,
     SelectorPolicy::Tactical,
@@ -230,6 +246,15 @@ fn arena_cases(
     for path in bank.paths(split) {
         cases.push(direct_micro(path, load_scenario(path)?, interval)?);
     }
+    append_hold_delay_pair(&mut cases, hold_source, interval)?;
+    Ok(cases)
+}
+
+fn append_hold_delay_pair(
+    cases: &mut Vec<MicroCase>,
+    hold_source: &str,
+    interval: u64,
+) -> Result<(), String> {
     let source = Path::new(hold_source);
     let hold = load_scenario(source)?;
     let mut delay = hold.clone();
@@ -238,7 +263,7 @@ fn arena_cases(
     delay.bots[0].doctrine = Doctrine::Sacrifice;
     cases.push(direct_micro(source, hold, interval)?);
     cases.push(direct_micro(source, delay, interval)?);
-    Ok(cases)
+    Ok(())
 }
 
 #[cfg(test)]
@@ -590,6 +615,7 @@ fn ppo_update(
     actor_adam: &mut Adam,
     critic_adam: &mut Adam,
     samples: &[PpoSample],
+    mode: SquadFit,
 ) -> Result<usize, String> {
     let free = |sample: &PpoSample| sample.choice.mask.iter().filter(|&&legal| legal).count() > 1;
     let free_samples: Vec<_> = samples.iter().filter(|sample| free(sample)).collect();
@@ -640,7 +666,16 @@ fn ppo_update(
         let actor_gradient: Vec<_> = actor_gradient
             .sum()
             .iter()
-            .map(|value| *value as f32)
+            .enumerate()
+            .map(|(index, value)| {
+                let column = index % (INPUT_NAMES.len() + 1);
+                if mode == SquadFit::MissionPriors && !(1..=PRIOR_MISSIONS.len()).contains(&column)
+                {
+                    0.0
+                } else {
+                    *value as f32
+                }
+            })
             .collect();
         let critic_gradient: Vec<_> = critic_gradient
             .sum()
@@ -762,6 +797,8 @@ pub struct TrainingReport {
     initial_training_reference: Option<Vec<(String, u64, SquadScore)>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     counterfactual_warm_start: Option<CounterfactualWarmStart>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mission_priors: Option<[MissionPrior; PRIOR_MISSIONS.len()]>,
     pub projection_bank_sha256: Option<String>,
     pub assessment: Option<AssessmentReport>,
     pub selected_update: usize,
@@ -821,6 +858,48 @@ fn retains_arena_objective(baseline: &SquadScore, learned: &SquadScore) -> bool 
     !baseline.success || learned.success
 }
 
+type PanelRow = (String, u64, SquadScore);
+
+#[derive(Serialize, Debug)]
+struct MissionPrior {
+    mission: MissionKind,
+    selected_update: usize,
+    development_reward: f32,
+}
+
+impl MissionPrior {
+    fn initial(mission: MissionKind, baseline: &[PanelRow]) -> Self {
+        let cases: Vec<_> = baseline
+            .iter()
+            .filter(|row| row.2.mission == mission)
+            .collect();
+        Self {
+            mission,
+            selected_update: 0,
+            development_reward: mean(cases.iter().map(|row| row.2.reward)),
+        }
+    }
+
+    fn consider(&mut self, update: usize, reference: &[PanelRow], trials: &[PanelRow]) -> bool {
+        let cases: Vec<_> = reference
+            .iter()
+            .zip(trials)
+            .filter(|(base, _)| base.2.mission == self.mission)
+            .collect();
+        let reward = mean(cases.iter().map(|(_, trial)| trial.2.reward));
+        if reward <= self.development_reward + 1e-6
+            || cases
+                .iter()
+                .any(|(base, trial)| !retains_arena_objective(&base.2, &trial.2))
+        {
+            return false;
+        }
+        self.selected_update = update;
+        self.development_reward = reward;
+        true
+    }
+}
+
 fn assess_arena(
     cases: &[MicroCase],
     identity: &DensePolicy,
@@ -859,27 +938,36 @@ fn assess_arena(
 }
 
 pub fn train(updates: usize, interval: u64) -> Result<(DensePolicy, TrainingReport), String> {
-    train_in_arena(updates, interval, None, false)
+    train_in_arena(updates, interval, None, SquadFit::Standard)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum SquadFit {
+    Standard,
+    CounterfactualTeacher,
+    MissionPriors,
 }
 
 pub fn train_with_bank(
     updates: usize,
     interval: u64,
     path: &Path,
-    use_counterfactual_teacher: bool,
+    mode: SquadFit,
 ) -> Result<(DensePolicy, TrainingReport), String> {
     let bank = ProjectionBank::load(path)?;
-    train_in_arena(updates, interval, Some(&bank), use_counterfactual_teacher)
+    train_in_arena(updates, interval, Some(&bank), mode)
 }
 
 fn assessment_panel(bank: &ProjectionBank, interval: u64) -> Result<Vec<MicroCase>, String> {
-    arena_cases(
+    let mut cases = arena_cases(
         &ASSESSMENT_SOURCES,
         HOLD_DELAY_ASSESSMENT,
         bank,
         Split::Assessment,
         interval,
-    )
+    )?;
+    append_hold_delay_pair(&mut cases, HOLD_DELAY_ASSESSMENT_SECOND, interval)?;
+    Ok(cases)
 }
 
 pub fn preflight_assessment(interval: u64, path: &Path) -> Result<usize, String> {
@@ -944,12 +1032,20 @@ fn train_in_arena(
     updates: usize,
     interval: u64,
     bank: Option<&ProjectionBank>,
-    use_counterfactual_teacher: bool,
+    mode: SquadFit,
 ) -> Result<(DensePolicy, TrainingReport), String> {
     if !(1..=128).contains(&updates) {
         return Err("Squad PPO update count must be between 1 and 128".into());
     }
-    let (cases, development) = training_panels(bank, interval)?;
+    let (mut cases, mut development) = training_panels(bank, interval)?;
+    if mode == SquadFit::MissionPriors {
+        for path in PRIOR_TRAINING_PAIRS {
+            append_hold_delay_pair(&mut cases, path, interval)?;
+        }
+        for path in PRIOR_DEVELOPMENT_PAIRS {
+            append_hold_delay_pair(&mut development, path, interval)?;
+        }
+    }
     let matched: Vec<_> = cases
         .iter()
         .flat_map(|case| TRAINING_SEEDS.map(|seed| (case, seed)))
@@ -969,7 +1065,7 @@ fn train_in_arena(
     let initial_training_reference = bank
         .map(|_| greedy_panel(&cases, &identity, TRAINING_SEEDS))
         .transpose()?;
-    let counterfactual_warm_start = if use_counterfactual_teacher {
+    let counterfactual_warm_start = if mode == SquadFit::CounterfactualTeacher {
         let reference = initial_training_reference
             .as_deref()
             .ok_or("the Squad teacher requires a split projection bank")?;
@@ -979,6 +1075,9 @@ fn train_in_arena(
     } else {
         None
     };
+    let mission_priors = (mode == SquadFit::MissionPriors).then(|| {
+        PRIOR_MISSIONS.map(|mission| MissionPrior::initial(mission, &initial_development_cases))
+    });
     let mut report = TrainingReport {
         schema: "ach-squad-ppo-v1",
         interval,
@@ -996,6 +1095,7 @@ fn train_in_arena(
         initial_development_cases,
         initial_training_reference,
         counterfactual_warm_start,
+        mission_priors,
         projection_bank_sha256: bank.map(|bank| bank.sha256.clone()),
         assessment: None,
         selected_update: 0,
@@ -1050,6 +1150,7 @@ fn train_in_arena(
             &mut actor_adam,
             &mut critic_adam,
             &samples,
+            mode,
         )?;
         let development_cases = greedy_panel(&development, &actor, DEVELOPMENT_SEEDS)?;
         let development_reward = mean(development_cases.iter().map(|case| case.2.reward));
@@ -1063,7 +1164,20 @@ fn train_in_arena(
             .iter()
             .zip(&development_cases)
             .all(|(base, learned)| retains_arena_objective(&base.2, &learned.2));
-        if key > best.0 && (bank.is_none() || retains_development) {
+        if let Some(priors) = report.mission_priors.as_mut() {
+            for (index, prior) in priors.iter_mut().enumerate() {
+                if prior.consider(
+                    update,
+                    &report.initial_development_cases,
+                    &development_cases,
+                ) {
+                    for action in 0..MODES.len() {
+                        let coefficient = action * (INPUT_NAMES.len() + 1) + index + 1;
+                        best.1.parameters[coefficient] = actor.parameters[coefficient];
+                    }
+                }
+            }
+        } else if key > best.0 && (bank.is_none() || retains_development) {
             best = (key, actor.clone());
             report.selected_update = update;
         }
@@ -1093,7 +1207,26 @@ fn train_in_arena(
             development_cases,
         });
     }
-    let (_, model) = best;
+    let (_, mut model) = best;
+    if let Some(priors) = report.mission_priors.as_mut() {
+        let assembled = greedy_panel(&development, &model, DEVELOPMENT_SEEDS)?;
+        let reference = &report.initial_development_cases;
+        if mean(assembled.iter().map(|row| row.2.reward))
+            <= report.initial_development_reward + 1e-6
+            || reference
+                .iter()
+                .zip(assembled)
+                .any(|(base, trial)| !retains_arena_objective(&base.2, &trial.2))
+        {
+            model = identity;
+            *priors = PRIOR_MISSIONS.map(|mission| MissionPrior::initial(mission, reference));
+        }
+        report.selected_update = priors
+            .iter()
+            .map(|prior| prior.selected_update)
+            .max()
+            .unwrap_or(0);
+    }
     validate_model(&model).map_err(display_err)?;
     Ok((model, report))
 }
