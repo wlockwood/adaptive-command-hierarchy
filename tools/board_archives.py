@@ -24,7 +24,7 @@ import time
 import uuid
 from contextlib import contextmanager,ExitStack
 from hybrid_registry import _atomic_write
-from ach_data_paths import configured_data_root
+from ach_data_paths import code_root, configured_data_root
 
 ROOT=Path(__file__).resolve().parents[1]
 COMPRESSION=['-t7z','-mx=9','-m0=LZMA2','-md=64m','-mfb=273','-ms=on','-mmt=2']
@@ -212,7 +212,9 @@ class BoardArchives:
         self.root=Path(root).resolve();self.folder=self.root/'agent-board/completed'
         self.lock_path=self.folder/LOCK_NAME
         need(self.folder.is_dir() and self.folder.resolve()==self.folder,'real completed directory required')
-        data=configured_data_root(self.root)
+        # The transaction lock belongs to this board. A storage configuration
+        # for a different checkout must not point it at another board's data.
+        data=configured_data_root(self.root) if code_root(self.root)==self.root else None
         self.archive_folder=data/'history/agent-board' if data else self.folder
         need(self.archive_folder.resolve()==self.archive_folder,'real archive directory required')
         self.exe=seven_zip(executable)

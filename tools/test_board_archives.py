@@ -71,6 +71,14 @@ class ArchiveTests(unittest.TestCase):
     def save_plan(self):self.plan.write_text(json.dumps(dict(schema='ach-agent-board-monthly-archive-plan-v1',entries=self.entries)))
     def manager(self):return BoardArchives(self.root,ZIP or sys.executable)
 
+    def test_explicit_board_does_not_publish_into_another_code_roots_archive(self):
+        foreign=self.root/'foreign-data'
+        (self.root/'.ach-storage.json').write_text(json.dumps(dict(
+            schema=1,code_root=str(self.root/'different-code-root'),data_root=str(foreign))))
+        manager=self.manager()
+        self.assertEqual(manager.archive_folder,self.folder.resolve())
+        self.assertFalse(foreign.exists())
+
     @unittest.skipUnless(ZIP and sys.platform=='win32','7-Zip and Windows compaction required')
     def test_external_payload_and_catalog_roundtrip_keeps_inventory_in_source(self):
         data=self.root/'external-data';data.mkdir()
