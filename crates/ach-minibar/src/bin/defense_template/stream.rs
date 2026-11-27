@@ -265,6 +265,7 @@ pub fn run(ledger: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::io::Write;
+    use std::sync::atomic::{AtomicU32, Ordering};
 
     struct Fixture {
         directory: PathBuf,
@@ -273,13 +274,15 @@ mod tests {
 
     impl Fixture {
         fn new() -> Self {
+            static NEXT_FIXTURE: AtomicU32 = AtomicU32::new(0);
             let directory = std::env::temp_dir().join(format!(
-                "ach-stream-{}-{}",
+                "ach-stream-{}-{}-{}",
                 std::process::id(),
                 std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .unwrap()
-                    .as_nanos()
+                    .as_nanos(),
+                NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed),
             ));
             std::fs::create_dir(&directory).unwrap();
             let ledger = directory.join("ledger.jsonl");
