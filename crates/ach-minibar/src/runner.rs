@@ -406,6 +406,7 @@ pub struct EpisodeMetrics {
 pub struct SquadPolicyEpisode {
     pub summary: EpisodeSummary,
     pub objective_success_ticks: [Option<u64>; 2],
+    pub final_state_hash: u64,
     pub traces: [Vec<ach_core::squad_policy::SquadExecutionTrace>; 2],
     pub platoon_decisions: [usize; 2],
 }
@@ -667,6 +668,7 @@ impl PreparedEpisode {
         Ok(SquadPolicyEpisode {
             summary: run.summary,
             objective_success_ticks: run.objective_success_ticks,
+            final_state_hash: run.final_state_hash,
             traces: run.squad_traces,
             platoon_decisions: run.platoon_decisions,
         })

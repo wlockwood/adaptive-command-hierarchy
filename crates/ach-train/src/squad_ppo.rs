@@ -208,12 +208,16 @@ fn configure_micro(config: &mut EpisodeConfig, counts: [usize; 2], interval: u64
     }
 }
 
-fn configure_delegated_cases(cases: &mut [MicroCase], platoon: &DensePolicy) {
+fn configure_delegated_cases(
+    cases: &mut [MicroCase],
+    platoon: &DensePolicy,
+    combat_execution: CombatExecution,
+) {
     for case in cases {
         let bot = &mut case.config.bots[0];
         bot.platoon_policy = PlatoonPolicy::Learned;
         bot.platoon_model = Some(platoon.clone());
-        bot.combat_execution = CombatExecution::Coordinated;
+        bot.combat_execution = combat_execution;
         bot.initial_squad_size = 2;
         bot.policy_sampling = None;
         bot.policy_teacher_rollout = false;
@@ -400,6 +404,8 @@ mod tests {
             rejected_actions: 0,
             simulated_ticks: MICRO_TICKS,
             delegated_free_choices: None,
+            delegated_accepted_modes: None,
+            native_final_state_hash: None,
         };
         let no_completion = SquadScore {
             actor_completed: false,
@@ -430,6 +436,10 @@ pub struct SquadScore {
     pub simulated_ticks: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub delegated_free_choices: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub delegated_accepted_modes: Option<[usize; MODES.len()]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub native_final_state_hash: Option<u64>,
 }
 
 fn score(episode: &SquadPolicyEpisode, config: &EpisodeConfig) -> Result<SquadScore, String> {
@@ -469,6 +479,16 @@ fn score(episode: &SquadPolicyEpisode, config: &EpisodeConfig) -> Result<SquadSc
             config.name, episode.summary.rejected
         ));
     }
+    let delegated_accepted_modes =
+        (config.bots[0].platoon_policy == PlatoonPolicy::Learned).then(|| {
+            let mut counts = [0; MODES.len()];
+            for trace in &episode.traces[0] {
+                if trace.decision.as_ref().is_some_and(is_free_choice) {
+                    counts[action_index(trace.accepted)] += 1;
+                }
+            }
+            counts
+        });
     Ok(SquadScore {
         mission: config.bots[0].mission,
         reward: f32::from(success) + 0.35 * formation_progress.clamp(0.0, 1.0) + time_bonus,
@@ -480,15 +500,9 @@ fn score(episode: &SquadPolicyEpisode, config: &EpisodeConfig) -> Result<SquadSc
         losses: actor.losses,
         rejected_actions: episode.summary.rejected,
         simulated_ticks: episode.summary.ticks,
-        delegated_free_choices: (config.bots[0].platoon_policy == PlatoonPolicy::Learned).then(
-            || {
-                episode.traces[0]
-                    .iter()
-                    .filter_map(|trace| trace.decision.as_ref())
-                    .filter(|choice| is_free_choice(choice))
-                    .count()
-            },
-        ),
+        delegated_free_choices: delegated_accepted_modes.map(|counts| counts.into_iter().sum()),
+        delegated_accepted_modes,
+        native_final_state_hash: delegated_accepted_modes.map(|_| episode.final_state_hash),
     })
 }
 
@@ -575,14 +589,14 @@ pub struct ArenaHeadroomReport {
 pub fn measure_bank_headroom(
     interval: u64,
     path: &Path,
-    platoon: Option<&DensePolicy>,
+    delegated: Option<(&DensePolicy, CombatExecution)>,
 ) -> Result<ArenaHeadroomReport, String> {
     let bank = ProjectionBank::load(path)?;
     let (mut training, mut development) = training_panels(Some(&bank), interval)?;
-    if let Some(platoon) = platoon {
+    if let Some((platoon, combat_execution)) = delegated {
         validate_frozen_platoon(platoon)?;
-        configure_delegated_cases(&mut training, platoon);
-        configure_delegated_cases(&mut development, platoon);
+        configure_delegated_cases(&mut training, platoon, combat_execution);
+        configure_delegated_cases(&mut development, platoon, combat_execution);
     }
     let identity = identity_model().map_err(display_err)?;
     Ok(ArenaHeadroomReport {
@@ -1141,7 +1155,7 @@ pub fn assess_with_bank(
     let mut cases = assessment_panel(&bank, interval)?;
     if let Some(platoon) = platoon {
         validate_frozen_platoon(platoon)?;
-        configure_delegated_cases(&mut cases, platoon);
+        configure_delegated_cases(&mut cases, platoon, CombatExecution::Coordinated);
     }
     let identity = identity_model().map_err(display_err)?;
     assess_arena(&cases, &identity, actor, ASSESSMENT_SEEDS)
@@ -1207,8 +1221,8 @@ fn train_in_arena(
     }
     let (mut cases, mut development) = training_panels(bank, interval)?;
     if let Some(platoon) = platoon {
-        configure_delegated_cases(&mut cases, platoon);
-        configure_delegated_cases(&mut development, platoon);
+        configure_delegated_cases(&mut cases, platoon, CombatExecution::Coordinated);
+        configure_delegated_cases(&mut development, platoon, CombatExecution::Coordinated);
     }
     if mode == SquadFit::MissionPriors {
         for path in PRIOR_TRAINING_PAIRS {
