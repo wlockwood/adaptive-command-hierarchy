@@ -15,12 +15,21 @@ fn main() {
 fn run() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
-        [command, output, rest @ ..] if command == "headroom" && rest.len() <= 2 => {
+        [command, output, rest @ ..] if command == "headroom" && rest.len() <= 3 => {
             let interval = number(rest.first(), 15)?;
             let output = Path::new(output);
             if let Some(bank) = rest.get(1) {
-                let report = squad_ppo::measure_bank_headroom(interval, Path::new(bank))?;
-                write_json(output, &report)
+                let platoon = rest.get(2).map(|path| load_policy(Path::new(path))).transpose()?;
+                let report = squad_ppo::measure_bank_headroom(
+                    interval, Path::new(bank), platoon.as_ref().map(|(parent, _)| parent)
+                )?;
+                if let Some((_, sha256)) = platoon {
+                    write_json(output, &serde_json::json!({
+                        "frozen_platoon_sha256": sha256, "headroom": report,
+                    }))
+                } else {
+                    write_json(output, &report)
+                }
             } else {
                 let report = squad_ppo::measure_headroom(interval)?;
                 write_json(output, &report)
@@ -111,7 +120,7 @@ fn run() -> Result<(), String> {
             }
             Ok(())
         }
-        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30] [projection-bank.json]\n  ach-squad-train preflight <projection-bank.json> <15|30>\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json] [--counterfactual-teacher|--mission-priors]\n  ach-squad-train train-delegated <new-output-directory> <updates> <15|30> <projection-bank.json> <platoon-v4.json>\n  ach-squad-train assess-projections <squad-v1.json> <projection-bank.json> <15|30> <report.json>\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train ground-hold-delay <platoon-v4.json> <squad-v1.json> <report.json>".into()),
+        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30] [projection-bank.json] [platoon-v4.json]\n  ach-squad-train preflight <projection-bank.json> <15|30>\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json] [--counterfactual-teacher|--mission-priors]\n  ach-squad-train train-delegated <new-output-directory> <updates> <15|30> <projection-bank.json> <platoon-v4.json>\n  ach-squad-train assess-projections <squad-v1.json> <projection-bank.json> <15|30> <report.json>\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train ground-hold-delay <platoon-v4.json> <squad-v1.json> <report.json>".into()),
     }
 }
 

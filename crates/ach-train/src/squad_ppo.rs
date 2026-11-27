@@ -572,9 +572,18 @@ pub struct ArenaHeadroomReport {
     development: HeadroomReport,
 }
 
-pub fn measure_bank_headroom(interval: u64, path: &Path) -> Result<ArenaHeadroomReport, String> {
+pub fn measure_bank_headroom(
+    interval: u64,
+    path: &Path,
+    platoon: Option<&DensePolicy>,
+) -> Result<ArenaHeadroomReport, String> {
     let bank = ProjectionBank::load(path)?;
-    let (training, development) = training_panels(Some(&bank), interval)?;
+    let (mut training, mut development) = training_panels(Some(&bank), interval)?;
+    if let Some(platoon) = platoon {
+        validate_frozen_platoon(platoon)?;
+        configure_delegated_cases(&mut training, platoon);
+        configure_delegated_cases(&mut development, platoon);
+    }
     let identity = identity_model().map_err(display_err)?;
     Ok(ArenaHeadroomReport {
         schema: "ach-squad-arena-headroom-v1",
@@ -599,13 +608,23 @@ fn measure_panel_headroom(
         .iter()
         .flat_map(|case| seeds.map(|seed| (case, seed)))
         .collect();
+    let fixed_models = tactical_model.map(counterfactual_teachers);
     let cases: Vec<_> = matched
         .par_iter()
         .map(|&(case, seed)| {
             let results: Vec<_> = BASELINES
                 .into_iter()
-                .map(|selector| {
-                    let model = tactical_model.filter(|_| selector == SelectorPolicy::Tactical);
+                .enumerate()
+                .map(|(index, selector)| {
+                    let model = if selector == SelectorPolicy::Tactical {
+                        tactical_model
+                    } else if index >= 2
+                        && case.config.bots[0].platoon_policy == PlatoonPolicy::Learned
+                    {
+                        fixed_models.as_ref().map(|models| &models[index - 2])
+                    } else {
+                        None
+                    };
                     run_micro(case, seed, selector, model, None)
                         .map(|(result, _)| (selector, result))
                 })
