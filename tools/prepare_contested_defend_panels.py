@@ -55,7 +55,8 @@ BOT_CONFIG_FIELDS = frozenset((
     'deadline', 'delivery_deadline', 'expires', 'budget', 'request_reinforcement', 'product',
     'initial_squad_size', 'cadences', 'selector', 'platoon_policy', 'combat_execution',
     'idle_arc_alignment', 'travel_prediction', 'station_ordering', 'travel_formation',
-    'platoon_model', 'policy_sampling', 'policy_teacher', 'policy_teacher_rollout', 'policy_trace',
+    'platoon_model', 'squad_model', 'squad_trace', 'squad_sampling_seed',
+    'policy_sampling', 'policy_teacher', 'policy_teacher_rollout', 'policy_trace',
     'withdrawal_approach', 'active_defense', 'orderly_withdrawal', 'raid_plan_mask',
     'surround_transit', 'shared_fire_target', 'raid_maneuver_anchor', 'station_recovery',
     'terrain_positioning', 'terrain_station_choice', 'terrain_refusal',
@@ -234,6 +235,8 @@ def validate_bot_config(bot):
             raise ValueError(f'{key} requires a non-legacy policy and coordinated engagement')
     if bot.get('terrain_navigation') == 'learned' and 'terrain_route_model' not in bot:
         raise ValueError('learned terrain navigation requires a route model')
+    if bot.get('squad_sampling_seed') is not None and bot.get('squad_model') is None:
+        raise ValueError('Squad sampling requires a Squad model')
     return bot
 
 

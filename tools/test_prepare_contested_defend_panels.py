@@ -150,7 +150,7 @@ class ContestedDefend(unittest.TestCase):
         panels.validate_bot_config(good)
         for patch in [{'platoon_policy': 'legacy'}, {'combat_execution': 'historical'},
                       {'terrain_navigation': 'sideways'}, {'raid_plan_mask': 'nope'},
-                      {'bogus_field': 1}, {'terrain_navigation': 'learned'}]:
+                      {'bogus_field': 1}, {'terrain_navigation': 'learned'}, {'squad_sampling_seed': 7}]:
             with self.assertRaises(ValueError, msg=str(patch)):
                 panels.validate_bot_config({**good, **patch})
 
