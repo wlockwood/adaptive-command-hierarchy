@@ -5,17 +5,20 @@ use serde_json::{Value, json};
 use std::{
     fs,
     path::PathBuf,
+    sync::atomic::{AtomicU32, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
 
 fn fixture() -> PathBuf {
+    static NEXT_FIXTURE: AtomicU32 = AtomicU32::new(0);
     let root = std::env::temp_dir().join(format!(
-        "ach-gradient-fork-{}-{}",
+        "ach-gradient-fork-{}-{}-{}",
         std::process::id(),
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()
-            .as_nanos()
+            .as_nanos(),
+        NEXT_FIXTURE.fetch_add(1, Ordering::Relaxed),
     ));
     fs::create_dir_all(&root).unwrap();
     fs::write(
