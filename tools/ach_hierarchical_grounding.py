@@ -239,7 +239,7 @@ def summarize(result_path, scenario, output):
                 audit=audit, result=str(result_path))
 
 
-def freeze_cases(source, destination):
+def freeze_cases(source, destination, *, investment_opportunities=INVESTMENT_OPPORTUNITIES):
     cases = {}
     for path in sorted((source / "transfer").glob("*/scenario.json")):
         source_bytes = path.read_bytes()
@@ -262,7 +262,7 @@ def freeze_cases(source, destination):
         config.setdefault("qualification_stage", "C")
         config["capture_capability_supply_records"] = 8192
         config["observed_capability_delivery"] = True
-        config["adaptive_economy_per_side"][0].update(INVESTMENT_OPPORTUNITIES)
+        config["adaptive_economy_per_side"][0].update(investment_opportunities)
         config["macro_strategy_per_side"][0]["bootstrap_economy"] = True
         config["temporal_scoring"] = TEMPORAL_SCORING
         cases[path.parent.name] = (config, pins)
@@ -273,18 +273,37 @@ def freeze_cases(source, destination):
 
 def evaluate(opening, output, cases, baseline, candidates, run_command, *, bounded_losses=False):
     """Predeclare all overlays, charge each native call through ach-opening, and score."""
+    actors = {
+        arm: ((candidates if learn_operations else baseline)["operations"],
+              (candidates if learn_qm else baseline)["quartermaster"])
+        for arm, (learn_operations, learn_qm) in ARMS.items()
+    }
+    expectations = ["complete the frozen matched four-cell horizon",
+                    "verify actor-legal delivery, physical objectives, economy and casualties"]
+    if bounded_losses:
+        expectations.append(f"apply the fresh-panel loss budget {json.dumps(LOSS_BUDGET, sort_keys=True)}")
+    results, receipt = execute_matrix(opening, output, cases, actors, run_command, expectations)
+    report = score_panel(list(results.values()), bounded_losses=bounded_losses)
+    report.update(schema="ach-hierarchical-grounding-v2", cases=results,
+                  scoring={"temporal": TEMPORAL_SCORING, "per_distinct_physical_objective_success": 1,
+                           "objective_identity": ["kind", "owner", "definition", "x", "z"]},
+                  **receipt)
+    persist(output / "report.json", report)
+    return report
+
+
+def execute_matrix(opening, output, cases, actors, run_command, expectations, *, before_execution=None):
+    """Execute a frozen call budget using the same native validator and delivery audit."""
     output.mkdir()
     qualification = output / "qualification.json"
-    calls = len(cases) * len(ARMS)
+    calls = len(cases) * len(actors)
     opening_hash = sha256(opening)
     matrix = {}
     for case, (frozen, pins) in cases.items():
         matrix[case] = {}
-        for arm, (learn_operations, learn_qm) in ARMS.items():
+        for arm, (operations, quartermaster) in actors.items():
             folder = output / case / arm
             folder.mkdir(parents=True)
-            operations = (candidates if learn_operations else baseline)["operations"]
-            quartermaster = (candidates if learn_qm else baseline)["quartermaster"]
             scenario = dict(frozen, name=f"{frozen['name']} [{arm}]",
                             operations_policy_per_side=[operations, None],
                             investment_policy_per_side=[
@@ -299,10 +318,6 @@ def evaluate(opening, output, cases, baseline, candidates, run_command, *, bound
                          inputs=cell["inputs"]) for arm, cell in cells.items()}
         for case, cells in matrix.items()
     })
-    expectations = ["complete the frozen matched four-cell horizon",
-                    "verify actor-legal delivery, physical objectives, economy and casualties"]
-    if bounded_losses:
-        expectations.append(f"apply the fresh-panel loss budget {json.dumps(LOSS_BUDGET, sort_keys=True)}")
     persist(qualification, dict(schema_version=2, max_calls=calls, max_captures=0,
                                 matrix_sha256=sha256(output / "matrix.json"),
                                 opening_sha256=opening_hash,
@@ -313,6 +328,8 @@ def evaluate(opening, output, cases, baseline, candidates, run_command, *, bound
         for cell in cells.values():
             path = cell["path"]
             run_command([opening, "--preview", path], path.parent / "preview-process")
+    if before_execution is not None:
+        before_execution()
     results = {}
     expected_registrations = []
     ledger = qualification.with_suffix(".ledger.jsonl")
@@ -342,11 +359,5 @@ def evaluate(opening, output, cases, baseline, candidates, run_command, *, bound
             or row["call"] != index or row["recorded_before_execution"] is not True or row["full_capture"] is not False
             for index, (row, expected) in enumerate(zip(registrations, expected_registrations), 1)):
         raise ValueError("native qualification ledger differs from the frozen matrix")
-    report = score_panel(list(results.values()), bounded_losses=bounded_losses)
-    report.update(schema="ach-hierarchical-grounding-v2", cases=results, native_calls=calls,
-                  scoring={"temporal": TEMPORAL_SCORING, "per_distinct_physical_objective_success": 1,
-                           "objective_identity": ["kind", "owner", "definition", "x", "z"]},
-                  opening_sha256=opening_hash, qualification_sha256=qualification_hash,
-                  native_ledger_sha256=sha256(ledger))
-    persist(output / "report.json", report)
-    return report
+    return results, dict(native_calls=calls, opening_sha256=opening_hash,
+                         qualification_sha256=qualification_hash, native_ledger_sha256=sha256(ledger))

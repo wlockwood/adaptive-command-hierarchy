@@ -159,6 +159,19 @@ class GroundingGateTests(unittest.TestCase):
         self.assertIn("--operations-warm-start requires --operations-calibration and --operations-retention",
                       errors.getvalue())
 
+    def test_single_layer_holdout_only_qualifies_the_trained_layer(self):
+        validation = {"quartermaster": {
+            "holdout": {"candidate": {"mean_score": 2}, "teacher": {"mean_score": 1}},
+        }}
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            state, decision = campaign.finish_grounding(
+                root, root / "active.json", None, {}, validation,
+                {"promote": ["operations", "quartermaster"]}, True, True, 0,
+            )
+        self.assertEqual(state, "diagnostic")
+        self.assertEqual(decision["eligible"], ["quartermaster"])
+
     def test_active_bundle_has_compare_before_publish(self):
         with tempfile.TemporaryDirectory() as scratch:
             bundle = Path(scratch) / "active.json"

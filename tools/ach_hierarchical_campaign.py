@@ -200,11 +200,14 @@ def freeze_binaries(output, bin_dir, command):
 def finish_grounding(output, bundle_path, expected, artifact_entries, training_reports,
                      grounding, new_to_bundle, analysis_only, deadline):
     # A sandbox holdout decline independently disqualifies a trained actor.
-    ops = training_reports["operations"]["holdout"]
-    qm = training_reports["quartermaster"]["holdout"]
-    held_out = {"operations": ops["candidate_score"] - ops["baseline_score"],
-                "quartermaster": qm["candidate"]["mean_score"] - qm["teacher"]["mean_score"]}
-    eligible = [layer for layer in grounding["promote"] if held_out[layer] > 0]
+    held_out = {}
+    if "operations" in training_reports:
+        ops = training_reports["operations"]["holdout"]
+        held_out["operations"] = ops["candidate_score"] - ops["baseline_score"]
+    if "quartermaster" in training_reports:
+        qm = training_reports["quartermaster"]["holdout"]
+        held_out["quartermaster"] = qm["candidate"]["mean_score"] - qm["teacher"]["mean_score"]
+    eligible = [layer for layer in grounding["promote"] if held_out.get(layer, 0.0) > 0]
     winners = eligible if new_to_bundle and not analysis_only else []
     report_path = output / "grounding/report.json"
     decision = dict(eligible=eligible, sandbox_holdout_deltas=held_out,
@@ -286,6 +289,7 @@ def run_campaign(args, output, bundle_path, deadline):
                 "operations_warm_start_sha256": warm_start_pin,
                 "quartermaster_assembly_seconds": args.quartermaster_assembly_seconds,
                 "quartermaster_decision_seconds": args.quartermaster_decision_seconds,
+                "quartermaster_offer_calibration": args.quartermaster_offer_calibration,
                 "native_retention_sha256": {layer: pin for layer, (_, pin) in retention.items()},
             },
             "fixed_policies": {"strategy": "scripted per scenario", "platoon": "scripted",
@@ -296,7 +300,7 @@ def run_campaign(args, output, bundle_path, deadline):
                                       assessment_episodes=128, seed=args.seed))
         train_output = output / "sandbox"
         train_output.mkdir()
-        artifact_entries, actors, training_reports = {}, {}, {}
+        artifact_entries, actors, training_reports = {}, dict(baseline), {}
         operations_flags = [train_output / "operations", str(args.seed)]
         if operations_calibration is not None:
             operations_flags.extend(("60", operations_calibration))
@@ -310,12 +314,16 @@ def run_campaign(args, output, bundle_path, deadline):
             quartermaster_flags.extend(("--assembly-seconds", str(args.quartermaster_assembly_seconds)))
         if args.quartermaster_decision_seconds is not None:
             quartermaster_flags.extend(("--decision-seconds", str(args.quartermaster_decision_seconds)))
+        if args.quartermaster_offer_calibration is not None:
+            quartermaster_flags.extend(("--offer-calibration", args.quartermaster_offer_calibration))
         if "quartermaster" in retention:
             quartermaster_flags.extend(("--native-retention", retention["quartermaster"][0]))
         for layer, flags in (
                 ("operations", operations_flags),
                 ("quartermaster", quartermaster_flags),
                 ("strategy", [train_output / "strategy", strategy_config])):
+            if args.layers != "both" and layer != args.layers:
+                continue
             stage(f"training_{layer}")
             command([executables[TRAINERS[layer]], *flags], output / f"{layer}-process")
             artifact_entries[layer], actors[layer], training_reports[layer] = training_artifacts(
@@ -326,7 +334,10 @@ def run_campaign(args, output, bundle_path, deadline):
                 if (applied.get("sha256") != pin or applied.get("selected_matches_witnesses") is not True
                         or sha256(train_output / layer / "native-retention.json") != pin):
                     raise ValueError(f"{layer} did not apply the frozen retention witnesses")
-        if warm_start_pin is not None and (
+        if args.quartermaster_offer_calibration and "quartermaster" in training_reports:
+            if not training_reports["quartermaster"]["reward_contract"].endswith("-native-llt"):
+                raise ValueError("Quartermaster did not use the declared native offer calibration")
+        if warm_start_pin is not None and "operations" in training_reports and (
                 training_reports["operations"].get("warm_start_sha256") != warm_start_pin
                 or sha256(train_output / "operations/initial-actor.json") != warm_start_pin):
             raise ValueError("Operations did not use the frozen warm-start actor")
@@ -360,6 +371,8 @@ def main(argv=None):
     parser.add_argument("--fixtures", type=Path, default=ROOT / "examples/bar-operations-delivery",
                         help="panel root containing transfer/<case>/scenario.json and its map and catalog")
     parser.add_argument("--analysis-only", action="store_true", help="run the comparison without publishing")
+    parser.add_argument("--layers", choices=("both", *LAYERS), default="both",
+                        help="train both policy layers or retain the other layer's current actor")
     parser.add_argument("--seed", type=int, default=20261123, help="positive sandbox training seed")
     parser.add_argument("--operations-calibration", type=Path,
                         help="frozen Operations delivery calibration JSON")
@@ -367,6 +380,8 @@ def main(argv=None):
                         help="calibrated factory-release-to-assembly delay in the Quartermaster sandbox")
     parser.add_argument("--quartermaster-decision-seconds", type=int,
                         help="investment cadence in the Quartermaster sandbox")
+    parser.add_argument("--quartermaster-offer-calibration", choices=("native-llt",),
+                        help="match native turret pressure and productive-horizon return")
     parser.add_argument("--operations-retention", type=Path,
                         help="historical Operations observations for checkpoint selection")
     parser.add_argument("--operations-warm-start", type=Path,
