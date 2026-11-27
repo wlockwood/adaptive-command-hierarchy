@@ -15,6 +15,17 @@ fn main() {
 fn run() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
+        [command, output, duration, interval, platoon]
+            if command == "headroom" && duration == "--full-duration" =>
+        {
+            let interval = number(Some(interval), 15)?;
+            let (platoon, sha256) = load_policy(Path::new(platoon))?;
+            let report = squad_ppo::measure_native_headroom(interval, &platoon)?;
+            write_json(Path::new(output), &serde_json::json!({
+                "frozen_platoon_sha256": sha256, "combat_execution": CombatExecution::Coordinated,
+                "headroom": report,
+            }))
+        }
         [command, output, rest @ ..] if command == "headroom" && rest.len() <= 4 => {
             let interval = number(rest.first(), 15)?;
             let output = Path::new(output);
@@ -130,7 +141,7 @@ fn run() -> Result<(), String> {
             }
             Ok(())
         }
-        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30] [projection-bank.json] [platoon-v4.json] [coordinated|historical]\n  ach-squad-train preflight <projection-bank.json> <15|30>\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json] [--counterfactual-teacher|--mission-priors]\n  ach-squad-train train-delegated <new-output-directory> <updates> <15|30> <projection-bank.json> <platoon-v4.json> [--full-duration]\n  ach-squad-train assess-projections <squad-v1.json> <projection-bank.json> <15|30> <report.json>\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train ground-hold-delay <platoon-v4.json> <squad-v1.json> <report.json>".into()),
+        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30] [projection-bank.json] [platoon-v4.json] [coordinated|historical]\n  ach-squad-train headroom <report.json> --full-duration <15|30> <platoon-v4.json>\n  ach-squad-train preflight <projection-bank.json> <15|30>\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json] [--counterfactual-teacher|--mission-priors]\n  ach-squad-train train-delegated <new-output-directory> <updates> <15|30> <projection-bank.json> <platoon-v4.json> [--full-duration]\n  ach-squad-train assess-projections <squad-v1.json> <projection-bank.json> <15|30> <report.json>\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train ground-hold-delay <platoon-v4.json> <squad-v1.json> <report.json>".into()),
     }
 }
 

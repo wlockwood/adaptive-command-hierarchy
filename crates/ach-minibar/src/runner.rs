@@ -411,6 +411,20 @@ pub struct SquadPolicyEpisode {
     pub platoon_decisions: [usize; 2],
 }
 
+/// Sparse measurements of own combat motion and line-of-sight engagement.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SquadMotionSample {
+    pub tick: Tick,
+    pub units: Vec<SquadMotionUnit>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SquadMotionUnit {
+    pub id: UnitId,
+    pub position: Point2,
+    pub nearest_visible_contact_in_weapon_ranges: Option<f32>,
+}
+
 /// Referee-only episode state captured alongside actor policy queries for dense
 /// training-time reward shaping. Never exposed to the acting core.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -660,11 +674,28 @@ impl PreparedEpisode {
         &self,
         c: &EpisodeConfig,
     ) -> Result<SquadPolicyEpisode, AdapterError> {
+        self.run_squad_policy_with_motion(c, None)
+    }
+
+    pub fn run_squad_policy_episode_with_motion(
+        &self,
+        c: &EpisodeConfig,
+    ) -> Result<(SquadPolicyEpisode, Vec<SquadMotionSample>), AdapterError> {
+        let mut motion = Vec::new();
+        let episode = self.run_squad_policy_with_motion(c, Some(&mut motion))?;
+        Ok((episode, motion))
+    }
+
+    fn run_squad_policy_with_motion(
+        &self,
+        c: &EpisodeConfig,
+        motion: Option<&mut Vec<SquadMotionSample>>,
+    ) -> Result<SquadPolicyEpisode, AdapterError> {
         if c.teams.iter().any(Option::is_some) || !c.bots.iter().any(|bot| bot.squad_trace) {
             return Err(err("squad capture requires an opted-in standalone bot"));
         }
         self.validate_frozen_inputs(c)?;
-        let run = run_prepared(c, self, false, false, false)?;
+        let run = run_prepared_with_trace(c, self, false, false, false, false, None, None, motion)?;
         Ok(SquadPolicyEpisode {
             summary: run.summary,
             objective_success_ticks: run.objective_success_ticks,
@@ -777,6 +808,33 @@ mod initial_combat_count_tests {
     }
 }
 
+#[cfg(test)]
+mod squad_motion_tests {
+    use super::*;
+
+    #[test]
+    fn squad_motion_capture_preserves_native_outcomes_and_choices() {
+        let mut config = EpisodeConfig {
+            max_ticks: 60,
+            ..EpisodeConfig::default()
+        };
+        config.bots[0].squad_trace = true;
+        let prepared = PreparedEpisode::new(&config).unwrap();
+        let plain = prepared.run_squad_policy_episode(&config).unwrap();
+        let (captured, motion) = prepared
+            .run_squad_policy_episode_with_motion(&config)
+            .unwrap();
+        assert_eq!(plain, captured);
+        assert_eq!(motion[0].tick, Tick(0));
+        assert!(!motion[0].units.is_empty());
+        assert!(
+            motion
+                .windows(2)
+                .all(|pair| pair[1].tick.0 - pair[0].tick.0 == 15)
+        );
+    }
+}
+
 struct PreparedRun {
     summary: EpisodeSummary,
     objective_success_ticks: [Option<u64>; 2],
@@ -791,6 +849,33 @@ struct PreparedRun {
     route_selections: Vec<CompactRouteSelection>,
     route_execution: Option<crate::route_execution::RouteExecutionTrace>,
     headroom_capture: Option<crate::route_headroom_capture::CaptureReport>,
+}
+
+fn squad_motion_sample(snapshot: &ActorSnapshot) -> SquadMotionSample {
+    let mut units: Vec<_> = snapshot
+        .units
+        .iter()
+        .filter(|unit| unit.active && unit.role == UnitRole::Combat)
+        .map(|unit| SquadMotionUnit {
+            id: unit.id,
+            position: unit.position,
+            nearest_visible_contact_in_weapon_ranges: (unit.range > 0.0)
+                .then(|| {
+                    snapshot
+                        .contacts
+                        .iter()
+                        .filter(|contact| contact.visibility == Visibility::LineOfSight)
+                        .map(|contact| unit.position.distance(contact.position) / unit.range)
+                        .min_by(f32::total_cmp)
+                })
+                .flatten(),
+        })
+        .collect();
+    units.sort_unstable_by_key(|unit| unit.id);
+    SquadMotionSample {
+        tick: snapshot.tick,
+        units,
+    }
 }
 
 fn capture_step_snapshot(
@@ -1239,14 +1324,37 @@ pub fn run_episode_with_headroom_capture(c:&EpisodeConfig,path:&std::path::Path)
         || c.bots[0].coherent_terrain_execution.is_some() {
         return Err(err("headroom capture requires declared ordinary single-mover30000/15 contract"));
     }
-    let prepared=PreparedEpisode::new(c)?;
-    if prepared.initial_combat_count(c,0)?!=1 {return Err(err("exactly one actual initial controlled combat mover required"));}
-    let run=run_prepared_with_trace(c,&prepared,false,false,false,false,None,Some(path))?;
-    let mut capture=run.headroom_capture.ok_or_else(||err("headroom capture missing"))?;
-    capture.consumed_catalog_sha256=prepared.consumed_catalog_sha256.clone();
-    capture.consumed_map_sha256=prepared.consumed_map_sha256.clone();
-    Ok((EpisodeMetrics {summary:run.summary,objective_success_ticks:run.objective_success_ticks,
-        final_state_hash:run.final_state_hash,profile:run.profile},capture))
+    let prepared = PreparedEpisode::new(c)?;
+    if prepared.initial_combat_count(c, 0)? != 1 {
+        return Err(err(
+            "exactly one actual initial controlled combat mover required",
+        ));
+    }
+    let run = run_prepared_with_trace(
+        c,
+        &prepared,
+        false,
+        false,
+        false,
+        false,
+        None,
+        Some(path),
+        None,
+    )?;
+    let mut capture = run
+        .headroom_capture
+        .ok_or_else(|| err("headroom capture missing"))?;
+    capture.consumed_catalog_sha256 = prepared.consumed_catalog_sha256.clone();
+    capture.consumed_map_sha256 = prepared.consumed_map_sha256.clone();
+    Ok((
+        EpisodeMetrics {
+            summary: run.summary,
+            objective_success_ticks: run.objective_success_ticks,
+            final_state_hash: run.final_state_hash,
+            profile: run.profile,
+        },
+        capture,
+    ))
 }
 pub fn run_episode(c: &EpisodeConfig) -> Result<EpisodeResult, AdapterError> {
     PreparedEpisode::new(c)?.run(c)
@@ -1266,8 +1374,18 @@ pub fn run_episode_with_team_input_trace_capacity(c:&EpisodeConfig,directory:&st
     prepared.validate_frozen_inputs(c)?;
     if let Some(parent)=directory.parent() {std::fs::create_dir_all(parent).map_err(err)?;}
     std::fs::create_dir(directory).map_err(err)?;
-    run_prepared_with_trace(c,&prepared,true,false,false,false,Some((directory,capacity)),None)
-        .map(|run|run.full.expect("full evidence requested"))
+    run_prepared_with_trace(
+        c,
+        &prepared,
+        true,
+        false,
+        false,
+        false,
+        Some((directory, capacity)),
+        None,
+        None,
+    )
+    .map(|run| run.full.expect("full evidence requested"))
 }
 
 pub fn run_episode_metrics(c: &EpisodeConfig) -> Result<EpisodeMetrics, AdapterError> {
@@ -1308,14 +1426,30 @@ fn run_prepared_with(
     profile_stages: bool,
     route_execution: bool,
 ) -> Result<PreparedRun, AdapterError> {
-    run_prepared_with_trace(c,prepared,retain_evidence,retain_policy,profile_stages,route_execution,None,None)
+    run_prepared_with_trace(
+        c,
+        prepared,
+        retain_evidence,
+        retain_policy,
+        profile_stages,
+        route_execution,
+        None,
+        None,
+        None,
+    )
 }
 #[expect(clippy::too_many_arguments, reason = "Prepared execution has independent retention and optional evidence trace controls.")]
 fn run_prepared_with_trace(
-    c:&EpisodeConfig,prepared:&PreparedEpisode,retain_evidence:bool,retain_policy:bool,
-    profile_stages:bool,route_execution:bool,team_trace:Option<(&std::path::Path,usize)>,
-    headroom_trace:Option<&std::path::Path>,
-)->Result<PreparedRun,AdapterError> {
+    c: &EpisodeConfig,
+    prepared: &PreparedEpisode,
+    retain_evidence: bool,
+    retain_policy: bool,
+    profile_stages: bool,
+    route_execution: bool,
+    team_trace: Option<(&std::path::Path, usize)>,
+    headroom_trace: Option<&std::path::Path>,
+    mut squad_motion: Option<&mut Vec<SquadMotionSample>>,
+) -> Result<PreparedRun, AdapterError> {
     let run_started = Instant::now();
     let (mut w, targets, scout_jobs, names) = build_world_with_prepared(c, prepared)?;
     let initial_combat_value: [ResourceTotals; 2] =
@@ -1444,6 +1578,12 @@ fn run_prepared_with_trace(
             times.observation_ns += t.elapsed().as_nanos();
             host.stop(1, h);
             let h = host.start();
+            if let Some(motion) = &mut squad_motion
+                && side == 0
+                && w.tick.is_multiple_of(15)
+            {
+                motion.push(squad_motion_sample(&snapshot));
+            }
             if let Some(recorder)=&mut headroom_recorder {recorder.on_snapshot(side as u8,&snapshot);}
             if let Some(recorder) = &mut route_recorder {
                 recorder.on_snapshot(side as u8, &snapshot);

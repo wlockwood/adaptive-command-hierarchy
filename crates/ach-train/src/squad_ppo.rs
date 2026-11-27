@@ -13,7 +13,8 @@ use ach_core::{
     CombatExecution, DestructionEvidence, Doctrine, MissionKind, PlatoonPolicy, Point2, Region,
     SelectorPolicy, Tick, platoon_policy,
 };
-use ach_minibar::{EpisodeConfig, PreparedEpisode, SquadPolicyEpisode};
+use ach_minibar::{EpisodeConfig, PreparedEpisode, SquadMotionSample, SquadPolicyEpisode};
+use minibar::learn::content_hash::sha256;
 use rayon::prelude::*;
 use serde::Serialize;
 use std::collections::BTreeSet;
@@ -308,6 +309,27 @@ mod tests {
     }
 
     #[test]
+    fn full_duration_hold_delay_preserve_the_authored_engagement() {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .join(HOLD_DELAY_DEVELOPMENT);
+        let original = load_scenario(&source).unwrap();
+        let mut cases = Vec::new();
+        append_full_duration_hold_delay(&mut cases, source.to_str().unwrap(), 30).unwrap();
+        assert_eq!(cases.len(), 2);
+        assert_eq!(cases[0].config.bots[0].mission, MissionKind::Hold);
+        assert_eq!(cases[1].config.bots[0].mission, MissionKind::Delay);
+        assert_eq!(cases[1].config.bots[0].doctrine, Doctrine::Sacrifice);
+        for case in cases {
+            assert_eq!(case.config.max_ticks, original.max_ticks);
+            assert_eq!(case.config.bots[0].deadline, original.bots[0].deadline);
+            assert_eq!(case.config.bots[0].cadences.squad, 30);
+            assert_eq!(case.config.mission_targets, original.mission_targets);
+            assert_eq!(case.config.spawns[0].position, original.spawns[0].position);
+        }
+    }
+
+    #[test]
     fn delegated_rollout_credits_irregular_choices_and_ignores_absent_grants() {
         use ach_core::squad_policy::{SquadPolicyContext, decide_squad_action};
 
@@ -436,6 +458,49 @@ mod tests {
         };
         assert!(!retains_arena_objective(&preserved_hold, &no_completion));
     }
+
+    #[test]
+    fn native_oracle_retains_both_outcomes_and_can_keep_identity() {
+        let identity = SquadScore {
+            mission: MissionKind::Hold,
+            reward: 1.1,
+            success: true,
+            actor_completed: true,
+            objective_tick: Some(300),
+            named_asset_progress: 0.0,
+            formation_progress: 0.3,
+            losses: 0,
+            rejected_actions: 0,
+            simulated_ticks: 540,
+            delegated_free_choices: Some(3),
+            delegated_accepted_modes: Some([0, 3, 0, 0, 0]),
+            native_final_state_hash: Some(1),
+        };
+        let mode = |selector, reward, success, actor_completed| {
+            native_headroom_mode(
+                selector,
+                &identity,
+                SquadScore {
+                    reward,
+                    success,
+                    actor_completed,
+                    ..identity.clone()
+                },
+                NativeMotionSummary::default(),
+            )
+        };
+        let mut modes = vec![
+            mode(SelectorPolicy::Charge, 1.3, true, false),
+            mode(SelectorPolicy::Encircle, 1.35, false, true),
+            mode(SelectorPolicy::Hold, 1.0, true, true),
+        ];
+        assert!(eligible_native_oracle(&identity, &modes).is_none());
+        modes.push(mode(SelectorPolicy::Kite, 1.2, true, true));
+        assert_eq!(
+            eligible_native_oracle(&identity, &modes).unwrap().mode,
+            SelectorPolicy::Kite
+        );
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -529,6 +594,23 @@ fn run_micro(
     model: Option<&DensePolicy>,
     sampling_seed: Option<u64>,
 ) -> Result<(SquadScore, Vec<SquadExecutionTrace>), String> {
+    let config = squad_trial_config(case, seed, selector, model, sampling_seed);
+    let episode = case
+        .prepared
+        .run_squad_policy_episode(&config)
+        .map_err(|err| format!("{} seed {seed} ({selector:?}): {err}", config.name))?;
+    let result = score_squad_trial(&episode, &config)?;
+    let [traces, _] = episode.traces;
+    Ok((result, traces))
+}
+
+fn squad_trial_config(
+    case: &MicroCase,
+    seed: u64,
+    selector: SelectorPolicy,
+    model: Option<&DensePolicy>,
+    sampling_seed: Option<u64>,
+) -> EpisodeConfig {
     let mut config = case.config.clone();
     config.seed = seed;
     let bot = &mut config.bots[0];
@@ -536,12 +618,15 @@ fn run_micro(
     bot.squad_model = model.cloned();
     bot.squad_sampling_seed = sampling_seed;
     bot.squad_trace = true;
-    let episode = case
-        .prepared
-        .run_squad_policy_episode(&config)
-        .map_err(|err| format!("{} seed {seed} ({selector:?}): {err}", config.name))?;
-    let result = score(&episode, &config)?;
-    let [traces, _] = episode.traces;
+    config
+}
+
+fn score_squad_trial(
+    episode: &SquadPolicyEpisode,
+    config: &EpisodeConfig,
+) -> Result<SquadScore, String> {
+    let result = score(episode, config)?;
+    let traces = &episode.traces[0];
     if config.bots[0].platoon_policy == PlatoonPolicy::Legacy
         && (traces.is_empty()
             || traces
@@ -565,7 +650,7 @@ fn run_micro(
             config.name
         ));
     }
-    Ok((result, traces))
+    Ok(result)
 }
 
 #[derive(Serialize)]
@@ -680,6 +765,242 @@ fn measure_panel_headroom(
         interval,
         mean_gain_over_heuristic: mean(cases.iter().map(|row| row.gain_over_heuristic)),
         mean_gain_over_tactical: mean(cases.iter().map(|row| row.gain_over_tactical)),
+        cases,
+    })
+}
+
+#[derive(Serialize)]
+pub struct NativeHeadroomReport {
+    schema: &'static str,
+    interval: u64,
+    training: NativeHeadroomPanel,
+    development: NativeHeadroomPanel,
+}
+
+#[derive(Serialize)]
+struct NativeHeadroomPanel {
+    mean_eligible_oracle_gain: f32,
+    by_mission: [NativeMissionHeadroom; 4],
+    cases: Vec<NativeHeadroomCase>,
+}
+
+#[derive(Serialize)]
+struct NativeMissionHeadroom {
+    mission: MissionKind,
+    cases: usize,
+    identity_cases_with_free_choices: usize,
+    identity_free_choices: usize,
+    physically_distinct_cases: usize,
+    mean_eligible_oracle_gain: f32,
+}
+
+#[derive(Serialize)]
+struct NativeHeadroomCase {
+    source: PathBuf,
+    scenario: String,
+    seed: u64,
+    identity: SquadScore,
+    identity_motion: NativeMotionSummary,
+    fixed_modes: Vec<NativeHeadroomMode>,
+    eligible_oracle_mode: Option<SelectorPolicy>,
+    eligible_oracle_gain: f32,
+}
+
+#[derive(Serialize)]
+struct NativeHeadroomMode {
+    mode: SelectorPolicy,
+    score: SquadScore,
+    mission_regressed: bool,
+    motion: NativeMotionSummary,
+}
+
+#[derive(Default, Serialize)]
+struct NativeMotionSummary {
+    sampled_ticks: usize,
+    position_sha256: String,
+    visible_contact_poses: usize,
+    mean_visible_contact_in_weapon_ranges: Option<f32>,
+    matched_identity_poses: usize,
+    mean_position_difference_from_identity: Option<f32>,
+    max_position_difference_from_identity: Option<f32>,
+}
+
+fn summarize_native_motion(
+    samples: &[SquadMotionSample],
+    identity: &[SquadMotionSample],
+) -> NativeMotionSummary {
+    let mut bytes = Vec::new();
+    let mut contacts = Vec::new();
+    for sample in samples {
+        bytes.extend(sample.tick.0.to_le_bytes());
+        bytes.extend((sample.units.len() as u64).to_le_bytes());
+        for unit in &sample.units {
+            bytes.extend(unit.id.0.to_le_bytes());
+            bytes.extend(unit.position.x.to_le_bytes());
+            bytes.extend(unit.position.z.to_le_bytes());
+            contacts.extend(unit.nearest_visible_contact_in_weapon_ranges);
+        }
+    }
+    let matched = samples
+        .iter()
+        .zip(identity)
+        .filter(|(sample, reference)| sample.tick == reference.tick)
+        .flat_map(|(sample, reference)| {
+            sample.units.iter().filter_map(|unit| {
+                let index = reference
+                    .units
+                    .binary_search_by_key(&unit.id, |unit| unit.id)
+                    .ok()?;
+                Some(unit.position.distance(reference.units[index].position))
+            })
+        })
+        .collect::<Vec<_>>();
+    NativeMotionSummary {
+        sampled_ticks: samples.len(),
+        position_sha256: sha256(&bytes),
+        visible_contact_poses: contacts.len(),
+        mean_visible_contact_in_weapon_ranges: (!contacts.is_empty())
+            .then(|| mean(contacts.into_iter())),
+        matched_identity_poses: matched.len(),
+        mean_position_difference_from_identity: (!matched.is_empty())
+            .then(|| mean(matched.iter().copied())),
+        max_position_difference_from_identity: matched.into_iter().max_by(f32::total_cmp),
+    }
+}
+
+fn native_headroom_mode(
+    mode: SelectorPolicy,
+    identity: &SquadScore,
+    score: SquadScore,
+    motion: NativeMotionSummary,
+) -> NativeHeadroomMode {
+    NativeHeadroomMode {
+        mode,
+        mission_regressed: !retains_outcome(identity, &score),
+        score,
+        motion,
+    }
+}
+
+fn eligible_native_oracle<'a>(
+    identity: &SquadScore,
+    modes: &'a [NativeHeadroomMode],
+) -> Option<&'a NativeHeadroomMode> {
+    modes
+        .iter()
+        .filter(|mode| !mode.mission_regressed && mode.score.reward > identity.reward)
+        .max_by(|a, b| a.score.reward.total_cmp(&b.score.reward))
+}
+
+pub fn measure_native_headroom(
+    interval: u64,
+    platoon: &DensePolicy,
+) -> Result<NativeHeadroomReport, String> {
+    validate_frozen_platoon(platoon)?;
+    if !matches!(interval, 15 | 30) {
+        return Err("Squad selection interval must be 15 or 30 ticks".into());
+    }
+    let panel = |sources: &[&str], hold_source, seeds| {
+        let mut cases = Vec::new();
+        append_full_duration_panel(&mut cases, sources, hold_source, interval)?;
+        configure_delegated_cases(&mut cases, platoon, CombatExecution::Coordinated);
+        measure_native_headroom_panel(&cases, seeds)
+    };
+    Ok(NativeHeadroomReport {
+        schema: "ach-squad-native-headroom-v1",
+        interval,
+        training: panel(&TRAINING_SOURCES, HOLD_DELAY_TRAIN, TRAINING_SEEDS)?,
+        development: panel(
+            &DEVELOPMENT_SOURCES,
+            HOLD_DELAY_DEVELOPMENT,
+            DEVELOPMENT_SEEDS,
+        )?,
+    })
+}
+
+fn measure_native_headroom_panel(
+    cases: &[MicroCase],
+    seeds: [u64; 2],
+) -> Result<NativeHeadroomPanel, String> {
+    let identity_model = identity_model().map_err(display_err)?;
+    let teachers = counterfactual_teachers(&identity_model);
+    let matched: Vec<_> = cases
+        .iter()
+        .flat_map(|case| seeds.map(|seed| (case, seed)))
+        .collect();
+    let cases: Vec<_> = matched
+        .par_iter()
+        .map(|&(case, seed)| {
+            let run = |mode, model| {
+                // Every arm has the training selector outside of delegated authority.
+                let config =
+                    squad_trial_config(case, seed, SelectorPolicy::Tactical, Some(model), None);
+                let (episode, motion) = case
+                    .prepared
+                    .run_squad_policy_episode_with_motion(&config)
+                    .map_err(|err| format!("{} seed {seed} ({mode:?}): {err}", config.name))?;
+                Ok::<_, String>((score_squad_trial(&episode, &config)?, motion))
+            };
+            let (identity, identity_motion) = run(SelectorPolicy::Tactical, &identity_model)?;
+            let fixed_modes = BASELINES[2..]
+                .iter()
+                .copied()
+                .zip(&teachers)
+                .map(|(mode, actor)| {
+                    let (score, motion) = run(mode, actor)?;
+                    Ok(native_headroom_mode(
+                        mode,
+                        &identity,
+                        score,
+                        summarize_native_motion(&motion, &identity_motion),
+                    ))
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            let oracle = eligible_native_oracle(&identity, &fixed_modes);
+            Ok(NativeHeadroomCase {
+                source: case.source.clone(),
+                scenario: case.config.name.clone(),
+                seed,
+                eligible_oracle_mode: oracle.map(|result| result.mode),
+                eligible_oracle_gain: oracle
+                    .map_or(0.0, |result| result.score.reward - identity.reward),
+                identity,
+                identity_motion: summarize_native_motion(&identity_motion, &identity_motion),
+                fixed_modes,
+            })
+        })
+        .collect::<Result<_, String>>()?;
+    let by_mission = PRIOR_MISSIONS.map(|mission| {
+        let rows: Vec<_> = cases
+            .iter()
+            .filter(|row| row.identity.mission == mission)
+            .collect();
+        let free_choices =
+            |row: &&NativeHeadroomCase| row.identity.delegated_free_choices.unwrap_or(0);
+        NativeMissionHeadroom {
+            mission,
+            cases: rows.len(),
+            identity_cases_with_free_choices: rows
+                .iter()
+                .filter(|row| free_choices(row) > 0)
+                .count(),
+            identity_free_choices: rows.iter().map(free_choices).sum(),
+            physically_distinct_cases: rows
+                .iter()
+                .filter(|row| {
+                    row.fixed_modes.iter().any(|mode| {
+                        mode.motion
+                            .max_position_difference_from_identity
+                            .is_some_and(|distance| distance > 1e-3)
+                    })
+                })
+                .count(),
+            mean_eligible_oracle_gain: mean(rows.iter().map(|row| row.eligible_oracle_gain)),
+        }
+    });
+    Ok(NativeHeadroomPanel {
+        mean_eligible_oracle_gain: mean(cases.iter().map(|row| row.eligible_oracle_gain)),
+        by_mission,
         cases,
     })
 }
@@ -1233,19 +1554,53 @@ fn append_full_duration_cases(
 ) -> Result<(), String> {
     for source in sources {
         let source = PathBuf::from(source);
-        let mut config = load_scenario(&source)?;
-        config.name.push_str("-full-duration");
-        config.bots[0].cadences.squad = interval;
-        let prepared = PreparedEpisode::new(&config)
-            .map_err(|error| format!("{}: {error}", source.display()))?;
-        cases.push(MicroCase {
-            source,
-            homogeneous: false,
-            config,
-            prepared,
-        });
+        let config = load_scenario(&source)?;
+        cases.push(full_duration_case(source, config, interval)?);
     }
     Ok(())
+}
+
+fn append_full_duration_hold_delay(
+    cases: &mut Vec<MicroCase>,
+    source: &str,
+    interval: u64,
+) -> Result<(), String> {
+    let source = PathBuf::from(source);
+    let hold = load_scenario(&source)?;
+    let mut delay = hold.clone();
+    delay.name.push_str("-delay");
+    delay.bots[0].mission = MissionKind::Delay;
+    delay.bots[0].doctrine = Doctrine::Sacrifice;
+    cases.push(full_duration_case(source.clone(), hold, interval)?);
+    cases.push(full_duration_case(source, delay, interval)?);
+    Ok(())
+}
+
+fn full_duration_case(
+    source: PathBuf,
+    mut config: EpisodeConfig,
+    interval: u64,
+) -> Result<MicroCase, String> {
+    config.name.push_str("-full-duration");
+    config.bots[0].cadences.squad = interval;
+    let prepared =
+        PreparedEpisode::new(&config).map_err(|error| format!("{}: {error}", source.display()))?;
+    Ok(MicroCase {
+        source,
+        homogeneous: false,
+        config,
+        prepared,
+    })
+}
+
+fn append_full_duration_panel(
+    cases: &mut Vec<MicroCase>,
+    sources: &[&str],
+    hold_source: &str,
+    interval: u64,
+) -> Result<(), String> {
+    append_full_duration_cases(cases, sources, interval)?;
+    append_full_duration_hold_delay(cases, hold_source, interval)
 }
 
 fn train_in_arena(
@@ -1261,8 +1616,13 @@ fn train_in_arena(
     let (mut cases, mut development) = training_panels(bank, interval)?;
     if let Some((platoon, full_duration)) = platoon {
         if full_duration {
-            append_full_duration_cases(&mut cases, &TRAINING_SOURCES, interval)?;
-            append_full_duration_cases(&mut development, &DEVELOPMENT_SOURCES, interval)?;
+            append_full_duration_panel(&mut cases, &TRAINING_SOURCES, HOLD_DELAY_TRAIN, interval)?;
+            append_full_duration_panel(
+                &mut development,
+                &DEVELOPMENT_SOURCES,
+                HOLD_DELAY_DEVELOPMENT,
+                interval,
+            )?;
         }
         configure_delegated_cases(&mut cases, platoon, CombatExecution::Coordinated);
         configure_delegated_cases(&mut development, platoon, CombatExecution::Coordinated);
