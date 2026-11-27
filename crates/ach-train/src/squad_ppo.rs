@@ -633,7 +633,7 @@ pub struct TrainingReport {
     initial_development_cases: Vec<(String, u64, SquadScore)>,
     #[serde(skip_serializing_if = "Option::is_none")]
     initial_training_reference: Option<Vec<(String, u64, SquadScore)>>,
-    projection_bank_sha256: Option<String>,
+    pub projection_bank_sha256: Option<String>,
     pub assessment: Option<AssessmentReport>,
     pub selected_update: usize,
     pub updates: Vec<TrainingUpdate>,
@@ -644,6 +644,14 @@ fn greedy_panel(
     actor: &DensePolicy,
     seeds: [u64; 2],
 ) -> Result<Vec<(String, u64, SquadScore)>, String> {
+    greedy_trials(cases, actor, seeds).into_iter().collect()
+}
+
+fn greedy_trials(
+    cases: &[MicroCase],
+    actor: &DensePolicy,
+    seeds: [u64; 2],
+) -> Vec<Result<(String, u64, SquadScore), String>> {
     let matched: Vec<_> = cases
         .iter()
         .flat_map(|case| seeds.map(|seed| (case, seed)))
@@ -726,6 +734,45 @@ pub fn train_with_bank(
 ) -> Result<(DensePolicy, TrainingReport), String> {
     let bank = ProjectionBank::load(path)?;
     train_in_arena(updates, interval, Some(&bank))
+}
+
+fn assessment_panel(bank: &ProjectionBank, interval: u64) -> Result<Vec<MicroCase>, String> {
+    arena_cases(
+        &ASSESSMENT_SOURCES,
+        HOLD_DELAY_ASSESSMENT,
+        bank,
+        Split::Assessment,
+        interval,
+    )
+}
+
+pub fn preflight_assessment(interval: u64, path: &Path) -> Result<usize, String> {
+    let bank = ProjectionBank::load(path)?;
+    let cases = assessment_panel(&bank, interval)?;
+    let identity = identity_model().map_err(display_err)?;
+    let trials = greedy_trials(&cases, &identity, ASSESSMENT_SEEDS);
+    let total = trials.len();
+    let errors: Vec<_> = trials.into_iter().filter_map(Result::err).collect();
+    if !errors.is_empty() {
+        return Err(errors.join("\n"));
+    }
+    Ok(total)
+}
+
+pub fn assess_with_bank(
+    actor: &DensePolicy,
+    interval: u64,
+    path: &Path,
+    manifest_sha256: &str,
+) -> Result<AssessmentReport, String> {
+    validate_model(actor).map_err(display_err)?;
+    let bank = ProjectionBank::load(path)?;
+    if bank.sha256 != manifest_sha256 {
+        return Err("Squad projection bank changed between training and assessment".into());
+    }
+    let cases = assessment_panel(&bank, interval)?;
+    let identity = identity_model().map_err(display_err)?;
+    assess_arena(&cases, &identity, actor)
 }
 
 fn training_panels(
@@ -900,16 +947,6 @@ fn train_in_arena(
     }
     let (_, model) = best;
     validate_model(&model).map_err(display_err)?;
-    if let Some(bank) = bank {
-        let cases = arena_cases(
-            &ASSESSMENT_SOURCES,
-            HOLD_DELAY_ASSESSMENT,
-            bank,
-            Split::Assessment,
-            interval,
-        )?;
-        report.assessment = Some(assess_arena(&cases, &identity, &model)?);
-    }
     Ok((model, report))
 }
 

@@ -31,12 +31,30 @@ fn run() -> Result<(), String> {
             let interval = number(rest.get(1), 15)?;
             let output = Path::new(output);
             fs::create_dir(output).map_err(|err| format!("create {}: {err}", output.display()))?;
-            let (actor, report) = match rest.get(2) {
+            let bank = rest.get(2);
+            let (actor, mut report) = match bank {
                 Some(bank) => squad_ppo::train_with_bank(updates, interval, Path::new(bank))?,
                 None => squad_ppo::train(updates, interval)?,
             };
+            write_json(&output.join("best-policy.json"), &actor)?;
+            let assessment = bank.zip(report.projection_bank_sha256.as_deref()).map(
+                |(path, pin)| squad_ppo::assess_with_bank(&actor, interval, Path::new(path), pin),
+            ).transpose();
+            let error = match assessment {
+                Ok(assessment) => {
+                    report.assessment = assessment;
+                    None
+                }
+                Err(error) => Some(error),
+            };
             write_json(&output.join("training.json"), &report)?;
-            write_json(&output.join("best-policy.json"), &actor)
+            error.map_or(Ok(()), Err)
+        }
+        [command, bank, interval] if command == "preflight" => {
+            let interval = number(Some(interval), 15)?;
+            let cases = squad_ppo::preflight_assessment(interval, Path::new(bank))?;
+            println!("Validated {cases} held-out Squad cases with the identity actor.");
+            Ok(())
         }
         [command, platoon, squad, output] if command == "ground" => {
             let (platoon_model, platoon_sha256) = load_policy(Path::new(platoon))?;
@@ -58,7 +76,7 @@ fn run() -> Result<(), String> {
             }
             Ok(())
         }
-        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30] [projection-bank.json]\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json]\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>".into()),
+        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30] [projection-bank.json]\n  ach-squad-train preflight <projection-bank.json> <15|30>\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json]\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>".into()),
     }
 }
 
