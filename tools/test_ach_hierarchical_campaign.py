@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import tempfile
 import unittest
 from unittest import mock
@@ -26,6 +27,16 @@ class GroundingGateTests(unittest.TestCase):
     def test_one_independent_gain_can_promote_only_that_actor(self):
         report = campaign.score_panel(self.panel((10, 12, 10, 12)))
         self.assertEqual(report["promote"], ["operations"])
+
+    def test_quartermaster_only_does_not_require_scripted_operations_choices(self):
+        panel = self.panel((10, 10, 12, 12))
+        for row in panel:
+            for arm in row.values():
+                arm["operations_choices"] = 0
+        report = campaign.score_panel(panel, candidate_layers=("quartermaster",))
+        self.assertEqual(report["promote"], ["quartermaster"])
+        panel[0]["both"]["investment_choices"] = 0
+        self.assertEqual(campaign.score_panel(panel, candidate_layers=("quartermaster",))["promote"], [])
 
     def test_joint_regression_or_missing_evidence_keeps_bundle(self):
         for field, value in (("audit", {"disposition": "incomplete"}), ("casualties", 2),
@@ -172,6 +183,26 @@ class GroundingGateTests(unittest.TestCase):
         self.assertEqual(state, "diagnostic")
         self.assertEqual(decision["eligible"], ["quartermaster"])
 
+    def test_warmed_quartermaster_must_select_a_changed_trained_actor(self):
+        fit = {
+            "holdout": {"candidate": {"mean_score": 2}, "teacher": {"mean_score": 1}},
+            "warm_start_sha256": "frozen-input",
+            "native_retention": {"selected_update": 2},
+            "selected_actor_changed": False,
+        }
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+
+            def finish():
+                return campaign.finish_grounding(
+                    root, root / "active.json", None, {}, {"quartermaster": fit},
+                    {"promote": ["quartermaster"]}, True, True, 0,
+                )[1]
+
+            self.assertEqual(finish()["eligible"], [])
+            fit["selected_actor_changed"] = True
+            self.assertEqual(finish()["eligible"], ["quartermaster"])
+
     def test_active_bundle_has_compare_before_publish(self):
         with tempfile.TemporaryDirectory() as scratch:
             bundle = Path(scratch) / "active.json"
@@ -194,6 +225,20 @@ class GroundingGateTests(unittest.TestCase):
             self.assertFalse(register("same-map", 2, "a"))
             self.assertFalse(register("same-seed", 1, "b"))
             self.assertTrue(register("independent", 3, "c"))
+
+    def test_renamed_terrain_remains_exposed_to_fresh_campaigns(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            bundle = root / "active.json"
+            def reserve(name, seed, height):
+                path = root / f"{name}.json"
+                path.write_text(json.dumps(dict(map_name=name, content_hash=name, heights=[height])))
+                cases = {name: ({"seed": seed, "map_path": str(path)}, {"map_path": campaign.sha256(path)})}
+                return campaign.reserve_panel(bundle, root / name, cases)
+
+            self.assertTrue(reserve("first", 1, 20))
+            self.assertFalse(reserve("renamed", 2, 20))
+            self.assertTrue(reserve("different", 3, 21))
 
 
 if __name__ == "__main__":

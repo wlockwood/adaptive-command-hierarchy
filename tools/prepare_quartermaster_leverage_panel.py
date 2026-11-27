@@ -1,4 +1,4 @@
-"""Seal a four-case diagnostic of redundant turret spending in native openings."""
+"""Seal prospectively declared native panels for redundant turret spending."""
 from __future__ import annotations
 
 import argparse
@@ -20,9 +20,13 @@ else:
 
 
 SCHEMA = 'ach-quartermaster-leverage-panel-v1'
+QUALIFICATION_SCHEMA = 'ach-quartermaster-qualification-panel-v1'
 SEED_BASE = 20261127070200
+SHORT_SEED_BASE = 20261127070300
+QUALIFICATION_SEED_BASE = 20261127070400
 WINDOW_FIRST = 4320
 WINDOW_LAST = 7400
+SHORT_WINDOW_LAST = 5310
 MARGIN = 16.0
 HOST_DEFENSE_DISTANCE = 300.0
 PRECEDENT = ROOT / 'examples/bar-opening/placement/layout0-fortress.json'
@@ -64,8 +68,56 @@ LAYOUTS = (
     ),
 )
 
+EAST_WAVES = ('armpw', 'armwar', 'armflea', 'armflea')
+SHORT_DIAGNOSTIC_LAYOUTS = (
+    DefenseLayout(
+        OpeningLayout('northeast-saddle', ((2928, 3072), (3488, 1392)),
+                      ((2960, 2752), (3440, 1696)), ('north', 'south'),
+                      (3296, 2320, 36), (4120, 5050, 7860, 8100), None,
+                      'A light unit approaches the existing north tower before the delayed medium wave.'),
+        (3184, 2832), EAST_WAVES,
+    ),
+    DefenseLayout(
+        OpeningLayout('inner-shelf', ((2608, 2720), (3504, 1200)),
+                      ((2672, 2448), (3440, 1520)), ('north', 'south'),
+                      (3032, 2128, -35), (4060, 5110, 7920, 8160), None,
+                      'An offset light approach precedes the medium wave at the covered east flank.'),
+        (2880, 2512), EAST_WAVES,
+    ),
+)
+QUALIFICATION_LAYOUTS = (
+    DefenseLayout(
+        OpeningLayout('north-bench', ((3152, 3088), (3600, 1456)),
+                      ((3184, 2768), (3520, 1760)), ('north', 'south'),
+                      (3376, 2400, 30), (4120, 5050, 7860, 8100), None,
+                      'A shallow north approach to the forward tower separates a light contact from its medium follower.'),
+        (3408, 2848), EAST_WAVES,
+    ),
+    DefenseLayout(
+        OpeningLayout('midland-fold', ((2320, 2752), (3280, 1328)),
+                      ((2384, 2480), (3216, 1648)), ('north', 'south'),
+                      (2832, 2208, -31), (4240, 5170, 7980, 8220), None,
+                      'An oblique approach crosses the tower arc at the center fold of the map.'),
+        (2592, 2544), EAST_WAVES,
+    ),
+    DefenseLayout(
+        OpeningLayout('west-step', ((912, 2496), (2816, 2400)),
+                      ((1216, 2544), (2512, 2464)), ('east', 'west'),
+                      (1784, 2624, 43), (4000, 4930, 7740, 7980), None,
+                      'The opposing light and medium units cross a low step toward the west industrial lane.'),
+        (1104, 2776), EAST_WAVES,
+    ),
+    DefenseLayout(
+        OpeningLayout('southward-basin', ((2176, 960), (1024, 2544)),
+                      ((2112, 1232), (1360, 2496)), ('south', 'east'),
+                      (1704, 1792, -44), (4360, 5290, 8100, 8340), None,
+                      'A south-facing tower covers the economy during a longer diagonal approach.'),
+        (1904, 1168), EAST_WAVES,
+    ),
+)
 
-def actors():
+
+def actors(last_tick=WINDOW_LAST):
     contract = dict(schema_version=1, feature_schema='ach-opening-investment-v1',
                     input_names=list(INPUTS), action_names=list(ACTIONS))
     row = len(INPUTS) + 1
@@ -82,7 +134,7 @@ def actors():
     gates = (
         ('baseline_llt', 0.5, 16.0),
         ('tick_fraction', (WINDOW_FIRST - 0.5) / HORIZON, clock_slope),
-        ('tick_fraction', (WINDOW_LAST + 0.5) / HORIZON, -clock_slope),
+        ('tick_fraction', (last_tick + 0.5) / HORIZON, -clock_slope),
         ('llt_count_scale', one_tower / 2, 256.0),
         ('contacts_near_assets_scale', one_tower / 2, 256.0),
         ('contacts_near_assets_scale', (two_contacts + three_contacts) / 2, -256.0),
@@ -152,7 +204,18 @@ def author_defense(layout, recipe, units):
     return scenario, world, evidence
 
 
-def build_payloads(catalog_bytes, ledger_bytes, *, exposed_maps=(), exposed_seeds=(), exposed_geometry=()):
+def build_payloads(catalog_bytes, ledger_bytes, *, short_diagnostic=False, qualification=False,
+                   exposed_maps=(), exposed_seeds=(), exposed_geometry=()):
+    if short_diagnostic and qualification:
+        raise ValueError('select either the short diagnostic or the qualification panel')
+    if qualification:
+        family, seed_base = QUALIFICATION_LAYOUTS, QUALIFICATION_SEED_BASE
+    elif short_diagnostic:
+        family, seed_base = SHORT_DIAGNOSTIC_LAYOUTS, SHORT_SEED_BASE
+    else:
+        family, seed_base = LAYOUTS, SEED_BASE
+    last_tick = SHORT_WINDOW_LAST if short_diagnostic or qualification else WINDOW_LAST
+    seeds_per_layout = 1 if qualification else 2
     maps, seeds, geometries = set(exposed_maps), set(exposed_seeds), set(exposed_geometry)
     for row in json.loads(ledger_bytes):
         maps.update(row['maps'])
@@ -162,26 +225,27 @@ def build_payloads(catalog_bytes, ledger_bytes, *, exposed_maps=(), exposed_seed
     units = json.loads(catalog_bytes)['unit_catalog']
     payloads = {catalog: catalog_bytes}
     actor_pins = {}
-    for name, model in zip(('identity', 'preference'), actors(), strict=True):
-        path = f'actors/{name}.json'
-        payloads[path] = compact(model) + b'\n'
-        actor_pins[name] = dict(path=path, sha256=sha256(payloads[path]))
+    if not qualification:
+        for name, model in zip(('identity', 'preference'), actors(last_tick), strict=True):
+            path = f'actors/{name}.json'
+            payloads[path] = compact(model) + b'\n'
+            actor_pins[name] = dict(path=path, sha256=sha256(payloads[path]))
     recipe = load_opening_recipe()
     cases, layouts = [], {}
-    for index, layout in enumerate(LAYOUTS):
+    for index, layout in enumerate(family):
         scenario, world, evidence = author_defense(layout, recipe, units)
         name = layout.opening.name
         layouts[name] = evidence
         world_bytes = compact(world) + b'\n'
         map_hash, geography = sha256(world_bytes), map_geometry_sha256(world)
-        pair = [SEED_BASE + 2 * index + offset for offset in (1, 2)]
-        if map_hash in maps or geography in geometries or seeds.intersection(pair):
+        local_seeds = [seed_base + seeds_per_layout * index + offset for offset in range(1, seeds_per_layout + 1)]
+        if map_hash in maps or geography in geometries or seeds.intersection(local_seeds):
             raise ValueError(f'Quartermaster leverage layout {name} was already exposed')
         maps.add(map_hash)
         geometries.add(geography)
-        seeds.update(pair)
-        for offset, seed in enumerate(pair, 1):
-            case = f'{name}-{offset}'
+        seeds.update(local_seeds)
+        for offset, seed in enumerate(local_seeds, 1):
+            case = name if qualification else f'{name}-{offset}'
             folder = f'transfer/{case}'
             scenario_path, map_path = f'{folder}/scenario.json', f'{folder}/map.json'
             payloads[scenario_path] = compact(dict(scenario, name=f'Quartermaster leverage {case}', seed=seed)) + b'\n'
@@ -190,13 +254,20 @@ def build_payloads(catalog_bytes, ledger_bytes, *, exposed_maps=(), exposed_seed
                               scenario_sha256=sha256(payloads[scenario_path]), map=map_path,
                               map_sha256=map_hash, map_geometry_sha256=geography, catalog=catalog,
                               catalog_sha256=sha256(catalog_bytes)))
-    manifest = dict(schema=SCHEMA, diagnostic_only=True, max_native_calls=2 * len(cases), cases=cases,
-                    actors=actor_pins, layouts=layouts, exposure_ledger_sha256=sha256(ledger_bytes),
+    manifest = dict(schema=QUALIFICATION_SCHEMA if qualification else SCHEMA,
+                    diagnostic_only=not qualification,
+                    max_native_calls=(4 if qualification else 2) * len(cases), cases=cases,
+                    layouts=layouts, exposure_ledger_sha256=sha256(ledger_bytes),
                     opening_recipe_sha256=sha256(RECIPE.read_bytes()),
                     authored_turret_precedent_sha256=sha256(PRECEDENT.read_bytes()),
                     preference=dict(action='defer', teacher='llt', first_tick=WINDOW_FIRST,
-                                    last_tick=WINDOW_LAST, minimum_existing_llt=1,
+                                    last_tick=last_tick, minimum_existing_llt=1,
                                     maximum_contacts_near_assets=2))
+    if not qualification:
+        manifest['actors'] = actor_pins
+    if short_diagnostic or qualification:
+        manifest['timing_basis'] = ('Both exposed East-Shelf seeds produced low-pressure LLT offers at '
+                                    '4680–5130. The regressing seed offered LLT again at 6120–6660.')
     payloads['manifest.json'] = compact(manifest) + b'\n'
     return payloads
 
@@ -206,20 +277,25 @@ def main():
     parser.add_argument('--runs-root', required=True, type=Path)
     parser.add_argument('--exposure-ledger', required=True, type=Path)
     parser.add_argument('--out', required=True, type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--short-diagnostic', action='store_true', help='Seal the early-wave counterfactual panel')
+    mode.add_argument('--qualification', action='store_true', help='Seal a distinct four-map native qualification panel')
     args = parser.parse_args()
     if args.out.exists():
         raise FileExistsError(f'refusing to replace existing panel directory {args.out}')
     runs = args.runs_root.resolve(strict=True)
     if not runs.is_dir():
         raise ValueError('Runs root must be a directory')
-    payloads = build_payloads(CATALOG.read_bytes(), args.exposure_ledger.read_bytes(), **retained_exposures(runs))
+    payloads = build_payloads(CATALOG.read_bytes(), args.exposure_ledger.read_bytes(),
+                              short_diagnostic=args.short_diagnostic, qualification=args.qualification,
+                              **retained_exposures(runs))
     args.out.mkdir()
     for name, data in payloads.items():
         path = args.out / name
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open('xb') as stream:
             stream.write(data)
-    print(f'Sealed four diagnostic case-seeds in {args.out / "manifest.json"}')
+    print(f'Sealed four case-seeds in {args.out / "manifest.json"}')
 
 
 if __name__ == '__main__':

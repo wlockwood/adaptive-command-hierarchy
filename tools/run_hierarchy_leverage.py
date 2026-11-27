@@ -77,9 +77,11 @@ def assess_leverage(out, results, layer="operations"):
         else:
             reference, trials = [read(Path(result["result"]))["sides"][0]["investment_decisions"]
                                  for result in (left, right)]
-            comparison["overrides"] = [{key: row[key] for key in ("tick", "action", "teacher_action", "mask", "job")}
-                                       for row in trials if row["action"] != row["teacher_action"]]
-            committed = [[(row["tick"], row["action"], row["job"]) for row in rows if row["job"] is not None]
+            comparison["overrides"] = [dict(
+                {key: row[key] for key in ("tick", "action", "teacher_action", "mask")},
+                job=row.get("job"),
+            ) for row in trials if row["action"] != row["teacher_action"]]
+            committed = [[(row["tick"], row["action"], row["job"]) for row in rows if row.get("job") is not None]
                          for rows in (reference, trials)]
             comparison["executed_different_work"] = committed[0] != committed[1]
         if any(row["action"] != row["teacher_action"] for row in reference):
@@ -153,22 +155,33 @@ def diagnose(opening, manifest, out, deadline, data):
                     raise TimeoutError("Operations diagnostic time or disk cutoff")
                 time.sleep(0.25)
             if code:
-                raise RuntimeError(f"Operations diagnostic command failed, see {logs}")
+                raise RuntimeError(f"{layer} diagnostic command failed, see {logs}")
         finally:
             process.stop()
 
     matrix = out / "native"
     actors = {key: (actor, None) if layer == "operations" else (None, actor)
               for key, actor in models.items()}
-    results, receipt = execute_matrix(opening, matrix, frozen, actors, command,
-                                      [f"compare one predeclared legal {layer} counterfactual"],
-                                      before_execution=charge)
-    report = assess_leverage(matrix, results, layer)
-    persist(out / "report.json", dict(schema=f"ach-{layer}-native-leverage-v1", diagnostic_only=True,
-                                     panel_sha256=pin, before=before, after=reserve(),
-                                     **receipt, **report))
-    if not any(scratch.iterdir()):
-        scratch.rmdir()
+    try:
+        results, receipt = execute_matrix(opening, matrix, frozen, actors, command,
+                                          [f"compare one predeclared legal {layer} counterfactual"],
+                                          before_execution=charge)
+        report = assess_leverage(matrix, results, layer)
+        persist(out / "report.json", dict(schema=f"ach-{layer}-native-leverage-v1", diagnostic_only=True,
+                                         panel_sha256=pin, before=before, after=reserve(),
+                                         **receipt, **report))
+    except (OSError, RuntimeError, ValueError, KeyError) as error:
+        ledger, progress = (matrix / name for name in ("qualification.ledger.jsonl", "progress.json"))
+        persist(out / "failure.json", {
+            "error": str(error), "eligible": False, "panel_sha256": pin,
+            "registered_calls": len(ledger.read_bytes().splitlines()) if ledger.exists() else 0,
+            "completed_calls": sum(map(len, read(progress).values())) if progress.exists() else 0,
+            "before": before, "after": reserve(),
+        })
+        raise
+    finally:
+        if not any(scratch.iterdir()):
+            scratch.rmdir()
     return report
 
 

@@ -18,7 +18,8 @@ use std::{
 
 const HELP: &str = "ach-quartermaster-sandbox --out NEW_DIR [--fixtures DIR] [--seed N]
     [--updates N] [--batch N] [--holdout N] [--benchmark-pairs N] [--assembly-seconds N]
-    [--decision-seconds N] [--native-retention FILE] [--offer-calibration native-llt]
+    [--decision-seconds N] [--native-retention FILE] [--initial-actor FILE]
+    [--offer-calibration native-llt]
 
 ach-quartermaster-sandbox --out NEW_TRACE.json --trace-observations ACTOR.json
     [--fixtures DIR] [--seed ORIGINAL_TRAINING_SEED] [--holdout N] [--assembly-seconds N]
@@ -30,6 +31,7 @@ an OpeningHost actor, PPO checkpoint and report. Uses the one-second tabletop.
 With --assembly-seconds, force becomes available after release and assembly.
 With --decision-seconds, set the investment poll interval (default 5 seconds).
 With --native-retention, select a sandbox checkpoint that retains the historical choices in FILE.
+With --initial-actor, start from a frozen actor that matches every required native-retention witness.
 With --offer-calibration native-llt, model turret offers under observed asset pressure and the
 remaining work horizon. Omit the option to reproduce historical tabletop observations.
 The trace mode runs the fixed actor on the greedy holdout and exports decision evidence without fitting.
@@ -181,6 +183,31 @@ fn trace_observations(
     )
 }
 
+fn starting_actor(
+    warm_start: Option<&[u8]>,
+    retention: Option<&NativeRetention>,
+) -> Result<DensePolicy, String> {
+    let actor = if let Some(bytes) = warm_start {
+        if retention.is_none() {
+            return Err("--initial-actor requires --native-retention".into());
+        }
+        let actor = serde_json::from_slice(bytes).map_err(|error| error.to_string())?;
+        opening_investment::validate_model(&actor).map_err(|error| error.to_string())?;
+        actor
+    } else {
+        opening_investment::identity_model_with_margin(0.7).map_err(|error| error.to_string())?
+    };
+    if let Some(retention) = retention
+        && !retention.accepts(&actor, opening_investment::model_logits_f64)?
+    {
+        return Err(
+            "Quartermaster initial actor does not reproduce the native retention observations"
+                .into(),
+        );
+    }
+    Ok(actor)
+}
+
 fn run() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args.is_empty() || args == ["--help"] {
@@ -226,6 +253,11 @@ fn run() -> Result<(), String> {
         .map(fs::read)
         .transpose()
         .map_err(|error| error.to_string())?;
+    let warm_start_bytes = flags
+        .remove("--initial-actor")
+        .map(fs::read)
+        .transpose()
+        .map_err(|error| error.to_string())?;
     if let Some(flag) = flags.keys().next() {
         return Err(format!("unknown flag {flag}"));
     }
@@ -238,9 +270,11 @@ fn run() -> Result<(), String> {
         scenarios = scenarios.with_native_llt_offers();
     }
     if let Some(actor) = trace_actor {
+        if warm_start_bytes.is_some() {
+            return Err("--initial-actor is a training option".into());
+        }
         return trace_observations(&scenarios, &output, &actor, seed, holdout);
     }
-    let initial = opening_investment::identity_model_with_margin(0.7).map_err(|e| e.to_string())?;
     let retention = retention_bytes
         .as_deref()
         .map(|bytes| {
@@ -252,13 +286,7 @@ fn run() -> Result<(), String> {
             )
         })
         .transpose()?;
-    if let Some(profile) = &retention
-        && !profile.accepts(&initial, opening_investment::model_logits_f64)?
-    {
-        return Err(
-            "Quartermaster identity does not reproduce the native retention observations".into(),
-        );
-    }
+    let initial = starting_actor(warm_start_bytes.as_deref(), retention.as_ref())?;
     let critic = DensePolicy::zeroed(
         opening_investment::INVESTMENT_SCHEMA,
         initial.input_names.clone(),
@@ -283,6 +311,9 @@ fn run() -> Result<(), String> {
         .map_err(|error| format!("create fresh {}: {error}", output.display()))?;
     if let Some(bytes) = &retention_bytes {
         write_new(&output.join("native-retention.json"), bytes)?;
+    }
+    if let Some(bytes) = &warm_start_bytes {
+        write_new(&output.join("initial-actor.json"), bytes)?;
     }
 
     let benchmark_seed = seed ^ 0xF14A_448B_D6DF_68AC;
@@ -394,6 +425,8 @@ fn run() -> Result<(), String> {
         "armada_catalog_sha256": scenarios.catalog_sha256(),
         "actor_sha256": sha256(actor.as_bytes()),
         "initial_actor_sha256": sha256(initial.to_json().map_err(|e| e.to_string())?.as_bytes()),
+        "warm_start_sha256": warm_start_bytes.as_deref().map(sha256),
+        "selected_actor_changed": state.updates() > 0 && state.actor() != &initial,
         "checkpoint_sha256": sha256(checkpoint.as_bytes()),
         "ppo": config,
         "training": {
@@ -431,4 +464,56 @@ fn run() -> Result<(), String> {
         teacher.mean_score,
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn warm_start_must_match_every_frozen_retention_choice() {
+        let ordinary = starting_actor(None, None).unwrap();
+        assert_eq!(
+            ordinary,
+            opening_investment::identity_model_with_margin(0.7).unwrap()
+        );
+        let actor = opening_investment::zeroed_model(0).unwrap();
+        let bytes = actor.to_json().unwrap();
+        assert!(
+            starting_actor(Some(bytes.as_bytes()), None)
+                .unwrap_err()
+                .contains("requires")
+        );
+        let mut inputs = vec![0.0; opening_investment::FEATURE_COUNT];
+        inputs[26] = 1.0;
+        let profile = |action| {
+            NativeRetention::parse(
+                &serde_json::to_vec(&json!({
+                    "schema": "ach-native-policy-retention-v1",
+                    "feature_schema": opening_investment::INVESTMENT_SCHEMA,
+                    "witnesses": [{"inputs": inputs, "mask": [true, false, false, true], "teacher_action": action}],
+                })).unwrap(),
+                opening_investment::INVESTMENT_SCHEMA,
+                opening_investment::FEATURE_COUNT,
+                opening_investment::ACTION_COUNT,
+            ).unwrap()
+        };
+        let retain_defer = profile(opening_investment::ACTION_DEFER);
+        assert_eq!(
+            starting_actor(Some(bytes.as_bytes()), Some(&retain_defer)).unwrap(),
+            actor
+        );
+        assert!(
+            starting_actor(None, Some(&retain_defer))
+                .unwrap_err()
+                .contains("does not reproduce")
+        );
+        let retain_llt = profile(opening_investment::ACTION_LLT);
+        assert!(
+            starting_actor(Some(bytes.as_bytes()), Some(&retain_llt))
+                .unwrap_err()
+                .contains("does not reproduce")
+        );
+        assert!(starting_actor(Some(b"{}"), Some(&retain_defer)).is_err());
+    }
 }

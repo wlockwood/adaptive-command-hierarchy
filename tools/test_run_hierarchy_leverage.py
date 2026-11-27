@@ -32,3 +32,24 @@ class OperationsLeverageTests(unittest.TestCase):
             self.assertTrue(assess_leverage(out, pairs)["eligible"])
             learned["successful_objectives"] = []
             self.assertFalse(assess_leverage(out, pairs)["eligible"])
+
+    def test_deferred_investment_trace_can_omit_its_uncommitted_job(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            outcomes = {}
+            for arm, action, score in (("identity", 3, 1.0), ("preference", 0, 1.1)):
+                folder = out / "case" / arm
+                folder.mkdir(parents=True)
+                (folder / "delivery-source-trace.json").write_text('{"events": []}')
+                observation = dict(tick=1, action=action, teacher_action=3,
+                                   mask=[True, False, False, True])
+                if action == 3:
+                    observation["job"] = 11
+                path = folder / "result.json"
+                path.write_text(json.dumps({"sides": [{"investment_decisions": [observation]}]}))
+                outcomes[arm] = dict(score=score, successful_objectives=[], casualty_metal=0,
+                                     audit={"disposition": "verified"}, resource_violations=[],
+                                     unresolved_objective_targets=[], result=str(path))
+            report = assess_leverage(out, {"case": outcomes}, "quartermaster")
+            self.assertTrue(report["eligible"])
+            self.assertIsNone(report["cases"]["case"]["overrides"][0]["job"])

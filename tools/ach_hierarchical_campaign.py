@@ -19,6 +19,7 @@ if __package__:
         ARMS, LAYERS, MIN_PROMOTION_CASES, evaluate, freeze_cases, read, score_panel, sha256,
     )
     from .overnight_fixed_training import persist
+    from .prepare_squad_grounding_panel import map_geometry_sha256
     from .resilient_training_process import OwnedProcess
     from .resilient_training_state import OutputLock
 else:
@@ -27,6 +28,7 @@ else:
         ARMS, LAYERS, MIN_PROMOTION_CASES, evaluate, freeze_cases, read, score_panel, sha256,
     )
     from overnight_fixed_training import persist
+    from prepare_squad_grounding_panel import map_geometry_sha256
     from resilient_training_process import OwnedProcess
     from resilient_training_state import OutputLock
 
@@ -75,23 +77,31 @@ def publish_bundle(path, expected, bundle):
         persist(path, bundle)
 
 
-def reserve_panel(bundle_path, output, cases):
+def reserve_panel(bundle_path, output, cases, *, exposure_ledger_sha256=None):
     """Precharge map/seed identities before native work, including interrupted runs."""
     history = bundle_path.with_suffix(".grounding-panels.json")
     history.parent.mkdir(parents=True, exist_ok=True)
     with OutputLock(history.with_suffix(".lock")):
+        if exposure_ledger_sha256 is not None and sha256(history) != exposure_ledger_sha256:
+            raise ValueError("exposure ledger changed after qualification panel authoring")
         previous = read(history) if history.exists() else []
         maps = {inputs["map_path"] for _, inputs in cases.values()}
+        geometries = {map_geometry_sha256(read(Path(config["map_path"])))
+                      for config, _ in cases.values() if "map_path" in config}
         seeds = {config["seed"] for config, _ in cases.values()}
-        fresh = not any(maps.intersection(row["maps"]) or seeds.intersection(row["seeds"]) for row in previous)
-        previous.append(dict(campaign=str(output), maps=sorted(maps), seeds=sorted(seeds)))
+        fresh = not any(maps.intersection(row["maps"]) or seeds.intersection(row["seeds"])
+                        or geometries.intersection(row.get("geometries", [])) for row in previous)
+        previous.append(dict(campaign=str(output), maps=sorted(maps), seeds=sorted(seeds),
+                             geometries=sorted(geometries)))
         persist(history, previous)
         return fresh
 
 
 def load_artifact(layer, entry, parent):
     files = {}
-    for name in ("actor", "checkpoint"):
+    for name in ("actor", "checkpoint", "report"):
+        if name == "report" and name not in entry:
+            continue
         path = (parent / entry[name]).resolve(strict=True)
         if sha256(path) != entry[f"{name}_sha256"]:
             raise ValueError(f"{layer} {name} hash mismatch: {path}")
@@ -101,6 +111,35 @@ def load_artifact(layer, entry, parent):
             or checkpoint["schema"] != CHECKPOINT_SCHEMAS[layer] or checkpoint["actor"] != actor):
         raise ValueError(f"{layer} actor schema or checkpoint mismatch: {files['actor']}")
     return actor
+
+
+def freeze_campaign_panel(fixtures, destination):
+    manifest = fixtures / "manifest.json"
+    if not manifest.exists():
+        return freeze_cases(fixtures, destination), None
+    panel = read(manifest)
+    if panel.get("diagnostic_only") is True:
+        raise ValueError("a diagnostic panel cannot be used for a training campaign")
+    if panel.get("schema") != "ach-quartermaster-qualification-panel-v1":
+        return freeze_cases(fixtures, destination), None
+    if panel["diagnostic_only"] is not False or panel["max_native_calls"] != 16:
+        raise ValueError("expected a sealed 16-call Quartermaster qualification panel")
+    frozen = freeze_cases(fixtures, destination, investment_opportunities={})
+    declared = {case["case_id"]: case for case in panel["cases"]}
+    if len(frozen) != 4 or set(frozen) != set(declared):
+        raise ValueError("the frozen cases differ from the declared Quartermaster panel")
+    geometries = set()
+    for name, (config, pins) in frozen.items():
+        case = declared[name]
+        geometry = map_geometry_sha256(read(Path(config["map_path"])))
+        if (config["seed"] != case["seed"] or pins != {
+                "scenario": case["scenario_sha256"], "map_path": case["map_sha256"],
+                "catalog_path": case["catalog_sha256"]} or geometry != case["map_geometry_sha256"]):
+            raise ValueError(f"Quartermaster qualification pins changed: {name}")
+        geometries.add(geometry)
+    if len(geometries) != len(frozen):
+        raise ValueError("Quartermaster qualification requires physically distinct terrains")
+    return frozen, {"sha256": sha256(manifest), "ledger_sha256": panel["exposure_ledger_sha256"]}
 
 
 def load_bundle(path, snapshot):
@@ -207,12 +246,26 @@ def finish_grounding(output, bundle_path, expected, artifact_entries, training_r
     if "quartermaster" in training_reports:
         qm = training_reports["quartermaster"]["holdout"]
         held_out["quartermaster"] = qm["candidate"]["mean_score"] - qm["teacher"]["mean_score"]
-    eligible = [layer for layer in grounding["promote"] if held_out.get(layer, 0.0) > 0]
+    qm_fit = training_reports.get("quartermaster", {})
+    qm_warm_start_only = bool(qm_fit.get("warm_start_sha256") and (
+        (qm_fit.get("native_retention") or {}).get("selected_update", 0) <= 0
+        or qm_fit.get("selected_actor_changed") is not True
+    ))
+    ops_fit = training_reports.get("operations", {})
+    ops_warm_start_only = bool(ops_fit.get("warm_start_sha256") and ops_fit.get("selected_update", 0) <= 0)
+    untrained = {layer for layer, unchanged in (("operations", ops_warm_start_only),
+                                                ("quartermaster", qm_warm_start_only)) if unchanged}
+    eligible = [layer for layer in grounding["promote"] if held_out.get(layer, 0.0) > 0
+                and layer not in untrained]
     winners = eligible if new_to_bundle and not analysis_only else []
     report_path = output / "grounding/report.json"
     decision = dict(eligible=eligible, sandbox_holdout_deltas=held_out,
                     grounding_report=str(report_path), strategy="sandbox_only",
                     new_to_bundle=new_to_bundle, analysis_only=analysis_only)
+    if qm_fit.get("warm_start_sha256"):
+        decision["quartermaster_updated_from_warm_start"] = not qm_warm_start_only
+    if ops_fit.get("warm_start_sha256"):
+        decision["operations_updated_from_warm_start"] = not ops_warm_start_only
     if winners:
         if time.time() >= deadline:
             raise TimeoutError("campaign cutoff reached before promotion")
@@ -254,7 +307,9 @@ def run_campaign(args, output, bundle_path, deadline):
         if expected is not None:
             (output / "baseline-bundle.json").write_bytes(expected)
         stage("freezing_inputs")
-        cases = freeze_cases(args.fixtures, output / "held-out")
+        cases, sealed_panel = freeze_campaign_panel(args.fixtures, output / "held-out")
+        if sealed_panel is not None and args.layers != "quartermaster":
+            raise ValueError("the sealed Quartermaster panel requires --layers quartermaster")
         if not args.analysis_only and len(cases) < MIN_PROMOTION_CASES:
             raise ValueError("promotion requires at least four matched cases; use --analysis-only for smaller panels")
         qm_fixtures = output / "quartermaster-fixtures"
@@ -263,12 +318,13 @@ def run_campaign(args, output, bundle_path, deadline):
         if args.operations_calibration is not None:
             operations_calibration = output / "operations-delivery-calibration.json"
             shutil.copyfile(args.operations_calibration, operations_calibration)
-        warm_start = None
-        warm_start_pin = None
-        if args.operations_warm_start is not None:
-            warm_start = output / "operations-initial-actor.json"
-            shutil.copyfile(args.operations_warm_start, warm_start)
-            warm_start_pin = sha256(warm_start)
+        warm_starts = {}
+        for layer in LAYERS:
+            source = getattr(args, f"{layer}_warm_start")
+            if source is not None:
+                actor = output / f"{layer}-initial-actor.json"
+                shutil.copyfile(source, actor)
+                warm_starts[layer] = (actor, sha256(actor))
         retention = {}
         for layer in LAYERS:
             source = getattr(args, f"{layer}_retention")
@@ -284,9 +340,11 @@ def run_campaign(args, output, bundle_path, deadline):
             if args.bin_dir is None else None,
             "quartermaster_fixtures": {path.relative_to(qm_fixtures).as_posix(): sha256(path)
                                        for path in sorted(qm_fixtures.rglob("*")) if path.is_file()},
+            "qualification_panel": sealed_panel,
             "calibration": {
                 "operations_delivery_sha256": sha256(operations_calibration) if operations_calibration else None,
-                "operations_warm_start_sha256": warm_start_pin,
+                "operations_warm_start_sha256": warm_starts.get("operations", (None, None))[1],
+                "quartermaster_warm_start_sha256": warm_starts.get("quartermaster", (None, None))[1],
                 "quartermaster_assembly_seconds": args.quartermaster_assembly_seconds,
                 "quartermaster_decision_seconds": args.quartermaster_decision_seconds,
                 "quartermaster_offer_calibration": args.quartermaster_offer_calibration,
@@ -306,8 +364,8 @@ def run_campaign(args, output, bundle_path, deadline):
             operations_flags.extend(("60", operations_calibration))
         if "operations" in retention:
             operations_flags.append(retention["operations"][0])
-        if warm_start is not None:
-            operations_flags.append(warm_start)
+        if "operations" in warm_starts:
+            operations_flags.append(warm_starts["operations"][0])
         quartermaster_flags = ["--out", train_output / "quartermaster", "--fixtures", qm_fixtures,
                                "--seed", str(args.seed)]
         if args.quartermaster_assembly_seconds is not None:
@@ -318,6 +376,8 @@ def run_campaign(args, output, bundle_path, deadline):
             quartermaster_flags.extend(("--offer-calibration", args.quartermaster_offer_calibration))
         if "quartermaster" in retention:
             quartermaster_flags.extend(("--native-retention", retention["quartermaster"][0]))
+        if "quartermaster" in warm_starts:
+            quartermaster_flags.extend(("--initial-actor", warm_starts["quartermaster"][0]))
         for layer, flags in (
                 ("operations", operations_flags),
                 ("quartermaster", quartermaster_flags),
@@ -337,16 +397,19 @@ def run_campaign(args, output, bundle_path, deadline):
         if args.quartermaster_offer_calibration and "quartermaster" in training_reports:
             if not training_reports["quartermaster"]["reward_contract"].endswith("-native-llt"):
                 raise ValueError("Quartermaster did not use the declared native offer calibration")
-        if warm_start_pin is not None and "operations" in training_reports and (
-                training_reports["operations"].get("warm_start_sha256") != warm_start_pin
-                or sha256(train_output / "operations/initial-actor.json") != warm_start_pin):
-            raise ValueError("Operations did not use the frozen warm-start actor")
+        for layer, (_, pin) in warm_starts.items():
+            if layer in training_reports and (
+                    training_reports[layer].get("warm_start_sha256") != pin
+                    or sha256(train_output / layer / "initial-actor.json") != pin):
+                raise ValueError(f"{layer} did not use the frozen warm-start actor")
         persist(output / "sandbox-artifacts.json", artifact_entries)
-        new_to_bundle = reserve_panel(bundle_path, output, cases)
+        new_to_bundle = reserve_panel(bundle_path, output, cases,
+                                      exposure_ledger_sha256=(sealed_panel or {}).get("ledger_sha256"))
         promotion_panel = new_to_bundle and not args.analysis_only
         stage("grounding", new_to_bundle=new_to_bundle, analysis_only=args.analysis_only)
         grounding = evaluate(executables["ach-opening"], output / "grounding", cases,
-                             baseline, actors, command, bounded_losses=promotion_panel)
+                             baseline, actors, command, bounded_losses=promotion_panel,
+                             candidate_layers=(args.layers,) if args.layers != "both" else LAYERS)
         state, decision = finish_grounding(
             output, bundle_path, expected, artifact_entries, training_reports, grounding,
             new_to_bundle, args.analysis_only, deadline,
@@ -388,6 +451,8 @@ def main(argv=None):
                         help="previously trained Operations actor with the same feature schema")
     parser.add_argument("--quartermaster-retention", type=Path,
                         help="historical Quartermaster observations for checkpoint selection")
+    parser.add_argument("--quartermaster-warm-start", type=Path,
+                        help="pinned Quartermaster actor that reproduces the native retention observations")
     duration = parser.add_mutually_exclusive_group()
     duration.add_argument("--hours", type=float, help="wall-clock limit, default 1 hour")
     duration.add_argument("--until", help="absolute cutoff as an ISO 8601 date/time with UTC offset")
@@ -399,6 +464,8 @@ def main(argv=None):
         parser.error("--operations-warm-start requires --operations-calibration and --operations-retention")
     if args.operations_retention is not None and args.operations_calibration is None:
         parser.error("--operations-retention requires --operations-calibration")
+    if args.quartermaster_warm_start is not None and args.quartermaster_retention is None:
+        parser.error("--quartermaster-warm-start requires --quartermaster-retention")
     if args.quartermaster_assembly_seconds is not None and not 0 <= args.quartermaster_assembly_seconds <= 120:
         parser.error("--quartermaster-assembly-seconds must be between 0 and 120")
     if args.quartermaster_decision_seconds is not None and not 1 <= args.quartermaster_decision_seconds <= 30:

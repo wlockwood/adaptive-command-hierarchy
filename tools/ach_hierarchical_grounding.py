@@ -64,7 +64,9 @@ def casualty_evidence(arm):
     return active, unfinished, metal
 
 
-def score_panel(panel, *, bounded_losses=False):
+def score_panel(panel, *, bounded_losses=False, candidate_layers=LAYERS):
+    if not candidate_layers or not set(candidate_layers) <= set(LAYERS):
+        raise ValueError("expected at least one known candidate layer")
     if not panel or any(set(row) != set(ARMS) for row in panel):
         raise ValueError("the complete matched four-cell panel is required")
     if bounded_losses and len(panel) < MIN_PROMOTION_CASES:
@@ -111,9 +113,9 @@ def score_panel(panel, *, bounded_losses=False):
             if not baseline_successes.issubset(map(tuple, result["successful_objectives"])):
                 failures.append(f"{prefix}: lost a baseline physical objective")
             operations, quartermaster = ARMS[arm]
-            if operations and not result["operations_choices"]:
+            if operations and "operations" in candidate_layers and not result["operations_choices"]:
                 failures.append(f"{prefix}: no actor-legal Operations choices")
-            if quartermaster and not result["investment_choices"]:
+            if quartermaster and "quartermaster" in candidate_layers and not result["investment_choices"]:
                 failures.append(f"{prefix}: no actor-legal Quartermaster choices")
     if bounded_losses:
         for arm, additions in budget_use.items():
@@ -129,7 +131,8 @@ def score_panel(panel, *, bounded_losses=False):
     # gain when the other candidate is ineffective or harmful.
     if joint < max(solo.values()) - SCORE_EPSILON:
         failures.append("the joint cell regressed from the stronger solo cell")
-    promote = [layer for layer, delta in solo.items() if delta > SCORE_EPSILON and not failures]
+    promote = [layer for layer, delta in solo.items()
+               if layer in candidate_layers and delta > SCORE_EPSILON and not failures]
     return dict(means=means, solo_deltas=solo, joint_delta=joint, interaction=interaction,
                 promote=promote, failures=failures, loss_budget=LOSS_BUDGET if bounded_losses else None,
                 loss_budget_use=budget_use if bounded_losses else None)
@@ -271,7 +274,8 @@ def freeze_cases(source, destination, *, investment_opportunities=INVESTMENT_OPP
     return cases
 
 
-def evaluate(opening, output, cases, baseline, candidates, run_command, *, bounded_losses=False):
+def evaluate(opening, output, cases, baseline, candidates, run_command, *,
+             bounded_losses=False, candidate_layers=LAYERS):
     """Predeclare all overlays, charge each native call through ach-opening, and score."""
     actors = {
         arm: ((candidates if learn_operations else baseline)["operations"],
@@ -283,8 +287,10 @@ def evaluate(opening, output, cases, baseline, candidates, run_command, *, bound
     if bounded_losses:
         expectations.append(f"apply the fresh-panel loss budget {json.dumps(LOSS_BUDGET, sort_keys=True)}")
     results, receipt = execute_matrix(opening, output, cases, actors, run_command, expectations)
-    report = score_panel(list(results.values()), bounded_losses=bounded_losses)
+    report = score_panel(list(results.values()), bounded_losses=bounded_losses,
+                         candidate_layers=candidate_layers)
     report.update(schema="ach-hierarchical-grounding-v2", cases=results,
+                  candidate_layers=list(candidate_layers),
                   scoring={"temporal": TEMPORAL_SCORING, "per_distinct_physical_objective_success": 1,
                            "objective_identity": ["kind", "owner", "definition", "x", "z"]},
                   **receipt)

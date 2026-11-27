@@ -78,6 +78,65 @@ class QuartermasterLeveragePanelTests(unittest.TestCase):
             with self.subTest(column=column), self.assertRaisesRegex(ValueError, 'already exposed'):
                 panel.build_payloads(catalog, json.dumps([history]).encode())
 
+    def test_qualification_freezes_four_new_physical_maps_with_no_diagnostic_overlap(self):
+        catalog = panel.CATALOG.read_bytes()
+        diagnostic = json.loads(panel.build_payloads(catalog, b'[]')['manifest.json'])
+        short = json.loads(panel.build_payloads(catalog, b'[]', short_diagnostic=True)['manifest.json'])
+        prior = [*diagnostic['cases'], *short['cases']]
+        known = dict(maps=[row['map_sha256'] for row in prior],
+                     seeds=[row['seed'] for row in prior],
+                     geometries=[row['map_geometry_sha256'] for row in prior])
+        ledger = json.dumps([known]).encode()
+        payloads = panel.build_payloads(catalog, ledger, qualification=True)
+        manifest = json.loads(payloads['manifest.json'])
+        self.assertEqual(manifest['schema'], 'ach-quartermaster-qualification-panel-v1')
+        self.assertEqual(manifest['max_native_calls'], 16)
+        self.assertIs(manifest['diagnostic_only'], False)
+        self.assertNotIn('actors', manifest)
+        self.assertEqual(manifest['exposure_ledger_sha256'], panel.sha256(ledger))
+        cases = manifest['cases']
+        self.assertEqual(len(cases), 4)
+        for field, previous in [('seed', known['seeds']), ('map_geometry_sha256', known['geometries'])]:
+            keys = {row[field] for row in cases}
+            self.assertEqual(len(keys), 4)
+            self.assertTrue(keys.isdisjoint(previous))
+        for case in cases:
+            scenario = json.loads(payloads[case['scenario']])
+            own = scenario['plans'][0]
+            self.assertEqual(own[2]['definition'], 'armllt')
+            self.assertEqual(own[3]['after'], [2])
+            self.assertEqual(scenario['adaptive_economy_per_side'][0]['max_defenses'], 2)
+            self.assertEqual(case['scenario_sha256'], panel.sha256(payloads[case['scenario']]))
+            self.assertEqual(case['map_geometry_sha256'], panel.map_geometry_sha256(json.loads(payloads[case['map']])))
+            distances = manifest['layouts'][case['layout']]['distances_to_own_plan_assets'].values()
+            self.assertTrue(all(distance < 430 for distance in distances))
+            self.assertTrue(any(300 < distance < 430 for distance in distances))
+
+        known['geometries'].append(cases[-1]['map_geometry_sha256'])
+        with self.assertRaisesRegex(ValueError, 'already exposed'):
+            panel.build_payloads(catalog, json.dumps([known]).encode(), qualification=True)
+
+    def test_short_diagnostic_does_not_override_after_the_first_wave(self):
+        catalog = panel.CATALOG.read_bytes()
+        original = json.loads(panel.build_payloads(catalog, b'[]')['manifest.json'])
+        previous = dict(maps=[case['map_sha256'] for case in original['cases']],
+                        seeds=[case['seed'] for case in original['cases']],
+                        geometries=[case['map_geometry_sha256'] for case in original['cases']])
+        data = panel.build_payloads(catalog, json.dumps([previous]).encode(), short_diagnostic=True)
+        manifest = json.loads(data['manifest.json'])
+        self.assertEqual(manifest['max_native_calls'], 8)
+        self.assertEqual(manifest['preference']['last_tick'], 5310)
+        self.assertEqual(len({case['map_geometry_sha256'] for case in manifest['cases']}), 2)
+        self.assertEqual(len({case['seed'] for case in manifest['cases']}), 4)
+        model = json.loads(data[manifest['actors']['preference']['path']])
+        inputs = [0.0] * len(model['input_names'])
+        for name, value in [('baseline_llt', 1.0), ('llt_count_scale', 1 / 9),
+                            ('contacts_near_assets_scale', 1 / 9)]:
+            inputs[model['input_names'].index(name)] = value
+        for tick, expected in [(5310, 0), (5311, 3), (6120, 3)]:
+            inputs[0] = tick / panel.HORIZON
+            self.assertEqual(max((0, 3), key=actor_logits(model, inputs).__getitem__), expected)
+
 
 if __name__ == '__main__':
     unittest.main()
