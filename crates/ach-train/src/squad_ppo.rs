@@ -173,6 +173,11 @@ fn configure_micro(config: &mut EpisodeConfig, counts: [usize; 2], interval: u64
         bot.platoon_policy = PlatoonPolicy::Legacy;
         bot.platoon_model = None;
         bot.combat_execution = CombatExecution::Historical;
+        // Captured episodes can carry route and surround policies that require
+        // coordinated execution. The isolated Squad supplies its own orders.
+        bot.terrain_navigation = Default::default();
+        bot.terrain_route_pin = Default::default();
+        bot.surround_transit = Default::default();
         bot.destruction_evidence = DestructionEvidence::Witnessed;
         bot.request_reinforcement = false;
         bot.initial_squad_size = counts[side].max(1);
@@ -234,6 +239,32 @@ fn arena_cases(
     cases.push(direct_micro(source, hold, interval)?);
     cases.push(direct_micro(source, delay, interval)?);
     Ok(cases)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn direct_micro_accepts_coordinated_capture_with_navigation_and_surround() {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .join(TRAINING_SOURCES[0]);
+        let mut captured = load_scenario(&source).unwrap();
+        for bot in &mut captured.bots {
+            bot.platoon_policy = PlatoonPolicy::Coordinated;
+            bot.combat_execution = CombatExecution::Coordinated;
+            bot.terrain_navigation = ach_core::TerrainNavigation::Shortest;
+            bot.surround_transit = serde_json::from_str(r#""separated""#).unwrap();
+        }
+        PreparedEpisode::new(&captured).unwrap();
+        let original_rally = captured.bots[0].rally;
+        let original_target = captured.mission_targets[0].clone();
+        let case = direct_micro(&source, captured, 15).unwrap();
+        assert_eq!(case.config.bots[0].mission, MissionKind::Raid);
+        assert_eq!(case.config.bots[0].rally, original_rally);
+        assert_eq!(case.config.mission_targets[0], original_target);
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
