@@ -404,7 +404,10 @@ mod tests {
             &actor,
             &critic,
             None,
-            0.25,
+            RolloutReturn {
+                reward: 0.25,
+                retention_violated: true,
+            },
             vec![
                 trace(12, "1", None),
                 trace(33, "1", Some(free.clone())),
@@ -416,6 +419,7 @@ mod tests {
         assert_eq!(samples.len(), 2);
         assert!(samples.iter().all(|sample| sample.advantage == 0.25));
         assert!(samples.iter().all(|sample| sample.return_target == 0.25));
+        assert!(samples.iter().all(|sample| sample.retention_violated));
     }
 
     #[test]
@@ -512,16 +516,123 @@ mod tests {
             success: true,
             ..identity.clone()
         };
-        let extra_loss = SquadScore { losses: 2, ..won.clone() };
-        let lost_completion = SquadScore { actor_completed: false, ..won.clone() };
-        let lost_objective = SquadScore { success: false, ..won.clone() };
+        let extra_loss = SquadScore {
+            losses: 2,
+            ..won.clone()
+        };
+        let lost_completion = SquadScore {
+            actor_completed: false,
+            ..won.clone()
+        };
+        let lost_objective = SquadScore {
+            success: false,
+            ..won.clone()
+        };
         let mode = SquadFit::RoleAwareOutcomeRetention;
-        assert_eq!(mode.paired_rollout_reward(&identity, &won), 1.0);
-        assert_eq!(mode.paired_rollout_reward(&identity, &identity), 0.0);
-        assert!(mode.paired_rollout_reward(&identity, &extra_loss) < 0.0);
-        assert!(mode.paired_rollout_reward(&identity, &lost_completion) < 0.0);
-        assert!(mode.paired_rollout_reward(&won, &lost_objective) < 0.0);
-        assert!(SquadFit::RoleAwareCasualtyPenalty.paired_rollout_reward(&identity, &extra_loss) > 0.0);
+        let improved = mode.paired_rollout_return(&identity, &won);
+        assert_eq!(improved.reward, 1.0);
+        assert!(!improved.retention_violated);
+        assert_eq!(mode.paired_rollout_return(&identity, &identity).reward, 0.0);
+        for (baseline, candidate) in [
+            (&identity, &extra_loss),
+            (&identity, &lost_completion),
+            (&won, &lost_objective),
+        ] {
+            let result = mode.paired_rollout_return(baseline, candidate);
+            assert!(result.reward < 0.0);
+            assert!(result.retention_violated);
+        }
+        assert!(
+            SquadFit::RoleAwareCasualtyPenalty
+                .paired_rollout_return(&identity, &extra_loss)
+                .reward
+                > 0.0
+        );
+        let severe_loss = SquadScore {
+            reward: -3.75,
+            ..extra_loss.clone()
+        };
+        assert_outcome_constraint_credit(&identity, [&identity, &extra_loss, &severe_loss]);
+    }
+
+    fn assert_outcome_constraint_credit(baseline: &SquadScore, candidates: [&SquadScore; 3]) {
+        use ach_core::squad_policy::{SquadPolicyContext, decide_squad_action};
+
+        // An advantage of -1 is above the -2 batch mean, even though the
+        // rollout has already lost a unit relative to identity.
+        let control = SquadFit::RoleAwareOutcomeRetention;
+        let constraint = SquadFit::RoleAwareOutcomeConstraint;
+        assert_eq!(constraint.actor_advantage(2.0, false), 2.0);
+        assert_eq!(constraint.actor_advantage(-4.0, true), -4.0);
+        let update = |mode: SquadFit| {
+            let mut actor = identity_model_with_role().unwrap();
+            let mut critic = DensePolicy::zeroed(
+                &actor.feature_schema,
+                actor.input_names.clone(),
+                vec!["value".into()],
+                0,
+            )
+            .unwrap();
+            let mut actor_adam = Adam::new(actor.parameters.len());
+            let mut critic_adam = Adam::new(critic.parameters.len());
+            let choice = decide_squad_action(
+                &actor,
+                &SquadPolicyContext {
+                    inputs: [0.0; INPUT_NAMES.len()],
+                    mask: [true, true, false, false, false],
+                    tactical: MODES[0],
+                },
+                Some(19),
+            )
+            .unwrap();
+            let mut samples = Vec::new();
+            for candidate in candidates {
+                append_rollout(
+                    &mut samples,
+                    &actor,
+                    &critic,
+                    None,
+                    mode.paired_rollout_return(baseline, candidate),
+                    vec![SquadExecutionTrace {
+                        squad: "1".into(),
+                        tick: Tick(0),
+                        before: None,
+                        accepted: MODES[0],
+                        assignment_reset: false,
+                        authority_override: false,
+                        dwell_violation: false,
+                        persistence_violation: false,
+                        decision: Some(choice.clone()),
+                    }],
+                )
+                .unwrap();
+            }
+            let (free, credit) = ppo_update(
+                &mut actor,
+                &mut critic,
+                &mut actor_adam,
+                &mut critic_adam,
+                &samples,
+                mode,
+            )
+            .unwrap();
+            assert_eq!(free, 3);
+            let credit = credit.unwrap();
+            assert_eq!(credit.violating_free_decisions, 2);
+            assert_eq!(credit.positive_before_batch_normalization, 0);
+            assert_eq!(credit.positive_after_batch_normalization, 1);
+            (
+                credit.positive_reward_advantages,
+                actor.parameters,
+                critic.parameters,
+            )
+        };
+        let (control_credit, control_actor, control_critic) = update(control);
+        let (constraint_credit, constraint_actor, constraint_critic) = update(constraint);
+        assert_eq!(control_credit, 1);
+        assert_eq!(constraint_credit, 0);
+        assert_ne!(control_actor, constraint_actor);
+        assert_eq!(control_critic, constraint_critic);
     }
 
     #[test]
@@ -1170,6 +1281,20 @@ struct PpoSample {
     choice: SquadDecision,
     advantage: f32,
     return_target: f32,
+    retention_violated: bool,
+}
+
+struct RolloutReturn {
+    reward: f32,
+    retention_violated: bool,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+struct RetentionActorCredit {
+    violating_free_decisions: usize,
+    positive_before_batch_normalization: usize,
+    positive_after_batch_normalization: usize,
+    positive_reward_advantages: usize,
 }
 
 fn is_free_choice(choice: &SquadDecision) -> bool {
@@ -1181,7 +1306,7 @@ fn append_rollout(
     actor: &DensePolicy,
     critic: &DensePolicy,
     interval: Option<u64>,
-    reward: f32,
+    rollout: RolloutReturn,
     traces: Vec<SquadExecutionTrace>,
 ) -> Result<(), String> {
     let mut choices: Vec<_> = traces
@@ -1201,7 +1326,7 @@ fn append_rollout(
     }
     let mut next_value = 0.0;
     let mut advantage = 0.0;
-    let mut following_reward = reward;
+    let mut following_reward = rollout.reward;
     let mut episode_samples = Vec::with_capacity(choices.len());
     while let Some((_, choice)) = choices.pop() {
         if !choice.sampled || !choice.log_probability.is_finite() {
@@ -1220,19 +1345,24 @@ fn append_rollout(
         } else {
             // Orders may move between squads or return to the parent. Use the
             // paired episode return without bootstrapping between those grants.
-            advantage = reward - value;
-            reward
+            advantage = rollout.reward - value;
+            rollout.reward
         };
         episode_samples.push(PpoSample {
             choice,
             advantage,
             return_target,
+            retention_violated: rollout.retention_violated,
         });
         next_value = value;
         following_reward = 0.0;
     }
     batch.extend(episode_samples.into_iter().rev());
     Ok(())
+}
+
+fn normalized_advantage(advantage: f32, center: f32, scale: f32) -> f32 {
+    ((advantage - center) / scale).clamp(-5.0, 5.0)
 }
 
 fn ppo_update(
@@ -1242,7 +1372,7 @@ fn ppo_update(
     critic_adam: &mut Adam,
     samples: &[PpoSample],
     mode: SquadFit,
-) -> Result<usize, String> {
+) -> Result<(usize, Option<RetentionActorCredit>), String> {
     let free = |sample: &PpoSample| is_free_choice(&sample.choice);
     let free_samples: Vec<_> = samples.iter().filter(|sample| free(sample)).collect();
     if free_samples.is_empty() {
@@ -1256,6 +1386,25 @@ fn ppo_update(
     )
     .sqrt()
     .max(1.0e-4);
+    let mut retention_actor_credit = mode
+        .uses_outcome_retention()
+        .then(RetentionActorCredit::default);
+    let actor_advantages: Vec<_> = free_samples
+        .iter()
+        .map(|sample| {
+            let normalized = normalized_advantage(sample.advantage, center, scale);
+            let applied = mode.actor_advantage(normalized, sample.retention_violated);
+            if let Some(credit) = &mut retention_actor_credit
+                && sample.retention_violated
+            {
+                credit.violating_free_decisions += 1;
+                credit.positive_before_batch_normalization += usize::from(sample.advantage > 0.0);
+                credit.positive_after_batch_normalization += usize::from(normalized > 0.0);
+                credit.positive_reward_advantages += usize::from(applied > 0.0);
+            }
+            applied
+        })
+        .collect();
     let actor_weight = 1.0 / free_samples.len() as f64;
     let critic_weight = 1.0 / samples.len() as f64;
     let mut actor_gradient = GradientAccumulator::new(actor.parameters.len());
@@ -1265,7 +1414,7 @@ fn ppo_update(
         critic.validate().map_err(display_err)?;
         actor_gradient.clear();
         critic_gradient.clear();
-        for sample in &free_samples {
+        for (sample, &advantage) in free_samples.iter().zip(&actor_advantages) {
             let choice = &sample.choice;
             ppo_accumulate_gradient_trusted_weighted(
                 actor,
@@ -1273,7 +1422,7 @@ fn ppo_update(
                 &choice.mask,
                 choice.action,
                 choice.log_probability,
-                ((sample.advantage - center) / scale).clamp(-5.0, 5.0),
+                advantage,
                 0.2,
                 0.01,
                 actor_weight,
@@ -1311,7 +1460,7 @@ fn ppo_update(
         actor_adam.update(&mut actor.parameters, &actor_gradient, 0.015, 1.0)?;
         critic_adam.update(&mut critic.parameters, &critic_gradient, 0.02, 1.0)?;
     }
-    Ok(free_samples.len())
+    Ok((free_samples.len(), retention_actor_credit))
 }
 
 fn counterfactual_teachers(identity: &DensePolicy) -> [DensePolicy; MODES.len()] {
@@ -1432,6 +1581,8 @@ pub struct TrainingUpdate {
     mean_training_reward: f32,
     #[serde(skip_serializing_if = "Option::is_none")]
     mean_training_gain_over_identity: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    retention_actor_credit: Option<RetentionActorCredit>,
     development_reward: f32,
     development_successes: usize,
     development_cases: Vec<(String, u64, SquadScore)>,
@@ -1466,6 +1617,8 @@ pub struct TrainingReport {
     additional_casualty_penalty: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     paired_outcome_reward: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    paired_actor_constraint: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     development_scripted_start: Option<usize>,
     pub selected_update: usize,
@@ -1664,16 +1817,15 @@ pub enum SquadFit {
     RoleAware,
     RoleAwareCasualtyPenalty,
     RoleAwareOutcomeRetention,
+    RoleAwareOutcomeConstraint,
     MissionPriors,
     MissionResiduals,
 }
 
 impl SquadFit {
     pub fn role_aware(self) -> bool {
-        matches!(
-            self,
-            Self::RoleAware | Self::RoleAwareCasualtyPenalty | Self::RoleAwareOutcomeRetention
-        )
+        matches!(self, Self::RoleAware | Self::RoleAwareCasualtyPenalty)
+            || self.uses_outcome_retention()
     }
 
     fn balances_parents(self) -> bool {
@@ -1684,17 +1836,39 @@ impl SquadFit {
         (self == Self::RoleAwareCasualtyPenalty).then_some(0.15)
     }
 
-    fn paired_rollout_reward(self, identity: &SquadScore, result: &SquadScore) -> f32 {
+    fn uses_outcome_retention(self) -> bool {
+        matches!(
+            self,
+            Self::RoleAwareOutcomeRetention | Self::RoleAwareOutcomeConstraint
+        )
+    }
+
+    fn paired_rollout_return(self, identity: &SquadScore, result: &SquadScore) -> RolloutReturn {
         let gain = result.reward - identity.reward;
         let additional_losses = result.losses.saturating_sub(identity.losses);
-        if self == Self::RoleAwareOutcomeRetention
-            && (additional_losses > 0 || !retains_outcome(identity, result))
-        {
-            // A violating rollout should never receive credit for a higher score.
+        let retention_violated = self.uses_outcome_retention()
+            && (additional_losses > 0 || !retains_outcome(identity, result));
+        let reward = if retention_violated {
+            // Give a violating rollout a negative paired return even when its score rose.
             // One mission success is worth one reward unit.
-            return gain.min(0.0) - 1.0;
+            gain.min(0.0) - 1.0
+        } else {
+            gain - self.additional_casualty_penalty().unwrap_or_default() * additional_losses as f32
+        };
+        RolloutReturn {
+            reward,
+            retention_violated,
         }
-        gain - self.additional_casualty_penalty().unwrap_or_default() * additional_losses as f32
+    }
+
+    fn actor_advantage(self, normalized: f32, retention_violated: bool) -> f32 {
+        if self == Self::RoleAwareOutcomeConstraint && retention_violated {
+            // Critic subtraction and batch centering can turn a negative return
+            // into positive actor credit. Keep the entropy bonus independent.
+            normalized.min(0.0)
+        } else {
+            normalized
+        }
     }
 }
 
@@ -2114,8 +2288,11 @@ fn train_in_arena(
         scripted_assessment: None,
         assessed_actor_sha256: None,
         additional_casualty_penalty: mode.additional_casualty_penalty(),
-        paired_outcome_reward: (mode == SquadFit::RoleAwareOutcomeRetention)
+        paired_outcome_reward: mode
+            .uses_outcome_retention()
             .then_some("mission_and_casualty_retention_v1"),
+        paired_actor_constraint: (mode == SquadFit::RoleAwareOutcomeConstraint)
+            .then_some("nonpositive_reward_advantage_for_retention_violations_v1"),
         development_scripted_start,
         selected_update: 0,
         updates: Vec::new(),
@@ -2149,22 +2326,29 @@ fn train_in_arena(
         for (index, (result, traces)) in episodes.into_iter().enumerate() {
             // Subtract a frozen identity episode on the same layout and seed
             // so PPO credits improvements over the baseline for each case.
-            let reference = report.initial_training_reference.as_ref().map(|rows| &rows[index].2);
-            let rollout_reward = reference.map_or(result.reward, |row| {
-                mode.paired_rollout_reward(row, &result)
-            });
+            let reference = report
+                .initial_training_reference
+                .as_ref()
+                .map(|rows| &rows[index].2);
+            let rollout = reference.map_or(
+                RolloutReturn {
+                    reward: result.reward,
+                    retention_violated: false,
+                },
+                |row| mode.paired_rollout_return(row, &result),
+            );
             append_rollout(
                 &mut samples,
                 &actor,
                 &critic,
                 platoon.is_none().then_some(interval),
-                rollout_reward,
+                rollout,
                 traces,
             )?;
             training_rewards.push(result.reward);
             rollout_ticks += result.simulated_ticks;
         }
-        let free_decisions = ppo_update(
+        let (free_decisions, retention_actor_credit) = ppo_update(
             &mut actor,
             &mut critic,
             &mut actor_adam,
@@ -2241,6 +2425,7 @@ fn train_in_arena(
             forced_decisions: samples.len() - free_decisions,
             mean_training_reward: mean(training_rewards.into_iter()),
             mean_training_gain_over_identity,
+            retention_actor_credit,
             development_reward,
             development_successes,
             development_cases,
