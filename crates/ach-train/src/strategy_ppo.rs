@@ -13,6 +13,10 @@ use ach_core::strategy_policy::{
 use ach_core::{JobId, ResourceAmount, Tick};
 use serde::{Deserialize, Serialize};
 
+#[path = "strategy_native_calibration.rs"]
+mod native;
+pub use native::{StrategyNativeCalibration, train_native_checkpoint};
+
 pub const INTERVAL_TICKS: u64 = 150;
 pub const STEPS_PER_EPISODE: u32 = 60;
 const STEP_SECONDS: f64 = 5.;
@@ -60,6 +64,58 @@ mod tests {
         );
         assert_eq!(theater.solar, 2);
         assert!(theater.builder.is_none());
+    }
+
+    #[test]
+    fn native_calibration_requires_independent_split_and_measured_headroom() {
+        use super::native::{NativeCase, NativeChoice, StrategyNativeCalibration};
+        let case = |seed: u64, regime: &str| NativeCase {
+            id: format!("case-{seed}"),
+            geometry_sha256: format!("{seed:064x}"),
+            regime: regime.into(),
+            seed,
+            eligible_oracle_gain: 0.25,
+            choices: vec![NativeChoice {
+                tick: Tick(1500),
+                inputs: std::array::from_fn(|index| {
+                    f32::from(INPUT_NAMES[index] == "baseline_expand_economy")
+                }),
+                mask: [true, true, false, true],
+                baseline: 0,
+                returns: [Some(0.), Some(0.25), None, None],
+            }],
+        };
+        let mut calibration = StrategyNativeCalibration {
+            schema: "ach-strategy-native-calibration-v1".into(),
+            training: native::REGIMES
+                .iter()
+                .enumerate()
+                .map(|(i, regime)| case(i as u64 + 1, regime))
+                .collect(),
+            development: native::REGIMES
+                .iter()
+                .enumerate()
+                .map(|(i, regime)| case(i as u64 + 5, regime))
+                .collect(),
+        };
+        assert!(calibration.validate().is_ok());
+        let config = StrategyTrainingConfig {
+            updates: 64,
+            episodes_per_update: 192,
+            ..Default::default()
+        };
+        let (actor, report) = train_native_checkpoint(config, &calibration).unwrap();
+        validate_model(&actor.actor).unwrap();
+        assert!(report.selected_update > 0);
+        assert_eq!(report.development_mean_return, 0.25);
+        calibration.development[0].seed = calibration.training[0].seed;
+        assert!(calibration.validate().unwrap_err().contains("seed"));
+        calibration.development[0].seed = 5;
+        for row in &mut calibration.training {
+            row.eligible_oracle_gain = 0.01;
+            row.choices[0].returns[1] = Some(0.01);
+        }
+        assert!(calibration.validate().unwrap_err().contains("headroom"));
     }
 }
 
@@ -798,7 +854,8 @@ pub fn train_checkpoint(
             if config.objective_regression_penalty > 0 && !steps.is_empty() {
                 let teacher = simulate_episode(seed, None)?;
                 let penalty = f64::from(config.objective_regression_penalty)
-                    * (DEFENSE_DAMAGE_WEIGHT * (metrics.defense_damage - teacher.defense_damage).max(0.)
+                    * (DEFENSE_DAMAGE_WEIGHT
+                        * (metrics.defense_damage - teacher.defense_damage).max(0.)
                         + RAID_VALUE_WEIGHT * (teacher.raid_value - metrics.raid_value).max(0.));
                 // The paired reference is training feedback. It never enters
                 // the decisions, or either of the independent evaluations.
@@ -825,12 +882,13 @@ pub fn train_checkpoint(
             mean_sampled_score: sampled_score / f64::from(config.episodes_per_update),
             validation_score,
             validation_retained_objectives,
-            mean_training_objective_penalty: training_objective_penalty / f64::from(config.episodes_per_update),
+            mean_training_objective_penalty: training_objective_penalty
+                / f64::from(config.episodes_per_update),
         });
         if (!config.preserve_validation_objectives || validation_retained_objectives)
             && best
-            .as_ref()
-            .is_none_or(|(best_score, _)| validation_score > *best_score)
+                .as_ref()
+                .is_none_or(|(best_score, _)| validation_score > *best_score)
         {
             best = Some((
                 validation_score,
