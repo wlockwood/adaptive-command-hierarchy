@@ -1,4 +1,4 @@
-"""Matched, side-scoped Operations × Quartermaster opening evaluation."""
+"""Matched, side-scoped hierarchy evaluation in native MiniBAR openings."""
 from __future__ import annotations
 
 import hashlib
@@ -22,6 +22,12 @@ ARMS = {
     "both": (True, True),
 }
 LAYERS = ("operations", "quartermaster")
+STRATEGY_LAYERS = ("strategy", "operations")
+STRATEGY_ARMS = {"baseline": (False, False), "strategy": (True, False),
+                 "operations": (False, True), "both": (True, True)}
+STRATEGY_POSTURES = ("expand_economy", "reinforce_defense", "apply_pressure", "recover_energy")
+CHOICE_EVIDENCE = {"operations": "operations_choices", "quartermaster": "investment_choices",
+                   "strategy": "strategy_choices"}
 SCORE_EPSILON = 1e-6
 MIN_PROMOTION_CASES = 4
 LOSS_BUDGET = {
@@ -65,20 +71,25 @@ def casualty_evidence(arm):
 
 
 def score_panel(panel, *, bounded_losses=False, candidate_layers=LAYERS):
-    if not candidate_layers or not set(candidate_layers) <= set(LAYERS):
+    return _score_panel(panel, LAYERS, ARMS, bounded_losses=bounded_losses,
+                        candidate_layers=candidate_layers)
+
+
+def _score_panel(panel, layers, arms, *, bounded_losses, candidate_layers):
+    if not candidate_layers or not set(candidate_layers) <= set(layers):
         raise ValueError("expected at least one known candidate layer")
-    if not panel or any(set(row) != set(ARMS) for row in panel):
+    if not panel or any(set(row) != set(arms) for row in panel):
         raise ValueError("the complete matched four-cell panel is required")
     if bounded_losses and len(panel) < MIN_PROMOTION_CASES:
         raise ValueError("bounded loss promotion requires at least four fresh matched cases")
-    if any(not math.isfinite(row[arm]["score"]) for row in panel for arm in ARMS):
+    if any(not math.isfinite(row[arm]["score"]) for row in panel for arm in arms):
         raise ValueError("the panel contains a non-finite score")
-    means = {arm: math.fsum(row[arm]["score"] for row in panel) / len(panel) for arm in ARMS}
-    solo = {arm: means[arm] - means["baseline"] for arm in LAYERS}
+    means = {arm: math.fsum(row[arm]["score"] for row in panel) / len(panel) for arm in arms}
+    solo = {arm: means[arm] - means["baseline"] for arm in layers}
     joint = means["both"] - means["baseline"]
     interaction = joint - sum(solo.values())
     failures = []
-    budget_use = {arm: dict(additional_active=0, additional_metal=0.0) for arm in ARMS if arm != "baseline"}
+    budget_use = {arm: dict(additional_active=0, additional_metal=0.0) for arm in arms if arm != "baseline"}
     for index, row in enumerate(panel):
         baseline = row["baseline"]
         if bounded_losses:
@@ -112,11 +123,9 @@ def score_panel(panel, *, bounded_losses=False, candidate_layers=LAYERS):
             baseline_successes = set(map(tuple, baseline["successful_objectives"]))
             if not baseline_successes.issubset(map(tuple, result["successful_objectives"])):
                 failures.append(f"{prefix}: lost a baseline physical objective")
-            operations, quartermaster = ARMS[arm]
-            if operations and "operations" in candidate_layers and not result["operations_choices"]:
-                failures.append(f"{prefix}: no actor-legal Operations choices")
-            if quartermaster and "quartermaster" in candidate_layers and not result["investment_choices"]:
-                failures.append(f"{prefix}: no actor-legal Quartermaster choices")
+            for layer, enabled in zip(layers, arms[arm], strict=True):
+                if enabled and layer in candidate_layers and not result[CHOICE_EVIDENCE[layer]]:
+                    failures.append(f"{prefix}: no actor-legal {layer.title()} choices")
     if bounded_losses:
         for arm, additions in budget_use.items():
             if additions["additional_active"] > len(panel) * LOSS_BUDGET["active_per_panel_case"]:
@@ -126,7 +135,7 @@ def score_panel(panel, *, bounded_losses=False, candidate_layers=LAYERS):
     if joint <= SCORE_EPSILON:
         failures.append("the joint cell did not improve over baseline")
     if interaction < -SCORE_EPSILON:
-        failures.append("negative Operations × Quartermaster interaction")
+        failures.append(f"negative {' × '.join(layer.title() for layer in layers)} interaction")
     # A positive interaction alone may mask the joint cell losing to a solo
     # gain when the other candidate is ineffective or harmful.
     if joint < max(solo.values()) - SCORE_EPSILON:
@@ -136,6 +145,29 @@ def score_panel(panel, *, bounded_losses=False, candidate_layers=LAYERS):
     return dict(means=means, solo_deltas=solo, joint_delta=joint, interaction=interaction,
                 promote=promote, failures=failures, loss_budget=LOSS_BUDGET if bounded_losses else None,
                 loss_budget_use=budget_use if bounded_losses else None)
+
+
+def score_strategy_panel(panel):
+    report = _score_panel(panel, STRATEGY_LAYERS, STRATEGY_ARMS, bounded_losses=True,
+                          candidate_layers=STRATEGY_LAYERS)
+    failures = report["failures"]
+    for index, row in enumerate(panel, 1):
+        for arm, result in row.items():
+            if result.get("strategy_records_truncated"):
+                failures.append(f"case {index}, {arm}: Strategy records truncated")
+        operations, both = row["operations"], row["both"]
+        if not set(map(tuple, operations["successful_objectives"])).issubset(
+                map(tuple, both["successful_objectives"])):
+            failures.append(f"case {index}, both: lost an Operations physical objective")
+        if both["unserved_requests"] > operations["unserved_requests"]:
+            failures.append(f"case {index}, both: elevated unserved requests over Operations")
+    gain_under_operations = report["means"]["both"] - report["means"]["operations"]
+    if gain_under_operations <= SCORE_EPSILON:
+        failures.append("Strategy did not improve over the matched Operations control")
+    report["strategy_gain_under_operations"] = gain_under_operations
+    report["promote"] = (["strategy"] if not failures
+                         and report["solo_deltas"]["strategy"] > SCORE_EPSILON else [])
+    return report
 
 
 def resource_violations(sides):
@@ -228,6 +260,8 @@ def summarize(result_path, scenario, output):
                      if event["kind"] == "policy")
     casualties = [row for row in referee["casualties"] if row["side"] == 0]
     active_casualties = sum(row["was_active"] for row in casualties)
+    macro = side.get("macro_strategy") or {}
+    postures = [event["policy"] for event in macro.get("decisions", []) if event.get("policy")]
     return dict(score=side["temporal_score"]["total"] + len(successful_objectives),
                 temporal_score=side["temporal_score"], objectives=objectives,
                 successful_objectives=successful_objectives,
@@ -239,6 +273,9 @@ def summarize(result_path, scenario, output):
                 resource_violations=resource_violations(sides), unserved_requests=len(pending - supplied),
                 operations_choices=sum(sum(event["mask"]) > 1 for event in policy_events),
                 investment_choices=sum(sum(event["mask"]) > 1 for event in side.get("investment_decisions", [])),
+                strategy_choices=sum(sum(event["mask"]) > 1 for event in postures),
+                strategy_overrides=sum(event["action"] != event["baseline"] for event in postures),
+                strategy_records_truncated=macro.get("records_truncated", False),
                 audit=audit, result=str(result_path))
 
 
@@ -298,7 +335,114 @@ def evaluate(opening, output, cases, baseline, candidates, run_command, *,
     return report
 
 
-def execute_matrix(opening, output, cases, actors, run_command, expectations, *, before_execution=None):
+def _opening_arm(frozen, arm, actors):
+    operations, quartermaster = actors
+    return dict(frozen, name=f"{frozen['name']} [{arm}]",
+                operations_policy_per_side=[operations, None],
+                investment_policy_per_side=[
+                    dict(behavior="greedy" if quartermaster else "teacher",
+                         seed=frozen["seed"], model=quartermaster), None])
+
+
+def strategy_arm(frozen, arm, actors):
+    strategy, operations = actors
+    side, opponent = frozen["macro_strategy_per_side"]
+    if side is None or side.get("posture_policy") is not None:
+        raise ValueError("Strategy evaluation requires a scripted side-0 macro controller")
+    trained = dict(side, posture_policy=strategy) if strategy is not None else side
+    return dict(frozen, name=f"{frozen['name']} [{arm}]",
+                macro_strategy_per_side=[trained, opponent],
+                operations_policy_per_side=[operations, None], temporal_scoring=TEMPORAL_SCORING)
+
+
+def score_strategy_headroom(cases, regimes):
+    arms = {"baseline", "identity", *STRATEGY_POSTURES}
+    if not cases or set(cases) != set(regimes) or any(set(row) != arms for row in cases.values()):
+        raise ValueError("Strategy headroom requires a complete posture matrix and case regimes")
+
+    def valid(result):
+        return (math.isfinite(result["score"]) and result["audit"]["disposition"] == "verified"
+                and not result["resource_violations"] and not result.get("unresolved_objective_targets")
+                and not result.get("strategy_records_truncated"))
+
+    oracle = {}
+    for case, outcomes in cases.items():
+        baseline, identity = outcomes["baseline"], outcomes["identity"]
+        objectives = set(map(tuple, baseline["successful_objectives"]))
+        identity_matches = (identity["score"] == baseline["score"]
+                            and identity["casualties"] == baseline["casualties"]
+                            and objectives == set(map(tuple, identity["successful_objectives"]))
+                            and identity.get("strategy_overrides", 0) == 0)
+        verified_reference = valid(baseline) and valid(identity) and identity_matches
+        options = {}
+        for posture in STRATEGY_POSTURES:
+            result = outcomes[posture]
+            gain = result["score"] - baseline["score"]
+            retains = objectives.issubset(map(tuple, result["successful_objectives"]))
+            options[posture] = dict(gain=gain, eligible=bool(
+                verified_reference and valid(result) and retains and result["strategy_overrides"] > 0))
+        best = max((posture for posture, row in options.items()
+                    if row["eligible"] and row["gain"] > SCORE_EPSILON),
+                   key=lambda posture: options[posture]["gain"], default=None)
+        oracle[case] = dict(regime=regimes[case], posture=best, gain=options[best]["gain"] if best else 0.,
+                            verified_reference=verified_reference, options=options)
+    by_regime = {}
+    for regime in sorted(set(regimes.values())):
+        rows = [row for row in oracle.values() if row["regime"] == regime]
+        by_regime[regime] = dict(cases=len(rows), verified_references=sum(row["verified_reference"] for row in rows),
+                                 mean_gain=math.fsum(row["gain"] for row in rows) / len(rows))
+    return dict(oracle=oracle, by_regime=by_regime,
+                mean_eligible_gain=math.fsum(row["gain"] for row in oracle.values()) / len(oracle))
+
+
+def evaluate_strategy_headroom(opening, output, cases, regimes, identity, run_command, *, before_execution=None):
+    inputs = identity["input_names"]
+    width = 1 + len(inputs)
+    if (identity["feature_schema"] != "ach-strategy-policy-v1" or identity["hidden"] != 0
+            or tuple(identity["action_names"]) != STRATEGY_POSTURES
+            or len(identity["parameters"]) != width * len(STRATEGY_POSTURES)):
+        raise ValueError("Strategy headroom requires the linear Strategy identity actor")
+    actors = {"baseline": (None, None), "identity": (identity, None)}
+    priority = 1 + max(abs(weight) for weight in identity["parameters"])
+    for action, posture in enumerate(STRATEGY_POSTURES):
+        parameters = identity["parameters"].copy()
+        parameters[action * width] += priority
+        actors[posture] = (dict(identity, parameters=parameters), None)
+    results, receipt = execute_matrix(
+        opening, output, cases, actors, run_command,
+        ["compare all four legal fixed Strategy postures against the scripted opening",
+         "verify resource conservation, delivery audit completeness and physical objective retention"],
+        scenario_for_arm=strategy_arm, before_execution=before_execution,
+    )
+    report = score_strategy_headroom(results, regimes)
+    report.update(schema="ach-strategy-native-headroom-v1", cases=results, **receipt)
+    persist(output / "headroom.json", report)
+    return report
+
+
+def evaluate_strategy(opening, output, cases, strategy, operations, run_command, *, before_execution=None):
+    for actor, schema in ((strategy, "ach-strategy-policy-v1"),
+                          (operations, "ach-operations-policy-v1")):
+        if actor.get("feature_schema") != schema:
+            raise ValueError(f"expected actor schema {schema}")
+    actors = {arm: (strategy if use_strategy else None, operations if use_operations else None)
+              for arm, (use_strategy, use_operations) in STRATEGY_ARMS.items()}
+    results, receipt = execute_matrix(
+        opening, output, cases, actors, run_command,
+        ["complete the matched Strategy × Operations native horizon",
+         "verify delivery, resource conservation, and physical objective retention"],
+        scenario_for_arm=strategy_arm, before_execution=before_execution,
+    )
+    report = score_strategy_panel(list(results.values()))
+    report.update(schema="ach-strategy-operations-grounding-v1", cases=results,
+                  scoring={"temporal": TEMPORAL_SCORING, "per_distinct_physical_objective_success": 1},
+                  **receipt)
+    persist(output / "report.json", report)
+    return report
+
+
+def execute_matrix(opening, output, cases, actors, run_command, expectations, *, before_execution=None,
+                   scenario_for_arm=_opening_arm):
     """Execute a frozen call budget using the same native validator and delivery audit."""
     output.mkdir()
     qualification = output / "qualification.json"
@@ -307,14 +451,10 @@ def execute_matrix(opening, output, cases, actors, run_command, expectations, *,
     matrix = {}
     for case, (frozen, pins) in cases.items():
         matrix[case] = {}
-        for arm, (operations, quartermaster) in actors.items():
+        for arm, models in actors.items():
             folder = output / case / arm
             folder.mkdir(parents=True)
-            scenario = dict(frozen, name=f"{frozen['name']} [{arm}]",
-                            operations_policy_per_side=[operations, None],
-                            investment_policy_per_side=[
-                                dict(behavior="greedy" if quartermaster else "teacher",
-                                     seed=frozen["seed"], model=quartermaster), None])
+            scenario = scenario_for_arm(frozen, arm, models)
             path = folder / "scenario.json"
             persist(path, scenario)
             matrix[case][arm] = dict(path=path, scenario=scenario, scenario_sha256=sha256(path),
