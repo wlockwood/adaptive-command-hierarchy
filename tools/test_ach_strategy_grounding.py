@@ -1,3 +1,4 @@
+import math
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -46,6 +47,28 @@ class StrategyGroundingTests(unittest.TestCase):
         report = grounding.score_strategy_headroom(rows, {"test": "early_rush"})
         self.assertEqual(report["by_regime"]["early_rush"]["mean_gain"], 1)
         self.assertEqual(report["oracle"]["test"]["posture"], "apply_pressure")
+
+    def test_destroyed_start_and_authored_products_have_stable_native_identities(self):
+        starting_site = {"x": 100, "z": 200}
+        spawn_site = {"x": 150, "z": 200}
+        scenario = {"starts": [None, {"definition": "commander", "position": starting_site}],
+                    "plans": [[], [{"kind": "produce", "definition": "scout", "position": spawn_site}]]}
+        outcomes = []
+        for command, product in ((21, 42), (64, 89)):
+            job = {"job": 1_000_001, "frame": product, "definition": "scout", "requested_position": None,
+                   "completed_tick": 30, "activated": True}
+            sides = [{"side": 0, "units": []}, {"side": 1, "jobs": [job]}]
+            objectives = [{"physical_success": True, "mission": {"success": {"kind": "destroy", "target": unit}}}
+                          for unit in (command, product)]
+            casualties = [{"side": 1, "unit": unit, "definition": name, "role": role, "was_active": True}
+                          for unit, name, role in ((command, "commander", "builder"), (product, "scout", "combat"))]
+            outcomes.append(grounding.physical_objective_evidence(sides, objectives, scenario=scenario,
+                                                                  casualties=casualties))
+            rejected = grounding.physical_objective_evidence(sides, objectives, scenario=scenario, casualties=[])
+            self.assertEqual(rejected[1], [("destroy", command), ("destroy", product)])
+        self.assertEqual(outcomes[0], outcomes[1])
+        self.assertEqual(len(outcomes[0][0]), 2)
+        self.assertEqual(outcomes[0][1], [])
 
     def test_evaluate_keeps_strategy_scoped_to_side_zero_and_preserves_other_settings(self):
         strategy = {"feature_schema": "ach-strategy-policy-v1"}
@@ -102,3 +125,26 @@ class StrategyGroundingTests(unittest.TestCase):
             self.assertEqual([row["max_calls"] for row in manifests], [24, 6])
             self.assertEqual({row["matrix_sha256"] for row in manifests},
                              {grounding.sha256(output / "matrix.json")})
+
+    def test_fixed_posture_prefers_identity_before_a_frozen_time_boundary(self):
+        names = ["tick_fraction", *(f"baseline_{action}" for action in grounding.STRATEGY_POSTURES)]
+        params = [16. if column == action + 2 else 0.
+                  for action in range(4) for column in range(len(names) + 1)]
+        identity = dict(feature_schema="ach-strategy-policy-v1", hidden=0, input_names=names,
+                        action_names=list(grounding.STRATEGY_POSTURES), parameters=params)
+        actor = grounding.strategy_posture_preferences(identity, minimum_tick_fraction=.55,
+                                                        maximum_tick_fraction=.58)["apply_pressure"]
+
+        def pick(tick):
+            def affine(output, offset, values):
+                width = len(values) + 1
+                coeffs = actor["parameters"][offset + output * width:offset + (output + 1) * width]
+                return coeffs[0] + sum(weight * value for weight, value in zip(coeffs[1:], values))
+
+            hidden = [math.tanh(affine(i, 0, [tick, 0, 1, 0, 0])) for i in range(actor["hidden"])]
+            return max(range(4), key=lambda i: affine(i, actor["hidden"] * (len(names) + 1), hidden))
+
+        self.assertEqual(pick(.55 - 1 / 9000), 1)
+        self.assertEqual(pick(.55), 2)
+        self.assertEqual(pick(.58), 2)
+        self.assertEqual(pick(.58 + 1 / 9000), 1)

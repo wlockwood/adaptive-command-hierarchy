@@ -188,7 +188,43 @@ def resource_violations(sides):
     return violations
 
 
-def physical_objective_evidence(sides, objectives):
+def _mobile_objective_identities(scenario, enemy, casualties):
+    if scenario is None:
+        return {}
+    jobs = {str(job["frame"]): job for job in enemy["jobs"] if job["frame"] is not None}
+    deaths = {str(row["unit"]): row for row in casualties
+              if row["side"] == 1 and row["was_active"]}
+    identities = {}
+    if scenario.get("starts"):
+        start = scenario["starts"][1]
+        possible = [unit for unit, row in deaths.items() if unit not in jobs
+                    and row["role"] == "builder" and row["definition"] == start["definition"]]
+        if len(possible) == 1:
+            p = start["position"]
+            identities[possible[0]] = ("destroy", 1, start["definition"], p["x"], p["z"], "start")
+
+    # The runtime assigns job 1,000,001 + index on side 1. A scripted
+    # opponent without economy or energy transforms keeps its authored slots.
+    opponent_economy = (scenario.get("adaptive_economy_per_side") or [None, None])[1]
+    if not scenario.get("plans") or scenario.get("adaptive_energy") or scenario.get("adaptive_economy") \
+            or opponent_economy is not None:
+        return identities
+    plan = scenario["plans"][1]
+    for unit, job in jobs.items():
+        death = deaths.get(unit)
+        if (death is None or job.get("job") is None or job["requested_position"] is not None
+                or job["completed_tick"] is None or not job.get("activated")):
+            continue
+        index = job["job"] - 1_000_001
+        if 0 <= index < len(plan):
+            step = plan[index]
+            if step.get("kind") == "produce" and step["definition"] == job["definition"] == death["definition"]:
+                p = step["position"]
+                identities[unit] = ("destroy", 1, job["definition"], p["x"], p["z"], "authored_production", index)
+    return identities
+
+
+def physical_objective_evidence(sides, objectives, *, scenario=None, casualties=()):
     """Resolve targets inside their own native run before comparing arms."""
     by_side = {side["side"]: side for side in sides}
     owned_sites = {str(unit["unit"]): unit for unit in by_side[0]["units"]
@@ -196,6 +232,7 @@ def physical_objective_evidence(sides, objectives):
     enemy_sites = {str(job["frame"]): job for job in by_side[1]["jobs"]
                    if job["frame"] is not None and job["completed_tick"] is not None
                    and job["requested_position"] is not None}
+    mobile = _mobile_objective_identities(scenario, by_side[1], casualties)
     resolved, unresolved = set(), set()
     for row in objectives:
         if row["physical_success"] is not True:
@@ -214,7 +251,10 @@ def physical_objective_evidence(sides, objectives):
             position = evidence["requested_position"] if evidence else None
             owner = 1
         if position is None:
-            unresolved.add((kind, target))
+            if kind == "destroy" and str(target) in mobile:
+                resolved.add(mobile[str(target)])
+            else:
+                unresolved.add((kind, target))
         else:
             resolved.add((kind, owner, evidence["definition"], position["x"], position["z"]))
     return sorted(resolved), sorted(unresolved)
@@ -256,7 +296,9 @@ def summarize(result_path, scenario, output):
                 for row in observed.get("deliveries", []) if row["ready_for_request"]}
     objectives = [{key: objective[key] for key in ("mission", "actor_status", "physical_success")}
                   for objective in side["objectives"]]
-    successful_objectives, unresolved_objective_targets = physical_objective_evidence(sides, objectives)
+    successful_objectives, unresolved_objective_targets = physical_objective_evidence(
+        sides, objectives, scenario=scenario, casualties=referee["casualties"],
+    )
     policy_events = (event["fact"] for event in (trace or {}).get("events", [])
                      if event["kind"] == "policy")
     casualties = [row for row in referee["casualties"] if row["side"] == 0]
@@ -396,19 +438,56 @@ def score_strategy_headroom(cases, regimes):
                 mean_eligible_gain=math.fsum(row["gain"] for row in oracle.values()) / len(oracle))
 
 
-def evaluate_strategy_headroom(opening, output, cases, regimes, identity, run_command, *, before_execution=None):
+def strategy_posture_preferences(identity, *, minimum_tick_fraction=0., maximum_tick_fraction=1.):
     inputs = identity["input_names"]
     width = 1 + len(inputs)
     if (identity["feature_schema"] != "ach-strategy-policy-v1" or identity["hidden"] != 0
             or tuple(identity["action_names"]) != STRATEGY_POSTURES
             or len(identity["parameters"]) != width * len(STRATEGY_POSTURES)):
         raise ValueError("Strategy headroom requires the linear Strategy identity actor")
-    actors = {"baseline": (None, None), "identity": (identity, None)}
-    priority = 1 + max(abs(weight) for weight in identity["parameters"])
+    if not 0. <= minimum_tick_fraction < maximum_tick_fraction <= 1.:
+        raise ValueError("the Strategy preference boundary must be inside the opening")
+    margin = max(abs(weight) for weight in identity["parameters"])
+    if margin <= 0. or not math.isfinite(margin):
+        raise ValueError("Strategy identity needs a finite positive action margin")
+    preferences = {}
     for action, posture in enumerate(STRATEGY_POSTURES):
-        parameters = identity["parameters"].copy()
-        parameters[action * width] += priority
-        actors[posture] = (dict(identity, parameters=parameters), None)
+        if (minimum_tick_fraction, maximum_tick_fraction) == (0., 1.):
+            parameters = identity["parameters"].copy()
+            parameters[action * width] += margin + 1.
+            preferences[posture] = dict(identity, parameters=parameters)
+            continue
+        count = len(STRATEGY_POSTURES)
+        bounded_end = maximum_tick_fraction < 1.
+        hidden = count + 1 + bounded_end
+        parameters = [weight * 8. / margin for weight in identity["parameters"]]
+        for out in range(count):
+            parameters[out * width] -= 4.
+        for boundary in ((minimum_tick_fraction, maximum_tick_fraction) if bounded_end else (minimum_tick_fraction,)):
+            gate = [0.] * width
+            gate[0] = -2048. * boundary
+            gate[1 + inputs.index("tick_fraction")] = 2048.
+            parameters.extend(gate)
+        for out in range(count):
+            row = [0.] * (hidden + 1)
+            row[out + 1] = margin / 2.
+            if out == action:
+                row[count + 1] = margin + 1.
+                if bounded_end:
+                    row[-1] = -(margin + 1.)
+                else:
+                    row[0] = margin + 1.
+            parameters.extend(row)
+        preferences[posture] = dict(identity, hidden=hidden, parameters=parameters)
+    return preferences
+
+
+def evaluate_strategy_headroom(opening, output, cases, regimes, identity, run_command, *, before_execution=None,
+                               minimum_tick_fraction=0., maximum_tick_fraction=1.):
+    actors = {"baseline": (None, None), "identity": (identity, None)}
+    preferences = strategy_posture_preferences(identity, minimum_tick_fraction=minimum_tick_fraction,
+                                                maximum_tick_fraction=maximum_tick_fraction)
+    actors.update({posture: (policy, None) for posture, policy in preferences.items()})
     results, receipt = execute_matrix(
         opening, output, cases, actors, run_command,
         ["compare all four legal fixed Strategy postures against the scripted opening",
@@ -416,7 +495,9 @@ def evaluate_strategy_headroom(opening, output, cases, regimes, identity, run_co
         scenario_for_arm=strategy_arm, before_execution=before_execution,
     )
     report = score_strategy_headroom(results, regimes)
-    report.update(schema="ach-strategy-native-headroom-v1", cases=results, **receipt)
+    report.update(schema="ach-strategy-native-headroom-v1", cases=results,
+                  minimum_tick_fraction=minimum_tick_fraction, maximum_tick_fraction=maximum_tick_fraction,
+                  **receipt)
     persist(output / "headroom.json", report)
     return report
 
