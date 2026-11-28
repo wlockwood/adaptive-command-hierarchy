@@ -512,6 +512,10 @@ mod tests {
             mode(SelectorPolicy::Encircle, 1.35, false, true),
             mode(SelectorPolicy::Hold, 1.0, true, true),
         ];
+        let mut costly = mode(SelectorPolicy::Orbit, 1.4, true, true);
+        costly.score.losses += 1;
+        modes.push(costly);
+        assert!(!improves_native_outcome(&identity, &modes[3].score));
         let reference = [("sustained-hold".to_owned(), 19, identity.clone())];
         let trials = [("sustained-hold".to_owned(), 19, modes[0].score.clone())];
         let mut prior = MissionPrior::initial(MissionKind::Hold, &reference);
@@ -937,12 +941,14 @@ fn eligible_native_oracle<'a>(
 ) -> Option<&'a NativeHeadroomMode> {
     modes
         .iter()
-        .filter(|mode| {
-            !mode.mission_regressed
-                && mode.score.losses <= identity.losses
-                && mode.score.reward > identity.reward
-        })
+        .filter(|mode| improves_native_outcome(identity, &mode.score))
         .max_by(|a, b| a.score.reward.total_cmp(&b.score.reward))
+}
+
+fn improves_native_outcome(identity: &SquadScore, candidate: &SquadScore) -> bool {
+    candidate.reward > identity.reward
+        && candidate.losses <= identity.losses
+        && retains_outcome(identity, candidate)
 }
 
 pub fn measure_native_headroom(
@@ -1247,14 +1253,21 @@ fn counterfactual_teachers(identity: &DensePolicy) -> [DensePolicy; MODES.len()]
 #[derive(Debug, Serialize)]
 struct CounterfactualWarmStart {
     improving_training_episodes: usize,
+    #[serde(skip_serializing_if = "is_zero_count")]
+    identity_training_episodes: usize,
     demonstrated_decisions: usize,
     epochs: usize,
+}
+
+fn is_zero_count(count: &usize) -> bool {
+    *count == 0
 }
 
 fn fit_counterfactual_warm_start(
     actor: &mut DensePolicy,
     matched: &[(&MicroCase, u64)],
     reference: &[(String, u64, SquadScore)],
+    native_bank: bool,
 ) -> Result<CounterfactualWarmStart, String> {
     let teachers = counterfactual_teachers(actor);
     let demonstrations: Vec<_> = matched
@@ -1266,31 +1279,42 @@ fn fit_counterfactual_warm_start(
             for teacher in &teachers {
                 let (score, traces) =
                     run_micro(case, seed, SelectorPolicy::Tactical, Some(teacher), None)?;
-                if score.reward > best_reward && retains_outcome(identity, &score) {
+                let eligible = if native_bank {
+                    improves_native_outcome(identity, &score)
+                } else {
+                    retains_outcome(identity, &score)
+                };
+                if score.reward > best_reward && eligible {
                     best_reward = score.reward;
-                    best = traces
-                        .into_iter()
-                        .filter_map(|trace| trace.decision)
-                        .filter(|choice| choice.mask.iter().filter(|&&legal| legal).count() > 1)
-                        .collect();
+                    best = free_teacher_choices(traces);
                 }
             }
-            Ok(best)
+            let improved = !best.is_empty();
+            if native_bank && !improved {
+                let (_, traces) =
+                    run_micro(case, seed, SelectorPolicy::Tactical, Some(actor), None)?;
+                best = free_teacher_choices(traces);
+            }
+            Ok((improved, best))
         })
         .collect::<Result<Vec<_>, String>>()?;
     let improving_training_episodes = demonstrations
         .iter()
-        .filter(|episode| !episode.is_empty())
+        .filter(|(improved, _)| *improved)
         .count();
     if improving_training_episodes == 0 {
         return Err("no objective-retaining Squad teacher improved upon identity".into());
     }
+    let demonstrated_episodes = demonstrations
+        .iter()
+        .filter(|(_, episode)| !episode.is_empty());
+    let demonstrated_count = demonstrated_episodes.clone().count();
     let epochs = 12;
     let mut optimizer = Adam::new(actor.parameters.len());
     for _ in 0..epochs {
         let mut gradient = vec![0.0_f64; actor.parameters.len()];
-        for episode in demonstrations.iter().filter(|episode| !episode.is_empty()) {
-            let weight = 1.0 / (improving_training_episodes * episode.len()) as f64;
+        for (_, episode) in demonstrated_episodes.clone() {
+            let weight = 1.0 / (demonstrated_count * episode.len()) as f64;
             for choice in episode {
                 let (_, sample) = supervised_loss_and_gradient(
                     actor,
@@ -1308,9 +1332,20 @@ fn fit_counterfactual_warm_start(
     }
     Ok(CounterfactualWarmStart {
         improving_training_episodes,
-        demonstrated_decisions: demonstrations.iter().map(Vec::len).sum(),
+        identity_training_episodes: demonstrated_count - improving_training_episodes,
+        demonstrated_decisions: demonstrated_episodes
+            .map(|(_, episode)| episode.len())
+            .sum(),
         epochs,
     })
+}
+
+fn free_teacher_choices(traces: Vec<SquadExecutionTrace>) -> Vec<SquadDecision> {
+    traces
+        .into_iter()
+        .filter_map(|trace| trace.decision)
+        .filter(|choice| choice.mask.iter().filter(|&&legal| legal).count() > 1)
+        .collect()
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -1838,7 +1873,10 @@ fn train_in_arena(
             .as_deref()
             .ok_or("the Squad teacher requires a split projection bank")?;
         Some(fit_counterfactual_warm_start(
-            &mut actor, &matched, reference,
+            &mut actor,
+            &matched,
+            reference,
+            bank.is_some_and(ProjectionBank::authored_native),
         )?)
     } else {
         None
