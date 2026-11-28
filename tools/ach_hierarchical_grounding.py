@@ -509,7 +509,11 @@ def strategy_posture_preferences(identity, *, minimum_tick_fraction=0., maximum_
 
 
 def scope_strategy_residual(actor, *, minimum_tick_fraction, maximum_tick_fraction):
-    """Scope greedy Strategy selection to the measured phase in the v1 format."""
+    return scope_strategy_residual_windows(actor, ((minimum_tick_fraction, maximum_tick_fraction),))
+
+
+def scope_strategy_residual_windows(actor, windows):
+    """Scope greedy Strategy selection to ordered, disjoint phases in the v1 format."""
     inputs = actor["input_names"]
     actions = actor["action_names"]
     weights = actor["parameters"]
@@ -520,32 +524,39 @@ def scope_strategy_residual(actor, *, minimum_tick_fraction, maximum_tick_fracti
             or not {"tick_fraction", *baseline}.issubset(inputs)
             or not all(math.isfinite(weight) for weight in weights)):
         raise ValueError("Strategy phase scoping requires a linear Strategy actor")
-    if not 0. <= minimum_tick_fraction < maximum_tick_fraction <= 1.:
+    windows = tuple(windows)
+    if (not windows or any(not 0. <= start < end <= 1. for start, end in windows)
+            or any(left[1] >= right[0] for left, right in zip(windows, windows[1:]))):
         raise ValueError("invalid Strategy phase scope")
 
-    # A common monotone transform preserves relative learned logits. The
-    # scripted action receives a dominant boost outside the measured interval.
     size = max(1., max(abs(weight) for weight in weights))
     parameters = []
-    bounds = ((minimum_tick_fraction, -1.), (maximum_tick_fraction, 1.))
     slope = 32_768.
+    tick = 1 + inputs.index("tick_fraction")
     for feature in baseline:
-        for boundary, direction in bounds:
-            gate = [0.] * width
-            gate[0] = -direction * slope * boundary - 2. * slope
-            gate[1 + inputs.index("tick_fraction")] = direction * slope
-            gate[1 + inputs.index(feature)] = 2. * slope
-            parameters.extend(gate)
+        indicator = 1 + inputs.index(feature)
+        identity = [0.] * width
+        identity[indicator] = slope
+        parameters.extend(identity)
+        for window in windows:
+            for boundary in window:
+                gate = [0.] * width
+                gate[0] = -slope * (boundary + 2.)
+                gate[tick] = slope
+                gate[indicator] = 2. * slope
+                parameters.extend(gate)
+    # A common monotone transform preserves relative learned logits.
     parameters.extend(weight / size / width for weight in weights)
     count = len(actions)
-    hidden = count * (1 + len(bounds))
+    gates = [16.] + [-8., 8.] * len(windows)
+    hidden = count * (len(gates) + 1)
     for action in range(count):
         row = [0.] * (1 + hidden)
-        row[0] = 8. * len(bounds)
-        start = 1 + action * len(bounds)
-        row[start:start + len(bounds)] = [8.] * len(bounds)
+        start = 1 + action * len(gates)
+        # The baseline boost is canceled only between the two edges of a window.
+        row[start:start + len(gates)] = gates
         # Sum the gate terms first to preserve small logit differences in f32.
-        row[1 + count * len(bounds) + action] = 1.
+        row[1 + count * len(gates) + action] = 1.
         parameters.extend(row)
     return dict(actor, hidden=hidden, parameters=parameters)
 

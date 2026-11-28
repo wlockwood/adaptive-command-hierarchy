@@ -212,3 +212,14 @@ class StrategyGroundingTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 grounding.scope_strategy_residual(model, minimum_tick_fraction=start,
                                                    maximum_tick_fraction=end)
+
+        actor = grounding.scope_strategy_residual_windows(model, ((.60, .645), (.72, .77)))
+        for tick in (.59, .60, .645, .68, .72, .77, .8):
+            with self.subTest(tick=tick):
+                self.assertEqual(choice(tick, 1., 1, allowed), 1)
+        for tick in (.62, .75):
+            self.assertEqual(choice(tick, 1., 1, allowed), 2)
+            self.assertEqual(choice(tick, .25 + 1e-6, 1, allowed), 2)
+        for invalid in ((), ((.6, .8), (.7, .9)), ((.7, .8), (.6, .7))):
+            with self.assertRaises(ValueError):
+                grounding.scope_strategy_residual_windows(model, invalid)
