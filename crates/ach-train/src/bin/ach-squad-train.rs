@@ -3,6 +3,7 @@ use ach_train::squad_ppo::{self, SquadFit};
 use minibar::learn::content_hash::sha256;
 use serde::Serialize;
 use std::fs::{self, File};
+use std::io::Write;
 use std::path::Path;
 
 fn main() {
@@ -96,7 +97,13 @@ fn run() -> Result<(), String> {
                     [duration, fit] if duration == "--full-duration" && fit == "--balanced-parents" => {
                         (SquadFit::BalancedParents, true)
                     }
-                    _ => return Err("expected --full-duration [--counterfactual-teacher|--mission-priors|--mission-residuals|--balanced-parents]".into()),
+                    [duration, fit] if duration == "--full-duration" && fit == "--role-aware" => {
+                        (SquadFit::RoleAware, true)
+                    }
+                    [duration, fit] if duration == "--full-duration" && fit == "--role-aware-casualty-penalty" => {
+                        (SquadFit::RoleAwareCasualtyPenalty, true)
+                    }
+                    _ => return Err("expected --full-duration [--counterfactual-teacher|--mission-priors|--mission-residuals|--balanced-parents|--role-aware|--role-aware-casualty-penalty]".into()),
                 };
                 (mode, Some(load_policy(Path::new(&rest[3]))?), full_duration)
             } else {
@@ -121,19 +128,34 @@ fn run() -> Result<(), String> {
                 (None, _) => squad_ppo::train(updates, interval)?,
             };
             report.frozen_platoon_sha256 = platoon.as_ref().map(|(_, hash)| hash.clone());
-            write_json(&output.join("best-policy.json"), &actor)?;
+            let actor_path = output.join("best-policy.json");
+            let actor_bytes = serde_json::to_vec_pretty(&actor).map_err(|error| error.to_string())?;
+            File::create_new(&actor_path)
+                .and_then(|mut file| file.write_all(&actor_bytes))
+                .map_err(|error| format!("write {}: {error}", actor_path.display()))?;
+            if mode.role_aware() {
+                report.assessed_actor_sha256 = Some(sha256(&actor_bytes));
+            }
             let assessment = bank.zip(report.projection_bank_sha256.as_deref()).map(
                 |(path, pin)| squad_ppo::assess_with_bank(
                     &actor, interval, Path::new(path), pin, platoon.as_ref().map(|(parent, _)| parent)
                 ),
             ).transpose();
-            let error = match assessment {
+            let mut error = match assessment {
                 Ok(assessment) => {
                     report.assessment = assessment;
                     None
                 }
                 Err(error) => Some(error),
             };
+            if mode.role_aware() && error.is_none() {
+                let bank = Path::new(bank.ok_or("role-aware Squad assessment requires its bank")?);
+                let pin = report.projection_bank_sha256.as_deref().ok_or("missing native bank pin")?;
+                match squad_ppo::assess_with_bank(&actor, interval, bank, pin, None) {
+                    Ok(assessment) => report.scripted_assessment = Some(assessment),
+                    Err(message) => error = Some(message),
+                }
+            }
             write_json(&output.join("training.json"), &report)?;
             error.map_or(Ok(()), Err)
         }
@@ -211,7 +233,7 @@ fn run() -> Result<(), String> {
             }
             Ok(())
         }
-        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30] [projection-bank.json] [platoon-v4.json] [coordinated|historical]\n  ach-squad-train headroom <report.json> --full-duration <15|30> <platoon-v4.json> [native-bank.json]\n  ach-squad-train headroom <report.json> --full-duration <15|30> --scripted <native-bank.json>\n  ach-squad-train preflight <projection-bank.json> <15|30>\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json] [--counterfactual-teacher|--mission-priors]\n  ach-squad-train train-delegated <new-output-directory> <updates> <15|30> <bank.json> <platoon-v4.json> [--full-duration [--counterfactual-teacher|--mission-priors|--mission-residuals|--balanced-parents]]\n  ach-squad-train assess-projections <squad-v1.json> <projection-bank.json> <15|30> <report.json>\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train ground-hold-delay <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train preflight-ground-panel <platoon-v4.json> <manifest.json>\n  ach-squad-train ground-panel <platoon-v4.json> <squad-v1.json> <manifest.json> <report.json>".into()),
+        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30] [projection-bank.json] [platoon-v4.json] [coordinated|historical]\n  ach-squad-train headroom <report.json> --full-duration <15|30> <platoon-v4.json> [native-bank.json]\n  ach-squad-train headroom <report.json> --full-duration <15|30> --scripted <native-bank.json>\n  ach-squad-train preflight <projection-bank.json> <15|30>\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json] [--counterfactual-teacher|--mission-priors]\n  ach-squad-train train-delegated <new-output-directory> <updates> <15|30> <bank.json> <platoon-v4.json> [--full-duration [--counterfactual-teacher|--mission-priors|--mission-residuals|--balanced-parents|--role-aware|--role-aware-casualty-penalty]]\n  ach-squad-train assess-projections <squad-v1.json> <projection-bank.json> <15|30> <report.json>\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train ground-hold-delay <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train preflight-ground-panel <platoon-v4.json> <manifest.json>\n  ach-squad-train ground-panel <platoon-v4.json> <squad-v1.json> <manifest.json> <report.json>".into()),
     }
 }
 

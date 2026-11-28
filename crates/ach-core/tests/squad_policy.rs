@@ -71,6 +71,46 @@ fn legal_context_matches_tactical_identity_and_ignores_ghosts() {
 }
 
 #[test]
+fn role_aware_actor_preserves_identity_and_sees_only_the_assigned_role() {
+    use ach_core::brains::platoon_plan::SquadRole;
+    use ach_core::squad_policy::{decide_squad_action_for_role, identity_model_with_role};
+
+    let a = assignment();
+    let context = SquadPolicyContext::observe(&a, &snapshot(0, Some(Visibility::Radar)), None);
+    let v1 = identity_model().unwrap();
+    let mut v2 = identity_model_with_role().unwrap();
+    assert_eq!(v2.feature_schema, "ach-squad-policy-v2");
+    let choose = |model: &ach_core::policy::DensePolicy, role| {
+        decide_squad_action_for_role(model, &context, role, None).unwrap()
+    };
+    let original = choose(&v1, None);
+    for role in [None, Some(SquadRole::Spearhead), Some(SquadRole::FlankLeft)] {
+        let new = choose(&v2, role);
+        assert_eq!(new.action, original.action);
+        assert_eq!(new.mask, original.mask);
+        assert_eq!(new.log_probability, original.log_probability);
+        assert_eq!(&new.inputs[..original.inputs.len()], &original.inputs);
+    }
+    assert_eq!(choose(&v1, Some(SquadRole::FlankLeft)), original);
+
+    let flank = 1 + v2
+        .input_names
+        .iter()
+        .position(|name| name == "role_flank_left")
+        .unwrap();
+    let width = v2.input_names.len() + 1;
+    v2.parameters[2 * width + flank] = 2.0;
+    assert_eq!(choose(&v2, Some(SquadRole::Spearhead)).mode(), FormationMode::Charge);
+    assert_eq!(choose(&v2, Some(SquadRole::FlankLeft)).mode(), FormationMode::Orbit);
+    assert_eq!(choose(&v2, None).mode(), FormationMode::Charge);
+
+    let no_contact = SquadPolicyContext::observe(&a, &snapshot(0, None), None);
+    let restricted =
+        decide_squad_action_for_role(&v2, &no_contact, Some(SquadRole::FlankLeft), None).unwrap();
+    assert_eq!(restricted.mode(), FormationMode::Charge);
+}
+
+#[test]
 fn learned_dwell_is_idempotent_and_expiry_takes_priority_between_polls() {
     let mut a = assignment();
     let mut controller = SquadController::default();

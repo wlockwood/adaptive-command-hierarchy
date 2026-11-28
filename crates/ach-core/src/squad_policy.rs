@@ -1,6 +1,6 @@
 //! Actor-visible formation selection. Formation geometry and orders remain in
 //! the fixed executor.
-use crate::brains::squad::SquadController;
+use crate::brains::{platoon_plan::SquadRole, squad::SquadController};
 use crate::policy::DensePolicy;
 use crate::{
     ActorSnapshot, CoreError, FormationMode, FormationState, MissionKind, Point2, SquadAssignment,
@@ -9,6 +9,7 @@ use crate::{
 use serde::{Deserialize, Serialize};
 
 pub const FEATURE_SCHEMA: &str = "ach-squad-policy-v1";
+pub const ROLE_FEATURE_SCHEMA: &str = "ach-squad-policy-v2";
 pub const ACTION_NAMES: [&str; 5] = ["charge", "hold", "orbit", "encircle", "kite"];
 pub const MODES: [FormationMode; 5] = [
     FormationMode::Charge,
@@ -49,6 +50,18 @@ pub const INPUT_NAMES: [&str; 29] = [
     "tactical_orbit",
     "tactical_encircle",
     "tactical_kite",
+];
+const ROLE_FEATURES: [(&str, SquadRole); 10] = [
+    ("role_spearhead", SquadRole::Spearhead),
+    ("role_support", SquadRole::Support),
+    ("role_flank_left", SquadRole::FlankLeft),
+    ("role_flank_right", SquadRole::FlankRight),
+    ("role_fix", SquadRole::Fix),
+    ("role_screen", SquadRole::Screen),
+    ("role_cover_left", SquadRole::CoverLeft),
+    ("role_cover_right", SquadRole::CoverRight),
+    ("role_assemble", SquadRole::Assemble),
+    ("role_withdraw", SquadRole::Withdraw),
 ];
 
 pub fn action_index(mode: FormationMode) -> usize {
@@ -217,9 +230,15 @@ pub fn validate_model(model: &DensePolicy) -> Result<(), CoreError> {
 }
 
 fn validate_schema(model: &DensePolicy) -> Result<(), CoreError> {
-    if model.feature_schema != FEATURE_SCHEMA
-        || !model.input_names.iter().map(String::as_str).eq(INPUT_NAMES)
-        || !model
+    let names = model.input_names.iter().map(String::as_str);
+    let supported = match model.feature_schema.as_str() {
+        FEATURE_SCHEMA => names.eq(INPUT_NAMES),
+        ROLE_FEATURE_SCHEMA => {
+            names.eq(INPUT_NAMES.into_iter().chain(ROLE_FEATURES.map(|(name, _)| name)))
+        }
+        _ => false,
+    };
+    if !supported || !model
             .action_names
             .iter()
             .map(String::as_str)
@@ -233,17 +252,32 @@ fn validate_schema(model: &DensePolicy) -> Result<(), CoreError> {
 /// A finite Tactical logit preference gives greedy identity and leaves
 /// all legal modes available during exploration.
 pub fn identity_model() -> Result<DensePolicy, CoreError> {
-    let mut model = new_model(0)?;
+    Ok(with_tactical_prior(new_model(0)?))
+}
+
+pub fn identity_model_with_role() -> Result<DensePolicy, CoreError> {
+    let inputs = INPUT_NAMES.into_iter().chain(ROLE_FEATURES.map(|(name, _)| name));
+    let model = DensePolicy::zeroed(
+        ROLE_FEATURE_SCHEMA,
+        inputs.map(String::from).collect(),
+        ACTION_NAMES.map(String::from).into(),
+        0,
+    )?;
+    Ok(with_tactical_prior(model))
+}
+
+fn with_tactical_prior(mut model: DensePolicy) -> DensePolicy {
+    let width = model.input_names.len() + 1;
     for action in 0..MODES.len() {
-        model.parameters[action * (INPUT_NAMES.len() + 1) + 1 + BASELINE_START + action] = 1.0;
+        model.parameters[action * width + 1 + BASELINE_START + action] = 1.0;
     }
-    Ok(model)
+    model
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SquadDecision {
-    pub inputs: [f32; INPUT_NAMES.len()],
+    pub inputs: Vec<f32>,
     pub mask: [bool; 5],
     pub action: usize,
     pub log_probability: f32,
@@ -276,10 +310,25 @@ impl SquadDecision {
 pub fn decide_squad_action(
     model: &DensePolicy,
     context: &SquadPolicyContext,
+    seed: Option<u64>,
+) -> Result<SquadDecision, CoreError> {
+    decide_squad_action_for_role(model, context, None, seed)
+}
+
+/// An active directive supplies only this squad's assigned role. Legacy
+/// delegation and standalone controls use an all-zero role suffix.
+pub fn decide_squad_action_for_role(
+    model: &DensePolicy,
+    context: &SquadPolicyContext,
+    role: Option<SquadRole>,
     mut seed: Option<u64>,
 ) -> Result<SquadDecision, CoreError> {
     validate_schema(model)?;
-    let logits = model.logits(&context.inputs)?;
+    let mut inputs = context.inputs.to_vec();
+    if model.feature_schema == ROLE_FEATURE_SCHEMA {
+        inputs.extend(ROLE_FEATURES.map(|(_, expected)| f32::from(role == Some(expected))));
+    }
+    let logits = model.logits(&inputs)?;
     let mut best = None;
     for (index, logit) in logits.iter().enumerate() {
         if context.mask[index] && best.is_none_or(|current| *logit > logits[current]) {
@@ -303,7 +352,7 @@ pub fn decide_squad_action(
     };
     let log_probability = f64::from(logits[action]) - f64::from(logits[best]) - total.ln();
     Ok(SquadDecision {
-        inputs: context.inputs,
+        inputs,
         mask: context.mask,
         action,
         log_probability: log_probability as f32,

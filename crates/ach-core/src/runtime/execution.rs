@@ -192,7 +192,7 @@ impl HierarchyBot {
                             !legal[crate::squad_policy::action_index(saved.accepted)]
                         });
                 }
-                controller.update_learned(&a, s, model, seed)?
+                controller.update_learned_for_role(&a, s, model, directive.map(|d| d.role), seed)?
             } else {
                 authority_override = controller.end_learned_authority(s.tick);
                 (controller.update(&a, s), None)

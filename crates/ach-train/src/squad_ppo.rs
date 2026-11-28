@@ -6,8 +6,8 @@ use crate::gradient::{
 use crate::squad_projection::{ProjectionBank, Split};
 use ach_core::policy::DensePolicy;
 use ach_core::squad_policy::{
-    FEATURE_SCHEMA, INPUT_NAMES, MODES, SquadDecision, SquadExecutionTrace, action_index,
-    identity_model, validate_model,
+    INPUT_NAMES, MODES, ROLE_FEATURE_SCHEMA, SquadDecision, SquadExecutionTrace,
+    action_index, identity_model, identity_model_with_role, validate_model,
 };
 use ach_core::{
     CombatExecution, DestructionEvidence, Doctrine, MissionKind, PlatoonPolicy, Point2, Region,
@@ -366,7 +366,7 @@ mod tests {
 
         let actor = identity_model().unwrap();
         let critic = DensePolicy::zeroed(
-            FEATURE_SCHEMA,
+            ach_core::squad_policy::FEATURE_SCHEMA,
             INPUT_NAMES.map(String::from).into(),
             vec!["value".into()],
             0,
@@ -1285,7 +1285,7 @@ fn counterfactual_teachers(identity: &DensePolicy) -> [DensePolicy; MODES.len()]
         let mut teacher = identity.clone();
         // A legal preferred mode outranks the Tactical logit of 1. The
         // identity ordering remains available when that mode is masked.
-        teacher.parameters[action * (INPUT_NAMES.len() + 1)] += 2.0;
+        teacher.parameters[action * (identity.input_names.len() + 1)] += 2.0;
         teacher
     })
 }
@@ -1425,6 +1425,12 @@ pub struct TrainingReport {
     pub frozen_platoon_sha256: Option<String>,
     pub assessment: Option<AssessmentReport>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub scripted_assessment: Option<AssessmentReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub assessed_actor_sha256: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    additional_casualty_penalty: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     development_scripted_start: Option<usize>,
     pub selected_update: usize,
     pub updates: Vec<TrainingUpdate>,
@@ -1467,6 +1473,10 @@ pub struct AssessmentReport {
     pub identity_mean_reward: f32,
     pub learned_mean_reward: f32,
     pub mission_regressions: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    parent: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bank_sha256: Option<String>,
     cases: Vec<AssessmentCase>,
 }
 
@@ -1600,6 +1610,8 @@ fn assess_arena(
         identity_mean_reward,
         learned_mean_reward,
         mission_regressions,
+        parent: None,
+        bank_sha256: None,
         cases,
     })
 }
@@ -1613,8 +1625,20 @@ pub enum SquadFit {
     Standard,
     CounterfactualTeacher,
     BalancedParents,
+    RoleAware,
+    RoleAwareCasualtyPenalty,
     MissionPriors,
     MissionResiduals,
+}
+
+impl SquadFit {
+    pub fn role_aware(self) -> bool {
+        matches!(self, Self::RoleAware | Self::RoleAwareCasualtyPenalty)
+    }
+
+    fn balances_parents(self) -> bool {
+        self == Self::BalancedParents || self.role_aware()
+    }
 }
 
 // Each mission input is one-hot. Disabled branches saturate to -1 for all
@@ -1691,7 +1715,7 @@ pub fn train_delegated_with_fit(
     if bank.authored_native() && !full_duration {
         return Err("authored Squad banks require train-delegated --full-duration".into());
     }
-    if mode == SquadFit::BalancedParents && !bank.authored_native() {
+    if mode.balances_parents() && !bank.authored_native() {
         return Err("balanced Squad fitting requires an authored native bank".into());
     }
     train_in_arena(
@@ -1744,12 +1768,28 @@ pub fn assess_with_bank(
         return Err("Squad projection bank changed between training and assessment".into());
     }
     let mut cases = assessment_panel(&bank, interval)?;
-    if let Some(platoon) = platoon {
-        validate_frozen_platoon(platoon)?;
-        configure_delegated_cases(&mut cases, platoon, CombatExecution::Coordinated);
+    if let Some(model) = platoon {
+        validate_frozen_platoon(model)?;
     }
-    let identity = identity_model().map_err(display_err)?;
-    assess_arena(&cases, &identity, actor, ASSESSMENT_SEEDS)
+    let role_aware = actor.feature_schema == ROLE_FEATURE_SCHEMA;
+    if role_aware || platoon.is_some() {
+        configure_parent(&mut cases, platoon, CombatExecution::Coordinated);
+    }
+    let identity = if role_aware { identity_model_with_role() } else { identity_model() }
+        .map_err(display_err)?;
+    let mut result = assess_arena(&cases, &identity, actor, ASSESSMENT_SEEDS)?;
+    if role_aware {
+        result.parent = Some(if platoon.is_some() { "frozen" } else { "scripted" });
+        result.bank_sha256 = Some(bank.sha256.clone());
+        result.mission_regressions = result.cases.iter().filter(|case| {
+            !retains_outcome(&case.identity, &case.learned)
+        }).count();
+        let losses = |learned| result.cases.iter().map(|case| {
+            if learned { case.learned.losses } else { case.identity.losses }
+        }).sum::<usize>();
+        result.passed &= result.mission_regressions == 0 && losses(true) <= losses(false);
+    }
+    Ok(result)
 }
 
 pub fn assess_frozen_projections(
@@ -1897,8 +1937,13 @@ fn train_in_arena(
     if !(1..=128).contains(&updates) {
         return Err("Squad PPO update count must be between 1 and 128".into());
     }
+    if mode.role_aware() && (!bank.is_some_and(ProjectionBank::authored_native)
+        || !platoon.is_some_and(|(_, full_duration)| full_duration))
+    {
+        return Err("role-aware Squad fitting requires delegation and a full-duration native bank".into());
+    }
     let (mut cases, mut development) = training_panels(bank, interval)?;
-    let balanced_parents = mode == SquadFit::BalancedParents;
+    let balanced_parents = mode.balances_parents();
     let development_scripted_start =
         balanced_parents.then(|| matched_trials(&development, DEVELOPMENT_SEEDS).len());
     if let Some((platoon, full_duration)) = platoon {
@@ -1936,11 +1981,16 @@ fn train_in_arena(
         .flat_map(|case| [case.config.max_ticks > MICRO_TICKS; DEVELOPMENT_SEEDS.len()])
         .collect();
     let matched = matched_trials(&cases, TRAINING_SEEDS);
-    let mut actor = identity_model().map_err(display_err)?;
+    let mut actor = if mode.role_aware() {
+        identity_model_with_role()
+    } else {
+        identity_model()
+    }
+    .map_err(display_err)?;
     let identity = actor.clone();
     let mut critic = DensePolicy::zeroed(
-        FEATURE_SCHEMA,
-        INPUT_NAMES.map(String::from).into(),
+        &actor.feature_schema,
+        actor.input_names.clone(),
         vec!["value".into()],
         0,
     )
@@ -1953,8 +2003,8 @@ fn train_in_arena(
         .transpose()?;
     let counterfactual_warm_start = if matches!(
         mode,
-        SquadFit::CounterfactualTeacher | SquadFit::BalancedParents
-    ) {
+        SquadFit::CounterfactualTeacher
+    ) || balanced_parents {
         let reference = initial_training_reference
             .as_deref()
             .ok_or("the Squad teacher requires a split projection bank")?;
@@ -1973,6 +2023,7 @@ fn train_in_arena(
         });
     let mut mission_models = (mode == SquadFit::MissionResiduals)
         .then(|| std::array::from_fn::<_, { PRIOR_MISSIONS.len() + 1 }, _>(|_| identity.clone()));
+    let additional_casualty_penalty = (mode == SquadFit::RoleAwareCasualtyPenalty).then_some(0.15);
     let mut report = TrainingReport {
         schema: "ach-squad-ppo-v1",
         interval,
@@ -2004,6 +2055,9 @@ fn train_in_arena(
         projection_bank_sha256: bank.map(|bank| bank.sha256.clone()),
         frozen_platoon_sha256: None,
         assessment: None,
+        scripted_assessment: None,
+        assessed_actor_sha256: None,
+        additional_casualty_penalty,
         development_scripted_start,
         selected_update: 0,
         updates: Vec::new(),
@@ -2037,16 +2091,17 @@ fn train_in_arena(
         for (index, (result, traces)) in episodes.into_iter().enumerate() {
             // Subtract a frozen identity episode on the same layout and seed
             // so PPO credits improvements over the baseline for each case.
-            let reference_reward = report
-                .initial_training_reference
-                .as_ref()
-                .map_or(0.0, |reference| reference[index].2.reward);
+            let reference = report.initial_training_reference.as_ref().map(|rows| &rows[index].2);
+            let reference_reward = reference.map_or(0.0, |row| row.reward);
+            let penalty = reference.zip(additional_casualty_penalty).map_or(0.0, |(row, weight)| {
+                weight * result.losses.saturating_sub(row.losses) as f32
+            });
             append_rollout(
                 &mut samples,
                 &actor,
                 &critic,
                 platoon.is_none().then_some(interval),
-                result.reward - reference_reward,
+                result.reward - reference_reward - penalty,
                 traces,
             )?;
             training_rewards.push(result.reward);

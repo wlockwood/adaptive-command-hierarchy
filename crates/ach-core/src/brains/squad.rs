@@ -1,6 +1,7 @@
+use crate::brains::platoon_plan::SquadRole;
 use crate::policy::DensePolicy;
 use crate::squad_policy::{
-    SquadDecision, SquadPolicyContext, action_index, decide_squad_action, lifecycle_legal,
+    SquadDecision, SquadPolicyContext, action_index, decide_squad_action_for_role, lifecycle_legal,
 };
 use crate::*;
 pub struct SquadController {
@@ -268,6 +269,17 @@ impl SquadController {
         model: &DensePolicy,
         seed: Option<u64>,
     ) -> Result<(SquadOutput, Option<SquadDecision>), CoreError> {
+        self.update_learned_for_role(a, s, model, None, seed)
+    }
+
+    pub(crate) fn update_learned_for_role(
+        &mut self,
+        a: &SquadAssignment,
+        s: &ActorSnapshot,
+        model: &DensePolicy,
+        role: Option<SquadRole>,
+        seed: Option<u64>,
+    ) -> Result<(SquadOutput, Option<SquadDecision>), CoreError> {
         let selection_time = std::time::Instant::now();
         let reset = self.executor.assignment_resets(a);
         let previous = self.executor.state.as_ref();
@@ -279,7 +291,12 @@ impl SquadController {
         let decision = due
             .then(|| {
                 let state = if reset { None } else { previous };
-                decide_squad_action(model, &SquadPolicyContext::observe(a, s, state), seed)
+                decide_squad_action_for_role(
+                    model,
+                    &SquadPolicyContext::observe(a, s, state),
+                    role,
+                    seed,
+                )
             })
             .transpose()?;
         let mode = if let Some(decision) = &decision {

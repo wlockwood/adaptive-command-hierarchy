@@ -112,6 +112,7 @@ fn reconciliation_preserves_loss_transfer_and_duplicate_membership_semantics() {
 
 fn directive(squad: u64, units: &[u64]) -> SquadDirective {
     SquadDirective {
+        role: crate::brains::platoon_plan::SquadRole::Support,
         mode: FormationMode::Hold,
         selector_allowed: false,
         selector_region: None,

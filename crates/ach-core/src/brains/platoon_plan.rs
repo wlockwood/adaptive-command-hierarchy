@@ -191,6 +191,7 @@ pub struct PlatoonPlanReport {
 #[derive(Clone, Debug, PartialEq)]
 pub struct SquadDirective {
     pub assignment: SquadAssignment,
+    pub role: SquadRole,
     pub mode: FormationMode,
     /// Formation preference is delegated during authorized local combat.
     pub selector_allowed: bool,
@@ -818,6 +819,7 @@ impl PlatoonPlanner {
                         .contains(&PermittedDeviation::EmergencyRetreat),
                     preset_revision: 1,
                 },
+                role,
                 mode,
                 selector_allowed: formation_authorized
                     && (defensive

@@ -77,6 +77,61 @@ def reserve_panel(ledger, manifest, panel, output):
     return reservation
 
 
+def improves_without_regressions(pairs):
+    return (bool(pairs)
+            and not any((base["success"] and not learned["success"])
+                        or (base["actor_completed"] and not learned["actor_completed"])
+                        for base, learned in pairs)
+            and sum(learned["losses"] - base["losses"] for base, learned in pairs) <= 0
+            and sum(learned["reward"] - base["reward"] for base, learned in pairs) > 1e-6 * len(pairs))
+
+
+def verify_role_assessment(training):
+    message = "role-aware Squad qualification requires both parent assessments to pass"
+    parents = []
+    for name in ("assessment", "scripted_assessment"):
+        assessment = training.get(name) or {}
+        cases = assessment.get("cases", [])
+        if assessment.get("passed") is not True or not cases:
+            raise ValueError(message)
+        keys = {(row["scenario"], row["seed"]) for row in cases}
+        if len(keys) != len(cases):
+            raise ValueError(message)
+        parents.append(keys)
+        pairs = [(row["identity"], row["learned"]) for row in cases]
+        if not improves_without_regressions(pairs):
+            raise ValueError(message)
+    if parents[0] != parents[1]:
+        raise ValueError(message)
+
+
+def verify_role_fit(training, actor_sha256):
+    bank = training.get("projection_bank_sha256")
+    if (training.get("assessed_actor_sha256") != actor_sha256 or not bank
+            or any((training.get(name) or {}).get("parent") != parent
+                   or (training.get(name) or {}).get("bank_sha256") != bank
+                   for name, parent in (("assessment", "frozen"), ("scripted_assessment", "scripted")))):
+        raise ValueError("role-aware Squad fit lacks matching actor and parent provenance")
+    verify_role_assessment(training)
+    reference = training.get("initial_development_cases", [])
+    updates = [row["development_cases"] for row in training.get("updates", [])
+               if row["update"] == training.get("selected_update")]
+    split = training.get("development_scripted_start")
+    message = "role-aware Squad fit did not clear both parents' selected development checks"
+    if type(split) is not int or split <= 0 or len(updates) != 1 or len(reference) != 2 * split:
+        raise ValueError(message)
+    frozen = {(name, seed) for name, seed, _ in reference[:split]}
+    scripted = {(name, seed) for name, seed, _ in reference[split:]}
+    if len(frozen) != split or scripted != {(f"{name}-scripted-platoon", seed) for name, seed in frozen}:
+        raise ValueError(message)
+    chosen = updates[0]
+    if len(chosen) != len(reference) or any(a[:2] != b[:2] for a, b in zip(reference, chosen)):
+        raise ValueError(message)
+    pairs = [(a[2], b[2]) for a, b in zip(reference, chosen)]
+    if not improves_without_regressions(pairs[:split]) or not improves_without_regressions(pairs[split:]):
+        raise ValueError(message)
+
+
 def publish_first(pointer, manifest, reservation, actor, parent, fit, report_path, binary_sha256):
     report = read(report_path)
     model_bytes = actor.read_bytes()
@@ -91,7 +146,15 @@ def publish_first(pointer, manifest, reservation, actor, parent, fit, report_pat
             or grounding["schema"] != "ach-squad-native-grounding-v1"
             or grounding["passed"] is not True):
         raise ValueError("Squad publication requires matching passing native evidence")
-    if json.loads(model_bytes)["feature_schema"] != "ach-squad-policy-v1":
+    schema = json.loads(model_bytes)["feature_schema"]
+    if schema == "ach-squad-policy-v2":
+        training = read(fit)
+        if training.get("frozen_platoon_sha256") != parent_sha256:
+            raise ValueError("role-aware Squad fit used a different frozen Platoon")
+        if len(read(manifest)["cases"]) != 4 or len(grounding["cases"]) != 8:
+            raise ValueError("role-aware Squad publication requires exactly 32 games")
+        verify_role_fit(training, model_sha256)
+    elif schema != "ach-squad-policy-v1":
         raise ValueError("unsupported Squad actor schema")
     with OutputLock(pointer.with_suffix(".publication.lock")):
         if pointer.exists():
@@ -144,6 +207,13 @@ def qualify(args):
             or training["frozen_platoon_sha256"] != pins[parent]
             or training["interval"] != panel["squad_selection_interval"]):
         raise ValueError("Squad fit did not select a learned update under the frozen Platoon")
+    schema = read(actor)["feature_schema"]
+    if schema == "ach-squad-policy-v2":
+        if len(panel["cases"]) != 4:
+            raise ValueError("role-aware Squad qualification requires exactly 32 games")
+        verify_role_fit(training, pins[actor])
+    elif schema != "ach-squad-policy-v1":
+        raise ValueError("unsupported Squad actor schema")
     out = args.out.resolve()
     if not out.is_relative_to(runs_root(ROOT).resolve()):
         raise ValueError("Squad qualification outputs must be under the ACH runs directory")
