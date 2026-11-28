@@ -491,6 +491,40 @@ mod tests {
     }
 
     #[test]
+    fn paired_outcome_reward_penalizes_regressions_even_when_the_score_rises() {
+        let identity = SquadScore {
+            mission: MissionKind::Raid,
+            reward: 0.25,
+            success: false,
+            actor_completed: true,
+            objective_tick: None,
+            named_asset_progress: 0.7,
+            formation_progress: 0.7,
+            losses: 1,
+            rejected_actions: 0,
+            simulated_ticks: MICRO_TICKS,
+            delegated_free_choices: None,
+            delegated_accepted_modes: None,
+            native_final_state_hash: None,
+        };
+        let won = SquadScore {
+            reward: 1.25,
+            success: true,
+            ..identity.clone()
+        };
+        let extra_loss = SquadScore { losses: 2, ..won.clone() };
+        let lost_completion = SquadScore { actor_completed: false, ..won.clone() };
+        let lost_objective = SquadScore { success: false, ..won.clone() };
+        let mode = SquadFit::RoleAwareOutcomeRetention;
+        assert_eq!(mode.paired_rollout_reward(&identity, &won), 1.0);
+        assert_eq!(mode.paired_rollout_reward(&identity, &identity), 0.0);
+        assert!(mode.paired_rollout_reward(&identity, &extra_loss) < 0.0);
+        assert!(mode.paired_rollout_reward(&identity, &lost_completion) < 0.0);
+        assert!(mode.paired_rollout_reward(&won, &lost_objective) < 0.0);
+        assert!(SquadFit::RoleAwareCasualtyPenalty.paired_rollout_reward(&identity, &extra_loss) > 0.0);
+    }
+
+    #[test]
     fn native_oracle_retains_both_outcomes_and_can_keep_identity() {
         let identity = SquadScore {
             mission: MissionKind::Hold,
@@ -1431,6 +1465,8 @@ pub struct TrainingReport {
     #[serde(skip_serializing_if = "Option::is_none")]
     additional_casualty_penalty: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    paired_outcome_reward: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     development_scripted_start: Option<usize>,
     pub selected_update: usize,
     pub updates: Vec<TrainingUpdate>,
@@ -1627,17 +1663,38 @@ pub enum SquadFit {
     BalancedParents,
     RoleAware,
     RoleAwareCasualtyPenalty,
+    RoleAwareOutcomeRetention,
     MissionPriors,
     MissionResiduals,
 }
 
 impl SquadFit {
     pub fn role_aware(self) -> bool {
-        matches!(self, Self::RoleAware | Self::RoleAwareCasualtyPenalty)
+        matches!(
+            self,
+            Self::RoleAware | Self::RoleAwareCasualtyPenalty | Self::RoleAwareOutcomeRetention
+        )
     }
 
     fn balances_parents(self) -> bool {
         self == Self::BalancedParents || self.role_aware()
+    }
+
+    fn additional_casualty_penalty(self) -> Option<f32> {
+        (self == Self::RoleAwareCasualtyPenalty).then_some(0.15)
+    }
+
+    fn paired_rollout_reward(self, identity: &SquadScore, result: &SquadScore) -> f32 {
+        let gain = result.reward - identity.reward;
+        let additional_losses = result.losses.saturating_sub(identity.losses);
+        if self == Self::RoleAwareOutcomeRetention
+            && (additional_losses > 0 || !retains_outcome(identity, result))
+        {
+            // A violating rollout should never receive credit for a higher score.
+            // One mission success is worth one reward unit.
+            return gain.min(0.0) - 1.0;
+        }
+        gain - self.additional_casualty_penalty().unwrap_or_default() * additional_losses as f32
     }
 }
 
@@ -2023,7 +2080,6 @@ fn train_in_arena(
         });
     let mut mission_models = (mode == SquadFit::MissionResiduals)
         .then(|| std::array::from_fn::<_, { PRIOR_MISSIONS.len() + 1 }, _>(|_| identity.clone()));
-    let additional_casualty_penalty = (mode == SquadFit::RoleAwareCasualtyPenalty).then_some(0.15);
     let mut report = TrainingReport {
         schema: "ach-squad-ppo-v1",
         interval,
@@ -2057,7 +2113,9 @@ fn train_in_arena(
         assessment: None,
         scripted_assessment: None,
         assessed_actor_sha256: None,
-        additional_casualty_penalty,
+        additional_casualty_penalty: mode.additional_casualty_penalty(),
+        paired_outcome_reward: (mode == SquadFit::RoleAwareOutcomeRetention)
+            .then_some("mission_and_casualty_retention_v1"),
         development_scripted_start,
         selected_update: 0,
         updates: Vec::new(),
@@ -2092,16 +2150,15 @@ fn train_in_arena(
             // Subtract a frozen identity episode on the same layout and seed
             // so PPO credits improvements over the baseline for each case.
             let reference = report.initial_training_reference.as_ref().map(|rows| &rows[index].2);
-            let reference_reward = reference.map_or(0.0, |row| row.reward);
-            let penalty = reference.zip(additional_casualty_penalty).map_or(0.0, |(row, weight)| {
-                weight * result.losses.saturating_sub(row.losses) as f32
+            let rollout_reward = reference.map_or(result.reward, |row| {
+                mode.paired_rollout_reward(row, &result)
             });
             append_rollout(
                 &mut samples,
                 &actor,
                 &critic,
                 platoon.is_none().then_some(interval),
-                result.reward - reference_reward - penalty,
+                rollout_reward,
                 traces,
             )?;
             training_rewards.push(result.reward);
