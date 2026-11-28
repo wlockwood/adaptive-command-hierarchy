@@ -180,6 +180,64 @@ fn fixture_with_initial_sources(
 }
 
 #[test]
+fn reserve_reinforcement_counts_current_commitments_and_can_replace_a_historical_one() {
+    for (historical, credited) in [(false, false), (true, false), (true, true)] {
+        let (mut ops, mut team, mut s) = fixture();
+        let (platoon, mission, ..) = team
+            .missions()
+            .into_iter()
+            .find(|(_, order, ..)| {
+                order.kind == MissionKind::Defend && order.target == Some(UnitId(1))
+            })
+            .unwrap();
+        let old = UnitId(3);
+        let new = UnitId(5);
+        let historical_reserve = UnitId(6);
+        assert_eq!(team.assignments().assignment(old), Some(Some(platoon)));
+        let spec = ops.specs[&platoon].clone();
+        let close = spec.assembly_region.center;
+        s.tick = Tick(1);
+        actor(&mut s, new.0, "armpw", 700., 400.);
+        actor(&mut s, historical_reserve.0, "armpw", close.x, close.z);
+        team.step(&s, &Default::default()).unwrap();
+        let mission = mission.key();
+        ops.set_observed_supply_readiness(BTreeMap::from([
+            (old, credited.then_some(mission)),
+            (new, None),
+            (historical_reserve, None),
+        ]));
+        ops.set_bound_supply_missions(BTreeMap::from([
+            (old, ObservedSupplyBinding { mission, historical }),
+            (
+                new,
+                ObservedSupplyBinding {
+                    mission,
+                    historical: false,
+                },
+            ),
+            (
+                historical_reserve,
+                ObservedSupplyBinding {
+                    mission,
+                    historical: true,
+                },
+            ),
+        ]));
+        assert!(spec.desired_combat_value > 69. && spec.desired_combat_value <= 138.);
+        ops.fill_ordinary_combat(&mut team, &s, &spec, &mut Vec::new())
+            .unwrap();
+        let expected = (historical && !credited).then_some(platoon);
+        assert_eq!(
+            team.assignments().assignment(new),
+            Some(expected),
+            "old binding historical {historical}, credit retained {credited}"
+        );
+        assert_eq!(team.assignments().assignment(historical_reserve), Some(None));
+        assert_eq!(team.assignments().assignment(old), Some(Some(platoon)));
+    }
+}
+
+#[test]
 fn operations_identity_preserves_scripted_supply_and_feedback_candidates() {
     use ach_core::operations_policy::{OperationsPolicyDecision, identity_model};
 

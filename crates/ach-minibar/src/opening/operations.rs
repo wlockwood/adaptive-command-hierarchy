@@ -32,6 +32,11 @@ pub struct OpeningSupplyDemandView {
     pub ready_shortfall: Option<f64>,
 }
 
+pub(crate) struct ObservedSupplyBinding {
+    pub mission: MissionKey,
+    pub historical: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct OpeningOperationsConfig {
     pub authority: Region,
@@ -60,7 +65,7 @@ pub struct OpeningOperations {
     ingress_witness_capture: bool,
     supply_readiness: Option<supply_readiness::SupplyReadiness>,
     observed_supply_readiness: BTreeMap<UnitId, Option<MissionKey>>,
-    bound_supply_missions: BTreeMap<UnitId, MissionKey>,
+    bound_supply_missions: BTreeMap<UnitId, ObservedSupplyBinding>,
     commitment: Option<commitment_policy::CommitmentPolicy>,
     learned: Option<learned_operations::LearnedOperations>,
     combat_policies: Option<super::OpeningCombatPolicies>,
@@ -132,7 +137,10 @@ impl OpeningOperations {
         self.observed_supply_readiness = readiness;
     }
 
-    pub(crate) fn set_bound_supply_missions(&mut self, bound: BTreeMap<UnitId, MissionKey>) {
+    pub(crate) fn set_bound_supply_missions(
+        &mut self,
+        bound: BTreeMap<UnitId, ObservedSupplyBinding>,
+    ) {
         self.bound_supply_missions = bound;
     }
 

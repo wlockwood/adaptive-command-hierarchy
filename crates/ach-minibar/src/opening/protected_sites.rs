@@ -684,9 +684,10 @@ impl OpeningOperations {
         unit: UnitId,
         target_mission: MissionKey,
     ) -> bool {
-        let Some(&bound_mission) = self.bound_supply_missions.get(&unit) else {
+        let Some(binding) = self.bound_supply_missions.get(&unit) else {
             return false;
         };
+        let bound_mission = binding.mission;
         if bound_mission == target_mission {
             return false;
         }
@@ -717,16 +718,20 @@ impl OpeningOperations {
         }
         let mission_key = order.key();
         let selective = self.commitment.is_some() && ordinary;
+        let uncredited_binding = |unit: &UnitId| {
+            self.bound_supply_missions
+                .get(unit)
+                .filter(|_| self.observed_supply_readiness.get(unit) == Some(&None))
+        };
         let mut value: f64 = team
             .assignments()
             .members(Some(spec.id))
             .iter()
             .filter(|id| {
-                !(self.observed_supply_readiness.get(id) == Some(&None)
-                    && self
-                        .bound_supply_missions
-                        .get(id)
-                        .is_some_and(|&bound| bound != mission_key))
+                // Keep current in-flight commitments, but a superseded delivery
+                // cannot fill the nominal slot and also remain unready for supply.
+                !uncredited_binding(id)
+                    .is_some_and(|binding| binding.historical || binding.mission != mission_key)
             })
             .filter_map(|id| s.own(*id))
             .filter_map(|own| {
@@ -742,6 +747,10 @@ impl OpeningOperations {
             .iter()
             .filter(|own| team.assignments().assignment(own.id) == Some(None))
             .filter(|own| !self.reserve_unit_bound_to_other_live_mission(team, s, own.id, mission_key))
+            .filter(|own| {
+                !uncredited_binding(&own.id)
+                    .is_some_and(|binding| binding.historical && binding.mission == mission_key)
+            })
             .filter_map(|own| {
                 Some((
                     own,

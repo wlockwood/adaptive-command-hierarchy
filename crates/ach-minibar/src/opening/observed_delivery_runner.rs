@@ -665,7 +665,7 @@ impl OpeningHost {
                     operations.request_surplus_poll(s.tick);
                 }
                 operations.set_observed_supply_readiness(delivery.ready.clone());
-                let bound_missions: BTreeMap<UnitId, MissionKey> = runtime
+                let bound_missions = runtime
                     .work
                     .values()
                     .filter(|work| !delivery.released_as_surplus(work.row.job))
@@ -682,7 +682,16 @@ impl OpeningHost {
                             .row
                             .product
                             .or_else(|| self.bridge.job(work.row.job).and_then(|j| j.frame()))?;
-                        Some((unit, work.row.binding.mission))
+                        let historical = delivery.latest.get(&work.row.job).is_some_and(|fact| {
+                            fact.disposition == CapabilityDeliveryDisposition::HistoricalBinding
+                        });
+                        Some((
+                            unit,
+                            crate::opening::ObservedSupplyBinding {
+                                mission: work.row.binding.mission,
+                                historical,
+                            },
+                        ))
                     })
                     .collect();
                 operations.set_bound_supply_missions(bound_missions);

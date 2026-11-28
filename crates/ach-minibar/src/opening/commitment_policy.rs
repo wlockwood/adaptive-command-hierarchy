@@ -455,7 +455,11 @@ impl OpeningOperations {
                         .is_some_and(|(_, m, ..)| {
                             reserve
                                 .iter()
-                                .any(|u| self.bound_supply_missions.get(u) == Some(&m.key()))
+                                .any(|u| {
+                                    self.bound_supply_missions
+                                        .get(u)
+                                        .is_some_and(|binding| binding.mission == m.key())
+                                })
                         })
             });
         }
