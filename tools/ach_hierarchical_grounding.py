@@ -398,6 +398,24 @@ def strategy_arm(frozen, arm, actors):
                 operations_policy_per_side=[operations, None], temporal_scoring=TEMPORAL_SCORING)
 
 
+def strategy_calibration_returns(outcomes, oracle):
+    """Return supported posture deltas with the per-game grounding limits."""
+    baseline = outcomes["baseline"]
+    active, unfinished, metal = casualty_evidence(baseline)
+    returns = []
+    for posture in STRATEGY_POSTURES:
+        option = oracle["options"][posture]
+        result = outcomes[posture]
+        result_active, result_unfinished, result_metal = casualty_evidence(result)
+        supported = (option["eligible"]
+                     and result["unserved_requests"] <= baseline["unserved_requests"]
+                     and result_active - active <= LOSS_BUDGET["active_per_case"]
+                     and result_unfinished <= unfinished
+                     and result_metal - metal <= LOSS_BUDGET["metal_per_case"] + SCORE_EPSILON)
+        returns.append(option["gain"] if supported else None)
+    return tuple(returns)
+
+
 def score_strategy_headroom(cases, regimes):
     arms = {"baseline", "identity", *STRATEGY_POSTURES}
     if not cases or set(cases) != set(regimes) or any(set(row) != arms for row in cases.values()):
@@ -413,7 +431,8 @@ def score_strategy_headroom(cases, regimes):
         baseline, identity = outcomes["baseline"], outcomes["identity"]
         objectives = set(map(tuple, baseline["successful_objectives"]))
         identity_matches = (identity["score"] == baseline["score"]
-                            and identity["casualties"] == baseline["casualties"]
+                            and casualty_evidence(identity) == casualty_evidence(baseline)
+                            and identity["unserved_requests"] == baseline["unserved_requests"]
                             and objectives == set(map(tuple, identity["successful_objectives"]))
                             and identity.get("strategy_overrides", 0) == 0)
         verified_reference = valid(baseline) and valid(identity) and identity_matches
@@ -429,13 +448,20 @@ def score_strategy_headroom(cases, regimes):
                    key=lambda posture: options[posture]["gain"], default=None)
         oracle[case] = dict(regime=regimes[case], posture=best, gain=options[best]["gain"] if best else 0.,
                             verified_reference=verified_reference, options=options)
+        supported = strategy_calibration_returns(outcomes, oracle[case])
+        oracle[case]["promotion_compatible_gain"] = max(
+            (gain for gain in supported if gain is not None and gain > SCORE_EPSILON), default=0.)
     by_regime = {}
     for regime in sorted(set(regimes.values())):
         rows = [row for row in oracle.values() if row["regime"] == regime]
         by_regime[regime] = dict(cases=len(rows), verified_references=sum(row["verified_reference"] for row in rows),
-                                 mean_gain=math.fsum(row["gain"] for row in rows) / len(rows))
+                                 mean_gain=math.fsum(row["gain"] for row in rows) / len(rows),
+                                 mean_promotion_compatible_gain=math.fsum(
+                                     row["promotion_compatible_gain"] for row in rows) / len(rows))
     return dict(oracle=oracle, by_regime=by_regime,
-                mean_eligible_gain=math.fsum(row["gain"] for row in oracle.values()) / len(oracle))
+                mean_eligible_gain=math.fsum(row["gain"] for row in oracle.values()) / len(oracle),
+                mean_promotion_compatible_gain=math.fsum(
+                    row["promotion_compatible_gain"] for row in oracle.values()) / len(oracle))
 
 
 def strategy_posture_preferences(identity, *, minimum_tick_fraction=0., maximum_tick_fraction=1.):
@@ -480,6 +506,48 @@ def strategy_posture_preferences(identity, *, minimum_tick_fraction=0., maximum_
             parameters.extend(row)
         preferences[posture] = dict(identity, hidden=hidden, parameters=parameters)
     return preferences
+
+
+def scope_strategy_residual(actor, *, minimum_tick_fraction, maximum_tick_fraction):
+    """Scope greedy Strategy selection to the measured phase in the v1 format."""
+    inputs = actor["input_names"]
+    actions = actor["action_names"]
+    weights = actor["parameters"]
+    width = 1 + len(inputs)
+    baseline = [f"baseline_{action}" for action in STRATEGY_POSTURES]
+    if (actor["feature_schema"] != "ach-strategy-policy-v1" or actor["hidden"] != 0
+            or tuple(actions) != STRATEGY_POSTURES or len(weights) != width * len(actions)
+            or not {"tick_fraction", *baseline}.issubset(inputs)
+            or not all(math.isfinite(weight) for weight in weights)):
+        raise ValueError("Strategy phase scoping requires a linear Strategy actor")
+    if not 0. <= minimum_tick_fraction < maximum_tick_fraction <= 1.:
+        raise ValueError("invalid Strategy phase scope")
+
+    # A common monotone transform preserves relative learned logits. The
+    # scripted action receives a dominant boost outside the measured interval.
+    size = max(1., max(abs(weight) for weight in weights))
+    parameters = []
+    bounds = ((minimum_tick_fraction, -1.), (maximum_tick_fraction, 1.))
+    slope = 32_768.
+    for feature in baseline:
+        for boundary, direction in bounds:
+            gate = [0.] * width
+            gate[0] = -direction * slope * boundary - 2. * slope
+            gate[1 + inputs.index("tick_fraction")] = direction * slope
+            gate[1 + inputs.index(feature)] = 2. * slope
+            parameters.extend(gate)
+    parameters.extend(weight / size / width for weight in weights)
+    count = len(actions)
+    hidden = count * (1 + len(bounds))
+    for action in range(count):
+        row = [0.] * (1 + hidden)
+        row[0] = 8. * len(bounds)
+        start = 1 + action * len(bounds)
+        row[start:start + len(bounds)] = [8.] * len(bounds)
+        # Sum the gate terms first to preserve small logit differences in f32.
+        row[1 + count * len(bounds) + action] = 1.
+        parameters.extend(row)
+    return dict(actor, hidden=hidden, parameters=parameters)
 
 
 def evaluate_strategy_headroom(opening, output, cases, regimes, identity, run_command, *, before_execution=None,

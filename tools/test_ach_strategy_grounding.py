@@ -1,4 +1,5 @@
 import math
+import struct
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -47,6 +48,24 @@ class StrategyGroundingTests(unittest.TestCase):
         report = grounding.score_strategy_headroom(rows, {"test": "early_rush"})
         self.assertEqual(report["by_regime"]["early_rush"]["mean_gain"], 1)
         self.assertEqual(report["oracle"]["test"]["posture"], "apply_pressure")
+
+    def test_calibration_headroom_applies_the_native_loss_and_delivery_limits(self):
+        base = self.row()["baseline"]
+        alternate = dict(base, strategy_overrides=1)
+        cases = {"delayed": {"baseline": base, "identity": base,
+                             "expand_economy": dict(alternate, score=11),
+                             "reinforce_defense": dict(alternate, score=9),
+                             "apply_pressure": dict(alternate, score=15, unserved_requests=1),
+                             "recover_energy": dict(alternate, score=13, casualties=1,
+                                                    active_casualties=1, casualty_metal=121)}}
+        regimes = {"delayed": "delayed_heavy"}
+        report = grounding.score_strategy_headroom(cases, regimes)
+        self.assertEqual(report["mean_eligible_gain"], 5)
+        self.assertEqual(report["mean_promotion_compatible_gain"], 1)
+        self.assertEqual(
+            grounding.strategy_calibration_returns(cases["delayed"], report["oracle"]["delayed"]),
+            (1, -1, None, None),
+        )
 
     def test_destroyed_start_and_authored_products_have_stable_native_identities(self):
         starting_site = {"x": 100, "z": 200}
@@ -148,3 +167,48 @@ class StrategyGroundingTests(unittest.TestCase):
         self.assertEqual(pick(.55), 2)
         self.assertEqual(pick(.58), 2)
         self.assertEqual(pick(.58 + 1 / 9000), 1)
+
+    def test_windowed_residual_preserves_native_actions_inside_and_scripted_actions_outside(self):
+        actions = grounding.STRATEGY_POSTURES
+        names = ["tick_fraction", "observed_contact", *(f"baseline_{action}" for action in actions)]
+        # Select economy for a quiet observation and pressure for a contact.
+        model = dict(feature_schema="ach-strategy-policy-v1", hidden=0, input_names=names,
+                     action_names=list(actions), parameters=[
+                         1., 0., -2., 0., 0., 0., 0.,
+                         0., 0., 0., 0., 0., 0., 0.,
+                         0., 0., 2., 0., 0., 0., 0.,
+                         -1., 0., 0., 0., 0., 0., 0.,
+                     ])
+        actor = grounding.scope_strategy_residual(model, minimum_tick_fraction=.60,
+                                                   maximum_tick_fraction=.85)
+
+        def choice(tick, contact, baseline, mask):
+            def f32(number):
+                return struct.unpack("f", struct.pack("f", number))[0]
+
+            features = [tick, contact, *(int(baseline == i) for i in range(4))]
+            weights = iter(map(f32, actor["parameters"]))
+
+            def affine(sources):
+                result = next(weights)
+                for source in sources:
+                    result = f32(result + f32(next(weights) * f32(source)))
+                return result
+
+            hidden = [f32(math.tanh(affine(features))) for _ in range(actor["hidden"])]
+            scores = [affine(hidden) for _ in actions]
+            return max((i for i in range(4) if mask[i]), key=lambda i: (scores[i], i == baseline))
+
+        allowed = [True] * 4
+        for baseline in range(4):
+            for tick in (0., .60, .85, 1.):
+                self.assertEqual(choice(tick, 1., baseline, allowed), baseline)
+        self.assertEqual(choice(.70, 0., 1, allowed), 0)
+        self.assertEqual(choice(.70, 1., 1, allowed), 2)
+        self.assertEqual(choice(.70, 1., 1, [True, True, False, True]), 1)
+        self.assertEqual(choice(.70, .25 + 1e-6, 1, allowed), 2)
+
+        for start, end in ((-.1, .8), (.9, .9), (.0, float("nan"))):
+            with self.assertRaises(ValueError):
+                grounding.scope_strategy_residual(model, minimum_tick_fraction=start,
+                                                   maximum_tick_fraction=end)
