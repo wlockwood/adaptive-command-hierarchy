@@ -89,6 +89,74 @@ fn clips_from_a_match_can_repeat_within_one_split_and_inputs_are_pinned() {
 }
 
 #[test]
+fn native_bank_requires_distinct_match_and_terrain_splits() {
+    let root = Scratch::new();
+    let native_case = |path: &str, split: &str, match_id: &str, relief: u64| {
+        let mut row = root.case(path, split, match_id, relief);
+        let folder = root.0.join(path).parent().unwrap().to_path_buf();
+        let bytes = serde_json::to_vec(&json!({
+            "map_name": path, "content_hash": path, "heights": [relief]
+        }))
+        .unwrap();
+        fs::write(folder.join("map.json"), &bytes).unwrap();
+        row["map_sha256"] = json!(sha256(&bytes));
+        row["match_id"] = json!(match_id);
+        row["seeds"] = match split {
+            "train" => json!([201, 202]),
+            "development" => json!([301, 302]),
+            _ => json!([401, 402]),
+        };
+        for field in [
+            "source_match",
+            "source_seed",
+            "source_map_sha256",
+            "source_replay_sha256",
+            "source_side",
+        ] {
+            row.as_object_mut().unwrap().remove(field);
+        }
+        row
+    };
+    let write = |rows: Vec<Value>| {
+        let manifest = root.0.join("native.json");
+        fs::write(
+            &manifest,
+            serde_json::to_vec(&json!({
+                "schema":"ach-squad-native-bank-v1", "cases":rows
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        manifest
+    };
+    let a = native_case("train/a/scenario.json", "train", "first", 1);
+    let b = native_case("dev/b/scenario.json", "development", "second", 2);
+    let c = native_case("assessment/c/scenario.json", "assessment", "third", 3);
+    let bank = ProjectionBank::load(&write(vec![a.clone(), b, c.clone()])).unwrap();
+    assert!(bank.authored_native());
+    assert_eq!(bank.paths(Split::Train).count(), 1);
+    let b = native_case("dev/b/scenario.json", "development", "second", 1);
+    assert!(
+        ProjectionBank::load(&write(vec![a.clone(), b, c.clone()]))
+            .unwrap_err()
+            .contains("terrain")
+    );
+    let b = native_case("dev/b/scenario.json", "development", "first", 2);
+    assert!(
+        ProjectionBank::load(&write(vec![a.clone(), b, c.clone()]))
+            .unwrap_err()
+            .contains("match")
+    );
+    let mut b = native_case("dev/b/scenario.json", "development", "second", 2);
+    b["seeds"] = json!([202, 303]);
+    assert!(
+        ProjectionBank::load(&write(vec![a, b, c]))
+            .unwrap_err()
+            .contains("seed")
+    );
+}
+
+#[test]
 fn renamed_matches_and_replay_aliases_cannot_leak_into_another_split() {
     let root = Scratch::new();
     let train = root.case("train/match-one/a.json", "train", "match-one", 7);

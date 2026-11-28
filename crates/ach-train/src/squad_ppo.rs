@@ -112,6 +112,14 @@ struct MicroCase {
     homogeneous: bool,
     config: EpisodeConfig,
     prepared: PreparedEpisode,
+    seeds: Option<[u64; 2]>,
+}
+
+fn matched_trials(cases: &[MicroCase], default_seeds: [u64; 2]) -> Vec<(&MicroCase, u64)> {
+    cases
+        .iter()
+        .flat_map(|case| case.seeds.unwrap_or(default_seeds).map(|seed| (case, seed)))
+        .collect()
 }
 
 fn micro_cases(paths: &[&str], interval: u64) -> Result<Vec<MicroCase>, String> {
@@ -190,6 +198,7 @@ fn micro_cases(paths: &[&str], interval: u64) -> Result<Vec<MicroCase>, String> 
                 homogeneous,
                 config,
                 prepared,
+                seeds: None,
             });
         }
     }
@@ -262,6 +271,7 @@ fn direct_micro(
         homogeneous: false,
         config,
         prepared,
+        seeds: None,
     })
 }
 
@@ -732,6 +742,9 @@ pub fn measure_bank_headroom(
     delegated: Option<(&DensePolicy, CombatExecution)>,
 ) -> Result<ArenaHeadroomReport, String> {
     let bank = ProjectionBank::load(path)?;
+    if bank.authored_native() {
+        return Err("authored Squad banks require headroom --full-duration".into());
+    }
     let (mut training, mut development) = training_panels(Some(&bank), interval)?;
     if let Some((platoon, combat_execution)) = delegated {
         validate_frozen_platoon(platoon)?;
@@ -758,10 +771,7 @@ fn measure_panel_headroom(
     interval: u64,
     tactical_model: Option<&DensePolicy>,
 ) -> Result<HeadroomReport, String> {
-    let matched: Vec<_> = cases
-        .iter()
-        .flat_map(|case| seeds.map(|seed| (case, seed)))
-        .collect();
+    let matched = matched_trials(cases, seeds);
     let fixed_models = tactical_model.map(counterfactual_teachers);
     let cases: Vec<_> = matched
         .par_iter()
@@ -927,7 +937,11 @@ fn eligible_native_oracle<'a>(
 ) -> Option<&'a NativeHeadroomMode> {
     modes
         .iter()
-        .filter(|mode| !mode.mission_regressed && mode.score.reward > identity.reward)
+        .filter(|mode| {
+            !mode.mission_regressed
+                && mode.score.losses <= identity.losses
+                && mode.score.reward > identity.reward
+        })
         .max_by(|a, b| a.score.reward.total_cmp(&b.score.reward))
 }
 
@@ -957,16 +971,35 @@ pub fn measure_native_headroom(
     })
 }
 
+pub fn measure_native_bank_headroom(
+    interval: u64,
+    platoon: &DensePolicy,
+    path: &Path,
+) -> Result<(String, NativeHeadroomReport), String> {
+    validate_frozen_platoon(platoon)?;
+    let bank = ProjectionBank::load(path)?;
+    if !bank.authored_native() {
+        return Err("full-duration bank headroom requires an authored native Squad bank".into());
+    }
+    let (mut training, mut development) = training_panels(Some(&bank), interval)?;
+    configure_delegated_cases(&mut training, platoon, CombatExecution::Coordinated);
+    configure_delegated_cases(&mut development, platoon, CombatExecution::Coordinated);
+    let report = NativeHeadroomReport {
+        schema: "ach-squad-native-headroom-v1",
+        interval,
+        training: measure_native_headroom_panel(&training, TRAINING_SEEDS)?,
+        development: measure_native_headroom_panel(&development, DEVELOPMENT_SEEDS)?,
+    };
+    Ok((bank.sha256, report))
+}
+
 fn measure_native_headroom_panel(
     cases: &[MicroCase],
     seeds: [u64; 2],
 ) -> Result<NativeHeadroomPanel, String> {
     let identity_model = identity_model().map_err(display_err)?;
     let teachers = counterfactual_teachers(&identity_model);
-    let matched: Vec<_> = cases
-        .iter()
-        .flat_map(|case| seeds.map(|seed| (case, seed)))
-        .collect();
+    let matched = matched_trials(cases, seeds);
     let cases: Vec<_> = matched
         .par_iter()
         .map(|&(case, seed)| {
@@ -1301,8 +1334,8 @@ pub struct TrainingReport {
     interval: u64,
     training_sources: [&'static str; 4],
     development_sources: [&'static str; 2],
-    training_seeds: [u64; 2],
-    development_seeds: [u64; 2],
+    training_seeds: Vec<u64>,
+    development_seeds: Vec<u64>,
     initial_development_reward: f32,
     initial_development_successes: usize,
     initial_development_cases: Vec<(String, u64, SquadScore)>,
@@ -1333,10 +1366,7 @@ fn greedy_trials(
     actor: &DensePolicy,
     seeds: [u64; 2],
 ) -> Vec<Result<(String, u64, SquadScore), String>> {
-    let matched: Vec<_> = cases
-        .iter()
-        .flat_map(|case| seeds.map(|seed| (case, seed)))
-        .collect();
+    let matched = matched_trials(cases, seeds);
     matched
         .par_iter()
         .map(|&(case, seed)| {
@@ -1522,6 +1552,9 @@ pub fn train_with_bank(
     mode: SquadFit,
 ) -> Result<(DensePolicy, TrainingReport), String> {
     let bank = ProjectionBank::load(path)?;
+    if bank.authored_native() {
+        return Err("authored Squad banks require train-delegated --full-duration".into());
+    }
     train_in_arena(updates, interval, Some(&bank), mode, None)
 }
 
@@ -1552,6 +1585,9 @@ pub fn train_delegated_with_fit(
 ) -> Result<(DensePolicy, TrainingReport), String> {
     validate_frozen_platoon(platoon)?;
     let bank = ProjectionBank::load(path)?;
+    if bank.authored_native() && !full_duration {
+        return Err("authored Squad banks require train-delegated --full-duration".into());
+    }
     train_in_arena(
         updates,
         interval,
@@ -1562,6 +1598,9 @@ pub fn train_delegated_with_fit(
 }
 
 fn assessment_panel(bank: &ProjectionBank, interval: u64) -> Result<Vec<MicroCase>, String> {
+    if bank.authored_native() {
+        return native_bank_cases(bank, Split::Assessment, interval);
+    }
     let mut cases = arena_cases(
         &ASSESSMENT_SOURCES,
         HOLD_DELAY_ASSESSMENT,
@@ -1617,6 +1656,9 @@ pub fn assess_frozen_projections(
         return Err("Squad selection interval must be 15 or 30 ticks".into());
     }
     let bank = ProjectionBank::load(path)?;
+    if bank.authored_native() {
+        return Err("authored Squad banks require delegated assessment".into());
+    }
     let cases = bank
         .paths(Split::Assessment)
         .map(|path| direct_micro(path, load_scenario(path)?, interval))
@@ -1631,6 +1673,12 @@ fn training_panels(
     interval: u64,
 ) -> Result<(Vec<MicroCase>, Vec<MicroCase>), String> {
     if let Some(bank) = bank {
+        if bank.authored_native() {
+            return Ok((
+                native_bank_cases(bank, Split::Train, interval)?,
+                native_bank_cases(bank, Split::Development, interval)?,
+            ));
+        }
         Ok((
             arena_cases(
                 &TRAINING_SOURCES,
@@ -1653,6 +1701,27 @@ fn training_panels(
             micro_cases(&DEVELOPMENT_SOURCES, interval)?,
         ))
     }
+}
+
+fn native_bank_cases(
+    bank: &ProjectionBank,
+    split: Split,
+    interval: u64,
+) -> Result<Vec<MicroCase>, String> {
+    if !matches!(interval, 15 | 30) {
+        return Err("Squad selection interval must be 15 or 30 ticks".into());
+    }
+    bank.scenarios(split)
+        .map(|(path, seeds)| {
+            let config = load_scenario(path)?;
+            if config.max_ticks <= MICRO_TICKS {
+                return Err(format!("{} has a truncated Squad horizon", path.display()));
+            }
+            let mut case = full_duration_case(path.to_owned(), config, interval)?;
+            case.seeds = seeds;
+            Ok(case)
+        })
+        .collect()
 }
 
 fn append_full_duration_cases(
@@ -1698,6 +1767,7 @@ fn full_duration_case(
         homogeneous: false,
         config,
         prepared,
+        seeds: None,
     })
 }
 
@@ -1723,7 +1793,7 @@ fn train_in_arena(
     }
     let (mut cases, mut development) = training_panels(bank, interval)?;
     if let Some((platoon, full_duration)) = platoon {
-        if full_duration {
+        if full_duration && !bank.is_some_and(ProjectionBank::authored_native) {
             append_full_duration_panel(&mut cases, &TRAINING_SOURCES, HOLD_DELAY_TRAIN, interval)?;
             append_full_duration_panel(
                 &mut development,
@@ -1747,10 +1817,7 @@ fn train_in_arena(
         .iter()
         .flat_map(|case| [case.config.max_ticks > MICRO_TICKS; DEVELOPMENT_SEEDS.len()])
         .collect();
-    let matched: Vec<_> = cases
-        .iter()
-        .flat_map(|case| TRAINING_SEEDS.map(|seed| (case, seed)))
-        .collect();
+    let matched = matched_trials(&cases, TRAINING_SEEDS);
     let mut actor = identity_model().map_err(display_err)?;
     let identity = actor.clone();
     let mut critic = DensePolicy::zeroed(
@@ -1787,8 +1854,18 @@ fn train_in_arena(
         interval,
         training_sources: TRAINING_SOURCES,
         development_sources: DEVELOPMENT_SOURCES,
-        training_seeds: TRAINING_SEEDS,
-        development_seeds: DEVELOPMENT_SEEDS,
+        training_seeds: matched
+            .iter()
+            .map(|(_, seed)| *seed)
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect(),
+        development_seeds: matched_trials(&development, DEVELOPMENT_SEEDS)
+            .into_iter()
+            .map(|(_, seed)| seed)
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect(),
         initial_development_reward: mean(
             initial_development_cases.iter().map(|case| case.2.reward),
         ),

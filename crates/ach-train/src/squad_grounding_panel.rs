@@ -205,6 +205,7 @@ fn load_case(root: &Path, pin: &CasePin, interval: u64) -> Result<MicroCase, Str
         homogeneous: false,
         config,
         prepared,
+        seeds: Some(pin.seeds),
     })
 }
 

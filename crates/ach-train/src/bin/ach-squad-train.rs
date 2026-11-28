@@ -15,6 +15,18 @@ fn main() {
 fn run() -> Result<(), String> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
+        [command, output, duration, interval, platoon, bank]
+            if command == "headroom" && duration == "--full-duration" =>
+        {
+            let interval = number(Some(interval), 15)?;
+            let (platoon, sha256) = load_policy(Path::new(platoon))?;
+            let (bank_sha256, report) =
+                squad_ppo::measure_native_bank_headroom(interval, &platoon, Path::new(bank))?;
+            write_json(Path::new(output), &serde_json::json!({
+                "frozen_platoon_sha256": sha256, "combat_execution": CombatExecution::Coordinated,
+                "projection_bank_sha256": bank_sha256, "headroom": report,
+            }))
+        }
         [command, output, duration, interval, platoon]
             if command == "headroom" && duration == "--full-duration" =>
         {
@@ -66,7 +78,10 @@ fn run() -> Result<(), String> {
                     [duration, fit] if duration == "--full-duration" && fit == "--mission-residuals" => {
                         (SquadFit::MissionResiduals, true)
                     }
-                    _ => return Err("expected --full-duration [--mission-priors|--mission-residuals]".into()),
+                    [duration, fit] if duration == "--full-duration" && fit == "--counterfactual-teacher" => {
+                        (SquadFit::CounterfactualTeacher, true)
+                    }
+                    _ => return Err("expected --full-duration [--counterfactual-teacher|--mission-priors|--mission-residuals]".into()),
                 };
                 (mode, Some(load_policy(Path::new(&rest[3]))?), full_duration)
             } else {
@@ -181,7 +196,7 @@ fn run() -> Result<(), String> {
             }
             Ok(())
         }
-        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30] [projection-bank.json] [platoon-v4.json] [coordinated|historical]\n  ach-squad-train headroom <report.json> --full-duration <15|30> <platoon-v4.json>\n  ach-squad-train preflight <projection-bank.json> <15|30>\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json] [--counterfactual-teacher|--mission-priors]\n  ach-squad-train train-delegated <new-output-directory> <updates> <15|30> <projection-bank.json> <platoon-v4.json> [--full-duration [--mission-priors|--mission-residuals]]\n  ach-squad-train assess-projections <squad-v1.json> <projection-bank.json> <15|30> <report.json>\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train ground-hold-delay <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train preflight-ground-panel <platoon-v4.json> <manifest.json>\n  ach-squad-train ground-panel <platoon-v4.json> <squad-v1.json> <manifest.json> <report.json>".into()),
+        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30] [projection-bank.json] [platoon-v4.json] [coordinated|historical]\n  ach-squad-train headroom <report.json> --full-duration <15|30> <platoon-v4.json> [native-bank.json]\n  ach-squad-train preflight <projection-bank.json> <15|30>\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json] [--counterfactual-teacher|--mission-priors]\n  ach-squad-train train-delegated <new-output-directory> <updates> <15|30> <bank.json> <platoon-v4.json> [--full-duration [--counterfactual-teacher|--mission-priors|--mission-residuals]]\n  ach-squad-train assess-projections <squad-v1.json> <projection-bank.json> <15|30> <report.json>\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train ground-hold-delay <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train preflight-ground-panel <platoon-v4.json> <manifest.json>\n  ach-squad-train ground-panel <platoon-v4.json> <squad-v1.json> <manifest.json> <report.json>".into()),
     }
 }
 
