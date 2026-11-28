@@ -862,6 +862,57 @@ mod squad_motion_tests {
     use super::*;
 
     #[test]
+    fn opening_squad_actor_gets_one_free_delegated_decision() {
+        use ach_core::squad_policy::identity_model_with_role;
+
+        let mut config = EpisodeConfig {
+            max_ticks: 120,
+            ..EpisodeConfig::default()
+        };
+        config.bots[0].initial_squad_size = 1;
+        config.bots[0].platoon_policy = ach_core::PlatoonPolicy::Coordinated;
+        config.bots[0].squad_trace = true;
+        config.spawns[2].position = Point2::new(280.0, 200.0);
+        config.spawns[3].position = Point2::new(280.0, 240.0);
+        let identity = identity_model_with_role().unwrap();
+        config.bots[0].squad_model = Some(identity.clone());
+        let prepared = PreparedEpisode::new(&config).unwrap();
+        let baseline = prepared.run_squad_policy_episode(&config).unwrap();
+
+        let mut actor = identity;
+        actor.feature_schema = "ach-squad-policy-v3".into();
+        config.bots[0].squad_model = Some(actor.clone());
+        assert_eq!(prepared.run_squad_policy_episode(&config).unwrap(), baseline);
+
+        let first = baseline.traces[0]
+            .iter()
+            .filter_map(|trace| trace.decision.as_ref())
+            .find(|decision| decision.mask.iter().filter(|&&legal| legal).count() > 1)
+            .unwrap();
+        let alternative = usize::from(first.action == 0);
+        let width = actor.input_names.len() + 1;
+        actor.parameters[alternative * width] = 10.0;
+        config.bots[0].squad_model = Some(actor);
+        let learned = prepared.run_squad_policy_episode(&config).unwrap();
+        let mut choices = learned.traces[0]
+            .iter()
+            .filter_map(|trace| trace.decision.as_ref())
+            .filter(|decision| decision.mask.iter().filter(|&&legal| legal).count() > 1)
+            .peekable();
+        let opening = choices.next().unwrap();
+        assert_eq!(opening.action, alternative);
+        assert!(choices.peek().is_some());
+        assert_eq!(opening.inputs[29..].iter().sum::<f32>(), 1.0);
+        for choice in choices {
+            let tactical = (0..5)
+                .find(|&index| choice.mask[index] && choice.inputs[24 + index] == 1.0)
+                .or_else(|| choice.mask.iter().position(|&legal| legal))
+                .unwrap();
+            assert_eq!(choice.action, tactical);
+        }
+    }
+
+    #[test]
     fn squad_motion_capture_preserves_native_outcomes_and_choices() {
         let mut config = EpisodeConfig {
             max_ticks: 60,

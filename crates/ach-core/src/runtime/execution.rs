@@ -1,6 +1,7 @@
 //! Squad proposals and ordered movement adapters for one execution tick.
 use super::step::{StepFrame, TacticalTick};
 use super::*;
+use crate::squad_policy::OPENING_ROLE_FEATURE_SCHEMA;
 use crate::stage_profile::{Stage, scope};
 struct ExecutionBatch {
     staged: Vec<CommandProposal>,
@@ -158,9 +159,11 @@ impl HierarchyBot {
                                     && crate::brains::platoon_plan::is_formation_threat(s, contact)
                             })
                     });
-            let model = self.config.squad_model.as_ref().filter(|_| {
+            let model = self.config.squad_model.as_ref().filter(|model| {
                 !terminal
                     && selector_allowed
+                    && (model.feature_schema != OPENING_ROLE_FEATURE_SCHEMA
+                        || directive.is_some())
                     && order
                         .deviations
                         .contains(&PermittedDeviation::ChangeFormation)
@@ -192,7 +195,24 @@ impl HierarchyBot {
                             !legal[crate::squad_policy::action_index(saved.accepted)]
                         });
                 }
-                controller.update_learned_for_role(&a, s, model, directive.map(|d| d.role), seed)?
+                let opening_only = model.feature_schema == OPENING_ROLE_FEATURE_SCHEMA;
+                let (output, decision) = controller.update_learned_for_role(
+                    &a,
+                    s,
+                    model,
+                    directive.map(|d| d.role),
+                    seed,
+                    opening_only && self.squad_opening_choice_seen,
+                )?;
+                if opening_only
+                    && !self.squad_opening_choice_seen
+                    && decision.as_ref().is_some_and(|choice| {
+                        choice.mask.iter().filter(|&&legal| legal).count() > 1
+                    })
+                {
+                    self.squad_opening_choice_seen = true;
+                }
+                (output, decision)
             } else {
                 authority_override = controller.end_learned_authority(s.tick);
                 (controller.update(&a, s), None)

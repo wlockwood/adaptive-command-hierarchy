@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 
 pub const FEATURE_SCHEMA: &str = "ach-squad-policy-v1";
 pub const ROLE_FEATURE_SCHEMA: &str = "ach-squad-policy-v2";
+/// Role-aware actor evaluated only at the side's first free choice under this schema.
+pub const OPENING_ROLE_FEATURE_SCHEMA: &str = "ach-squad-policy-v3";
 pub const ACTION_NAMES: [&str; 5] = ["charge", "hold", "orbit", "encircle", "kite"];
 pub const MODES: [FormationMode; 5] = [
     FormationMode::Charge,
@@ -233,7 +235,7 @@ fn validate_schema(model: &DensePolicy) -> Result<(), CoreError> {
     let names = model.input_names.iter().map(String::as_str);
     let supported = match model.feature_schema.as_str() {
         FEATURE_SCHEMA => names.eq(INPUT_NAMES),
-        ROLE_FEATURE_SCHEMA => {
+        ROLE_FEATURE_SCHEMA | OPENING_ROLE_FEATURE_SCHEMA => {
             names.eq(INPUT_NAMES.into_iter().chain(ROLE_FEATURES.map(|(name, _)| name)))
         }
         _ => false,
@@ -321,14 +323,33 @@ pub fn decide_squad_action_for_role(
     model: &DensePolicy,
     context: &SquadPolicyContext,
     role: Option<SquadRole>,
+    seed: Option<u64>,
+) -> Result<SquadDecision, CoreError> {
+    decide_squad_action_with_scope(model, context, role, seed, false)
+}
+
+pub(crate) fn decide_squad_action_with_scope(
+    model: &DensePolicy,
+    context: &SquadPolicyContext,
+    role: Option<SquadRole>,
     mut seed: Option<u64>,
+    tactical_only: bool,
 ) -> Result<SquadDecision, CoreError> {
     validate_schema(model)?;
     let mut inputs = context.inputs.to_vec();
-    if model.feature_schema == ROLE_FEATURE_SCHEMA {
+    if model.feature_schema != FEATURE_SCHEMA {
         inputs.extend(ROLE_FEATURES.map(|(_, expected)| f32::from(role == Some(expected))));
     }
-    let logits = model.logits(&inputs)?;
+    let forced_opening = model.feature_schema == OPENING_ROLE_FEATURE_SCHEMA
+        && context.mask.iter().filter(|&&legal| legal).count() <= 1;
+    let learned_logits;
+    let logits = if tactical_only || forced_opening {
+        seed = None;
+        &inputs[BASELINE_START..BASELINE_START + MODES.len()]
+    } else {
+        learned_logits = model.logits(&inputs)?;
+        &learned_logits
+    };
     let mut best = None;
     for (index, logit) in logits.iter().enumerate() {
         if context.mask[index] && best.is_none_or(|current| *logit > logits[current]) {

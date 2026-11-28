@@ -113,6 +113,90 @@ fn config() -> TeamConfig {
 }
 
 #[test]
+fn opening_squad_choice_is_shared_by_team_platoons() {
+    use ach_core::squad_policy::{
+        OPENING_ROLE_FEATURE_SCHEMA, ROLE_FEATURE_SCHEMA, SquadExecutionTrace,
+        identity_model_with_role,
+    };
+
+    let mut config = config();
+    let mut actor = identity_model_with_role().unwrap();
+    actor.feature_schema = OPENING_ROLE_FEATURE_SCHEMA.into();
+    // Charge beats the tactical mode of the defending squads at close range.
+    actor.parameters[0] = 10.0;
+    for (index, platoon) in config.platoons.iter_mut().enumerate() {
+        let center = if index == 0 {
+            Point2::new(300., 200.)
+        } else {
+            Point2::new(200., 750.)
+        };
+        platoon.settings.mission = MissionKind::Defend;
+        platoon.settings.target = Some(UnitId(10 + index as u64));
+        platoon.settings.region = region(center, 200.);
+        platoon.settings.squad_trace = true;
+        platoon.settings.squad_model = Some(actor.clone());
+        platoon.objective_region = region(center, 100.);
+        platoon.assembly_region = region(center, 80.);
+    }
+    let mut view = snapshot(0);
+    view.units.retain(|unit| unit.id != UnitId(10));
+    for (id, position) in [
+        (10, Point2::new(300., 200.)),
+        (11, Point2::new(200., 750.)),
+    ] {
+        view.units.push(unit(id, position, UnitRole::Structure));
+    }
+    view.contacts = [
+        (98, Point2::new(360., 200.)),
+        (99, Point2::new(260., 750.)),
+    ]
+    .into_iter()
+    .map(|(id, position)| Contact {
+        id: UnitId(id),
+        position,
+        identity: Some("combat".into()),
+        health_fraction: Some(1.),
+        visibility: Visibility::LineOfSight,
+        age_seconds: 0.,
+        position_error: 0.,
+    })
+    .collect();
+    for mixed in [false, true] {
+        let mut config = config.clone();
+        if mixed {
+            let other = config.platoons[0].settings.squad_model.as_mut().unwrap();
+            other.feature_schema = ROLE_FEATURE_SCHEMA.into();
+        }
+        let mut team = TeamRuntime::new(config).unwrap();
+        let step = team.step(&view, &AdapterFeedback::default()).unwrap();
+        let choices: Vec<_> = step
+            .decision
+            .platoons
+            .iter()
+            .flat_map(|platoon| {
+                platoon
+                    .decision
+                    .events
+                    .iter()
+                    .filter(|event| event.event == "squad_policy")
+                    .map(|event| serde_json::from_str::<SquadExecutionTrace>(&event.detail).unwrap())
+                    .filter_map(|trace| trace.decision)
+                    .filter(|decision| decision.mask.iter().filter(|&&legal| legal).count() > 1)
+                    .map(|decision| (platoon.platoon, decision))
+            })
+            .collect();
+        assert_eq!(choices.len(), 2);
+        assert_ne!(choices[0].0, choices[1].0);
+        assert_eq!(choices[0].1.mode(), FormationMode::Charge);
+        let second = &choices[1].1;
+        assert_eq!(second.mode() == FormationMode::Charge, mixed);
+        if !mixed {
+            assert_eq!(second.inputs[24 + second.action], 1.0);
+        }
+    }
+}
+
+#[test]
 fn simultaneous_orders_have_distinct_missions_and_disjoint_command_authority() {
     let mut runtime = TeamRuntime::new(config()).unwrap();
     let step = runtime

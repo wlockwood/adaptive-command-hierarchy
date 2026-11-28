@@ -32,6 +32,8 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 MIN_DISK_BYTES = 40 * 1024 ** 3
 COMPOSED_FIT_SCHEMA = "ach-squad-composed-fit-v1"
+OPENING_ACTOR_SCHEMA = "ach-squad-policy-v3"
+ROLE_ACTOR_SCHEMAS = {"ach-squad-policy-v2", OPENING_ACTOR_SCHEMA}
 
 
 def verify_panel(manifest, panel, parent):
@@ -133,8 +135,10 @@ def verify_role_fit(training, actor_sha256):
         raise ValueError(message)
 
 
-def verify_role_qualification_fit(training, actor_sha256):
+def verify_role_qualification_fit(training, actor_sha256, actor_schema="ach-squad-policy-v2"):
     if training.get("schema") != COMPOSED_FIT_SCHEMA:
+        if actor_schema == OPENING_ACTOR_SCHEMA:
+            raise ValueError("opening Squad actor requires a composed fit")
         verify_role_fit(training, actor_sha256)
         return
     assessment_bank = training.get("projection_bank_sha256")
@@ -177,7 +181,7 @@ def publish_first(pointer, manifest, reservation, actor, parent, fit, report_pat
             or grounding["passed"] is not True):
         raise ValueError("Squad publication requires matching passing native evidence")
     schema = json.loads(model_bytes)["feature_schema"]
-    if schema == "ach-squad-policy-v2":
+    if schema in ROLE_ACTOR_SCHEMAS:
         training = read(fit)
         panel = read(manifest)
         if training.get("frozen_platoon_sha256") != parent_sha256:
@@ -186,7 +190,7 @@ def publish_first(pointer, manifest, reservation, actor, parent, fit, report_pat
             raise ValueError("role-aware Squad fit used a different selection interval")
         if len(panel["cases"]) != 4 or len(grounding["cases"]) != 8:
             raise ValueError("role-aware Squad publication requires exactly 32 games")
-        verify_role_qualification_fit(training, model_sha256)
+        verify_role_qualification_fit(training, model_sha256, schema)
     elif schema != "ach-squad-policy-v1":
         raise ValueError("unsupported Squad actor schema")
     with OutputLock(pointer.with_suffix(".publication.lock")):
@@ -238,15 +242,15 @@ def qualify(args):
     pins = {path: sha256(path) for path in (args.binary, args.manifest, parent, fit, actor)}
     schema = read(actor)["feature_schema"]
     fitted = (training["schema"] == "ach-squad-ppo-v1" and training["selected_update"] > 0
-              or training["schema"] == COMPOSED_FIT_SCHEMA and schema == "ach-squad-policy-v2")
+              or training["schema"] == COMPOSED_FIT_SCHEMA and schema in ROLE_ACTOR_SCHEMAS)
     if (not fitted
             or training["frozen_platoon_sha256"] != pins[parent]
             or training["interval"] != panel["squad_selection_interval"]):
         raise ValueError("Squad fit did not select a learned update under the frozen Platoon")
-    if schema == "ach-squad-policy-v2":
+    if schema in ROLE_ACTOR_SCHEMAS:
         if len(panel["cases"]) != 4:
             raise ValueError("role-aware Squad qualification requires exactly 32 games")
-        verify_role_qualification_fit(training, pins[actor])
+        verify_role_qualification_fit(training, pins[actor], schema)
     elif schema != "ach-squad-policy-v1":
         raise ValueError("unsupported Squad actor schema")
     out = args.out.resolve()

@@ -57,6 +57,7 @@ pub struct TeamRuntime {
     identities: ControllerIds,
     proposals: ProposalIds,
     contexts: BTreeMap<PlatoonId, PlatoonRuntime>,
+    squad_opening_choice_seen: bool,
     inflight: BTreeMap<ProposalId, PlatoonId>,
     reset_inflight: BTreeMap<ProposalId, (UnitId, bool)>,
     pending_resets: BTreeMap<UnitId, TransferReset>,
@@ -114,6 +115,7 @@ impl TeamRuntime {
             identities: Default::default(),
             proposals: Default::default(),
             contexts: Default::default(),
+            squad_opening_choice_seen: false,
             inflight: Default::default(),
             reset_inflight: Default::default(),
             pending_resets: Default::default(),
@@ -518,7 +520,8 @@ impl TeamRuntime {
                 },
                 own_lifecycle: vec![],
             };
-            let mut step = self.proposals.using_counter(|counter| {
+            context.worker.squad_opening_choice_seen = self.squad_opening_choice_seen;
+            let step = self.proposals.using_counter(|counter| {
                 context.worker.step_subordinate(
                     s,
                     &local,
@@ -526,7 +529,9 @@ impl TeamRuntime {
                     counter,
                     final_observation,
                 )
-            })?;
+            });
+            self.squad_opening_choice_seen = context.worker.squad_opening_choice_seen;
+            let mut step = step?;
             if let Some(mut closures) = self.pending_opening_closures.remove(&id) {
                 closures.append(&mut step.decision.closures);
                 step.decision.closures = closures;

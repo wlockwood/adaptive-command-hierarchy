@@ -8,6 +8,32 @@ from tools.ach_hierarchical_grounding import sha256
 
 
 class SquadPanelReservationTests(unittest.TestCase):
+    def test_opening_actor_uses_full_role_fit_gate_at_publication(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            pointer, manifest, actor, parent, fit, report = [
+                root / name for name in ("pointer.json", "panel.json", "actor.json",
+                                         "parent.json", "fit.json", "report.json")
+            ]
+            parent.write_text("{}", encoding="utf-8")
+            actor.write_text('{"feature_schema":"ach-squad-policy-v3"}', encoding="utf-8")
+            manifest.write_text(json.dumps({
+                "squad_selection_interval": 15, "cases": [{}] * 4,
+            }), encoding="utf-8")
+            training = {"schema": "ach-squad-ppo-v1", "interval": 15,
+                        "frozen_platoon_sha256": sha256(parent)}
+            fit.write_text(json.dumps(training), encoding="utf-8")
+            reservation = {"panel_sha256": sha256(manifest)}
+            report.write_text(json.dumps({
+                **reservation, "squad_sha256": sha256(actor), "platoon_sha256": sha256(parent),
+                "grounding": {"schema": "ach-squad-native-grounding-v1",
+                              "passed": True, "cases": [{}] * 8},
+            }), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "opening Squad actor requires a composed fit"):
+                grounding.publish_first(pointer, manifest, reservation, actor, parent, fit,
+                                        report, "binary-sha")
+            self.assertFalse(pointer.exists())
+
     def test_composed_role_fit_requires_both_complete_disjoint_paired_splits(self):
         identity = dict(success=True, actor_completed=True, losses=1, reward=1.0)
         learned = dict(identity, reward=1.1)

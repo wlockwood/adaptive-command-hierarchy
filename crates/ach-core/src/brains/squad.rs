@@ -1,7 +1,8 @@
 use crate::brains::platoon_plan::SquadRole;
 use crate::policy::DensePolicy;
 use crate::squad_policy::{
-    SquadDecision, SquadPolicyContext, action_index, decide_squad_action_for_role, lifecycle_legal,
+    OPENING_ROLE_FEATURE_SCHEMA, SquadDecision, SquadPolicyContext, action_index,
+    decide_squad_action_with_scope, lifecycle_legal,
 };
 use crate::*;
 pub struct SquadController {
@@ -269,7 +270,10 @@ impl SquadController {
         model: &DensePolicy,
         seed: Option<u64>,
     ) -> Result<(SquadOutput, Option<SquadDecision>), CoreError> {
-        self.update_learned_for_role(a, s, model, None, seed)
+        if model.feature_schema == OPENING_ROLE_FEATURE_SCHEMA {
+            return Err(CoreError::UnsupportedConstraint);
+        }
+        self.update_learned_for_role(a, s, model, None, seed, false)
     }
 
     pub(crate) fn update_learned_for_role(
@@ -279,6 +283,7 @@ impl SquadController {
         model: &DensePolicy,
         role: Option<SquadRole>,
         seed: Option<u64>,
+        tactical_only: bool,
     ) -> Result<(SquadOutput, Option<SquadDecision>), CoreError> {
         let selection_time = std::time::Instant::now();
         let reset = self.executor.assignment_resets(a);
@@ -291,11 +296,12 @@ impl SquadController {
         let decision = due
             .then(|| {
                 let state = if reset { None } else { previous };
-                decide_squad_action_for_role(
+                decide_squad_action_with_scope(
                     model,
                     &SquadPolicyContext::observe(a, s, state),
                     role,
                     seed,
+                    tactical_only,
                 )
             })
             .transpose()?;
