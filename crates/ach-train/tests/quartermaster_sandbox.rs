@@ -198,6 +198,80 @@ fn native_llt_offers_use_disclosed_asset_pressure_and_remaining_work_horizon() {
 }
 
 #[test]
+fn native_economy_prices_quotes_over_productive_time_and_preserves_the_selected_site() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/quartermaster-stress");
+    let load = || {
+        SandboxScenarios::load(&root)
+            .unwrap()
+            .with_decision_seconds(3)
+            .unwrap()
+    };
+    let legacy = load().with_native_llt_offers();
+    let calibrated = load().with_native_economy_offers();
+    assert!(calibrated.reward_contract().ends_with("-native-economy"));
+    let actor = opening_investment::identity_model().unwrap();
+    let feature = |name: &str| {
+        opening_investment::INPUT_NAMES
+            .iter()
+            .position(|entry| *entry == name)
+            .unwrap()
+    };
+    let mut checked = [0; 3];
+    for index in 0..8 {
+        let trace = |scenarios: &SandboxScenarios| {
+            scenarios
+                .sample(index, 17)
+                .unwrap()
+                .trace_observations(&actor)
+                .unwrap()
+        };
+        let (old_rows, old_outcome) = trace(&legacy);
+        let (new_rows, new_outcome) = trace(&calibrated);
+        assert_eq!(old_outcome, new_outcome);
+        assert_eq!(old_rows.len(), new_rows.len());
+        for (old, new) in old_rows.iter().zip(&new_rows) {
+            assert_eq!(
+                (old.tick, old.mask, old.action),
+                (new.tick, new.mask, new.action)
+            );
+            let wind = old.inputs[feature("wind_allowed")] > 0.0;
+            let (power_index, power_cost, power_work) = if wind {
+                (1, 40.0, 1600.0)
+            } else {
+                (2, 155.0, 2600.0)
+            };
+            for (index, action, name, cost, work) in [
+                (0, opening_investment::ACTION_MEX, "mex", 50.0, 1800.0),
+                (
+                    power_index,
+                    opening_investment::ACTION_POWER,
+                    "power",
+                    power_cost,
+                    power_work,
+                ),
+            ] {
+                if old.mask[action] {
+                    checked[index] += 1;
+                    let field = feature(&format!("{name}_expected_return_scale"));
+                    let old_return = f64::from(old.inputs[field]);
+                    let output = old_return / (1.0 - old_return);
+                    let travel = f64::from(old.inputs[feature(&format!("{name}_travel_scale"))]);
+                    let travel = 30.0 * travel / (1.0 - travel);
+                    let seconds = old.tick.0 as f64 / 30.0;
+                    let expected = output * (300.0 - seconds - travel - work / 300.0) / cost;
+                    assert!(
+                        (f64::from(new.inputs[field]) - expected / (expected + 1.0)).abs() < 1e-6
+                    );
+                }
+            }
+            let llt_return = feature("llt_expected_return_scale");
+            assert_eq!(old.inputs[llt_return], new.inputs[llt_return]);
+        }
+    }
+    assert!(checked.into_iter().all(|count| count > 0), "{checked:?}");
+}
+
+#[test]
 fn native_investment_cadence_changes_polls_and_pairs_actor_to_same_teacher() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/quartermaster-stress");
     let scenarios = SandboxScenarios::load(&root)

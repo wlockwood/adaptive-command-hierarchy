@@ -403,7 +403,7 @@ def run_campaign(args, output, bundle_path, deadline):
                         or sha256(train_output / layer / "native-retention.json") != pin):
                     raise ValueError(f"{layer} did not apply the frozen retention witnesses")
         if args.quartermaster_offer_calibration and "quartermaster" in training_reports:
-            if "-native-llt" not in training_reports["quartermaster"]["reward_contract"]:
+            if f"-{args.quartermaster_offer_calibration}" not in training_reports["quartermaster"]["reward_contract"]:
                 raise ValueError("Quartermaster did not use the declared native offer calibration")
         if pressure_pin and "quartermaster" in training_reports:
             if training_reports["quartermaster"].get("pressure_onsets_sha256") != pressure_pin:
@@ -454,8 +454,8 @@ def main(argv=None):
                         help="calibrated factory-release-to-assembly delay in the Quartermaster sandbox")
     parser.add_argument("--quartermaster-decision-seconds", type=int,
                         help="investment cadence in the Quartermaster sandbox")
-    parser.add_argument("--quartermaster-offer-calibration", choices=("native-llt",),
-                        help="match native turret pressure and productive-horizon return")
+    parser.add_argument("--quartermaster-offer-calibration", choices=("native-llt", "native-economy"),
+                        help="match native pressure and productive return for turrets or all offers")
     parser.add_argument("--quartermaster-pressure-onsets", type=Path,
                         help="pinned actor-visible pressure times from verified native openings")
     parser.add_argument("--operations-retention", type=Path,

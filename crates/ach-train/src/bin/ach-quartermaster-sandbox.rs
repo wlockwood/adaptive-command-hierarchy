@@ -19,11 +19,11 @@ use std::{
 const HELP: &str = "ach-quartermaster-sandbox --out NEW_DIR [--fixtures DIR] [--seed N]
     [--updates N] [--batch N] [--holdout N] [--benchmark-pairs N] [--assembly-seconds N]
     [--decision-seconds N] [--native-retention FILE] [--initial-actor FILE]
-    [--offer-calibration native-llt] [--pressure-onsets FILE]
+    [--offer-calibration native-llt|native-economy] [--pressure-onsets FILE]
 
 ach-quartermaster-sandbox --out NEW_TRACE.json --trace-observations ACTOR.json
     [--fixtures DIR] [--seed ORIGINAL_TRAINING_SEED] [--holdout N] [--assembly-seconds N]
-    [--decision-seconds N] [--offer-calibration native-llt] [--pressure-onsets FILE]
+    [--decision-seconds N] [--offer-calibration native-llt|native-economy] [--pressure-onsets FILE]
 
 Defaults: examples/quartermaster-stress, seed 17, 160 updates, 32 pairs/update,
 100 held-out pairs and 2000 benchmark pairs. Creates a fresh directory with
@@ -33,7 +33,8 @@ With --decision-seconds, set the investment poll interval (default 5 seconds).
 With --native-retention, select a sandbox checkpoint that retains the historical choices in FILE.
 With --initial-actor, start from a frozen actor that matches every required native-retention witness.
 With --offer-calibration native-llt, model turret offers under observed asset pressure and the
-remaining work horizon. Omit the option to reproduce historical tabletop observations.
+remaining work horizon. Use native-economy to also price extractor and power offers over that horizon.
+Omit the option to reproduce historical tabletop observations.
 With --pressure-onsets, draw ordinary pressure onset from a pinned archive without retiming stress incidents.
 The trace mode runs the fixed actor on the greedy holdout and exports decision evidence without fitting.
 ";
@@ -229,11 +230,7 @@ fn run() -> Result<(), String> {
     }
     let output = PathBuf::from(flags.remove("--out").ok_or("--out NEW_DIR is required")?);
     let trace_actor = flags.remove("--trace-observations").map(PathBuf::from);
-    let native_llt = match flags.remove("--offer-calibration").as_deref() {
-        None => false,
-        Some("native-llt") => true,
-        Some(name) => return Err(format!("unknown offer calibration {name}")),
-    };
+    let offer_calibration = flags.remove("--offer-calibration");
     let fixtures = PathBuf::from(
         flags
             .remove("--fixtures")
@@ -274,9 +271,12 @@ fn run() -> Result<(), String> {
     if assembly_seconds > 0 {
         scenarios = scenarios.with_assembly_seconds(assembly_seconds)?;
     }
-    if native_llt {
-        scenarios = scenarios.with_native_llt_offers();
-    }
+    scenarios = match offer_calibration.as_deref() {
+        None => scenarios,
+        Some("native-llt") => scenarios.with_native_llt_offers(),
+        Some("native-economy") => scenarios.with_native_economy_offers(),
+        Some(name) => return Err(format!("unknown offer calibration {name}")),
+    };
     if let Some(bytes) = &pressure_onsets_bytes {
         scenarios = scenarios.with_pressure_onsets(bytes)?;
     }

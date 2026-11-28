@@ -166,13 +166,30 @@ struct Project {
     power: f64,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OfferCalibration {
+    Legacy,
+    NativeLlt,
+    NativeEconomy,
+}
+
+impl OfferCalibration {
+    fn uses_asset_pressure(self) -> bool {
+        self != Self::Legacy
+    }
+
+    fn uses_productive_return(self, class: InvestmentClass) -> bool {
+        self == Self::NativeEconomy || (self == Self::NativeLlt && class == InvestmentClass::Llt)
+    }
+}
+
 pub struct SandboxScenarios {
     fixtures: Vec<Fixture>,
     projects: [Project; 4],
     manifest_sha256: String,
     assembly_seconds: u64,
     decision_seconds: u64,
-    native_llt_offers: bool,
+    offer_calibration: OfferCalibration,
     pressure_onsets: Option<PressureOnsets>,
     reward_contract: String,
 }
@@ -249,7 +266,7 @@ impl SandboxScenarios {
             manifest_sha256: sha256(&bytes),
             assembly_seconds: 0,
             decision_seconds: DEFAULT_DECISION_SECONDS,
-            native_llt_offers: false,
+            offer_calibration: OfferCalibration::Legacy,
             pressure_onsets: None,
             reward_contract: REWARD_CONTRACT.into(),
         })
@@ -274,7 +291,13 @@ impl SandboxScenarios {
     }
 
     pub fn with_native_llt_offers(mut self) -> Self {
-        self.native_llt_offers = true;
+        self.offer_calibration = OfferCalibration::NativeLlt;
+        self.update_reward_contract();
+        self
+    }
+
+    pub fn with_native_economy_offers(mut self) -> Self {
+        self.offer_calibration = OfferCalibration::NativeEconomy;
         self.update_reward_contract();
         self
     }
@@ -314,9 +337,11 @@ impl SandboxScenarios {
             self.reward_contract
                 .push_str(&format!("-decision-{}s", self.decision_seconds));
         }
-        if self.native_llt_offers {
-            self.reward_contract.push_str("-native-llt");
-        }
+        self.reward_contract.push_str(match self.offer_calibration {
+            OfferCalibration::Legacy => "",
+            OfferCalibration::NativeLlt => "-native-llt",
+            OfferCalibration::NativeEconomy => "-native-economy",
+        });
         if let Some(profile) = &self.pressure_onsets {
             self.reward_contract.push_str("-pressure-onsets-v1-");
             self.reward_contract.push_str(&profile.raw_sha256);
@@ -497,7 +522,7 @@ impl SandboxScenarios {
             reward_contract: self.reward_contract.clone(),
             assembly_seconds: self.assembly_seconds,
             decision_seconds: self.decision_seconds,
-            native_llt_offers: self.native_llt_offers,
+            offer_calibration: self.offer_calibration,
             policy_seed: rng.next_u64(),
             stocks,
             capacity: ResourceAmount::new(stocks.metal.max(525.0), stocks.energy.max(1800.0)),
@@ -544,7 +569,7 @@ pub struct SandboxScenario {
     reward_contract: String,
     assembly_seconds: u64,
     decision_seconds: u64,
-    native_llt_offers: bool,
+    offer_calibration: OfferCalibration,
     policy_seed: u64,
     stocks: ResourceAmount,
     capacity: ResourceAmount,
@@ -659,10 +684,10 @@ impl SandboxScenario {
             let income = state.income(self);
             state.schedule_factory(self, second, income)?;
             if second.is_multiple_of(self.decision_seconds) {
-                let context = state.context(self, second, income)?;
+                let poll = state.investment_poll(self, second, income)?;
                 let action = if let Some(actor) = actor {
-                    let decision =
-                        investment::decide(actor, &context, behavior, &mut rng).map_err(err)?;
+                    let decision = investment::decide(actor, &poll.context, behavior, &mut rng)
+                        .map_err(err)?;
                     let action = decision.action;
                     if let Some(observations) = observations.as_deref_mut() {
                         observations.push(decision);
@@ -684,9 +709,9 @@ impl SandboxScenario {
                     }
                     action
                 } else {
-                    investment::baseline_action(&context).map_err(err)?
+                    investment::baseline_action(&poll.context).map_err(err)?
                 };
-                state.invest(self, second, action, &context)?;
+                state.invest(self, second, action, &poll)?;
             }
             state.advance(self, second, income);
         }
@@ -760,6 +785,11 @@ struct FactoryAssembly {
     ready_at: u64,
     request_deadline: u64,
     product: Product,
+}
+
+struct InvestmentPoll {
+    context: InvestmentContext,
+    mex_index: Option<usize>,
 }
 
 struct Economy {
@@ -845,7 +875,7 @@ impl Economy {
             let strike = raid.sighted + 14;
             if (raid.sighted..strike).contains(&second) {
                 self.pressure += 1;
-                if scenario.native_llt_offers {
+                if scenario.offer_calibration.uses_asset_pressure() {
                     let near_asset = if raid.factory_target {
                         self.factory
                     } else {
@@ -1020,12 +1050,12 @@ impl Economy {
         Ok(())
     }
 
-    fn context(
+    fn investment_poll(
         &self,
         scenario: &SandboxScenario,
         second: u64,
         income: ResourceAmount,
-    ) -> Result<InvestmentContext, String> {
+    ) -> Result<InvestmentPoll, String> {
         let cash = self.cash_flow(second, income);
         let wind = scenario.wind[self.wind_index].1;
         let mut ctx = InvestmentContext {
@@ -1048,7 +1078,7 @@ impl Economy {
             factory_count: u32::from(self.factory),
             combat_units: self.mobile.len() as u32,
             current_contacts: self.pressure,
-            contacts_near_assets: if scenario.native_llt_offers {
+            contacts_near_assets: if scenario.offer_calibration.uses_asset_pressure() {
                 self.pressure_near_assets
             } else {
                 self.pressure
@@ -1057,7 +1087,10 @@ impl Economy {
             offers: Vec::new(),
         };
         if self.working.is_some() {
-            return Ok(ctx);
+            return Ok(InvestmentPoll {
+                context: ctx,
+                mex_index: None,
+            });
         }
         let power = if ctx.wind_allowed {
             Build::Wind
@@ -1066,27 +1099,35 @@ impl Economy {
         };
         let escort = f64::from(self.llt) * 26.0 + self.combat().nominal_dps;
         let mut offers = Vec::with_capacity(8);
-        let mut add = |class, build: Build, expected_return, travel: u64, site_status| {
+        let mut add = |class, build: Build, output: f64, travel: u64, site_status| {
             let product = build.project(scenario).product;
             if !ctx.remaining_authorization.covers(product.cost)
                 || second + travel + product.seconds.ceil() as u64 + 15 > HORIZON_SECONDS
             {
-                return Ok::<_, String>(());
+                return Ok::<_, String>(false);
             }
             let rate = product
                 .cost
                 .scale(1.0 / product.seconds.max(FORECAST_SECONDS));
-            if cash.can_start(rate, FORECAST_SECONDS).map_err(err)? {
-                offers.push(LegalInvestmentOffer {
-                    class,
-                    source_cost: product.cost,
-                    expected_return,
-                    travel_seconds: travel as f64,
-                    escort_value: escort,
-                    site_status,
-                });
+            if !cash.can_start(rate, FORECAST_SECONDS).map_err(err)? {
+                return Ok(false);
             }
-            Ok(())
+            let expected_return = if scenario.offer_calibration.uses_productive_return(class) {
+                let productive_seconds =
+                    (HORIZON_SECONDS - second - travel) as f64 - product.seconds;
+                output * productive_seconds / product.cost.metal.max(1.0)
+            } else {
+                output
+            };
+            offers.push(LegalInvestmentOffer {
+                class,
+                source_cost: product.cost,
+                expected_return,
+                travel_seconds: travel as f64,
+                escort_value: escort,
+                site_status,
+            });
+            Ok(true)
         };
         let power_return =
             power.project(scenario).power * if ctx.wind_allowed { wind } else { 1.0 };
@@ -1101,24 +1142,20 @@ impl Economy {
             )?;
         }
         if ctx.contacts_near_assets > 0 && self.llt < 3 {
-            let travel = 1;
-            let expected_return = if scenario.native_llt_offers {
-                let turret = Build::Llt.project(scenario).product;
-                // Match the host's unit coverage output over the available
-                // productive time. A home-clear site needs no escort setup.
-                (HORIZON_SECONDS.saturating_sub(second + travel) as f64 - turret.seconds).max(0.0)
-                    / turret.cost.metal.max(1.0)
+            let output = if scenario.offer_calibration.uses_asset_pressure() {
+                1.0
             } else {
                 26.0
             };
             add(
                 InvestmentClass::Llt,
                 Build::Llt,
-                expected_return,
-                travel,
+                output,
+                1,
                 InvestmentSiteStatus::HomeClear,
             )?;
         }
+        let mut mex_index = None;
         for (index, node) in scenario.nodes.iter().enumerate() {
             if !self.mex[index] && (!node.exposed || self.pressure == 0 || escort >= 20.0) {
                 let status = if node.exposed && escort >= 20.0 {
@@ -1126,13 +1163,15 @@ impl Economy {
                 } else {
                     InvestmentSiteStatus::HomeClear
                 };
-                add(
+                if add(
                     InvestmentClass::Mex,
                     Build::Mex(index),
                     node.yield_per_second,
                     node.travel,
                     status,
-                )?;
+                )? {
+                    mex_index.get_or_insert(index);
+                }
             }
         }
         if !urgent_power && ctx.power_count < 6 {
@@ -1144,7 +1183,8 @@ impl Economy {
                 InvestmentSiteStatus::HomeClear,
             )?;
         }
-        if !scenario.native_llt_offers && self.pressure == 0 && self.llt == 0 {
+        if !scenario.offer_calibration.uses_asset_pressure() && self.pressure == 0 && self.llt == 0
+        {
             add(
                 InvestmentClass::Llt,
                 Build::Llt,
@@ -1154,7 +1194,10 @@ impl Economy {
             )?;
         }
         ctx.offers = offers;
-        Ok(ctx)
+        Ok(InvestmentPoll {
+            context: ctx,
+            mex_index,
+        })
     }
 
     fn invest(
@@ -1162,26 +1205,16 @@ impl Economy {
         scenario: &SandboxScenario,
         second: u64,
         action: usize,
-        context: &InvestmentContext,
+        poll: &InvestmentPoll,
     ) -> Result<(), String> {
         self.actions[action] += 1;
         let Some(class) = InvestmentClass::from_action(action) else {
             return Ok(());
         };
-        let offer = context.best_offer(class).ok_or("masked investment")?;
+        let offer = poll.context.best_offer(class).ok_or("masked investment")?;
         let build = match class {
-            InvestmentClass::Mex => {
-                let index = scenario
-                    .nodes
-                    .iter()
-                    .position(|node| {
-                        node.travel as f64 == offer.travel_seconds
-                            && node.yield_per_second == offer.expected_return
-                    })
-                    .ok_or("missing legal mex site")?;
-                Build::Mex(index)
-            }
-            InvestmentClass::Power if context.wind_allowed => Build::Wind,
+            InvestmentClass::Mex => Build::Mex(poll.mex_index.ok_or("missing legal mex site")?),
+            InvestmentClass::Power if poll.context.wind_allowed => Build::Wind,
             InvestmentClass::Power => Build::Solar,
             InvestmentClass::Llt => Build::Llt,
         };
