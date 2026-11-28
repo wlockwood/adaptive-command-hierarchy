@@ -107,6 +107,7 @@ fn parse_scenario(path: &Path, bytes: &[u8]) -> Result<EpisodeConfig, String> {
     Ok(scenario)
 }
 
+#[derive(Clone)]
 struct MicroCase {
     source: PathBuf,
     homogeneous: bool,
@@ -231,10 +232,22 @@ fn configure_delegated_cases(
     platoon: &DensePolicy,
     combat_execution: CombatExecution,
 ) {
+    configure_parent(cases, Some(platoon), combat_execution);
+}
+
+fn configure_parent(
+    cases: &mut [MicroCase],
+    platoon: Option<&DensePolicy>,
+    combat_execution: CombatExecution,
+) {
     for case in cases {
         let bot = &mut case.config.bots[0];
-        bot.platoon_policy = PlatoonPolicy::Learned;
-        bot.platoon_model = Some(platoon.clone());
+        bot.platoon_policy = if platoon.is_some() {
+            PlatoonPolicy::Learned
+        } else {
+            PlatoonPolicy::Coordinated
+        };
+        bot.platoon_model = platoon.cloned();
         bot.combat_execution = combat_execution;
         bot.initial_squad_size = 2;
         bot.policy_sampling = None;
@@ -527,6 +540,23 @@ mod tests {
             eligible_native_oracle(&identity, &modes).unwrap().mode,
             SelectorPolicy::Kite
         );
+        let tagged = |name: &str, score: &SquadScore| (name.to_owned(), 19, score.clone());
+        let base = [tagged("scripted", &identity), tagged("frozen", &identity)];
+        let no_gain = [
+            tagged("scripted", &modes[4].score),
+            tagged("frozen", &identity),
+        ];
+        let pass = [
+            tagged("scripted", &modes[4].score),
+            tagged("frozen", &modes[4].score),
+        ];
+        assert!(balanced_development_gain(&base, &no_gain, 1).is_none());
+        assert!(balanced_development_gain(&base, &pass, 1).is_some());
+        let extra_loss = [
+            tagged("scripted", &modes[4].score),
+            tagged("frozen", &modes[3].score),
+        ];
+        assert!(balanced_development_gain(&base, &extra_loss, 1).is_none());
     }
 
     #[test]
@@ -614,7 +644,7 @@ fn score(episode: &SquadPolicyEpisode, config: &EpisodeConfig) -> Result<SquadSc
         ));
     }
     let delegated_accepted_modes =
-        (config.bots[0].platoon_policy == PlatoonPolicy::Learned).then(|| {
+        (config.bots[0].platoon_policy != PlatoonPolicy::Legacy).then(|| {
             let mut counts = [0; MODES.len()];
             for trace in &episode.traces[0] {
                 if trace.decision.as_ref().is_some_and(is_free_choice) {
@@ -982,14 +1012,24 @@ pub fn measure_native_bank_headroom(
     platoon: &DensePolicy,
     path: &Path,
 ) -> Result<(String, NativeHeadroomReport), String> {
-    validate_frozen_platoon(platoon)?;
+    measure_native_bank_parent_headroom(interval, Some(platoon), path)
+}
+
+pub fn measure_native_bank_parent_headroom(
+    interval: u64,
+    platoon: Option<&DensePolicy>,
+    path: &Path,
+) -> Result<(String, NativeHeadroomReport), String> {
+    if let Some(platoon) = platoon {
+        validate_frozen_platoon(platoon)?;
+    }
     let bank = ProjectionBank::load(path)?;
     if !bank.authored_native() {
         return Err("full-duration bank headroom requires an authored native Squad bank".into());
     }
     let (mut training, mut development) = training_panels(Some(&bank), interval)?;
-    configure_delegated_cases(&mut training, platoon, CombatExecution::Coordinated);
-    configure_delegated_cases(&mut development, platoon, CombatExecution::Coordinated);
+    configure_parent(&mut training, platoon, CombatExecution::Coordinated);
+    configure_parent(&mut development, platoon, CombatExecution::Coordinated);
     let report = NativeHeadroomReport {
         schema: "ach-squad-native-headroom-v1",
         interval,
@@ -1384,6 +1424,8 @@ pub struct TrainingReport {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub frozen_platoon_sha256: Option<String>,
     pub assessment: Option<AssessmentReport>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    development_scripted_start: Option<usize>,
     pub selected_update: usize,
     pub updates: Vec<TrainingUpdate>,
 }
@@ -1451,6 +1493,31 @@ fn retains_development_outcome(
 }
 
 type PanelRow = (String, u64, SquadScore);
+
+fn balanced_development_gain(
+    reference: &[PanelRow],
+    trials: &[PanelRow],
+    split: usize,
+) -> Option<f32> {
+    let gain = |reference: &[PanelRow], trials: &[PanelRow]| {
+        if reference
+            .iter()
+            .zip(trials)
+            .any(|(baseline, learned)| !retains_outcome(&baseline.2, &learned.2))
+            || trials.iter().map(|row| row.2.losses).sum::<usize>()
+                > reference.iter().map(|row| row.2.losses).sum::<usize>()
+        {
+            return None;
+        }
+        Some(mean(trials.iter().zip(reference).map(
+            |(learned, baseline)| learned.2.reward - baseline.2.reward,
+        )))
+    };
+    let frozen = gain(&reference[..split], &trials[..split])?;
+    let scripted = gain(&reference[split..], &trials[split..])?;
+    let worst = frozen.min(scripted);
+    (worst > 1e-6).then_some(worst)
+}
 
 #[derive(Serialize, Debug)]
 struct MissionPrior {
@@ -1545,6 +1612,7 @@ pub fn train(updates: usize, interval: u64) -> Result<(DensePolicy, TrainingRepo
 pub enum SquadFit {
     Standard,
     CounterfactualTeacher,
+    BalancedParents,
     MissionPriors,
     MissionResiduals,
 }
@@ -1622,6 +1690,9 @@ pub fn train_delegated_with_fit(
     let bank = ProjectionBank::load(path)?;
     if bank.authored_native() && !full_duration {
         return Err("authored Squad banks require train-delegated --full-duration".into());
+    }
+    if mode == SquadFit::BalancedParents && !bank.authored_native() {
+        return Err("balanced Squad fitting requires an authored native bank".into());
     }
     train_in_arena(
         updates,
@@ -1827,6 +1898,9 @@ fn train_in_arena(
         return Err("Squad PPO update count must be between 1 and 128".into());
     }
     let (mut cases, mut development) = training_panels(bank, interval)?;
+    let balanced_parents = mode == SquadFit::BalancedParents;
+    let development_scripted_start =
+        balanced_parents.then(|| matched_trials(&development, DEVELOPMENT_SEEDS).len());
     if let Some((platoon, full_duration)) = platoon {
         if full_duration && !bank.is_some_and(ProjectionBank::authored_native) {
             append_full_duration_panel(&mut cases, &TRAINING_SOURCES, HOLD_DELAY_TRAIN, interval)?;
@@ -1837,8 +1911,17 @@ fn train_in_arena(
                 interval,
             )?;
         }
-        configure_delegated_cases(&mut cases, platoon, CombatExecution::Coordinated);
-        configure_delegated_cases(&mut development, platoon, CombatExecution::Coordinated);
+        for panel in [&mut cases, &mut development] {
+            let scripted = balanced_parents.then(|| panel.clone());
+            configure_delegated_cases(panel, platoon, CombatExecution::Coordinated);
+            if let Some(mut scripted) = scripted {
+                configure_parent(&mut scripted, None, CombatExecution::Coordinated);
+                for case in &mut scripted {
+                    case.config.name.push_str("-scripted-platoon");
+                }
+                panel.extend(scripted);
+            }
+        }
     }
     if mode == SquadFit::MissionPriors && platoon.is_none() {
         for path in PRIOR_TRAINING_PAIRS {
@@ -1868,7 +1951,10 @@ fn train_in_arena(
     let initial_training_reference = bank
         .map(|_| greedy_panel(&cases, &identity, TRAINING_SEEDS))
         .transpose()?;
-    let counterfactual_warm_start = if mode == SquadFit::CounterfactualTeacher {
+    let counterfactual_warm_start = if matches!(
+        mode,
+        SquadFit::CounterfactualTeacher | SquadFit::BalancedParents
+    ) {
         let reference = initial_training_reference
             .as_deref()
             .ok_or("the Squad teacher requires a split projection bank")?;
@@ -1918,6 +2004,7 @@ fn train_in_arena(
         projection_bank_sha256: bank.map(|bank| bank.sha256.clone()),
         frozen_platoon_sha256: None,
         assessment: None,
+        development_scripted_start,
         selected_update: 0,
         updates: Vec::new(),
     };
@@ -1928,6 +2015,7 @@ fn train_in_arena(
         ),
         identity.clone(),
     );
+    let mut best_balanced_gain = 0.;
     for update in 1..=updates {
         let episodes: Vec<_> = matched
             .par_iter()
@@ -2004,6 +2092,17 @@ fn train_in_arena(
                         }
                     }
                 }
+            }
+        } else if let Some(split) = development_scripted_start {
+            if let Some(gain) = balanced_development_gain(
+                &report.initial_development_cases,
+                &development_cases,
+                split,
+            ) && gain > best_balanced_gain
+            {
+                best_balanced_gain = gain;
+                best = (key, actor.clone());
+                report.selected_update = update;
             }
         } else if key > best.0 && (bank.is_none() || retains_development) {
             best = (key, actor.clone());
