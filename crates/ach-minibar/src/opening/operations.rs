@@ -891,11 +891,16 @@ fn revise(team: &mut TeamRuntime, spec: &PlatoonSpec, s: &ActorSnapshot) -> Resu
 
 fn target_available(spec: &PlatoonSpec, s: &ActorSnapshot) -> bool {
     spec.settings.target.is_some_and(|id| {
-        if spec.settings.mission == MissionKind::Defend {
-            s.own(id).is_some_and(|u| u.active && u.health > 0.)
+        let position = if spec.settings.mission == MissionKind::Defend {
+            s.own(id)
+                .filter(|u| u.active && u.health > 0.)
+                .map(|u| u.position)
         } else {
-            s.current_contacts().any(|c| c.id == id)
-        }
+            s.current_contacts().find(|c| c.id == id).map(|c| c.position)
+        };
+        // TeamRuntime requires the target to remain in the objective region
+        // even when only the scout jobs are changing.
+        position.is_some_and(|p| spec.objective_region.contains(p))
     })
 }
 

@@ -221,6 +221,45 @@ fn hidden_or_remembered_enemy_cannot_create_a_raid_and_lost_contact_is_not_a_kil
 }
 
 #[test]
+fn raid_scout_revision_waits_for_the_target_to_reenter_its_objective_region() {
+    let mut ops = OpeningOperations::new(config(), capabilities()).unwrap();
+    let mut team = team();
+    let mut s = snapshot(0);
+    let scout = UnitId(5);
+    s.units.push(own(scout.0, "armflea", UnitRole::Combat, 250.));
+    s.contacts.push(contact(90, Some("armpw")));
+    team.step(&s, &AdapterFeedback::default()).unwrap();
+    ops.update(&mut team, &s).unwrap();
+    let (raid, order, ..) = team.missions().remove(0);
+    team.transfer_reserve(scout, raid, s.tick).unwrap();
+
+    s.tick = Tick(1);
+    let initial_target = s.contacts[0].position;
+    let outside = Point2::new(420., 800.);
+    s.contacts[0].position = outside;
+    assert!(order.region.contains(outside));
+    assert!(!ops.specs().next().unwrap().objective_region.contains(outside));
+    team.step(&s, &AdapterFeedback::default()).unwrap();
+    let events = ops.update(&mut team, &s).unwrap();
+    assert!(events
+        .iter()
+        .any(|e| e.event == "opening_scout_deferred" && e.unit == Some(scout)));
+    assert_eq!(team.missions()[0].1.key(), order.key());
+    assert_eq!(team.assignments().assignment(scout), Some(Some(raid)));
+    assert!(ops.specs().next().unwrap().settings.scouting.jobs.is_empty());
+
+    s.tick = Tick(2);
+    s.contacts[0].position = initial_target;
+    team.step(&s, &AdapterFeedback::default()).unwrap();
+    let events = ops.update(&mut team, &s).unwrap();
+    assert!(events
+        .iter()
+        .any(|e| e.event == "opening_scout_assigned" && e.unit == Some(scout)));
+    assert_eq!(team.missions()[0].1.id, order.id);
+    assert_eq!(team.missions()[0].1.revision, order.revision + 1);
+}
+
+#[test]
 fn explicit_produced_scout_bootstraps_legal_recon_after_native_reset_ack() {
     let mut ops = OpeningOperations::new(config(), capabilities()).unwrap();
     let mut team = team();
