@@ -1,6 +1,7 @@
 import unittest
 from unittest import mock
 from pathlib import Path
+import tempfile
 
 from tools import ach_hierarchical_grounding as grounding
 
@@ -74,3 +75,30 @@ class StrategyGroundingTests(unittest.TestCase):
                                                  operations, None)
         self.assertEqual(report["native_calls"], 16)
         self.assertEqual(report["promote"], ["strategy"])
+
+    def test_native_manifests_split_at_engine_limit_and_preflight_all_arms(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            binary = root / "opening.exe"
+            binary.write_bytes(b"native")
+            cases = {f"c{i}": (dict(name=f"c{i}", seed=i), {}) for i in range(5)}
+            actors = {f"a{i}": object() for i in range(6)}
+            calls = []
+
+            def command(args, logs):
+                calls.append(args[1])
+                if len(calls) == 30:
+                    raise RuntimeError("preflight test stops before native work")
+
+            def arm(case, name, actor):
+                return dict(case, name=f"{case['name']} [{name}]")
+
+            output = root / "out"
+            with self.assertRaisesRegex(RuntimeError, "preflight test"):
+                grounding.execute_matrix(binary, output, cases, actors, command, ["test"],
+                                         scenario_for_arm=arm)
+            self.assertEqual(calls, ["--preview"] * 30)
+            manifests = [grounding.read(path) for path in sorted(output.glob("qualification-*.json"))]
+            self.assertEqual([row["max_calls"] for row in manifests], [24, 6])
+            self.assertEqual({row["matrix_sha256"] for row in manifests},
+                             {grounding.sha256(output / "matrix.json")})

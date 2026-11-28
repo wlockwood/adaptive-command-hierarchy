@@ -30,6 +30,7 @@ CHOICE_EVIDENCE = {"operations": "operations_choices", "quartermaster": "investm
                    "strategy": "strategy_choices"}
 SCORE_EPSILON = 1e-6
 MIN_PROMOTION_CASES = 4
+NATIVE_MANIFEST_CALL_LIMIT = 24
 LOSS_BUDGET = {
     "active_per_case": 2,
     "active_per_panel_case": 0.5,
@@ -444,9 +445,10 @@ def evaluate_strategy(opening, output, cases, strategy, operations, run_command,
 def execute_matrix(opening, output, cases, actors, run_command, expectations, *, before_execution=None,
                    scenario_for_arm=_opening_arm):
     """Execute a frozen call budget using the same native validator and delivery audit."""
-    output.mkdir()
-    qualification = output / "qualification.json"
     calls = len(cases) * len(actors)
+    if not calls:
+        raise ValueError("native qualification needs cases and arms")
+    output.mkdir()
     opening_hash = sha256(opening)
     matrix = {}
     for case, (frozen, pins) in cases.items():
@@ -464,11 +466,20 @@ def execute_matrix(opening, output, cases, actors, run_command, expectations, *,
                          inputs=cell["inputs"]) for arm, cell in cells.items()}
         for case, cells in matrix.items()
     })
-    persist(qualification, dict(schema_version=2, max_calls=calls, max_captures=0,
-                                matrix_sha256=sha256(output / "matrix.json"),
-                                opening_sha256=opening_hash,
-                                expectations=expectations))
-    qualification_hash = sha256(qualification)
+    matrix_hash = sha256(output / "matrix.json")
+    qualifications = []
+    for start in range(0, calls, NATIVE_MANIFEST_CALL_LIMIT):
+        count = min(calls - start, NATIVE_MANIFEST_CALL_LIMIT)
+        index = len(qualifications) + 1
+        name = "qualification.json" if calls <= NATIVE_MANIFEST_CALL_LIMIT else f"qualification-{index:02}.json"
+        manifest = output / name
+        contract = dict(schema_version=2, max_calls=count, max_captures=0,
+                        matrix_sha256=matrix_hash, opening_sha256=opening_hash,
+                        expectations=expectations)
+        if calls > NATIVE_MANIFEST_CALL_LIMIT:
+            contract["matrix_call_range"] = [start + 1, start + count]
+        persist(manifest, contract)
+        qualifications.append((manifest, sha256(manifest), count))
     # Preflight every arm before spending a single native call.
     for cells in matrix.values():
         for cell in cells.values():
@@ -478,12 +489,13 @@ def execute_matrix(opening, output, cases, actors, run_command, expectations, *,
         before_execution()
     results = {}
     expected_registrations = []
-    ledger = qualification.with_suffix(".ledger.jsonl")
     for case, cells in matrix.items():
         results[case] = {}
         for arm, cell in cells.items():
             path, scenario = cell["path"], cell["scenario"]
             native = path.parent / "native"
+            index = len(expected_registrations) // NATIVE_MANIFEST_CALL_LIMIT
+            qualification, qualification_hash, _ = qualifications[index]
             if (sha256(opening) != opening_hash or sha256(qualification) != qualification_hash
                     or sha256(path) != cell["scenario_sha256"] or any(
                     sha256(Path(scenario[key])) != cell["inputs"][key]
@@ -499,11 +511,24 @@ def execute_matrix(opening, output, cases, actors, run_command, expectations, *,
             expected_registrations.append((scenario["name"], scenario["max_ticks"], scenario["qualification_stage"]))
             results[case][arm] = summarize(native / "result.json", scenario, path.parent)
             persist(output / "progress.json", results)
-    registrations = [json.loads(line) for line in ledger.read_bytes().splitlines()]
-    if len(registrations) != calls or any(
-            (row["case"], row["max_ticks"], row["stage"]) != expected
-            or row["call"] != index or row["recorded_before_execution"] is not True or row["full_capture"] is not False
-            for index, (row, expected) in enumerate(zip(registrations, expected_registrations), 1)):
-        raise ValueError("native qualification ledger differs from the frozen matrix")
-    return results, dict(native_calls=calls, opening_sha256=opening_hash,
-                         qualification_sha256=qualification_hash, native_ledger_sha256=sha256(ledger))
+    receipts = []
+    for index, (qualification, qualification_hash, count) in enumerate(qualifications):
+        ledger = qualification.with_suffix(".ledger.jsonl")
+        start = index * NATIVE_MANIFEST_CALL_LIMIT
+        expected_rows = expected_registrations[start:start + count]
+        registrations = [json.loads(line) for line in ledger.read_bytes().splitlines()]
+        if len(registrations) != count or any(
+                (row["case"], row["max_ticks"], row["stage"]) != expected
+                or row["call"] != call or row["recorded_before_execution"] is not True or row["full_capture"] is not False
+                for call, (row, expected) in enumerate(zip(registrations, expected_rows), 1)):
+            raise ValueError(f"native qualification ledger differs from the frozen matrix: {ledger}")
+        receipts.append(dict(qualification_sha256=qualification_hash, native_ledger_sha256=sha256(ledger)))
+    receipt = dict(native_calls=calls, opening_sha256=opening_hash)
+    if len(receipts) == 1:
+        receipt.update(receipts[0])
+    else:
+        receipt.update(matrix_sha256=matrix_hash, qualification_receipts=[
+            dict(manifest=manifest.name, native_calls=count, **digest)
+            for (manifest, _, count), digest in zip(qualifications, receipts, strict=True)
+        ])
+    return results, receipt
