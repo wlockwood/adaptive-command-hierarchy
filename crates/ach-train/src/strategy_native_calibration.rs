@@ -183,6 +183,7 @@ pub struct StrategyNativeReport {
     eligible_development_headroom: f64,
     pub selected_update: u32,
     pub development_mean_return: f64,
+    pub development_choices_without_verified_outcome: usize,
     updates: Vec<NativeUpdate>,
 }
 
@@ -197,6 +198,7 @@ pub fn train_native_checkpoint(
     let mut checkpoint = optimizer.checkpoint(config, 0, &rng);
     let mut updates = Vec::new();
     let mut best_return = 0.;
+    let mut best_unsupported = 0;
     let unavailable_return = -(0.5 + f32::from(config.objective_regression_penalty) * 0.125);
     for update in 1..=config.updates {
         let mut examples = Vec::new();
@@ -215,8 +217,11 @@ pub fn train_native_checkpoint(
         }
         let actor_samples = optimizer.update(&mut examples, &mut rng)?;
         let (mean, unsupported) = development(&optimizer.actor, &calibration.development)?;
-        if unsupported == 0 && mean > best_return + 1e-6 {
+        let improves = mean > best_return + 1e-6
+            || ((mean - best_return).abs() <= 1e-6 && unsupported < best_unsupported);
+        if improves && (!config.preserve_validation_objectives || unsupported == 0) {
             best_return = mean;
+            best_unsupported = unsupported;
             checkpoint = optimizer.checkpoint(config, update, &rng);
         }
         updates.push(NativeUpdate {
@@ -235,6 +240,7 @@ pub fn train_native_checkpoint(
         eligible_development_headroom: mean_headroom(&calibration.development),
         selected_update: checkpoint.update,
         development_mean_return: best_return,
+        development_choices_without_verified_outcome: best_unsupported,
         updates,
     };
     Ok((checkpoint, report))

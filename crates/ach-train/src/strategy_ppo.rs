@@ -102,12 +102,25 @@ mod tests {
         let config = StrategyTrainingConfig {
             updates: 64,
             episodes_per_update: 192,
+            preserve_validation_objectives: true,
             ..Default::default()
         };
         let (actor, report) = train_native_checkpoint(config, &calibration).unwrap();
         validate_model(&actor.actor).unwrap();
         assert!(report.selected_update > 0);
         assert_eq!(report.development_mean_return, 0.25);
+        calibration.development[0].choices[0].returns[1] = None;
+        let (_, strict) = train_native_checkpoint(config, &calibration).unwrap();
+        assert_eq!(strict.selected_update, 0);
+        let diagnostic_config = StrategyTrainingConfig {
+            preserve_validation_objectives: false,
+            ..config
+        };
+        let (_, diagnostic) = train_native_checkpoint(diagnostic_config, &calibration).unwrap();
+        assert!(diagnostic.selected_update > 0);
+        assert_eq!(diagnostic.development_mean_return, 0.1875);
+        assert_eq!(diagnostic.development_choices_without_verified_outcome, 1);
+        calibration.development[0].choices[0].returns[1] = Some(0.25);
         calibration.development[0].seed = calibration.training[0].seed;
         assert!(calibration.validate().unwrap_err().contains("seed"));
         calibration.development[0].seed = 5;
