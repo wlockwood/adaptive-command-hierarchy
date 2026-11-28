@@ -8,6 +8,42 @@ from tools.ach_hierarchical_grounding import sha256
 
 
 class SquadPanelReservationTests(unittest.TestCase):
+    def test_composed_role_fit_requires_both_complete_disjoint_paired_splits(self):
+        identity = dict(success=True, actor_completed=True, losses=1, reward=1.0)
+        learned = dict(identity, reward=1.1)
+
+        def panel(label, start, count, bank):
+            cases = [dict(scenario=f"{label}-{i // 2}", seed=i, identity=identity, learned=learned)
+                     for i in range(start, start + count)]
+            return {parent: dict(parent=parent, bank_sha256=bank, passed=True, cases=list(cases))
+                    for parent in ("frozen", "scripted")}
+
+        training = dict(
+            schema="ach-squad-composed-fit-v1", assessed_actor_sha256="actor",
+            projection_bank_sha256="assessment-bank", development_bank_sha256="development-view",
+            development=panel("dev", 1, 48, "development-view"),
+            assessment=panel("assessment", 101, 24, "assessment-bank"),
+        )
+        grounding.verify_role_qualification_fit(training, "actor")
+        with self.assertRaisesRegex(ValueError, "actor and bank provenance"):
+            grounding.verify_role_qualification_fit(training, "different-actor")
+
+        changed = dict(training["development"]["scripted"],
+                       cases=training["development"]["scripted"]["cases"][:-1])
+        with self.assertRaisesRegex(ValueError, "48 matched cases"):
+            grounding.verify_role_qualification_fit(dict(training,
+                development=dict(training["development"], scripted=changed)), "actor")
+
+        overlap = panel("assessment", 41, 24, "assessment-bank")
+        with self.assertRaisesRegex(ValueError, "different scenarios and seeds"):
+            grounding.verify_role_qualification_fit(dict(training, assessment=overlap), "actor")
+
+        broken = list(training["assessment"]["scripted"]["cases"])
+        broken[0] = dict(broken[0], learned=dict(learned, losses=2))
+        with self.assertRaisesRegex(ValueError, "both parent assessments"):
+            grounding.verify_role_qualification_fit(dict(training, assessment=dict(training["assessment"],
+                scripted=dict(training["assessment"]["scripted"], cases=broken))), "actor")
+
     def test_role_actor_requires_matched_passing_assessment_from_both_parents(self):
         baseline = dict(success=True, actor_completed=True, losses=2, reward=1.0)
         candidate = dict(baseline, reward=1.1)
