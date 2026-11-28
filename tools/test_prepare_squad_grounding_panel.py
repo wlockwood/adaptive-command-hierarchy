@@ -60,15 +60,15 @@ class SquadGroundingPanelTests(unittest.TestCase):
     def test_iteration_variants_are_disjoint_without_relying_on_map_names(self):
         geometries = set()
         seeds = set()
-        for iteration in range(1, 4):
+        for iteration in range(1, 6):
             manifest = json.loads(self.build(iteration)['manifest.json'])
             for case in manifest['cases']:
                 self.assertNotIn(case['map_geometry_sha256'], geometries)
                 self.assertTrue(seeds.isdisjoint(case['seeds']))
                 geometries.add(case['map_geometry_sha256'])
                 seeds.update(case['seeds'])
-        self.assertEqual(len(geometries), 12)
-        self.assertEqual(len(seeds), 24)
+        self.assertEqual(len(geometries), 20)
+        self.assertEqual(len(seeds), 40)
 
     def test_rejects_spent_seed_map_bytes_and_equal_physical_geometry(self):
         case = json.loads(self.build()['manifest.json'])['cases'][0]

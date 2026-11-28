@@ -18,6 +18,7 @@ CATALOG = ROOT / 'examples/bar-formation-curriculum/inputs/catalog.json'
 SCHEMA = 'ach-squad-grounding-panel-v1'
 SEED_BASE = 20261127141000
 SELECTION_INTERVAL = 15
+ITERATIONS = range(1, 6)
 GROUND_CLASSES = ('BOT', 'bot2', 'bot3', 'tank2')
 
 
@@ -96,7 +97,12 @@ def encounter(layout, iteration, seed, size, units):
     center = (width / 2 - 32 * (iteration - 1), depth / 2 + 24 * (iteration - 1))
 
     def point(offset):
-        return {'x': center[0] + offset[0], 'z': center[1] + offset[1]}
+        x, z = offset
+        if iteration == 4:
+            x, z = -z, x
+        elif iteration == 5:
+            x, z = -x, -z
+        return {'x': center[0] + x, 'z': center[1] + z}
 
     def separate(spawns):
         for index, spawn in enumerate(spawns):
@@ -116,7 +122,8 @@ def encounter(layout, iteration, seed, size, units):
 
     spawns = []
     for side, offsets in enumerate((layout.own, layout.enemy)):
-        shift = side * (iteration - 1)
+        # Cycle through the three offsets that keep the unrotated spawns clear.
+        shift = side * ((iteration - 1) % 3)
         for definition, (x, z) in zip(ROSTERS[side], offsets, strict=True):
             spawns.append(dict(definition=definition, side=side,
                                position=point((x + 18 * shift, z - 14 * shift))))
@@ -156,8 +163,8 @@ def encounter(layout, iteration, seed, size, units):
 
 def build_payloads(catalog_bytes, actor_path, actor_bytes, ledger_bytes, iteration,
                    *, exposed_maps=(), exposed_seeds=(), exposed_geometry=()):
-    if type(iteration) is not int or not 1 <= iteration <= 3:
-        raise ValueError('Squad grounding iteration must be 1, 2, or 3')
+    if type(iteration) is not int or iteration not in ITERATIONS:
+        raise ValueError('Squad grounding iteration must be between 1 and 5')
     if json.loads(actor_bytes).get('feature_schema') != 'ach-platoon-features-v4':
         raise ValueError('Squad grounding requires a frozen Platoon V4 actor')
     units = json.loads(catalog_bytes)['unit_catalog']
@@ -254,7 +261,7 @@ def main():
     parser.add_argument('--exposure-ledger', type=Path, required=True)
     parser.add_argument('--runs-root', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
-    parser.add_argument('--iteration', type=int, choices=(1, 2, 3), default=1)
+    parser.add_argument('--iteration', type=int, choices=ITERATIONS, default=1)
     args = parser.parse_args()
     actor = args.platoon.resolve(strict=True)
     runs = args.runs_root.resolve(strict=True)
