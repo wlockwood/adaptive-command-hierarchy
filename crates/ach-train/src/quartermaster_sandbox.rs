@@ -190,6 +190,7 @@ pub struct SandboxScenarios {
     assembly_seconds: u64,
     decision_seconds: u64,
     offer_calibration: OfferCalibration,
+    power_buffer_seconds: Option<f64>,
     pressure_onsets: Option<PressureOnsets>,
     reward_contract: String,
 }
@@ -267,6 +268,7 @@ impl SandboxScenarios {
             assembly_seconds: 0,
             decision_seconds: DEFAULT_DECISION_SECONDS,
             offer_calibration: OfferCalibration::Legacy,
+            power_buffer_seconds: None,
             pressure_onsets: None,
             reward_contract: REWARD_CONTRACT.into(),
         })
@@ -300,6 +302,15 @@ impl SandboxScenarios {
         self.offer_calibration = OfferCalibration::NativeEconomy;
         self.update_reward_contract();
         self
+    }
+
+    pub fn with_power_buffer_seconds(mut self, seconds: f64) -> Result<Self, String> {
+        if !seconds.is_finite() || seconds < 0.0 {
+            return Err("power buffer must be finite and nonnegative".into());
+        }
+        self.power_buffer_seconds = Some(seconds.max(0.0));
+        self.update_reward_contract();
+        Ok(self)
     }
 
     pub fn with_pressure_onsets(mut self, bytes: &[u8]) -> Result<Self, String> {
@@ -342,6 +353,10 @@ impl SandboxScenarios {
             OfferCalibration::NativeLlt => "-native-llt",
             OfferCalibration::NativeEconomy => "-native-economy",
         });
+        if let Some(seconds) = self.power_buffer_seconds {
+            self.reward_contract
+                .push_str(&format!("-power-buffer-{seconds}s"));
+        }
         if let Some(profile) = &self.pressure_onsets {
             self.reward_contract.push_str("-pressure-onsets-v1-");
             self.reward_contract.push_str(&profile.raw_sha256);
@@ -350,6 +365,10 @@ impl SandboxScenarios {
 
     pub fn reward_contract(&self) -> &str {
         &self.reward_contract
+    }
+
+    pub fn power_buffer_seconds(&self) -> Option<f64> {
+        self.power_buffer_seconds
     }
 
     pub fn pressure_onsets_sha256(&self) -> Option<&str> {
@@ -523,6 +542,7 @@ impl SandboxScenarios {
             assembly_seconds: self.assembly_seconds,
             decision_seconds: self.decision_seconds,
             offer_calibration: self.offer_calibration,
+            power_buffer_seconds: self.power_buffer_seconds,
             policy_seed: rng.next_u64(),
             stocks,
             capacity: ResourceAmount::new(stocks.metal.max(525.0), stocks.energy.max(1800.0)),
@@ -570,6 +590,7 @@ pub struct SandboxScenario {
     assembly_seconds: u64,
     decision_seconds: u64,
     offer_calibration: OfferCalibration,
+    power_buffer_seconds: Option<f64>,
     policy_seed: u64,
     stocks: ResourceAmount,
     capacity: ResourceAmount,
@@ -1131,8 +1152,16 @@ impl Economy {
         };
         let power_return =
             power.project(scenario).power * if ctx.wind_allowed { wind } else { 1.0 };
-        let urgent_power = cash.stocks.energy < 120.0 || income.energy < 17.0;
-        if urgent_power && ctx.power_count < 6 {
+        let power_needed = scenario.power_buffer_seconds.is_none_or(|seconds| {
+            let net =
+                income.energy - cash.upkeep_per_second.energy - cash.committed_per_second.energy;
+            net < 0.0 && cash.stocks.energy < -net * seconds
+        });
+        let quote_power = power_needed && ctx.power_count < 6;
+        let urgent_power = scenario.power_buffer_seconds.is_some()
+            || cash.stocks.energy < 120.0
+            || income.energy < 17.0;
+        if quote_power && urgent_power {
             add(
                 InvestmentClass::Power,
                 power,
@@ -1174,7 +1203,7 @@ impl Economy {
                 }
             }
         }
-        if !urgent_power && ctx.power_count < 6 {
+        if quote_power && !urgent_power {
             add(
                 InvestmentClass::Power,
                 power,
@@ -1344,4 +1373,46 @@ impl Economy {
 
 fn err(error: impl Display) -> String {
     error.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn native_power_buffer_counts_existing_spend_and_requires_a_shortfall() {
+        let root =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/quartermaster-stress");
+        let mut scenario = SandboxScenarios::load(&root)
+            .unwrap()
+            .with_power_buffer_seconds(15.0)
+            .unwrap()
+            .sample(0, 17)
+            .unwrap();
+        scenario.wind = vec![(0, 10.0)];
+        let mut state = Economy::new(&scenario);
+        state.stocks = ResourceAmount::new(1000.0, 1400.0);
+        let income = ResourceAmount::new(20.0, 100.0);
+        let has_power = |state: &Economy| {
+            state
+                .investment_poll(&scenario, 30, income)
+                .unwrap()
+                .context
+                .best_offer(InvestmentClass::Power)
+                .is_some()
+        };
+        assert!(!has_power(&state));
+        state.producing = Some(FactoryJob {
+            deadline: 300,
+            job: Job::new(Product {
+                cost: ResourceAmount::new(60.0, 2400.0),
+                seconds: 12.0,
+                dps: 0.0,
+                hp: 0.0,
+            }),
+        });
+        assert!(has_power(&state));
+        state.stocks.energy = 1500.0;
+        assert!(!has_power(&state));
+    }
 }

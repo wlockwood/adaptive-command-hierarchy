@@ -19,11 +19,12 @@ use std::{
 const HELP: &str = "ach-quartermaster-sandbox --out NEW_DIR [--fixtures DIR] [--seed N]
     [--updates N] [--batch N] [--holdout N] [--benchmark-pairs N] [--assembly-seconds N]
     [--decision-seconds N] [--native-retention FILE] [--initial-actor FILE]
-    [--offer-calibration native-llt|native-economy] [--pressure-onsets FILE]
+    [--offer-calibration native-llt|native-economy] [--power-buffer-seconds N] [--pressure-onsets FILE]
 
 ach-quartermaster-sandbox --out NEW_TRACE.json --trace-observations ACTOR.json
     [--fixtures DIR] [--seed ORIGINAL_TRAINING_SEED] [--holdout N] [--assembly-seconds N]
-    [--decision-seconds N] [--offer-calibration native-llt|native-economy] [--pressure-onsets FILE]
+    [--decision-seconds N] [--offer-calibration native-llt|native-economy]
+    [--power-buffer-seconds N] [--pressure-onsets FILE]
 
 Defaults: examples/quartermaster-stress, seed 17, 160 updates, 32 pairs/update,
 100 held-out pairs and 2000 benchmark pairs. Creates a fresh directory with
@@ -35,6 +36,7 @@ With --initial-actor, start from a frozen actor that matches every required nati
 With --offer-calibration native-llt, model turret offers under observed asset pressure and the
 remaining work horizon. Use native-economy to also price extractor and power offers over that horizon.
 Omit the option to reproduce historical tabletop observations.
+With --power-buffer-seconds, offer power when current commitments would drain storage within N seconds.
 With --pressure-onsets, draw ordinary pressure onset from a pinned archive without retiming stress incidents.
 The trace mode runs the fixed actor on the greedy holdout and exports decision evidence without fitting.
 ";
@@ -171,6 +173,7 @@ fn trace_observations(
         "input_names": &opening_investment::INPUT_NAMES[..],
         "action_names": opening_investment::ACTION_NAMES,
         "reward_contract": scenarios.reward_contract(),
+        "power_buffer_seconds": scenarios.power_buffer_seconds(),
         "pressure_onsets_sha256": scenarios.pressure_onsets_sha256(),
         "pressure_onsets_source_sha256": scenarios.pressure_onsets_source_sha256(),
         "fixture_manifest_sha256": scenarios.manifest_sha256(),
@@ -231,6 +234,11 @@ fn run() -> Result<(), String> {
     let output = PathBuf::from(flags.remove("--out").ok_or("--out NEW_DIR is required")?);
     let trace_actor = flags.remove("--trace-observations").map(PathBuf::from);
     let offer_calibration = flags.remove("--offer-calibration");
+    let power_buffer_seconds = flags
+        .remove("--power-buffer-seconds")
+        .map(|value| value.parse::<f64>())
+        .transpose()
+        .map_err(|error| format!("invalid power buffer: {error}"))?;
     let fixtures = PathBuf::from(
         flags
             .remove("--fixtures")
@@ -277,6 +285,9 @@ fn run() -> Result<(), String> {
         Some("native-economy") => scenarios.with_native_economy_offers(),
         Some(name) => return Err(format!("unknown offer calibration {name}")),
     };
+    if let Some(seconds) = power_buffer_seconds {
+        scenarios = scenarios.with_power_buffer_seconds(seconds)?;
+    }
     if let Some(bytes) = &pressure_onsets_bytes {
         scenarios = scenarios.with_pressure_onsets(bytes)?;
     }
@@ -421,6 +432,7 @@ fn run() -> Result<(), String> {
         "scope": "sandbox",
         "native_calls": 0,
         "reward_contract": scenarios.reward_contract(),
+        "power_buffer_seconds": scenarios.power_buffer_seconds(),
         "pressure_onsets_sha256": scenarios.pressure_onsets_sha256(),
         "pressure_onsets_source_sha256": scenarios.pressure_onsets_source_sha256(),
         "assembly_seconds": assembly_seconds,

@@ -353,6 +353,7 @@ def run_campaign(args, output, bundle_path, deadline):
                 "quartermaster_assembly_seconds": args.quartermaster_assembly_seconds,
                 "quartermaster_decision_seconds": args.quartermaster_decision_seconds,
                 "quartermaster_offer_calibration": args.quartermaster_offer_calibration,
+                "quartermaster_power_buffer_seconds": args.quartermaster_power_buffer_seconds,
                 "quartermaster_pressure_onsets_sha256": pressure_pin,
                 "native_retention_sha256": {layer: pin for layer, (_, pin) in retention.items()},
             },
@@ -380,6 +381,8 @@ def run_campaign(args, output, bundle_path, deadline):
             quartermaster_flags.extend(("--decision-seconds", str(args.quartermaster_decision_seconds)))
         if args.quartermaster_offer_calibration is not None:
             quartermaster_flags.extend(("--offer-calibration", args.quartermaster_offer_calibration))
+        if args.quartermaster_power_buffer_seconds is not None:
+            quartermaster_flags.extend(("--power-buffer-seconds", str(args.quartermaster_power_buffer_seconds)))
         if pressure_onsets is not None:
             quartermaster_flags.extend(("--pressure-onsets", pressure_onsets))
         if "quartermaster" in retention:
@@ -405,6 +408,9 @@ def run_campaign(args, output, bundle_path, deadline):
         if args.quartermaster_offer_calibration and "quartermaster" in training_reports:
             if f"-{args.quartermaster_offer_calibration}" not in training_reports["quartermaster"]["reward_contract"]:
                 raise ValueError("Quartermaster did not use the declared native offer calibration")
+        if args.quartermaster_power_buffer_seconds is not None and "quartermaster" in training_reports:
+            if training_reports["quartermaster"].get("power_buffer_seconds") != args.quartermaster_power_buffer_seconds:
+                raise ValueError("Quartermaster did not use the declared power buffer")
         if pressure_pin and "quartermaster" in training_reports:
             if training_reports["quartermaster"].get("pressure_onsets_sha256") != pressure_pin:
                 raise ValueError("Quartermaster did not use the frozen asset-pressure onset profile")
@@ -456,6 +462,8 @@ def main(argv=None):
                         help="investment cadence in the Quartermaster sandbox")
     parser.add_argument("--quartermaster-offer-calibration", choices=("native-llt", "native-economy"),
                         help="match native pressure and productive return for turrets or all offers")
+    parser.add_argument("--quartermaster-power-buffer-seconds", type=float,
+                        help="standard native power forecast window over existing energy commitments")
     parser.add_argument("--quartermaster-pressure-onsets", type=Path,
                         help="pinned actor-visible pressure times from verified native openings")
     parser.add_argument("--operations-retention", type=Path,
@@ -483,6 +491,9 @@ def main(argv=None):
         parser.error("--quartermaster-assembly-seconds must be between 0 and 120")
     if args.quartermaster_decision_seconds is not None and not 1 <= args.quartermaster_decision_seconds <= 30:
         parser.error("--quartermaster-decision-seconds must be between 1 and 30")
+    buffer = args.quartermaster_power_buffer_seconds
+    if buffer is not None and (not math.isfinite(buffer) or buffer < 0):
+        parser.error("--quartermaster-power-buffer-seconds must be finite and nonnegative")
     start = time.time()
     if args.until is not None:
         try:
