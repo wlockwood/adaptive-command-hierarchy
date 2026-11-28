@@ -186,6 +186,9 @@ impl OfferCalibration {
 pub struct SandboxScenarios {
     fixtures: Vec<Fixture>,
     projects: [Project; 4],
+    constructor_product: Product,
+    constructor_work_scale: f64,
+    constructor_start_seconds: Option<u64>,
     manifest_sha256: String,
     assembly_seconds: u64,
     decision_seconds: u64,
@@ -261,9 +264,20 @@ impl SandboxScenarios {
                 power: unit.wind_generator - unit.energy_upkeep,
             }
         });
+        let constructor = &catalog.unit_catalog["armck"];
+        let factory = &catalog.unit_catalog["armlab"];
+        let constructor_product = Product {
+            cost: ResourceAmount::new(constructor.metal_cost, constructor.energy_cost),
+            seconds: constructor.build_time / factory.build_speed,
+            dps: 0.0,
+            hp: 0.0,
+        };
         Ok(Self {
             fixtures,
             projects,
+            constructor_product,
+            constructor_work_scale: builder.build_speed / constructor.build_speed,
+            constructor_start_seconds: None,
             manifest_sha256: sha256(&bytes),
             assembly_seconds: 0,
             decision_seconds: DEFAULT_DECISION_SECONDS,
@@ -313,6 +327,15 @@ impl SandboxScenarios {
         Ok(self)
     }
 
+    pub fn with_constructor_start_seconds(mut self, seconds: u64) -> Result<Self, String> {
+        if seconds >= HORIZON_SECONDS {
+            return Err("constructor start must be inside the sandbox horizon".into());
+        }
+        self.constructor_start_seconds = Some(seconds);
+        self.update_reward_contract();
+        Ok(self)
+    }
+
     pub fn with_pressure_onsets(mut self, bytes: &[u8]) -> Result<Self, String> {
         let mut profile: PressureOnsets = serde_json::from_slice(bytes).map_err(err)?;
         if profile.schema != "ach-quartermaster-pressure-onset-v1"
@@ -357,6 +380,10 @@ impl SandboxScenarios {
             self.reward_contract
                 .push_str(&format!("-power-buffer-{seconds}s"));
         }
+        if let Some(seconds) = self.constructor_start_seconds {
+            self.reward_contract
+                .push_str(&format!("-constructor-start-{seconds}s"));
+        }
         if let Some(profile) = &self.pressure_onsets {
             self.reward_contract.push_str("-pressure-onsets-v1-");
             self.reward_contract.push_str(&profile.raw_sha256);
@@ -369,6 +396,10 @@ impl SandboxScenarios {
 
     pub fn power_buffer_seconds(&self) -> Option<f64> {
         self.power_buffer_seconds
+    }
+
+    pub fn constructor_start_seconds(&self) -> Option<u64> {
+        self.constructor_start_seconds
     }
 
     pub fn pressure_onsets_sha256(&self) -> Option<&str> {
@@ -543,6 +574,9 @@ impl SandboxScenarios {
             decision_seconds: self.decision_seconds,
             offer_calibration: self.offer_calibration,
             power_buffer_seconds: self.power_buffer_seconds,
+            constructor_start_seconds: self.constructor_start_seconds,
+            constructor_product: self.constructor_product,
+            constructor_work_scale: self.constructor_work_scale,
             policy_seed: rng.next_u64(),
             stocks,
             capacity: ResourceAmount::new(stocks.metal.max(525.0), stocks.energy.max(1800.0)),
@@ -591,6 +625,9 @@ pub struct SandboxScenario {
     decision_seconds: u64,
     offer_calibration: OfferCalibration,
     power_buffer_seconds: Option<f64>,
+    constructor_start_seconds: Option<u64>,
+    constructor_product: Product,
+    constructor_work_scale: f64,
     policy_seed: u64,
     stocks: ResourceAmount,
     capacity: ResourceAmount,
@@ -789,6 +826,14 @@ impl Build {
             Self::Llt => 3,
         }]
     }
+
+    fn product(self, scenario: &SandboxScenario, builder: usize) -> Product {
+        let mut product = self.project(scenario).product;
+        if builder == 1 {
+            product.seconds *= scenario.constructor_work_scale;
+        }
+        product
+    }
 }
 
 struct Construction {
@@ -800,6 +845,7 @@ struct Construction {
 struct FactoryJob {
     deadline: u64,
     job: Job,
+    constructor: bool,
 }
 
 struct FactoryAssembly {
@@ -811,6 +857,7 @@ struct FactoryAssembly {
 struct InvestmentPoll {
     context: InvestmentContext,
     mex_index: Option<usize>,
+    builder: Option<usize>,
 }
 
 struct Economy {
@@ -821,7 +868,9 @@ struct Economy {
     reclaimed: ResourceAmount,
     upkeep_spent: ResourceAmount,
     construction_spent: ResourceAmount,
-    working: Option<Construction>,
+    working: [Option<Construction>; 2],
+    active_builders: usize,
+    constructor_ordered: bool,
     producing: Option<FactoryJob>,
     assembling: VecDeque<FactoryAssembly>,
     pending: VecDeque<Demand>,
@@ -853,7 +902,9 @@ impl Economy {
             reclaimed: ResourceAmount::default(),
             upkeep_spent: ResourceAmount::default(),
             construction_spent: ResourceAmount::default(),
-            working: None,
+            working: [None, None],
+            active_builders: 1,
+            constructor_ordered: false,
             producing: None,
             assembling: VecDeque::new(),
             pending: VecDeque::new(),
@@ -969,9 +1020,12 @@ impl Economy {
     fn cash_flow(&self, second: u64, income: ResourceAmount) -> CashFlow {
         let construction = self
             .working
-            .as_ref()
+            .iter()
+            .flatten()
             .filter(|work| work.arrive <= second)
-            .map_or(ResourceAmount::default(), |work| work.job.demand());
+            .fold(ResourceAmount::default(), |sum, work| {
+                sum.plus(work.job.demand())
+            });
         let factory = self
             .producing
             .as_ref()
@@ -988,8 +1042,11 @@ impl Economy {
         let reserved = |job: Job| job.product.cost.scale(job.remaining);
         let construction = self
             .working
-            .as_ref()
-            .map_or(ResourceAmount::default(), |work| reserved(work.job));
+            .iter()
+            .flatten()
+            .fold(ResourceAmount::default(), |sum, work| {
+                sum.plus(reserved(work.job))
+            });
         let factory = self
             .producing
             .as_ref()
@@ -1045,6 +1102,28 @@ impl Economy {
         if self.producing.is_none() {
             let cash = self.cash_flow(second, income);
             let authorization = self.authorization(scenario);
+            let constructor = scenario.constructor_product;
+            if !self.constructor_ordered
+                && scenario
+                    .constructor_start_seconds
+                    .is_some_and(|due| due <= second)
+                && second + constructor.seconds.ceil() as u64 <= HORIZON_SECONDS
+            {
+                let rate = constructor
+                    .cost
+                    .scale(1.0 / constructor.seconds.max(FORECAST_SECONDS));
+                if authorization.covers(constructor.cost)
+                    && cash.can_start(rate, FORECAST_SECONDS).map_err(err)?
+                {
+                    self.producing = Some(FactoryJob {
+                        deadline: HORIZON_SECONDS,
+                        job: Job::new(constructor),
+                        constructor: true,
+                    });
+                    self.constructor_ordered = true;
+                    return Ok(());
+                }
+            }
             let mut ready = None;
             for (index, request) in self.pending.iter().enumerate() {
                 let product = request
@@ -1065,6 +1144,7 @@ impl Economy {
                 self.producing = request.product.map(|product| FactoryJob {
                     deadline: request.deadline,
                     job: Job::new(product),
+                    constructor: false,
                 });
             }
         }
@@ -1079,6 +1159,8 @@ impl Economy {
     ) -> Result<InvestmentPoll, String> {
         let cash = self.cash_flow(second, income);
         let wind = scenario.wind[self.wind_index].1;
+        let builders = &self.working[..self.active_builders];
+        let builder = builders.iter().position(Option::is_none);
         let mut ctx = InvestmentContext {
             side: 0,
             tick: Tick(second * POLICY_TICKS_PER_SECOND),
@@ -1091,8 +1173,8 @@ impl Economy {
             remaining_authorization: self.authorization(scenario),
             expected_wind: wind,
             wind_allowed: wind >= 6.0,
-            active_builders: 1,
-            idle_builders: u32::from(self.working.is_none()),
+            active_builders: self.active_builders as u32,
+            idle_builders: builders.iter().filter(|slot| slot.is_none()).count() as u32,
             mex_count: self.mex.iter().filter(|built| **built).count() as u32,
             power_count: self.solar + self.wind,
             llt_count: self.llt,
@@ -1107,12 +1189,13 @@ impl Economy {
             commander_health_fraction: self.commander_health,
             offers: Vec::new(),
         };
-        if self.working.is_some() {
+        let Some(builder) = builder else {
             return Ok(InvestmentPoll {
                 context: ctx,
                 mex_index: None,
+                builder: None,
             });
-        }
+        };
         let power = if ctx.wind_allowed {
             Build::Wind
         } else {
@@ -1121,7 +1204,7 @@ impl Economy {
         let escort = f64::from(self.llt) * 26.0 + self.combat().nominal_dps;
         let mut offers = Vec::with_capacity(8);
         let mut add = |class, build: Build, output: f64, travel: u64, site_status| {
-            let product = build.project(scenario).product;
+            let product = build.product(scenario, builder);
             if !ctx.remaining_authorization.covers(product.cost)
                 || second + travel + product.seconds.ceil() as u64 + 15 > HORIZON_SECONDS
             {
@@ -1157,7 +1240,14 @@ impl Economy {
                 income.energy - cash.upkeep_per_second.energy - cash.committed_per_second.energy;
             net < 0.0 && cash.stocks.energy < -net * seconds
         });
-        let quote_power = power_needed && ctx.power_count < 6;
+        let construction = || self.working.iter().flatten().map(|work| work.build);
+        let pending_power = construction()
+            .filter(|build| matches!(build, Build::Solar | Build::Wind))
+            .count() as u32;
+        let pending_turrets = construction()
+            .filter(|build| matches!(build, Build::Llt))
+            .count() as u32;
+        let quote_power = power_needed && ctx.power_count + pending_power < 6;
         let urgent_power = scenario.power_buffer_seconds.is_some()
             || cash.stocks.energy < 120.0
             || income.energy < 17.0;
@@ -1170,7 +1260,7 @@ impl Economy {
                 InvestmentSiteStatus::HomeClear,
             )?;
         }
-        if ctx.contacts_near_assets > 0 && self.llt < 3 {
+        if ctx.contacts_near_assets > 0 && self.llt + pending_turrets < 3 {
             let output = if scenario.offer_calibration.uses_asset_pressure() {
                 1.0
             } else {
@@ -1186,7 +1276,12 @@ impl Economy {
         }
         let mut mex_index = None;
         for (index, node) in scenario.nodes.iter().enumerate() {
-            if !self.mex[index] && (!node.exposed || self.pressure == 0 || escort >= 20.0) {
+            let reserved =
+                construction().any(|build| matches!(build, Build::Mex(site) if site == index));
+            if !self.mex[index]
+                && !reserved
+                && (!node.exposed || self.pressure == 0 || escort >= 20.0)
+            {
                 let status = if node.exposed && escort >= 20.0 {
                     InvestmentSiteStatus::EscortedClear
                 } else {
@@ -1212,7 +1307,9 @@ impl Economy {
                 InvestmentSiteStatus::HomeClear,
             )?;
         }
-        if !scenario.offer_calibration.uses_asset_pressure() && self.pressure == 0 && self.llt == 0
+        if !scenario.offer_calibration.uses_asset_pressure()
+            && self.pressure == 0
+            && self.llt + pending_turrets == 0
         {
             add(
                 InvestmentClass::Llt,
@@ -1226,6 +1323,7 @@ impl Economy {
         Ok(InvestmentPoll {
             context: ctx,
             mex_index,
+            builder: Some(builder),
         })
     }
 
@@ -1241,16 +1339,17 @@ impl Economy {
             return Ok(());
         };
         let offer = poll.context.best_offer(class).ok_or("masked investment")?;
+        let builder = poll.builder.ok_or("no available builder for investment")?;
         let build = match class {
             InvestmentClass::Mex => Build::Mex(poll.mex_index.ok_or("missing legal mex site")?),
             InvestmentClass::Power if poll.context.wind_allowed => Build::Wind,
             InvestmentClass::Power => Build::Solar,
             InvestmentClass::Llt => Build::Llt,
         };
-        self.working = Some(Construction {
+        self.working[builder] = Some(Construction {
             build,
             arrive: second + offer.travel_seconds as u64,
-            job: Job::new(build.project(scenario).product),
+            job: Job::new(build.product(scenario, builder)),
         });
         Ok(())
     }
@@ -1285,9 +1384,12 @@ impl Economy {
             unbounded.metal.min(self.capacity.metal),
             unbounded.energy.min(self.capacity.energy),
         );
-        if let Some(work) = self.working.as_mut().filter(|work| work.arrive <= second) {
-            work.job.remaining -= work.job.desired() * allocation;
-            if work.job.remaining <= 1e-9 {
+        for slot in &mut self.working {
+            if let Some(work) = slot.as_mut().filter(|work| work.arrive <= second) {
+                work.job.remaining -= work.job.desired() * allocation;
+                if work.job.remaining > 1e-9 {
+                    continue;
+                }
                 let build = work.build;
                 self.capacity = self.capacity.plus(build.project(scenario).storage);
                 match build {
@@ -1296,7 +1398,7 @@ impl Economy {
                     Build::Wind => self.wind += 1,
                     Build::Llt => self.llt += 1,
                 }
-                self.working = None;
+                *slot = None;
             }
         }
         if let Some(work) = &mut self.producing {
@@ -1306,7 +1408,9 @@ impl Economy {
                 .as_ref()
                 .is_none_or(|interval| !interval.contains(&(second + 1)));
             if work.job.remaining <= 1e-9 && can_release {
-                if scenario.assembly_seconds == 0 {
+                if work.constructor {
+                    self.active_builders = 2;
+                } else if scenario.assembly_seconds == 0 {
                     self.mobile.push(work.job.product);
                     self.deliveries += 1;
                 } else {
@@ -1337,8 +1441,8 @@ impl Economy {
     ) -> Result<SandboxOutcome, String> {
         // The horizon closes all live jobs. Sunk spend remains charged and the
         // unspent remainder leaves the authorization ledger.
-        self.canceled +=
-            u32::from(self.working.take().is_some()) + u32::from(self.producing.take().is_some());
+        self.canceled += self.working.iter().flatten().count() as u32
+            + u32::from(self.producing.take().is_some());
         self.refused += self.pending.len() as u32;
         let spend = self.construction_spent.plus(self.upkeep_spent);
         let input = scenario.stocks.plus(self.generated).plus(self.reclaimed);
@@ -1380,6 +1484,70 @@ mod tests {
     use super::*;
 
     #[test]
+    fn paid_constructor_release_enables_overlapping_investments() {
+        let root =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/quartermaster-stress");
+        let mut scenario = SandboxScenarios::load(&root)
+            .unwrap()
+            .with_constructor_start_seconds(5)
+            .unwrap()
+            .sample(0, 17)
+            .unwrap();
+        scenario.requests.clear();
+        scenario.blocked_exit = None;
+        scenario.stocks = ResourceAmount::new(1000.0, 3000.0);
+        scenario.capacity = scenario.stocks;
+        let mut state = Economy::new(&scenario);
+        let mut temporal = TemporalOpening::new(1).unwrap();
+        let mut reserved_site = None;
+        for second in 0..80 {
+            temporal
+                .observe(
+                    Tick(second),
+                    state.generated,
+                    state.overflow,
+                    state.combat(),
+                )
+                .unwrap();
+            let income = state.income(&scenario);
+            state.schedule_factory(&scenario, second, income).unwrap();
+            let poll = state.investment_poll(&scenario, second, income).unwrap();
+            match second {
+                5 => assert_eq!(poll.context.active_builders, 1),
+                23 => state
+                    .invest(&scenario, second, investment::ACTION_LLT, &poll)
+                    .unwrap(),
+                27 => assert_eq!(poll.context.idle_builders, 0),
+                28 => {
+                    assert_eq!(
+                        (poll.context.active_builders, poll.context.idle_builders),
+                        (2, 1)
+                    );
+                    assert!(state.construction_spent.metal >= 110.0);
+                    assert!(state.construction_spent.energy >= 1600.0);
+                    reserved_site = poll.mex_index;
+                    assert!(reserved_site.is_some());
+                    state
+                        .invest(&scenario, second, investment::ACTION_MEX, &poll)
+                        .unwrap();
+                }
+                29 => assert_eq!(poll.context.idle_builders, 0),
+                33 => {
+                    assert_eq!(poll.context.idle_builders, 1);
+                    assert_ne!(poll.mex_index, reserved_site);
+                }
+                _ => {}
+            }
+            state.advance(&scenario, second, income);
+        }
+        assert_eq!(state.llt, 1);
+        assert_eq!(state.mex.iter().filter(|&&built| built).count(), 1);
+        assert_eq!(state.deliveries, 0);
+        let outcome = state.finish(&scenario, temporal.result()).unwrap();
+        assert_eq!(outcome.canceled_jobs, 0);
+    }
+
+    #[test]
     fn native_power_buffer_counts_existing_spend_and_requires_a_shortfall() {
         let root =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/quartermaster-stress");
@@ -1404,6 +1572,7 @@ mod tests {
         assert!(!has_power(&state));
         state.producing = Some(FactoryJob {
             deadline: 300,
+            constructor: false,
             job: Job::new(Product {
                 cost: ResourceAmount::new(60.0, 2400.0),
                 seconds: 12.0,
