@@ -168,6 +168,35 @@ fn run() -> Result<(), String> {
             println!("Validated {cases} held-out Squad cases with the identity actor.");
             Ok(())
         }
+        [command, squad, bank, interval, platoon, output] if command == "assess-delegated" => {
+            let interval = number(Some(interval), 15)?;
+            if !matches!(interval, 15 | 30) {
+                return Err("Squad selection interval must be 15 or 30 ticks".into());
+            }
+            let bank = Path::new(bank);
+            let projection = ach_train::squad_projection::ProjectionBank::load(bank)?;
+            if !projection.authored_native() {
+                return Err("delegated assessment requires an authored native Squad bank".into());
+            }
+            let (actor, squad_sha256) = load_policy(Path::new(squad))?;
+            if !matches!(
+                actor.feature_schema.as_str(),
+                ach_core::squad_policy::ROLE_FEATURE_SCHEMA
+                    | ach_core::squad_policy::OPENING_ROLE_FEATURE_SCHEMA
+                    | ach_core::squad_policy::DEFERRED_ROLE_FEATURE_SCHEMA
+            ) {
+                return Err("delegated paired assessment requires a role-aware Squad checkpoint".into());
+            }
+            let (parent, platoon_sha256) = load_policy(Path::new(platoon))?;
+            let frozen =
+                squad_ppo::assess_with_bank(&actor, interval, bank, &projection.sha256, Some(&parent))?;
+            let scripted =
+                squad_ppo::assess_with_bank(&actor, interval, bank, &projection.sha256, None)?;
+            write_json(Path::new(output), &serde_json::json!({
+                "bank_sha256": projection.sha256, "squad_sha256": squad_sha256,
+                "platoon_sha256": platoon_sha256, "interval": interval, "frozen": frozen, "scripted": scripted,
+            }))
+        }
         [command, squad, bank, interval, output] if command == "assess-projections" => {
             let interval = number(Some(interval), 15)?;
             let (actor, actor_sha256) = load_policy(Path::new(squad))?;
@@ -236,7 +265,7 @@ fn run() -> Result<(), String> {
             }
             Ok(())
         }
-        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30] [projection-bank.json] [platoon-v4.json] [coordinated|historical]\n  ach-squad-train headroom <report.json> --full-duration <15|30> <platoon-v4.json> [native-bank.json]\n  ach-squad-train headroom <report.json> --full-duration <15|30> --scripted <native-bank.json>\n  ach-squad-train preflight <projection-bank.json> <15|30>\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json] [--counterfactual-teacher|--mission-priors]\n  ach-squad-train train-delegated <new-output-directory> <updates> <15|30> <bank.json> <platoon-v4.json> [--full-duration [--counterfactual-teacher|--mission-priors|--mission-residuals|--balanced-parents|--role-aware|--role-aware-casualty-penalty|--role-aware-outcome-retention]]\n  ach-squad-train assess-projections <squad-v1.json> <projection-bank.json> <15|30> <report.json>\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train ground-hold-delay <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train preflight-ground-panel <platoon-v4.json> <manifest.json>\n  ach-squad-train ground-panel <platoon-v4.json> <squad-v1.json> <manifest.json> <report.json>".into()),
+        _ => Err("Usage from the repository root:\n  ach-squad-train headroom <report.json> [15|30] [projection-bank.json] [platoon-v4.json] [coordinated|historical]\n  ach-squad-train headroom <report.json> --full-duration <15|30> <platoon-v4.json> [native-bank.json]\n  ach-squad-train headroom <report.json> --full-duration <15|30> --scripted <native-bank.json>\n  ach-squad-train preflight <projection-bank.json> <15|30>\n  ach-squad-train train <new-output-directory> [updates] [15|30] [projection-bank.json] [--counterfactual-teacher|--mission-priors]\n  ach-squad-train train-delegated <new-output-directory> <updates> <15|30> <bank.json> <platoon-v4.json> [--full-duration [--counterfactual-teacher|--mission-priors|--mission-residuals|--balanced-parents|--role-aware|--role-aware-casualty-penalty|--role-aware-outcome-retention]]\n  ach-squad-train assess-delegated <squad.json> <native-bank.json> <15|30> <platoon-v4.json> <report.json>\n  ach-squad-train assess-projections <squad-v1.json> <projection-bank.json> <15|30> <report.json>\n  ach-squad-train ground <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train ground-hold-delay <platoon-v4.json> <squad-v1.json> <report.json>\n  ach-squad-train preflight-ground-panel <platoon-v4.json> <manifest.json>\n  ach-squad-train ground-panel <platoon-v4.json> <squad-v1.json> <manifest.json> <report.json>".into()),
     }
 }
 

@@ -91,6 +91,18 @@ impl TeamConfig {
         {
             return Err(CoreError::InvalidInput);
         }
+        let squad_models = || {
+            self.platoons
+                .iter()
+                .filter_map(|p| p.settings.squad_model.as_ref())
+        };
+        let deferred = |model: &crate::policy::DensePolicy| {
+            model.feature_schema == crate::squad_policy::DEFERRED_ROLE_FEATURE_SCHEMA
+        };
+        // Separate learned scopes could each spend an override on the same side.
+        if squad_models().any(deferred) && squad_models().any(|model| !deferred(model)) {
+            return Err(CoreError::UnsupportedConstraint);
+        }
         let mut platoons = BTreeSet::new();
         let mut units = BTreeSet::new();
         let mut objectives = BTreeSet::new();

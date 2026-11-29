@@ -1,7 +1,8 @@
 use crate::brains::platoon_plan::SquadRole;
 use crate::policy::DensePolicy;
 use crate::squad_policy::{
-    OPENING_ROLE_FEATURE_SCHEMA, SquadDecision, SquadPolicyContext, action_index,
+    DEFERRED_ROLE_FEATURE_SCHEMA, OPENING_ROLE_FEATURE_SCHEMA, SquadDecision, SquadPolicyContext,
+    action_index,
     decide_squad_action_with_scope, lifecycle_legal,
 };
 use crate::*;
@@ -270,7 +271,7 @@ impl SquadController {
         model: &DensePolicy,
         seed: Option<u64>,
     ) -> Result<(SquadOutput, Option<SquadDecision>), CoreError> {
-        if model.feature_schema == OPENING_ROLE_FEATURE_SCHEMA {
+        if matches!(model.feature_schema.as_str(), OPENING_ROLE_FEATURE_SCHEMA | DEFERRED_ROLE_FEATURE_SCHEMA) {
             return Err(CoreError::UnsupportedConstraint);
         }
         self.update_learned_for_role(a, s, model, None, seed, false)
@@ -285,6 +286,17 @@ impl SquadController {
         seed: Option<u64>,
         tactical_only: bool,
     ) -> Result<(SquadOutput, Option<SquadDecision>), CoreError> {
+        self.update_with_selection(a, s, |context| {
+            decide_squad_action_with_scope(model, context, role, seed, tactical_only)
+        })
+    }
+
+    pub(crate) fn update_with_selection(
+        &mut self,
+        a: &SquadAssignment,
+        s: &ActorSnapshot,
+        choose: impl FnOnce(&SquadPolicyContext) -> Result<SquadDecision, CoreError>,
+    ) -> Result<(SquadOutput, Option<SquadDecision>), CoreError> {
         let selection_time = std::time::Instant::now();
         let reset = self.executor.assignment_resets(a);
         let previous = self.executor.state.as_ref();
@@ -296,13 +308,7 @@ impl SquadController {
         let decision = due
             .then(|| {
                 let state = if reset { None } else { previous };
-                decide_squad_action_with_scope(
-                    model,
-                    &SquadPolicyContext::observe(a, s, state),
-                    role,
-                    seed,
-                    tactical_only,
-                )
+                choose(&SquadPolicyContext::observe(a, s, state))
             })
             .transpose()?;
         let mode = if let Some(decision) = &decision {

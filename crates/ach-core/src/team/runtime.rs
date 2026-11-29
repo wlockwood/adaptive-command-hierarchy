@@ -58,6 +58,7 @@ pub struct TeamRuntime {
     proposals: ProposalIds,
     contexts: BTreeMap<PlatoonId, PlatoonRuntime>,
     squad_opening_choice_seen: bool,
+    squad_deferred_choice: crate::squad_policy::DeferredSquadChoice,
     inflight: BTreeMap<ProposalId, PlatoonId>,
     reset_inflight: BTreeMap<ProposalId, (UnitId, bool)>,
     pending_resets: BTreeMap<UnitId, TransferReset>,
@@ -116,6 +117,7 @@ impl TeamRuntime {
             proposals: Default::default(),
             contexts: Default::default(),
             squad_opening_choice_seen: false,
+            squad_deferred_choice: Default::default(),
             inflight: Default::default(),
             reset_inflight: Default::default(),
             pending_resets: Default::default(),
@@ -521,6 +523,7 @@ impl TeamRuntime {
                 own_lifecycle: vec![],
             };
             context.worker.squad_opening_choice_seen = self.squad_opening_choice_seen;
+            context.worker.squad_deferred_choice = self.squad_deferred_choice;
             let step = self.proposals.using_counter(|counter| {
                 context.worker.step_subordinate(
                     s,
@@ -531,6 +534,7 @@ impl TeamRuntime {
                 )
             });
             self.squad_opening_choice_seen = context.worker.squad_opening_choice_seen;
+            self.squad_deferred_choice = context.worker.squad_deferred_choice;
             let mut step = step?;
             if let Some(mut closures) = self.pending_opening_closures.remove(&id) {
                 closures.append(&mut step.decision.closures);

@@ -545,6 +545,7 @@ pub struct HierarchyBot {
     squads: BTreeMap<SquadId, SquadController>,
     /// TeamRuntime carries this latch across all subordinate workers.
     pub(crate) squad_opening_choice_seen: bool,
+    pub(crate) squad_deferred_choice: crate::squad_policy::DeferredSquadChoice,
     members: BTreeMap<SquadId, Vec<UnitId>>,
     /// Reused only within one synchronous membership pass; never snapshot authority.
     unit_scratch: Vec<UnitId>,
@@ -639,8 +640,10 @@ impl HierarchyBot {
         }
         if let Some(model) = &config.squad_model {
             crate::squad_policy::validate_model(model)?;
-            if model.feature_schema == crate::squad_policy::OPENING_ROLE_FEATURE_SCHEMA
-                && config.platoon_policy == PlatoonPolicy::Legacy
+            if matches!(
+                model.feature_schema.as_str(),
+                crate::squad_policy::OPENING_ROLE_FEATURE_SCHEMA | crate::squad_policy::DEFERRED_ROLE_FEATURE_SCHEMA
+            ) && config.platoon_policy == PlatoonPolicy::Legacy
             {
                 return Err(CoreError::UnsupportedConstraint);
             }
@@ -762,6 +765,7 @@ impl HierarchyBot {
             last_plan_detail: None,
             squads: BTreeMap::new(),
             squad_opening_choice_seen: false,
+            squad_deferred_choice: Default::default(),
             members: BTreeMap::new(),
             unit_scratch: Vec::new(),
             last_report: None,

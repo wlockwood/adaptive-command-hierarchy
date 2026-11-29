@@ -1,7 +1,9 @@
 //! Squad proposals and ordered movement adapters for one execution tick.
 use super::step::{StepFrame, TacticalTick};
 use super::*;
-use crate::squad_policy::OPENING_ROLE_FEATURE_SCHEMA;
+use crate::squad_policy::{
+    DEFERRED_ROLE_FEATURE_SCHEMA, OPENING_ROLE_FEATURE_SCHEMA, local_combat_inputs,
+};
 use crate::stage_profile::{Stage, scope};
 struct ExecutionBatch {
     staged: Vec<CommandProposal>,
@@ -88,8 +90,8 @@ impl HierarchyBot {
         let TacticalTick {
             order,
             snapshot: s,
+            full,
             terminal,
-            ..
         } = tick;
         // Detached scouts are neither formation peers nor stationary reservations.
         let mut staged = Vec::new();
@@ -162,8 +164,10 @@ impl HierarchyBot {
             let model = self.config.squad_model.as_ref().filter(|model| {
                 !terminal
                     && selector_allowed
-                    && (model.feature_schema != OPENING_ROLE_FEATURE_SCHEMA
-                        || directive.is_some())
+                    && (!matches!(
+                        model.feature_schema.as_str(),
+                        OPENING_ROLE_FEATURE_SCHEMA | DEFERRED_ROLE_FEATURE_SCHEMA
+                    ) || directive.is_some())
                     && order
                         .deviations
                         .contains(&PermittedDeviation::ChangeFormation)
@@ -196,21 +200,35 @@ impl HierarchyBot {
                         });
                 }
                 let opening_only = model.feature_schema == OPENING_ROLE_FEATURE_SCHEMA;
-                let (output, decision) = controller.update_learned_for_role(
-                    &a,
-                    s,
-                    model,
-                    directive.map(|d| d.role),
-                    seed,
-                    opening_only && self.squad_opening_choice_seen,
-                )?;
-                if opening_only
+                let role = directive.map(|d| d.role);
+                let (output, decision) = if model.feature_schema == DEFERRED_ROLE_FEATURE_SCHEMA {
+                    let phase = &mut self.squad_deferred_choice;
+                    controller.update_with_selection(&a, s, |context| {
+                        phase.decide(model, context, role, s.tick, || {
+                            local_combat_inputs(full, &a, order.region)
+                        }, seed)
+                    })?
+                } else {
+                    controller.update_learned_for_role(
+                        &a,
+                        s,
+                        model,
+                        role,
+                        seed,
+                        opening_only && self.squad_opening_choice_seen,
+                    )?
+                };
+                if (opening_only || model.feature_schema == DEFERRED_ROLE_FEATURE_SCHEMA)
                     && !self.squad_opening_choice_seen
                     && decision.as_ref().is_some_and(|choice| {
                         choice.mask.iter().filter(|&&legal| legal).count() > 1
                     })
                 {
+                    // Replacing a learned opening scope cannot reopen the side's first choice.
                     self.squad_opening_choice_seen = true;
+                    if opening_only {
+                        self.squad_deferred_choice = crate::squad_policy::DeferredSquadChoice::Closed;
+                    }
                 }
                 (output, decision)
             } else {

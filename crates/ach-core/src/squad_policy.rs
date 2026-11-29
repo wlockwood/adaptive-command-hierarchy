@@ -8,10 +8,17 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 
+#[path = "squad_policy/deferred.rs"]
+mod deferred;
+use deferred::deferred_input_names;
+pub use deferred::identity_model_with_deferred_role;
+pub(crate) use deferred::{DeferredSquadChoice, local_combat_inputs};
+
 pub const FEATURE_SCHEMA: &str = "ach-squad-policy-v1";
 pub const ROLE_FEATURE_SCHEMA: &str = "ach-squad-policy-v2";
 /// Role-aware actor evaluated only at the side's first free choice under this schema.
 pub const OPENING_ROLE_FEATURE_SCHEMA: &str = "ach-squad-policy-v3";
+pub const DEFERRED_ROLE_FEATURE_SCHEMA: &str = "ach-squad-policy-v4";
 pub const ACTION_NAMES: [&str; 5] = ["charge", "hold", "orbit", "encircle", "kite"];
 pub const MODES: [FormationMode; 5] = [
     FormationMode::Charge,
@@ -238,6 +245,7 @@ fn validate_schema(model: &DensePolicy) -> Result<(), CoreError> {
         ROLE_FEATURE_SCHEMA | OPENING_ROLE_FEATURE_SCHEMA => {
             names.eq(INPUT_NAMES.into_iter().chain(ROLE_FEATURES.map(|(name, _)| name)))
         }
+        DEFERRED_ROLE_FEATURE_SCHEMA => names.eq(deferred_input_names().iter().map(String::as_str)),
         _ => false,
     };
     if !supported || !model
@@ -336,6 +344,9 @@ pub(crate) fn decide_squad_action_with_scope(
     tactical_only: bool,
 ) -> Result<SquadDecision, CoreError> {
     validate_schema(model)?;
+    if model.feature_schema == DEFERRED_ROLE_FEATURE_SCHEMA {
+        return Err(CoreError::UnsupportedConstraint);
+    }
     let mut inputs = context.inputs.to_vec();
     if model.feature_schema != FEATURE_SCHEMA {
         inputs.extend(ROLE_FEATURES.map(|(_, expected)| f32::from(role == Some(expected))));
@@ -345,11 +356,24 @@ pub(crate) fn decide_squad_action_with_scope(
     let learned_logits;
     let logits = if tactical_only || forced_opening {
         seed = None;
-        &inputs[BASELINE_START..BASELINE_START + MODES.len()]
+        tactical_logits(context)
     } else {
         learned_logits = model.logits(&inputs)?;
         &learned_logits
     };
+    choose_from_logits(context, inputs, logits, seed)
+}
+
+fn tactical_logits(context: &SquadPolicyContext) -> &[f32] {
+    &context.inputs[BASELINE_START..BASELINE_START + MODES.len()]
+}
+
+fn choose_from_logits(
+    context: &SquadPolicyContext,
+    inputs: Vec<f32>,
+    logits: &[f32],
+    mut seed: Option<u64>,
+) -> Result<SquadDecision, CoreError> {
     let mut best = None;
     for (index, logit) in logits.iter().enumerate() {
         if context.mask[index] && best.is_none_or(|current| *logit > logits[current]) {
@@ -379,4 +403,62 @@ pub(crate) fn decide_squad_action_with_scope(
         log_probability: log_probability as f32,
         sampled: seed.is_some(),
     })
+}
+
+#[cfg(test)]
+mod deferred_tests {
+    use super::*;
+
+    #[test]
+    fn waits_for_a_later_free_poll_and_uses_at_most_one_override() {
+        let mut actor = DensePolicy::zeroed(
+            DEFERRED_ROLE_FEATURE_SCHEMA,
+            deferred_input_names(),
+            ACTION_NAMES.map(String::from).into(),
+            0,
+        )
+        .unwrap();
+        let width = actor.input_names.len() + 1;
+        let at = |name: &str| 1 + actor.input_names.iter().position(|input| input == name).unwrap();
+        let holding = at("tactical_hold");
+        let later_holding = at("later_tactical_hold");
+        let later_window = at("later_window");
+        let opening_window = at("opening_window");
+        actor.parameters[width + holding] = 1.;
+        actor.parameters[width + later_holding] = 1.;
+        actor.parameters[later_window] = 2.;
+        validate_model(&actor).unwrap();
+
+        let mut state = DeferredSquadChoice::default();
+        let mut context = SquadPolicyContext {
+            inputs: [0.; INPUT_NAMES.len()],
+            mask: [false, true, false, false, false],
+            tactical: FormationMode::Hold,
+        };
+        context.inputs[BASELINE_START + 1] = 1.;
+        fn mode(
+            state: &mut DeferredSquadChoice,
+            actor: &DensePolicy,
+            context: &SquadPolicyContext,
+            tick: u64,
+        ) -> FormationMode {
+            state
+                .decide(actor, context, None, Tick(tick), || [0.; 11], None)
+                .unwrap()
+                .mode()
+        }
+        assert_eq!(mode(&mut state, &actor, &context, 9), FormationMode::Hold);
+        context.mask[0] = true;
+        assert_eq!(mode(&mut state, &actor, &context, 12), FormationMode::Hold);
+        assert_eq!(mode(&mut state, &actor, &context, 15), FormationMode::Hold);
+        context.inputs[6] = 1.;
+        assert_eq!(mode(&mut state, &actor, &context, 12), FormationMode::Hold);
+        assert_eq!(mode(&mut state, &actor, &context, 18), FormationMode::Charge);
+        assert_eq!(mode(&mut state, &actor, &context, 30), FormationMode::Hold);
+
+        actor.parameters[opening_window] = 2.;
+        let mut state = DeferredSquadChoice::default();
+        assert_eq!(mode(&mut state, &actor, &context, 12), FormationMode::Charge);
+        assert_eq!(mode(&mut state, &actor, &context, 18), FormationMode::Hold);
+    }
 }

@@ -33,7 +33,8 @@ ROOT = Path(__file__).resolve().parents[1]
 MIN_DISK_BYTES = 40 * 1024 ** 3
 COMPOSED_FIT_SCHEMA = "ach-squad-composed-fit-v1"
 OPENING_ACTOR_SCHEMA = "ach-squad-policy-v3"
-ROLE_ACTOR_SCHEMAS = {"ach-squad-policy-v2", OPENING_ACTOR_SCHEMA}
+SCOPED_ACTOR_SCHEMAS = {OPENING_ACTOR_SCHEMA, "ach-squad-policy-v4"}
+ROLE_ACTOR_SCHEMAS = {"ach-squad-policy-v2", *SCOPED_ACTOR_SCHEMAS}
 
 
 def verify_panel(manifest, panel, parent):
@@ -137,8 +138,8 @@ def verify_role_fit(training, actor_sha256):
 
 def verify_role_qualification_fit(training, actor_sha256, actor_schema="ach-squad-policy-v2"):
     if training.get("schema") != COMPOSED_FIT_SCHEMA:
-        if actor_schema == OPENING_ACTOR_SCHEMA:
-            raise ValueError("opening Squad actor requires a composed fit")
+        if actor_schema in SCOPED_ACTOR_SCHEMAS:
+            raise ValueError("scoped Squad actor requires a composed fit")
         verify_role_fit(training, actor_sha256)
         return
     assessment_bank = training.get("projection_bank_sha256")

@@ -116,7 +116,7 @@ fn config() -> TeamConfig {
 fn opening_squad_choice_is_shared_by_team_platoons() {
     use ach_core::squad_policy::{
         OPENING_ROLE_FEATURE_SCHEMA, ROLE_FEATURE_SCHEMA, SquadExecutionTrace,
-        identity_model_with_role,
+        identity_model_with_deferred_role, identity_model_with_role,
     };
 
     let mut config = config();
@@ -194,6 +194,32 @@ fn opening_squad_choice_is_shared_by_team_platoons() {
             assert_eq!(second.inputs[24 + second.action], 1.0);
         }
     }
+
+    let mut deferred = identity_model_with_deferred_role().unwrap();
+    let opening = deferred.input_names.iter().position(|name| name == "opening_window").unwrap();
+    deferred.parameters[opening + 1] = 10.;
+    for platoon in &mut config.platoons {
+        platoon.settings.squad_model = Some(deferred.clone());
+    }
+    let mut mixed = config.clone();
+    mixed.platoons[0].settings.squad_model = Some(actor);
+    assert!(matches!(TeamRuntime::new(mixed), Err(CoreError::UnsupportedConstraint)));
+
+    let mut team = TeamRuntime::new(config).unwrap();
+    let result = team.step(&view, &AdapterFeedback::default()).unwrap();
+    let choices: Vec<_> = result.decision.platoons.iter()
+        .flat_map(|entry| entry.decision.events.iter())
+        .filter(|event| event.event == "squad_policy")
+        .map(|event| serde_json::from_str::<SquadExecutionTrace>(&event.detail).unwrap())
+        .filter_map(|trace| trace.decision)
+        .filter(|decision| decision.mask.iter().filter(|&&legal| legal).count() > 1)
+        .collect();
+    assert_eq!(choices.len(), 2);
+    assert_eq!(choices[0].mode(), FormationMode::Charge);
+    assert_eq!(choices[0].inputs[opening], 1.);
+    assert_eq!(choices[1].inputs[opening], 0.);
+    assert_eq!(choices[1].inputs[24 + choices[1].action], 1.);
+
 }
 
 #[test]
