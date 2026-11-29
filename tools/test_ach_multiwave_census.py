@@ -168,6 +168,36 @@ class MultiwaveCensusTests(unittest.TestCase):
         self.assertFalse(census.strategy_effect(before, dict(after, multiwave_demand=dict(
             after["multiwave_demand"], expires=7500))))
 
+    def test_strategy_probe_request_retention_ignores_revisions_but_not_new_ids(self):
+        before = dict(poll(7000, [True, True, True, True]), intent={
+            "defense_demand_multiplier": 1.0, "raid_demand_multiplier": 0.5})
+        after = dict(before, action=3, multiwave_demand={"defense_multiplier": 1.0,
+                                                        "raid_multiplier": 0.25, "expires": 12000})
+        supplied = {"binding": {"request": 7, "revision": 1}, "ready_for_request": True}
+
+        def refusal(request, revision):
+            return {"request": request, "revision": revision, "phase": "advice", "reasons": ["ProducerBusy"]}
+
+        def arm(record, refusals, score):
+            retention = census.unserved_work({"records": refusals, "observed_delivery": {"deliveries": [supplied]}})
+            summary = dict(retention, audit={"disposition": "verified"}, result="unused", score=score,
+                           casualties=0, successful_objectives=[], unserved_requests=retention["unserved_revisions"])
+            return {"summary": summary, "polls": {"strategy": [record], "operations": [], "quartermaster": []},
+                    "run_valid": True, "seed": 1, "geometry": "a", "split": "development", "case_id": "a1"}
+
+        control = arm(before, [refusal(7, 1), refusal(8, 1)], 0.0)
+        revised = [refusal(7, 2), refusal(7, 3), refusal(8, 1), refusal(8, 2)]
+        request = {"layer": "strategy", "tick": 7000, "action": 3}
+        with patch.object(census, "source_prefix", return_value=[]):
+            clean = census.compare_probe(control, arm(after, revised, 0.2), request, before)
+            worse = census.compare_probe(control, arm(after, revised + [refusal(9, 1)], 0.2), request, before)
+        self.assertTrue(clean["eligible"])
+        self.assertEqual(clean["unserved_request_ids_delta"], 0)
+        self.assertEqual(clean["unserved_revisions_delta"], 3)
+        self.assertTrue(worse["effective"])
+        self.assertFalse(worse["eligible"])
+        self.assertEqual(worse["unserved_request_ids_delta"], 1)
+
     def test_operations_probe_requires_a_new_paid_delivered_signature(self):
         paid = {"admitted_tick": 7500, "mission_objective": "12", "mission_kind": "raid",
                 "mission_target": 34, "definition": "armrock", "job": 1}

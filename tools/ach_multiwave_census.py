@@ -275,6 +275,25 @@ def factory_liveness(side, casualties, catalog):
     return None
 
 
+def unserved_work(supply):
+    refused = {(row["request"], row["revision"]) for row in supply.get("records", [])
+               if row["phase"] == "advice" and row["reasons"]}
+    delivered = {(row["binding"]["request"], row["binding"]["revision"])
+                 for row in (supply.get("observed_delivery") or {}).get("deliveries", [])
+                 if row["ready_for_request"]}
+    return {"unserved_request_ids": len({request for request, _ in refused} - {request for request, _ in delivered}),
+            "unserved_revisions": len(refused - delivered)}
+
+
+def request_retention(summary):
+    if "unserved_request_ids" in summary:
+        return summary
+    # Older exposed schema 2 receipts carry the result, but only the legacy revision count.
+    result = read(Path(summary["result"]))
+    side = next(row for row in result["sides"] if row["side"] == 0)
+    return unserved_work(side.get("capability_supply") or {})
+
+
 def audit_run(result, summary, catalog):
     """Validate the complete run and count independently witnessed wave leverage."""
     require(result["schema_version"] == 2 and result["ticks"] == HORIZON,
@@ -320,7 +339,8 @@ def audit_run(result, summary, catalog):
             "paid_consumptions": jobs, "paid_investments": paid_investments,
             "waves": waves, "progression": progression, "factory_liveness": factory,
             "late_polls": late, "poll_counts": decisions, "polls": polls,
-            "constructor_release": constructor_release(result, catalog, side), "summary": summary}
+            "constructor_release": constructor_release(result, catalog, side),
+            "summary": dict(summary, **unserved_work(supply))}
 
 
 def unscored_summary(result, scenario, result_path):
@@ -477,14 +497,18 @@ def compare_probe(identity, probe, request, before):
     objectives_retained = set(map(tuple, control["successful_objectives"])).issubset(
         map(tuple, altered["successful_objectives"]))
     casualty_delta = altered["casualties"] - control["casualties"]
-    unserved_delta = altered["unserved_requests"] - control["unserved_requests"]
+    control_supply, altered_supply = map(request_retention, (control, altered))
+    unserved_request_ids_delta = altered_supply["unserved_request_ids"] - control_supply["unserved_request_ids"]
+    unserved_revisions_delta = altered_supply["unserved_revisions"] - control_supply["unserved_revisions"]
     return {"layer": layer, "tick": tick, "action": action, "decision": before, "seed": identity["seed"],
             "geometry": identity["geometry"], "split": identity["split"], "case_id": identity["case_id"],
             "exact": exact, "prefix_matches": prefix, "single_override": single_override,
             "effective": effective, "audit_verified": audit_verified,
             "gain": altered["score"] - control["score"], "casualty_delta": casualty_delta,
-            "unserved_delta": unserved_delta, "objectives_retained": objectives_retained,
-            "eligible": effective and audit_verified and objectives_retained and casualty_delta <= 0 and unserved_delta <= 0}
+            "unserved_request_ids_delta": unserved_request_ids_delta,
+            "unserved_revisions_delta": unserved_revisions_delta, "objectives_retained": objectives_retained,
+            "eligible": (effective and audit_verified and objectives_retained and casualty_delta <= 0
+                         and unserved_request_ids_delta <= 0)}
 
 
 def alternative_actions(layer, record):
@@ -708,6 +732,8 @@ def measured_headroom(cases, measured, planned):
     metrics["planned_probes"] = len(planned)
     metrics["unmeasured_probes"] = len(planned) - len(measured)
     metrics["effective_probes"] = sum(row["effective"] for row in measured)
+    metrics["probes_with_extra_unserved_request_ids"] = sum(row["unserved_request_ids_delta"] > 0 for row in measured)
+    metrics["probes_with_extra_unserved_revisions"] = sum(row["unserved_revisions_delta"] > 0 for row in measured)
     metrics["planned_common_observation_geometries"] = len(
         {row["geometry"] for row in planned if row["common_observation"]})
     return metrics
@@ -768,14 +794,17 @@ def persist_census_table(path, sections, *, provisional=False):
                              f"{measured['unmeasured_probes']} | {measured['planned_common_observation_geometries']} |")
             lines.append("")
         lines.extend(["### Headroom across both late waves", "",
-                      "| Layer | Per-case ceiling | Mean worst sibling seed | Positive replicated geometries | Geometries at ≥ +0.08 | Eligible shared support | No measured shared support |",
-                      "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"])
+                      "| Layer | Per-case ceiling | Mean worst sibling seed | Positive replicated geometries | Geometries at ≥ +0.08 | Eligible shared support | No measured shared support | Extra unserved request IDs | Extra unserved revisions |",
+                      "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"])
         for name, data in section["layers"].items():
             lines.append(f"| {name.title()} | {data['per_case_ceiling']:+.5f} | "
                          f"{data['worst_seed_consistent_ceiling']:+.5f} | "
                          f"{data['positive_replicated_geometries']} | {data['geometries_at_0_08']} | "
                          f"{data['replicated_geometries_with_eligible_support']} | "
-                         f"{data['replicated_geometries_without_measured_support']} |")
+                         f"{data['replicated_geometries_without_measured_support']} | "
+                         f"{data['probes_with_extra_unserved_request_ids']} | "
+                         f"{data['probes_with_extra_unserved_revisions']} |")
+        lines.extend(["", "The last two columns count probes with increases over their matched identity runs."])
         releases = section["constructor_releases_by_wave"]
         lines.extend(["", f"Native constructor release observed in {section['constructor_releases_observed']} "
                       f"of {section['release_trace_coverage']} runs with complete release-product coverage "
