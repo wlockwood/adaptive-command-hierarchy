@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+from math import dist
 import os
 from pathlib import Path
 import shutil
@@ -33,7 +34,8 @@ ROOT = Path(__file__).resolve().parents[1]
 MIN_DISK_BYTES = 40 * 1024 ** 3
 COMPOSED_FIT_SCHEMA = "ach-squad-composed-fit-v1"
 OPENING_ACTOR_SCHEMA = "ach-squad-policy-v3"
-SCOPED_ACTOR_SCHEMAS = {OPENING_ACTOR_SCHEMA, "ach-squad-policy-v4"}
+POST_CONTACT_ACTOR_SCHEMA = "ach-squad-policy-v5"
+SCOPED_ACTOR_SCHEMAS = {OPENING_ACTOR_SCHEMA, "ach-squad-policy-v4", POST_CONTACT_ACTOR_SCHEMA}
 ROLE_ACTOR_SCHEMAS = {"ach-squad-policy-v2", *SCOPED_ACTOR_SCHEMAS}
 
 
@@ -147,9 +149,15 @@ def verify_role_qualification_fit(training, actor_sha256, actor_schema="ach-squa
     if (training.get("assessed_actor_sha256") != actor_sha256 or not assessment_bank
             or not development_bank or development_bank == assessment_bank):
         raise ValueError("composed Squad fit lacks matching actor and bank provenance")
+    splits = [("development", development_bank, 48), ("assessment", assessment_bank, 24)]
+    post_contact = actor_schema == POST_CONTACT_ACTOR_SCHEMA
+    if post_contact:
+        transfer_bank = training.get("transfer_bank_sha256")
+        if not transfer_bank or transfer_bank in (development_bank, assessment_bank):
+            raise ValueError("post-contact Squad qualification requires disjoint seed-transfer evidence")
+        splits.append(("transfer", transfer_bank, 16))
     scenarios, seeds = set(), set()
-    for split, bank, count in (("development", development_bank, 48),
-                               ("assessment", assessment_bank, 24)):
+    for split, bank, count in splits:
         reports = training.get(split) or {}
         for parent in ("frozen", "scripted"):
             arm = reports.get(parent) or {}
@@ -158,6 +166,12 @@ def verify_role_qualification_fit(training, actor_sha256, actor_schema="ach-squa
             if len(arm.get("cases", [])) != count:
                 raise ValueError(f"composed Squad {split} requires {count} matched cases per parent")
         verify_role_assessment(dict(assessment=reports["frozen"], scripted_assessment=reports["scripted"]))
+        if post_contact and split != "assessment":
+            frozen, scripted = (sum(row["learned"]["reward"] - row["identity"]["reward"]
+                                    for row in reports[parent]["cases"]) / count
+                                for parent in ("frozen", "scripted"))
+            if min(frozen, scripted) < 0.02 - 1e-6 or frozen - scripted < -1e-6:
+                raise ValueError(f"post-contact Squad {split} requires meaningful gain and interaction")
         cases = reports["frozen"]["cases"]
         split_scenarios = {row["scenario"] for row in cases}
         split_seeds = {row["seed"] for row in cases}
@@ -165,6 +179,54 @@ def verify_role_qualification_fit(training, actor_sha256, actor_schema="ach-squa
             raise ValueError("composed Squad splits require different scenarios and seeds")
         scenarios.update(split_scenarios)
         seeds.update(split_seeds)
+    if post_contact:
+        verify_post_contact_banks(training, splits)
+
+
+def verify_post_contact_banks(training, splits):
+    """Bind retrospective scores to replicated, physically distinct native cases."""
+    paths = training.get("bank_paths", {})
+    geometries = set()
+    has_close = has_other = False
+    for split, digest, _ in splits:
+        if split not in paths:
+            raise ValueError("post-contact Squad fit requires pinned native bank paths")
+        bank = Path(paths[split]).resolve()
+        if not bank.is_file() or sha256(bank) != digest:
+            raise ValueError(f"post-contact Squad {split} bank changed")
+        expected = {(row["scenario"], row["seed"]) for row in training[split]["frozen"]["cases"]}
+        actual = set()
+        for case in read(bank)["cases"]:
+            if case["split"] != "assessment":
+                continue
+            scenario = bank.parent / case["path"]
+            cfg = read(scenario)
+            terrain = scenario.parent / cfg["map_path"]
+            catalog = scenario.parent / cfg["catalog_path"]
+            if any(sha256(path) != case[key] for path, key in (
+                    (scenario, "sha256"), (terrain, "map_sha256"), (catalog, "catalog_sha256"))):
+                raise ValueError(f"post-contact Squad {split} fixture changed")
+            geometry = map_geometry_sha256(read(terrain))
+            if geometry in geometries or len(set(case["seeds"])) != 2:
+                raise ValueError("post-contact Squad banks require disjoint geometry and replicated seeds")
+            geometries.add(geometry)
+            actual.update((f'{cfg["name"]}-full-duration', seed) for seed in case["seeds"])
+            if split == "transfer":
+                units = read(catalog)["unit_catalog"]
+                sides = ([], [])
+                for spawn in cfg["spawns"]:
+                    unit = units[spawn["definition"]]
+                    if unit["is_mobile"] and not unit["is_builder"] and unit["simulation"]["weapons"]:
+                        p = spawn["position"]
+                        sides[spawn["side"]].append((p["x"], p["z"]))
+                close = all(len(side) == 4 for side in sides) and min(
+                    dist(a, b) for a in sides[0] for b in sides[1]) <= 200.
+                has_close |= close
+                has_other |= not close
+        if actual != expected:
+            raise ValueError(f"post-contact Squad {split} scores do not match the pinned scenarios and seeds")
+    if not has_close or not has_other:
+        raise ValueError("post-contact Squad transfer requires close-contact 4v4 and other layouts")
 
 
 def publish_first(pointer, manifest, reservation, actor, parent, fit, report_path, binary_sha256):

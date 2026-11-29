@@ -1,11 +1,14 @@
 use crate::brains::platoon_plan::SquadRole;
 use crate::policy::DensePolicy;
 use crate::squad_policy::{
-    DEFERRED_ROLE_FEATURE_SCHEMA, OPENING_ROLE_FEATURE_SCHEMA, SquadDecision, SquadPolicyContext,
-    action_index,
-    decide_squad_action_with_scope, lifecycle_legal,
+    DEFERRED_ROLE_FEATURE_SCHEMA, OPENING_ROLE_FEATURE_SCHEMA, POST_CONTACT_FEATURE_SCHEMA,
+    PostContactEvent, SquadDecision, SquadPolicyContext, action_index, decide_squad_action_with_scope,
+    lifecycle_legal, post_contact,
 };
 use crate::*;
+#[cfg(test)]
+#[path = "squad_post_contact_tests.rs"]
+mod post_contact_tests;
 pub struct SquadController {
     pub executor: FormationExecutor,
     pub selection_interval: u64,
@@ -14,6 +17,7 @@ pub struct SquadController {
     pub selector: SelectorPolicy,
     next_selection: Tick,
     learned_authority: bool,
+    post_contact: Option<PostContactLease>,
     pub selection_ns: u128,
     pub execution_ns: u128,
     pub selections: u64,
@@ -27,6 +31,7 @@ impl Default for SquadController {
             selector: SelectorPolicy::Heuristic,
             next_selection: Tick(0),
             learned_authority: false,
+            post_contact: None,
             selection_ns: 0,
             execution_ns: 0,
             selections: 0,
@@ -38,11 +43,21 @@ pub struct SquadOutput {
     pub formation: FormationOutput,
     pub report: SquadReport,
 }
+
+#[derive(Clone, Copy)]
+struct PostContactLease {
+    assignment: MissionKey,
+    role: SquadRole,
+    mode: FormationMode,
+    expires: Tick,
+}
+
 impl SquadController {
     /// Standing safety policy after a mission closes. Reset persistent modes
     /// so a previous Kite/Charge cannot continue under expired authority.
     pub fn fallback(&mut self, a: &SquadAssignment, s: &ActorSnapshot) -> SquadOutput {
         self.learned_authority = false;
+        self.post_contact = None;
         self.executor.state = None;
         self.executor
             .select(FormationMode::Hold, a, &a.units, s.tick);
@@ -271,7 +286,10 @@ impl SquadController {
         model: &DensePolicy,
         seed: Option<u64>,
     ) -> Result<(SquadOutput, Option<SquadDecision>), CoreError> {
-        if matches!(model.feature_schema.as_str(), OPENING_ROLE_FEATURE_SCHEMA | DEFERRED_ROLE_FEATURE_SCHEMA) {
+        if matches!(
+            model.feature_schema.as_str(),
+            OPENING_ROLE_FEATURE_SCHEMA | DEFERRED_ROLE_FEATURE_SCHEMA | POST_CONTACT_FEATURE_SCHEMA
+        ) {
             return Err(CoreError::UnsupportedConstraint);
         }
         self.update_learned_for_role(a, s, model, None, seed, false)
@@ -342,7 +360,81 @@ impl SquadController {
         Ok((self.execute(a, s), decision))
     }
 
+    pub(crate) fn update_post_contact(
+        &mut self,
+        a: &SquadAssignment,
+        s: &ActorSnapshot,
+        model: &DensePolicy,
+        role: Option<SquadRole>,
+        seed: Option<u64>,
+        spent: &mut bool,
+    ) -> Result<(SquadOutput, Option<SquadDecision>, Option<PostContactEvent>), CoreError> {
+        let authorized = a.kind != MissionKind::Withdraw
+            && role.is_some_and(|role| !matches!(role, SquadRole::Withdraw | SquadRole::Assemble))
+            && s.tick < a.expires;
+        let stable = self.executor.state.as_ref().is_some_and(|state| {
+            state.assignment.key == a.key
+                && state.return_state.is_none()
+                && !self.executor.assignment_resets(a)
+        });
+        let reach = if self.post_contact.is_some() || (!*spent && authorized && stable) {
+            post_contact::ContactReach::observe(a, s)
+        } else {
+            Default::default()
+        };
+        let mut event = self.post_contact.and_then(|lease| {
+            if !authorized || !lifecycle_legal(a, s)[action_index(lease.mode)] {
+                Some(PostContactEvent::AuthorityLost)
+            } else if !stable || lease.assignment != a.key || Some(lease.role) != role {
+                Some(PostContactEvent::AssignmentChanged)
+            } else if lease.mode == FormationMode::Hold && reach.unsafe_hold() {
+                Some(PostContactEvent::UnsafeHold)
+            } else if !reach.local_contact {
+                Some(PostContactEvent::LocalContactLost)
+            } else if s.tick >= lease.expires {
+                Some(PostContactEvent::Expired)
+            } else {
+                None
+            }
+        });
+        if event.is_some() {
+            self.end_learned_authority(s.tick);
+        }
+
+        let mut lease = self.post_contact;
+        let offer = (!*spent && authorized && stable && reach.local_contact).then_some((model, seed));
+        let (output, decision) = self.update_with_selection(a, s, |context| {
+            let (choice, evaluated) = post_contact::choose(
+                context, a, s, role, reach, offer, lease.map(|grant| grant.mode),
+            )?;
+            if evaluated && let Some(role) = role {
+                *spent = true;
+                if choice.mode() != context.tactical {
+                    lease = Some(PostContactLease {
+                        assignment: a.key,
+                        role,
+                        mode: choice.mode(),
+                        expires: Tick(s.tick.0.saturating_add(post_contact::OVERRIDE_TICKS)),
+                    });
+                    event = Some(PostContactEvent::Activated);
+                }
+            }
+            Ok(choice)
+        })?;
+        self.post_contact = lease;
+        Ok((output, decision, event))
+    }
+
+    pub(crate) fn revoke_post_contact(&mut self, now: Tick) -> bool {
+        if self.post_contact.is_none() {
+            return false;
+        }
+        self.end_learned_authority(now);
+        true
+    }
+
     pub(crate) fn end_learned_authority(&mut self, now: Tick) -> bool {
+        self.post_contact = None;
         if !std::mem::take(&mut self.learned_authority) {
             return false;
         }

@@ -2,7 +2,8 @@
 use super::step::{StepFrame, TacticalTick};
 use super::*;
 use crate::squad_policy::{
-    DEFERRED_ROLE_FEATURE_SCHEMA, OPENING_ROLE_FEATURE_SCHEMA, local_combat_inputs,
+    DEFERRED_ROLE_FEATURE_SCHEMA, OPENING_ROLE_FEATURE_SCHEMA, POST_CONTACT_FEATURE_SCHEMA,
+    PostContactEvent, local_combat_inputs,
 };
 use crate::stage_profile::{Stage, scope};
 struct ExecutionBatch {
@@ -123,6 +124,9 @@ impl HierarchyBot {
                         .is_some_and(|r| r.tactics_gated(*unit))
             });
             if assigned > 0 && a.units.is_empty() {
+                if let Some(controller) = self.squads.get_mut(&id) {
+                    controller.revoke_post_contact(s.tick);
+                }
                 continue;
             }
             if terminal {
@@ -166,7 +170,7 @@ impl HierarchyBot {
                     && selector_allowed
                     && (!matches!(
                         model.feature_schema.as_str(),
-                        OPENING_ROLE_FEATURE_SCHEMA | DEFERRED_ROLE_FEATURE_SCHEMA
+                        OPENING_ROLE_FEATURE_SCHEMA | DEFERRED_ROLE_FEATURE_SCHEMA | POST_CONTACT_FEATURE_SCHEMA
                     ) || directive.is_some())
                     && order
                         .deviations
@@ -184,7 +188,9 @@ impl HierarchyBot {
             }
             let before = self.config.squad_trace.then(|| controller.executor.state.clone()).flatten();
             let assignment_reset = self.config.squad_trace && (terminal || controller.executor.assignment_resets(&a));
-            let mut authority_override = false;
+            let mut authority_override = model.is_none_or(|m| m.feature_schema != POST_CONTACT_FEATURE_SCHEMA)
+                && controller.revoke_post_contact(s.tick);
+            let mut post_contact = authority_override.then_some(PostContactEvent::AuthorityLost);
             let (output, decision) = if terminal {
                 (controller.fallback(&a, s), None)
             } else if let Some(model) = model {
@@ -194,14 +200,27 @@ impl HierarchyBot {
                 });
                 if let Some(state) = &before {
                     let legal = crate::squad_policy::lifecycle_legal(&a, s);
-                    authority_override = !legal[crate::squad_policy::action_index(state.accepted)]
+                    authority_override |= !legal[crate::squad_policy::action_index(state.accepted)]
                         || state.return_state.as_ref().is_some_and(|saved| {
                             !legal[crate::squad_policy::action_index(saved.accepted)]
                         });
                 }
                 let opening_only = model.feature_schema == OPENING_ROLE_FEATURE_SCHEMA;
                 let role = directive.map(|d| d.role);
-                let (output, decision) = if model.feature_schema == DEFERRED_ROLE_FEATURE_SCHEMA {
+                let (output, decision) = if model.feature_schema == POST_CONTACT_FEATURE_SCHEMA {
+                    // The scheduler will discard commands for members that
+                    // have not acknowledged their transfer Reset yet.
+                    let authorized_role = role.filter(|_| !self.binding.as_ref().is_some_and(|binding| {
+                        a.units.iter().any(|unit| binding.blocked.contains(unit))
+                    }));
+                    let (out, decision, event) = controller.update_post_contact(
+                        &a, s, model, authorized_role, seed,
+                        &mut self.squad_post_contact_spent,
+                    )?;
+                    authority_override |= event.is_some_and(|e| e != PostContactEvent::Activated);
+                    post_contact = event;
+                    (out, decision)
+                } else if model.feature_schema == DEFERRED_ROLE_FEATURE_SCHEMA {
                     let phase = &mut self.squad_deferred_choice;
                     controller.update_with_selection(&a, s, |context| {
                         phase.decide(model, context, role, s.tick, || {
@@ -232,7 +251,7 @@ impl HierarchyBot {
                 }
                 (output, decision)
             } else {
-                authority_override = controller.end_learned_authority(s.tick);
+                authority_override |= controller.end_learned_authority(s.tick);
                 (controller.update(&a, s), None)
             };
             if model.is_some() && self.config.platoon_policy != PlatoonPolicy::Legacy {
@@ -267,6 +286,7 @@ impl HierarchyBot {
                     dwell_violation,
                     persistence_violation,
                     decision,
+                    post_contact,
                 };
                 frame.events.push(event(Tier::Squad, "squad_policy", Some(a.key), plan_detail(&trace)?));
             }

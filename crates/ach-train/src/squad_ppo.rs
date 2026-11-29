@@ -6,7 +6,8 @@ use crate::gradient::{
 use crate::squad_projection::{ProjectionBank, Split};
 use ach_core::policy::DensePolicy;
 use ach_core::squad_policy::{
-    DEFERRED_ROLE_FEATURE_SCHEMA, INPUT_NAMES, MODES, OPENING_ROLE_FEATURE_SCHEMA, ROLE_FEATURE_SCHEMA,
+    DEFERRED_ROLE_FEATURE_SCHEMA, INPUT_NAMES, MODES, OPENING_ROLE_FEATURE_SCHEMA,
+    POST_CONTACT_FEATURE_SCHEMA, ROLE_FEATURE_SCHEMA,
     SquadDecision,
     SquadExecutionTrace,
     action_index, identity_model, identity_model_with_role, validate_model,
@@ -397,6 +398,7 @@ mod tests {
             dwell_violation: false,
             persistence_violation: false,
             decision,
+            post_contact: None,
         };
         let free = decision([true, true, false, false, false]);
         let forced = decision([true, false, false, false, false]);
@@ -601,6 +603,7 @@ mod tests {
                     dwell_violation: false,
                     persistence_violation: false,
                     decision: Some(choice.clone()),
+                    post_contact: None,
                 }],
             )
             .unwrap();
@@ -1962,7 +1965,7 @@ pub fn assess_with_bank(
     }
     let role_aware = matches!(
         actor.feature_schema.as_str(),
-        ROLE_FEATURE_SCHEMA | OPENING_ROLE_FEATURE_SCHEMA | DEFERRED_ROLE_FEATURE_SCHEMA
+        ROLE_FEATURE_SCHEMA | OPENING_ROLE_FEATURE_SCHEMA | DEFERRED_ROLE_FEATURE_SCHEMA | POST_CONTACT_FEATURE_SCHEMA
     );
     if role_aware || platoon.is_some() {
         configure_parent(&mut cases, platoon, CombatExecution::Coordinated);

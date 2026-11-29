@@ -113,6 +113,32 @@ fn config() -> TeamConfig {
 }
 
 #[test]
+fn squad_post_contact_identity_matches_tactical_team_through_contact_and_expiry() {
+    use ach_core::squad_policy::{identity_model_with_post_contact_role, identity_model_with_role};
+
+    let mut baseline = config();
+    let mut scoped = baseline.clone();
+    for p in &mut baseline.platoons {
+        p.settings.squad_model = Some(identity_model_with_role().unwrap());
+    }
+    for p in &mut scoped.platoons {
+        p.settings.squad_model = Some(identity_model_with_post_contact_role().unwrap());
+    }
+    let mut baseline = TeamRuntime::new(baseline).unwrap();
+    let mut scoped = TeamRuntime::new(scoped).unwrap();
+    for tick in (0..=285).step_by(5) {
+        let mut view = snapshot(tick);
+        if (30..150).contains(&tick) {
+            view.units[0].position = Point2::new(710., 200.);
+        }
+        view.contacts[0].identity = Some("combat".into());
+        let control = baseline.step(&view, &AdapterFeedback::default()).unwrap();
+        let learned = scoped.step(&view, &AdapterFeedback::default()).unwrap();
+        assert_eq!(control, learned, "tick {tick}");
+    }
+}
+
+#[test]
 fn opening_squad_choice_is_shared_by_team_platoons() {
     use ach_core::squad_policy::{
         OPENING_ROLE_FEATURE_SCHEMA, ROLE_FEATURE_SCHEMA, SquadExecutionTrace,

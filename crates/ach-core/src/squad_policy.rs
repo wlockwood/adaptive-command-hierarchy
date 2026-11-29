@@ -13,12 +13,16 @@ mod deferred;
 use deferred::deferred_input_names;
 pub use deferred::identity_model_with_deferred_role;
 pub(crate) use deferred::{DeferredSquadChoice, local_combat_inputs};
+#[path = "squad_policy/post_contact.rs"]
+pub(crate) mod post_contact;
+pub use post_contact::{PostContactEvent, identity_model_with_post_contact_role};
 
 pub const FEATURE_SCHEMA: &str = "ach-squad-policy-v1";
 pub const ROLE_FEATURE_SCHEMA: &str = "ach-squad-policy-v2";
 /// Role-aware actor evaluated only at the side's first free choice under this schema.
 pub const OPENING_ROLE_FEATURE_SCHEMA: &str = "ach-squad-policy-v3";
 pub const DEFERRED_ROLE_FEATURE_SCHEMA: &str = "ach-squad-policy-v4";
+pub const POST_CONTACT_FEATURE_SCHEMA: &str = "ach-squad-policy-v5";
 pub const ACTION_NAMES: [&str; 5] = ["charge", "hold", "orbit", "encircle", "kite"];
 pub const MODES: [FormationMode; 5] = [
     FormationMode::Charge,
@@ -246,6 +250,7 @@ fn validate_schema(model: &DensePolicy) -> Result<(), CoreError> {
             names.eq(INPUT_NAMES.into_iter().chain(ROLE_FEATURES.map(|(name, _)| name)))
         }
         DEFERRED_ROLE_FEATURE_SCHEMA => names.eq(deferred_input_names().iter().map(String::as_str)),
+        POST_CONTACT_FEATURE_SCHEMA => names.eq(post_contact::input_names()),
         _ => false,
     };
     if !supported || !model
@@ -309,6 +314,8 @@ pub struct SquadExecutionTrace {
     pub dwell_violation: bool,
     pub persistence_violation: bool,
     pub decision: Option<SquadDecision>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub post_contact: Option<PostContactEvent>,
 }
 
 impl SquadDecision {
@@ -344,7 +351,7 @@ pub(crate) fn decide_squad_action_with_scope(
     tactical_only: bool,
 ) -> Result<SquadDecision, CoreError> {
     validate_schema(model)?;
-    if model.feature_schema == DEFERRED_ROLE_FEATURE_SCHEMA {
+    if matches!(model.feature_schema.as_str(), DEFERRED_ROLE_FEATURE_SCHEMA | POST_CONTACT_FEATURE_SCHEMA) {
         return Err(CoreError::UnsupportedConstraint);
     }
     let mut inputs = context.inputs.to_vec();

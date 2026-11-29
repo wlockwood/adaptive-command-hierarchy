@@ -9,7 +9,7 @@ from tools.ach_hierarchical_grounding import sha256
 
 class SquadPanelReservationTests(unittest.TestCase):
     def test_opening_actor_uses_full_role_fit_gate_at_publication(self):
-        for schema in ("ach-squad-policy-v3", "ach-squad-policy-v4"):
+        for schema in ("ach-squad-policy-v3", "ach-squad-policy-v4", "ach-squad-policy-v5"):
             with self.subTest(schema=schema):
                 with tempfile.TemporaryDirectory() as scratch:
                     root = Path(scratch)
@@ -72,6 +72,22 @@ class SquadPanelReservationTests(unittest.TestCase):
             grounding.verify_role_qualification_fit(dict(training, assessment=dict(training["assessment"],
                 scripted=dict(training["assessment"]["scripted"], cases=broken))), "actor")
 
+        v5 = "ach-squad-policy-v5"
+        with self.assertRaisesRegex(ValueError, "disjoint seed-transfer"):
+            grounding.verify_role_qualification_fit(training, "actor", v5)
+        scoped = dict(training, transfer_bank_sha256="transfer-bank",
+                      transfer=panel("transfer", 201, 16, "transfer-bank"))
+        with self.assertRaisesRegex(ValueError, "pinned native bank paths"):
+            grounding.verify_role_qualification_fit(scoped, "actor", v5)
+        for split, parent, reward in (("development", "frozen", 1.01), ("transfer", "frozen", 1.05)):
+            arm = dict(scoped[split][parent], cases=[
+                dict(row, learned=dict(learned, reward=reward)) for row in scoped[split][parent]["cases"]
+            ])
+            with self.subTest(split=split), self.assertRaisesRegex(ValueError, "meaningful gain and interaction"):
+                grounding.verify_role_qualification_fit(dict(scoped, **{
+                    split: dict(scoped[split], **{parent: arm}),
+                }), "actor", v5)
+
     def test_role_actor_requires_matched_passing_assessment_from_both_parents(self):
         baseline = dict(success=True, actor_completed=True, losses=2, reward=1.0)
         candidate = dict(baseline, reward=1.1)
@@ -89,6 +105,47 @@ class SquadPanelReservationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "both parent assessments"):
             grounding.verify_role_assessment(training)
 
+    def test_post_contact_banks_verify_actual_geometry_and_close_contact(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+
+            def save(name, value):
+                path = root / name
+                path.write_text(json.dumps(value), encoding="utf-8")
+                return path
+
+            catalog = save("catalog.json", {"unit_catalog": {"combat": {
+                "is_mobile": True, "is_builder": False, "simulation": {"weapons": [{}]},
+            }}})
+            bank_paths, reports, splits = {}, {}, []
+            for label, geometries in (("development", (0,)), ("assessment", (1,)), ("transfer", (2, 3))):
+                cases, rows = [], []
+                for i in geometries:
+                    terrain = save(f"world-{i}.json", {"heights": [i]})
+                    separation = 150 if i == 2 else 500
+                    spawns = [dict(side=side, definition="combat", position=dict(x=side * separation, z=j * 20))
+                              for side in (0, 1) for j in range(4)]
+                    scenario = save(f"case-{i}.json", dict(name=f"case-{i}", map_path=terrain.name,
+                                     catalog_path=catalog.name, spawns=spawns))
+                    seeds = [10 + 2 * i, 11 + 2 * i]
+                    cases.append(dict(split="assessment", path=scenario.name, seeds=seeds, sha256=sha256(scenario),
+                                      map_sha256=sha256(terrain), catalog_sha256=sha256(catalog)))
+                    rows.extend(dict(scenario=f"case-{i}-full-duration", seed=seed) for seed in seeds)
+                bank = save(f"{label}.json", dict(cases=cases))
+                bank_paths[label] = str(bank)
+                reports[label] = dict(frozen=dict(cases=rows))
+                splits.append((label, sha256(bank), len(rows)))
+            fit = dict(reports, bank_paths=bank_paths)
+            grounding.verify_post_contact_banks(fit, splits)
+
+            terrain = save("world-2.json", {"heights": [0]})
+            transfer = Path(bank_paths["transfer"])
+            data = json.loads(transfer.read_bytes())
+            data["cases"][0]["map_sha256"] = sha256(terrain)
+            bank = save(transfer.name, data)
+            splits[-1] = ("transfer", sha256(bank), 4)
+            with self.assertRaisesRegex(ValueError, "disjoint geometry"):
+                grounding.verify_post_contact_banks(fit, splits)
     def test_role_fit_binds_distinct_assessments_and_the_selected_development_update(self):
         base = dict(success=True, actor_completed=True, losses=2, reward=1.0)
         gain = dict(base, reward=1.1)

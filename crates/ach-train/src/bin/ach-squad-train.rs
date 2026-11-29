@@ -184,6 +184,7 @@ fn run() -> Result<(), String> {
                 ach_core::squad_policy::ROLE_FEATURE_SCHEMA
                     | ach_core::squad_policy::OPENING_ROLE_FEATURE_SCHEMA
                     | ach_core::squad_policy::DEFERRED_ROLE_FEATURE_SCHEMA
+                    | ach_core::squad_policy::POST_CONTACT_FEATURE_SCHEMA
             ) {
                 return Err("delegated paired assessment requires a role-aware Squad checkpoint".into());
             }

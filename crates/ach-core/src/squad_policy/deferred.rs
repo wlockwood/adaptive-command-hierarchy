@@ -1,7 +1,7 @@
 use super::*;
 use crate::{Region, UnitRole};
 
-const LOCAL_INPUTS: [&str; 11] = [
+pub(super) const LOCAL_INPUTS: [&str; 11] = [
     "near_contact_share",
     "near_identified_coverage",
     "near_health_coverage",

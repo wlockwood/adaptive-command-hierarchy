@@ -100,6 +100,31 @@ impl<'a> CombatRangeContext<'a> {
         reach.is_finite().then_some(reach)
     }
 
+    /// Reverse the reach query for a currently identified attacker and an
+    /// own unit. An uncertain source height cannot establish incoming reach.
+    pub(crate) fn contact_primary_reach(&self, source: &Contact, own: &OwnUnit) -> Option<f32> {
+        let shooter = self.snapshot.profile_for_contact(source)?;
+        let Some(envelope) = shooter.combat.range_envelope else {
+            return Some(shooter.range);
+        };
+        let target = self.snapshot.profiles.get(&own.definition)?;
+        if source.position_error != 0.
+            || !envelope.valid()
+            || !shooter.combat.ground_movement
+            || !target.combat.ground_movement
+        {
+            return None;
+        }
+        let terrain = self.terrain.as_ref()?;
+        let source_y = terrain.elevation(source.position)? + envelope.mount_height;
+        let target_y = terrain.elevation(own.position)? + target.combat.aim_height?;
+        if !source_y.is_finite() || !target_y.is_finite() {
+            return None;
+        }
+        let reach = envelope.horizontal_reach(source_y, target_y, TargetKind::Unit);
+        reach.is_finite().then_some(reach)
+    }
+
     /// Conservative allocator circle for every public candidate ground height.
     /// It is a search bound, not a promise that each position can fire. The
     /// unit-target cylinder branch cannot receive a ballistic downhill bonus.

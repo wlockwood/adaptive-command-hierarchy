@@ -96,12 +96,13 @@ impl TeamConfig {
                 .iter()
                 .filter_map(|p| p.settings.squad_model.as_ref())
         };
-        let deferred = |model: &crate::policy::DensePolicy| {
-            model.feature_schema == crate::squad_policy::DEFERRED_ROLE_FEATURE_SCHEMA
-        };
         // Separate learned scopes could each spend an override on the same side.
-        if squad_models().any(deferred) && squad_models().any(|model| !deferred(model)) {
-            return Err(CoreError::UnsupportedConstraint);
+        for scoped in [crate::squad_policy::DEFERRED_ROLE_FEATURE_SCHEMA, crate::squad_policy::POST_CONTACT_FEATURE_SCHEMA] {
+            if squad_models().any(|model| model.feature_schema == scoped)
+                && squad_models().any(|model| model.feature_schema != scoped)
+            {
+                return Err(CoreError::UnsupportedConstraint);
+            }
         }
         let mut platoons = BTreeSet::new();
         let mut units = BTreeSet::new();

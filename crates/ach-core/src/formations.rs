@@ -1,6 +1,7 @@
 use crate::*;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+pub(crate) const FORMATION_DWELL_TICKS: u64 = 30;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct FormationState {
     pub assignment: SquadAssignment,
@@ -84,7 +85,7 @@ impl FormationExecutor {
                 phase: 0.0,
                 clockwise: a.squad.0.is_multiple_of(2),
                 mode_started: now,
-                dwell_until: Tick(now.0.saturating_add(30)),
+                dwell_until: Tick(now.0.saturating_add(FORMATION_DWELL_TICKS)),
                 last_tick: now,
                 return_state: None,
                 interrupt_until: None,
@@ -95,7 +96,7 @@ impl FormationExecutor {
         if changed {
             s.accepted = mode;
             s.mode_started = now;
-            s.dwell_until = Tick(now.0.saturating_add(30));
+            s.dwell_until = Tick(now.0.saturating_add(FORMATION_DWELL_TICKS));
             s.phase = 0.0;
         }
         s.assignment = a.clone();
