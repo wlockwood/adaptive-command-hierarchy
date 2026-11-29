@@ -2841,7 +2841,19 @@ pub fn run_prepared_opening_with_failure_diagnostics(
                 .iter()
                 .map(|(id, u)| (UnitId(id.to_raw()), u.owner, u.role)),
         );
+        let factory_starts = (c.schema_version == 2 && c.combat_simulation)
+            .then(|| destruction_accounting::starting_factories(&w));
         w.step();
+        if let Some(starts) = factory_starts.filter(|starts| !starts.is_empty())
+            && w.events.iter().any(|event| matches!(event, minibar::WorldEvent::ProjectLost { .. }))
+        {
+            destruction_accounting::recover_factory_frame_losses(
+                &starts,
+                &w.events,
+                [&w.realized_build_work(0), &w.realized_build_work(1)],
+                &mut casualty_identity,
+            );
+        }
         for (id, side, position) in commanders {
             if let Some(u) = w.entities.get(id) {
                 commander_travel[side as usize] += position.distance(u.position) as f64;
