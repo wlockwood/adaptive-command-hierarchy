@@ -54,6 +54,20 @@ class MultiwaveCensusTests(unittest.TestCase):
         site["completed_tick"] = 12001
         self.assertIsNone(census.factory_liveness(side, [casualty], catalog))
 
+    def test_a3_constructor_gate_matches_authored_continuation_and_requires_fast_witness(self):
+        continuations = [[{"kind": "produce", "definition": "armck", "not_before_tick": 6000}]]
+        scenario = {"multiwave": {"continuations": continuations}}
+        catalog = {"unit_catalog": {"armck": {"is_builder": True, "is_mobile": True}}}
+        report = {"observed": True, "releases": [
+            {"definition": "armck", "placed_tick": 5900, "release_delay_ticks": 1},
+            {"definition": "armck", "placed_tick": 6005, "release_delay_ticks": 120},
+        ]}
+        self.assertFalse(census.fast_constructor_release(report, scenario, catalog))
+        report["releases"][-1]["release_delay_ticks"] = 119
+        self.assertTrue(census.fast_constructor_release(report, scenario, catalog))
+        report["observed"] = False
+        self.assertFalse(census.fast_constructor_release(report, scenario, catalog))
+
     def test_sparse_qm_does_not_block_other_layers_after_full_progression(self):
         trace = {"schema": "operations-delivery-v2", "last_tick": 17999, "overflow": False}
         catalog = {"unit_catalog": {"armlab": {"is_factory": True}}}
@@ -210,6 +224,32 @@ class MultiwaveCensusTests(unittest.TestCase):
         self.assertTrue(census.operations_effect(7500, 7530, defer, [paid], []))
         self.assertFalse(census.operations_effect(7500, 7530, defer, [], [paid]))
 
+    def test_operations_probe_counts_only_paid_deliveries_inside_verified_hold(self):
+        before = poll(7500, [True, True, False, True, False], baseline=1)
+        forced = dict(before, action=3, probe_action=3, probe_applied=True, overrides_script=True,
+                      selected_objective=12)
+        paid = {"admitted_tick": 7863, "mission_objective": "12", "mission_kind": "raid",
+                "mission_target": 34, "definition": "armrock", "job": 1}
+        summary = {"audit": {"disposition": "verified"}, "result": "unused", "score": 0.0,
+                   "unserved_request_ids": 0, "unserved_revisions": 0, "casualties": 0, "successful_objectives": []}
+        identity = {"summary": summary, "polls": {"strategy": [], "operations": [before], "quartermaster": []},
+                    "run_valid": True, "seed": 1, "geometry": "a", "split": "development", "case_id": "a1",
+                    "paid_consumptions": []}
+        probe_rows = [forced, dict(forced, tick=7530), dict(before, tick=7890)]
+        candidate = dict(identity, polls=dict(identity["polls"], operations=probe_rows),
+                         operations_probe_hold_end=7864, paid_consumptions=[paid])
+        request = {"layer": "operations", "tick": 7500, "action": 3, "hold_ticks": 600}
+        with patch.object(census, "source_prefix", return_value=[]):
+            valid = census.compare_probe(identity, candidate, request, before)
+            cutoff = census.compare_probe(identity, dict(candidate, operations_probe_hold_end=7863), request, before)
+            escaped = census.compare_probe(identity, dict(candidate, polls=dict(
+                candidate["polls"], operations=probe_rows + [dict(forced, tick=7920)])), request, before)
+        self.assertEqual(valid["hold_end"], 7864)
+        self.assertTrue(valid["eligible"])
+        self.assertFalse(cutoff["effective"])
+        self.assertFalse(escaped["probe_scope_verified"])
+        self.assertFalse(escaped["effective"])
+
     def test_probe_plan_prefers_exact_shared_observations(self):
         reports = []
         for index in range(3):
@@ -221,6 +261,22 @@ class MultiwaveCensusTests(unittest.TestCase):
         self.assertEqual(len(plan), 6)
         self.assertEqual({row["tick"] for row in plan}, {7100})
         self.assertTrue(all(row["common_observation"] for row in plan))
+
+    def test_operations_plan_keeps_earliest_shared_and_producer_free_shared_anchors(self):
+        mask = [True, True, False, True, False]
+        baselines = []
+        for index in range(3):
+            earliest = dict(poll(6100, mask), producer_free=False)
+            individual = dict(poll(6250, mask, inputs=(0.2 + index,)), producer_free=True)
+            shared = dict(poll(6310, mask, inputs=(0.9,)), producer_free=True)
+            baselines.append({"case_id": f"s{index}", "geometry": "open-1",
+                              "polls": {"quartermaster": [], "operations": [earliest, individual, shared],
+                                        "strategy": []}})
+        plan = census.probe_schedule(baselines)
+        self.assertEqual({(row["tick"], tuple(row["anchors"])) for row in plan},
+                         {(6100, ("earliest",)), (6310, ("producer_free",))})
+        self.assertTrue(all(row["hold_ticks"] == 600 and row["common_observation"] for row in plan))
+        self.assertEqual(len(plan), 12)
 
     def test_unscored_baseline_audits_without_inventing_a_reward(self):
         economy = {f"{resource}_{key}": 0 for resource in ("metal", "energy")

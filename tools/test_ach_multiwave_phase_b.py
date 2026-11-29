@@ -44,6 +44,29 @@ class PhaseBCensusTests(unittest.TestCase):
                 ["development"], False,
             )
 
+    def test_exhausted_family_fallback_requires_two_families_and_four_geometries(self):
+        cases, reports = terrain_corpus()
+        verified = {name: row for name, row in reports.items() if row["family"] != "corridor"}
+        failed = {f"corridor-pilot-{i}": {"family": "corridor", "status": "completed", "layout_valid": False,
+                                          "operations_multiobjective": 0} for i in range(2)}
+        floor = census.a3_development_floor(failed, "corridor")
+        self.assertEqual(census.select_probe_cohort(cases, verified, ["development"], False, floor=floor),
+                         sorted(verified))
+        with self.assertRaisesRegex(ValueError, "two terrain families"):
+            census.select_probe_cohort(cases, {n: r for n, r in verified.items() if r["family"] == "open"},
+                                       ["development"], False, floor=floor)
+        with self.assertRaisesRegex(ValueError, "overlap"):
+            census.a3_development_floor(dict(failed, passed=dict(next(iter(failed.values())),
+                operations_multiobjective=10)), "corridor")
+
+    def test_a3_quartermaster_plans_all_payable_alternatives_including_defer(self):
+        polls = {"quartermaster": [dict(late_poll(6500, [True, True, False, False]), action=1, baseline=1),
+                                    late_poll(12030, [True, False, True, True])],
+                 "strategy": [], "operations": []}
+        rows = [control("a1", "a", 1, "open", polls=polls)]
+        plan = census.probe_schedule(rows, exhaustive_quartermaster=True)
+        self.assertEqual({(row["tick"], row["action"]) for row in plan}, {(6500, 0), (12030, 2), (12030, 3)})
+
     def test_execution_cannot_drop_siblings_even_with_a_rescheduled_subset(self):
         cases, reports = terrain_corpus()
         names = sorted(cases)

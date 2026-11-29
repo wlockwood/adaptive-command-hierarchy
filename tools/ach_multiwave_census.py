@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNS = Path("E:/ach/runs")
 HORIZON = 18_000
 BASELINE_SCHEMA = "ach-multiwave-baselines-v2"
-PROBE_PLAN_SCHEMA = "ach-multiwave-probes-v2"
+PROBE_PLAN_SCHEMA = "ach-multiwave-probes-v3"
 WAVES = {"wave1": (0, 6000), "wave2": (6000, 12000),
          "wave3": (12000, 16500), "settlement": (16500, HORIZON)}
 PROBE_WAVES = ("wave2", "wave3")
@@ -46,6 +46,7 @@ STRATEGY_DEMAND = ((1.0, 0.5), (1.5, 0.5), (1.0, 1.5), (1.0, 0.25))
 FAMILIES = {"open", "corridor", "split-lane", "contested-resource"}
 EPSILON = 1e-6
 GEOMETRY_HEADROOM_BAR = 0.08
+OPERATIONS_HOLD_TICKS = 600
 
 
 def require(condition, message):
@@ -238,20 +239,45 @@ def native_polls(side):
 def constructor_release(result, catalog, side):
     trace = result.get("release_trace")
     if not trace:
-        return {"observed": False, "releases": []}
+        return {"observed": False, "releases": [], "unreleased": []}
     jobs = {job["job"]: job["definition"] for job in side["jobs"]}
-    releases = []
+    releases, unreleased = [], []
     for record in trace["products"]:
         key = record["key"]
-        if key["side"] != side["side"] or record["engine_factory_released_tick"] is None:
+        if key["side"] != side["side"]:
             continue
         definition = jobs.get(key["job"])
         kind = catalog["unit_catalog"].get(definition, {})
         if kind.get("is_builder") and kind.get("is_mobile"):
-            tick = record["engine_factory_released_tick"]
-            releases.append({"job": key["job"], "definition": definition,
-                             "tick": tick, "wave": wave(tick) if tick < HORIZON else None})
-    return {"observed": not trace["products_dropped"], "releases": sorted(releases, key=lambda row: row["tick"])}
+            tick, full = record["engine_factory_released_tick"], record.get("full_progress_tick")
+            row = {"job": key["job"], "definition": definition, "placed_tick": record.get("placed_tick"),
+                   "full_progress_tick": full, "tick": tick,
+                   "wave": wave(tick) if tick is not None and tick < HORIZON else None,
+                   "release_delay_ticks": tick - full if tick is not None and full is not None else None}
+            (releases if tick is not None else unreleased).append(row)
+    return {"observed": not trace["products_dropped"], "releases": sorted(releases, key=lambda row: row["tick"]),
+            "unreleased": unreleased}
+
+
+def fast_constructor_release(report, scenario, catalog):
+    if not report["observed"]:
+        return False
+    continuations = (scenario.get("multiwave") or {}).get("continuations") or []
+    products = sorted([*report["releases"], *report.get("unreleased", [])], key=lambda row: row["placed_tick"])
+    definitions = catalog["unit_catalog"]
+    authored = [(step["definition"], step["not_before_tick"]) for step in (continuations[0] if continuations else [])
+                if step["kind"] == "produce"
+                and definitions[step["definition"]].get("is_builder") and definitions[step["definition"]].get("is_mobile")]
+    if not authored:
+        return False
+    for definition, start in sorted(authored, key=lambda row: row[1], reverse=True):
+        matches = (row for row in products if row["definition"] == definition and row["placed_tick"] >= start)
+        product = next(matches, None)
+        delay = product["release_delay_ticks"] if product else None
+        if type(delay) is not int or not 0 <= delay < 120:
+            return False
+        products.remove(product)
+    return True
 
 
 def factory_liveness(side, casualties, catalog):
@@ -340,6 +366,7 @@ def audit_run(result, summary, catalog):
             "waves": waves, "progression": progression, "factory_liveness": factory,
             "late_polls": late, "poll_counts": decisions, "polls": polls,
             "constructor_release": constructor_release(result, catalog, side),
+            "operations_probe_hold_end": (side.get("macro_strategy") or {}).get("multiwave_operations_hold_end"),
             "summary": dict(summary, **unserved_work(supply))}
 
 
@@ -467,6 +494,22 @@ def source_prefix(path, tick):
     return [event for event in trace["events"] if event["tick"] < tick]
 
 
+def operations_hold_scope(probe, request, overrides):
+    tick, action, duration = (request[key] for key in ("tick", "action", "hold_ticks"))
+    end = probe.get("operations_probe_hold_end")
+    if type(end) is not int or not tick < end <= min(tick + duration, WAVES[wave(tick)][1]):
+        return False, end
+    rows = probe["polls"]["operations"]
+    within = [row for row in rows if tick <= row["tick"] < end]
+    applied = [row for row in rows if row.get("probe_applied")]
+    valid = (bool(within) and applied == within
+             and all(row.get("probe_action") == action and row["action"] == action and row["mask"][action]
+                     for row in within)
+             and all(layer == "operations" and tick <= when < end and chosen == action
+                     for layer, when, chosen in overrides))
+    return valid, end
+
+
 def compare_probe(identity, probe, request, before):
     layer, tick, action = (request[key] for key in ("layer", "tick", "action"))
     matches = [record for record in probe["polls"][layer] if record["tick"] == tick
@@ -481,15 +524,19 @@ def compare_probe(identity, probe, request, before):
     overrides = [(name, row["tick"], row["action"]) for name, rows in probe["polls"].items()
                  for row in rows if row["action"] != row["baseline"]]
     single_override = overrides == [(layer, tick, action)]
+    scope_verified, hold_end = single_override, None
+    if layer == "operations" and request.get("hold_ticks") is not None:
+        scope_verified, hold_end = operations_hold_scope(probe, request, overrides)
     effective = False
-    if prefix and single_override and probe["run_valid"]:
+    if prefix and scope_verified and probe["run_valid"]:
         after = matches[0]
         if layer == "strategy":
             effective = strategy_effect(before, after)
         elif layer == "operations":
-            next_poll = min((row["tick"] for arm in (identity, probe) for row in arm["polls"][layer]
-                             if row["tick"] > tick), default=tick)
-            effective = operations_effect(tick, next_poll, after, identity["paid_consumptions"], probe["paid_consumptions"])
+            if hold_end is None:
+                hold_end = min((row["tick"] for arm in (identity, probe) for row in arm["polls"][layer]
+                                if row["tick"] > tick), default=tick)
+            effective = operations_effect(tick, hold_end, after, identity["paid_consumptions"], probe["paid_consumptions"])
         elif action == 0:
             effective = before.get("job") in identity["paid_investments"] and "job" not in after
         else:
@@ -503,6 +550,7 @@ def compare_probe(identity, probe, request, before):
     return {"layer": layer, "tick": tick, "action": action, "decision": before, "seed": identity["seed"],
             "geometry": identity["geometry"], "split": identity["split"], "case_id": identity["case_id"],
             "exact": exact, "prefix_matches": prefix, "single_override": single_override,
+            "probe_scope_verified": scope_verified, "hold_end": hold_end,
             "effective": effective, "audit_verified": audit_verified,
             "gain": altered["score"] - control["score"], "casualty_delta": casualty_delta,
             "unserved_request_ids_delta": unserved_request_ids_delta,
@@ -511,39 +559,71 @@ def compare_probe(identity, probe, request, before):
                          and unserved_request_ids_delta <= 0)}
 
 
-def alternative_actions(layer, record):
+def alternative_actions(layer, record, *, exhaustive_quartermaster=False):
     mask = record["mask"]
-    if layer in ("operations", "quartermaster") and sum(mask[1:4]) < 2:
+    requires_two_paid = layer == "operations" or (layer == "quartermaster" and not exhaustive_quartermaster)
+    if requires_two_paid and sum(mask[1:4]) < 2:
         return []
     return [action for action, legal in enumerate(mask[:4]) if legal and action != record["baseline"]]
 
 
-def probe_schedule(reports):
-    """Use one fixed anchor per layer and wave, favoring exact sibling matches."""
+def earliest_anchors(records):
+    by_observation = defaultdict(dict)
+    for name, rows in records.items():
+        for row in rows:
+            by_observation[observation_key(row)].setdefault(name, row)
+    names = sorted(records)
+    common = [group for group in by_observation.values() if group.keys() == records.keys()]
+    if len(names) >= 3 and common:
+        return min(common, key=lambda group: tuple(group[name]["tick"] for name in names)), True
+    return {name: rows[0] for name, rows in records.items() if rows}, False
+
+
+def probe_schedule(reports, *, exhaustive_quartermaster=False):
+    """Keep exact sibling anchors where possible and sample open production windows."""
     layouts = defaultdict(list)
     for report in reports:
         layouts[report["geometry"]].append(report)
     schedule = []
     for geometry, members in sorted(layouts.items()):
-        names = {member["case_id"] for member in members}
         for layer in ACTIONS:
+            def alternatives(row):
+                return alternative_actions(layer, row, exhaustive_quartermaster=exhaustive_quartermaster)
+
             for current_wave in PROBE_WAVES:
-                by_observation, earliest = defaultdict(dict), {}
-                for member in members:
-                    name = member["case_id"]
-                    for record in sorted(member["polls"][layer], key=lambda r: r["tick"]):
-                        if wave(record["tick"]) != current_wave or not alternative_actions(layer, record):
-                            continue
-                        by_observation[observation_key(record)].setdefault(name, record)
-                        earliest.setdefault(name, record)
-                common = [group for group in by_observation.values() if group.keys() == names]
-                shared = len(members) >= 3 and bool(common)
-                anchors = (min(common, key=lambda group: tuple(group[name]["tick"] for name in sorted(names)))
-                           if shared else earliest)
-                for name, record in sorted(anchors.items()):
-                    for action in alternative_actions(layer, record):
-                        schedule.append({"case_id": name, "layer": layer, "tick": record["tick"], "action": action,
-                                         "geometry": geometry, "wave": current_wave, "common_observation": shared})
+                records = {member["case_id"]: sorted(
+                    (row for row in member["polls"][layer]
+                     if wave(row["tick"]) == current_wave and alternatives(row)),
+                    key=lambda row: row["tick"]) for member in members}
+                if layer == "quartermaster" and exhaustive_quartermaster:
+                    by_case = [{observation_key(row) for row in rows} for rows in records.values()]
+                    common = set.intersection(*by_case) if len(by_case) >= 3 else set()
+                    for name, rows in sorted(records.items()):
+                        for row in rows:
+                            for action in alternatives(row):
+                                schedule.append({"case_id": name, "layer": layer, "tick": row["tick"], "action": action,
+                                                 "geometry": geometry, "wave": current_wave,
+                                                 "common_observation": observation_key(row) in common})
+                    continue
+                groups = [("earliest", *earliest_anchors(records))]
+                if layer == "operations":
+                    available = {name: [row for row in rows if row.get("producer_free") is True]
+                                 for name, rows in records.items()}
+                    groups.insert(0, ("producer_free", *earliest_anchors(available)))
+                choices = {}
+                for anchor, selected, shared in groups:
+                    for name, record in sorted(selected.items()):
+                        tick = record["tick"]
+                        for action in alternatives(record):
+                            row = choices.setdefault((name, tick, action), {
+                                "case_id": name, "layer": layer, "tick": tick, "action": action,
+                                "geometry": geometry, "wave": current_wave, "common_observation": False})
+                            row["common_observation"] |= shared
+                            if layer == "operations":
+                                row["hold_ticks"] = OPERATIONS_HOLD_TICKS
+                                row["producer_free"] = record.get("producer_free")
+                                row.setdefault("anchors", []).append(anchor)
+                schedule.extend(choices.values())
     return schedule
 
 
@@ -571,11 +651,17 @@ def run_native_arms(binary, name, case, actors, folder, pins, deadline, expectat
     )
 
 
-def result_record(name, case, summary, scenario, output):
+def result_record(name, case, summary, scenario, output, *, a3_baseline=False):
     result_path = Path(summary["result"])
-    report = scan_result(result_path, scenario, read(case["assets"]["catalog"]), output, summary=summary)
+    catalog = read(case["assets"]["catalog"])
+    report = scan_result(result_path, scenario, catalog, output, summary=summary)
     report.update(case_id=name, result_sha256=sha256(result_path), geometry=case["geometry"],
                   seed=case["meta"]["seed"], split=case["meta"]["split"], family=case["meta"]["family"])
+    if a3_baseline:
+        report["constructor_release_fast"] = fast_constructor_release(report["constructor_release"], scenario, catalog)
+        if not report["constructor_release_fast"]:
+            report["failures"].append("no verified Wave 2 constructor release within 120 ticks of full progress")
+            report["layout_valid"] = False
     return report
 
 
@@ -595,7 +681,7 @@ def collect_command(args):
     deadline = time.time() + args.seconds
     reservation = output / "reservation.json"
     persist(reservation, {"schema": "ach-multiwave-baseline-reservation-v1", "diagnostic_calls": len(names),
-                          "qualification_calls": 0, "case_ids": names,
+                          "qualification_calls": 0, "case_ids": names, "a3": args.a3,
                           "pins": {str(path): digest for path, digest in pins.items()}})
 
     def collect(name):
@@ -604,7 +690,8 @@ def collect_command(args):
         scenario = case["scenario"]
         result, receipt = run_native_arms(binary, name, case, {"identity": None}, folder, pins, deadline,
                                           "Exposed schema 2 native census identity baseline")
-        report = result_record(name, case, result[name]["identity"], matrix_arm(scenario, "identity", None), folder)
+        report = result_record(name, case, result[name]["identity"], matrix_arm(scenario, "identity", None), folder,
+                               a3_baseline=args.a3)
         identity = all(not count["overrides"] for per_layer in report["poll_counts"].values()
                        for count in per_layer.values())
         if not identity:
@@ -633,7 +720,8 @@ def collect_command(args):
     persist(output / "census-baselines.json", {"schema": BASELINE_SCHEMA, "cases": progress,
                 "manifest_sha256": pins[manifest], "binary_sha256": pins[binary],
                 "reservation_sha256": sha256(reservation), "diagnostic_calls": calls,
-                "qualification_calls": 0, "native_ledgers": {str(path): sha256(path) for path in ledgers}})
+                "qualification_calls": 0, "a3": args.a3,
+                "native_ledgers": {str(path): sha256(path) for path in ledgers}})
     return 0 if all(case.get("layout_valid") for case in progress.values()) else 1
 
 
@@ -652,6 +740,8 @@ def load_baselines(path, manifest_sha256, cases):
                     and audit["geometry"] == case["geometry"]
                     and all(audit[key] == case["meta"][key] for key in ("family", "seed", "split")),
                     f"baseline metadata differs: {name}")
+            require(not baseline.get("a3") or audit.get("constructor_release_fast") is True,
+                    f"A3 case lacks a fast Wave 2 constructor release: {name}")
             score = audit["summary"]["score"]
             require(type(score) in (int, float) and math.isfinite(score),
                     f"baseline has no finite scorer result: {name}")
@@ -662,7 +752,16 @@ def load_baselines(path, manifest_sha256, cases):
     return reports, baseline, pins
 
 
-def select_probe_cohort(cases, reports, splits, provisional):
+def a3_development_floor(pilot_results, blocked_family):
+    require(blocked_family in FAMILIES, "unknown fallback terrain family")
+    pilots = [row for row in pilot_results.values() if row["family"] == blocked_family]
+    require(0 < len(pilots) <= 6 and all(row["status"] == "completed"
+            and row["layout_valid"] is False and row["operations_multiobjective"] < 10 for row in pilots),
+            "the fallback terrain family needs one to six completed pilots that all missed multi-objective overlap")
+    return 2
+
+
+def select_probe_cohort(cases, reports, splits, provisional, *, floor=3):
     require(type(provisional) is bool and type(splits) is list and splits
             and all(type(split) is str for split in splits) and len(set(splits)) == len(splits),
             "probe plan requires explicit, unique split selections")
@@ -691,18 +790,42 @@ def select_probe_cohort(cases, reports, splits, provisional):
         families = complete[split]
         if split == "development":
             families = {family: layouts for family, layouts in families.items() if len(layouts) >= 2}
-            require(len(families) >= 3,
-                    "development probes require three terrain families with two complete geometries each")
+            floor_label = {2: "two", 3: "three"}[floor]
+            require(len(families) >= floor,
+                    f"development probes require {floor_label} terrain families with two complete geometries each")
         require(families, f"no complete {split} sibling cohorts have verified controls")
         cohort.extend(name for layouts in families.values() for siblings in layouts for name in siblings)
     return sorted(cohort)
 
 
-def locked_probe_inputs(cases, reports, plan):
-    names = select_probe_cohort(cases, reports, plan["splits"], plan["provisional"])
+def probe_plan_floor(cases, baseline, fallback_family):
+    if fallback_family is None:
+        return 3
+    require(baseline.get("a3") is True, "fallback requires the post-fix A3 baseline corpus")
+    pilot_results = {}
+    for name, record in baseline["cases"].items():
+        case = cases[name]["meta"]
+        if case["family"] != fallback_family or case.get("a3_pilot") is not True:
+            continue
+        overlap = None
+        if record["status"] == "completed":
+            path = diagnostics_path(Path(record["report"]))
+            require(sha256(path) == record["report_sha256"], f"pilot report changed: {name}")
+            audit = read(path)
+            require(audit["case_id"] == name and audit["family"] == fallback_family
+                    and audit["seed"] == case["seed"] and audit["layout_valid"] == record["layout_valid"],
+                    f"pilot report does not match the A3 corpus: {name}")
+            overlap = audit["late_polls"]["operations_multiobjective"]
+        pilot_results[name] = dict(record, family=case["family"], operations_multiobjective=overlap)
+    return a3_development_floor(pilot_results, fallback_family)
+
+
+def locked_probe_inputs(cases, reports, plan, baseline=None):
+    floor = probe_plan_floor(cases, baseline or {}, plan.get("fallback_family"))
+    names = select_probe_cohort(cases, reports, plan["splits"], plan["provisional"], floor=floor)
     require(plan["valid_case_ids"] == names, "probe plan differs from its locked cohort")
     controls = [reports[name] for name in names]
-    schedule = probe_schedule(controls)
+    schedule = probe_schedule(controls, exhaustive_quartermaster=(baseline or {}).get("a3", False))
     require(plan["schedule"] == schedule, "probe schedule differs from its verified controls")
     return controls, schedule
 
@@ -712,15 +835,17 @@ def plan_command(args):
     cases, pins = load_corpus(manifest)
     baselines_path = diagnostics_path(args.baselines)
     reports, baseline, _ = load_baselines(baselines_path, pins[manifest], cases)
-    complete = select_probe_cohort(cases, reports, args.split, args.provisional)
-    schedule = probe_schedule([reports[name] for name in complete])
+    require(args.fallback_family is None or "development" in args.split, "fallback requires development probes")
+    floor = probe_plan_floor(cases, baseline, args.fallback_family)
+    complete = select_probe_cohort(cases, reports, args.split, args.provisional, floor=floor)
+    schedule = probe_schedule([reports[name] for name in complete], exhaustive_quartermaster=baseline.get("a3", False))
     require(0 < len(schedule) <= args.max_calls, "no diagnostic probes, or plan exceeds its declared call bound")
     out = diagnostics_path(args.out)
     require(not out.exists(), f"diagnostic plan already exists: {out}")
     persist(out, {"schema": PROBE_PLAN_SCHEMA, "schedule": schedule,
                   "manifest_sha256": pins[manifest], "baselines_sha256": sha256(baselines_path),
                   "binary_sha256": baseline["binary_sha256"], "splits": args.split,
-                  "provisional": args.provisional,
+                  "provisional": args.provisional, "fallback_family": args.fallback_family,
                   "valid_case_ids": complete, "diagnostic_calls": len(schedule), "qualification_calls": 0})
     print(f"planned {len(schedule)} calls on {len(complete)} verified baselines")
     return 0
@@ -824,7 +949,7 @@ def probe_command(args):
             and plan["baselines_sha256"] == baseline_pins[baseline_path]
             and plan["binary_sha256"] == baseline["binary_sha256"] == binary_sha
             and plan["qualification_calls"] == 0, "probe plan is outside the pinned diagnostic campaign")
-    controls, schedule = locked_probe_inputs(cases, reports, plan)
+    controls, schedule = locked_probe_inputs(cases, reports, plan, baseline)
     require(0 < len(schedule) == plan["diagnostic_calls"] <= args.max_calls
             and args.seconds > 0 and 1 <= args.workers <= 4, "probe collection exceeds its declared bounds")
     pins.update(baseline_pins)
@@ -841,13 +966,15 @@ def probe_command(args):
         case = cases[name]
         identity = reports[name]
         anchors = [record for record in identity["polls"][layer] if record["tick"] == tick
-                   and action in alternative_actions(layer, record)]
+                   and action in alternative_actions(layer, record, exhaustive_quartermaster=baseline.get("a3", False))]
         require(len(anchors) == 1, "probe requires a unique control poll at the authored tick")
         folder = output / f"probe-{index:04d}"
         arm = f"{layer}-{tick}-{action}"
         probe = {"layer": layer, "tick": tick, "action": action}
+        if "hold_ticks" in item:
+            probe["hold_ticks"] = item["hold_ticks"]
         result, receipt = run_native_arms(binary, name, case, {arm: probe}, folder, pins, deadline,
-                                         "Exposed schema 2 forced single-decision census alternative")
+                                         "Exposed schema 2 forced census alternative")
         report = result_record(name, case, result[name][arm], matrix_arm(case["scenario"], arm, probe), folder)
         comparison = compare_probe(identity, report, item, anchors[0])
         report.update(native_receipt=receipt, comparison=comparison)
@@ -911,6 +1038,7 @@ def main(argv=None):
     for flag in ("manifest", "binary", "out"):
         collect.add_argument(f"--{flag}", required=True, type=Path)
     collect.add_argument("--case", action="append", help="limit to one or more named diagnostic cases")
+    collect.add_argument("--a3", action="store_true", help="require native Wave 2 constructor release within 120 ticks")
     collect.add_argument("--max-calls", type=int, required=True)
     collect.add_argument("--seconds", type=int, required=True)
     collect.add_argument("--workers", type=int, default=1)
@@ -920,6 +1048,8 @@ def main(argv=None):
         plan.add_argument(f"--{flag}", required=True, type=Path)
     plan.add_argument("--split", action="append", choices=("scout", "training", "development"), required=True)
     plan.add_argument("--provisional", action="store_true", help="permit a scout-only diagnostic plan")
+    plan.add_argument("--fallback-family", choices=sorted(FAMILIES),
+                      help="use the two-family A3 floor with pinned overlap failures from this pilot family")
     plan.add_argument("--max-calls", type=int, required=True)
     plan.set_defaults(func=plan_command)
     probes = commands.add_parser("probe", help="run the frozen alternatives and write census metrics")
