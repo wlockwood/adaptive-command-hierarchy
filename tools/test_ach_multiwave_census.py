@@ -28,6 +28,56 @@ class MultiwaveCensusTests(unittest.TestCase):
         self.assertEqual(census.wave_evidence(jobs)["wave2"]["consumed_jobs"], [2, 3])
         self.assertEqual(census.wave_evidence(jobs)["wave1"]["same_wave_jobs"], [1])
 
+    def test_progression_witness_uses_distinct_consumptions_and_strict_cutoffs(self):
+        def jobs(later_admitted, later_consumed, first_consumed=6000, first_id=1, second_id=2):
+            return [{"job": first_id, "admitted_tick": 3500, "consumed_tick": first_consumed},
+                    {"job": second_id, "admitted_tick": later_admitted, "consumed_tick": later_consumed}]
+
+        for valid in (jobs(6000, 6948), jobs(5548, 8350, 6350), jobs(6000, 16499)):
+            self.assertEqual(census.progression_witness(valid), {"early": valid[0], "later": valid[1]})
+        for invalid in (jobs(5548, 6948, 5131), jobs(5548, 8000), jobs(5548, 8349, 6350),
+                        jobs(7400, 7499, 7500), jobs(6100, 16500), jobs(6000, 8001, second_id=1)):
+            self.assertIsNone(census.progression_witness(invalid))
+
+    def test_factory_must_be_live_after_12000_and_completed_before_it(self):
+        catalog = {"unit_catalog": {"armlab": {"is_factory": True}}}
+        site = {"job": 3, "frame": 17, "definition": "armlab", "completed_tick": 800, "activated": True,
+                "spent": {"metal": 500}}
+        terminal = {"unit": 17, "definition": "armlab", "active": True, "health": 200}
+        casualty = {"unit": 17, "definition": "armlab", "side": 0, "was_active": True, "tick": 12001}
+        side = {"side": 0, "jobs": [site], "units": [terminal]}
+        self.assertEqual(census.factory_liveness(side, [], catalog), {"completed_tick": 800, "unit": 17, "lost_tick": None})
+        side["units"] = []
+        self.assertEqual(census.factory_liveness(side, [casualty], catalog)["lost_tick"], 12001)
+        self.assertIsNone(census.factory_liveness(side, [dict(casualty, tick=12000)], catalog))
+        self.assertIsNone(census.factory_liveness(side, [dict(casualty, side=1)], catalog))
+        site["completed_tick"] = 12001
+        self.assertIsNone(census.factory_liveness(side, [casualty], catalog))
+
+    def test_sparse_qm_does_not_block_other_layers_after_full_progression(self):
+        trace = {"schema": "operations-delivery-v2", "last_tick": 17999, "overflow": False}
+        catalog = {"unit_catalog": {"armlab": {"is_factory": True}}}
+        site = {"job": 3, "frame": 17, "definition": "armlab", "completed_tick": 800, "activated": True,
+                "spent": {"metal": 500}}
+        terminal = {"unit": 17, "definition": "armlab", "active": True, "health": 200}
+        side = {"side": 0, "jobs": [site], "units": [terminal],
+                "capability_supply": {"observed_delivery": {"source_trace": trace}}}
+        strategy = [dict(policy=poll(12000 + i, [True, True, False, False])) for i in range(10)]
+        operations = [poll(6000 + i, [True, True, True, False, False]) for i in range(10)]
+        side["macro_strategy"] = {"multiwave_operations_polls": operations, "decisions": strategy}
+        result = {"schema_version": 2, "ticks": 18000, "sides": [side], "referee": {"casualties": []}}
+        summary = {"audit": {"disposition": "verified", "delivered_jobs": [1, 2]}, "resource_violations": [],
+                   "strategy_records_truncated": False, "unresolved_objective_targets": []}
+        jobs = [{"job": 1, "admitted_tick": 2000, "consumed_tick": 5131},
+                {"job": 2, "admitted_tick": 7000, "consumed_tick": 13000}]
+        with patch.object(census, "paid_consumptions", return_value=jobs):
+            report = census.audit_run(result, summary, catalog)
+            self.assertTrue(report["layout_valid"])
+            self.assertEqual(report["late_polls"], {"operations_multiobjective": 10, "strategy_free": 10,
+                                                    "quartermaster_colegal": 0})
+            operations.pop()
+            self.assertFalse(census.audit_run(result, summary, catalog)["layout_valid"])
+
     def test_colegality_counts_the_real_actions_not_only_defer_or_recon(self):
         quartermaster = census.poll_summary("quartermaster", [
             poll(6000, [True, True, False, False]),
@@ -107,21 +157,28 @@ class MultiwaveCensusTests(unittest.TestCase):
                 "raid_priority": 180, "revision": 4, "defense_demand_multiplier": 1.0,
                 "raid_demand_multiplier": 1.5}
         before = {"intent": base, "tick": 7000}
-        after = dict(before, multiwave_demand={"defense_multiplier": 1.0, "raid_multiplier": 0.25,
+        after = dict(before, action=3, multiwave_demand={"defense_multiplier": 1.0, "raid_multiplier": 0.25,
                                               "expires": 12000})
         self.assertTrue(census.strategy_effect(before, after))
         self.assertFalse(census.strategy_effect(before, {"intent": dict(after["intent"], raid_priority=60)}))
         self.assertFalse(census.strategy_effect(before, before))
         self.assertFalse(census.strategy_effect(before, dict(after, multiwave_demand=dict(
             after["multiwave_demand"], expires=12001))))
+        self.assertFalse(census.strategy_effect(before, dict(after, action=0)))
+        self.assertFalse(census.strategy_effect(before, dict(after, multiwave_demand=dict(
+            after["multiwave_demand"], expires=7500))))
 
     def test_operations_probe_requires_a_new_paid_delivered_signature(self):
         paid = {"admitted_tick": 7500, "mission_objective": "12", "mission_kind": "raid",
                 "mission_target": 34, "definition": "armrock", "job": 1}
         after = {"probe_applied": True, "overrides_script": True, "selected_objective": 12, "action": 3}
-        self.assertTrue(census.operations_effect(7000, after, [], [paid]))
-        self.assertFalse(census.operations_effect(7000, after, [paid], [dict(paid, job=2)]))
-        self.assertFalse(census.operations_effect(7000, after, [], [dict(paid, mission_objective="1")]))
+        self.assertTrue(census.operations_effect(7500, 7530, after, [], [paid]))
+        self.assertFalse(census.operations_effect(7500, 7530, after, [paid], [dict(paid, job=2)]))
+        self.assertFalse(census.operations_effect(7500, 7530, after, [], [dict(paid, mission_objective="1")]))
+        self.assertFalse(census.operations_effect(7500, 7530, after, [], [dict(paid, admitted_tick=7530)]))
+        defer = dict(after, action=0, selected_objective=None)
+        self.assertTrue(census.operations_effect(7500, 7530, defer, [paid], []))
+        self.assertFalse(census.operations_effect(7500, 7530, defer, [], [paid]))
 
     def test_probe_plan_prefers_exact_shared_observations(self):
         reports = []
@@ -160,7 +217,7 @@ class MultiwaveCensusTests(unittest.TestCase):
             report = census.audit_run(result, summary, {})
         self.assertFalse(report["layout_valid"])
         self.assertEqual(report["waves"]["wave1"]["same_wave_jobs"], [12])
-        self.assertIn("Operations has no multi-objective combat polls in Wave 2 or Wave 3", report["failures"])
+        self.assertIn("Operations has fewer than 10 multi-objective polls in Wave 2 and Wave 3", report["failures"])
 
     def test_schema_two_protect_until_retains_later_destroyed_paid_site(self):
         deadline, destroyed = 12841, 13334

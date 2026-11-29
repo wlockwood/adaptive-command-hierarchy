@@ -15,14 +15,14 @@ import time
 
 if __package__:
     from .ach_hierarchical_campaign import run_command
-    from .ach_hierarchical_grounding import (execute_matrix, physical_objective_evidence, read,
+    from .ach_hierarchical_grounding import (execute_matrix, physical_objective_evidence, prepared_objective_jobs, read,
                                              resource_violations, sha256, summarize)
     from .audit_operations_delivery import MULTIWAVE_SOURCE_SCHEMA, audit_source_trace
     from .overnight_fixed_training import persist, raw
     from .prepare_squad_grounding_panel import map_geometry_sha256
 else:
     from ach_hierarchical_campaign import run_command
-    from ach_hierarchical_grounding import (execute_matrix, physical_objective_evidence, read,
+    from ach_hierarchical_grounding import (execute_matrix, physical_objective_evidence, prepared_objective_jobs, read,
                                             resource_violations, sha256, summarize)
     from audit_operations_delivery import MULTIWAVE_SOURCE_SCHEMA, audit_source_trace
     from overnight_fixed_training import persist, raw
@@ -32,15 +32,20 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 RUNS = Path("E:/ach/runs")
 HORIZON = 18_000
+BASELINE_SCHEMA = "ach-multiwave-baselines-v2"
+PROBE_PLAN_SCHEMA = "ach-multiwave-probes-v2"
 WAVES = {"wave1": (0, 6000), "wave2": (6000, 12000),
          "wave3": (12000, 16500), "settlement": (16500, HORIZON)}
+PROBE_WAVES = ("wave2", "wave3")
 ACTIONS = {
     "quartermaster": ("defer", "mex", "power", "llt"),
     "operations": ("defer", "defend_urgent", "defend_secondary", "raid_primary", "recon"),
     "strategy": ("expand_economy", "reinforce_defense", "apply_pressure", "recover_energy"),
 }
+STRATEGY_DEMAND = ((1.0, 0.5), (1.5, 0.5), (1.0, 1.5), (1.0, 0.25))
 FAMILIES = {"open", "corridor", "split-lane", "contested-resource"}
 EPSILON = 1e-6
+GEOMETRY_HEADROOM_BAR = 0.08
 
 
 def require(condition, message):
@@ -67,6 +72,22 @@ def wave_evidence(jobs):
         if admitted == consumed:
             report[consumed]["same_wave_jobs"].append(job)
     return report
+
+
+def progression_witness(jobs):
+    """Find a distinct early delivery and a later paid commitment or effect."""
+    ordered = sorted(jobs, key=lambda row: (row["consumed_tick"], row["job"]))
+    for early in ordered:
+        first = early["consumed_tick"]
+        if first >= 7500:
+            break
+        for later in ordered:
+            second = later["consumed_tick"]
+            if (early["job"] != later["job"] and first < second < WAVES["settlement"][0]
+                    and (later["admitted_tick"] >= WAVES["wave2"][0]
+                         or (second > 8000 and second - first >= 2000))):
+                return {"early": early, "later": later}
+    return None
 
 
 def paid_consumptions(trace, delivered_jobs):
@@ -172,17 +193,35 @@ def headroom(cases, choices):
         # measured return for that seed rather than select the best occurrence.
         if matches.get(seed, gain) is not None:
             matches[seed] = min(matches.get(seed, gain), gain)
-    robust = dict.fromkeys(siblings, 0.0)
+    evidence = {geometry: {"sibling_seeds": sorted(seeds), "observed_groups": 0,
+                           "fully_measured_groups": 0, "eligible_replicated_groups": 0,
+                           "best_eligible_floor": None}
+                for geometry, seeds in sorted(siblings.items())}
     for (geometry, _, _), matches in action_groups.items():
+        support = evidence[geometry]
+        support["observed_groups"] += 1
         seeds = siblings[geometry]
-        if len(seeds) >= 3 and matches.keys() == seeds and None not in matches.values():
-            robust[geometry] = max(robust[geometry], min(matches.values()))
+        if len(seeds) < 3 or matches.keys() != seeds:
+            continue
+        support["fully_measured_groups"] += 1
+        if None not in matches.values():
+            support["eligible_replicated_groups"] += 1
+            floor = min(matches.values())
+            prior = support["best_eligible_floor"]
+            support["best_eligible_floor"] = floor if prior is None else max(prior, floor)
+    robust = [max(0.0, support["best_eligible_floor"] or 0.0) for support in evidence.values()]
     return {
         "cases": len(cases), "geometries": len(siblings), "probes": len(choices),
         "per_case_ceiling": math.fsum(best.values()) / len(cases) if cases else 0.0,
-        "worst_seed_consistent_ceiling": math.fsum(robust.values()) / len(siblings) if siblings else 0.0,
+        "worst_seed_consistent_ceiling": math.fsum(robust) / len(robust) if robust else 0.0,
         "positive_geometries": len({geom for (geom, _), value in best.items() if value > EPSILON}),
-        "positive_replicated_geometries": sum(value > EPSILON for value in robust.values()),
+        "positive_replicated_geometries": sum(value > EPSILON for value in robust),
+        "geometries_at_0_08": sum(value >= GEOMETRY_HEADROOM_BAR for value in robust),
+        "replicated_geometries_with_eligible_support": sum(
+            support["eligible_replicated_groups"] > 0 for support in evidence.values()),
+        "replicated_geometries_without_measured_support": sum(
+            support["fully_measured_groups"] == 0 for support in evidence.values()),
+        "geometry_headroom": evidence,
         "audit_verified": sum(choice["audit_verified"] for choice in choices),
         "eligible_probes": sum(choice["eligible"] for choice in choices),
     }
@@ -215,6 +254,27 @@ def constructor_release(result, catalog, side):
     return {"observed": not trace["products_dropped"], "releases": sorted(releases, key=lambda row: row["tick"])}
 
 
+def factory_liveness(side, casualties, catalog):
+    """Join a paid construction frame to terminal liveness or its native casualty."""
+    boundary = WAVES["wave3"][0]
+    definitions = catalog.get("unit_catalog", {})
+    live = {(unit["unit"], unit["definition"]) for unit in side.get("units", [])
+            if unit["active"] and unit["health"] > 0}
+    deaths = {(row["unit"], row["definition"]): row["tick"] for row in casualties
+              if row["side"] == side["side"] and row["was_active"]}
+    for job in side["jobs"]:
+        definition, frame, completed = (job.get(field) for field in ("definition", "frame", "completed_tick"))
+        if (not definitions.get(definition, {}).get("is_factory") or frame is None
+                or not job["activated"] or completed is None or completed > boundary
+                or not any(job["spent"].values())):
+            continue
+        key = (frame, definition)
+        lost = deaths.get(key)
+        if (lost is not None and lost > boundary) or (lost is None and key in live):
+            return {"completed_tick": completed, "unit": frame, "lost_tick": lost}
+    return None
+
+
 def audit_run(result, summary, catalog):
     """Validate the complete run and count independently witnessed wave leverage."""
     require(result["schema_version"] == 2 and result["ticks"] == HORIZON,
@@ -240,21 +300,26 @@ def audit_run(result, summary, catalog):
     run_valid = not failures
     jobs = paid_consumptions(trace, audit["delivered_jobs"]) if delivery_verified and trace_complete else []
     waves = wave_evidence([row for row in jobs if row["consumed_tick"] < HORIZON])
-    missing_waves = [f"Wave {index}" for index in (1, 2) if not waves[f"wave{index}"]["same_wave_jobs"]]
-    if missing_waves:
-        failures.append(f"missing distinct paid jobs admitted and consumed in {' and '.join(missing_waves)}")
+    progression = progression_witness(jobs)
+    if progression is None:
+        failures.append("missing verified distinct early and later paid military deliveries")
+    factory = factory_liveness(side, result.get("referee", {}).get("casualties", []), catalog)
+    if factory is None:
+        failures.append("no friendly factory verified live after tick 12000")
     polls = native_polls(side)
     decisions = {layer: poll_summary(layer, rows) for layer, rows in polls.items()}
-    if not any(decisions["quartermaster"]["wave2"]["colegal"].values()):
-        failures.append("Quartermaster has no co-legal Wave 2 investments")
-    if not any(decisions["operations"][name]["multiobjective"] for name in ("wave2", "wave3")):
-        failures.append("Operations has no multi-objective combat polls in Wave 2 or Wave 3")
-    if not any(decisions["strategy"][name]["free"] for name in ("wave2", "wave3")):
-        failures.append("Strategy has no non-trivial Wave 2 or Wave 3 decisions")
+    late = {"operations_multiobjective": sum(decisions["operations"][name]["multiobjective"] for name in PROBE_WAVES),
+            "strategy_free": sum(decisions["strategy"][name]["free"] for name in PROBE_WAVES),
+            "quartermaster_colegal": sum(decisions["quartermaster"][name]["colegal_polls"] for name in PROBE_WAVES)}
+    if late["operations_multiobjective"] < 10:
+        failures.append("Operations has fewer than 10 multi-objective polls in Wave 2 and Wave 3")
+    if late["strategy_free"] < 10:
+        failures.append("Strategy has fewer than 10 free polls in Wave 2 and Wave 3")
     paid_investments = [job["job"] for job in side["jobs"] if any(job["spent"].values())]
     return {"layout_valid": not failures, "run_valid": run_valid, "failures": failures,
             "paid_consumptions": jobs, "paid_investments": paid_investments,
-            "waves": waves, "poll_counts": decisions, "polls": polls,
+            "waves": waves, "progression": progression, "factory_liveness": factory,
+            "late_polls": late, "poll_counts": decisions, "polls": polls,
             "constructor_release": constructor_release(result, catalog, side), "summary": summary}
 
 
@@ -277,7 +342,8 @@ def unscored_summary(result, scenario, result_path):
                  "source_audit": audit}
     goals, unresolved = physical_objective_evidence(sides, side["objectives"], scenario=scenario,
                                                     casualties=referee["casualties"],
-                                                    destructions=referee.get("destructions", ()))
+                                                    destructions=referee.get("destructions", ()),
+                                                    prepared_jobs=prepared_objective_jobs(result_path, scenario))
     return {"audit": audit, "successful_objectives": goals, "unresolved_objective_targets": unresolved,
             "resource_violations": resource_violations(sides), "score": None, "result": str(result_path),
             "strategy_records_truncated": (side.get("macro_strategy") or {}).get("records_truncated", False)}
@@ -354,22 +420,24 @@ def strategy_effect(before, after):
     prior, actual = before.get("intent"), after.get("intent")
     override = after.get("multiwave_demand")
     stop = WAVES[wave(before["tick"])][1]
-    return bool(prior and prior == actual and override and before["tick"] < override["expires"] <= stop
-                and any(prior[f"{front}_demand_multiplier"] != override[f"{front}_multiplier"]
-                        for front in ("defense", "raid")))
+    if not (prior and prior == actual and override and override["expires"] == stop):
+        return False
+    applied = (override["defense_multiplier"], override["raid_multiplier"])
+    original = (prior["defense_demand_multiplier"], prior["raid_demand_multiplier"])
+    return applied == STRATEGY_DEMAND[after["action"]] and applied != original
 
 
-def operations_effect(tick, after, identity_jobs, probe_jobs):
+def operations_effect(tick, stop, after, identity_jobs, probe_jobs):
     if not after.get("probe_applied") or not after.get("overrides_script"):
         return False
 
     def paid(jobs):
         return Counter((row["mission_kind"], row["mission_target"], row["definition"], str(row["mission_objective"]))
-                       for row in jobs if row["admitted_tick"] >= tick)
+                       for row in jobs if tick <= row["admitted_tick"] < stop)
 
     baseline, candidate = paid(identity_jobs), paid(probe_jobs)
     if after["action"] == 0:
-        return candidate != baseline
+        return bool(baseline - candidate)
     return any(key[3] == str(after["selected_objective"]) for key in candidate - baseline)
 
 
@@ -386,7 +454,10 @@ def compare_probe(identity, probe, request, before):
     exact = len(matches) == 1 and action != before["baseline"]
     control, altered = (record["summary"] for record in (identity, probe))
     audit_verified = altered["audit"]["disposition"] == "verified"
-    prefix = exact and audit_verified and source_prefix(control["result"], tick) == source_prefix(altered["result"], tick)
+    prefix = (exact and audit_verified
+              and all([row for row in identity["polls"][name] if row["tick"] < tick]
+                      == [row for row in probe["polls"][name] if row["tick"] < tick] for name in ACTIONS)
+              and source_prefix(control["result"], tick) == source_prefix(altered["result"], tick))
     overrides = [(name, row["tick"], row["action"]) for name, rows in probe["polls"].items()
                  for row in rows if row["action"] != row["baseline"]]
     single_override = overrides == [(layer, tick, action)]
@@ -396,7 +467,9 @@ def compare_probe(identity, probe, request, before):
         if layer == "strategy":
             effective = strategy_effect(before, after)
         elif layer == "operations":
-            effective = operations_effect(tick, after, identity["paid_consumptions"], probe["paid_consumptions"])
+            next_poll = min((row["tick"] for arm in (identity, probe) for row in arm["polls"][layer]
+                             if row["tick"] > tick), default=tick)
+            effective = operations_effect(tick, next_poll, after, identity["paid_consumptions"], probe["paid_consumptions"])
         elif action == 0:
             effective = before.get("job") in identity["paid_investments"] and "job" not in after
         else:
@@ -430,8 +503,7 @@ def probe_schedule(reports):
     for geometry, members in sorted(layouts.items()):
         names = {member["case_id"] for member in members}
         for layer in ACTIONS:
-            waves = ("wave2",) if layer == "quartermaster" else ("wave2", "wave3")
-            for current_wave in waves:
+            for current_wave in PROBE_WAVES:
                 by_observation, earliest = defaultdict(dict), {}
                 for member in members:
                     name = member["case_id"]
@@ -534,7 +606,7 @@ def collect_command(args):
     ledgers = sorted(output.glob("*/matrix/qualification*.ledger.jsonl"))
     calls = sum(len(path.read_bytes().splitlines()) for path in ledgers)
     require(calls <= len(names), "baseline registration count exceeds the frozen reservation")
-    persist(output / "census-baselines.json", {"schema": "ach-multiwave-baselines-v1", "cases": progress,
+    persist(output / "census-baselines.json", {"schema": BASELINE_SCHEMA, "cases": progress,
                 "manifest_sha256": pins[manifest], "binary_sha256": pins[binary],
                 "reservation_sha256": sha256(reservation), "diagnostic_calls": calls,
                 "qualification_calls": 0, "native_ledgers": {str(path): sha256(path) for path in ledgers}})
@@ -543,7 +615,7 @@ def collect_command(args):
 
 def load_baselines(path, manifest_sha256, cases):
     baseline = read(path)
-    require(baseline["schema"] == "ach-multiwave-baselines-v1" and baseline["manifest_sha256"] == manifest_sha256
+    require(baseline["schema"] == BASELINE_SCHEMA and baseline["manifest_sha256"] == manifest_sha256
             and baseline["qualification_calls"] == 0, "baseline receipt does not match this exposed corpus")
     reports, pins = {}, {path: sha256(path)}
     for name, record in baseline["cases"].items():
@@ -553,8 +625,12 @@ def load_baselines(path, manifest_sha256, cases):
             require(sha256(report) == record["report_sha256"], f"baseline report changed: {name}")
             audit = read(report)
             require(audit["layout_valid"] and audit["run_valid"] and audit["case_id"] == name
-                    and audit["geometry"] == case["geometry"] and audit["seed"] == case["meta"]["seed"],
+                    and audit["geometry"] == case["geometry"]
+                    and all(audit[key] == case["meta"][key] for key in ("family", "seed", "split")),
                     f"baseline metadata differs: {name}")
+            score = audit["summary"]["score"]
+            require(type(score) in (int, float) and math.isfinite(score),
+                    f"baseline has no finite scorer result: {name}")
             native = diagnostics_path(Path(audit["summary"]["result"]))
             require(sha256(native) == audit["result_sha256"], f"baseline result changed: {name}")
             reports[name] = audit
@@ -562,71 +638,149 @@ def load_baselines(path, manifest_sha256, cases):
     return reports, baseline, pins
 
 
+def select_probe_cohort(cases, reports, splits, provisional):
+    require(type(provisional) is bool and type(splits) is list and splits
+            and all(type(split) is str for split in splits) and len(set(splits)) == len(splits),
+            "probe plan requires explicit, unique split selections")
+    if provisional:
+        require(splits == ["scout"], "provisional probe plans are scout-only")
+    else:
+        require(set(splits) <= {"development", "training"},
+                "scout probes require explicit provisional mode")
+
+    layouts = defaultdict(list)
+    for name, case in cases.items():
+        if case["meta"]["split"] in splits:
+            layouts[case["geometry"]].append(name)
+    complete = defaultdict(lambda: defaultdict(list))
+    for names in layouts.values():
+        families = {cases[name]["meta"]["family"] for name in names}
+        source_splits = {cases[name]["meta"]["split"] for name in names}
+        seeds = {cases[name]["meta"]["seed"] for name in names}
+        require(len(families) == len(source_splits) == 1 and len(seeds) == len(names),
+                "each probe geometry must identify one family and split with independent sibling seeds")
+        if len(names) >= (1 if provisional else 3) and all(name in reports for name in names):
+            complete[next(iter(source_splits))][next(iter(families))].append(names)
+
+    cohort = []
+    for split in splits:
+        families = complete[split]
+        if split == "development":
+            families = {family: layouts for family, layouts in families.items() if len(layouts) >= 2}
+            require(len(families) >= 3,
+                    "development probes require three terrain families with two complete geometries each")
+        require(families, f"no complete {split} sibling cohorts have verified controls")
+        cohort.extend(name for layouts in families.values() for siblings in layouts for name in siblings)
+    return sorted(cohort)
+
+
+def locked_probe_inputs(cases, reports, plan):
+    names = select_probe_cohort(cases, reports, plan["splits"], plan["provisional"])
+    require(plan["valid_case_ids"] == names, "probe plan differs from its locked cohort")
+    controls = [reports[name] for name in names]
+    schedule = probe_schedule(controls)
+    require(plan["schedule"] == schedule, "probe schedule differs from its verified controls")
+    return controls, schedule
+
+
 def plan_command(args):
     manifest = diagnostics_path(args.manifest)
     cases, pins = load_corpus(manifest)
     baselines_path = diagnostics_path(args.baselines)
     reports, baseline, _ = load_baselines(baselines_path, pins[manifest], cases)
-    layouts = defaultdict(set)
-    for name, case in cases.items():
-        if case["meta"]["split"] in args.split:
-            layouts[case["geometry"]].add(name)
-    complete = sorted(name for names in layouts.values() if names <= reports.keys() for name in names)
+    complete = select_probe_cohort(cases, reports, args.split, args.provisional)
     schedule = probe_schedule([reports[name] for name in complete])
     require(0 < len(schedule) <= args.max_calls, "no diagnostic probes, or plan exceeds its declared call bound")
     out = diagnostics_path(args.out)
     require(not out.exists(), f"diagnostic plan already exists: {out}")
-    persist(out, {"schema": "ach-multiwave-probes-v1", "schedule": schedule,
+    persist(out, {"schema": PROBE_PLAN_SCHEMA, "schedule": schedule,
                   "manifest_sha256": pins[manifest], "baselines_sha256": sha256(baselines_path),
                   "binary_sha256": baseline["binary_sha256"], "splits": args.split,
+                  "provisional": args.provisional,
                   "valid_case_ids": complete, "diagnostic_calls": len(schedule), "qualification_calls": 0})
     print(f"planned {len(schedule)} calls on {len(complete)} verified baselines")
     return 0
 
 
-def census_metrics(reports, rows):
+def measured_headroom(cases, measured, planned):
+    metrics = headroom(cases, measured)
+    require(len(measured) <= len(planned), "measured probes exceed the locked schedule")
+    metrics["planned_probes"] = len(planned)
+    metrics["unmeasured_probes"] = len(planned) - len(measured)
+    metrics["effective_probes"] = sum(row["effective"] for row in measured)
+    metrics["planned_common_observation_geometries"] = len(
+        {row["geometry"] for row in planned if row["common_observation"]})
+    return metrics
+
+
+def census_metrics(reports, rows, schedule):
     sections = {}
     for split in sorted({report["split"] for report in reports}):
         cases = [report for report in reports if report["split"] == split]
+        case_ids = {report["case_id"] for report in cases}
         constructors = [report["constructor_release"] for report in cases
                         if report["constructor_release"]["observed"]]
         layers = {}
         for layer in ACTIONS:
             measured = [row for row in rows if row["layer"] == layer and row["split"] == split]
-            metrics = headroom(cases, measured)
+            planned = [row for row in schedule if row["layer"] == layer and row["case_id"] in case_ids]
+            metrics = measured_headroom(cases, measured, planned)
             metrics["baseline_polls"] = {name: {field: sum(report["poll_counts"][layer][name][field]
                                                        for report in cases)
                                               for field in ("polls", "free", "multiobjective", "colegal_polls")}
                                          for name in WAVES}
             metrics["colegal"] = {name: dict(sum((Counter(report["poll_counts"][layer][name]["colegal"])
                                                    for report in cases), Counter())) for name in WAVES}
-            metrics["effective_probes"] = sum(row["effective"] for row in measured)
+            metrics["by_wave"] = {
+                name: measured_headroom(cases, [row for row in measured if wave(row["tick"]) == name],
+                                        [row for row in planned if row["wave"] == name])
+                for name in PROBE_WAVES
+            }
             layers[layer] = metrics
         by_wave = {name: sum(any(release["wave"] == name for release in row["releases"]) for row in constructors)
                    for name in WAVES}
-        sections[split] = {"layers": layers, "release_trace_coverage": len(constructors),
+        sections[split] = {"layers": layers, "case_count": len(cases),
+                           "release_trace_coverage": len(constructors),
                            "constructor_releases_observed": sum(bool(row["releases"]) for row in constructors),
                            "constructor_releases_by_wave": by_wave}
     return sections
 
 
-def persist_census_table(path, sections):
+def persist_census_table(path, sections, *, provisional=False):
     lines = ["# Schema 2 native headroom census", "",
-             "The ceilings use only the measured, verified forced alternatives. A score of zero can also indicate missing support.", ""]
+             "The ceilings use measured, verified forced alternatives and fall back to identity where evidence is missing.", ""]
+    if provisional:
+        lines.extend(["Provisional scout evidence. Development cohort requirements apply separately.", ""])
     for split, section in sections.items():
-        lines.extend([f"## {split.title()}", "",
-                      "| Layer | Free / total polls | Co-legal / total polls | Effective probes | Delivery verified | Per-case ceiling | Worst sibling seed | Positive geometries |",
-                      "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"])
+        lines.extend([f"## {split.title()}", ""])
+        for name in PROBE_WAVES:
+            lines.extend([f"### {name.replace('wave', 'Wave ')}", "",
+                          "| Layer | Free / total polls | Co-legal / total polls | Multi-objective polls | Effective probes | Delivery verified / planned | Unmeasured | Geometries with planned shared observations |",
+                          "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"])
+            for layer, data in section["layers"].items():
+                wave_polls = data["baseline_polls"][name]
+                measured = data["by_wave"][name]
+                total = wave_polls["polls"]
+                multiobjective = wave_polls["multiobjective"] if layer == "operations" else ""
+                lines.append(f"| {layer.title()} | {wave_polls['free']}/{total} | "
+                             f"{wave_polls['colegal_polls']}/{total} | {multiobjective} | {measured['effective_probes']} | "
+                             f"{measured['audit_verified']}/{measured['planned_probes']} | "
+                             f"{measured['unmeasured_probes']} | {measured['planned_common_observation_geometries']} |")
+            lines.append("")
+        lines.extend(["### Headroom across both late waves", "",
+                      "| Layer | Per-case ceiling | Mean worst sibling seed | Positive replicated geometries | Geometries at ≥ +0.08 | Eligible shared support | No measured shared support |",
+                      "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"])
         for name, data in section["layers"].items():
-            free = sum(row["free"] for row in data["baseline_polls"].values())
-            colegal = sum(row["colegal_polls"] for row in data["baseline_polls"].values())
-            total = sum(row["polls"] for row in data["baseline_polls"].values())
-            lines.append(f"| {name.title()} | {free}/{total} | {colegal}/{total} | {data['effective_probes']} | "
-                         f"{data['audit_verified']}/{data['probes']} | {data['per_case_ceiling']:+.5f} | "
-                         f"{data['worst_seed_consistent_ceiling']:+.5f} | {data['positive_geometries']} "
-                         f"({data['positive_replicated_geometries']} replicated) |")
+            lines.append(f"| {name.title()} | {data['per_case_ceiling']:+.5f} | "
+                         f"{data['worst_seed_consistent_ceiling']:+.5f} | "
+                         f"{data['positive_replicated_geometries']} | {data['geometries_at_0_08']} | "
+                         f"{data['replicated_geometries_with_eligible_support']} | "
+                         f"{data['replicated_geometries_without_measured_support']} |")
+        releases = section["constructor_releases_by_wave"]
         lines.extend(["", f"Native constructor release observed in {section['constructor_releases_observed']} "
-                      f"of {section['release_trace_coverage']} runs with complete release-product coverage.", ""])
+                      f"of {section['release_trace_coverage']} runs with complete release-product coverage "
+                      f"across {section['case_count']} cases. Wave 2 had releases in {releases['wave2']} runs "
+                      f"and Wave 3 had releases in {releases['wave3']} runs.", ""])
     path.write_text("\n".join(lines), encoding="utf-8")
 
 
@@ -637,16 +791,11 @@ def probe_command(args):
     plan = read(plan_path)
     binary = args.binary.resolve(strict=True)
     binary_sha = sha256(binary)
-    require(plan["schema"] == "ach-multiwave-probes-v1" and plan["manifest_sha256"] == pins[manifest]
+    require(plan["schema"] == PROBE_PLAN_SCHEMA and plan["manifest_sha256"] == pins[manifest]
             and plan["baselines_sha256"] == baseline_pins[baseline_path]
             and plan["binary_sha256"] == baseline["binary_sha256"] == binary_sha
             and plan["qualification_calls"] == 0, "probe plan is outside the pinned diagnostic campaign")
-    names = plan["valid_case_ids"]
-    require(len(names) == len(set(names)) and all(name in reports for name in names),
-            "probe plan includes an invalid or repeated control")
-    controls = [reports[name] for name in names]
-    schedule = plan["schedule"]
-    require(schedule == probe_schedule(controls), "probe schedule differs from its verified controls")
+    controls, schedule = locked_probe_inputs(cases, reports, plan)
     require(0 < len(schedule) == plan["diagnostic_calls"] <= args.max_calls
             and args.seconds > 0 and 1 <= args.workers <= 4, "probe collection exceeds its declared bounds")
     pins.update(baseline_pins)
@@ -694,12 +843,13 @@ def probe_command(args):
     ledgers = sorted(output.glob("*/matrix/qualification*.ledger.jsonl"))
     calls = sum(len(path.read_bytes().splitlines()) for path in ledgers)
     require(calls <= len(schedule), "probe registrations exceed the frozen reservation")
-    sections = census_metrics(controls, list(rows.values()))
+    sections = census_metrics(controls, list(rows.values()), schedule)
     persist(output / "census.json", {"schema": "ach-multiwave-native-census-v1", "metrics": sections,
+                "provisional": plan["provisional"],
                 "complete": not failed, "completed": rows, "failed": failed,
                 "reservation_sha256": sha256(reservation), "diagnostic_calls": calls,
                 "qualification_calls": 0, "native_ledgers": {str(path): sha256(path) for path in ledgers}})
-    persist_census_table(output / "CENSUS.md", sections)
+    persist_census_table(output / "CENSUS.md", sections, provisional=plan["provisional"])
     return 1 if failed else 0
 
 
@@ -740,6 +890,7 @@ def main(argv=None):
     for flag in ("manifest", "baselines", "out"):
         plan.add_argument(f"--{flag}", required=True, type=Path)
     plan.add_argument("--split", action="append", choices=("scout", "training", "development"), required=True)
+    plan.add_argument("--provisional", action="store_true", help="permit a scout-only diagnostic plan")
     plan.add_argument("--max-calls", type=int, required=True)
     plan.set_defaults(func=plan_command)
     probes = commands.add_parser("probe", help="run the frozen alternatives and write census metrics")

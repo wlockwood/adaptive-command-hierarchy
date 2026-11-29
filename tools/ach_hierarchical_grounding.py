@@ -245,7 +245,80 @@ def _lost_protected_site(goal, jobs, casualties, destructions):
     return None
 
 
-def physical_objective_evidence(sides, objectives, *, scenario=None, casualties=(), destructions=()):
+def prepared_objective_jobs(result_path, scenario):
+    """Return the prepared queues only when the native inputs attest their provenance."""
+    if scenario.get("schema_version") != 2:
+        return None
+    native = Path(result_path).parent
+    try:
+        manifest = read(native / "manifest.json")
+        plan = manifest["effective_plan"]
+        resolved = manifest["resolved_config"]
+        if (read(native / "scenario.json") != scenario or plan["schema_version"] != 1
+                or len(plan["plan_sha256"]) != 64
+                or any(resolved[key] != scenario[key] for key in ("name", "seed", "max_ticks", "schema_version"))):
+            return None
+        inputs = plan["inputs"]
+        names = [("map.json", "map_sha256"), ("catalog.json", "catalog_sha256")]
+        if inputs.get("wind_contract_sha256") is not None:
+            names.append(("wind-contract.json", "wind_contract_sha256"))
+        if any(sha256(native / "inputs" / name) != inputs[key] for name, key in names):
+            return None
+        try:
+            preview = read(native.parent / "preview-process" / "stdout.log")
+        except FileNotFoundError:
+            preview = plan  # Direct native runs may omit an independent preview.
+        if preview != plan or len(plan["sides"]) != 2:
+            return None
+        jobs = {side["side"]: side["host_jobs"] for side in plan["sides"]}
+        if jobs.keys() == {0, 1} and all(isinstance(queue, list) for queue in jobs.values()):
+            return jobs
+    except (OSError, KeyError, TypeError, ValueError):
+        return None
+    return None
+
+
+def _prepared_mobile_objective(mission, side, prepared_jobs, casualties, destructions):
+    goal = mission["success"]
+    kind, target, owner = goal["kind"], goal["target"], side["side"]
+    matches = [job for job in side["jobs"] if job["frame"] == target]
+    if len(matches) != 1:
+        return None
+    job = matches[0]
+    index = job["job"] - owner * 1_000_000 - 1
+    completed = job["completed_tick"]
+    if (not 0 <= index < len(prepared_jobs) or type(completed) is not int
+            or job["activated"] is not True or job["requested_position"] is not None):
+        return None
+    step = prepared_jobs[index]
+    if step.get("kind") != "produce" or step.get("definition") != job["definition"]:
+        return None
+    position = step["position"]
+    if not all(math.isfinite(position[axis]) for axis in ("x", "z")):
+        return None
+    deaths = [loss for loss in casualties if loss["unit"] == target and loss["side"] == owner
+              and loss["definition"] == job["definition"] and loss["was_active"] is True
+              and loss["role"] in ("builder", "combat")]
+    destroyed = [record["tick"] for record in destructions if record["unit"] == target]
+    witnessed_loss = (len(deaths) == len(destroyed) == 1 and deaths[0]["tick"] == destroyed[0]
+                       and job["state"] == "lost" and completed <= destroyed[0])
+    start, stop = mission["issued"], min(mission["deadline"], mission["expires"])
+    if kind == "destroy":
+        valid = witnessed_loss and start <= destroyed[0] <= stop
+    else:
+        deadline = goal["tick"]
+        live = (job["state"] == "completed" and not destroyed and any(
+            unit["unit"] == target and unit["definition"] == job["definition"]
+            and unit["role"] in ("builder", "combat") and unit["active"] is True and unit["health"] > 0
+            for unit in side["units"]
+        ))
+        valid = start <= deadline <= stop and completed <= deadline and (live or witnessed_loss and deadline < destroyed[0])
+    if valid:
+        return kind, owner, job["definition"], position["x"], position["z"], "prepared_production", index
+    return None
+
+
+def physical_objective_evidence(sides, objectives, *, scenario=None, casualties=(), destructions=(), prepared_jobs=None):
     """Resolve targets inside their own native run before comparing arms."""
     by_side = {side["side"]: side for side in sides}
     owned_sites = {str(unit["unit"]): unit for unit in by_side[0]["units"]
@@ -255,6 +328,8 @@ def physical_objective_evidence(sides, objectives, *, scenario=None, casualties=
                    and job["requested_position"] is not None}
     mobile = _mobile_objective_identities(scenario, by_side[1], casualties)
     resolved, unresolved = set(), set()
+    if (scenario or {}).get("schema_version") != 2:
+        prepared_jobs = None
     for row in objectives:
         if row["physical_success"] is not True:
             continue
@@ -275,8 +350,12 @@ def physical_objective_evidence(sides, objectives, *, scenario=None, casualties=
             position = evidence["requested_position"] if evidence else None
             owner = 1
         if position is None:
-            if kind == "destroy" and str(target) in mobile:
-                resolved.add(mobile[str(target)])
+            identity = mobile.get(str(target)) if kind == "destroy" else None
+            if identity is None and prepared_jobs is not None:
+                identity = _prepared_mobile_objective(row["mission"], by_side[owner], prepared_jobs[owner],
+                                                      casualties, destructions)
+            if identity is not None:
+                resolved.add(identity)
             else:
                 unresolved.add((kind, target))
         else:
@@ -322,7 +401,7 @@ def summarize(result_path, scenario, output):
                   for objective in side["objectives"]]
     successful_objectives, unresolved_objective_targets = physical_objective_evidence(
         sides, objectives, scenario=scenario, casualties=referee["casualties"],
-        destructions=referee.get("destructions", ()),
+        destructions=referee.get("destructions", ()), prepared_jobs=prepared_objective_jobs(result_path, scenario),
     )
     policy_events = (event["fact"] for event in (trace or {}).get("events", [])
                      if event["kind"] == "policy")
