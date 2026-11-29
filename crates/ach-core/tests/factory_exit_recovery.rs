@@ -54,11 +54,10 @@ struct Case {
     proposal: CommandProposal,
 }
 
-/// Home mex site at (768,768); a lab west of the pawn blocks the straight way back.
-fn case(lab_radius: f32, pawn_at: Point2, constructor: bool, frame: bool) -> Case {
-    let size = Point2::new(2560., 1536.);
-    let mut s = ActorSnapshot::empty(0, Tick(2445), size);
-    s.known_terrain = Some(Arc::new(TerrainKnowledge {
+fn flat_terrain(size: Point2) -> Arc<TerrainKnowledge> {
+    let cols = (size.x / 64.) as u32;
+    let rows = (size.z / 64.) as u32;
+    Arc::new(TerrainKnowledge {
         schema_version: 1,
         map_size: size,
         heights: ElevationGrid {
@@ -66,20 +65,27 @@ fn case(lab_radius: f32, pawn_at: Point2, constructor: bool, frame: bool) -> Cas
             rows: 2,
             origin_x: 0.,
             origin_z: 0.,
-            step_x: 2560.,
-            step_z: 1536.,
+            step_x: size.x,
+            step_z: size.z,
             values: vec![0.; 4],
         },
         passability: vec![MovementLayer {
             movement_class: "BOT".into(),
-            cols: 40,
-            rows: 24,
+            cols,
+            rows,
             cell_size_x: 64.,
             cell_size_z: 64.,
-            passable: vec![true; 40 * 24],
+            passable: vec![true; (cols * rows) as usize],
         }],
         metal_nodes: vec![],
-    }));
+    })
+}
+
+/// Home mex site at (768,768); a lab west of the pawn blocks the straight way back.
+fn case(lab_radius: f32, pawn_at: Point2, constructor: bool, frame: bool) -> Case {
+    let size = Point2::new(2560., 1536.);
+    let mut s = ActorSnapshot::empty(0, Tick(2445), size);
+    s.known_terrain = Some(flat_terrain(size));
     s.profiles
         .insert("pawn".into(), profile("pawn", UnitRole::Combat, 11., 60.));
     s.profiles.insert(
@@ -183,10 +189,11 @@ fn run(case: &Case, guards: &BTreeMap<UnitId, RouteMovementGuard>) -> (Option<Po
         CoreCommand::CombatIntent { destination, .. } => destination,
         _ => None,
     };
-    let entry =
-        report.entries.iter().find(|e| e.unit == UnitId(2)).expect(
-            "the navigator never processed the unit (order region, epoch or mission mismatch)",
-        );
+    let entry = report
+        .entries
+        .iter()
+        .find(|e| e.unit == case.proposal.command.unit())
+        .expect("the navigator never processed the unit (order region, epoch or mission mismatch)");
     (
         destination,
         format!("{} wp={:?}", entry.status, entry.waypoint),
@@ -699,4 +706,165 @@ fn a_unit_inside_every_neighbours_physical_clearance_is_still_reported_as_a_wait
     let (destination, status) = run(&c, &narrow_guard());
     assert_eq!(destination, Some(Point2::new(1196., 736.)));
     assert!(status.starts_with("spacing_wait"), "{status}");
+}
+
+const CONTESTED_BLOCKER: UnitId = UnitId(4_294_967_325);
+const CONTESTED_START: Point2 = Point2::new(1012., 2432.);
+const CONTESTED_FRAME: UnitId = UnitId(4_294_967_327);
+
+#[expect(
+    clippy::excessive_precision,
+    reason = "Exact archived f32 positions from egress-analysis-receipt.json."
+)]
+fn contested_resource_exit() -> Case {
+    // Contested Resource 01 seed 3 at tick 7440. The four combat peers surround the
+    // blocker with a maximum bearing gap of 119.6205 degrees. Flat terrain isolates
+    // that geometry and the captured factory and unreleased constructor positions.
+    let size = Point2::new(4096., 4096.);
+    let mut snapshot = ActorSnapshot::empty(0, Tick(7440), size);
+    snapshot.known_terrain = Some(flat_terrain(size));
+    for (name, role, radius, speed) in [
+        ("armlab", UnitRole::Factory, 42., 0.),
+        ("armck", UnitRole::Builder, 13.5, 36.),
+        ("armwar", UnitRole::Combat, 15., 45.),
+        ("armpw", UnitRole::Combat, 11., 87.),
+        ("armrock", UnitRole::Combat, 12., 50.7),
+    ] {
+        snapshot
+            .profiles
+            .insert(name.into(), profile(name, role, radius, speed));
+    }
+    for (id, name, at) in [
+        (4_294_967_300, "armlab", Point2::new(928., 2432.)),
+        (
+            4_294_967_315,
+            "armpw",
+            Point2::new(992.149658203125, 2463.538818359375),
+        ),
+        (
+            4_294_967_318,
+            "armrock",
+            Point2::new(1055.5076904296875, 2464.06884765625),
+        ),
+        (
+            4_294_967_321,
+            "armpw",
+            Point2::new(981.2171630859375, 2374.574462890625),
+        ),
+        (CONTESTED_BLOCKER.0, "armwar", CONTESTED_START),
+        (CONTESTED_FRAME.0, "armck", Point2::new(983.5, 2432.)),
+        (
+            8_589_934_618,
+            "armrock",
+            Point2::new(1055.658447265625, 2400.327880859375),
+        ),
+    ] {
+        let profile = &snapshot.profiles[name];
+        let mut body = unit(id, name, profile.role, at, profile.speed);
+        body.active = body.id != CONTESTED_FRAME;
+        if body.speed > 0. {
+            snapshot.own_movement_classes.insert(body.id, "BOT".into());
+        }
+        snapshot.units.push(body);
+    }
+    let goal = Point2::new(1064.2257080078125, 2206.981201171875);
+    let order = MissionOrder::new(
+        MissionId(1),
+        1,
+        MissionKind::Raid,
+        Tick(0),
+        Tick(18000),
+        Region {
+            center: goal,
+            radius: 256.,
+        },
+    );
+    let mut roster = Roster::default();
+    roster
+        .insert(CONTESTED_BLOCKER, ControllerId(10), UnitRole::Combat)
+        .unwrap();
+    let proposal = CommandProposal {
+        id: ProposalId(26),
+        owner: ControllerId(10),
+        epoch: 1,
+        mission: Some(order.key()),
+        valid_until: Tick(18000),
+        command: CoreCommand::CombatIntent {
+            unit: CONTESTED_BLOCKER,
+            destination: Some(goal),
+            target: None,
+            pursuit: false,
+        },
+    };
+    Case {
+        snapshot,
+        order,
+        roster,
+        proposal,
+    }
+}
+
+#[test]
+fn four_combat_peers_do_not_pin_a_factory_exit_blocker_in_spacing_wait() {
+    let c = contested_resource_exit();
+    let (destination, status) = run(&c, &BTreeMap::new());
+    let step = destination.unwrap();
+    assert_ne!(step, CONTESTED_START, "held at the exit: {status}");
+    assert!(status.starts_with("spaced_waypoint"), "{status}");
+    assert!(c.order.region.contains(step));
+    assert!(step.distance(CONTESTED_START) <= 48.001, "{step:?}");
+
+    let dx = step.x - CONTESTED_START.x;
+    let dz = step.z - CONTESTED_START.z;
+    let length_squared = dx * dx + dz * dz;
+    for body in c
+        .snapshot
+        .units
+        .iter()
+        .filter(|u| u.id != CONTESTED_BLOCKER)
+    {
+        let p = body.position;
+        let t = (((p.x - CONTESTED_START.x) * dx + (p.z - CONTESTED_START.z) * dz)
+            / length_squared)
+            .clamp(0., 1.);
+        let nearest = Point2::new(CONTESTED_START.x + t * dx, CONTESTED_START.z + t * dz);
+        let radius = c.snapshot.profiles[&body.definition].combat.radius;
+        let clearance = if body.role == UnitRole::Factory {
+            15. + radius
+        } else {
+            (15. + radius + 8.).min(CONTESTED_START.distance(p))
+        };
+        assert!(
+            nearest.distance(p) + 0.001 >= clearance,
+            "{step:?} cuts through {:?}",
+            body.id
+        );
+    }
+}
+
+#[test]
+fn four_combat_peers_keep_normal_spacing_without_an_immovable_neighbor() {
+    let mut c = contested_resource_exit();
+    c.snapshot.units.retain(|u| u.id != CONTESTED_FRAME);
+    c.snapshot.own_movement_classes.remove(&CONTESTED_FRAME);
+    let (destination, status) = run(&c, &BTreeMap::new());
+    assert_eq!(destination, Some(CONTESTED_START), "{status}");
+    assert!(status.starts_with("spacing_wait"), "{status}");
+}
+
+#[test]
+fn a_primary_escape_with_normal_combat_spacing_takes_precedence() {
+    let mut c = contested_resource_exit();
+    // Remove the two eastern combat peers to leave an escape gap to the east.
+    c.snapshot.units.retain(|u| u.definition != "armrock");
+    let (destination, status) = run(&c, &BTreeMap::new());
+    let step = destination.unwrap();
+    assert_ne!(step, CONTESTED_START, "{status}");
+    for peer in c.snapshot.units.iter().filter(|u| u.definition == "armpw") {
+        // The distance from the peer is nondecreasing along the whole issued step
+        // when the displacement and the vector toward the peer have dot product <= 0.
+        let toward_peer = (step.x - CONTESTED_START.x) * (peer.position.x - CONTESTED_START.x)
+            + (step.z - CONTESTED_START.z) * (peer.position.z - CONTESTED_START.z);
+        assert!(toward_peer <= 0., "{step:?} reduced the normal spacing");
+    }
 }

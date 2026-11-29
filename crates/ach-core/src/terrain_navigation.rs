@@ -1220,68 +1220,74 @@ fn spread_route_stations(
             .find(|e| e.unit == id)
             .is_some_and(|e| e.choice == Some(1));
         let prior_cost = path_threat_cost(&[unit.position, raw], threats).unwrap_or(0.);
-        let choice = candidates
-            .into_iter()
-            .enumerate()
-            .find(|(position, point)| {
-                // An escape step is only a legal, clear move off the spacing debt; the next tick routes afresh
-                // from the new pose, so it is not required to keep `raw` reachable or inside the guard.
-                let escape = (escape_from..escape_to).contains(position);
-                legal_point(order, *point)
-                    && guards.get(&id).is_none_or(|guard| {
-                        if escape {
-                            guard.allows_path(unit.position, &[*point])
-                        } else {
-                            guard.allows_path(unit.position, &[*point, raw])
-                        }
-                    })
-                    && reserved.iter().all(|(other, other_radius)| {
-                        point.distance(*other) + 0.001 >= spacing.max(radius + other_radius + 8.)
-                    })
-                    && team_bodies.iter().all(|(other, other_radius, other_role)| {
-                        // Existing spacing debt permits escape without requiring
-                        // an instantaneous full-spacing endpoint. Prove the whole
-                        // emitted chord so a separated endpoint cannot mask an
-                        // inward or crossing shortcut through a retained body.
-                        let initial_clearance = crate::formation_slots::segment_distance(
-                            unit.position,
-                            unit.position,
-                            *other,
-                        );
-                        let soft = f64::from(spacing.max(radius + other_radius + 8.));
-                        // An idle builder can block the only legal release step while waiting for this escort.
-                        // Only its soft spacing may yield, including partial movement between issued steps.
-                        // Preserve existing physical overlap debt and the original rule for combat peers.
-                        let required_clearance = if escape && *other_role == UnitRole::Builder {
-                            f64::from(radius + other_radius + 8.).min(initial_clearance)
-                        } else {
-                            soft.min(initial_clearance)
-                        };
-                        crate::formation_slots::segment_distance(unit.position, *point, *other)
-                            + 0.001
-                            >= required_clearance
-                    })
-                    && service
-                        .segment_with_obstacles_passable(
-                            class,
-                            unit.position,
-                            *point,
-                            radius,
-                            obstacles,
-                        )
+        let candidate_allowed = |point: Point2, escape: bool, relax_combat_spacing: bool| {
+            // Escape steps reroute from the next pose, so only the issued segment is subject to the guard.
+            legal_point(order, point)
+                && guards.get(&id).is_none_or(|guard| {
+                    if escape {
+                        guard.allows_path(unit.position, &[point])
+                    } else {
+                        guard.allows_path(unit.position, &[point, raw])
+                    }
+                })
+                && reserved.iter().all(|(other, other_radius)| {
+                    point.distance(*other) + 0.001 >= spacing.max(radius + other_radius + 8.)
+                })
+                && team_bodies.iter().all(|(other, other_radius, other_role)| {
+                    // Existing spacing debt caps the required clearance at its initial value.
+                    // Check the whole segment so a clear endpoint cannot hide a crossing.
+                    let initial_clearance = crate::formation_slots::segment_distance(
+                        unit.position,
+                        unit.position,
+                        *other,
+                    );
+                    let physical = radius + other_radius + 8.;
+                    // A stationary builder can be waiting for this escort. On retry, combat peers
+                    // also yield their soft spacing while retaining physical clearance.
+                    let clearance = if escape
+                        && (*other_role == UnitRole::Builder
+                            || (relax_combat_spacing && *other_role == UnitRole::Combat))
+                    {
+                        physical
+                    } else {
+                        spacing.max(physical)
+                    };
+                    crate::formation_slots::segment_distance(unit.position, point, *other) + 0.001
+                        >= f64::from(clearance).min(initial_clearance)
+                })
+                && service
+                    .segment_with_obstacles_passable(class, unit.position, point, radius, obstacles)
+                    .ok()
+                    == Some(Some(true))
+                && (escape
+                    || service
+                        .segment_with_obstacles_passable(class, point, raw, radius, obstacles)
                         .ok()
-                        == Some(Some(true))
-                    && (escape
-                        || service
-                            .segment_with_obstacles_passable(class, *point, raw, radius, obstacles)
-                            .ok()
-                            == Some(Some(true)))
-                    && (!safer
-                        || path_threat_cost(&[unit.position, *point], threats)
-                            .unwrap_or(f64::INFINITY)
-                            <= prior_cost + 1e-5)
-            });
-        if let Some((_, point)) = choice {
+                        == Some(Some(true)))
+                && (!safer
+                    || path_threat_cost(&[unit.position, point], threats).unwrap_or(f64::INFINITY)
+                        <= prior_cost + 1e-5)
+        };
+        let primary = candidates
+            .iter()
+            .copied()
+            .enumerate()
+            .find(|&(index, point)| {
+                candidate_allowed(point, (escape_from..escape_to).contains(&index), false)
+            })
+            .map(|(_, point)| point);
+        // Retry the escape ring only when an immovable body would otherwise cause spacing_wait.
+        let would_wait = primary.is_none_or(|point| point == unit.position && point != raw);
+        let choice = if blocked_by_immovable && would_wait {
+            candidates[escape_from..escape_to]
+                .iter()
+                .copied()
+                .find(|&point| candidate_allowed(point, true, true))
+                .or(primary)
+        } else {
+            primary
+        };
+        if let Some(point) = choice {
             replacements.insert(index, point);
             reserved.push((point, radius));
             if let Some(entry) = report.entries.iter_mut().find(|e| e.unit == id) {
