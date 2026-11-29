@@ -118,6 +118,7 @@ pub struct TerrainNavigator {
     cursor: usize,
     engagement_focus: Option<UnitId>,
     team_body_reservations: bool,
+    combat_egress_recovery: bool,
     pin_mode: TerrainRoutePin,
     capture: bool,
     headroom_capture: bool,
@@ -266,6 +267,11 @@ impl TerrainNavigator {
     /// snapshot. Reserve those observed bodies even without a local command.
     pub fn set_team_body_reservations(&mut self, enabled: bool) {
         self.team_body_reservations = enabled;
+    }
+
+    /// Allow a second escape-ring pass at physical combat-body clearance.
+    pub fn set_combat_egress_recovery(&mut self, enabled: bool) {
+        self.combat_egress_recovery = enabled;
     }
 
     /// The combat positioner retains control when a current platoon focus is
@@ -1033,6 +1039,7 @@ impl TerrainNavigator {
             order,
             snapshot,
             self.team_body_reservations,
+            self.combat_egress_recovery,
             &obstacles,
             &threats,
             guards,
@@ -1067,6 +1074,7 @@ fn spread_route_stations(
     order: &MissionOrder,
     snapshot: &ActorSnapshot,
     team_body_reservations: bool,
+    combat_egress_recovery: bool,
     obstacles: &[TerrainObstacle],
     threats: &[DisclosedThreat],
     guards: &BTreeMap<UnitId, RouteMovementGuard>,
@@ -1278,7 +1286,7 @@ fn spread_route_stations(
             .map(|(_, point)| point);
         // Retry the escape ring only when an immovable body would otherwise cause spacing_wait.
         let would_wait = primary.is_none_or(|point| point == unit.position && point != raw);
-        let choice = if blocked_by_immovable && would_wait {
+        let choice = if combat_egress_recovery && blocked_by_immovable && would_wait {
             candidates[escape_from..escape_to]
                 .iter()
                 .copied()

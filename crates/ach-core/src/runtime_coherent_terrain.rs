@@ -211,6 +211,7 @@ fn configured_navigator(
     let mut n = base.clone();
     n.configure_route_capture(config.terrain_route_pin, config.terrain_selection_capture);
     n.set_team_body_reservations(team);
+    n.set_combat_egress_recovery(config.terrain_combat_egress_recovery);
     n.set_engagement_focus(focus);
     n
 }

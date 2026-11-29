@@ -373,6 +373,9 @@ pub struct BotConfig {
     pub coherent_terrain_execution: Option<crate::coherent_terrain::CoherentTerrainExecution>,
     #[serde(skip_serializing_if = "TerrainNavigation::is_off")]
     pub terrain_navigation: TerrainNavigation,
+    /// Allow an otherwise-blocked factory-exit escape to retry at physical combat-body clearance.
+    #[serde(skip_serializing_if = "is_false")]
+    pub terrain_combat_egress_recovery: bool,
     /// Experimental acknowledged reset/replay and finite stop for stalled
     /// Withdraw moves. This never changes the roster or authorizes release.
     #[serde(skip_serializing_if = "is_false")]
@@ -453,6 +456,7 @@ impl Default for BotConfig {
             terrain_refusal: None,
             coherent_terrain_execution: None,
             terrain_navigation: TerrainNavigation::Off,
+            terrain_combat_egress_recovery: false,
             recover_progress_v1: false,
             terrain_route_pin: Default::default(),
             terrain_selection_capture: false,

@@ -431,6 +431,7 @@ impl OpeningOperations {
                     surround_transit: SurroundTransit::Separated,
                     station_recovery: StationRecovery::Supported,
                     terrain_navigation: TerrainNavigation::Shortest,
+                    terrain_combat_egress_recovery: self.combat_egress_recovery,
                     ingress_witness_capture: self.ingress_witness_capture,
                     destruction_evidence: DestructionEvidence::Witnessed,
                     request_reinforcement: false,

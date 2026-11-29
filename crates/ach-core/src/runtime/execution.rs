@@ -701,6 +701,8 @@ impl HierarchyBot {
             self.terrain_navigator
                 .set_team_body_reservations(self.binding.is_some());
             self.terrain_navigator
+                .set_combat_egress_recovery(self.config.terrain_combat_egress_recovery);
+            self.terrain_navigator
                 .set_engagement_focus(frame.positioning_focus.flatten());
             let navigating = scope(Stage::TerrainNavigation);
             let (commands, report) = self.terrain_navigator.process_with_guards(

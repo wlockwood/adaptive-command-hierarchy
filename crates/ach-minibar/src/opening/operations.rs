@@ -65,6 +65,7 @@ pub struct OpeningOperations {
     multiwave_demand: Option<MultiwaveDemand>,
     strategic_planning: bool,
     ingress_witness_capture: bool,
+    combat_egress_recovery: bool,
     supply_readiness: Option<supply_readiness::SupplyReadiness>,
     observed_supply_readiness: BTreeMap<UnitId, Option<MissionKey>>,
     bound_supply_missions: BTreeMap<UnitId, ObservedSupplyBinding>,
@@ -115,6 +116,7 @@ impl OpeningOperations {
             multiwave_demand: None,
             strategic_planning: false,
             ingress_witness_capture: false,
+            combat_egress_recovery: false,
             supply_readiness: None,
             observed_supply_readiness: BTreeMap::new(),
             bound_supply_missions: BTreeMap::new(),
@@ -126,6 +128,11 @@ impl OpeningOperations {
 
     pub fn with_ingress_witness_capture(mut self, enabled: bool) -> Self {
         self.ingress_witness_capture = enabled;
+        self
+    }
+
+    pub(crate) fn with_combat_egress_recovery(mut self, enabled: bool) -> Self {
+        self.combat_egress_recovery = enabled;
         self
     }
 
@@ -825,6 +832,7 @@ impl OpeningOperations {
             surround_transit: SurroundTransit::Separated,
             station_recovery: StationRecovery::Supported,
             terrain_navigation: TerrainNavigation::Shortest,
+            terrain_combat_egress_recovery: self.combat_egress_recovery,
             ingress_witness_capture: self.ingress_witness_capture,
             destruction_evidence: DestructionEvidence::Witnessed,
             request_reinforcement: false,

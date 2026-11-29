@@ -1056,6 +1056,7 @@ impl OpeningHost {
             operations_interval: 30,
             budget: ResourceAmount::default(),
         })?;
+        let multiwave = config.schema_version == 2;
         let mut operations = if config.operations {
             Some(
                 OpeningOperations::new(
@@ -1076,13 +1077,13 @@ impl OpeningHost {
                     },
                     capabilities.clone(),
                 )?
-                .with_ingress_witness_capture(config.capture_release_trace),
+                .with_ingress_witness_capture(config.capture_release_trace)
+                .with_combat_egress_recovery(multiwave),
             )
         } else {
             None
         };
         let plans = prepared.host_jobs.clone();
-        let multiwave = config.schema_version == 2;
         let side_index = usize::from(side);
         if let Some(policies) = config.combat_policies_per_side.as_ref().and_then(|models| models[side as usize].as_ref())
             && let Some(operations) = &mut operations

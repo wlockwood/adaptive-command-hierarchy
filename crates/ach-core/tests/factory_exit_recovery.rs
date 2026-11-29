@@ -173,7 +173,14 @@ fn narrow_guard() -> BTreeMap<UnitId, RouteMovementGuard> {
 }
 
 fn run(case: &Case, guards: &BTreeMap<UnitId, RouteMovementGuard>) -> (Option<Point2>, String) {
-    let mut navigator = TerrainNavigator::default();
+    run_with_navigator(case, guards, TerrainNavigator::default())
+}
+
+fn run_with_navigator(
+    case: &Case,
+    guards: &BTreeMap<UnitId, RouteMovementGuard>,
+    mut navigator: TerrainNavigator,
+) -> (Option<Point2>, String) {
     navigator.set_team_body_reservations(true);
     let (out, report) = navigator.process_with_guards(
         TerrainNavigation::Shortest,
@@ -712,6 +719,12 @@ const CONTESTED_BLOCKER: UnitId = UnitId(4_294_967_325);
 const CONTESTED_START: Point2 = Point2::new(1012., 2432.);
 const CONTESTED_FRAME: UnitId = UnitId(4_294_967_327);
 
+fn run_with_combat_egress_recovery(case: &Case) -> (Option<Point2>, String) {
+    let mut navigator = TerrainNavigator::default();
+    navigator.set_combat_egress_recovery(true);
+    run_with_navigator(case, &BTreeMap::new(), navigator)
+}
+
 #[expect(
     clippy::excessive_precision,
     reason = "Exact archived f32 positions from egress-analysis-receipt.json."
@@ -807,7 +820,7 @@ fn contested_resource_exit() -> Case {
 #[test]
 fn four_combat_peers_do_not_pin_a_factory_exit_blocker_in_spacing_wait() {
     let c = contested_resource_exit();
-    let (destination, status) = run(&c, &BTreeMap::new());
+    let (destination, status) = run_with_combat_egress_recovery(&c);
     let step = destination.unwrap();
     assert_ne!(step, CONTESTED_START, "held at the exit: {status}");
     assert!(status.starts_with("spaced_waypoint"), "{status}");
@@ -843,11 +856,19 @@ fn four_combat_peers_do_not_pin_a_factory_exit_blocker_in_spacing_wait() {
 }
 
 #[test]
+fn four_combat_peers_preserve_spacing_wait_with_legacy_navigation() {
+    let c = contested_resource_exit();
+    let (destination, status) = run(&c, &BTreeMap::new());
+    assert_eq!(destination, Some(CONTESTED_START), "{status}");
+    assert!(status.starts_with("spacing_wait"), "{status}");
+}
+
+#[test]
 fn four_combat_peers_keep_normal_spacing_without_an_immovable_neighbor() {
     let mut c = contested_resource_exit();
     c.snapshot.units.retain(|u| u.id != CONTESTED_FRAME);
     c.snapshot.own_movement_classes.remove(&CONTESTED_FRAME);
-    let (destination, status) = run(&c, &BTreeMap::new());
+    let (destination, status) = run_with_combat_egress_recovery(&c);
     assert_eq!(destination, Some(CONTESTED_START), "{status}");
     assert!(status.starts_with("spacing_wait"), "{status}");
 }
@@ -857,7 +878,7 @@ fn a_primary_escape_with_normal_combat_spacing_takes_precedence() {
     let mut c = contested_resource_exit();
     // Remove the two eastern combat peers to leave an escape gap to the east.
     c.snapshot.units.retain(|u| u.definition != "armrock");
-    let (destination, status) = run(&c, &BTreeMap::new());
+    let (destination, status) = run_with_combat_egress_recovery(&c);
     let step = destination.unwrap();
     assert_ne!(step, CONTESTED_START, "{status}");
     for peer in c.snapshot.units.iter().filter(|u| u.definition == "armpw") {
