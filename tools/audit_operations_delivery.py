@@ -809,6 +809,19 @@ def audit_source_trace(trace_bytes):
             else:
                 raise InvalidEvidence(f"unknown source event kind {kind}")
         complete({"defend", "raid"} <= fronts.keys(), "missing two actor-visible mission fronts")
+        if schema == MULTIWAVE_SOURCE_SCHEMA and not witnessed:
+            for stage, reason in (
+                ("payment", "no verified military payment"),
+                ("production", "no native production matched a military payment"),
+                ("release", "no paid military product reached factory release"),
+                ("join", "no released military product completed an authorized handoff"),
+                ("arrival", "no paid military product assembled after handoff"),
+            ):
+                complete(any(stage in chain for chain in work.values()), reason)
+            complete(any("arrival" in chain and chain["arrival"]["fact"]["ready_for_request"]
+                         for chain in work.values()), "no paid military product assembled on time")
+            complete(any("effect" in chain for chain in work.values()),
+                     "no scoped combat effect followed on-time paid assembly")
         complete(bool(witnessed), "missing post-effect report and decision on a paid delivery")
         result.update(disposition="verified", events=len(events), delivered_jobs=sorted(set(witnessed)))
     except IncompleteEvidence as exc:

@@ -4,7 +4,9 @@ import json
 import unittest
 from pathlib import Path
 
-from tools.audit_operations_delivery import SCHEMA, audit_case, audit_source_trace, matched_deltas
+from tools.audit_operations_delivery import (
+    MULTIWAVE_SOURCE_SCHEMA, SCHEMA, audit_case, audit_source_trace, matched_deltas,
+)
 
 
 FIXTURE = Path(__file__).parent / "operations_delivery_fixtures"
@@ -81,6 +83,73 @@ class OperationsDeliveryAuditTests(unittest.TestCase):
         report = audit_source_trace(encode(trace))
         self.assertEqual(report["disposition"], "invalid")
         self.assertEqual(report["reason"], "delivery report lacks a registered mission")
+
+    def test_multiwave_source_trace_reports_the_missing_paid_delivery_stage(self):
+        def event(when, kind, **fact):
+            return {"tick": when, "kind": kind, "fact": fact}
+
+        mission = {"id": 1, "revision": 1}
+        binding = {"mission": mission, "request": 1, "revision": 1, "issued": 2, "expires": 10}
+        price = {"metal": 25, "energy": 50}
+        scope = {"unit": 4, "platoon": 1, "owner": 10, "epoch": 2, "mission": mission}
+        acks = []
+        for proposal, command in enumerate(("cancel_orders", "set_fire_target"), start=1):
+            acks.append({"proposal": {"id": proposal, "owner": 10, "epoch": 2, "mission": None,
+                                      "command": {"kind": command, "unit": 4, "target": None}},
+                         "result": {"proposal": proposal, "accepted": True}, "issued_at": 7, "observed_at": 8})
+        fronts = []
+        for ident, kind in enumerate(("defend", "raid"), start=1):
+            fronts.append(event(1, "candidate", objective=kind, front=kind, target=ident, evidence="identified"))
+            fronts.append(event(1, "mission", objective=kind, platoon=ident,
+                                order={"id": ident, "revision": 1, "kind": kind, "target": ident,
+                                       "issued": 1, "deadline": 11, "expires": 11}))
+        events = fronts + [
+            event(2, "request", binding=binding, platoon=1, shortfall=1),
+            event(3, "admission", binding=binding, platoon=1, producer=3, job=1, definition="unit", cost=price),
+            event(4, "payment", job=1, producer=3, spent=price),
+            event(5, "production", job=1, producer=3, product=4, definition="unit"),
+            event(6, "release", job=1, producer=3, product=4, tick=6),
+            event(8, "join", job=1, binding=binding, owner_platoon=1, handoff=8, acks=acks,
+                  membership={"scope": scope, "assigned_at": 7, "state": "assigned",
+                              "reset_complete": True, "reset_proposals": [1, 2]}),
+        ]
+        origin = {"x": 1, "z": 1}
+        region = {"center": origin, "radius": 3}
+        arrival = event(9, "arrival", job=1, binding=binding, deadline=10, timing="on_time",
+                        ready_for_request=True,
+                        assembly={"scope": scope, "tick": 9, "region": region, "position": origin})
+        effect = event(10, "effect", job=1, contribution={
+            "native": {"tick": 10, "source": 4, "target": 8, "kind": "launch"},
+            "pressure": {"id": 8, "identity": "unit", "visibility": "line_of_sight",
+                         "age_seconds": 0, "position": origin},
+            "objective": region,
+        })
+        late = copy.deepcopy(arrival)
+        late["tick"] = late["fact"]["assembly"]["tick"] = 10
+        late["fact"].update(timing="late", ready_for_request=False)
+
+        def run(rows, schema=MULTIWAVE_SOURCE_SCHEMA):
+            return audit_source_trace(encode({"schema": schema, "evidence_class": "opening_host_source",
+                                             "overflow": False, "last_tick": 18000, "events": rows}))
+
+        cases = (
+            (events[:-4], "no verified military payment"),
+            (events[:-3], "no native production matched a military payment"),
+            (events[:-2], "no paid military product reached factory release"),
+            (events[:-1], "no released military product completed an authorized handoff"),
+            (events, "no paid military product assembled after handoff"),
+            (events + [late], "no paid military product assembled on time"),
+            (events + [arrival], "no scoped combat effect followed on-time paid assembly"),
+            (events + [arrival, effect], "missing post-effect report and decision on a paid delivery"),
+        )
+        for rows, reason in cases:
+            with self.subTest(reason=reason):
+                self.assertEqual(run(rows)["disposition"], "incomplete")
+                self.assertEqual(run(rows)["reason"], reason)
+        self.assertEqual(run(events, SCHEMA), {
+            "disposition": "incomplete", "evidence_class": "opening_host_source",
+            "reason": "missing post-effect report and decision on a paid delivery",
+        })
 
     def setUp(self):
         self.case, self.trace, self.receipt = load_fixture()
