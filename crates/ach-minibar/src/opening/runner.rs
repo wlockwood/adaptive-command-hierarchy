@@ -20,7 +20,7 @@ use std::{
 };
 #[path = "multiwave.rs"]
 mod multiwave;
-pub use multiwave::{MultiwaveConfig, MultiwaveLayer, MultiwaveProbe};
+pub use multiwave::{MultiwaveConfig, MultiwaveLayer, MultiwaveProbe, Wave2InvestmentLimits};
 #[path = "resource_coupled_power.rs"]
 mod resource_coupled_power;
 pub use resource_coupled_power::PowerForecastRecord;
@@ -920,6 +920,7 @@ struct OpeningHost {
     last_idle: BTreeMap<UnitId, super::IdleReason>,
     realized_work: f64,
     economic: Option<super::AdaptiveEconomyConfig>,
+    wave2_investment_limits: Option<Wave2InvestmentLimits>,
     home: Point2,
     economic_steps: BTreeMap<usize, super::EconomicConstructionOffer>,
     retired_offers: BTreeSet<usize>,
@@ -1204,6 +1205,7 @@ impl OpeningHost {
             last_idle: Default::default(),
             realized_work: 0.0,
             economic: economy.cloned(),
+            wave2_investment_limits: config.wave2_investment_limits_for(side_index),
             home: config.starts[side as usize].position,
             economic_steps: Default::default(),
             retired_offers: Default::default(),
@@ -1264,6 +1266,11 @@ impl OpeningHost {
             .as_ref()
             .ok_or_else(|| err("missing legal opening snapshot"))?
             .clone();
+        Wave2InvestmentLimits::apply_when_due(
+            &mut self.wave2_investment_limits,
+            &mut self.economic,
+            s.tick,
+        );
         for u in &s.units {
             self.definitions.insert(u.id, u.definition.clone());
         }

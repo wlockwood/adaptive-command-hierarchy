@@ -77,3 +77,40 @@ fn an_explicit_demand_mode_requires_at_least_one_strategy_service() {
     wire["multiwave"] = json!({"strategy_demand_only": true});
     assert!(!valid(&wire));
 }
+
+#[test]
+fn wave2_caps_require_schema2_a_side_economy_and_bounded_increases() {
+    let mut wire = fixture();
+    let limits = json!({
+        "max_expansions": 6,
+        "max_defenses": 8,
+        "max_power_topups": 4
+    });
+    wire["multiwave"] = json!({"wave2_investment_limits": [limits.clone(), null]});
+    assert!(!valid(&wire));
+    wire["schema_version"] = json!(2);
+    wire["max_ticks"] = json!(18000);
+    assert!(valid(&wire));
+    for (field, value) in [
+        ("max_expansions", 5),
+        ("max_expansions", 13),
+        ("max_defenses", 9),
+        ("max_power_topups", 9),
+    ] {
+        let mut invalid = limits.clone();
+        invalid[field] = json!(value);
+        wire["multiwave"]["wave2_investment_limits"][0] = invalid;
+        assert!(!valid(&wire), "{field} = {value}");
+    }
+    let mut unchanged = limits.clone();
+    unchanged["max_defenses"] = json!(3);
+    wire["multiwave"]["wave2_investment_limits"][0] = unchanged;
+    assert!(!valid(&wire));
+
+    wire["multiwave"]["wave2_investment_limits"][0] = limits;
+    let economy = std::mem::take(&mut wire["adaptive_economy"]);
+    wire["adaptive_economy_per_side"] = json!([null, economy.clone()]);
+    assert!(!valid(&wire));
+    wire["adaptive_economy_per_side"] = json!([economy, null]);
+    assert!(valid(&wire));
+}

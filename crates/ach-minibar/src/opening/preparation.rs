@@ -181,8 +181,10 @@ pub(super) fn augment(
         return;
     };
     let template = plans[last].clone();
+    let continuations = c.multiwave_continuations(side);
     let mut planned = plans
         .iter()
+        .chain(continuations)
         .filter_map(|p| catalog.get_by_name(&p.definition))
         .fold(ResourceAmount::default(), |a, (_, d)| {
             a.plus(ResourceAmount::new(
@@ -199,7 +201,9 @@ pub(super) fn augment(
             break;
         };
         let cost = ResourceAmount::new(d.metal_cost as f64, d.energy_cost as f64);
-        if !c.investment_limit.covers(planned.plus(cost)) || plans.len() >= 64 {
+        if !c.investment_limit.covers(planned.plus(cost))
+            || plans.len() + continuations.len() >= 64
+        {
             break;
         }
         let mut next = template.clone();

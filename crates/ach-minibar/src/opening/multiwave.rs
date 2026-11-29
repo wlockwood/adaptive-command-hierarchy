@@ -1,6 +1,9 @@
 use super::*;
+use crate::opening::AdaptiveEconomyConfig;
 
 pub(super) const INVESTMENT_RECORD_LIMIT: usize = 1024;
+const WAVE2_START_TICK: u64 = 6000;
+const WAVE2_END_TICK: u64 = 12000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -18,6 +21,35 @@ pub struct MultiwaveProbe {
     pub action: usize,
 }
 
+/// Cumulative economic offer limits from Wave 2 onward.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Wave2InvestmentLimits {
+    pub max_expansions: usize,
+    pub max_defenses: usize,
+    pub max_power_topups: usize,
+}
+
+impl Wave2InvestmentLimits {
+    fn apply(self, economy: &mut AdaptiveEconomyConfig) {
+        economy.max_expansions = self.max_expansions;
+        economy.max_defenses = self.max_defenses;
+        economy.max_power_topups = self.max_power_topups;
+    }
+
+    pub(super) fn apply_when_due(
+        pending: &mut Option<Self>,
+        economy: &mut Option<AdaptiveEconomyConfig>,
+        tick: Tick,
+    ) {
+        if tick.0 >= WAVE2_START_TICK
+            && let Some(limits) = pending.take()
+        {
+            limits.apply(economy.as_mut().expect("validated Wave 2 side economy"));
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct MultiwaveConfig {
@@ -26,10 +58,16 @@ pub struct MultiwaveConfig {
     /// Paid, independently released work outside the mandatory bootstrap.
     #[serde(skip_serializing_if = "continuations_empty")]
     pub continuations: [Vec<OpeningBuildStep>; 2],
+    #[serde(skip_serializing_if = "wave2_limits_empty")]
+    pub wave2_investment_limits: [Option<Wave2InvestmentLimits>; 2],
 }
 
 fn continuations_empty(continuations: &[Vec<OpeningBuildStep>; 2]) -> bool {
     continuations.iter().all(Vec::is_empty)
+}
+
+fn wave2_limits_empty(limits: &[Option<Wave2InvestmentLimits>; 2]) -> bool {
+    limits.iter().all(Option::is_none)
 }
 
 impl OpeningConfig {
@@ -46,6 +84,10 @@ impl OpeningConfig {
     ) -> Option<(Tick, usize)> {
         let probe = self.multiwave.as_ref()?.probes[side]?;
         (probe.layer == layer).then_some((probe.tick, probe.action))
+    }
+
+    pub(super) fn wave2_investment_limits_for(&self, side: usize) -> Option<Wave2InvestmentLimits> {
+        self.multiwave.as_ref()?.wave2_investment_limits[side]
     }
 
     pub(super) fn validate_multiwave(&self) -> Result<(), AdapterError> {
@@ -86,7 +128,7 @@ impl OpeningConfig {
             for job in jobs {
                 if !job
                     .not_before_tick
-                    .is_some_and(|tick| (6000..12000).contains(&tick))
+                    .is_some_and(|tick| (WAVE2_START_TICK..WAVE2_END_TICK).contains(&tick))
                     || !job.after.as_ref().is_some_and(Vec::is_empty)
                     || job.require_previous_productive
                 {
@@ -100,6 +142,34 @@ impl OpeningConfig {
                     ));
                 }
             }
+        }
+        for (side, limits) in multiwave.wave2_investment_limits.iter().enumerate() {
+            let Some(limits) = limits else { continue };
+            let economy = self.economy_for(side).ok_or_else(|| {
+                err(format!(
+                    "Wave 2 investment limits require a side {side} economy"
+                ))
+            })?;
+            let initial = [
+                economy.max_expansions,
+                economy.max_defenses,
+                economy.max_power_topups,
+            ];
+            let phased = [
+                limits.max_expansions,
+                limits.max_defenses,
+                limits.max_power_topups,
+            ];
+            if phased == initial || phased.iter().zip(initial).any(|(&next, old)| next < old) {
+                return Err(err(format!(
+                    "Wave 2 investment limits must increase at least one side {side} limit without decreasing any"
+                )));
+            }
+            let mut validated = economy.clone();
+            limits.apply(&mut validated);
+            validated.validate().map_err(|error| {
+                err(format!("Wave 2 investment limits for side {side}: {error}"))
+            })?;
         }
         for (side, probe) in multiwave.probes.iter().enumerate() {
             let Some(probe) = probe else { continue };
@@ -149,5 +219,34 @@ impl OpeningConfig {
             )));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wave2_caps_activate_once_on_the_boundary_and_change_only_the_cumulative_limits() {
+        let mut economy = Some(crate::opening::AdaptiveEconomyConfig::default());
+        let original = serde_json::to_value(&economy).unwrap();
+        let mut expected = original.clone();
+        expected["max_defenses"] = 8.into();
+        let mut pending = Some(Wave2InvestmentLimits {
+            max_expansions: 6,
+            max_defenses: 8,
+            max_power_topups: 4,
+        });
+
+        Wave2InvestmentLimits::apply_when_due(&mut pending, &mut economy, Tick(5_999));
+        assert!(pending.is_some());
+        assert_eq!(serde_json::to_value(&economy).unwrap(), original);
+
+        Wave2InvestmentLimits::apply_when_due(&mut pending, &mut economy, Tick(6_000));
+        assert!(pending.is_none());
+        assert_eq!(serde_json::to_value(&economy).unwrap(), expected);
+
+        Wave2InvestmentLimits::apply_when_due(&mut pending, &mut economy, Tick(12_000));
+        assert_eq!(serde_json::to_value(&economy).unwrap(), expected);
     }
 }
