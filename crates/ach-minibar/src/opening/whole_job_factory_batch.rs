@@ -553,6 +553,9 @@ impl OpeningHost {
             let dispatched = a.phase == "dispatched";
             parent.record_admission(a, dispatched);
         }
+        for (index, job, _, _) in entries {
+            self.record_multiwave_capability_dispatch(s.tick, index, job);
+        }
         self.finish_ordinary_factory_pair();
         issued.extend(proposals);
         Ok(true)

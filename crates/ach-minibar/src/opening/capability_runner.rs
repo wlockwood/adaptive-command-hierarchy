@@ -527,9 +527,31 @@ impl OpeningHost {
         let supply_funded = self
             .capability_military_remaining(s.tick)
             .is_some_and(|remaining| remaining.metal > 0. && remaining.energy > 0.);
+        let producer_free = self
+            .operations
+            .as_ref()
+            .filter(|operations| operations.captures_multiwave_polls())
+            .and(self.capability_supply.as_ref())
+            .map(|runtime| {
+                let producers = self
+                    .capability_producers(s)
+                    .into_iter()
+                    .filter(|producer| !runtime.quarantined_producer(producer.unit, None))
+                    .collect::<Vec<_>>();
+                runtime.relevant_products(s, &producers).is_ok_and(|products| {
+                    products.iter().any(|product| {
+                        product.capabilities.as_ref().is_some_and(|capabilities| {
+                            capabilities.contains(&supply::Capability::GroundCombat)
+                        })
+                    })
+                })
+            });
         let (Some(operations), Some(runtime)) = (&mut self.operations, &self.capability_supply) else {
             return;
         };
+        if let Some(producer_free) = producer_free {
+            operations.record_multiwave_producer_free(producer_free);
+        }
         let pending = runtime
             .work
             .values()
@@ -1238,12 +1260,37 @@ impl OpeningHost {
         &mut self,
         s: &ActorSnapshot,
         index: usize,
-        _job: JobId,
+        job: JobId,
     ) {
         if let Some(runtime) = &mut self.capability_supply
-            && runtime.work.contains_key(&index) {
-                runtime.work_record(s.tick, index, "bridge_registered");
+            && runtime.work.contains_key(&index)
+        {
+            runtime.work_record(s.tick, index, "bridge_registered");
+        }
+        self.record_multiwave_capability_dispatch(s.tick, index, job);
+    }
+
+    fn record_multiwave_capability_dispatch(&mut self, tick: Tick, index: usize, job: JobId) {
+        if let Some(operations) = &mut self.operations
+            && operations.captures_multiwave_polls()
+            && let Some(work) = self
+                .capability_supply
+                .as_ref()
+                .and_then(|runtime| runtime.work.get(&index))
+        {
+            let cost = work.row.offer.cost;
+            if work.row.job == job
+                && cost != ResourceAmount::default()
+                && self.ledger.reservation_charge(ReservationId(job.0)) == Some(cost)
+            {
+                operations.record_multiwave_capability_dispatch(
+                    tick,
+                    &self.team,
+                    work.row.binding.mission,
+                    job,
+                );
             }
+        }
     }
     pub(super) fn retire_capability_unsubmitted(
         &mut self,

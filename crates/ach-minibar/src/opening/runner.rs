@@ -1099,7 +1099,9 @@ impl OpeningHost {
                 operations.set_learned_policy(operations_policy::identity_model()?)?;
             }
             if capture_polls {
-                operations.configure_multiwave_probe(config.multiwave_probes(side_index, MultiwaveLayer::Operations))?;
+                operations.configure_multiwave_probe(
+                    config.multiwave_probe_for(side_index, MultiwaveLayer::Operations),
+                )?;
             }
         }
         if config.macro_for(side as usize).is_some()
@@ -2975,6 +2977,12 @@ pub fn run_prepared_opening_with_failure_diagnostics(
                 ));
             let mut release_events: Vec<ach_core::opening::ConstructionEvent> = Vec::new();
             for event in host.bridge.drain_events() {
+                if c.schema_version == 2
+                    && matches!(event.kind, E::Progress { spent, .. } if spent != ResourceAmount::default())
+                    && let Some(operations) = &mut host.operations
+                {
+                    operations.record_multiwave_native_spend(event.tick, event.job);
+                }
                 if let Some(trace) = &mut construction_trace {
                     trace.event(OpeningEvidence {
                         side: side as u8,
@@ -3178,6 +3186,7 @@ pub fn run_prepared_opening_with_failure_diagnostics(
                 let mut report = planner.report();
                 if let Some(operations) = &host.operations {
                     report.multiwave_operations_polls = operations.multiwave_polls().to_vec();
+                    report.multiwave_operations_hold_end = operations.multiwave_hold_end();
                 }
                 report
             }),

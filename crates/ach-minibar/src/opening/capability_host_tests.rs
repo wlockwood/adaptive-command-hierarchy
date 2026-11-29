@@ -1058,6 +1058,29 @@ fn learned_operations_prioritizes_only_legal_new_raid_work() {
 }
 
 #[test]
+fn operations_poll_reports_when_all_military_producers_are_unavailable() {
+    let (mut host, mut snapshot) = fixture();
+    let operations = host.operations.as_mut().unwrap();
+    operations
+        .set_learned_policy(ach_core::operations_policy::identity_model().unwrap())
+        .unwrap();
+    operations.configure_multiwave_probe(None).unwrap();
+    host.refresh_operations_policy_supply(&snapshot);
+    host.operations.as_mut().unwrap().update(&mut host.team, &snapshot).unwrap();
+
+    host.clearing_exits.extend([UnitId(1), UnitId(2)]);
+    snapshot.tick = Tick(31);
+    host.team.step(&snapshot, &AdapterFeedback::default()).unwrap();
+    host.refresh_operations_policy_supply(&snapshot);
+    host.operations.as_mut().unwrap().update(&mut host.team, &snapshot).unwrap();
+
+    let polls = host.operations.as_ref().unwrap().multiwave_polls();
+    assert_eq!(polls.len(), 2);
+    assert_eq!(polls[0].producer_free, Some(true));
+    assert_eq!(polls[1].producer_free, Some(false));
+}
+
+#[test]
 fn revised_request_does_not_inherit_original_purchase() {
     observed_delivery_timeline(true);
 }

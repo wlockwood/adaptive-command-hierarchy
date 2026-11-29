@@ -56,6 +56,42 @@ fn probes_reject_unavailable_layers_actions_and_ticks() {
 }
 
 #[test]
+fn only_operations_accepts_an_optional_bounded_hold() {
+    let mut wire: Value = serde_json::from_str(include_str!(
+        "../../../examples/bar-opening/strategic-supply-v1/normal.json"
+    ))
+    .unwrap();
+    wire["schema_version"] = json!(2);
+    wire["max_ticks"] = json!(18000);
+    wire["multiwave"] =
+        json!({"probes": [{"layer": "operations", "tick": 6000, "action": 1}, null]});
+    let config: OpeningConfig = serde_json::from_value(wire.clone()).unwrap();
+    config.validate().unwrap();
+    assert!(
+        serde_json::to_value(config).unwrap()["multiwave"]["probes"][0]
+            .get("hold_ticks")
+            .is_none()
+    );
+
+    wire["multiwave"]["probes"][0]["hold_ticks"] = json!(600);
+    assert!(valid(&wire));
+    for ticks in [0, 601] {
+        wire["multiwave"]["probes"][0]["hold_ticks"] = json!(ticks);
+        assert!(!valid(&wire));
+    }
+
+    let mut quartermaster = fixture();
+    quartermaster["schema_version"] = json!(2);
+    quartermaster["max_ticks"] = json!(18000);
+    quartermaster["investment_policy"] = json!({"behavior": "greedy", "seed": 1});
+    quartermaster["multiwave"] =
+        json!({"probes": [{"layer": "quartermaster", "tick": 6000, "action": 1}, null]});
+    assert!(valid(&quartermaster));
+    quartermaster["multiwave"]["probes"][0]["hold_ticks"] = json!(600);
+    assert!(!valid(&quartermaster));
+}
+
+#[test]
 fn v2_proves_the_full_investment_cadence_against_its_own_trace_bound() {
     let mut wire = fixture();
     wire["adaptive_economy"]["interval_ticks"] = json!(30);

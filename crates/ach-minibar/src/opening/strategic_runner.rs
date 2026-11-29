@@ -13,6 +13,9 @@ pub struct StrategicOpeningReport {
     pub decisions: Vec<macro_core::StrategicDecision>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub multiwave_operations_polls: Vec<crate::opening::MultiwaveOperationsPoll>,
+    /// Exclusive end of an enabled Operations probe hold.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub multiwave_operations_hold_end: Option<Tick>,
     pub admissions: Vec<StrategicAdmissionRecord>,
     pub current_intent: Option<macro_core::StrategicIntent>,
     pub category_charges: macro_core::CategoryAmounts,
@@ -131,6 +134,7 @@ impl OpeningStrategicRuntime {
         StrategicOpeningReport {
             decisions: self.controller.records().to_vec(),
             multiwave_operations_polls: vec![],
+            multiwave_operations_hold_end: None,
             admissions: self.admissions.clone(),
             current_intent: self.controller.intent().cloned(),
             category_charges: self.controller.current_charges(),

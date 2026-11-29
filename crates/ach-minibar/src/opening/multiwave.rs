@@ -4,6 +4,7 @@ use crate::opening::AdaptiveEconomyConfig;
 pub(super) const INVESTMENT_RECORD_LIMIT: usize = 1024;
 const WAVE2_START_TICK: u64 = 6000;
 const WAVE2_END_TICK: u64 = 12000;
+const MAX_OPERATIONS_HOLD_TICKS: u64 = 600;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -19,6 +20,8 @@ pub struct MultiwaveProbe {
     pub layer: MultiwaveLayer,
     pub tick: Tick,
     pub action: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hold_ticks: Option<u64>,
 }
 
 /// Cumulative economic offer limits from Wave 2 onward.
@@ -82,8 +85,17 @@ impl OpeningConfig {
         side: usize,
         layer: MultiwaveLayer,
     ) -> Option<(Tick, usize)> {
+        self.multiwave_probe_for(side, layer)
+            .map(|probe| (probe.tick, probe.action))
+    }
+
+    pub(super) fn multiwave_probe_for(
+        &self,
+        side: usize,
+        layer: MultiwaveLayer,
+    ) -> Option<MultiwaveProbe> {
         let probe = self.multiwave.as_ref()?.probes[side]?;
-        (probe.layer == layer).then_some((probe.tick, probe.action))
+        (probe.layer == layer).then_some(probe)
     }
 
     pub(super) fn wave2_investment_limits_for(&self, side: usize) -> Option<Wave2InvestmentLimits> {
@@ -193,6 +205,10 @@ impl OpeningConfig {
             if !available
                 || probe.action >= action_count
                 || strategic_opening::multiwave_window_end(probe.tick).is_none()
+                || probe.hold_ticks.is_some_and(|ticks| {
+                    probe.layer != MultiwaveLayer::Operations
+                        || !(1..=MAX_OPERATIONS_HOLD_TICKS).contains(&ticks)
+                })
             {
                 return Err(err(format!("invalid schema 2 probe for side {side}")));
             }
