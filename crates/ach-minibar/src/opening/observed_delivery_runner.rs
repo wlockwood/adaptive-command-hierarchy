@@ -66,6 +66,7 @@ struct TrackedTransfer {
 
 #[derive(Clone, Default)]
 pub(super) struct ObservedDeliveryRuntime {
+    multiwave: bool,
     reuse_surplus_reserve: bool,
     poll_operations_on_surplus: bool,
     transfers: BTreeMap<UnitId, TrackedTransfer>,
@@ -94,7 +95,7 @@ impl ObservedDeliveryRuntime {
             native_launch_capture_available: cfg!(ach_minibar_weapon_launch_capture),
             native_launches_truncated: self.native_launches_truncated,
             source_trace: Some(OperationsDeliverySourceTrace {
-                schema: "operations-delivery-v1".into(),
+                schema: if self.multiwave { "operations-delivery-v2" } else { "operations-delivery-v1" }.into(),
                 evidence_class: "opening_host_source".into(),
                 last_tick: self.source_tick,
                 overflow: self.source_truncated || self.native_launches_truncated,
@@ -115,7 +116,8 @@ impl ObservedDeliveryRuntime {
         if self.source_keys.contains(&key) {
             return;
         }
-        if self.source_events.len() == SOURCE_CAPTURE_LIMIT {
+        let source_limit = if self.multiwave { 4096 } else { SOURCE_CAPTURE_LIMIT };
+        if self.source_events.len() == source_limit {
             self.source_truncated = true;
             return;
         }
@@ -470,7 +472,7 @@ impl ObservedDeliveryRuntime {
                     .iter()
                     .any(|entry| entry.job == fact.job && entry.contribution.is_some());
             if changed || first_contribution {
-                if self.deliveries.len() < CAPTURE_LIMIT {
+                if self.deliveries.len() < self.record_limit() {
                     self.deliveries.push(fact.clone());
                 } else {
                     self.truncated = true;
@@ -479,6 +481,10 @@ impl ObservedDeliveryRuntime {
             self.latest.insert(fact.job, fact);
         }
         self.native_launches_truncated |= host.delivery_native_truncated;
+    }
+
+    fn record_limit(&self) -> usize {
+        if self.multiwave { 1024 } else { CAPTURE_LIMIT }
     }
 }
 
@@ -497,6 +503,13 @@ impl CapabilitySupplyRuntime {
 
     pub(in crate::opening::runner) fn with_observed_delivery(mut self, enabled: bool) -> Self {
         self.observed_delivery = enabled.then(ObservedDeliveryRuntime::default);
+        self
+    }
+
+    pub(in crate::opening::runner) fn with_multiwave_delivery(mut self, enabled: bool) -> Self {
+        if let Some(delivery) = &mut self.observed_delivery {
+            delivery.multiwave = enabled;
+        }
         self
     }
 
@@ -858,7 +871,7 @@ impl OpeningHost {
                                 );
                             }
                         }
-                        if delivery.feedback.len() < CAPTURE_LIMIT {
+                        if delivery.feedback.len() < delivery.record_limit() {
                             delivery.feedback.push(ObservedDeliveryFeedback {
                                 tick: s.tick,
                                 platoon,

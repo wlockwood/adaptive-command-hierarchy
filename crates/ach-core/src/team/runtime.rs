@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 #[path = "opening.rs"]
 mod opening;
-pub use opening::PreparedOpeningPlatoon;
+pub use opening::{OpeningAllocationUpdate, PreparedOpeningPlatoon};
 #[path = "reserve_runtime.rs"]
 mod reserve_runtime;
 use reserve_runtime::DeliveryRuntime;
@@ -378,14 +378,29 @@ impl TeamRuntime {
         s: &ActorSnapshot,
         feedback: &AdapterFeedback,
     ) -> Result<TeamStep, CoreError> {
-        self.execute(s, feedback, false)
+        self.execute(s, feedback, false, &[])
+    }
+
+    /// Step an opening team with mission-bound allocation metadata already
+    /// applied for this observation. Validation of the entire batch precedes
+    /// ownership, delivery, and reserve allocation for the new tick.
+    pub fn step_with_opening_allocation(
+        &mut self,
+        s: &ActorSnapshot,
+        feedback: &AdapterFeedback,
+        updates: &[OpeningAllocationUpdate],
+    ) -> Result<TeamStep, CoreError> {
+        if !self.opening {
+            return Err(CoreError::AuthorityViolation);
+        }
+        self.execute(s, feedback, false, updates)
     }
     pub fn observe_final(
         &mut self,
         s: &ActorSnapshot,
         feedback: &AdapterFeedback,
     ) -> Result<TeamDecision, CoreError> {
-        self.execute(s, feedback, true).map(|out| out.decision)
+        self.execute(s, feedback, true, &[]).map(|out| out.decision)
     }
 
     fn execute(
@@ -393,6 +408,7 @@ impl TeamRuntime {
         s: &ActorSnapshot,
         feedback: &AdapterFeedback,
         final_observation: bool,
+        opening_updates: &[OpeningAllocationUpdate],
     ) -> Result<TeamStep, CoreError> {
         s.validate()?;
         if self
@@ -403,6 +419,9 @@ impl TeamRuntime {
         }
         if self.last_tick.is_some_and(|t| s.tick <= t) {
             return Err(CoreError::InvalidInput);
+        }
+        if !opening_updates.is_empty() {
+            self.apply_opening_allocation_batch(opening_updates, s.tick)?;
         }
         if self.reserve_owner.is_none() {
             self.initialize(s)?;

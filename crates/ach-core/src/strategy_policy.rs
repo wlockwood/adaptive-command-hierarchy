@@ -77,6 +77,14 @@ pub(crate) struct StrategyPolicyContext {
     pub minimum_hold_ticks: u64,
     pub baseline: StrategicPosture,
     pub forced: bool,
+    pub selection: StrategySelection,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum StrategySelection {
+    Model,
+    Baseline,
+    Prefer(usize),
 }
 
 pub fn new_model(hidden: usize) -> Result<DensePolicy, CoreError> {
@@ -208,7 +216,11 @@ pub(crate) fn decide_strategy_action(
         }
     });
     let total = weights.iter().sum::<f64>();
-    let action = if let Some(draw) = sample {
+    let action = match (context.selection, sample) {
+        (StrategySelection::Baseline, _) => baseline,
+        (StrategySelection::Prefer(action), _) if mask[action] => action,
+        (StrategySelection::Prefer(_), _) => baseline,
+        (StrategySelection::Model, Some(draw)) => {
         let mut remaining = draw * total;
         let mut action = best;
         for (index, weight) in weights
@@ -223,8 +235,8 @@ pub(crate) fn decide_strategy_action(
             }
         }
         action
-    } else {
-        best
+        }
+        (StrategySelection::Model, None) => best,
     };
     Ok(StrategyPolicyDecision {
         tick: input.tick,

@@ -1,5 +1,5 @@
 //! Deterministic opening objectives from legal actor observations only.
-use ach_core::strategic_opening::StrategicIntent;
+use ach_core::strategic_opening::{MultiwaveDemand, StrategicIntent};
 use ach_core::{opening::ConstructionCapability, team::*, *};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -17,6 +17,7 @@ mod supply_readiness;
 #[path = "learned_operations.rs"]
 mod learned_operations;
 pub use commitment_policy::{CommitmentChoice, OpeningCommitmentReport};
+pub use learned_operations::MultiwaveOperationsPoll;
 #[cfg(test)]
 #[path = "commitment_policy_tests.rs"]
 mod commitment_policy_tests;
@@ -61,6 +62,7 @@ pub struct OpeningOperations {
     scout_blockers: BTreeSet<(UnitId, &'static str)>,
     protected_sites: BTreeMap<JobId, protected_sites::ProtectedSiteState>,
     strategic_intent: Option<StrategicIntent>,
+    multiwave_demand: Option<MultiwaveDemand>,
     strategic_planning: bool,
     ingress_witness_capture: bool,
     supply_readiness: Option<supply_readiness::SupplyReadiness>,
@@ -110,6 +112,7 @@ impl OpeningOperations {
             scout_blockers: Default::default(),
             protected_sites: Default::default(),
             strategic_intent: None,
+            multiwave_demand: None,
             strategic_planning: false,
             ingress_witness_capture: false,
             supply_readiness: None,
@@ -360,6 +363,7 @@ impl OpeningOperations {
             capabilities: Some(ready_caps),
             delivery_eta_seconds,
         };
+        let intent = self.effective_strategic_intent(s.tick);
         let inputs = CandidateInputs {
             snapshot: s,
             authority: self.config.authority,
@@ -369,7 +373,7 @@ impl OpeningOperations {
             closed_raid_targets: &self.closed_raids,
             extractor_definitions: &extractor_definitions,
             travel: &travel,
-            intent: self.active_strategic_intent(s.tick),
+            intent: intent.as_deref(),
             ready: &ready,
             producible,
         };
@@ -490,6 +494,9 @@ impl OpeningOperations {
             return Ok(events);
         }
 
+        if self.multiwave_demand_expired(s.tick) {
+            events.extend(self.set_multiwave_demand(team, s, None)?);
+        }
         self.poll_learned_policy(team, s, &mut events)?;
         let mut economic: Vec<_> = s
             .units

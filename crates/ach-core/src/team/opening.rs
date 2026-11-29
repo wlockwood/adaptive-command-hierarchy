@@ -3,6 +3,15 @@
 use super::*;
 use crate::opening::ConstructionId;
 
+/// Allocation metadata for an exact live opening objective.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct OpeningAllocationUpdate {
+    pub platoon: PlatoonId,
+    pub mission: MissionKey,
+    pub priority: u8,
+    pub desired_combat_value: f64,
+}
+
 /// A fully validated, exclusively borrowed opening-context transaction.
 /// Preparation constructs only a NEW worker; existing tactical contexts are
 /// never cloned. Drop aborts. No release/split or live-policy authority is added.
@@ -76,6 +85,16 @@ impl TeamRuntime {
         if !self.opening || self.last_tick != Some(tick) {
             return Err(CoreError::AuthorityViolation);
         }
+        let index = self.validate_opening_allocation(id, desired_combat_value)?;
+        self.apply_opening_allocation(index, id, priority, desired_combat_value);
+        Ok(())
+    }
+
+    fn validate_opening_allocation(
+        &self,
+        id: PlatoonId,
+        desired_combat_value: f64,
+    ) -> Result<usize, CoreError> {
         if id.0 == 0 || !desired_combat_value.is_finite() || desired_combat_value <= 0. {
             return Err(CoreError::InvalidInput);
         }
@@ -83,19 +102,64 @@ impl TeamRuntime {
         if context.worker.status().terminal() {
             return Err(CoreError::TerminalMission);
         }
-        // Locate and validate everything before either copy is mutated.
-        let index = self
-            .config
+        self.config
             .platoons
             .iter()
             .position(|p| p.id == id)
-            .ok_or(CoreError::Missing)?;
+            .ok_or(CoreError::Missing)
+    }
+
+    fn apply_opening_allocation(
+        &mut self,
+        index: usize,
+        id: PlatoonId,
+        priority: u8,
+        desired_combat_value: f64,
+    ) {
         self.config.platoons[index].priority = priority;
         self.config.platoons[index].desired_combat_value = desired_combat_value;
-        let context = self.contexts.get_mut(&id).ok_or(CoreError::Missing)?;
+        let context = self
+            .contexts
+            .get_mut(&id)
+            .expect("validated opening allocation");
         context.spec.priority = priority;
         context.spec.desired_combat_value = desired_combat_value;
         self.opening_allocation_priorities.insert(id, priority);
+    }
+
+    pub(super) fn apply_opening_allocation_batch(
+        &mut self,
+        updates: &[OpeningAllocationUpdate],
+        tick: Tick,
+    ) -> Result<(), CoreError> {
+        let mut platoons = BTreeSet::new();
+        let mut indices = Vec::with_capacity(updates.len());
+        for update in updates {
+            if !platoons.insert(update.platoon) {
+                return Err(CoreError::Duplicate);
+            }
+            let index =
+                self.validate_opening_allocation(update.platoon, update.desired_combat_value)?;
+            let order = self.contexts[&update.platoon]
+                .worker
+                .mission()
+                .ok_or(CoreError::Missing)?;
+            if order.key() != update.mission {
+                return Err(CoreError::StaleRevision);
+            }
+            if tick >= order.deadline.min(order.expires) {
+                return Err(CoreError::Expired);
+            }
+            indices.push(index);
+        }
+        for (update, index) in updates.iter().zip(indices) {
+            self.apply_opening_allocation(
+                index,
+                update.platoon,
+                update.priority,
+                update.desired_combat_value,
+            );
+        }
         Ok(())
     }
 

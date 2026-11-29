@@ -11,6 +11,8 @@ mod funding_runner;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct StrategicOpeningReport {
     pub decisions: Vec<macro_core::StrategicDecision>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub multiwave_operations_polls: Vec<crate::opening::MultiwaveOperationsPoll>,
     pub admissions: Vec<StrategicAdmissionRecord>,
     pub current_intent: Option<macro_core::StrategicIntent>,
     pub category_charges: macro_core::CategoryAmounts,
@@ -128,6 +130,7 @@ impl OpeningStrategicRuntime {
     pub(super) fn report(&self) -> StrategicOpeningReport {
         StrategicOpeningReport {
             decisions: self.controller.records().to_vec(),
+            multiwave_operations_polls: vec![],
             admissions: self.admissions.clone(),
             current_intent: self.controller.intent().cloned(),
             category_charges: self.controller.current_charges(),
@@ -564,7 +567,12 @@ impl OpeningHost {
                         .reconcile_mandatory_partition(Some(paid_baseline), Some(pending))?;
                 }
             }
-            return Ok(vec![]);
+            return if let Some(operations) = &mut self.operations {
+                Ok(operations.set_multiwave_demand(&mut self.team, snapshot,
+                    runtime.controller.multiwave_demand(snapshot.tick))?)
+            } else {
+                Ok(vec![])
+            };
         }
         runtime.last_refresh = Some(snapshot.tick);
         runtime.last_alarm = Some(alarm);
@@ -601,12 +609,17 @@ impl OpeningHost {
                 decision.intent.as_ref().map(|i| (i.epoch, i.posture))
             ),
         }];
-        if decision.outcome != macro_core::DecisionOutcome::Deferred
-            && runtime.bootstrap_ready
-            && let Some(intent) = decision.intent
-            && let Some(operations) = &mut self.operations
-        {
-            events.extend(operations.set_strategic_intent(&mut self.team, snapshot, &intent)?);
+        if let Some(operations) = &mut self.operations {
+            let demand = runtime.controller.multiwave_demand(snapshot.tick);
+            if decision.outcome != macro_core::DecisionOutcome::Deferred
+                && runtime.bootstrap_ready
+                && let Some(intent) = decision.intent
+            {
+                events.extend(operations.set_strategic_intent_with_multiwave_demand(
+                    &mut self.team, snapshot, &intent, demand)?);
+            } else {
+                events.extend(operations.set_multiwave_demand(&mut self.team, snapshot, demand)?);
+            }
         }
         Ok(events)
     }

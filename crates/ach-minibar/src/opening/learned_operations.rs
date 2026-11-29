@@ -5,16 +5,201 @@ use crate::opening::operations_candidates::{
     Feasibility, ObjectiveSource, ProductionFact, ShortfallClass,
 };
 use ach_core::capability_supply::{Capability, ProductRequirements};
-use ach_core::operations_policy::{self as policy, OperationsPolicyContext, OperationsRng};
-use ach_core::operations_ranking::ObjectiveKind;
+use ach_core::operations_policy::{
+    self as policy, OperationsPolicyContext, OperationsPolicyDecision, OperationsRng,
+};
+use ach_core::operations_ranking::{ObjectiveId, ObjectiveKind};
 use ach_core::platoon_policy::PolicyBehavior;
 use ach_core::policy::DensePolicy;
 
 const POLL_TICKS: u64 = 30;
 
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct MultiwaveOperationsPoll {
+    pub tick: Tick,
+    pub inputs: Vec<f32>,
+    pub mask: [bool; policy::ACTION_COUNT],
+    pub baseline: usize,
+    pub action: usize,
+    pub selected_objective: Option<ObjectiveId>,
+    /// The chosen objective changed the selector's authority for this poll.
+    pub overrides_script: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub probe_action: Option<usize>,
+    pub probe_applied: bool,
+}
+
+struct MultiwaveOperations {
+    probe: Option<(Tick, usize)>,
+    polls: Vec<MultiwaveOperationsPoll>,
+}
+
+impl MultiwaveOperations {
+    fn new(probe: Option<(Tick, usize)>) -> Self {
+        Self {
+            probe,
+            polls: Vec::new(),
+        }
+    }
+
+    fn record(
+        &mut self,
+        context: &OperationsPolicyContext,
+        mut decision: OperationsPolicyDecision,
+        rng: &mut OperationsRng,
+    ) -> Result<OperationsPolicyDecision, CoreError> {
+        let probe_action = self
+            .probe
+            .filter(|(tick, _)| *tick == context.tick)
+            .map(|(_, action)| action);
+        let probe_applied = probe_action.is_some_and(|action| decision.mask[action]);
+        if let Some(action) = probe_action.filter(|_| probe_applied) {
+            // Evaluate using the normal slot resolution so the selected
+            // objective, logits, and policy record all describe the same act.
+            let mut probe = policy::zeroed_model(0)?;
+            probe.parameters[action * (policy::FEATURE_COUNT + 1)] = policy::IDENTITY_MARGIN;
+            decision =
+                policy::decide_operations_action(&probe, context, PolicyBehavior::Greedy, rng)?;
+        }
+        if self.probe.is_some_and(|(tick, _)| tick <= context.tick) {
+            self.probe = None;
+        }
+        self.polls.push(MultiwaveOperationsPoll {
+            tick: decision.tick,
+            inputs: decision.inputs.clone(),
+            mask: decision.mask,
+            baseline: decision.teacher_action,
+            action: decision.action,
+            selected_objective: decision.selected_objective,
+            overrides_script: decision.action != decision.teacher_action,
+            probe_action,
+            probe_applied,
+        });
+        Ok(decision)
+    }
+}
+
+#[cfg(test)]
+mod multiwave_tests {
+    use super::*;
+    use ach_core::operations_ranking::ObjectiveCandidate;
+
+    fn context(tick: u64) -> OperationsPolicyContext {
+        OperationsPolicyContext {
+            tick: Tick(tick),
+            horizon_ticks: 18_000,
+            available_force_value: 500.,
+            defense_priority: 120,
+            raid_priority: 180,
+            active_defend_missions: 1,
+            active_raid_present: false,
+            pending_supply_requests: 0,
+            recent_delivery_arrived: false,
+            recent_report_at_risk: false,
+            anonymous_or_stale_contacts: 0,
+            producible_capabilities: BTreeSet::new(),
+            candidates: vec![ObjectiveCandidate {
+                id: ObjectiveId(20),
+                kind: ObjectiveKind::Raid,
+                strategic_value: 1000.,
+                critical_defense_urgency: 0,
+                protected_asset: None,
+                deadline: Tick(18_000),
+                required_force_value: 300.,
+                required_capabilities: vec![Capability::GroundCombat],
+                matched_capabilities: vec![Capability::GroundCombat],
+                travel_eta_seconds: Some(10.),
+                delivery_eta_seconds: Some(5.),
+                route_known_feasible: Some(true),
+                enemy_identity_known: true,
+                known_threat_value: 100.,
+                abandonment_cost: 0.,
+            }],
+            ranking_config: Default::default(),
+        }
+    }
+
+    #[test]
+    fn multiwave_probe_changes_only_the_requested_eligible_poll() {
+        let model = policy::identity_model().unwrap();
+        let mut rng = OperationsRng::new(7);
+        let mut capture =
+            MultiwaveOperations::new(Some((Tick(6_000), policy::ACTION_DEFEND_URGENT)));
+        for tick in [5_970, 6_000, 6_000, 6_030] {
+            let mut ctx = context(tick);
+            ctx.candidates.push(ObjectiveCandidate {
+                id: ObjectiveId(10),
+                kind: ObjectiveKind::DefendAsset,
+                protected_asset: Some(UnitId(10)),
+                ..ctx.candidates[0].clone()
+            });
+            let baseline =
+                policy::decide_operations_action(&model, &ctx, PolicyBehavior::Greedy, &mut rng)
+                    .unwrap();
+            assert_eq!(baseline.action, policy::ACTION_RAID_PRIMARY);
+            let decision = capture.record(&ctx, baseline, &mut rng).unwrap();
+            decision.validate().unwrap();
+        }
+        let polls = capture.polls;
+        assert_eq!(
+            polls.iter().map(|poll| poll.action).collect::<Vec<_>>(),
+            [
+                policy::ACTION_RAID_PRIMARY,
+                policy::ACTION_DEFEND_URGENT,
+                policy::ACTION_RAID_PRIMARY,
+                policy::ACTION_RAID_PRIMARY,
+            ]
+        );
+        assert_eq!(
+            polls
+                .iter()
+                .map(|poll| poll.probe_applied)
+                .collect::<Vec<_>>(),
+            [false, true, false, false]
+        );
+        assert!(polls[1].overrides_script);
+        assert_eq!(polls[1].selected_objective, Some(ObjectiveId(10)));
+    }
+
+    #[test]
+    fn multiwave_probe_never_dispatches_a_masked_action() {
+        let model = policy::identity_model().unwrap();
+        let mut rng = OperationsRng::new(7);
+        let mut capture =
+            MultiwaveOperations::new(Some((Tick(6_000), policy::ACTION_DEFEND_SECONDARY)));
+        let ctx = context(6_000);
+        let baseline =
+            policy::decide_operations_action(&model, &ctx, PolicyBehavior::Greedy, &mut rng)
+                .unwrap();
+        let decision = capture.record(&ctx, baseline.clone(), &mut rng).unwrap();
+        assert_eq!(decision, baseline);
+        assert_eq!(
+            capture.polls[0].probe_action,
+            Some(policy::ACTION_DEFEND_SECONDARY)
+        );
+        assert!(!capture.polls[0].probe_applied);
+    }
+
+    #[test]
+    fn multiwave_probe_does_not_move_a_missed_tick_to_the_next_poll() {
+        let mut capture = MultiwaveOperations::new(Some((Tick(6_000), policy::ACTION_DEFER)));
+        let ctx = context(6_001);
+        let baseline = policy::baseline_decision(&ctx).unwrap();
+        let decision = capture
+            .record(&ctx, baseline.clone(), &mut OperationsRng::new(7))
+            .unwrap();
+        assert_eq!(decision, baseline);
+        assert_eq!(capture.polls[0].probe_action, None);
+        assert!(!capture.polls[0].probe_applied);
+        assert_eq!(capture.probe, None);
+    }
+}
+
 pub(super) struct LearnedOperations {
     model: DensePolicy,
     rng: OperationsRng,
+    multiwave: Option<MultiwaveOperations>,
     last_poll: Option<Tick>,
     surplus_poll: Option<Tick>,
     selected: Option<(ObjectiveKind, ObjectiveSource)>,
@@ -51,6 +236,7 @@ impl OpeningOperations {
         self.learned = Some(LearnedOperations {
             model,
             rng: OperationsRng::new(self.config.seed),
+            multiwave: None,
             last_poll: None,
             surplus_poll: None,
             selected: None,
@@ -63,6 +249,30 @@ impl OpeningOperations {
             at_risk: false,
         });
         Ok(())
+    }
+
+    pub(crate) fn configure_multiwave_probe(
+        &mut self,
+        probe: Option<(Tick, usize)>,
+    ) -> Result<(), CoreError> {
+        if probe.is_some_and(|(tick, action)| {
+            tick >= self.config.deadline || action >= policy::ACTION_COUNT
+        }) {
+            return Err(CoreError::InvalidInput);
+        }
+        let learned = self.learned.as_mut().ok_or(CoreError::Missing)?;
+        if learned.last_poll.is_some() || learned.multiwave.is_some() {
+            return Err(CoreError::ConflictingRevision);
+        }
+        learned.multiwave = Some(MultiwaveOperations::new(probe));
+        Ok(())
+    }
+
+    pub(crate) fn multiwave_polls(&self) -> &[MultiwaveOperationsPoll] {
+        self.learned
+            .as_ref()
+            .and_then(|learned| learned.multiwave.as_ref())
+            .map_or(&[], |multiwave| multiwave.polls.as_slice())
     }
 
     pub(crate) fn learned_poll_due(&self, tick: Tick) -> bool {
@@ -381,6 +591,11 @@ impl OpeningOperations {
             PolicyBehavior::Greedy,
             &mut learned.rng,
         )?;
+        let decision = if let Some(multiwave) = &mut learned.multiwave {
+            multiwave.record(&ctx, decision, &mut learned.rng)?
+        } else {
+            decision
+        };
         // Agreement preserves the scripted executor, including its authority
         // to serve several missions during the same policy polling interval.
         learned.overrides_script = decision.action != decision.teacher_action;

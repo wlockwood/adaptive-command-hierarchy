@@ -367,28 +367,38 @@ pub fn prepare_opening(c: &OpeningConfig) -> Result<PreparedOpening, AdapterErro
     }
     effective.validate()?;
     super::validate_opening_catalog(&effective, &catalog, &map)?;
+    let wind = expected_wind.map_or(0., |(_, output)| output);
+    if (0..2).any(|side| !c.multiwave_continuations(side).is_empty()) {
+        // A later producer must never certify reachability of the bootstrap.
+        reachable(&effective, &catalog, wind)?;
+    }
     // Only reject facts already sufficient for a permanent live-admission
     // refusal. Runtime-selected sites and unpinned producers remain undecided;
     // no preview predicts later contacts, escort availability or native paths.
     for side in 0..2 {
         if let Some(economy) = effective.economy_for(side) {
-            for (index, job) in effective.plans[side].iter().enumerate() {
-                if job.kind == OpeningStepKind::Build
-                    && job.siting.is_none()
-                    && job.producer_definition.as_deref().is_some_and(|producer| {
-                        super::security::commander_outside_home(
-                            producer,
-                            effective.starts[side].position,
-                            job.position,
-                            &economy.safety,
-                        )
-                    })
-                {
-                    return Err(err(format!(
-                        "opening side {side} bootstrap job {} ({}) has a fixed site outside the configured commander home tether; choose a reachable site or an eligible constructor",
-                        index + 1,
-                        job.definition,
-                    )));
+            for (phase, jobs) in [
+                ("bootstrap", effective.plans[side].as_slice()),
+                ("continuation", c.multiwave_continuations(side)),
+            ] {
+                for (index, job) in jobs.iter().enumerate() {
+                    if job.kind == OpeningStepKind::Build
+                        && job.siting.is_none()
+                        && job.producer_definition.as_deref().is_some_and(|producer| {
+                            super::security::commander_outside_home(
+                                producer,
+                                effective.starts[side].position,
+                                job.position,
+                                &economy.safety,
+                            )
+                        })
+                    {
+                        return Err(err(format!(
+                            "opening side {side} {phase} job {} ({}) has a fixed site outside the configured commander home tether; choose a reachable site or an eligible constructor",
+                            index + 1,
+                            job.definition,
+                        )));
+                    }
                 }
             }
         }
@@ -399,6 +409,16 @@ pub fn prepare_opening(c: &OpeningConfig) -> Result<PreparedOpening, AdapterErro
         let mut host_jobs = bootstrap_jobs.clone();
         augment(c, side, &mut host_jobs, &catalog);
         stages[side].push(stage("continued_production", &bootstrap_jobs, &host_jobs)?);
+        let continuations = c.multiwave_continuations(side);
+        if !continuations.is_empty() {
+            let original_len = host_jobs.len();
+            host_jobs.extend_from_slice(continuations);
+            stages[side].push(stage(
+                "wave2_continuations",
+                &host_jobs[..original_len],
+                &host_jobs,
+            )?);
+        }
         sides.push(PreparedOpeningSide {
             side: side as u8,
             declared_jobs: c.plans[side].clone(),
@@ -414,13 +434,13 @@ pub fn prepare_opening(c: &OpeningConfig) -> Result<PreparedOpening, AdapterErro
     for (side, record) in sides.iter().enumerate() {
         host_config.plans[side] = record.host_jobs.clone();
     }
+    if let Some(multiwave) = &mut host_config.multiwave {
+        // The host queue already contains the separately authored suffix.
+        multiwave.continuations = Default::default();
+    }
     host_config.validate()?;
     super::validate_opening_catalog(&host_config, &catalog, &map)?;
-    reachable(
-        &host_config,
-        &catalog,
-        expected_wind.map_or(0., |(_, output)| output),
-    )?;
+    reachable(&host_config, &catalog, wind)?;
     if let (Some(path), Some(bytes)) = (wind_path, &wind_bytes) {
         stable(path, bytes)?;
     }

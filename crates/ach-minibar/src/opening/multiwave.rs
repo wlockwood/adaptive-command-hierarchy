@@ -1,0 +1,153 @@
+use super::*;
+
+pub(super) const INVESTMENT_RECORD_LIMIT: usize = 1024;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MultiwaveLayer {
+    Quartermaster,
+    Operations,
+    Strategy,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MultiwaveProbe {
+    pub layer: MultiwaveLayer,
+    pub tick: Tick,
+    pub action: usize,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct MultiwaveConfig {
+    pub strategy_demand_only: bool,
+    pub probes: [Option<MultiwaveProbe>; 2],
+    /// Paid, independently released work outside the mandatory bootstrap.
+    #[serde(skip_serializing_if = "continuations_empty")]
+    pub continuations: [Vec<OpeningBuildStep>; 2],
+}
+
+fn continuations_empty(continuations: &[Vec<OpeningBuildStep>; 2]) -> bool {
+    continuations.iter().all(Vec::is_empty)
+}
+
+impl OpeningConfig {
+    pub(in crate::opening) fn multiwave_continuations(&self, side: usize) -> &[OpeningBuildStep] {
+        self.multiwave
+            .as_ref()
+            .map_or(&[], |multiwave| multiwave.continuations[side].as_slice())
+    }
+
+    pub(super) fn multiwave_probes(
+        &self,
+        side: usize,
+        layer: MultiwaveLayer,
+    ) -> Option<(Tick, usize)> {
+        let probe = self.multiwave.as_ref()?.probes[side]?;
+        (probe.layer == layer).then_some((probe.tick, probe.action))
+    }
+
+    pub(super) fn validate_multiwave(&self) -> Result<(), AdapterError> {
+        let Some(multiwave) = &self.multiwave else {
+            return Ok(());
+        };
+        if self.schema_version != 2 {
+            return Err(err("multiwave options require opening schema 2"));
+        }
+        if multiwave.strategy_demand_only
+            && (!self.operations
+                || !(0..2).any(|side| {
+                    self.macro_for(side)
+                        .is_some_and(|config| config.feasible_supply)
+                }))
+        {
+            return Err(err(
+                "multiwave Strategy demand requires Operations with feasible supply",
+            ));
+        }
+        if multiwave.strategy_demand_only
+            && (0..2).any(|side| {
+                self.macro_for(side).is_some_and(|config| {
+                    config.posture_policy.is_some() && !config.feasible_supply
+                })
+            })
+        {
+            return Err(err(
+                "multiwave Strategy actors require feasible supply on their configured side",
+            ));
+        }
+        for (side, jobs) in multiwave.continuations.iter().enumerate() {
+            if jobs.len() > 64 {
+                return Err(err(format!(
+                    "too many schema 2 continuations for side {side}"
+                )));
+            }
+            for job in jobs {
+                if !job
+                    .not_before_tick
+                    .is_some_and(|tick| (6000..12000).contains(&tick))
+                    || !job.after.as_ref().is_some_and(Vec::is_empty)
+                    || job.require_previous_productive
+                {
+                    return Err(err(format!(
+                        "schema 2 continuation for side {side} requires a Wave 2 release (6000..11999) and explicit independent after: []"
+                    )));
+                }
+                if matches!(&job.siting, Some(OpeningSitePolicy::SafePower { .. })) {
+                    return Err(err(
+                        "SafePower is only supported in the mandatory bootstrap",
+                    ));
+                }
+            }
+        }
+        for (side, probe) in multiwave.probes.iter().enumerate() {
+            let Some(probe) = probe else { continue };
+            let feasible_supply = self
+                .macro_for(side)
+                .is_some_and(|config| config.feasible_supply);
+            let (available, action_count) = match probe.layer {
+                MultiwaveLayer::Quartermaster => (
+                    self.investment_for(side).is_some(),
+                    opening_investment::ACTION_COUNT,
+                ),
+                MultiwaveLayer::Operations => (
+                    self.operations && feasible_supply,
+                    operations_policy::ACTION_COUNT,
+                ),
+                MultiwaveLayer::Strategy => (
+                    self.operations && feasible_supply && multiwave.strategy_demand_only,
+                    strategy_policy::ACTION_COUNT,
+                ),
+            };
+            if !available
+                || probe.action >= action_count
+                || strategic_opening::multiwave_window_end(probe.tick).is_none()
+            {
+                return Err(err(format!("invalid schema 2 probe for side {side}")));
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn validate_multiwave_investment_bound(
+        &self,
+        interval_ticks: u64,
+        refill_allowance: Option<u64>,
+    ) -> Result<(), AdapterError> {
+        use crate::opening::investment_refill_budget::{RefillBudget, periodic_upper_bound};
+        let periodic = periodic_upper_bound(self.max_ticks, interval_ticks).map_err(err)?;
+        // Keep the existing independent limit on event wakes. The longer
+        // horizon has its own combined periodic and wake trace budget.
+        RefillBudget::new(refill_allowance).map_err(err)?;
+        if periodic
+            .checked_add(refill_allowance.unwrap_or(0))
+            .is_none_or(|total| total > INVESTMENT_RECORD_LIMIT as u64)
+        {
+            return Err(err(format!(
+                "schema 2 investment trace exceeds {INVESTMENT_RECORD_LIMIT} bounded decision opportunities"
+            )));
+        }
+        Ok(())
+    }
+}

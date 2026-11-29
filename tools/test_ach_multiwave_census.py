@@ -1,0 +1,193 @@
+import json
+import unittest
+from unittest.mock import patch
+
+from tools import ach_multiwave_census as census
+from tools.audit_operations_delivery import audit_source_trace
+
+
+def poll(tick, mask, baseline=0, action=None, inputs=(0.5,)):
+    return {"tick": tick, "mask": mask, "baseline": baseline,
+            "action": baseline if action is None else action, "inputs": list(inputs)}
+
+
+class MultiwaveCensusTests(unittest.TestCase):
+    def test_wave_boundaries(self):
+        self.assertEqual([census.wave(tick) for tick in (0, 5999, 6000, 11999, 12000,
+                                                        16499, 16500, 17999)],
+                         ["wave1", "wave1", "wave2", "wave2", "wave3", "wave3", "settlement", "settlement"])
+        with self.assertRaises(ValueError):
+            census.wave(18000)
+
+    def test_distinct_later_admission_required_for_second_wave(self):
+        jobs = [{"job": 1, "admitted_tick": 300, "consumed_tick": 5999},
+                {"job": 2, "admitted_tick": 5990, "consumed_tick": 6060},
+                {"job": 3, "admitted_tick": 6000, "consumed_tick": 11999},
+                {"job": 4, "admitted_tick": 8100, "consumed_tick": 12000}]
+        self.assertEqual(census.wave_evidence(jobs)["wave2"]["same_wave_jobs"], [3])
+        self.assertEqual(census.wave_evidence(jobs)["wave2"]["consumed_jobs"], [2, 3])
+        self.assertEqual(census.wave_evidence(jobs)["wave1"]["same_wave_jobs"], [1])
+
+    def test_colegality_counts_the_real_actions_not_only_defer_or_recon(self):
+        quartermaster = census.poll_summary("quartermaster", [
+            poll(6000, [True, True, False, False]),
+            poll(7000, [True, True, True, True]),
+            poll(16500, [True, False, True, True]),
+        ])
+        self.assertEqual(quartermaster["wave2"]["free"], 2)
+        self.assertEqual(quartermaster["wave2"]["colegal_polls"], 1)
+        self.assertEqual(quartermaster["wave2"]["colegal"],
+                         {"mex+power": 1, "mex+llt": 1, "power+llt": 1})
+        operations = census.poll_summary("operations", [
+            poll(9000, [True, False, False, False, True]),
+            poll(9300, [True, True, True, False, False]),
+        ])
+        self.assertEqual(operations["wave2"]["free"], 2)
+        self.assertEqual(operations["wave2"]["colegal"]["defend_urgent+defend_secondary"], 1)
+        self.assertEqual(operations["wave2"]["colegal"]["defer+defend_urgent"], 1)
+        self.assertEqual(operations["wave2"]["multiobjective"], 1)
+
+    def test_worst_seed_ceiling_separates_inconsistent_or_unmeasured_alternatives(self):
+        cases = [{"geometry": "open", "seed": i} for i in (1, 2, 3)]
+        cases += [{"geometry": "split", "seed": i} for i in (4, 5, 6)]
+        choices = []
+        for case, gain in zip(cases, [0.8, 0.2, 0.1, 2.0, 3.0, 4.0]):
+            seed = case["seed"]
+            decision = poll(7000, [True, True, True, False], inputs=(0.6 if seed == 6 else 0.5,))
+            choices.append(dict(case, decision=decision, action=1, eligible=seed != 5,
+                                gain=gain, audit_verified=seed != 5))
+        report = census.headroom(cases, choices)
+        self.assertAlmostEqual(report["per_case_ceiling"], (0.8 + 0.2 + 0.1 + 2.0 + 4.0) / 6)
+        self.assertAlmostEqual(report["worst_seed_consistent_ceiling"], 0.05)
+        self.assertEqual(report["positive_replicated_geometries"], 1)
+        self.assertEqual(report["positive_geometries"], 2)
+
+    def test_unsafe_repetition_invalidates_an_observation_group(self):
+        cases = [{"geometry": "open", "seed": i} for i in (1, 2, 3)]
+        decision = poll(7000, [True, True, True, False])
+        choices = [dict(case, decision=decision, action=1, eligible=True,
+                        gain=0.2, audit_verified=True) for case in cases]
+        choices.append(dict(choices[-1], eligible=False, gain=-0.6))
+        report = census.headroom(cases, choices)
+        self.assertEqual(report["worst_seed_consistent_ceiling"], 0)
+
+    def test_consumption_uses_the_matching_post_effect_report(self):
+        mission = {"id": 7, "revision": 0}
+        source = {"scope": {"mission": mission}, "observed_at": 6410, "sequence": 1}
+        report = {"report": {"mission": mission}, "sequence": 1, "observed_at": 6410}
+        delivery = {"outcome": "Arrived", "product": {"job": 9}, "binding": {"mission": mission}}
+        decision = {"delivery": delivery, "report_source": source, "sequenced_report": report,
+                    "report_rejected": False, "delivery_rejected": False}
+        events = [{"tick": 6010, "kind": "admission", "fact": {"job": 9, "binding": delivery["binding"]}},
+                  {"tick": 6011, "kind": "payment", "fact": {"job": 9}},
+                  {"tick": 6405, "kind": "effect", "fact": {"job": 9}},
+                  {"tick": 6409, "kind": "decision", "fact": {"platoon": 1, "decision": decision}},
+                  {"tick": 6410, "kind": "report", "fact": {"platoon": 1, "report": report, "source": source}},
+                  {"tick": 6420, "kind": "decision", "fact": {"platoon": 1, "decision": decision}}]
+        self.assertEqual(census.paid_consumptions({"events": events}, [9])[0]["consumed_tick"], 6420)
+        with self.assertRaises(ValueError):
+            census.paid_consumptions({"events": events[:-1]}, [9])
+
+    def test_schema_two_source_bound_is_additive(self):
+        candidate = {"tick": 1, "kind": "candidate", "fact": {"front": "recon", "objective": "1",
+                                                               "target": None, "evidence": "anonymous"}}
+        trace = {"schema": "operations-delivery-v1", "evidence_class": "opening_host_source",
+                 "last_tick": 17999, "overflow": False, "events": [candidate] * 1025}
+        self.assertEqual(audit_source_trace(json.dumps(trace).encode())["reason"], "invalid source event bound")
+        trace["schema"] = "operations-delivery-v2"
+        self.assertEqual(audit_source_trace(json.dumps(trace).encode())["reason"], "missing two actor-visible mission fronts")
+        short = dict(trace, last_tick=12000)
+        self.assertEqual(audit_source_trace(json.dumps(short).encode())["reason"],
+                         "source trace ended before the full schema 2 horizon")
+        trace["events"] *= 4
+        self.assertEqual(audit_source_trace(json.dumps(trace).encode())["reason"], "invalid source event bound")
+
+    def test_strategy_probe_changes_only_demand(self):
+        base = {"posture": "apply_pressure", "caps": {"metal": 40}, "defense_priority": 140,
+                "raid_priority": 180, "revision": 4, "defense_demand_multiplier": 1.0,
+                "raid_demand_multiplier": 1.5}
+        before = {"intent": base, "tick": 7000}
+        after = dict(before, multiwave_demand={"defense_multiplier": 1.0, "raid_multiplier": 0.25,
+                                              "expires": 12000})
+        self.assertTrue(census.strategy_effect(before, after))
+        self.assertFalse(census.strategy_effect(before, {"intent": dict(after["intent"], raid_priority=60)}))
+        self.assertFalse(census.strategy_effect(before, before))
+        self.assertFalse(census.strategy_effect(before, dict(after, multiwave_demand=dict(
+            after["multiwave_demand"], expires=12001))))
+
+    def test_operations_probe_requires_a_new_paid_delivered_signature(self):
+        paid = {"admitted_tick": 7500, "mission_objective": "12", "mission_kind": "raid",
+                "mission_target": 34, "definition": "armrock", "job": 1}
+        after = {"probe_applied": True, "overrides_script": True, "selected_objective": 12, "action": 3}
+        self.assertTrue(census.operations_effect(7000, after, [], [paid]))
+        self.assertFalse(census.operations_effect(7000, after, [paid], [dict(paid, job=2)]))
+        self.assertFalse(census.operations_effect(7000, after, [], [dict(paid, mission_objective="1")]))
+
+    def test_probe_plan_prefers_exact_shared_observations(self):
+        reports = []
+        for index in range(3):
+            early = poll(6100, [True, True, True, False], inputs=(0.2 + index,))
+            shared = poll(7100, [True, True, True, False])
+            reports.append({"case_id": f"s{index}", "geometry": "open-1", "seed": index,
+                            "polls": {"quartermaster": [early, shared], "operations": [], "strategy": []}})
+        plan = census.probe_schedule(reports)
+        self.assertEqual(len(plan), 6)
+        self.assertEqual({row["tick"] for row in plan}, {7100})
+        self.assertTrue(all(row["common_observation"] for row in plan))
+
+    def test_unscored_baseline_audits_without_inventing_a_reward(self):
+        economy = {f"{resource}_{key}": 0 for resource in ("metal", "energy")
+                   for key in ("generated", "spent", "overflow", "stored")}
+        result = {"name": "test", "seed": 53, "ticks": 18000,
+                  "referee": {"native_combat_enabled": True, "casualties": [], "unattributed_casualties": []},
+                  "sides": [{"side": side, "units": [], "jobs": [], "objectives": [], "temporal_score": None,
+                             "economy": economy, "initial_resources": {"metal": 0, "energy": 0}}
+                            for side in (0, 1)]}
+        summary = census.unscored_summary(result, {"name": "test", "seed": 53, "max_ticks": 18000}, "test.json")
+        self.assertIsNone(summary["score"])
+        self.assertEqual(summary["audit"]["disposition"], "incomplete")
+        self.assertEqual(summary["resource_violations"], [])
+
+    def test_independent_failure_preserves_verified_wave_evidence(self):
+        trace = {"schema": "operations-delivery-v2", "last_tick": 17999, "overflow": False}
+        side = {"side": 0, "jobs": [], "capability_supply": {"observed_delivery": {"source_trace": trace}}}
+        side["macro_strategy"] = {"multiwave_operations_polls": [poll(3000, [True, True, True, False, False])]}
+        result = {"schema_version": 2, "ticks": 18000, "sides": [side]}
+        summary = {"audit": {"disposition": "verified", "delivered_jobs": [12]}, "resource_violations": [],
+                   "strategy_records_truncated": False, "unresolved_objective_targets": [["protect_until", 17]]}
+        paid = [{"job": 12, "admitted_tick": 3572, "consumed_tick": 5119}]
+        with patch.object(census, "paid_consumptions", return_value=paid):
+            report = census.audit_run(result, summary, {})
+        self.assertFalse(report["layout_valid"])
+        self.assertEqual(report["waves"]["wave1"]["same_wave_jobs"], [12])
+        self.assertIn("Operations has no multi-objective combat polls in Wave 2 or Wave 3", report["failures"])
+
+    def test_schema_two_protect_until_retains_later_destroyed_paid_site(self):
+        deadline, destroyed = 12841, 13334
+        site = {"frame": 17, "definition": "armmex", "requested_position": {"x": 816, "z": 1760},
+                "completed_tick": 9462, "activated": True, "state": "lost"}
+        sides = [{"side": 0, "units": [], "jobs": [site]}, {"side": 1, "units": [], "jobs": []}]
+        goal = {"kind": "protect_until", "target": 17, "tick": deadline}
+        objectives = [{"physical_success": True, "mission": {"success": goal}}]
+        casualty = {"side": 0, "unit": 17, "tick": destroyed, "definition": "armmex",
+                    "role": "structure", "was_active": True}
+        destruction = {"unit": 17, "tick": destroyed}
+
+        def resolve(schema=2, killed=destruction, death=casualty):
+            return census.physical_objective_evidence(
+                sides, objectives, scenario={"schema_version": schema}, casualties=[death], destructions=[killed],
+            )
+
+        unresolved = ([], [("protect_until", 17)])
+        self.assertEqual(resolve(), ([("protect_until", 0, "armmex", 816, 1760)], []))
+        self.assertEqual(resolve(schema=1), unresolved)
+        self.assertEqual(resolve(killed=dict(destruction, tick=deadline), death=dict(casualty, tick=deadline)), unresolved)
+        self.assertEqual(resolve(killed=dict(destruction, tick=destroyed + 1)), unresolved)
+        self.assertEqual(resolve(death=dict(casualty, definition="armllt")), unresolved)
+        self.assertEqual(resolve(death=dict(casualty, side=1)), unresolved)
+        site["activated"] = False
+        self.assertEqual(resolve(), unresolved)
+
+
+if __name__ == "__main__":
+    unittest.main()

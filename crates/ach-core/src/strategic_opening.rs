@@ -1,9 +1,13 @@
 //! Strategy arbitration over one existing lifetime authorization.
 use crate::policy::DensePolicy;
-use crate::strategy_policy::{self, StrategyPolicyContext, StrategyPolicyDecision};
+use crate::strategy_policy::{self, StrategyPolicyContext, StrategyPolicyDecision, StrategySelection};
 use crate::{AuthorizationId, CoreError, JobId, ResourceAmount, Tick};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+
+mod multiwave;
+use multiwave::{DemandOnly, demand_multipliers};
+pub use multiwave::{MULTIWAVE_TICKS, MultiwaveDemand, multiwave_window_end};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -209,6 +213,8 @@ pub struct StrategicDecision {
     pub charges: CategoryAmounts,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub policy: Option<StrategyPolicyDecision>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub multiwave_demand: Option<MultiwaveDemand>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -248,6 +254,7 @@ struct Charge {
 #[derive(Clone)]
 pub struct StrategicController {
     config: StrategicOpeningConfig,
+    multiwave_demand_only: Option<DemandOnly>,
     intent: Option<StrategicIntent>,
     records: Vec<StrategicDecision>,
     truncated: bool,
@@ -272,6 +279,7 @@ impl StrategicController {
         config.validate()?;
         Ok(Self {
             config,
+            multiwave_demand_only: None,
             intent: None,
             records: vec![],
             truncated: false,
@@ -294,6 +302,28 @@ impl StrategicController {
     }
     pub fn intent(&self) -> Option<&StrategicIntent> {
         self.intent.as_ref()
+    }
+    /// Keep budget caps, priorities, and posture scripted. Only Operations
+    /// may consume the bounded demand projection returned by this controller.
+    pub fn enable_multiwave_demand_only(&mut self, probe: Option<(Tick, usize)>) -> Result<(), CoreError> {
+        if self.last_tick.is_some()
+            || self.multiwave_demand_only.is_some()
+            || probe.is_some_and(|(tick, action)| {
+                action >= strategy_policy::ACTION_COUNT || multiwave_window_end(tick).is_none()
+            })
+        {
+            return Err(CoreError::InvalidInput);
+        }
+        if self.config.posture_policy.is_none() {
+            self.config.posture_policy = Some(strategy_policy::identity_model()?);
+        }
+        let mut mode = DemandOnly::default();
+        mode.probe = probe;
+        self.multiwave_demand_only = Some(mode);
+        Ok(())
+    }
+    pub fn multiwave_demand(&self, tick: Tick) -> Option<MultiwaveDemand> {
+        self.multiwave_demand_only.as_ref()?.active(tick)
     }
     pub fn records(&self) -> &[StrategicDecision] {
         &self.records
@@ -446,6 +476,7 @@ impl StrategicController {
             return Err(CoreError::StaleRevision);
         }
         if !valid_input(&input)
+            || (self.multiwave_demand_only.is_some() && input.horizon != Tick(MULTIWAVE_TICKS))
             || (!self.config.bootstrap_economy && input.bootstrap_economy.is_some())
             || self
                 .config
@@ -521,6 +552,9 @@ impl StrategicController {
             None
         };
         if let Some((reason, admission_reason)) = deferred {
+            if let Some(mode) = &mut self.multiwave_demand_only {
+                mode.revoke();
+            }
             self.blocked = Some(admission_reason);
             return Ok(self.record(input, DecisionOutcome::Deferred, reason));
         }
@@ -547,6 +581,9 @@ impl StrategicController {
         let emergency = input.urgent_defense
             || (candidate == StrategicPosture::RecoverEnergy
                 && input.stocks.energy <= (-input.net_energy_flow * 2.).max(1.));
+        if emergency && let Some(mode) = &mut self.multiwave_demand_only {
+            mode.revoke();
+        }
         let interrupted = emergency
             && self
                 .intent
@@ -588,7 +625,10 @@ impl StrategicController {
                         dwell_ticks,
                         minimum_hold_ticks: self.config.minimum_posture_hold_ticks,
                         baseline: posture,
-                        forced: emergency || locked || early_economy,
+                        forced: emergency || locked || early_economy
+                            || self.multiwave_demand_only.as_ref().is_some_and(|mode| !mode.can_select(input.tick)),
+                        selection: self.multiwave_demand_only.as_ref().map_or(
+                            StrategySelection::Model, |mode| mode.selection(input.tick)),
                     },
                     sample,
                 )
@@ -603,6 +643,7 @@ impl StrategicController {
         };
         if let Some(decision) = &policy
             && decision.action != decision.baseline
+            && self.multiwave_demand_only.is_none()
         {
             posture = strategy_policy::POSTURES[decision.action];
             reason = StrategicReason::LearnedPolicy;
@@ -620,18 +661,13 @@ impl StrategicController {
                 .ok_or(CoreError::InvalidInput)
         })?;
         let free = input.lifetime_limit.minus(protected_used);
-        let (
-            economy_share,
-            defense_priority,
-            raid_priority,
-            defense_demand_multiplier,
-            raid_demand_multiplier,
-        ) = match posture {
-            StrategicPosture::ExpandEconomy => (0.75, 120, 80, 1., 0.5),
-            StrategicPosture::ReinforceDefense => (0.25, 200, 100, 1.5, 0.5),
-            StrategicPosture::ApplyPressure => (0.25, 140, 180, 1., 1.5),
-            StrategicPosture::RecoverEnergy => (1., 180, 60, 1., 0.25),
+        let (economy_share, defense_priority, raid_priority) = match posture {
+            StrategicPosture::ExpandEconomy => (0.75, 120, 80),
+            StrategicPosture::ReinforceDefense => (0.25, 200, 100),
+            StrategicPosture::ApplyPressure => (0.25, 140, 180),
+            StrategicPosture::RecoverEnergy => (1., 180, 60),
         };
+        let (defense_demand_multiplier, raid_demand_multiplier) = demand_multipliers(posture);
         let caps = CategoryAmounts {
             economy: charges.economy.plus(free.scale(if early_economy {
                 1.
@@ -663,6 +699,9 @@ impl StrategicController {
             raid_demand_multiplier,
             caps,
         });
+        if let (Some(mode), Some(decision)) = (&mut self.multiwave_demand_only, &policy) {
+            mode.accept(decision);
+        }
         self.decision_tick = Some(input.tick);
         if changed {
             self.posture_since = Some(input.tick);
@@ -835,6 +874,7 @@ impl StrategicController {
             outcome,
             reason,
             intent: self.intent.clone(),
+            multiwave_demand: self.multiwave_demand(input.tick),
             input,
             charges: self.current_charges(),
             policy,

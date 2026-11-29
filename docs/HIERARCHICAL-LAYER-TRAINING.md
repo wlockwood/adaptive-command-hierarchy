@@ -195,6 +195,16 @@ The remaining work extends this single cycle into a multi-layer loop. [`resilien
 - Add `--full-duration` to include the original authored training and development engagements alongside the short projections. The original positions and horizons stay intact. Selection retains referee objectives and controller completions on the full-duration development cases before the matched transfer check.
 - The matched opening gate compares successful protected objectives by owner, definition, and position. For destroyed structures it uses the completed enemy construction receipt and requested site. Unresolved target identities prevent publication. Native identifiers remain in each arm's original mission and delivery evidence.
 
+### Ten-minute native grounding
+
+An opening with `schema_version: 2` runs exactly 18,000 MiniBAR ticks at 30 Hz. Its first two production windows end at ticks 6000 and 12000. The defend or raid response runs through tick 16499, followed by delivery settlement and final scoring. Existing schema 1 openings keep their 9,000-tick maximum and original delivery wire.
+
+Set `multiwave.strategy_demand_only` to let a side's Strategy actor adjust the two Operations demand multipliers. The side needs feasible supply and a Strategy controller. Each production or response window can accept one legal override. The override expires at the window boundary and revokes when Strategy loses valid accounting or an emergency takes precedence. Scripted posture, priorities, budget caps, and existing authority still govern the match. An exact-tick diagnostic probe goes in `multiwave.probes[side]` with a `layer`, `tick`, and action index. Use an identity checkpoint for every untargeted layer and retain the original legal mask and native execution evidence.
+
+Put paid second-wave work such as a factory constructor in `multiwave.continuations[side]`. These jobs use a `not_before_tick` in `6000..11999` and an explicit empty `after` list. The host releases them into ordinary production or construction under the original budget, producer, and admission checks. They stay outside the mandatory bootstrap so late work can start without postponing the first military wave.
+
+Use [`ach_multiwave_census.py`](../tools/ach_multiwave_census.py) with the capture-enabled `ach-opening` executable. `collect` registers exposed identity games from a pinned scenario manifest. A valid case needs a paid military job admitted and consumed within each of the first two production windows, a verified full-run delivery audit, conserved resources, and free choices from all three layers. The `plan` and `probe` commands freeze and execute counterfactual choices on valid cases. Compare the measured per-case ceiling with the gain that survives across sibling seeds before selecting a layer for training. Keep fresh qualification scenarios outside this diagnostic manifest.
+
 ### Current Building Blocks vs. Missing Pieces
 - **Already Built:**
   - Unattended guardian, atomic checkpoint promotion, lineage audits, and disk/time budgets ([`tools/resilient_training.py`](../tools/resilient_training.py), [`tools/audit_training_lineage.py`](../tools/audit_training_lineage.py)).

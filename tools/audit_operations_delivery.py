@@ -9,6 +9,7 @@ from pathlib import Path
 
 
 SCHEMA = "operations-delivery-v1"
+MULTIWAVE_SOURCE_SCHEMA = "operations-delivery-v2"
 MAX_TRACE_BYTES = 16 * 1024 * 1024
 MAX_EVENTS = 32_768
 METRICS = ("first_effect_tick", "losses", "mission_churn")
@@ -613,12 +614,16 @@ def audit_source_trace(trace_bytes):
     try:
         require(len(trace_bytes) <= MAX_TRACE_BYTES, "source trace exceeds byte bound")
         trace = object_from(trace_bytes)
-        require(trace["schema"] == SCHEMA and trace["evidence_class"] == "opening_host_source",
+        schema = trace["schema"]
+        require(schema in (SCHEMA, MULTIWAVE_SOURCE_SCHEMA) and trace["evidence_class"] == "opening_host_source",
                 "unsupported source trace schema or evidence class")
         complete(trace["overflow"] is False, "source trace overflowed")
         require(integer(trace["last_tick"]), "invalid terminal observation tick")
+        if schema == MULTIWAVE_SOURCE_SCHEMA:
+            complete(trace["last_tick"] in (17999, 18000), "source trace ended before the full schema 2 horizon")
         events = trace["events"]
-        require(isinstance(events, list) and len(events) <= 1024, "invalid source event bound")
+        limit = 4096 if schema == MULTIWAVE_SOURCE_SCHEMA else 1024
+        require(isinstance(events, list) and len(events) <= limit, "invalid source event bound")
         candidates, missions, requests, work, reports = {}, {}, {}, {}, {}
         fronts = {}
         witnessed = []

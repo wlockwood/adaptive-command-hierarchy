@@ -1,0 +1,761 @@
+"""Audit and collect exposed schema 2 MiniBAR diagnostics."""
+
+from __future__ import annotations
+
+import argparse
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from itertools import combinations
+import math
+import os
+from pathlib import Path
+import struct
+import sys
+import time
+
+if __package__:
+    from .ach_hierarchical_campaign import run_command
+    from .ach_hierarchical_grounding import (execute_matrix, physical_objective_evidence, read,
+                                             resource_violations, sha256, summarize)
+    from .audit_operations_delivery import MULTIWAVE_SOURCE_SCHEMA, audit_source_trace
+    from .overnight_fixed_training import persist, raw
+    from .prepare_squad_grounding_panel import map_geometry_sha256
+else:
+    from ach_hierarchical_campaign import run_command
+    from ach_hierarchical_grounding import (execute_matrix, physical_objective_evidence, read,
+                                            resource_violations, sha256, summarize)
+    from audit_operations_delivery import MULTIWAVE_SOURCE_SCHEMA, audit_source_trace
+    from overnight_fixed_training import persist, raw
+    from prepare_squad_grounding_panel import map_geometry_sha256
+
+
+ROOT = Path(__file__).resolve().parents[1]
+RUNS = Path("E:/ach/runs")
+HORIZON = 18_000
+WAVES = {"wave1": (0, 6000), "wave2": (6000, 12000),
+         "wave3": (12000, 16500), "settlement": (16500, HORIZON)}
+ACTIONS = {
+    "quartermaster": ("defer", "mex", "power", "llt"),
+    "operations": ("defer", "defend_urgent", "defend_secondary", "raid_primary", "recon"),
+    "strategy": ("expand_economy", "reinforce_defense", "apply_pressure", "recover_energy"),
+}
+FAMILIES = {"open", "corridor", "split-lane", "contested-resource"}
+EPSILON = 1e-6
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def wave(tick):
+    for name, (start, stop) in WAVES.items():
+        if type(tick) is int and start <= tick < stop:
+            return name
+    raise ValueError(f"tick outside the schema 2 horizon: {tick}")
+
+
+def wave_evidence(jobs):
+    report = {name: {"admitted_jobs": [], "consumed_jobs": [], "same_wave_jobs": []}
+              for name in WAVES}
+    for row in jobs:
+        admitted = wave(row["admitted_tick"])
+        consumed = wave(row["consumed_tick"])
+        job = row["job"]
+        report[admitted]["admitted_jobs"].append(job)
+        report[consumed]["consumed_jobs"].append(job)
+        if admitted == consumed:
+            report[consumed]["same_wave_jobs"].append(job)
+    return report
+
+
+def paid_consumptions(trace, delivered_jobs):
+    """Recover consumption ticks from a source trace already verified by the auditor."""
+    ids = set(delivered_jobs)
+    jobs, reports, consumed, missions = {}, {}, {}, {}
+    for event in trace["events"]:
+        kind, tick, fact = (event[field] for field in ("kind", "tick", "fact"))
+        if kind == "mission":
+            order = fact["order"]
+            missions[order["id"], order["revision"]] = fact
+        elif kind in ("admission", "payment", "effect") and fact["job"] in ids:
+            row = jobs.setdefault(fact["job"], {"job": fact["job"]})
+            field = {"admission": "admitted_tick", "payment": "paid_tick", "effect": "effect_tick"}[kind]
+            row.setdefault(field, tick)
+            if kind == "admission":
+                row["binding"] = fact["binding"]
+                row["definition"] = fact.get("definition")
+                mission = fact["binding"]["mission"]
+                registered = missions.get((mission["id"], mission["revision"]))
+                if registered:
+                    row["mission_objective"] = registered["objective"]
+                    row["mission_kind"] = registered["order"]["kind"]
+                    row["mission_target"] = registered["order"]["target"]
+        elif kind == "report":
+            report, source = fact["report"], fact["source"]
+            if source and source["observed_at"] == report["observed_at"] and source["sequence"] == report["sequence"]:
+                mission = report["report"]["mission"]
+                reports[fact["platoon"], mission["id"], mission["revision"], report["sequence"]] = report, source
+        elif kind == "decision":
+            decision = fact["decision"]
+            delivery, source = decision["delivery"], decision["report_source"]
+            if (not delivery or delivery["outcome"] != "Arrived" or not source
+                    or decision["report_rejected"] or decision["delivery_rejected"]):
+                continue
+            job = delivery["product"]["job"]
+            if job not in ids or job in consumed or job not in jobs:
+                continue
+            mission = source["scope"]["mission"]
+            key = fact["platoon"], mission["id"], mission["revision"], source["sequence"]
+            row = jobs[job]
+            if ("effect_tick" in row and "paid_tick" in row
+                    and row["effect_tick"] < source["observed_at"] <= tick
+                    and reports.get(key) == (decision["sequenced_report"], source)
+                    and delivery["binding"]["mission"] == row["binding"]["mission"]):
+                consumed[job] = dict(row, consumed_tick=tick)
+    require(consumed.keys() == ids, "verified paid deliveries lack matching consumption ticks")
+    return sorted(consumed.values(), key=lambda row: (row["consumed_tick"], row["job"]))
+
+
+def poll_summary(layer, polls):
+    labels = ACTIONS[layer]
+    first_action = 1 if layer == "quartermaster" else 0
+    comparisons = list(combinations(range(first_action, 4), 2))
+    report = {name: {"polls": 0, "free": 0, "overrides": 0, "multiobjective": 0, "colegal_polls": 0,
+                     "colegal": {f"{labels[a]}+{labels[b]}": 0 for a, b in comparisons}}
+              for name in WAVES}
+    for poll in polls:
+        row = report[wave(poll["tick"])]
+        mask, baseline, action = (poll[field] for field in ("mask", "baseline", "action"))
+        require(len(mask) == len(labels) and all(type(x) is bool for x in mask)
+                and all(type(a) is int and 0 <= a < len(mask) and mask[a]
+                        for a in (baseline, action)), f"invalid {layer} poll: {poll}")
+        row["polls"] += 1
+        row["free"] += sum(mask) > 1
+        row["colegal_polls"] += sum(mask[first_action:4]) > 1
+        row["overrides"] += action != baseline
+        if layer == "operations":
+            row["multiobjective"] += sum(mask[1:4]) >= 2
+        for first, second in comparisons:
+            row["colegal"][f"{labels[first]}+{labels[second]}"] += mask[first] and mask[second]
+    return report
+
+
+def observation_key(poll):
+    inputs = poll["inputs"]
+    require(bool(inputs) and all(type(x) in (int, float) and math.isfinite(x)
+                                 for x in inputs), "missing actor observation")
+    return (wave(poll["tick"]), struct.pack(f"<{len(inputs)}f", *inputs),
+            bytes(poll["mask"]), poll["baseline"])
+
+
+def headroom(cases, choices):
+    """Use identity as the fallback for unmeasured or ineligible choices."""
+    cases = {(case["geometry"], case["seed"]) for case in cases}
+    siblings = defaultdict(set)
+    for geometry, seed in cases:
+        siblings[geometry].add(seed)
+    best = dict.fromkeys(cases, 0.0)
+    action_groups = defaultdict(dict)
+    for choice in choices:
+        geometry, seed, action = (choice[key] for key in ("geometry", "seed", "action"))
+        require((geometry, seed) in best, "probe seed is outside the fixed corpus")
+        key = geometry, observation_key(choice["decision"]), action
+        matches = action_groups[key]
+        if not choice["eligible"]:
+            matches[seed] = None
+            continue
+        gain = choice["gain"]
+        require(math.isfinite(gain) and choice["audit_verified"], "unverified eligible probe")
+        best[geometry, seed] = max(best[geometry, seed], gain)
+        # Several exact equal observations can occur in one run. Use the worst
+        # measured return for that seed rather than select the best occurrence.
+        if matches.get(seed, gain) is not None:
+            matches[seed] = min(matches.get(seed, gain), gain)
+    robust = dict.fromkeys(siblings, 0.0)
+    for (geometry, _, _), matches in action_groups.items():
+        seeds = siblings[geometry]
+        if len(seeds) >= 3 and matches.keys() == seeds and None not in matches.values():
+            robust[geometry] = max(robust[geometry], min(matches.values()))
+    return {
+        "cases": len(cases), "geometries": len(siblings), "probes": len(choices),
+        "per_case_ceiling": math.fsum(best.values()) / len(cases) if cases else 0.0,
+        "worst_seed_consistent_ceiling": math.fsum(robust.values()) / len(siblings) if siblings else 0.0,
+        "positive_geometries": len({geom for (geom, _), value in best.items() if value > EPSILON}),
+        "positive_replicated_geometries": sum(value > EPSILON for value in robust.values()),
+        "audit_verified": sum(choice["audit_verified"] for choice in choices),
+        "eligible_probes": sum(choice["eligible"] for choice in choices),
+    }
+
+
+def native_polls(side):
+    macro = side.get("macro_strategy") or {}
+    investment = [dict(row, baseline=row["teacher_action"]) for row in side.get("investment_decisions", [])]
+    return {"quartermaster": investment, "operations": macro.get("multiwave_operations_polls") or [],
+            "strategy": [dict(row["policy"], intent=row.get("intent"), multiwave_demand=row.get("multiwave_demand"))
+                         for row in macro.get("decisions", []) if row.get("policy")]}
+
+
+def constructor_release(result, catalog, side):
+    trace = result.get("release_trace")
+    if not trace:
+        return {"observed": False, "releases": []}
+    jobs = {job["job"]: job["definition"] for job in side["jobs"]}
+    releases = []
+    for record in trace["products"]:
+        key = record["key"]
+        if key["side"] != side["side"] or record["engine_factory_released_tick"] is None:
+            continue
+        definition = jobs.get(key["job"])
+        kind = catalog["unit_catalog"].get(definition, {})
+        if kind.get("is_builder") and kind.get("is_mobile"):
+            tick = record["engine_factory_released_tick"]
+            releases.append({"job": key["job"], "definition": definition,
+                             "tick": tick, "wave": wave(tick) if tick < HORIZON else None})
+    return {"observed": not trace["products_dropped"], "releases": sorted(releases, key=lambda row: row["tick"])}
+
+
+def audit_run(result, summary, catalog):
+    """Validate the complete run and count independently witnessed wave leverage."""
+    require(result["schema_version"] == 2 and result["ticks"] == HORIZON,
+            "result must be a full schema 2 opening")
+    side = next(row for row in result["sides"] if row["side"] == 0)
+    supply = side.get("capability_supply") or {}
+    observed = supply.get("observed_delivery") or {}
+    trace = observed.get("source_trace") or {}
+    audit = summary["audit"]
+    failures = []
+    delivery_verified = audit["disposition"] == "verified"
+    trace_complete = (trace.get("schema") == MULTIWAVE_SOURCE_SCHEMA
+                      and trace.get("last_tick") in (HORIZON - 1, HORIZON) and not trace.get("overflow"))
+    if not delivery_verified:
+        failures.append(f"delivery audit: {audit.get('reason', audit['disposition'])}")
+    if (not trace_complete or observed.get("native_launches_truncated")
+            or side.get("operations_polls_truncated") or summary["strategy_records_truncated"]):
+        failures.append("incomplete full-run telemetry")
+    if summary["resource_violations"]:
+        failures.append("resource conservation failed")
+    if summary["unresolved_objective_targets"]:
+        failures.append("physical objective identity unresolved")
+    run_valid = not failures
+    jobs = paid_consumptions(trace, audit["delivered_jobs"]) if delivery_verified and trace_complete else []
+    waves = wave_evidence([row for row in jobs if row["consumed_tick"] < HORIZON])
+    missing_waves = [f"Wave {index}" for index in (1, 2) if not waves[f"wave{index}"]["same_wave_jobs"]]
+    if missing_waves:
+        failures.append(f"missing distinct paid jobs admitted and consumed in {' and '.join(missing_waves)}")
+    polls = native_polls(side)
+    decisions = {layer: poll_summary(layer, rows) for layer, rows in polls.items()}
+    if not any(decisions["quartermaster"]["wave2"]["colegal"].values()):
+        failures.append("Quartermaster has no co-legal Wave 2 investments")
+    if not any(decisions["operations"][name]["multiobjective"] for name in ("wave2", "wave3")):
+        failures.append("Operations has no multi-objective combat polls in Wave 2 or Wave 3")
+    if not any(decisions["strategy"][name]["free"] for name in ("wave2", "wave3")):
+        failures.append("Strategy has no non-trivial Wave 2 or Wave 3 decisions")
+    paid_investments = [job["job"] for job in side["jobs"] if any(job["spent"].values())]
+    return {"layout_valid": not failures, "run_valid": run_valid, "failures": failures,
+            "paid_consumptions": jobs, "paid_investments": paid_investments,
+            "waves": waves, "poll_counts": decisions, "polls": polls,
+            "constructor_release": constructor_release(result, catalog, side), "summary": summary}
+
+
+def unscored_summary(result, scenario, result_path):
+    require((result["name"], result["seed"], result["ticks"]) ==
+            (scenario["name"], scenario["seed"], scenario["max_ticks"]), "result and consumed scenario differ")
+    sides = sorted(result["sides"], key=lambda side: side["side"])
+    referee = result["referee"]
+    require([side["side"] for side in sides] == [0, 1] and referee["native_combat_enabled"],
+            "expected two native combat sides")
+    side = sides[0]
+    supply = side.get("capability_supply") or {}
+    observed = supply.get("observed_delivery") or {}
+    trace = observed.get("source_trace")
+    audit = audit_source_trace(raw(trace)) if trace else {"disposition": "incomplete", "reason": "missing source trace"}
+    if trace and not observed["native_launch_capture_available"]:
+        audit = {"disposition": "incomplete", "reason": "native launch capture unavailable", "source_audit": audit}
+    if supply.get("records_truncated") or observed.get("truncated") or referee["unattributed_casualties"]:
+        audit = {"disposition": "incomplete", "reason": "truncated delivery records or unattributed casualties",
+                 "source_audit": audit}
+    goals, unresolved = physical_objective_evidence(sides, side["objectives"], scenario=scenario,
+                                                    casualties=referee["casualties"],
+                                                    destructions=referee.get("destructions", ()))
+    return {"audit": audit, "successful_objectives": goals, "unresolved_objective_targets": unresolved,
+            "resource_violations": resource_violations(sides), "score": None, "result": str(result_path),
+            "strategy_records_truncated": (side.get("macro_strategy") or {}).get("records_truncated", False)}
+
+
+def scan_result(result_path, scenario, catalog, output, summary=None):
+    result = read(result_path)
+    if summary is None:
+        side = next(row for row in result["sides"] if row["side"] == 0)
+        summary = (unscored_summary(result, scenario, result_path) if side["temporal_score"] is None
+                   else summarize(result_path, scenario, output))
+    return audit_run(result, summary, catalog)
+
+
+def safe_asset(parent, rel, digest):
+    path = (parent / rel).resolve(strict=True)
+    require(not Path(rel).is_absolute() and path.is_relative_to(parent), f"case input escapes corpus: {rel}")
+    require(sha256(path) == digest, f"case input changed: {path}")
+    return path
+
+
+def load_corpus(path):
+    manifest = read(path)
+    require(manifest["schema"] == "ach-multiwave-corpus-v1" and manifest["opening_schema"] == 2
+            and manifest["max_ticks"] == HORIZON and manifest["diagnostic_only"] is True,
+            "expected a diagnostic-only schema 2 corpus")
+    cases, pins, seeds = {}, {path: sha256(path)}, set()
+    geometry_splits = {}
+    for row in manifest["cases"]:
+        name = row["case_id"]
+        require(name and name not in cases and name.replace("-", "").replace("_", "").isalnum(),
+                "invalid or repeated case identifier")
+        require(row["family"] in FAMILIES and row["split"] in ("scout", "training", "development"),
+                "invalid diagnostic family or split")
+        assets = {key: safe_asset(path.parent, row[key], row[f"{key}_sha256"])
+                  for key in ("scenario", "map", "catalog")}
+        geometry = map_geometry_sha256(read(assets["map"]))
+        require(geometry == row["map_geometry_sha256"], f"case geometry differs: {name}")
+        require(geometry_splits.setdefault(geometry, row["split"]) == row["split"], "corpus geometry crosses data splits")
+        require(type(row["seed"]) is int and row["seed"] not in seeds, "corpus seeds repeat")
+        seeds.add(row["seed"])
+        scenario = read(assets["scenario"])
+        opts = scenario.get("multiwave") or {}
+        require(scenario["schema_version"] == 2 and scenario["max_ticks"] == HORIZON
+                and scenario["seed"] == row["seed"] and scenario["observed_capability_delivery"] is True
+                and not scenario["capture_replay"] and not any(opts.get("probes", [])),
+                f"invalid schema 2 baseline scenario: {name}")
+        for key in ("map", "catalog"):
+            require((assets["scenario"].parent / scenario[f"{key}_path"]).resolve() == assets[key],
+                    f"scenario {key} path differs: {name}")
+            scenario[f"{key}_path"] = str(assets[key])
+        cases[name] = {"meta": row, "geometry": geometry, "scenario": scenario, "assets": assets}
+        pins.update((asset, row[f"{key}_sha256"]) for key, asset in assets.items())
+    require(bool(cases), "empty diagnostic corpus")
+    return cases, pins
+
+
+def diagnostics_path(path):
+    path = path.resolve()
+    require(path.is_relative_to(RUNS.resolve()) and path != RUNS.resolve(),
+            f"diagnostic artifacts must stay under {RUNS}")
+    relative = path.relative_to(RUNS.resolve())
+    require(not any("sealed" in part.lower() or "qualification" in part.lower() for part in relative.parts),
+            f"expected an exposed diagnostic artifact: {path}")
+    return path
+
+
+def verify_pins(pins):
+    for path, expected in pins.items():
+        require(sha256(path) == expected, f"pinned diagnostic input changed: {path}")
+
+
+def strategy_effect(before, after):
+    prior, actual = before.get("intent"), after.get("intent")
+    override = after.get("multiwave_demand")
+    stop = WAVES[wave(before["tick"])][1]
+    return bool(prior and prior == actual and override and before["tick"] < override["expires"] <= stop
+                and any(prior[f"{front}_demand_multiplier"] != override[f"{front}_multiplier"]
+                        for front in ("defense", "raid")))
+
+
+def operations_effect(tick, after, identity_jobs, probe_jobs):
+    if not after.get("probe_applied") or not after.get("overrides_script"):
+        return False
+
+    def paid(jobs):
+        return Counter((row["mission_kind"], row["mission_target"], row["definition"], str(row["mission_objective"]))
+                       for row in jobs if row["admitted_tick"] >= tick)
+
+    baseline, candidate = paid(identity_jobs), paid(probe_jobs)
+    if after["action"] == 0:
+        return candidate != baseline
+    return any(key[3] == str(after["selected_objective"]) for key in candidate - baseline)
+
+
+def source_prefix(path, tick):
+    side = next(row for row in read(Path(path))["sides"] if row["side"] == 0)
+    trace = side["capability_supply"]["observed_delivery"]["source_trace"]
+    return [event for event in trace["events"] if event["tick"] < tick]
+
+
+def compare_probe(identity, probe, request, before):
+    layer, tick, action = (request[key] for key in ("layer", "tick", "action"))
+    matches = [record for record in probe["polls"][layer] if record["tick"] == tick
+               and observation_key(record) == observation_key(before) and record["action"] == action]
+    exact = len(matches) == 1 and action != before["baseline"]
+    control, altered = (record["summary"] for record in (identity, probe))
+    audit_verified = altered["audit"]["disposition"] == "verified"
+    prefix = exact and audit_verified and source_prefix(control["result"], tick) == source_prefix(altered["result"], tick)
+    overrides = [(name, row["tick"], row["action"]) for name, rows in probe["polls"].items()
+                 for row in rows if row["action"] != row["baseline"]]
+    single_override = overrides == [(layer, tick, action)]
+    effective = False
+    if prefix and single_override and probe["run_valid"]:
+        after = matches[0]
+        if layer == "strategy":
+            effective = strategy_effect(before, after)
+        elif layer == "operations":
+            effective = operations_effect(tick, after, identity["paid_consumptions"], probe["paid_consumptions"])
+        elif action == 0:
+            effective = before.get("job") in identity["paid_investments"] and "job" not in after
+        else:
+            effective = after.get("job") in probe["paid_investments"]
+    objectives_retained = set(map(tuple, control["successful_objectives"])).issubset(
+        map(tuple, altered["successful_objectives"]))
+    casualty_delta = altered["casualties"] - control["casualties"]
+    unserved_delta = altered["unserved_requests"] - control["unserved_requests"]
+    return {"layer": layer, "tick": tick, "action": action, "decision": before, "seed": identity["seed"],
+            "geometry": identity["geometry"], "split": identity["split"], "case_id": identity["case_id"],
+            "exact": exact, "prefix_matches": prefix, "single_override": single_override,
+            "effective": effective, "audit_verified": audit_verified,
+            "gain": altered["score"] - control["score"], "casualty_delta": casualty_delta,
+            "unserved_delta": unserved_delta, "objectives_retained": objectives_retained,
+            "eligible": effective and audit_verified and objectives_retained and casualty_delta <= 0 and unserved_delta <= 0}
+
+
+def alternative_actions(layer, record):
+    mask = record["mask"]
+    if layer in ("operations", "quartermaster") and sum(mask[1:4]) < 2:
+        return []
+    return [action for action, legal in enumerate(mask[:4]) if legal and action != record["baseline"]]
+
+
+def probe_schedule(reports):
+    """Use one fixed anchor per layer and wave, favoring exact sibling matches."""
+    layouts = defaultdict(list)
+    for report in reports:
+        layouts[report["geometry"]].append(report)
+    schedule = []
+    for geometry, members in sorted(layouts.items()):
+        names = {member["case_id"] for member in members}
+        for layer in ACTIONS:
+            waves = ("wave2",) if layer == "quartermaster" else ("wave2", "wave3")
+            for current_wave in waves:
+                by_observation, earliest = defaultdict(dict), {}
+                for member in members:
+                    name = member["case_id"]
+                    for record in sorted(member["polls"][layer], key=lambda r: r["tick"]):
+                        if wave(record["tick"]) != current_wave or not alternative_actions(layer, record):
+                            continue
+                        by_observation[observation_key(record)].setdefault(name, record)
+                        earliest.setdefault(name, record)
+                common = [group for group in by_observation.values() if group.keys() == names]
+                shared = len(members) >= 3 and bool(common)
+                anchors = (min(common, key=lambda group: tuple(group[name]["tick"] for name in sorted(names)))
+                           if shared else earliest)
+                for name, record in sorted(anchors.items()):
+                    for action in alternative_actions(layer, record):
+                        schedule.append({"case_id": name, "layer": layer, "tick": record["tick"], "action": action,
+                                         "geometry": geometry, "wave": current_wave, "common_observation": shared})
+    return schedule
+
+
+def matrix_arm(scenario, arm, probe):
+    options = dict(scenario.get("multiwave") or {}, probes=[probe, None])
+    return dict(scenario, name=f"{scenario['name']} [{arm}]", multiwave=options)
+
+
+def run_native_arms(binary, name, case, actors, folder, pins, deadline, expectation):
+    folder.mkdir()
+    temp = folder / "tmp"
+    temp.mkdir()
+    env = dict(os.environ, ACH_DATA_ROOT="E:/ach", TMP=str(temp), TEMP=str(temp),
+               TMPDIR=str(temp), TEMPDIR=str(temp))
+
+    def launch(argv, logs):
+        run_command(argv, logs, deadline, cwd=ROOT, env=env)
+
+    assets = case["assets"]
+    expected_inputs = {f"{key}_path": pins[assets[key]] for key in ("map", "catalog")}
+    return execute_matrix(
+        binary, folder / "matrix", {name: (case["scenario"], expected_inputs)}, actors, launch, [expectation],
+        before_execution=lambda: verify_pins({path: pins[path] for path in (binary, *assets.values())}),
+        scenario_for_arm=matrix_arm,
+    )
+
+
+def result_record(name, case, summary, scenario, output):
+    result_path = Path(summary["result"])
+    report = scan_result(result_path, scenario, read(case["assets"]["catalog"]), output, summary=summary)
+    report.update(case_id=name, result_sha256=sha256(result_path), geometry=case["geometry"],
+                  seed=case["meta"]["seed"], split=case["meta"]["split"], family=case["meta"]["family"])
+    return report
+
+
+def collect_command(args):
+    manifest = diagnostics_path(args.manifest)
+    cases, pins = load_corpus(manifest)
+    names = sorted(set(args.case or cases))
+    require(all(name in cases for name in names), "case is outside the diagnostic corpus")
+    require(all(cases[name]["scenario"].get("temporal_scoring") is not None for name in names),
+            "author explicit temporal_scoring before collecting paired score evidence")
+    require(len(names) <= args.max_calls and args.seconds > 0 and 1 <= args.workers <= 4,
+            "collection exceeds its declared time, call, or concurrency bound")
+    binary = args.binary.resolve(strict=True)
+    pins[binary] = sha256(binary)
+    output = diagnostics_path(args.out)
+    output.mkdir()
+    deadline = time.time() + args.seconds
+    reservation = output / "reservation.json"
+    persist(reservation, {"schema": "ach-multiwave-baseline-reservation-v1", "diagnostic_calls": len(names),
+                          "qualification_calls": 0, "case_ids": names,
+                          "pins": {str(path): digest for path, digest in pins.items()}})
+
+    def collect(name):
+        case = cases[name]
+        folder = output / name
+        scenario = case["scenario"]
+        result, receipt = run_native_arms(binary, name, case, {"identity": None}, folder, pins, deadline,
+                                          "Exposed schema 2 native census identity baseline")
+        report = result_record(name, case, result[name]["identity"], matrix_arm(scenario, "identity", None), folder)
+        identity = all(not count["overrides"] for per_layer in report["poll_counts"].values()
+                       for count in per_layer.values())
+        if not identity:
+            report["failures"].append("identity baseline recorded policy overrides")
+            report["layout_valid"] = False
+        report["native_receipt"] = receipt
+        persist(folder / "audit.json", report)
+        return {"status": "completed", "report": str(folder / "audit.json"),
+                "report_sha256": sha256(folder / "audit.json"), "layout_valid": report["layout_valid"]}
+
+    progress = {}
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        jobs = {pool.submit(collect, name): name for name in names}
+        for future in as_completed(jobs):
+            name = jobs[future]
+            try:
+                progress[name] = future.result()
+            except (KeyError, OSError, RuntimeError, ValueError) as error:
+                progress[name] = {"status": "incomplete", "reason": str(error)}
+            print(f"{name}: {progress[name]}", flush=True)
+            persist(output / "progress.json", progress)
+    verify_pins(pins)
+    ledgers = sorted(output.glob("*/matrix/qualification*.ledger.jsonl"))
+    calls = sum(len(path.read_bytes().splitlines()) for path in ledgers)
+    require(calls <= len(names), "baseline registration count exceeds the frozen reservation")
+    persist(output / "census-baselines.json", {"schema": "ach-multiwave-baselines-v1", "cases": progress,
+                "manifest_sha256": pins[manifest], "binary_sha256": pins[binary],
+                "reservation_sha256": sha256(reservation), "diagnostic_calls": calls,
+                "qualification_calls": 0, "native_ledgers": {str(path): sha256(path) for path in ledgers}})
+    return 0 if all(case.get("layout_valid") for case in progress.values()) else 1
+
+
+def load_baselines(path, manifest_sha256, cases):
+    baseline = read(path)
+    require(baseline["schema"] == "ach-multiwave-baselines-v1" and baseline["manifest_sha256"] == manifest_sha256
+            and baseline["qualification_calls"] == 0, "baseline receipt does not match this exposed corpus")
+    reports, pins = {}, {path: sha256(path)}
+    for name, record in baseline["cases"].items():
+        case = cases[name]
+        if record["status"] == "completed" and record["layout_valid"]:
+            report = diagnostics_path(Path(record["report"]))
+            require(sha256(report) == record["report_sha256"], f"baseline report changed: {name}")
+            audit = read(report)
+            require(audit["layout_valid"] and audit["run_valid"] and audit["case_id"] == name
+                    and audit["geometry"] == case["geometry"] and audit["seed"] == case["meta"]["seed"],
+                    f"baseline metadata differs: {name}")
+            native = diagnostics_path(Path(audit["summary"]["result"]))
+            require(sha256(native) == audit["result_sha256"], f"baseline result changed: {name}")
+            reports[name] = audit
+            pins.update({report: record["report_sha256"], native: audit["result_sha256"]})
+    return reports, baseline, pins
+
+
+def plan_command(args):
+    manifest = diagnostics_path(args.manifest)
+    cases, pins = load_corpus(manifest)
+    baselines_path = diagnostics_path(args.baselines)
+    reports, baseline, _ = load_baselines(baselines_path, pins[manifest], cases)
+    layouts = defaultdict(set)
+    for name, case in cases.items():
+        if case["meta"]["split"] in args.split:
+            layouts[case["geometry"]].add(name)
+    complete = sorted(name for names in layouts.values() if names <= reports.keys() for name in names)
+    schedule = probe_schedule([reports[name] for name in complete])
+    require(0 < len(schedule) <= args.max_calls, "no diagnostic probes, or plan exceeds its declared call bound")
+    out = diagnostics_path(args.out)
+    require(not out.exists(), f"diagnostic plan already exists: {out}")
+    persist(out, {"schema": "ach-multiwave-probes-v1", "schedule": schedule,
+                  "manifest_sha256": pins[manifest], "baselines_sha256": sha256(baselines_path),
+                  "binary_sha256": baseline["binary_sha256"], "splits": args.split,
+                  "valid_case_ids": complete, "diagnostic_calls": len(schedule), "qualification_calls": 0})
+    print(f"planned {len(schedule)} calls on {len(complete)} verified baselines")
+    return 0
+
+
+def census_metrics(reports, rows):
+    sections = {}
+    for split in sorted({report["split"] for report in reports}):
+        cases = [report for report in reports if report["split"] == split]
+        constructors = [report["constructor_release"] for report in cases
+                        if report["constructor_release"]["observed"]]
+        layers = {}
+        for layer in ACTIONS:
+            measured = [row for row in rows if row["layer"] == layer and row["split"] == split]
+            metrics = headroom(cases, measured)
+            metrics["baseline_polls"] = {name: {field: sum(report["poll_counts"][layer][name][field]
+                                                       for report in cases)
+                                              for field in ("polls", "free", "multiobjective", "colegal_polls")}
+                                         for name in WAVES}
+            metrics["colegal"] = {name: dict(sum((Counter(report["poll_counts"][layer][name]["colegal"])
+                                                   for report in cases), Counter())) for name in WAVES}
+            metrics["effective_probes"] = sum(row["effective"] for row in measured)
+            layers[layer] = metrics
+        by_wave = {name: sum(any(release["wave"] == name for release in row["releases"]) for row in constructors)
+                   for name in WAVES}
+        sections[split] = {"layers": layers, "release_trace_coverage": len(constructors),
+                           "constructor_releases_observed": sum(bool(row["releases"]) for row in constructors),
+                           "constructor_releases_by_wave": by_wave}
+    return sections
+
+
+def persist_census_table(path, sections):
+    lines = ["# Schema 2 native headroom census", "",
+             "The ceilings use only the measured, verified forced alternatives. A score of zero can also indicate missing support.", ""]
+    for split, section in sections.items():
+        lines.extend([f"## {split.title()}", "",
+                      "| Layer | Free / total polls | Co-legal / total polls | Effective probes | Delivery verified | Per-case ceiling | Worst sibling seed | Positive geometries |",
+                      "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"])
+        for name, data in section["layers"].items():
+            free = sum(row["free"] for row in data["baseline_polls"].values())
+            colegal = sum(row["colegal_polls"] for row in data["baseline_polls"].values())
+            total = sum(row["polls"] for row in data["baseline_polls"].values())
+            lines.append(f"| {name.title()} | {free}/{total} | {colegal}/{total} | {data['effective_probes']} | "
+                         f"{data['audit_verified']}/{data['probes']} | {data['per_case_ceiling']:+.5f} | "
+                         f"{data['worst_seed_consistent_ceiling']:+.5f} | {data['positive_geometries']} "
+                         f"({data['positive_replicated_geometries']} replicated) |")
+        lines.extend(["", f"Native constructor release observed in {section['constructor_releases_observed']} "
+                      f"of {section['release_trace_coverage']} runs with complete release-product coverage.", ""])
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def probe_command(args):
+    manifest, baseline_path, plan_path = map(diagnostics_path, (args.manifest, args.baselines, args.plan))
+    cases, pins = load_corpus(manifest)
+    reports, baseline, baseline_pins = load_baselines(baseline_path, pins[manifest], cases)
+    plan = read(plan_path)
+    binary = args.binary.resolve(strict=True)
+    binary_sha = sha256(binary)
+    require(plan["schema"] == "ach-multiwave-probes-v1" and plan["manifest_sha256"] == pins[manifest]
+            and plan["baselines_sha256"] == baseline_pins[baseline_path]
+            and plan["binary_sha256"] == baseline["binary_sha256"] == binary_sha
+            and plan["qualification_calls"] == 0, "probe plan is outside the pinned diagnostic campaign")
+    names = plan["valid_case_ids"]
+    require(len(names) == len(set(names)) and all(name in reports for name in names),
+            "probe plan includes an invalid or repeated control")
+    controls = [reports[name] for name in names]
+    schedule = plan["schedule"]
+    require(schedule == probe_schedule(controls), "probe schedule differs from its verified controls")
+    require(0 < len(schedule) == plan["diagnostic_calls"] <= args.max_calls
+            and args.seconds > 0 and 1 <= args.workers <= 4, "probe collection exceeds its declared bounds")
+    pins.update(baseline_pins)
+    pins.update({plan_path: sha256(plan_path), binary: binary_sha})
+    output = diagnostics_path(args.out)
+    output.mkdir()
+    deadline = time.time() + args.seconds
+    reservation = output / "reservation.json"
+    persist(reservation, {"schema": "ach-multiwave-probe-reservation-v1", "diagnostic_calls": len(schedule),
+                          "qualification_calls": 0, "pins": {str(path): digest for path, digest in pins.items()}})
+
+    def collect(index, item):
+        name, layer, tick, action = (item[key] for key in ("case_id", "layer", "tick", "action"))
+        case = cases[name]
+        identity = reports[name]
+        anchors = [record for record in identity["polls"][layer] if record["tick"] == tick
+                   and action in alternative_actions(layer, record)]
+        require(len(anchors) == 1, "probe requires a unique control poll at the authored tick")
+        folder = output / f"probe-{index:04d}"
+        arm = f"{layer}-{tick}-{action}"
+        probe = {"layer": layer, "tick": tick, "action": action}
+        result, receipt = run_native_arms(binary, name, case, {arm: probe}, folder, pins, deadline,
+                                         "Exposed schema 2 forced single-decision census alternative")
+        report = result_record(name, case, result[name][arm], matrix_arm(case["scenario"], arm, probe), folder)
+        comparison = compare_probe(identity, report, item, anchors[0])
+        report.update(native_receipt=receipt, comparison=comparison)
+        persist(folder / "audit.json", report)
+        comparison.update(report=str(folder / "audit.json"), report_sha256=sha256(folder / "audit.json"))
+        return comparison
+
+    rows, failed = {}, {}
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        jobs = {pool.submit(collect, index, item): (index, item) for index, item in enumerate(schedule, 1)}
+        for future in as_completed(jobs):
+            index, item = jobs[future]
+            try:
+                rows[index] = future.result()
+                disposition = f"eligible={rows[index]['eligible']} effective={rows[index]['effective']}"
+            except (KeyError, OSError, RuntimeError, ValueError) as error:
+                failed[index] = dict(item, reason=str(error))
+                disposition = f"incomplete: {error}"
+            print(f"probe {index}/{len(schedule)} {disposition}", flush=True)
+            persist(output / "progress.json", {"completed": rows, "failed": failed})
+    verify_pins(pins)
+    ledgers = sorted(output.glob("*/matrix/qualification*.ledger.jsonl"))
+    calls = sum(len(path.read_bytes().splitlines()) for path in ledgers)
+    require(calls <= len(schedule), "probe registrations exceed the frozen reservation")
+    sections = census_metrics(controls, list(rows.values()))
+    persist(output / "census.json", {"schema": "ach-multiwave-native-census-v1", "metrics": sections,
+                "complete": not failed, "completed": rows, "failed": failed,
+                "reservation_sha256": sha256(reservation), "diagnostic_calls": calls,
+                "qualification_calls": 0, "native_ledgers": {str(path): sha256(path) for path in ledgers}})
+    persist_census_table(output / "CENSUS.md", sections)
+    return 1 if failed else 0
+
+
+def audit_command(args):
+    cases, _ = load_corpus(diagnostics_path(args.manifest))
+    case = cases[args.case]
+    result = diagnostics_path(args.result)
+    output = diagnostics_path(args.out)
+    scenario = read(diagnostics_path(args.scenario)) if args.scenario else case["scenario"]
+    require(scenario["seed"] == case["meta"]["seed"], "result scenario seed does not match corpus")
+    output.mkdir()
+    report = scan_result(result, scenario, read(case["assets"]["catalog"]), output)
+    report.update(case_id=args.case, result_sha256=sha256(result), geometry=case["geometry"],
+                  seed=case["meta"]["seed"], split=case["meta"]["split"], family=case["meta"]["family"])
+    persist(output / "audit.json", report)
+    print(f"{args.case}: {'validated' if report['layout_valid'] else ', '.join(report['failures'])}")
+    return 0 if report["layout_valid"] else 1
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    audit = commands.add_parser("audit", help="audit an existing full native diagnostic run")
+    for flag in ("manifest", "result", "out"):
+        audit.add_argument(f"--{flag}", required=True, type=Path)
+    audit.add_argument("--case", required=True)
+    audit.add_argument("--scenario", type=Path, help="scenario consumed by a diagnostic matrix arm")
+    audit.set_defaults(func=audit_command)
+    collect = commands.add_parser("collect", help="run pinned exposed identity controls")
+    for flag in ("manifest", "binary", "out"):
+        collect.add_argument(f"--{flag}", required=True, type=Path)
+    collect.add_argument("--case", action="append", help="limit to one or more named diagnostic cases")
+    collect.add_argument("--max-calls", type=int, required=True)
+    collect.add_argument("--seconds", type=int, required=True)
+    collect.add_argument("--workers", type=int, default=1)
+    collect.set_defaults(func=collect_command)
+    plan = commands.add_parser("plan", help="freeze bounded alternatives from verified baselines")
+    for flag in ("manifest", "baselines", "out"):
+        plan.add_argument(f"--{flag}", required=True, type=Path)
+    plan.add_argument("--split", action="append", choices=("scout", "training", "development"), required=True)
+    plan.add_argument("--max-calls", type=int, required=True)
+    plan.set_defaults(func=plan_command)
+    probes = commands.add_parser("probe", help="run the frozen alternatives and write census metrics")
+    for flag in ("manifest", "baselines", "plan", "binary", "out"):
+        probes.add_argument(f"--{flag}", required=True, type=Path)
+    probes.add_argument("--max-calls", type=int, required=True)
+    probes.add_argument("--seconds", type=int, required=True)
+    probes.add_argument("--workers", type=int, default=1)
+    probes.set_defaults(func=probe_command)
+    args = parser.parse_args(argv)
+    try:
+        return args.func(args)
+    except (KeyError, OSError, RuntimeError, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

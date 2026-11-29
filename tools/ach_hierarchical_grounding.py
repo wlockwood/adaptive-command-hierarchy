@@ -224,7 +224,28 @@ def _mobile_objective_identities(scenario, enemy, casualties):
     return identities
 
 
-def physical_objective_evidence(sides, objectives, *, scenario=None, casualties=()):
+def _lost_protected_site(goal, jobs, casualties, destructions):
+    target, deadline = goal["target"], goal.get("tick")
+    matches = [row for row in destructions if row["unit"] == target]
+    if type(deadline) is not int or len(matches) != 1 or matches[0]["tick"] <= deadline:
+        return None
+    losses = [row for row in casualties if row["unit"] == target and row["side"] == 0
+              and row["tick"] == matches[0]["tick"] and row["was_active"] is True
+              and row["role"] in ("structure", "factory")]
+    sites = [row for row in jobs if row["frame"] == target]
+    if len(losses) != 1 or len(sites) != 1:
+        return None
+    site = sites[0]
+    position = site["requested_position"]
+    if (site["definition"] == losses[0]["definition"] and site["state"] == "lost"
+            and site["activated"] is True and type(site["completed_tick"]) is int
+            and site["completed_tick"] <= deadline and position is not None
+            and all(math.isfinite(position[axis]) for axis in ("x", "z"))):
+        return site
+    return None
+
+
+def physical_objective_evidence(sides, objectives, *, scenario=None, casualties=(), destructions=()):
     """Resolve targets inside their own native run before comparing arms."""
     by_side = {side["side"]: side for side in sides}
     owned_sites = {str(unit["unit"]): unit for unit in by_side[0]["units"]
@@ -246,6 +267,9 @@ def physical_objective_evidence(sides, objectives, *, scenario=None, casualties=
             evidence = owned_sites.get(str(target))
             position = evidence["position"] if evidence else None
             owner = 0
+            if position is None and (scenario or {}).get("schema_version") == 2:
+                evidence = _lost_protected_site(goal, by_side[0]["jobs"], casualties, destructions)
+                position = evidence["requested_position"] if evidence else None
         else:
             evidence = enemy_sites.get(str(target))
             position = evidence["requested_position"] if evidence else None
@@ -298,6 +322,7 @@ def summarize(result_path, scenario, output):
                   for objective in side["objectives"]]
     successful_objectives, unresolved_objective_targets = physical_objective_evidence(
         sides, objectives, scenario=scenario, casualties=referee["casualties"],
+        destructions=referee.get("destructions", ()),
     )
     policy_events = (event["fact"] for event in (trace or {}).get("events", [])
                      if event["kind"] == "policy")

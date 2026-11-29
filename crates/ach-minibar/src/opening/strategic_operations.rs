@@ -1,7 +1,140 @@
 //! Strategic allocation consumes only ordinary, already-lawful opening objectives.
 use super::*;
+use std::borrow::Cow;
+
+#[cfg(test)]
+mod multiwave_tests {
+    use super::*;
+    use ach_core::strategic_opening::MultiwaveDemand;
+
+    #[test]
+    fn demand_lease_updates_rank_and_allocation_without_revising_strategic_authority() {
+        let (mut ops, mut team, mut s) = commitment_policy_tests::fixture();
+        let intent = ops.strategic_intent.clone().unwrap();
+        let missions = team.missions();
+        let initial = ops.project_candidates(&team, &s).unwrap();
+        let demand = MultiwaveDemand {
+            expires: Tick(1),
+            defense_multiplier: 0.5,
+            raid_multiplier: 1.75,
+        };
+        let events = ops
+            .set_strategic_intent_with_multiwave_demand(&mut team, &s, &intent, Some(demand))
+            .unwrap();
+        assert!(!events.is_empty());
+        assert_eq!(ops.strategic_intent.as_ref(), Some(&intent));
+        for (id, order, _, _) in &missions {
+            let spec = &ops.specs[id];
+            let (priority, desired) = ops.strategic_allocation(order.kind, s.tick);
+            assert_eq!(
+                (spec.priority, spec.desired_combat_value),
+                (priority, desired)
+            );
+        }
+        let changed = ops.project_candidates(&team, &s).unwrap();
+        assert_eq!(changed.intent, initial.intent);
+        assert!(changed.ranking_input.candidates.iter().any(|candidate| {
+            initial.ranking_input.candidates.iter().any(|before| {
+                candidate.id == before.id
+                    && candidate.required_force_value != before.required_force_value
+            })
+        }));
+        assert!(
+            ops.set_multiwave_demand(&mut team, &s, Some(demand))
+                .unwrap()
+                .is_empty()
+        );
+
+        s.tick = demand.expires;
+        assert_eq!(
+            ops.strategic_allocation(MissionKind::Raid, s.tick),
+            (
+                intent.raid_priority,
+                ops.config.raid_value * intent.raid_demand_multiplier
+            )
+        );
+        let step = ops
+            .step_team(&mut team, &s, &AdapterFeedback::default())
+            .unwrap();
+        assert!(
+            step.decision
+                .operations
+                .iter()
+                .any(|event| event.event == "opening_strategic_allocation")
+        );
+        assert!(ops.multiwave_demand.is_none());
+        for (id, order, _, _) in &missions {
+            let spec = &ops.specs[id];
+            let (priority, desired) = ops.strategic_allocation(order.kind, s.tick);
+            assert_eq!(
+                (spec.priority, spec.desired_combat_value),
+                (priority, desired)
+            );
+        }
+        assert_eq!(ops.strategic_intent.as_ref(), Some(&intent));
+        assert_eq!(
+            team.missions()
+                .iter()
+                .map(|(_, order, ..)| order.key())
+                .collect::<Vec<_>>(),
+            missions
+                .iter()
+                .map(|(_, order, ..)| order.key())
+                .collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn an_invalid_allocation_batch_does_not_advance_the_team_tick() {
+        let (_, mut team, mut s) = commitment_policy_tests::fixture();
+        let missions = team.missions();
+        let (platoon, order, _, _) = &missions[0];
+        let valid = OpeningAllocationUpdate {
+            platoon: *platoon,
+            mission: order.key(),
+            priority: 42,
+            desired_combat_value: 100.,
+        };
+        let mut invalid = OpeningAllocationUpdate {
+            platoon: missions[1].0,
+            mission: missions[1].1.key(),
+            ..valid
+        };
+        invalid.mission.revision += 1;
+        s.tick = Tick(1);
+        assert_eq!(
+            team.step_with_opening_allocation(&s, &AdapterFeedback::default(), &[valid, invalid]),
+            Err(CoreError::StaleRevision)
+        );
+        assert!(
+            team.step_with_opening_allocation(&s, &AdapterFeedback::default(), &[valid])
+                .is_ok()
+        );
+    }
+}
 
 impl OpeningOperations {
+    pub(crate) fn step_team(
+        &mut self,
+        team: &mut TeamRuntime,
+        s: &ActorSnapshot,
+        feedback: &AdapterFeedback,
+    ) -> Result<TeamStep, CoreError> {
+        if !self.multiwave_demand_expired(s.tick) {
+            return team.step(s, feedback);
+        }
+        let updates = self.strategic_allocation_updates(team, s.tick)?;
+        let mut step = team.step_with_opening_allocation(s, feedback, &updates)?;
+        self.multiwave_demand = None;
+        for update in updates {
+            step.decision
+                .operations
+                .push(self.record_strategic_allocation(update)?);
+        }
+        self.refresh_commitment(team, s)?;
+        Ok(step)
+    }
+
     pub fn supply_demand_views(
         &self,
         team: &TeamRuntime,
@@ -104,6 +237,21 @@ impl OpeningOperations {
         s: &ActorSnapshot,
         intent: &StrategicIntent,
     ) -> Result<Vec<DecisionEvent>, CoreError> {
+        self.set_strategic_intent_with_multiwave_demand(
+            team,
+            s,
+            intent,
+            self.active_multiwave_demand(s.tick),
+        )
+    }
+
+    pub(crate) fn set_strategic_intent_with_multiwave_demand(
+        &mut self,
+        team: &mut TeamRuntime,
+        s: &ActorSnapshot,
+        intent: &StrategicIntent,
+        demand: Option<MultiwaveDemand>,
+    ) -> Result<Vec<DecisionEvent>, CoreError> {
         team.validate_opening_observation(s)?;
         intent.validate(s.tick)?;
         if self.last_tick.is_some_and(|tick| s.tick < tick) {
@@ -125,9 +273,52 @@ impl OpeningOperations {
                 return Err(CoreError::ConflictingRevision);
             }
         }
+        self.validate_multiwave_demand(demand, s.tick)?;
         self.enable_strategic_planning();
         self.strategic_intent = Some(intent.clone());
+        self.multiwave_demand = demand;
         self.reapply_strategic_allocation(team, s)
+    }
+
+    pub(crate) fn set_multiwave_demand(
+        &mut self,
+        team: &mut TeamRuntime,
+        s: &ActorSnapshot,
+        demand: Option<MultiwaveDemand>,
+    ) -> Result<Vec<DecisionEvent>, CoreError> {
+        // Compare the stored lease so clearing one still refreshes persisted
+        // allocation when the live lookup has already filtered it as expired.
+        if self.multiwave_demand == demand {
+            return Ok(vec![]);
+        }
+        team.validate_opening_observation(s)?;
+        if self.last_tick.is_some_and(|tick| s.tick < tick) {
+            return Err(CoreError::StaleRevision);
+        }
+        self.validate_multiwave_demand(demand, s.tick)?;
+        self.multiwave_demand = demand;
+        self.reapply_strategic_allocation(team, s)
+    }
+
+    fn validate_multiwave_demand(
+        &self,
+        demand: Option<MultiwaveDemand>,
+        tick: Tick,
+    ) -> Result<(), CoreError> {
+        if let Some(demand) = demand {
+            if demand.expires <= tick || demand.expires > self.config.deadline {
+                return Err(CoreError::InvalidInput);
+            }
+            for value in [
+                self.config.defend_value * demand.defense_multiplier,
+                self.config.raid_value * demand.raid_multiplier,
+            ] {
+                if !value.is_finite() || value <= 0. {
+                    return Err(CoreError::InvalidInput);
+                }
+            }
+        }
+        Ok(())
     }
 
     pub fn strategic_shortfalls(
@@ -181,6 +372,28 @@ impl OpeningOperations {
             return Ok(vec![]);
         }
         team.validate_opening_observation(s)?;
+        let mut events = vec![];
+        for update in self.strategic_allocation_updates(team, s.tick)? {
+            team.update_opening_allocation(
+                update.platoon,
+                update.priority,
+                update.desired_combat_value,
+                s.tick,
+            )?;
+            events.push(self.record_strategic_allocation(update)?);
+        }
+        self.refresh_commitment(team, s)?;
+        Ok(events)
+    }
+
+    fn strategic_allocation_updates(
+        &self,
+        team: &TeamRuntime,
+        tick: Tick,
+    ) -> Result<Vec<OpeningAllocationUpdate>, CoreError> {
+        if self.strategic_intent.is_none() {
+            return Ok(vec![]);
+        }
         let missions = team.missions();
         let mut updates = vec![];
         for spec in self
@@ -193,7 +406,7 @@ impl OpeningOperations {
                 .find(|(id, ..)| *id == spec.id)
                 .ok_or(CoreError::Missing)?;
             if status.terminal()
-                || s.tick >= order.deadline.min(order.expires)
+                || tick >= order.deadline.min(order.expires)
                 || !matches!(
                     spec.settings.mission,
                     MissionKind::Defend | MissionKind::Raid
@@ -201,28 +414,69 @@ impl OpeningOperations {
             {
                 continue;
             }
-            let (priority, desired) = self.strategic_allocation(spec.settings.mission, s.tick);
+            let (priority, desired) = self.strategic_allocation(spec.settings.mission, tick);
             if spec.priority != priority || spec.desired_combat_value != desired {
-                updates.push((spec.id, priority, desired, order.key()));
+                updates.push(OpeningAllocationUpdate {
+                    platoon: spec.id,
+                    mission: order.key(),
+                    priority,
+                    desired_combat_value: desired,
+                });
             }
         }
-        let mut events = vec![];
-        for (id, priority, desired, key) in updates {
-            team.update_opening_allocation(id, priority, desired, s.tick)?;
-            let spec = self.specs.get_mut(&id).ok_or(CoreError::Missing)?;
-            spec.priority = priority;
-            spec.desired_combat_value = desired;
-            events.push(event("opening_strategic_allocation", Some(key), None,
-                format!("platoon {}: effective allocation priority {}; desired source value {:.3}; mission order unchanged", id.0, priority, desired)));
-        }
-        self.refresh_commitment(team, s)?;
-        Ok(events)
+        Ok(updates)
+    }
+
+    fn record_strategic_allocation(
+        &mut self,
+        update: OpeningAllocationUpdate,
+    ) -> Result<DecisionEvent, CoreError> {
+        let spec = self
+            .specs
+            .get_mut(&update.platoon)
+            .ok_or(CoreError::Missing)?;
+        spec.priority = update.priority;
+        spec.desired_combat_value = update.desired_combat_value;
+        Ok(event(
+            "opening_strategic_allocation",
+            Some(update.mission),
+            None,
+            format!(
+                "platoon {}: effective allocation priority {}; desired source value {:.3}; mission order unchanged",
+                update.platoon.0, update.priority, update.desired_combat_value
+            ),
+        ))
     }
 
     pub(super) fn active_strategic_intent(&self, tick: Tick) -> Option<&StrategicIntent> {
         self.strategic_intent
             .as_ref()
             .filter(|intent| intent.validate(tick).is_ok())
+    }
+
+    fn active_multiwave_demand(&self, tick: Tick) -> Option<MultiwaveDemand> {
+        self.multiwave_demand.filter(|demand| tick < demand.expires)
+    }
+
+    pub(super) fn multiwave_demand_expired(&self, tick: Tick) -> bool {
+        self.multiwave_demand
+            .is_some_and(|demand| tick >= demand.expires)
+    }
+
+    pub(super) fn effective_strategic_intent(
+        &self,
+        tick: Tick,
+    ) -> Option<Cow<'_, StrategicIntent>> {
+        let intent = self.active_strategic_intent(tick)?;
+        match self.active_multiwave_demand(tick) {
+            Some(demand) => {
+                let mut effective = intent.clone();
+                effective.defense_demand_multiplier = demand.defense_multiplier;
+                effective.raid_demand_multiplier = demand.raid_multiplier;
+                Some(Cow::Owned(effective))
+            }
+            None => Some(Cow::Borrowed(intent)),
+        }
     }
 
     pub(super) fn strategic_allocation(&self, kind: MissionKind, tick: Tick) -> (u8, f64) {
@@ -232,7 +486,7 @@ impl OpeningOperations {
         } else {
             self.config.raid_value
         };
-        match self.active_strategic_intent(tick) {
+        match self.effective_strategic_intent(tick) {
             Some(intent) if defense => (
                 intent.defense_priority,
                 base * intent.defense_demand_multiplier,

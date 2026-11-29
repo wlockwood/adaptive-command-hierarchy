@@ -18,6 +18,9 @@ use std::{
     path::{Path, PathBuf},
     sync::Arc,
 };
+#[path = "multiwave.rs"]
+mod multiwave;
+pub use multiwave::{MultiwaveConfig, MultiwaveLayer, MultiwaveProbe};
 #[path = "resource_coupled_power.rs"]
 mod resource_coupled_power;
 pub use resource_coupled_power::PowerForecastRecord;
@@ -190,6 +193,8 @@ pub struct OpeningCombatPolicies {
 #[serde(deny_unknown_fields)]
 pub struct OpeningConfig {
     pub schema_version: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub multiwave: Option<MultiwaveConfig>,
     pub name: String,
     pub catalog_path: PathBuf,
     pub map_path: PathBuf,
@@ -324,6 +329,7 @@ impl OpeningConfig {
     }
 
     pub fn validate(&self) -> Result<(), AdapterError> {
+        self.validate_multiwave()?;
         for policies in self.combat_policies_per_side.iter().flatten().flatten() {
             if !self.operations || policies.platoon.feature_schema != ach_core::platoon_policy::FEATURE_SCHEMA_V4 {
                 return Err(err("opening combat policies require Operations and a v4 Platoon checkpoint"));
@@ -448,7 +454,9 @@ impl OpeningConfig {
                         "side{side} investment policy requires adaptive economy"
                     ))
                 })?;
-                if self.builder_scheduling.event_driven_refill {
+                if self.schema_version == 2 {
+                    self.validate_multiwave_investment_bound(cfg.interval_ticks, refill_allowance)?;
+                } else if self.builder_scheduling.event_driven_refill {
                     // Periodic upper bound PLUS the declared allowance, checked.
                     super::investment_refill_budget::validate_decision_bound(
                         self.max_ticks,
@@ -498,9 +506,13 @@ impl OpeningConfig {
             )?;
             clock.result().score(scoring)?;
         }
-        if self.schema_version != 1
+        let horizon_valid = match self.schema_version {
+            1 => (1..=9000).contains(&self.max_ticks),
+            2 => self.max_ticks == strategic_opening::MULTIWAVE_TICKS,
+            _ => false,
+        };
+        if !horizon_valid
             || self.name.trim().is_empty()
-            || !(1..=9000).contains(&self.max_ticks)
             || !(1..=30).contains(&self.decision_interval_ticks)
             || !self.map_size.finite()
             || self.map_size.x <= 0.0
@@ -512,9 +524,11 @@ impl OpeningConfig {
             || self.starting_resources != ResourceAmount::new(1000.0, 1000.0)
             || self.total_starting_storage != ResourceAmount::new(1000.0, 1000.0)
         {
-            return Err(err(
-                "opening requires schema1, 1..9000 ticks, 1..30 decision interval and a qualified 1000/1000 commander start",
-            ));
+            return Err(err(if self.schema_version == 2 {
+                "schema 2 opening requires 18000 ticks, 1..30 decision interval and a qualified 1000/1000 commander start"
+            } else {
+                "opening requires schema1, 1..9000 ticks, 1..30 decision interval and a qualified 1000/1000 commander start"
+            }));
         }
         let scheduling = &self.builder_scheduling;
         if !scheduling.is_default() && !self.builder_work {
@@ -546,18 +560,20 @@ impl OpeningConfig {
                 "opening Operations needs native combat, explicit scout definitions and per-tick team observation",
             ));
         }
+        let step_deadline_limit = if self.schema_version == 2 { strategic_opening::MULTIWAVE_TICKS } else { 9000 };
         for side in 0..2 {
+            let continuations = self.multiwave_continuations(side);
             if self.starts[side].definition.trim().is_empty()
                 || !inside(self.starts[side].position)
-                || self.plans[side].len() > 64
+                || self.plans[side].len() + continuations.len() > 64
             {
                 return Err(err("invalid commander start or opening plan"));
             }
-            for (index, step) in self.plans[side].iter().enumerate() {
+            for (index, step) in self.plans[side].iter().chain(continuations).enumerate() {
                 if step.definition.trim().is_empty()
                     || !inside(step.position)
                     || step.deadline_ticks == 0
-                    || step.deadline_ticks > 9000
+                    || step.deadline_ticks > step_deadline_limit
                 {
                     return Err(err("invalid opening build step"));
                 }
@@ -1065,15 +1081,25 @@ impl OpeningHost {
             None
         };
         let plans = prepared.host_jobs.clone();
+        let multiwave = config.schema_version == 2;
+        let side_index = usize::from(side);
         if let Some(policies) = config.combat_policies_per_side.as_ref().and_then(|models| models[side as usize].as_ref())
             && let Some(operations) = &mut operations
         {
             operations.set_combat_policies(policies.clone());
         }
-        if let Some(model) = config.operations_policy_per_side.as_ref().and_then(|models| models[side as usize].as_ref())
-            && let Some(operations) = &mut operations
-        {
-            operations.set_learned_policy(model.clone())?;
+        if let Some(operations) = &mut operations {
+            let configured = config.operations_policy_per_side.as_ref()
+                .and_then(|models| models[side_index].as_ref());
+            let capture_polls = multiwave && config.macro_for(side_index).is_some_and(|c| c.feasible_supply);
+            if let Some(model) = configured {
+                operations.set_learned_policy(model.clone())?;
+            } else if capture_polls {
+                operations.set_learned_policy(operations_policy::identity_model()?)?;
+            }
+            if capture_polls {
+                operations.configure_multiwave_probe(config.multiwave_probes(side_index, MultiwaveLayer::Operations))?;
+            }
         }
         if config.macro_for(side as usize).is_some()
             && let Some(operations) = &mut operations
@@ -1101,6 +1127,7 @@ impl OpeningHost {
             Some(
                 capability_runner::CapabilitySupplyRuntime::new(products, revision)
                     .with_observed_delivery(config.observed_capability_delivery)
+                    .with_multiwave_delivery(multiwave)
                     .with_surplus_reuse(config.reuse_surplus_reserve)
                     .with_surplus_operations_poll(config.poll_operations_on_surplus)
                     .with_capture_limit(config.capture_capability_supply_records)?,
@@ -1108,6 +1135,14 @@ impl OpeningHost {
         } else {
             None
         };
+        let mut macro_planner = config.macro_for(side_index).cloned()
+            .map(strategic_runner::OpeningStrategicRuntime::new).transpose()?;
+        if config.multiwave.as_ref().is_some_and(|config| config.strategy_demand_only)
+            && let Some(planner) = &mut macro_planner
+            && planner.config.feasible_supply
+        {
+            planner.controller.enable_multiwave_demand_only(config.multiwave_probes(side_index, MultiwaveLayer::Strategy))?;
+        }
         let initial_plan_len = prepared.required_initial_jobs;
         Ok(Self {
             side,
@@ -1209,7 +1244,8 @@ impl OpeningHost {
                 &config.starts[side as usize].definition,
             )?
             .with_census(config.capture_investment_offer_census)
-            .with_site_witnesses(config.capture_investment_site_witnesses),
+            .with_site_witnesses(config.capture_investment_site_witnesses)
+            .with_multiwave(multiwave, config.multiwave_probes(side_index, MultiwaveLayer::Quartermaster)),
             construction_safety: config.capture_construction_safety.then(super::ConstructionSafetyCapture::default),
             bounded_builder_escape: config.bounded_builder_escape.then(super::bounded_builder_escape::Runtime::default),
             safe_power_siting: prepared.bootstrap_jobs.iter().any(|p| matches!(&p.siting,Some(OpeningSitePolicy::SafePower{..}))).then(mandatory_power_siting::Runtime::default),
@@ -1218,11 +1254,7 @@ impl OpeningHost {
             delivery_native_effects: Vec::new(),
             delivery_native_truncated: false,
             whole_job: Default::default(),
-            macro_planner: config
-                .macro_for(side as usize)
-                .cloned()
-                .map(strategic_runner::OpeningStrategicRuntime::new)
-                .transpose()?,
+            macro_planner,
         })
     }
     fn update_inner(&mut self, emitter: &mut ActionEmitter) -> Result<(), AdapterError> {
@@ -1261,7 +1293,11 @@ impl OpeningHost {
         self.team
             .set_opening_factory_release_lanes(release_lanes)
             .map_err(err)?;
-        let mut step = self.team.step(&s, &feedback)?;
+        let mut step = if let Some(operations) = &mut self.operations {
+            operations.step_team(&mut self.team, &s, &feedback)?
+        } else {
+            self.team.step(&s, &feedback)?
+        };
         if let Some(report) = &mut self.combat_policy_report {
             for event in step.decision.platoons.iter().flat_map(|p| &p.decision.events) {
                 if event.event == "platoon_policy" {
@@ -3119,7 +3155,13 @@ pub fn run_prepared_opening_with_failure_diagnostics(
             investment_site_witnesses: host.investment.site_witnesses.clone(),
             construction_safety: host.construction_safety.clone(),
             safe_power_siting: host.safe_power_siting.as_ref().map(|r|r.report.clone()),
-            macro_strategy: host.macro_planner.as_ref().map(|planner| planner.report()),
+            macro_strategy: host.macro_planner.as_ref().map(|planner| {
+                let mut report = planner.report();
+                if let Some(operations) = &host.operations {
+                    report.multiwave_operations_polls = operations.multiwave_polls().to_vec();
+                }
+                report
+            }),
             capability_supply: host
                 .capability_supply
                 .as_ref()
@@ -3147,7 +3189,7 @@ pub fn run_prepared_opening_with_failure_diagnostics(
     let release_trace =
         (!release_reports.is_empty()).then(|| ReleaseTraceReport::merge(release_reports));
     let mut result = OpeningResult {
-        schema_version: 1,
+        schema_version: c.schema_version,
         name: c.name.clone(),
         seed: c.seed,
         ticks: w.tick,

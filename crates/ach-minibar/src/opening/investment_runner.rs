@@ -33,6 +33,8 @@ pub(super) struct InvestmentRuntime {
     config: Option<OpeningInvestmentConfig>,
     model: Option<DensePolicy>,
     rng: policy::InvestmentRng,
+    multiwave: bool,
+    probe: Option<(Tick, usize)>,
     commander_definition: String,
     pub(super) decisions: Vec<policy::InvestmentDecision>,
 }
@@ -56,9 +58,16 @@ impl InvestmentRuntime {
             config,
             model,
             rng: policy::InvestmentRng::for_side(seed, side),
+            multiwave: false,
+            probe: None,
             commander_definition: commander.into(),
             decisions: vec![],
         })
+    }
+    pub(super) fn with_multiwave(mut self, enabled: bool, probe: Option<(Tick, usize)>) -> Self {
+        self.multiwave = enabled;
+        self.probe = probe;
+        self
     }
     pub(super) fn with_site_witnesses(mut self, enabled: bool) -> Self {
         self.site_witnesses = enabled.then(InvestmentSiteWitnesses::default);
@@ -117,7 +126,12 @@ impl OpeningHost {
         let Some(config) = self.investment.config.as_ref() else {
             return Ok((!offers.is_empty()).then_some(0));
         };
-        if self.investment.decisions.len() >= 256 {
+        let decision_limit = if self.investment.multiwave {
+            super::multiwave::INVESTMENT_RECORD_LIMIT
+        } else {
+            256
+        };
+        if self.investment.decisions.len() >= decision_limit {
             return Err(err("opening investment decision bound exhausted"));
         }
         let active = s
@@ -222,7 +236,7 @@ impl OpeningHost {
                 })
                 .collect::<Result<Vec<_>, AdapterError>>()?,
         };
-        let row = policy::decide(
+        let mut row = policy::decide(
             self.investment
                 .model
                 .as_ref()
@@ -231,6 +245,17 @@ impl OpeningHost {
             config.behavior,
             &mut self.investment.rng,
         )?;
+        if let Some((tick, action)) = self.investment.probe
+            && tick <= s.tick
+        {
+            self.investment.probe = None;
+            if tick == s.tick && row.mask[action] {
+                let mut logits = [0.; policy::ACTION_COUNT];
+                logits[action] = 1.;
+                row = policy::decide_with_logits(&context, &logits, PolicyBehavior::Greedy,
+                    &mut self.investment.rng)?;
+            }
+        }
         let index = if row.action == policy::ACTION_DEFER {
             None
         } else {
