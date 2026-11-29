@@ -139,9 +139,9 @@ def paid_consumptions(trace, delivered_jobs):
     return sorted(consumed.values(), key=lambda row: (row["consumed_tick"], row["job"]))
 
 
-def poll_summary(layer, polls):
+def poll_summary(layer, polls, *, include_defer=False):
     labels = ACTIONS[layer]
-    first_action = 1 if layer == "quartermaster" else 0
+    first_action = int(layer == "quartermaster" and not include_defer)
     comparisons = list(combinations(range(first_action, 4), 2))
     report = {name: {"polls": 0, "free": 0, "overrides": 0, "multiobjective": 0, "colegal_polls": 0,
                      "colegal": {f"{labels[a]}+{labels[b]}": 0 for a, b in comparisons}}
@@ -259,25 +259,32 @@ def constructor_release(result, catalog, side):
             "unreleased": unreleased}
 
 
-def fast_constructor_release(report, scenario, catalog):
-    if not report["observed"]:
+def fast_constructor_release(report, scenario, catalog, prepared_jobs):
+    if not report["observed"] or prepared_jobs is None:
         return False
     continuations = (scenario.get("multiwave") or {}).get("continuations") or []
-    products = sorted([*report["releases"], *report.get("unreleased", [])], key=lambda row: row["placed_tick"])
-    definitions = catalog["unit_catalog"]
-    authored = [(step["definition"], step["not_before_tick"]) for step in (continuations[0] if continuations else [])
-                if step["kind"] == "produce"
-                and definitions[step["definition"]].get("is_builder") and definitions[step["definition"]].get("is_mobile")]
-    if not authored:
+    authored = continuations[0] if continuations else []
+    queue = prepared_jobs[0]
+    if not authored or len(queue) < len(authored):
         return False
-    for definition, start in sorted(authored, key=lambda row: row[1], reverse=True):
-        matches = (row for row in products if row["definition"] == definition and row["placed_tick"] >= start)
-        product = next(matches, None)
-        delay = product["release_delay_ticks"] if product else None
-        if type(delay) is not int or not 0 <= delay < 120:
+    first_job = len(queue) - len(authored) + 1
+    products = {row["job"]: row for row in report["releases"]}
+    definitions = catalog["unit_catalog"]
+    found = False
+    for job, step in enumerate(authored, first_job):
+        fields = ("kind", "definition", "not_before_tick")
+        if any(queue[job - 1].get(field) != step.get(field) for field in fields):
             return False
-        products.remove(product)
-    return True
+        definition = definitions[step["definition"]]
+        if step["kind"] != "produce" or not (definition.get("is_builder") and definition.get("is_mobile")):
+            continue
+        found = True
+        product = products.get(job, {})
+        delay, placed = product.get("release_delay_ticks"), product.get("placed_tick")
+        if (product.get("definition") != step["definition"] or type(delay) is not int or not 0 <= delay < 120
+                or type(placed) is not int or not step["not_before_tick"] <= placed < WAVES["wave2"][1]):
+            return False
+    return found
 
 
 def factory_liveness(side, casualties, catalog):
@@ -320,7 +327,7 @@ def request_retention(summary):
     return unserved_work(side.get("capability_supply") or {})
 
 
-def audit_run(result, summary, catalog):
+def audit_run(result, summary, catalog, *, a3_baseline=False):
     """Validate the complete run and count independently witnessed wave leverage."""
     require(result["schema_version"] == 2 and result["ticks"] == HORIZON,
             "result must be a full schema 2 opening")
@@ -352,7 +359,7 @@ def audit_run(result, summary, catalog):
     if factory is None:
         failures.append("no friendly factory verified live after tick 12000")
     polls = native_polls(side)
-    decisions = {layer: poll_summary(layer, rows) for layer, rows in polls.items()}
+    decisions = {layer: poll_summary(layer, rows, include_defer=a3_baseline) for layer, rows in polls.items()}
     late = {"operations_multiobjective": sum(decisions["operations"][name]["multiobjective"] for name in PROBE_WAVES),
             "strategy_free": sum(decisions["strategy"][name]["free"] for name in PROBE_WAVES),
             "quartermaster_colegal": sum(decisions["quartermaster"][name]["colegal_polls"] for name in PROBE_WAVES)}
@@ -396,13 +403,13 @@ def unscored_summary(result, scenario, result_path):
             "strategy_records_truncated": (side.get("macro_strategy") or {}).get("records_truncated", False)}
 
 
-def scan_result(result_path, scenario, catalog, output, summary=None):
+def scan_result(result_path, scenario, catalog, output, summary=None, *, a3_baseline=False):
     result = read(result_path)
     if summary is None:
         side = next(row for row in result["sides"] if row["side"] == 0)
         summary = (unscored_summary(result, scenario, result_path) if side["temporal_score"] is None
                    else summarize(result_path, scenario, output))
-    return audit_run(result, summary, catalog)
+    return audit_run(result, summary, catalog, a3_baseline=a3_baseline)
 
 
 def safe_asset(parent, rel, digest):
@@ -579,7 +586,7 @@ def earliest_anchors(records):
     return {name: rows[0] for name, rows in records.items() if rows}, False
 
 
-def probe_schedule(reports, *, exhaustive_quartermaster=False):
+def probe_schedule(reports, *, exhaustive_quartermaster=False, bounded_operations=True):
     """Keep exact sibling anchors where possible and sample open production windows."""
     layouts = defaultdict(list)
     for report in reports:
@@ -606,7 +613,8 @@ def probe_schedule(reports, *, exhaustive_quartermaster=False):
                                                  "common_observation": observation_key(row) in common})
                     continue
                 groups = [("earliest", *earliest_anchors(records))]
-                if layer == "operations":
+                bounded = layer == "operations" and bounded_operations
+                if bounded:
                     available = {name: [row for row in rows if row.get("producer_free") is True]
                                  for name, rows in records.items()}
                     groups.insert(0, ("producer_free", *earliest_anchors(available)))
@@ -619,7 +627,7 @@ def probe_schedule(reports, *, exhaustive_quartermaster=False):
                                 "case_id": name, "layer": layer, "tick": tick, "action": action,
                                 "geometry": geometry, "wave": current_wave, "common_observation": False})
                             row["common_observation"] |= shared
-                            if layer == "operations":
+                            if bounded:
                                 row["hold_ticks"] = OPERATIONS_HOLD_TICKS
                                 row["producer_free"] = record.get("producer_free")
                                 row.setdefault("anchors", []).append(anchor)
@@ -654,11 +662,12 @@ def run_native_arms(binary, name, case, actors, folder, pins, deadline, expectat
 def result_record(name, case, summary, scenario, output, *, a3_baseline=False):
     result_path = Path(summary["result"])
     catalog = read(case["assets"]["catalog"])
-    report = scan_result(result_path, scenario, catalog, output, summary=summary)
+    report = scan_result(result_path, scenario, catalog, output, summary=summary, a3_baseline=a3_baseline)
     report.update(case_id=name, result_sha256=sha256(result_path), geometry=case["geometry"],
                   seed=case["meta"]["seed"], split=case["meta"]["split"], family=case["meta"]["family"])
     if a3_baseline:
-        report["constructor_release_fast"] = fast_constructor_release(report["constructor_release"], scenario, catalog)
+        queue = prepared_objective_jobs(result_path, scenario)
+        report["constructor_release_fast"] = fast_constructor_release(report["constructor_release"], scenario, catalog, queue)
         if not report["constructor_release_fast"]:
             report["failures"].append("no verified Wave 2 constructor release within 120 ticks of full progress")
             report["layout_valid"] = False
@@ -761,7 +770,7 @@ def a3_development_floor(pilot_results, blocked_family):
     return 2
 
 
-def select_probe_cohort(cases, reports, splits, provisional, *, floor=3):
+def select_probe_cohort(cases, reports, splits, provisional, *, floor=3, a3=False):
     require(type(provisional) is bool and type(splits) is list and splits
             and all(type(split) is str for split in splits) and len(set(splits)) == len(splits),
             "probe plan requires explicit, unique split selections")
@@ -789,10 +798,16 @@ def select_probe_cohort(cases, reports, splits, provisional, *, floor=3):
     for split in splits:
         families = complete[split]
         if split == "development":
-            families = {family: layouts for family, layouts in families.items() if len(layouts) >= 2}
             floor_label = {2: "two", 3: "three"}[floor]
-            require(len(families) >= floor,
-                    f"development probes require {floor_label} terrain families with two complete geometries each")
+            if a3 or floor == 2:
+                minimum_geometries = 2 * floor
+                require(len(families) >= floor and sum(map(len, families.values())) >= minimum_geometries,
+                        f"A3 development probes require {minimum_geometries} complete geometries across "
+                        f"at least {floor_label} terrain families")
+            else:
+                families = {family: layouts for family, layouts in families.items() if len(layouts) >= 2}
+                require(len(families) >= floor,
+                        f"development probes require {floor_label} terrain families with two complete geometries each")
         require(families, f"no complete {split} sibling cohorts have verified controls")
         cohort.extend(name for layouts in families.values() for siblings in layouts for name in siblings)
     return sorted(cohort)
@@ -820,12 +835,18 @@ def probe_plan_floor(cases, baseline, fallback_family):
     return a3_development_floor(pilot_results, fallback_family)
 
 
+def census_schedule(controls, a3):
+    return probe_schedule(controls, exhaustive_quartermaster=a3, bounded_operations=a3)
+
+
 def locked_probe_inputs(cases, reports, plan, baseline=None):
-    floor = probe_plan_floor(cases, baseline or {}, plan.get("fallback_family"))
-    names = select_probe_cohort(cases, reports, plan["splits"], plan["provisional"], floor=floor)
+    baseline = baseline or {}
+    a3 = baseline.get("a3", False)
+    floor = probe_plan_floor(cases, baseline, plan.get("fallback_family"))
+    names = select_probe_cohort(cases, reports, plan["splits"], plan["provisional"], floor=floor, a3=a3)
     require(plan["valid_case_ids"] == names, "probe plan differs from its locked cohort")
     controls = [reports[name] for name in names]
-    schedule = probe_schedule(controls, exhaustive_quartermaster=(baseline or {}).get("a3", False))
+    schedule = census_schedule(controls, a3)
     require(plan["schedule"] == schedule, "probe schedule differs from its verified controls")
     return controls, schedule
 
@@ -837,8 +858,9 @@ def plan_command(args):
     reports, baseline, _ = load_baselines(baselines_path, pins[manifest], cases)
     require(args.fallback_family is None or "development" in args.split, "fallback requires development probes")
     floor = probe_plan_floor(cases, baseline, args.fallback_family)
-    complete = select_probe_cohort(cases, reports, args.split, args.provisional, floor=floor)
-    schedule = probe_schedule([reports[name] for name in complete], exhaustive_quartermaster=baseline.get("a3", False))
+    a3 = baseline.get("a3", False)
+    complete = select_probe_cohort(cases, reports, args.split, args.provisional, floor=floor, a3=a3)
+    schedule = census_schedule([reports[name] for name in complete], a3)
     require(0 < len(schedule) <= args.max_calls, "no diagnostic probes, or plan exceeds its declared call bound")
     out = diagnostics_path(args.out)
     require(not out.exists(), f"diagnostic plan already exists: {out}")

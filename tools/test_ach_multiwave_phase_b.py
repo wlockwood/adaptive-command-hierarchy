@@ -59,6 +59,17 @@ class PhaseBCensusTests(unittest.TestCase):
             census.a3_development_floor(dict(failed, passed=dict(next(iter(failed.values())),
                 operations_multiobjective=10)), "corridor")
 
+    def test_a3_development_floors_count_total_geometries_across_terrain_families(self):
+        cases, reports = terrain_corpus()
+        for row in reports.values():
+            if row["geometry"] == "split-lane-a":
+                row["family"] = "corridor"
+        cohort = census.select_probe_cohort(cases, reports, ["development"], False, a3=True)
+        self.assertEqual(cohort, sorted(cases))
+        verified = {name: row for name, row in reports.items() if row["family"] != "open"}
+        cohort = census.select_probe_cohort(cases, verified, ["development"], False, floor=2)
+        self.assertEqual(cohort, sorted(verified))
+
     def test_a3_quartermaster_plans_all_payable_alternatives_including_defer(self):
         polls = {"quartermaster": [dict(late_poll(6500, [True, True, False, False]), action=1, baseline=1),
                                     late_poll(12030, [True, False, True, True])],

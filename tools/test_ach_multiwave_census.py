@@ -55,18 +55,23 @@ class MultiwaveCensusTests(unittest.TestCase):
         self.assertIsNone(census.factory_liveness(side, [casualty], catalog))
 
     def test_a3_constructor_gate_matches_authored_continuation_and_requires_fast_witness(self):
-        continuations = [[{"kind": "produce", "definition": "armck", "not_before_tick": 6000}]]
+        step = {"kind": "produce", "definition": "armck", "not_before_tick": 6000}
+        continuations = [[step]]
         scenario = {"multiwave": {"continuations": continuations}}
         catalog = {"unit_catalog": {"armck": {"is_builder": True, "is_mobile": True}}}
+        jobs = {0: [{"kind": "produce", "definition": "armck"}, step]}
         report = {"observed": True, "releases": [
-            {"definition": "armck", "placed_tick": 5900, "release_delay_ticks": 1},
-            {"definition": "armck", "placed_tick": 6005, "release_delay_ticks": 120},
+            {"job": 1, "definition": "armck", "placed_tick": 6004, "release_delay_ticks": 1},
+            {"job": 2, "definition": "armck", "placed_tick": 6005, "release_delay_ticks": 120},
         ]}
-        self.assertFalse(census.fast_constructor_release(report, scenario, catalog))
+        self.assertFalse(census.fast_constructor_release(report, scenario, catalog, jobs))
         report["releases"][-1]["release_delay_ticks"] = 119
-        self.assertTrue(census.fast_constructor_release(report, scenario, catalog))
+        self.assertTrue(census.fast_constructor_release(report, scenario, catalog, jobs))
+        self.assertFalse(census.fast_constructor_release(report, scenario, catalog, None))
+        self.assertFalse(census.fast_constructor_release(dict(report, releases=report["releases"][:1]),
+                                                         scenario, catalog, jobs))
         report["observed"] = False
-        self.assertFalse(census.fast_constructor_release(report, scenario, catalog))
+        self.assertFalse(census.fast_constructor_release(report, scenario, catalog, jobs))
 
     def test_sparse_qm_does_not_block_other_layers_after_full_progression(self):
         trace = {"schema": "operations-delivery-v2", "last_tick": 17999, "overflow": False}
@@ -110,6 +115,11 @@ class MultiwaveCensusTests(unittest.TestCase):
         self.assertEqual(operations["wave2"]["colegal"]["defend_urgent+defend_secondary"], 1)
         self.assertEqual(operations["wave2"]["colegal"]["defer+defend_urgent"], 1)
         self.assertEqual(operations["wave2"]["multiobjective"], 1)
+
+    def test_a3_quartermaster_density_includes_defer_plus_one_paid_action(self):
+        summary = census.poll_summary("quartermaster", [poll(6000, [True, True, False, False])], include_defer=True)
+        self.assertEqual(summary["wave2"]["colegal_polls"], 1)
+        self.assertEqual(summary["wave2"]["colegal"]["defer+mex"], 1)
 
     def test_worst_seed_ceiling_separates_inconsistent_or_unmeasured_alternatives(self):
         cases = [{"geometry": "open", "seed": i} for i in (1, 2, 3)]
@@ -277,6 +287,9 @@ class MultiwaveCensusTests(unittest.TestCase):
                          {(6100, ("earliest",)), (6310, ("producer_free",))})
         self.assertTrue(all(row["hold_ticks"] == 600 and row["common_observation"] for row in plan))
         self.assertEqual(len(plan), 12)
+        legacy = census.probe_schedule(baselines, bounded_operations=False)
+        self.assertEqual({row["tick"] for row in legacy}, {6100})
+        self.assertTrue(all("hold_ticks" not in row for row in legacy))
 
     def test_unscored_baseline_audits_without_inventing_a_reward(self):
         economy = {f"{resource}_{key}": 0 for resource in ("metal", "energy")
