@@ -327,6 +327,17 @@ def request_retention(summary):
     return unserved_work(side.get("capability_supply") or {})
 
 
+def layer_validity(report):
+    common = (report["run_valid"] and report["progression"] is not None
+              and report["factory_liveness"] is not None and report.get("constructor_release_fast") is True)
+    late = report["late_polls"]
+    producer_free = any(row.get("producer_free") is True and sum(row["mask"][1:4]) >= 2
+                        and wave(row["tick"]) in PROBE_WAVES for row in report["polls"]["operations"])
+    return {"strategy": bool(common and late["strategy_free"] >= 10),
+            "quartermaster": bool(common and late["quartermaster_colegal"] >= 1),
+            "operations": bool(common and late["operations_multiobjective"] >= 10 and producer_free)}
+
+
 def audit_run(result, summary, catalog, *, a3_baseline=False):
     """Validate the complete run and count independently witnessed wave leverage."""
     require(result["schema_version"] == 2 and result["ticks"] == HORIZON,
@@ -668,6 +679,7 @@ def result_record(name, case, summary, scenario, output, *, a3_baseline=False):
     if a3_baseline:
         queue = prepared_objective_jobs(result_path, scenario)
         report["constructor_release_fast"] = fast_constructor_release(report["constructor_release"], scenario, catalog, queue)
+        report["layer_valid"] = layer_validity(report)
         if not report["constructor_release_fast"]:
             report["failures"].append("no verified Wave 2 constructor release within 120 ticks of full progress")
             report["layout_valid"] = False
@@ -734,23 +746,29 @@ def collect_command(args):
     return 0 if all(case.get("layout_valid") for case in progress.values()) else 1
 
 
-def load_baselines(path, manifest_sha256, cases):
+def load_baselines(path, manifest_sha256, cases, *, layer=None):
     baseline = read(path)
     require(baseline["schema"] == BASELINE_SCHEMA and baseline["manifest_sha256"] == manifest_sha256
             and baseline["qualification_calls"] == 0, "baseline receipt does not match this exposed corpus")
     reports, pins = {}, {path: sha256(path)}
     for name, record in baseline["cases"].items():
         case = cases[name]
-        if record["status"] == "completed" and record["layout_valid"]:
+        if record["status"] == "completed" and (record["layout_valid"] or layer is not None):
             report = diagnostics_path(Path(record["report"]))
             require(sha256(report) == record["report_sha256"], f"baseline report changed: {name}")
             audit = read(report)
-            require(audit["layout_valid"] and audit["run_valid"] and audit["case_id"] == name
+            require(audit["layout_valid"] == record["layout_valid"] and audit["case_id"] == name
                     and audit["geometry"] == case["geometry"]
                     and all(audit[key] == case["meta"][key] for key in ("family", "seed", "split")),
                     f"baseline metadata differs: {name}")
-            require(not baseline.get("a3") or audit.get("constructor_release_fast") is True,
-                    f"A3 case lacks a fast Wave 2 constructor release: {name}")
+            if not audit["run_valid"]:
+                require(layer is not None, f"baseline telemetry is invalid: {name}")
+                continue
+            if layer is None:
+                require(not baseline.get("a3") or audit.get("constructor_release_fast") is True,
+                        f"A3 case lacks a fast Wave 2 constructor release: {name}")
+            elif not layer_validity(audit)[layer]:
+                continue
             score = audit["summary"]["score"]
             require(type(score) in (int, float) and math.isfinite(score),
                     f"baseline has no finite scorer result: {name}")
@@ -847,6 +865,8 @@ def locked_probe_inputs(cases, reports, plan, baseline=None):
     require(plan["valid_case_ids"] == names, "probe plan differs from its locked cohort")
     controls = [reports[name] for name in names]
     schedule = census_schedule(controls, a3)
+    if plan.get("layer"):
+        schedule = [item for item in schedule if item["layer"] == plan["layer"]]
     require(plan["schedule"] == schedule, "probe schedule differs from its verified controls")
     return controls, schedule
 
@@ -855,19 +875,21 @@ def plan_command(args):
     manifest = diagnostics_path(args.manifest)
     cases, pins = load_corpus(manifest)
     baselines_path = diagnostics_path(args.baselines)
-    reports, baseline, _ = load_baselines(baselines_path, pins[manifest], cases)
+    reports, baseline, _ = load_baselines(baselines_path, pins[manifest], cases, layer=args.layer)
     require(args.fallback_family is None or "development" in args.split, "fallback requires development probes")
     floor = probe_plan_floor(cases, baseline, args.fallback_family)
     a3 = baseline.get("a3", False)
     complete = select_probe_cohort(cases, reports, args.split, args.provisional, floor=floor, a3=a3)
     schedule = census_schedule([reports[name] for name in complete], a3)
+    if args.layer:
+        schedule = [item for item in schedule if item["layer"] == args.layer]
     require(0 < len(schedule) <= args.max_calls, "no diagnostic probes, or plan exceeds its declared call bound")
     out = diagnostics_path(args.out)
     require(not out.exists(), f"diagnostic plan already exists: {out}")
     persist(out, {"schema": PROBE_PLAN_SCHEMA, "schedule": schedule,
                   "manifest_sha256": pins[manifest], "baselines_sha256": sha256(baselines_path),
                   "binary_sha256": baseline["binary_sha256"], "splits": args.split,
-                  "provisional": args.provisional, "fallback_family": args.fallback_family,
+                  "provisional": args.provisional, "fallback_family": args.fallback_family, "layer": args.layer,
                   "valid_case_ids": complete, "diagnostic_calls": len(schedule), "qualification_calls": 0})
     print(f"planned {len(schedule)} calls on {len(complete)} verified baselines")
     return 0
@@ -963,8 +985,8 @@ def persist_census_table(path, sections, *, provisional=False):
 def probe_command(args):
     manifest, baseline_path, plan_path = map(diagnostics_path, (args.manifest, args.baselines, args.plan))
     cases, pins = load_corpus(manifest)
-    reports, baseline, baseline_pins = load_baselines(baseline_path, pins[manifest], cases)
     plan = read(plan_path)
+    reports, baseline, baseline_pins = load_baselines(baseline_path, pins[manifest], cases, layer=plan.get("layer"))
     binary = args.binary.resolve(strict=True)
     binary_sha = sha256(binary)
     require(plan["schema"] == PROBE_PLAN_SCHEMA and plan["manifest_sha256"] == pins[manifest]
@@ -1070,6 +1092,7 @@ def main(argv=None):
         plan.add_argument(f"--{flag}", required=True, type=Path)
     plan.add_argument("--split", action="append", choices=("scout", "training", "development"), required=True)
     plan.add_argument("--provisional", action="store_true", help="permit a scout-only diagnostic plan")
+    plan.add_argument("--layer", choices=sorted(ACTIONS), help="select controls and probes for one layer")
     plan.add_argument("--fallback-family", choices=sorted(FAMILIES),
                       help="use the two-family A3 floor with pinned overlap failures from this pilot family")
     plan.add_argument("--max-calls", type=int, required=True)

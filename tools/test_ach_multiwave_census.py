@@ -12,6 +12,19 @@ def poll(tick, mask, baseline=0, action=None, inputs=(0.5,)):
 
 
 class MultiwaveCensusTests(unittest.TestCase):
+    def test_layer_readiness_does_not_require_other_layers_decisions(self):
+        report = {"run_valid": True, "progression": {"early": {}, "later": {}},
+                  "factory_liveness": {"unit": 1}, "constructor_release_fast": True,
+                  "late_polls": {"strategy_free": 10, "quartermaster_colegal": 1,
+                                 "operations_multiobjective": 0},
+                  "polls": {"operations": []}}
+        self.assertEqual(census.layer_validity(report),
+                         {"strategy": True, "quartermaster": True, "operations": False})
+        report["late_polls"]["operations_multiobjective"] = 10
+        report["polls"]["operations"] = [dict(poll(7000, [True, True, False, True, False]), producer_free=True)]
+        self.assertTrue(census.layer_validity(report)["operations"])
+        report["constructor_release_fast"] = False
+        self.assertFalse(any(census.layer_validity(report).values()))
     def test_wave_boundaries(self):
         self.assertEqual([census.wave(tick) for tick in (0, 5999, 6000, 11999, 12000,
                                                         16499, 16500, 17999)],
