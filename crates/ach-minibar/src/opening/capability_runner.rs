@@ -7,6 +7,19 @@ const MAX_JOBS: usize = 24;
 const MAX_PLAN: usize = 64;
 const MAX_RECORDS: usize = 256;
 const POLL_TICKS: u64 = 30;
+
+fn multiwave_budget_available(
+    lifetime: Option<ResourceAmount>,
+    category: Option<ResourceAmount>,
+    costs: &[ResourceAmount],
+) -> bool {
+    let (Some(lifetime), Some(category)) = (lifetime, category) else {
+        return false;
+    };
+    lifetime.valid() && category.valid() && costs.iter().any(|cost| {
+        cost.valid() && lifetime.covers(*cost) && category.covers(*cost)
+    })
+}
 #[path = "whole_job_factory_batch.rs"]
 mod factory_batch;
 #[path = "observed_delivery_runner.rs"]
@@ -546,11 +559,45 @@ impl OpeningHost {
                     })
                 })
             });
+        let budget_available = self
+            .operations
+            .as_ref()
+            .filter(|operations| operations.captures_multiwave_polls())
+            .and(self.capability_supply.as_ref())
+            .map(|runtime| {
+                let lifetime = self.ledger.authorization(AuthorizationId(1)).and_then(|authorization| {
+                    let used = self.ledger.used(authorization.id);
+                    (s.tick < authorization.expires && authorization.limit.valid()
+                        && used.valid() && authorization.limit.covers(used))
+                        .then(|| authorization.limit.minus(used))
+                });
+                let active: BTreeSet<_> = s.units.iter()
+                    .filter(|unit| unit.active && unit.health > 0.)
+                    .map(|unit| unit.definition.as_str()).collect();
+                let menus: BTreeSet<_> = s.units.iter()
+                    .filter(|unit| unit.active && unit.health > 0. && unit.role == UnitRole::Factory)
+                    .filter_map(|unit| s.profiles.get(&unit.definition))
+                    .flat_map(|profile| profile.build_options.iter().map(String::as_str))
+                    .collect();
+                let costs: Vec<_> = runtime.products.iter().filter(|product| {
+                    menus.contains(product.definition.as_str())
+                        && product.capabilities.as_ref().is_some_and(|caps| caps.contains(&supply::Capability::GroundCombat))
+                        && product.required_active_definitions.as_ref().is_some_and(|required| {
+                            required.iter().all(|name| active.contains(name.as_str()))
+                        })
+                }).filter_map(|product| s.profiles.get(&product.definition))
+                    .filter(|profile| profile.role == UnitRole::Combat)
+                    .map(|profile| profile.cost).collect();
+                multiwave_budget_available(lifetime, self.capability_military_remaining(s.tick), &costs)
+            });
         let (Some(operations), Some(runtime)) = (&mut self.operations, &self.capability_supply) else {
             return;
         };
         if let Some(producer_free) = producer_free {
             operations.record_multiwave_producer_free(producer_free);
+        }
+        if let Some(budget_available) = budget_available {
+            operations.record_multiwave_budget_available(budget_available);
         }
         let pending = runtime
             .work

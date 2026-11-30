@@ -15,6 +15,19 @@ impl PreparedEconomicPrefix {
 }
 
 impl OpeningHost {
+    fn economic_offer_counts_toward_quota(&self, index: usize) -> bool {
+        if self.retired_offers.contains(&index) {
+            return false;
+        }
+        if !self.multiwave_economic_quota {
+            return true;
+        }
+        let job = JobId(1 + index as u64 + self.side as u64 * 1_000_000);
+        !self.bridge.job(job).is_some_and(|job| {
+            matches!(job.state(), S::Canceled | S::Rejected)
+                && job.spent() == ResourceAmount::default()
+        })
+    }
     pub(super) fn clear_idle_factory_exits(
         &mut self,
         s: &ActorSnapshot,
@@ -566,7 +579,7 @@ impl OpeningHost {
                 .economic_steps
                 .iter()
                 .filter(|(i, old)| {
-                    !self.retired_offers.contains(i) && old.definition == offer.definition
+                    self.economic_offer_counts_toward_quota(**i) && old.definition == offer.definition
                 })
                 .count();
             let within_quota = if offer.definition == "armmex" {
@@ -577,7 +590,7 @@ impl OpeningHost {
                 self.economic_steps
                     .iter()
                     .filter(|(i, old)| {
-                        !self.retired_offers.contains(i)
+                        self.economic_offer_counts_toward_quota(**i)
                             && matches!(old.definition.as_str(), "armwin" | "armsolar")
                     })
                     .count()
@@ -1456,6 +1469,38 @@ mod tests {
         );
         let siting = Arc::new(super::super::super::DefenseSiting::new(map, catalog));
         OpeningHost::new(0, &cfg, Arc::new(BTreeMap::new()), siting).unwrap()
+    }
+    #[test]
+    fn schema_two_releases_quota_for_canceled_zero_spend_economic_jobs() {
+        let mut host = host();
+        let index = host.plans.len();
+        let job = JobId(1 + index as u64);
+        let project = ach_core::opening::ConstructionId(36);
+        host.bridge.register(ConstructionSubmission {
+            job, builder: UnitId(1), definition: "armllt".into(), deadline: Tick(1000),
+            proposal: ProposalId(1), sequence: 1, tick: Tick(0),
+        }).unwrap();
+        host.bridge.record(job, Tick(1), E::Ordered { project }).unwrap();
+        host.bridge.record(job, Tick(2), E::Canceled { project, spent: ResourceAmount::default() }).unwrap();
+        assert!(host.economic_offer_counts_toward_quota(index));
+        host.multiwave_economic_quota = true;
+        assert!(!host.economic_offer_counts_toward_quota(index));
+        assert!(host.economic_offer_counts_toward_quota(index + 1), "pending offers reserve quota");
+        host.retired_offers.insert(index + 1);
+        assert!(!host.economic_offer_counts_toward_quota(index + 1), "retired offers release quota");
+
+        let paid_index = index + 2;
+        let paid_job = JobId(1 + paid_index as u64);
+        let paid_project = ach_core::opening::ConstructionId(37);
+        host.bridge.register(ConstructionSubmission {
+            job: paid_job, builder: UnitId(1), definition: "armllt".into(), deadline: Tick(1000),
+            proposal: ProposalId(2), sequence: 2, tick: Tick(3),
+        }).unwrap();
+        host.bridge.record(paid_job, Tick(4), E::Ordered { project: paid_project }).unwrap();
+        host.bridge.record(paid_job, Tick(5), E::Canceled {
+            project: paid_project, spent: ResourceAmount::new(1., 0.),
+        }).unwrap();
+        assert!(host.economic_offer_counts_toward_quota(paid_index), "paid work retains lifetime quota");
     }
     #[test]
     fn only_pending_builds_reserve_plots_after_submission_not_retired_factories() {

@@ -32,6 +32,9 @@ pub struct MultiwaveOperationsPoll {
     /// Actual host-side factory availability for analysis, outside the actor inputs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub producer_free: Option<bool>,
+    /// Whether current lifetime and military category allowances cover a combat product.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub budget_available: Option<bool>,
 }
 
 enum OperationsProbeState {
@@ -104,6 +107,7 @@ struct MultiwaveOperations {
     probe: Option<OperationsProbe>,
     polls: Vec<MultiwaveOperationsPoll>,
     producer_free: Option<bool>,
+    budget_available: Option<bool>,
 }
 
 impl MultiwaveOperations {
@@ -115,6 +119,7 @@ impl MultiwaveOperations {
             }),
             polls: Vec::new(),
             producer_free: None,
+            budget_available: None,
         }
     }
 
@@ -202,6 +207,7 @@ impl MultiwaveOperations {
             probe_action,
             probe_applied,
             producer_free: self.producer_free.take(),
+            budget_available: self.budget_available.take(),
         });
         Ok(decision)
     }
@@ -505,6 +511,12 @@ impl OpeningOperations {
             .and_then(|learned| learned.multiwave.as_mut())
         {
             capture.producer_free = Some(producer_free);
+        }
+    }
+
+    pub(crate) fn record_multiwave_budget_available(&mut self, budget_available: bool) {
+        if let Some(capture) = self.learned.as_mut().and_then(|learned| learned.multiwave.as_mut()) {
+            capture.budget_available = Some(budget_available);
         }
     }
 

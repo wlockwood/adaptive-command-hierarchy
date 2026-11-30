@@ -1078,6 +1078,24 @@ fn operations_poll_reports_when_all_military_producers_are_unavailable() {
     assert_eq!(polls.len(), 2);
     assert_eq!(polls[0].producer_free, Some(true));
     assert_eq!(polls[1].producer_free, Some(false));
+    assert_eq!(polls[0].budget_available, Some(true));
+    assert_eq!(polls[1].budget_available, Some(true));
+}
+
+#[test]
+fn operations_budget_telemetry_requires_a_complete_affordable_combat_product() {
+    let (_, snapshot) = fixture();
+    let cost = snapshot.profiles["armpw"].cost;
+    let products = [cost];
+    let enough = ResourceAmount::new(cost.metal + 1., cost.energy + 1.);
+    let short_metal = ResourceAmount::new(cost.metal - 1., cost.energy + 1.);
+    let short_energy = ResourceAmount::new(cost.metal + 1., cost.energy - 1.);
+    assert!(multiwave_budget_available(Some(enough), Some(enough), &products));
+    assert!(!multiwave_budget_available(Some(short_metal), Some(enough), &products));
+    assert!(!multiwave_budget_available(Some(enough), Some(short_metal), &products));
+    assert!(!multiwave_budget_available(Some(enough), Some(short_energy), &products));
+    assert!(!multiwave_budget_available(None, Some(enough), &products));
+    assert!(!multiwave_budget_available(Some(enough), Some(enough), &[]));
 }
 
 #[test]
