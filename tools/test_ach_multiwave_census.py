@@ -12,6 +12,24 @@ def poll(tick, mask, baseline=0, action=None, inputs=(0.5,)):
 
 
 class MultiwaveCensusTests(unittest.TestCase):
+    def test_multiwave_objectives_allow_economic_substitution_but_protect_factories(self):
+        factory = ("protect_until", 0, "armlab", 1, 2)
+        mex = ("protect_until", 0, "armmex", 3, 4)
+        enemy = ("destroy", 1, "armrock", 5, 6)
+        extra = ("protect_until", 0, "armmex", 7, 8)
+        self.assertTrue(census.multiwave_objectives_retained([factory, mex, enemy], [factory, mex, extra]))
+        self.assertFalse(census.multiwave_objectives_retained([factory, mex, enemy], [mex, extra, enemy]))
+        self.assertFalse(census.multiwave_objectives_retained([factory, mex, enemy], [factory, mex]))
+        self.assertFalse(census.multiwave_objectives_retained([factory, mex, enemy], [factory, enemy, ("destroy", 1, "armwar")]))
+
+    def test_defer_effect_requires_an_authored_job_and_changed_paid_work(self):
+        before, after = {"job": 22}, {}
+        identity = {"paid_investment_signature": [("armmex", 60, 0)]}
+        changed = {"paid_investment_signature": [("armmex", 60, 0), ("armllt", 120, 0)]}
+        self.assertTrue(census.quartermaster_defer_effect(before, after, identity, changed))
+        self.assertFalse(census.quartermaster_defer_effect(before, after, identity, identity))
+        self.assertFalse(census.quartermaster_defer_effect({}, after, identity, changed))
+        self.assertFalse(census.quartermaster_defer_effect(before, {"job": 22}, identity, changed))
     def test_layer_readiness_does_not_require_other_layers_decisions(self):
         report = {"run_valid": True, "progression": {"early": {}, "later": {}},
                   "factory_liveness": {"unit": 1}, "constructor_release_fast": True,
@@ -303,6 +321,16 @@ class MultiwaveCensusTests(unittest.TestCase):
         legacy = census.probe_schedule(baselines, bounded_operations=False)
         self.assertEqual({row["tick"] for row in legacy}, {6100})
         self.assertTrue(all("hold_ticks" not in row for row in legacy))
+
+    def test_funded_operations_plan_excludes_budget_exhausted_polls(self):
+        mask = [True, True, False, True, False]
+        empty = dict(poll(6100, mask), producer_free=True, budget_available=False)
+        funded = dict(poll(6130, mask), producer_free=True, budget_available=True)
+        busy = dict(poll(6160, mask), producer_free=False, budget_available=True)
+        rows = [{"case_id": "one", "geometry": "g", "polls": {
+            "quartermaster": [], "strategy": [], "operations": [empty, funded, busy]}}]
+        schedule = census.probe_schedule(rows, funded_operations=True)
+        self.assertEqual({row["tick"] for row in schedule}, {6130})
 
     def test_unscored_baseline_audits_without_inventing_a_reward(self):
         economy = {f"{resource}_{key}": 0 for resource in ("metal", "energy")

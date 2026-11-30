@@ -378,9 +378,12 @@ def audit_run(result, summary, catalog, *, a3_baseline=False):
         failures.append("Operations has fewer than 10 multi-objective polls in Wave 2 and Wave 3")
     if late["strategy_free"] < 10:
         failures.append("Strategy has fewer than 10 free polls in Wave 2 and Wave 3")
-    paid_investments = [job["job"] for job in side["jobs"] if any(job["spent"].values())]
+    paid_jobs = [job for job in side["jobs"] if any(job["spent"].values())]
+    paid_investments = [job["job"] for job in paid_jobs]
+    paid_signature = [(job["definition"], job["spent"].get("metal", 0), job["spent"].get("energy", 0))
+                      for job in paid_jobs]
     return {"layout_valid": not failures, "run_valid": run_valid, "failures": failures,
-            "paid_consumptions": jobs, "paid_investments": paid_investments,
+            "paid_consumptions": jobs, "paid_investments": paid_investments, "paid_investment_signature": paid_signature,
             "waves": waves, "progression": progression, "factory_liveness": factory,
             "late_polls": late, "poll_counts": decisions, "polls": polls,
             "constructor_release": constructor_release(result, catalog, side),
@@ -528,6 +531,27 @@ def operations_hold_scope(probe, request, overrides):
     return valid, end
 
 
+def paid_investment_signature(report):
+    if "paid_investment_signature" in report:
+        return [tuple(row) for row in report["paid_investment_signature"]]
+    side = next(row for row in read(Path(report["summary"]["result"]))["sides"] if row["side"] == 0)
+    return [(job["definition"], job["spent"].get("metal", 0), job["spent"].get("energy", 0))
+            for job in side["jobs"] if any(job["spent"].values())]
+
+
+def quartermaster_defer_effect(before, after, identity, probe):
+    return (before.get("job") is not None and "job" not in after
+            and paid_investment_signature(identity) != paid_investment_signature(probe))
+
+
+def multiwave_objectives_retained(control, altered):
+    original, candidate = list(map(tuple, control)), list(map(tuple, altered))
+    protected = lambda goal: len(goal) >= 3 and goal[0] == "protect_until" and goal[1] == 0
+    factories = {goal for goal in original if protected(goal) and goal[2] == "armlab"}
+    return (factories.issubset(candidate) and len(candidate) >= len(original)
+            and sum(map(protected, candidate)) >= sum(map(protected, original)))
+
+
 def compare_probe(identity, probe, request, before):
     layer, tick, action = (request[key] for key in ("layer", "tick", "action"))
     matches = [record for record in probe["polls"][layer] if record["tick"] == tick
@@ -556,11 +580,12 @@ def compare_probe(identity, probe, request, before):
                                 if row["tick"] > tick), default=tick)
             effective = operations_effect(tick, hold_end, after, identity["paid_consumptions"], probe["paid_consumptions"])
         elif action == 0:
-            effective = before.get("job") in identity["paid_investments"] and "job" not in after
+            effective = quartermaster_defer_effect(before, after, identity, probe)
         else:
             effective = after.get("job") in probe["paid_investments"]
-    objectives_retained = set(map(tuple, control["successful_objectives"])).issubset(
+    exact_objectives_retained = set(map(tuple, control["successful_objectives"])).issubset(
         map(tuple, altered["successful_objectives"]))
+    objectives_retained = multiwave_objectives_retained(control["successful_objectives"], altered["successful_objectives"])
     casualty_delta = altered["casualties"] - control["casualties"]
     control_supply, altered_supply = map(request_retention, (control, altered))
     unserved_request_ids_delta = altered_supply["unserved_request_ids"] - control_supply["unserved_request_ids"]
@@ -573,6 +598,7 @@ def compare_probe(identity, probe, request, before):
             "gain": altered["score"] - control["score"], "casualty_delta": casualty_delta,
             "unserved_request_ids_delta": unserved_request_ids_delta,
             "unserved_revisions_delta": unserved_revisions_delta, "objectives_retained": objectives_retained,
+            "exact_objectives_retained": exact_objectives_retained,
             "eligible": (effective and audit_verified and objectives_retained and casualty_delta <= 0
                          and unserved_request_ids_delta <= 0)}
 
@@ -597,7 +623,7 @@ def earliest_anchors(records):
     return {name: rows[0] for name, rows in records.items() if rows}, False
 
 
-def probe_schedule(reports, *, exhaustive_quartermaster=False, bounded_operations=True):
+def probe_schedule(reports, *, exhaustive_quartermaster=False, bounded_operations=True, funded_operations=False):
     """Keep exact sibling anchors where possible and sample open production windows."""
     layouts = defaultdict(list)
     for report in reports:
@@ -611,7 +637,9 @@ def probe_schedule(reports, *, exhaustive_quartermaster=False, bounded_operation
             for current_wave in PROBE_WAVES:
                 records = {member["case_id"]: sorted(
                     (row for row in member["polls"][layer]
-                     if wave(row["tick"]) == current_wave and alternatives(row)),
+                     if wave(row["tick"]) == current_wave and alternatives(row)
+                     and (layer != "operations" or not funded_operations
+                          or (row.get("producer_free") is True and row.get("budget_available") is True))),
                     key=lambda row: row["tick"]) for member in members}
                 if layer == "quartermaster" and exhaustive_quartermaster:
                     by_case = [{observation_key(row) for row in rows} for rows in records.values()]
@@ -854,7 +882,8 @@ def probe_plan_floor(cases, baseline, fallback_family):
 
 
 def census_schedule(controls, a3):
-    return probe_schedule(controls, exhaustive_quartermaster=a3, bounded_operations=a3)
+    funded = any("budget_available" in row for control in controls for row in control["polls"]["operations"])
+    return probe_schedule(controls, exhaustive_quartermaster=a3, bounded_operations=a3, funded_operations=funded)
 
 
 def locked_probe_inputs(cases, reports, plan, baseline=None):
