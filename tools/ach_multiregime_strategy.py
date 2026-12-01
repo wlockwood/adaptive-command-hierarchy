@@ -117,6 +117,8 @@ def fixed_posture_oracle(rows):
         raise ValueError("oracle requires all four regimes")
     viable = STRATEGY_ACTIONS[:3]
     groups = {name: [row for row in rows if row["regime"] == name] for name in REGIMES}
+    if any(len(cases) < 2 for cases in groups.values()) or len({len(cases) for cases in groups.values()}) != 1:
+        raise ValueError("oracle requires at least two balanced cases per regime")
     winners, gains, objectives = {}, [], [0, 0]
     valid = True
     for regime, cases in groups.items():

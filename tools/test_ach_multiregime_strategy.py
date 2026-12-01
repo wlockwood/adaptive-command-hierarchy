@@ -98,7 +98,8 @@ class StatisticalPanelTests(unittest.TestCase):
         baseline = {"score": 10.0, "objectives": 3, "integrity": True}
         options = {name: dict(baseline, score=9.0) for name in panel.STRATEGY_ACTIONS}
         options["recover_energy"]["integrity"] = False
-        rows = [{"regime": regime, "baseline": baseline, "arms": options} for regime in panel.REGIMES]
+        rows = [{"regime": regime, "baseline": baseline, "arms": options}
+                for regime in panel.REGIMES for _ in range(2)]
         result = panel.fixed_posture_oracle(rows)
         self.assertEqual(result["mean_gain"], 0.0)
         self.assertEqual(set(result["winners"].values()), {"identity"})
