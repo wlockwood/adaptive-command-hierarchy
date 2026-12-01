@@ -14,12 +14,15 @@ class StatisticalPanelTests(unittest.TestCase):
                                  "truncated": False, "native_launches_truncated": False,
                                  "source_trace": {"schema": "operations-delivery-v2", "last_tick": 17999, "overflow": False}}}}]}
         summary = {"audit": {"disposition": "verified"}, "resource_violations": [], "unresolved_objective_targets": []}
-        self.assertTrue(panel.integrity(result, summary))
-        row["action"] = 2
+        policy = {"feature_schema": "ach-strategy-policy-v1", "input_names": panel.STRATEGY_INPUTS,
+                  "action_names": panel.STRATEGY_ACTIONS}
         self.assertFalse(panel.integrity(result, summary))
+        self.assertTrue(panel.integrity(result, summary, policy=policy))
+        row["action"] = 2
+        self.assertFalse(panel.integrity(result, summary, policy=policy))
         row["action"] = 1
         result["rejected_actions"] = 1
-        self.assertFalse(panel.integrity(result, summary))
+        self.assertFalse(panel.integrity(result, summary, policy=policy))
 
     def cases(self):
         rows = []
@@ -78,6 +81,14 @@ class StatisticalPanelTests(unittest.TestCase):
         for row in rows:
             row["learned"]["score"] = 2.1
         self.assertTrue(panel.evaluate(rows, bootstrap_samples=100)["passed"])
+
+    def test_qualification_requires_regime_coverage_even_with_positive_bootstrap(self):
+        rows = self.cases()
+        for row in rows:
+            if row["regime"] in ("early_rush", "delayed_heavy"):
+                row["learned"]["score"] = 1.0
+        self.assertTrue(panel.evaluate(rows, bootstrap_samples=1000)["passed"])
+        self.assertFalse(panel.evaluate(rows, bootstrap_samples=1000, phase="qualification")["passed"])
 
 
 if __name__ == "__main__":

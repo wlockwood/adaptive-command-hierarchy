@@ -6,9 +6,19 @@ import random
 import statistics
 
 REGIMES = ("early_rush", "greedy_eco", "energy_crunch", "delayed_heavy")
+STRATEGY_INPUTS = ("tick_fraction", "metal_stock_scale", "energy_stock_scale", "net_energy_flow_scale",
+                   "remaining_metal_authorization_fraction", "remaining_energy_authorization_fraction",
+                   "economy_metal_charge_fraction", "economy_energy_charge_fraction",
+                   "military_metal_charge_fraction", "military_energy_charge_fraction", "bootstrap_ready",
+                   "defense_shortfall_scale", "raid_shortfall_scale", "visible_opportunity", "urgent_defense",
+                   "anonymous_contacts_scale", "posture_dwell_fraction", "current_expand_economy",
+                   "current_reinforce_defense", "current_apply_pressure", "current_recover_energy",
+                   "baseline_expand_economy", "baseline_reinforce_defense", "baseline_apply_pressure",
+                   "baseline_recover_energy")
+STRATEGY_ACTIONS = ("expand_economy", "reinforce_defense", "apply_pressure", "recover_energy")
 
 
-def integrity(result, summary, *, require_policy=True):
+def integrity(result, summary, *, require_policy=True, policy=None):
     try:
         side = next(row for row in result["sides"] if row["side"] == 0)
         supply = side["capability_supply"]
@@ -16,7 +26,11 @@ def integrity(result, summary, *, require_policy=True):
         trace = observed["source_trace"]
         macro = side["macro_strategy"]
         decisions = [row["policy"] for row in macro["decisions"] if row.get("policy")]
-        legal = (bool(decisions) or not require_policy) and all(
+        policy_valid = (not require_policy or (policy is not None
+                        and policy.get("feature_schema") == "ach-strategy-policy-v1"
+                        and tuple(policy.get("input_names", ())) == STRATEGY_INPUTS
+                        and tuple(policy.get("action_names", ())) == STRATEGY_ACTIONS))
+        legal = policy_valid and (bool(decisions) or not require_policy) and all(
             len(row["inputs"]) == 25 and all(type(value) in (int, float) and math.isfinite(value)
                                                for value in row["inputs"])
             and len(row["mask"]) == 4 and all(type(value) is bool for value in row["mask"])
@@ -62,8 +76,8 @@ def regime_separability(rows):
             "chance": 0.25, "predictions": predictions}
 
 
-def native_arm(result, summary, *, require_policy=True):
-    """Reduce a native run to independently checked panel measurements."""
+def native_arm(result, summary, *, require_policy=True, policy=None):
+    """Reduce a native result and its verified audit summary to panel measurements."""
     side = next(row for row in result["sides"] if row["side"] == 0)
     policies = [row["policy"] for row in side["macro_strategy"]["decisions"] if row.get("policy")]
     overrides = [row for row in policies if row["action"] != row["baseline"]]
@@ -73,12 +87,14 @@ def native_arm(result, summary, *, require_policy=True):
     return {"score": summary["score"], "objectives": len(summary["successful_objectives"]),
             "factory_survived": any(unit["role"] == "factory" and unit["active"] and unit["health"] > 0
                                     for unit in side["units"]),
-            "casualty_metal": summary["casualty_metal"], "integrity": integrity(result, summary, require_policy=require_policy),
+            "casualty_metal": summary["casualty_metal"], "integrity": integrity(result, summary, require_policy=require_policy, policy=policy),
             "posture": counts.most_common(1)[0][0] if counts else None,
             "overrides": len(overrides), "posture_counts": dict(counts)}
 
 
-def evaluate(rows, *, bootstrap_samples=10000, seed=17):
+def evaluate(rows, *, bootstrap_samples=10000, seed=17, phase="development"):
+    if phase not in ("development", "qualification"):
+        raise ValueError("unsupported panel evaluation phase")
     if bootstrap_samples < 100 or len(rows) < 16:
         raise ValueError("a panel needs at least 16 games and 100 bootstrap samples")
     counts = Counter(row["regime"] for row in rows)
@@ -123,10 +139,11 @@ def evaluate(rows, *, bootstrap_samples=10000, seed=17):
     dominant = {max(counts, key=lambda posture: (counts[posture], posture))
                 for counts in posture_by_regime.values() if counts}
     adaptive = len(overrides) >= 2 and len(dominant) >= 2
-    statistical = lower > 0 or (sum(value > 0 for value in means.values()) >= 3 and win_rate >= 0.6)
+    broad_support = sum(value > 0 for value in means.values()) >= 3 and win_rate >= 0.6
+    statistical = broad_support if phase == "qualification" else lower > 0 or broad_support
     safety = (integrity and learned_objectives >= control_objectives and learned_factories >= control_factories
               and learned_metal <= loss_limit + 1e-9)
-    return {"passed": bool(mean >= 0.25 and statistical and safety and adaptive),
+    return {"passed": bool(mean >= 0.25 and statistical and safety and adaptive), "phase": phase,
             "paired_mean": mean, "bootstrap_95_low": lower, "bootstrap_95_high": upper,
             "regime_mean": means, "wins": wins, "ties": ties, "losses": losses, "win_rate": win_rate,
             "integrity": integrity, "adaptive": adaptive, "safety": safety,
