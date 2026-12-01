@@ -48,32 +48,96 @@ def integrity(result, summary, *, require_policy=True, policy=None):
         return False
 
 
-def regime_separability(rows):
+def trajectory_summary(polls):
+    """Summarize legal free-poll inputs in early and mid-game windows."""
+    summary = []
+    for start, end in ((3000, 7000), (7000, 13000)):
+        vectors = [row["inputs"] for row in polls if start <= row["tick"] < end
+                   and sum(row["mask"]) > 1]
+        if not vectors or any(len(row) != 25 or not all(type(value) in (int, float) and math.isfinite(value)
+                                                         for value in row) for row in vectors):
+            raise ValueError("both windows require finite 25-feature free observations")
+        summary.extend(statistics.fmean(row[index] for row in vectors) for index in range(25))
+    return summary
+
+
+def regime_separability(rows, *, binary_labels=None):
     """Cross-validate a nearest-centroid classifier by whole map geometry."""
     if not rows or set(row["regime"] for row in rows) != set(REGIMES):
         raise ValueError("feature data must contain all four regimes")
+    if binary_labels is not None and (set(binary_labels) != set(REGIMES)
+                                      or set(binary_labels.values()) != {True, False}):
+        raise ValueError("binary labels must classify all four regimes into two groups")
     groups = defaultdict(list)
     for row in rows:
         vector = row["inputs"]
-        if len(vector) != 25 or not all(type(value) in (int, float) and math.isfinite(value) for value in vector):
-            raise ValueError("feature vectors must contain 25 finite actor inputs")
+        if len(vector) != 50 or not all(type(value) in (int, float) and math.isfinite(value) for value in vector):
+            raise ValueError("trajectory summaries must contain 50 finite actor-derived values")
         groups[row["geometry"]].append(row)
     predictions = []
     for geometry, held_out in groups.items():
         if len({row["regime"] for row in held_out}) != 1:
             raise ValueError("one geometry cannot cross regimes")
         train = [row for name, group in groups.items() if name != geometry for row in group]
+        means = [statistics.fmean(row["inputs"][i] for row in train) for i in range(50)]
+        scales = [statistics.pstdev(row["inputs"][i] for row in train) for i in range(50)]
+        scales = [scale if scale > 1e-12 else 1.0 for scale in scales]
         centroids = {}
         for regime in REGIMES:
             examples = [row["inputs"] for row in train if row["regime"] == regime]
             if not examples:
                 raise ValueError("every held-out fold needs all four training regimes")
-            centroids[regime] = [statistics.fmean(x[i] for x in examples) for i in range(25)]
-        means = [statistics.fmean(row["inputs"][i] for row in held_out) for i in range(25)]
-        guess = min(REGIMES, key=lambda name: sum((a-b)**2 for a,b in zip(means, centroids[name])))
-        predictions.append({"geometry": geometry, "actual": held_out[0]["regime"], "predicted": guess})
-    return {"accuracy": sum(row["actual"] == row["predicted"] for row in predictions) / len(predictions),
-            "chance": 0.25, "predictions": predictions}
+            centroids[regime] = [(statistics.fmean(x[i] for x in examples) - means[i]) / scales[i]
+                                 for i in range(50)]
+        held = [(statistics.fmean(row["inputs"][i] for row in held_out) - means[i]) / scales[i]
+                for i in range(50)]
+        guess = min(REGIMES, key=lambda name: sum((a - b) ** 2 for a, b in zip(held, centroids[name])))
+        prediction = {"geometry": geometry, "actual": held_out[0]["regime"], "predicted": guess}
+        if binary_labels is not None:
+            binary_centroids = {}
+            for label in (False, True):
+                examples = [row["inputs"] for row in train if binary_labels[row["regime"]] == label]
+                binary_centroids[label] = [(statistics.fmean(x[i] for x in examples) - means[i]) / scales[i]
+                                           for i in range(50)]
+            prediction["binary_actual"] = binary_labels[held_out[0]["regime"]]
+            prediction["binary_predicted"] = min((False, True), key=lambda label: sum(
+                (a - b) ** 2 for a, b in zip(held, binary_centroids[label])))
+        predictions.append(prediction)
+    result = {"accuracy": sum(row["actual"] == row["predicted"] for row in predictions) / len(predictions),
+              "chance": 0.25, "predictions": predictions}
+    if binary_labels is not None:
+        result["binary_accuracy"] = sum(row["binary_actual"] == row["binary_predicted"]
+                                        for row in predictions) / len(predictions)
+    return result
+
+
+def fixed_posture_oracle(rows):
+    """Choose one regime-level preference, with scripted identity as fallback."""
+    if set(row["regime"] for row in rows) != set(REGIMES):
+        raise ValueError("oracle requires all four regimes")
+    viable = STRATEGY_ACTIONS[:3]
+    groups = {name: [row for row in rows if row["regime"] == name] for name in REGIMES}
+    winners, gains, objectives = {}, [], [0, 0]
+    valid = True
+    for regime, cases in groups.items():
+        valid &= all(row["baseline"]["integrity"] is True
+                     and all(row["arms"][name]["integrity"] is True for name in viable) for row in cases)
+        means = {"identity": 0.0}
+        means.update({name: statistics.fmean(row["arms"][name]["score"] - row["baseline"]["score"]
+                                            for row in cases) for name in viable})
+        winner = max(means, key=means.get)
+        winners[regime] = winner
+        for row in cases:
+            baseline = row["baseline"]
+            selected = baseline if winner == "identity" else row["arms"][winner]
+            gains.append(selected["score"] - baseline["score"])
+            objectives[0] += baseline["objectives"]
+            objectives[1] += selected["objectives"]
+    mean_gain = statistics.fmean(gains)
+    return {"winners": winners, "mean_gain": mean_gain, "integrity": bool(valid),
+            "baseline_objectives": objectives[0], "oracle_objectives": objectives[1],
+            "passed": bool(valid and mean_gain >= 1.0 and len(set(winners.values())) >= 2
+                           and objectives[1] >= objectives[0])}
 
 
 def native_arm(result, summary, *, require_policy=True, policy=None):

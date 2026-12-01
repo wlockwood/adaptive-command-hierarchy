@@ -287,8 +287,7 @@ def _prepared_mobile_objective(mission, side, prepared_jobs, casualties, destruc
     job = matches[0]
     index = job["job"] - owner * 1_000_000 - 1
     completed = job["completed_tick"]
-    if (not 0 <= index < len(prepared_jobs) or type(completed) is not int
-            or job["activated"] is not True or job["requested_position"] is not None):
+    if not 0 <= index < len(prepared_jobs) or job["requested_position"] is not None:
         return None
     step = prepared_jobs[index]
     if step.get("kind") != "produce" or step.get("definition") != job["definition"]:
@@ -297,15 +296,29 @@ def _prepared_mobile_objective(mission, side, prepared_jobs, casualties, destruc
     if not all(math.isfinite(position[axis]) for axis in ("x", "z")):
         return None
     deaths = [loss for loss in casualties if loss["unit"] == target and loss["side"] == owner
-              and loss["definition"] == job["definition"] and loss["was_active"] is True
+              and loss["definition"] == job["definition"]
               and loss["role"] in ("builder", "combat")]
     destroyed = [record["tick"] for record in destructions if record["unit"] == target]
+    active = job["activated"] is True and type(completed) is int
     witnessed_loss = (len(deaths) == len(destroyed) == 1 and deaths[0]["tick"] == destroyed[0]
-                       and job["state"] == "lost" and completed <= destroyed[0])
+                       and job["state"] == "lost")
     start, stop = mission["issued"], min(mission["deadline"], mission["expires"])
     if kind == "destroy":
-        valid = witnessed_loss and start <= destroyed[0] <= stop
+        if not witnessed_loss or not start <= destroyed[0] <= stop:
+            return None
+        if active and deaths[0]["was_active"] is True and completed <= destroyed[0]:
+            return kind, owner, job["definition"], position["x"], position["z"], "prepared_production", index
+        # A produced frame can be destroyed after placement but before release.
+        # Its prepared queue slot and native project/frame identity still identify it.
+        if (owner == 1 and job["activated"] is False and completed is None
+                and deaths[0]["was_active"] is False and type(job.get("project")) is int
+                and job["project"] > 0):
+            return kind, owner, job["definition"], position["x"], position["z"], "prepared_production_frame", index
+        return None
     else:
+        if not active:
+            return None
+        witnessed_loss = witnessed_loss and deaths[0]["was_active"] is True and completed <= destroyed[0]
         deadline = goal["tick"]
         live = (job["state"] == "completed" and not destroyed and any(
             unit["unit"] == target and unit["definition"] == job["definition"]

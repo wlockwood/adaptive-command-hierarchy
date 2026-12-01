@@ -60,6 +60,25 @@ class MultiwaveObjectiveIdentityTests(unittest.TestCase):
         self.death["tick"] = 13396
         self.assertEqual(self.resolve(), ([], [("destroy", 147), ("protect_until", 81)]))
 
+    def test_destroyed_inactive_enemy_production_frame_has_prepared_identity(self):
+        self.enemy.update(project=38, activated=False, completed_tick=None, progress=0.5917,
+                          spent={"metal": 159.75, "energy": 1834.17})
+        self.death["was_active"] = False
+        resolved, unresolved = self.resolve()
+        self.assertIn(("destroy", 1, "armwar", 2526.0, 2700.0, "prepared_production_frame", 15), resolved)
+        self.assertEqual(unresolved, [])
+        self.assertIn(("destroy", 147), self.resolve(scene=dict(self.scene, schema_version=1))[1])
+        self.enemy["project"] = None
+        self.assertIn(("destroy", 147), self.resolve()[1])
+        self.enemy["project"] = 38
+        self.destruction["tick"] += 1
+        self.assertIn(("destroy", 147), self.resolve()[1])
+        self.destruction["tick"] -= 1
+        self.death["was_active"] = True
+        self.assertIn(("destroy", 147), self.resolve()[1])
+        self.death["was_active"] = False
+        self.assertIn(("destroy", 147), self.resolve(prepared=False)[1])
+
     def test_prepared_identity_requires_matching_consumed_inputs(self):
         native = Path("run/matrix/case/identity/native")
         plan = {"schema_version": 1, "plan_sha256": "f" * 64,

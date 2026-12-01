@@ -63,15 +63,48 @@ class StatisticalPanelTests(unittest.TestCase):
         features = []
         for regime_index, regime in enumerate(panel.REGIMES):
             for index in range(4):
-                vector = [0.0] * 25
+                vector = [0.0] * 50
                 vector[regime_index] = 1.0
                 features.append({"regime": regime, "geometry": f"{regime}-{index}", "inputs": vector})
         result = panel.regime_separability(features)
         self.assertEqual(result["accuracy"], 1.0)
         self.assertEqual(result["chance"], 0.25)
         for row in features:
-            row["inputs"] = [0.0] * 25
+            row["inputs"] = [0.0] * 50
         self.assertLessEqual(panel.regime_separability(features)["accuracy"], 0.25)
+
+    def test_trajectory_requires_both_windows_and_only_free_policy_polls(self):
+        def poll(tick, value, mask):
+            return {"tick": tick, "inputs": [value] * 25, "mask": mask}
+        rows = [poll(3000, 2.0, [True, True, False, False]),
+                poll(6999, 4.0, [True, True, False, False]),
+                poll(7000, 6.0, [True, True, False, False]),
+                poll(12000, 100.0, [True, False, False, False])]
+        self.assertEqual(panel.trajectory_summary(rows), [3.0] * 25 + [6.0] * 25)
+        with self.assertRaises(ValueError):
+            panel.trajectory_summary(rows[:2])
+
+    def test_separability_binary_labels_are_cross_validated_by_geometry(self):
+        rows = []
+        labels = {name: (name == "greedy_eco") for name in panel.REGIMES}
+        for regime in panel.REGIMES:
+            for index in range(2):
+                rows.append({"regime": regime, "geometry": f"{regime}-{index}",
+                             "inputs": [float(labels[regime])] * 50})
+        result = panel.regime_separability(rows, binary_labels=labels)
+        self.assertEqual(result["binary_accuracy"], 1.0)
+
+    def test_oracle_identity_fallback_and_non_suicidal_integrity(self):
+        baseline = {"score": 10.0, "objectives": 3, "integrity": True}
+        options = {name: dict(baseline, score=9.0) for name in panel.STRATEGY_ACTIONS}
+        options["recover_energy"]["integrity"] = False
+        rows = [{"regime": regime, "baseline": baseline, "arms": options} for regime in panel.REGIMES]
+        result = panel.fixed_posture_oracle(rows)
+        self.assertEqual(result["mean_gain"], 0.0)
+        self.assertEqual(set(result["winners"].values()), {"identity"})
+        self.assertTrue(result["integrity"])
+        rows[0] = dict(rows[0], arms=dict(options, expand_economy=dict(options["expand_economy"], integrity=False)))
+        self.assertFalse(panel.fixed_posture_oracle(rows)["integrity"])
 
     def test_five_percent_casualty_allowance_requires_one_point_gain(self):
         rows = self.cases()
