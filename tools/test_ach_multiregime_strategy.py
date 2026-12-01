@@ -1,0 +1,84 @@
+import unittest
+
+from tools import ach_multiregime_strategy as panel
+
+
+class StatisticalPanelTests(unittest.TestCase):
+    def test_integrity_requires_native_evidence_and_legal_strategy_inputs(self):
+        row = {"tick": 7000, "inputs": [0.0] * 25, "mask": [True, True, False, False], "action": 1}
+        result = {"schema_version": 2, "ticks": 18000, "rejected_actions": 0,
+                  "referee": {"unattributed_casualties": []},
+                  "sides": [{"side": 0, "operations_polls_truncated": False,
+                             "macro_strategy": {"records_truncated": False, "decisions": [{"policy": row}]},
+                             "capability_supply": {"records_truncated": False, "observed_delivery": {
+                                 "truncated": False, "native_launches_truncated": False,
+                                 "source_trace": {"schema": "operations-delivery-v2", "last_tick": 17999, "overflow": False}}}}]}
+        summary = {"audit": {"disposition": "verified"}, "resource_violations": [], "unresolved_objective_targets": []}
+        self.assertTrue(panel.integrity(result, summary))
+        row["action"] = 2
+        self.assertFalse(panel.integrity(result, summary))
+        row["action"] = 1
+        result["rejected_actions"] = 1
+        self.assertFalse(panel.integrity(result, summary))
+
+    def cases(self):
+        rows = []
+        for regime in panel.REGIMES:
+            for seed in range(4):
+                baseline = {"score": 1.0, "objectives": 3, "factory_survived": True, "casualty_metal": 100,
+                            "integrity": True, "posture": "reinforce_defense", "overrides": 0}
+                learned = dict(baseline, score=1.5, overrides=1,
+                               posture="apply_pressure" if regime == "greedy_eco" else "reinforce_defense")
+                rows.append({"case_id": f"{regime}-{seed}", "geometry": f"{regime}-{seed}",
+                             "seed": len(rows), "regime": regime, "baseline": baseline, "learned": learned})
+        return rows
+
+    def test_balanced_adaptive_positive_panel_passes(self):
+        result = panel.evaluate(self.cases(), bootstrap_samples=1000)
+        self.assertTrue(result["passed"])
+        self.assertEqual(result["paired_mean"], 0.5)
+        self.assertGreater(result["bootstrap_95_low"], 0)
+
+    def test_integrity_factory_and_constant_posture_block(self):
+        for change in (lambda row: row["learned"].update(integrity=False),
+                       lambda row: row["learned"].update(factory_survived=False)):
+            rows = self.cases()
+            change(rows[0])
+            self.assertFalse(panel.evaluate(rows, bootstrap_samples=100)["passed"])
+        rows = self.cases()
+        for row in rows:
+            row["learned"]["posture"] = "reinforce_defense"
+        self.assertFalse(panel.evaluate(rows, bootstrap_samples=100)["passed"])
+
+    def test_duplicate_geometry_and_seed_rejected(self):
+        rows = self.cases()
+        rows[1]["geometry"] = rows[0]["geometry"]
+        with self.assertRaises(ValueError):
+            panel.evaluate(rows)
+
+    def test_regime_probe_uses_leave_one_geometry_out(self):
+        features = []
+        for regime_index, regime in enumerate(panel.REGIMES):
+            for index in range(4):
+                vector = [0.0] * 25
+                vector[regime_index] = 1.0
+                features.append({"regime": regime, "geometry": f"{regime}-{index}", "inputs": vector})
+        result = panel.regime_separability(features)
+        self.assertEqual(result["accuracy"], 1.0)
+        self.assertEqual(result["chance"], 0.25)
+        for row in features:
+            row["inputs"] = [0.0] * 25
+        self.assertLessEqual(panel.regime_separability(features)["accuracy"], 0.25)
+
+    def test_five_percent_casualty_allowance_requires_one_point_gain(self):
+        rows = self.cases()
+        for row in rows:
+            row["learned"]["casualty_metal"] = 104
+        self.assertFalse(panel.evaluate(rows, bootstrap_samples=100)["passed"])
+        for row in rows:
+            row["learned"]["score"] = 2.1
+        self.assertTrue(panel.evaluate(rows, bootstrap_samples=100)["passed"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,136 @@
+"""Evaluate matched multi-regime Strategy panels with reproducible paired bootstrap."""
+
+from collections import Counter, defaultdict
+import math
+import random
+import statistics
+
+REGIMES = ("early_rush", "greedy_eco", "energy_crunch", "delayed_heavy")
+
+
+def integrity(result, summary, *, require_policy=True):
+    try:
+        side = next(row for row in result["sides"] if row["side"] == 0)
+        supply = side["capability_supply"]
+        observed = supply["observed_delivery"]
+        trace = observed["source_trace"]
+        macro = side["macro_strategy"]
+        decisions = [row["policy"] for row in macro["decisions"] if row.get("policy")]
+        legal = (bool(decisions) or not require_policy) and all(
+            len(row["inputs"]) == 25 and all(type(value) in (int, float) and math.isfinite(value)
+                                               for value in row["inputs"])
+            and len(row["mask"]) == 4 and all(type(value) is bool for value in row["mask"])
+            and type(row["action"]) is int and 0 <= row["action"] < 4 and row["mask"][row["action"]]
+            for row in decisions)
+        return bool(result["schema_version"] == 2 and result["ticks"] == 18000
+                    and result["rejected_actions"] == 0 and not result["referee"]["unattributed_casualties"]
+                    and summary["audit"]["disposition"] == "verified" and not summary["resource_violations"]
+                    and not summary["unresolved_objective_targets"] and not supply["records_truncated"]
+                    and not observed["truncated"] and not observed["native_launches_truncated"]
+                    and not trace["overflow"] and trace["schema"] == "operations-delivery-v2"
+                    and trace["last_tick"] in (17999, 18000) and not macro["records_truncated"]
+                    and not side.get("operations_polls_truncated", False) and legal)
+    except (KeyError, StopIteration, TypeError):
+        return False
+
+
+def regime_separability(rows):
+    """Cross-validate a nearest-centroid classifier by whole map geometry."""
+    if not rows or set(row["regime"] for row in rows) != set(REGIMES):
+        raise ValueError("feature data must contain all four regimes")
+    groups = defaultdict(list)
+    for row in rows:
+        vector = row["inputs"]
+        if len(vector) != 25 or not all(type(value) in (int, float) and math.isfinite(value) for value in vector):
+            raise ValueError("feature vectors must contain 25 finite actor inputs")
+        groups[row["geometry"]].append(row)
+    predictions = []
+    for geometry, held_out in groups.items():
+        if len({row["regime"] for row in held_out}) != 1:
+            raise ValueError("one geometry cannot cross regimes")
+        train = [row for name, group in groups.items() if name != geometry for row in group]
+        centroids = {}
+        for regime in REGIMES:
+            examples = [row["inputs"] for row in train if row["regime"] == regime]
+            if not examples:
+                raise ValueError("every held-out fold needs all four training regimes")
+            centroids[regime] = [statistics.fmean(x[i] for x in examples) for i in range(25)]
+        means = [statistics.fmean(row["inputs"][i] for row in held_out) for i in range(25)]
+        guess = min(REGIMES, key=lambda name: sum((a-b)**2 for a,b in zip(means, centroids[name])))
+        predictions.append({"geometry": geometry, "actual": held_out[0]["regime"], "predicted": guess})
+    return {"accuracy": sum(row["actual"] == row["predicted"] for row in predictions) / len(predictions),
+            "chance": 0.25, "predictions": predictions}
+
+
+def native_arm(result, summary, *, require_policy=True):
+    """Reduce a native run to independently checked panel measurements."""
+    side = next(row for row in result["sides"] if row["side"] == 0)
+    policies = [row["policy"] for row in side["macro_strategy"]["decisions"] if row.get("policy")]
+    overrides = [row for row in policies if row["action"] != row["baseline"]]
+    names = ("expand_economy", "reinforce_defense", "apply_pressure", "recover_energy")
+    counts = Counter(names[row["action"]] for row in overrides if type(row["action"]) is int
+                     and 0 <= row["action"] < len(names))
+    return {"score": summary["score"], "objectives": len(summary["successful_objectives"]),
+            "factory_survived": any(unit["role"] == "factory" and unit["active"] and unit["health"] > 0
+                                    for unit in side["units"]),
+            "casualty_metal": summary["casualty_metal"], "integrity": integrity(result, summary, require_policy=require_policy),
+            "posture": counts.most_common(1)[0][0] if counts else None,
+            "overrides": len(overrides), "posture_counts": dict(counts)}
+
+
+def evaluate(rows, *, bootstrap_samples=10000, seed=17):
+    if bootstrap_samples < 100 or len(rows) < 16:
+        raise ValueError("a panel needs at least 16 games and 100 bootstrap samples")
+    counts = Counter(row["regime"] for row in rows)
+    if set(counts) != set(REGIMES) or min(counts.values()) < 4 or len(set(counts.values())) != 1:
+        raise ValueError("the panel must balance at least four cases per regime")
+    for field in ("case_id", "geometry", "seed"):
+        if len({row[field] for row in rows}) != len(rows):
+            raise ValueError(f"panel repeats a {field}")
+    by_regime = defaultdict(list)
+    differences = []
+    for row in rows:
+        control, learned = row["baseline"], row["learned"]
+        for arm in (control, learned):
+            if not all(math.isfinite(arm[key]) for key in ("score", "objectives", "casualty_metal")):
+                raise ValueError("panel contains a non-finite measurement")
+        delta = learned["score"] - control["score"]
+        differences.append(delta)
+        by_regime[row["regime"]].append(delta)
+    mean = statistics.fmean(differences)
+    randomizer = random.Random(seed)
+    draws = sorted(statistics.fmean(randomizer.choice(differences) for _ in differences)
+                   for _ in range(bootstrap_samples))
+    lower = draws[int(0.025 * (bootstrap_samples - 1))]
+    upper = draws[int(0.975 * (bootstrap_samples - 1))]
+    wins = sum(delta > 0 for delta in differences)
+    losses = sum(delta < 0 for delta in differences)
+    ties = len(rows) - wins - losses
+    win_rate = wins / (wins + losses) if wins + losses else 0.0
+    means = {regime: statistics.fmean(by_regime[regime]) for regime in REGIMES}
+    integrity = all(arm["integrity"] is True for row in rows for arm in (row["baseline"], row["learned"]))
+    control_objectives = sum(row["baseline"]["objectives"] for row in rows)
+    learned_objectives = sum(row["learned"]["objectives"] for row in rows)
+    control_factories = sum(row["baseline"]["factory_survived"] for row in rows)
+    learned_factories = sum(row["learned"]["factory_survived"] for row in rows)
+    control_metal = statistics.fmean(row["baseline"]["casualty_metal"] for row in rows)
+    learned_metal = statistics.fmean(row["learned"]["casualty_metal"] for row in rows)
+    loss_limit = control_metal * (1.05 if mean >= 1.0 else 1.0)
+    overrides = {row["regime"] for row in rows if row["learned"]["overrides"] > 0}
+    posture_by_regime = {regime: Counter(row["learned"]["posture"] for row in rows
+                                         if row["regime"] == regime and row["learned"]["overrides"] > 0)
+                         for regime in REGIMES}
+    dominant = {max(counts, key=lambda posture: (counts[posture], posture))
+                for counts in posture_by_regime.values() if counts}
+    adaptive = len(overrides) >= 2 and len(dominant) >= 2
+    statistical = lower > 0 or (sum(value > 0 for value in means.values()) >= 3 and win_rate >= 0.6)
+    safety = (integrity and learned_objectives >= control_objectives and learned_factories >= control_factories
+              and learned_metal <= loss_limit + 1e-9)
+    return {"passed": bool(mean >= 0.25 and statistical and safety and adaptive),
+            "paired_mean": mean, "bootstrap_95_low": lower, "bootstrap_95_high": upper,
+            "regime_mean": means, "wins": wins, "ties": ties, "losses": losses, "win_rate": win_rate,
+            "integrity": integrity, "adaptive": adaptive, "safety": safety,
+            "posture_by_regime": {regime: dict(counts) for regime, counts in posture_by_regime.items()},
+            "control_objectives": control_objectives, "learned_objectives": learned_objectives,
+            "control_factories": control_factories, "learned_factories": learned_factories,
+            "control_casualty_metal": control_metal, "learned_casualty_metal": learned_metal}
