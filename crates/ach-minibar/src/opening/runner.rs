@@ -2220,6 +2220,9 @@ impl OpeningHost {
     }
     fn capture(&mut self, w: &World) -> Result<(), AdapterError> {
         self.physical_tick = w.tick;
+        if let Some(runtime) = &mut self.macro_planner {
+            runtime.capture_v2_own_losses(w, self.side);
+        }
         let economy = &w.teams[self.side as usize].economy;
         self.income = ResourceAmount::new(
             economy.metal.income_per_second,

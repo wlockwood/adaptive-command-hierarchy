@@ -5,6 +5,7 @@ use crate::{CoreError, Tick};
 use serde::{Deserialize, Serialize};
 
 pub const STRATEGY_POLICY_SCHEMA: &str = "ach-strategy-policy-v1";
+pub const STRATEGY_POLICY_SCHEMA_V2: &str = "ach-strategy-policy-v2";
 pub const ACTION_COUNT: usize = 4;
 pub const ACTION_NAMES: [&str; ACTION_COUNT] = [
     "expand_economy",
@@ -46,6 +47,42 @@ pub const INPUT_NAMES: [&str; FEATURE_COUNT] = [
     "baseline_apply_pressure",
     "baseline_recover_energy",
 ];
+pub const FEATURE_COUNT_V2: usize = FEATURE_COUNT + 7;
+pub const INPUT_NAMES_V2: [&str; FEATURE_COUNT_V2] = [
+    "tick_fraction", "metal_stock_scale", "energy_stock_scale", "net_energy_flow_scale",
+    "remaining_metal_authorization_fraction", "remaining_energy_authorization_fraction",
+    "economy_metal_charge_fraction", "economy_energy_charge_fraction",
+    "military_metal_charge_fraction", "military_energy_charge_fraction", "bootstrap_ready",
+    "defense_shortfall_scale", "raid_shortfall_scale", "visible_opportunity", "urgent_defense",
+    "anonymous_contacts_scale", "posture_dwell_fraction", "current_expand_economy",
+    "current_reinforce_defense", "current_apply_pressure", "current_recover_energy",
+    "baseline_expand_economy", "baseline_reinforce_defense", "baseline_apply_pressure",
+    "baseline_recover_energy", "net_metal_flow_scale", "friendly_economy_count_scale",
+    "friendly_combat_value_scale", "visible_hostile_combat_scale", "visible_hostile_economy_scale",
+    "first_contact_tick_fraction", "recent_casualty_metal_scale",
+];
+
+/// Values derived only from the acting side's own state and current disclosed contacts.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StrategyActorObservationsV2 {
+    pub net_metal_flow: f64,
+    pub friendly_economy_count: u32,
+    pub friendly_combat_value: f64,
+    pub visible_hostile_combat_count: u32,
+    pub visible_hostile_economy_count: u32,
+    pub first_contact_tick: Option<Tick>,
+    pub recent_casualty_metal: f64,
+}
+
+impl StrategyActorObservationsV2 {
+    pub fn validate(&self, tick: Tick) -> Result<(), CoreError> {
+        if !self.net_metal_flow.is_finite() || !self.friendly_combat_value.is_finite()
+            || self.friendly_combat_value < 0. || !self.recent_casualty_metal.is_finite()
+            || self.recent_casualty_metal < 0. || self.first_contact_tick.is_some_and(|first| first > tick)
+        { return Err(CoreError::InvalidInput); }
+        Ok(())
+    }
+}
 
 const CURRENT_OFFSET: usize = FEATURE_COUNT - 2 * ACTION_COUNT;
 const BASELINE_OFFSET: usize = FEATURE_COUNT - ACTION_COUNT;
@@ -57,6 +94,8 @@ const IDENTITY_MARGIN: f32 = 16.;
 pub struct StrategyPolicyDecision {
     pub tick: Tick,
     pub inputs: [f32; FEATURE_COUNT],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inputs_v2: Option<Vec<f32>>,
     pub logits: [f32; ACTION_COUNT],
     pub mask: [bool; ACTION_COUNT],
     pub action: usize,
@@ -78,6 +117,7 @@ pub(crate) struct StrategyPolicyContext {
     pub baseline: StrategicPosture,
     pub forced: bool,
     pub selection: StrategySelection,
+    pub observations_v2: Option<StrategyActorObservationsV2>,
 }
 
 #[derive(Clone, Copy)]
@@ -106,10 +146,19 @@ pub fn identity_model() -> Result<DensePolicy, CoreError> {
     Ok(model)
 }
 
+pub fn identity_model_v2() -> Result<DensePolicy, CoreError> {
+    let mut model = DensePolicy::zeroed(STRATEGY_POLICY_SCHEMA_V2,
+        INPUT_NAMES_V2.map(str::to_owned).to_vec(), ACTION_NAMES.map(str::to_owned).to_vec(), 0)?;
+    for action in 0..ACTION_COUNT {
+        model.parameters[action * (FEATURE_COUNT_V2 + 1) + 1 + BASELINE_OFFSET + action] = IDENTITY_MARGIN;
+    }
+    Ok(model)
+}
+
 pub fn validate_model(model: &DensePolicy) -> Result<(), CoreError> {
     model.validate()?;
-    if model.feature_schema != STRATEGY_POLICY_SCHEMA
-        || model.input_names != INPUT_NAMES
+    if !((model.feature_schema == STRATEGY_POLICY_SCHEMA && model.input_names == INPUT_NAMES)
+        || (model.feature_schema == STRATEGY_POLICY_SCHEMA_V2 && model.input_names == INPUT_NAMES_V2))
         || model.action_names != ACTION_NAMES
     {
         return Err(CoreError::UnsupportedSchema);
@@ -198,8 +247,23 @@ pub(crate) fn decide_strategy_action(
             POSTURES[action] != StrategicPosture::ApplyPressure || input.visible_opportunity
         }
     });
+    let inputs_v2 = if model.feature_schema == STRATEGY_POLICY_SCHEMA_V2 {
+        let observed = context.observations_v2.as_ref().ok_or(CoreError::Missing)?;
+        observed.validate(input.tick)?;
+        let mut values = inputs.to_vec();
+        values.extend([
+            scale(observed.net_metal_flow, 10.),
+            scale(f64::from(observed.friendly_economy_count), 10.),
+            scale(observed.friendly_combat_value, 1000.),
+            scale(f64::from(observed.visible_hostile_combat_count), 10.),
+            scale(f64::from(observed.visible_hostile_economy_count), 10.),
+            observed.first_contact_tick.map_or(1., |tick| fraction(tick.0 as f64, input.horizon.0 as f64)),
+            scale(observed.recent_casualty_metal, 500.),
+        ]);
+        Some(values)
+    } else { None };
     let logits: [f32; ACTION_COUNT] = model
-        .logits(&inputs)?
+        .logits(inputs_v2.as_deref().unwrap_or(&inputs))?
         .try_into()
         .map_err(|_| CoreError::InvalidInput)?;
     let mut best = baseline;
@@ -241,6 +305,7 @@ pub(crate) fn decide_strategy_action(
     Ok(StrategyPolicyDecision {
         tick: input.tick,
         inputs,
+        inputs_v2,
         logits,
         mask,
         action,

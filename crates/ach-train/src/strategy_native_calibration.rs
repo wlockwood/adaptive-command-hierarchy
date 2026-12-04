@@ -132,6 +132,7 @@ impl NativeChoice {
         Ok(StrategyPolicyDecision {
             tick: self.tick,
             inputs: self.inputs,
+            inputs_v2: None,
             logits,
             mask: self.mask,
             action,

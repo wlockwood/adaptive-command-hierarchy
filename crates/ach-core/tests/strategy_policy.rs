@@ -20,6 +20,57 @@ fn observation(tick: u64) -> StrategicInput {
     }
 }
 
+#[test]
+fn v2_identity_preserves_scripted_choices_and_captures_actor_observations() {
+    let mut scripted = controller(None);
+    let mut actor = controller(Some(identity_model_v2().unwrap()));
+    for tick in [0, 150, 300, 450] {
+        let input = observation(tick);
+        actor.set_actor_observations_v2(Tick(tick), StrategyActorObservationsV2 {
+            net_metal_flow: 3.0,
+            friendly_economy_count: 4,
+            friendly_combat_value: 300.0,
+            visible_hostile_combat_count: 2,
+            visible_hostile_economy_count: 1,
+            first_contact_tick: Some(Tick(tick.min(120))),
+            recent_casualty_metal: 50.0,
+        }).unwrap();
+        let expected = scripted.decide(input.clone()).unwrap();
+        let mut actual = actor.decide(input).unwrap();
+        if let Some(policy) = actual.policy.take() {
+            assert_eq!(policy.action, policy.baseline);
+            assert_eq!(policy.inputs_v2.as_ref().unwrap().len(), 32);
+        }
+        assert_eq!(expected, actual);
+    }
+}
+
+#[test]
+fn v2_rejects_missing_stale_or_invalid_actor_observations() {
+    let mut actor = controller(Some(identity_model_v2().unwrap()));
+    assert!(actor.decide(observation(0)).is_err());
+    let mut actor = controller(Some(identity_model_v2().unwrap()));
+    let mut observations = StrategyActorObservationsV2 {
+        net_metal_flow: 0., friendly_economy_count: 0, friendly_combat_value: 0.,
+        visible_hostile_combat_count: 0, visible_hostile_economy_count: 0,
+        first_contact_tick: None, recent_casualty_metal: 0.,
+    };
+    observations.net_metal_flow = f64::NAN;
+    assert!(actor.set_actor_observations_v2(Tick(0), observations.clone()).is_err());
+    observations.net_metal_flow = 0.;
+    actor.set_actor_observations_v2(Tick(0), observations).unwrap();
+    assert!(actor.decide(observation(1)).is_err());
+}
+
+#[test]
+fn v1_policy_telemetry_does_not_gain_v2_fields() {
+    let mut actor = controller(Some(identity_model().unwrap()));
+    let decision = actor.decide(observation(0)).unwrap().policy.unwrap();
+    let serialized = serde_json::to_value(decision).unwrap();
+    assert!(serialized.get("inputs_v2").is_none());
+    assert_eq!(serialized["inputs"].as_array().unwrap().len(), 25);
+}
+
 fn controller(posture_policy: Option<DensePolicy>) -> StrategicController {
     StrategicController::new(StrategicOpeningConfig {
         posture_policy,

@@ -273,6 +273,7 @@ pub struct StrategicController {
     blocked: Option<AdmissionReason>,
     accounting_revision: u64,
     pending_mandatory: ResourceAmount,
+    actor_observations_v2: Option<(Tick, strategy_policy::StrategyActorObservationsV2)>,
 }
 impl StrategicController {
     pub fn new(config: StrategicOpeningConfig) -> Result<Self, CoreError> {
@@ -298,10 +299,17 @@ impl StrategicController {
             blocked: Some(AdmissionReason::NoIntent),
             accounting_revision: 1,
             pending_mandatory: ResourceAmount::default(),
+            actor_observations_v2: None,
         })
     }
     pub fn intent(&self) -> Option<&StrategicIntent> {
         self.intent.as_ref()
+    }
+    /// Bind actor-visible v2 observations to this exact decision tick.
+    pub fn set_actor_observations_v2(&mut self, tick: Tick, observations: strategy_policy::StrategyActorObservationsV2) -> Result<(), CoreError> {
+        observations.validate(tick)?;
+        self.actor_observations_v2 = Some((tick, observations));
+        Ok(())
     }
     /// Keep budget caps, priorities, and posture scripted. Only Operations
     /// may consume the bounded demand projection returned by this controller.
@@ -629,6 +637,8 @@ impl StrategicController {
                             || self.multiwave_demand_only.as_ref().is_some_and(|mode| !mode.can_select(input.tick)),
                         selection: self.multiwave_demand_only.as_ref().map_or(
                             StrategySelection::Model, |mode| mode.selection(input.tick)),
+                        observations_v2: self.actor_observations_v2.as_ref()
+                            .filter(|(tick, _)| *tick == input.tick).map(|(_, value)| value.clone()),
                     },
                     sample,
                 )

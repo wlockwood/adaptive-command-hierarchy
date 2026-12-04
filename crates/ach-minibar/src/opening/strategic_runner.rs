@@ -7,6 +7,8 @@ use ach_core::strategic_opening as macro_core;
 mod extractor_host_tests;
 #[path = "funding_runner.rs"]
 mod funding_runner;
+#[path = "strategy_observation_v2.rs"]
+mod strategy_observation_v2;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct StrategicOpeningReport {
@@ -91,6 +93,8 @@ pub(super) struct OpeningStrategicRuntime {
     last_decision: Option<Tick>,
     last_refresh_deferred: bool,
     last_alarm: Option<StrategicAlarm>,
+    v2_losses: strategy_observation_v2::OwnLossTracker,
+    v2_first_contact: Option<Tick>,
     admissions_truncated: bool,
     pub(super) whole_job_allocations: Vec<WholeJobAdmissionRecord>,
     pub(super) whole_job_allocations_omitted: u64,
@@ -120,6 +124,8 @@ impl OpeningStrategicRuntime {
             last_decision: None,
             last_refresh_deferred: false,
             last_alarm: None,
+            v2_losses: strategy_observation_v2::OwnLossTracker::default(),
+            v2_first_contact: None,
             admissions_truncated: false,
             whole_job_allocations: vec![],
             whole_job_allocations_omitted: 0,
@@ -129,6 +135,23 @@ impl OpeningStrategicRuntime {
             whole_job_evaluations_omitted: 0,
             whole_job_evaluation_limit: super::whole_job_diagnostics::MAX_EVALUATIONS,
         })
+    }
+    pub(super) fn capture_v2_own_losses(&mut self, world: &World, side: u8) {
+        if !self.config.posture_policy.as_ref().is_some_and(|model| model.feature_schema == ach_core::strategy_policy::STRATEGY_POLICY_SCHEMA_V2) {
+            return;
+        }
+        // The tracker sees only own-unit identities and costs; other sides'
+        // destruction events cannot enter its previously-owned identity set.
+        let own: Vec<_> = world.entities.iter().filter(|(_, unit)| unit.owner == side)
+            .filter_map(|(id, unit)| world.catalog.get(unit.definition)
+                .map(|definition| (UnitId(id.to_raw()), f64::from(definition.metal_cost))))
+            .collect();
+        let destroyed: Vec<_> = world.events.iter().filter_map(|event| match event {
+            minibar::WorldEvent::EntityDestroyed { entity } => Some(UnitId(entity.to_raw())),
+            _ => None,
+        }).collect();
+        self.v2_losses.capture(Tick(world.tick), &own, &destroyed);
+        self.v2_losses.record_metal_spend(Tick(world.tick), world.teams[side as usize].economy.metal.stats.spent);
     }
     pub(super) fn report(&self) -> StrategicOpeningReport {
         StrategicOpeningReport {
@@ -318,6 +341,16 @@ impl OpeningHost {
         snapshot: &ActorSnapshot,
         runtime: &mut OpeningStrategicRuntime,
     ) -> Result<Vec<DecisionEvent>, AdapterError> {
+        let v2_enabled = runtime.config.posture_policy.as_ref().is_some_and(|model|
+            model.feature_schema == ach_core::strategy_policy::STRATEGY_POLICY_SCHEMA_V2);
+        if v2_enabled {
+            let own: Vec<_> = snapshot.units.iter().filter_map(|unit|
+                snapshot.profiles.get(&unit.definition).map(|profile| (unit.id, profile.cost.metal))).collect();
+            runtime.v2_losses.observe_own(&own);
+        }
+        if v2_enabled && runtime.v2_first_contact.is_none() && snapshot.current_contacts().next().is_some() {
+            runtime.v2_first_contact = Some(snapshot.tick);
+        }
         runtime.bootstrap_economy = runtime
             .config
             .bootstrap_economy
@@ -580,6 +613,21 @@ impl OpeningHost {
         }
         runtime.last_refresh = Some(snapshot.tick);
         runtime.last_alarm = Some(alarm);
+        if v2_enabled {
+            let spend_rate = runtime.v2_losses.metal_spend_rate(snapshot.tick).ok_or(CoreError::Missing)?;
+            let (friendly_economy_count, friendly_combat_value,
+                 visible_hostile_combat_count, visible_hostile_economy_count) =
+                strategy_observation_v2::actor_counts(snapshot, &self.siting.catalog);
+            runtime.controller.set_actor_observations_v2(snapshot.tick, ach_core::strategy_policy::StrategyActorObservationsV2 {
+                net_metal_flow: self.income.metal - spend_rate,
+                friendly_economy_count,
+                friendly_combat_value,
+                visible_hostile_combat_count,
+                visible_hostile_economy_count,
+                first_contact_tick: runtime.v2_first_contact,
+                recent_casualty_metal: runtime.v2_losses.recent_metal(snapshot.tick),
+            })?;
+        }
         let decision = runtime.controller.decide(macro_core::StrategicInput {
             tick: snapshot.tick,
             horizon: self.limit,
@@ -943,6 +991,27 @@ mod tests {
         );
         host.refresh_strategic(&snapshot).unwrap();
         (host, snapshot)
+    }
+
+    #[test]
+    fn v2_hostile_counts_only_use_current_identified_actor_contacts() {
+        let (host, mut snapshot) = host(true);
+        let before = strategy_observation_v2::actor_counts(&snapshot, &host.siting.catalog);
+        snapshot.contacts.push(ach_core::Contact {
+            id: UnitId(900), position: Point2::new(100., 100.), identity: Some("armwar".into()),
+            health_fraction: Some(1.), visibility: ach_core::Visibility::Remembered,
+            age_seconds: 10., position_error: 0.,
+        });
+        snapshot.contacts.push(ach_core::Contact {
+            id: UnitId(901), position: Point2::new(100., 100.), identity: None,
+            health_fraction: None, visibility: ach_core::Visibility::Radar,
+            age_seconds: 0., position_error: 10.,
+        });
+        assert_eq!(before, strategy_observation_v2::actor_counts(&snapshot, &host.siting.catalog));
+        snapshot.contacts[0].visibility = ach_core::Visibility::LineOfSight;
+        snapshot.contacts[0].age_seconds = 0.;
+        let after = strategy_observation_v2::actor_counts(&snapshot, &host.siting.catalog);
+        assert_eq!(after.2, before.2 + 1);
     }
 
     #[test]
