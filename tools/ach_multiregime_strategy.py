@@ -1,9 +1,14 @@
 """Evaluate matched multi-regime Strategy panels with reproducible paired bootstrap."""
 
 from collections import Counter, defaultdict
+import json
 import math
 import random
 import statistics
+try:
+    from tools.audit_operations_delivery import audit_source_trace
+except ModuleNotFoundError:
+    from audit_operations_delivery import audit_source_trace
 
 REGIMES = ("early_rush", "greedy_eco", "energy_crunch", "delayed_heavy")
 STRATEGY_INPUTS = ("tick_fraction", "metal_stock_scale", "energy_stock_scale", "net_energy_flow_scale",
@@ -18,6 +23,36 @@ STRATEGY_INPUTS = ("tick_fraction", "metal_stock_scale", "energy_stock_scale", "
 STRATEGY_ACTIONS = ("expand_economy", "reinforce_defense", "apply_pressure", "recover_energy")
 
 
+def causal_audit_valid(audit):
+    """Reject invalid source audits even when a wrapper reports incomplete."""
+    if not isinstance(audit, dict):
+        return False
+    while True:
+        if audit.get("disposition") not in ("verified", "incomplete"):
+            return False
+        if "source_audit" not in audit:
+            return True
+        audit = audit["source_audit"]
+        if not isinstance(audit, dict):
+            return False
+
+
+def valid_policy(policy):
+    if not isinstance(policy, dict) or set(policy) != {"schema_version", "feature_schema", "input_names", "action_names", "hidden", "parameters"}:
+        return False
+    hidden = policy["hidden"]
+    if type(hidden) is not int or not 0 <= hidden <= 256:
+        return False
+    count = 4 * 26 if hidden == 0 else hidden * 26 + 4 * (hidden + 1)
+    params = policy["parameters"]
+    return (policy["schema_version"] == 1 and type(policy["schema_version"]) is int
+            and policy["feature_schema"] == "ach-strategy-policy-v1"
+            and tuple(policy["input_names"]) == STRATEGY_INPUTS
+            and tuple(policy["action_names"]) == STRATEGY_ACTIONS
+            and isinstance(params, list) and len(params) == count and count <= 65536
+            and all(type(p) in (int, float) and math.isfinite(p) for p in params))
+
+
 def integrity(result, summary, *, require_policy=True, policy=None):
     try:
         side = next(row for row in result["sides"] if row["side"] == 0)
@@ -26,10 +61,15 @@ def integrity(result, summary, *, require_policy=True, policy=None):
         trace = observed["source_trace"]
         macro = side["macro_strategy"]
         decisions = [row["policy"] for row in macro["decisions"] if row.get("policy")]
-        policy_valid = (not require_policy or (policy is not None
-                        and policy.get("feature_schema") == "ach-strategy-policy-v1"
-                        and tuple(policy.get("input_names", ())) == STRATEGY_INPUTS
-                        and tuple(policy.get("action_names", ())) == STRATEGY_ACTIONS))
+        policy_valid = not require_policy or valid_policy(policy)
+        audit = summary["audit"]
+        if not causal_audit_valid(audit):
+            return False
+        while "source_audit" in audit:
+            audit = audit["source_audit"]
+        actual_audit = audit_source_trace(json.dumps(trace, allow_nan=False).encode("utf-8"))
+        if actual_audit["disposition"] != audit["disposition"]:
+            return False
         legal = policy_valid and (bool(decisions) or not require_policy) and all(
             len(row["inputs"]) == 25 and all(type(value) in (int, float) and math.isfinite(value)
                                                for value in row["inputs"])
@@ -38,13 +78,14 @@ def integrity(result, summary, *, require_policy=True, policy=None):
             for row in decisions)
         return bool(result["schema_version"] == 2 and result["ticks"] == 18000
                     and result["rejected_actions"] == 0 and not result["referee"]["unattributed_casualties"]
-                    and summary["audit"]["disposition"] in ("verified", "incomplete") and not summary["resource_violations"]
+                    and causal_audit_valid(summary["audit"]) and not summary["resource_violations"]
                     and not summary["unresolved_objective_targets"] and not supply["records_truncated"]
                     and not observed["truncated"] and not observed["native_launches_truncated"]
+                    and observed["native_launch_capture_available"] is True
                     and not trace["overflow"] and trace["schema"] == "operations-delivery-v2"
                     and trace["last_tick"] in (17999, 18000) and not macro["records_truncated"]
                     and not side.get("operations_polls_truncated", False) and legal)
-    except (KeyError, StopIteration, TypeError):
+    except (KeyError, StopIteration, TypeError, ValueError, OverflowError):
         return False
 
 

@@ -11,18 +11,38 @@ class StatisticalPanelTests(unittest.TestCase):
                   "sides": [{"side": 0, "operations_polls_truncated": False,
                              "macro_strategy": {"records_truncated": False, "decisions": [{"policy": row}]},
                              "capability_supply": {"records_truncated": False, "observed_delivery": {
-                                 "truncated": False, "native_launches_truncated": False,
-                                 "source_trace": {"schema": "operations-delivery-v2", "last_tick": 17999, "overflow": False}}}}]}
-        summary = {"audit": {"disposition": "verified"}, "resource_violations": [], "unresolved_objective_targets": []}
-        policy = {"feature_schema": "ach-strategy-policy-v1", "input_names": panel.STRATEGY_INPUTS,
+                                 "truncated": False, "native_launches_truncated": False, "native_launch_capture_available": True,
+                                 "source_trace": {"schema": "operations-delivery-v2", "last_tick": 17999, "overflow": False,
+                                                  "evidence_class": "opening_host_source", "events": []}}}}]}
+        summary = {"audit": {"disposition": "incomplete"}, "resource_violations": [], "unresolved_objective_targets": []}
+        policy = {"schema_version": 1, "hidden": 0, "parameters": [0.0] * 104,
+                  "feature_schema": "ach-strategy-policy-v1", "input_names": panel.STRATEGY_INPUTS,
                   "action_names": panel.STRATEGY_ACTIONS}
         self.assertFalse(panel.integrity(result, summary))
         self.assertTrue(panel.integrity(result, summary, policy=policy))
+        trace = result['sides'][0]['capability_supply']['observed_delivery']['source_trace']
+        trace['events'].append({'tick': 1, 'kind': 'unknown', 'fact': {}})
+        self.assertFalse(panel.integrity(result, summary, policy=policy))
+        trace['events'].clear()
+        for key, value in [('schema_version', 2), ('parameters', [0.0]), ('hidden', -1)]:
+            original = policy[key]
+            policy[key] = value
+            self.assertFalse(panel.integrity(result, summary, policy=policy))
+            policy[key] = original
+        summary['audit'] = None
+        self.assertFalse(panel.integrity(result, summary, policy=policy))
+        summary['audit'] = {'disposition': 'incomplete'}
         summary['audit']['disposition'] = 'incomplete'
         self.assertTrue(panel.integrity(result, summary, policy=policy))
+        summary['audit']['source_audit'] = {'disposition': 'invalid'}
+        self.assertFalse(panel.integrity(result, summary, policy=policy))
+        del summary['audit']['source_audit']
+        result['sides'][0]['capability_supply']['observed_delivery']['native_launch_capture_available'] = False
+        self.assertFalse(panel.integrity(result, summary, policy=policy))
+        result['sides'][0]['capability_supply']['observed_delivery']['native_launch_capture_available'] = True
         summary['audit']['disposition'] = 'invalid'
         self.assertFalse(panel.integrity(result, summary, policy=policy))
-        summary['audit']['disposition'] = 'verified'
+        summary['audit']['disposition'] = 'incomplete'
         row["action"] = 2
         self.assertFalse(panel.integrity(result, summary, policy=policy))
         row["action"] = 1
