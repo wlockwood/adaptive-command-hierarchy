@@ -268,7 +268,7 @@ def pair_count(data):
 
 
 def loss_gradient(model, data):
-    rows, left, right, margin = pairs(data)
+    rows, left, right, margin = data['_pairs'] if '_pairs' in data else pairs(data)
     x = data['x'].copy(); x[:, 17:21] = 0
     logits = base.logits(model, x)
     difference = (logits[rows, left] - logits[rows, right]) / 4
@@ -331,8 +331,12 @@ def dataset(rows):
             case_x.append(xx); case_mask.append(mm); case_scores.append(ss)
         pairs({'x': np.asarray(case_x, dtype=float), 'mask': np.asarray(case_mask, dtype=bool),
                'scores': np.asarray(case_scores, dtype=float), 'weight': np.ones(len(examples))})
-    return {'x': np.asarray(x, dtype=float), 'mask': np.asarray(mask, dtype=bool),
+    data = {'x': np.asarray(x, dtype=float), 'mask': np.asarray(mask, dtype=bool),
             'scores': np.asarray(scores, dtype=float), 'weight': np.asarray(weights)}
+    data['_pairs'] = pairs(data)
+    for array in (*data['_pairs'], data['x'], data['mask'], data['scores'], data['weight']):
+        array.flags.writeable = False
+    return data
 
 
 def cross_validate(rows, hidden, seed, max_epochs, patience, interval=10,
