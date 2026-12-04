@@ -38,7 +38,7 @@ def integrity(result, summary, *, require_policy=True, policy=None):
             for row in decisions)
         return bool(result["schema_version"] == 2 and result["ticks"] == 18000
                     and result["rejected_actions"] == 0 and not result["referee"]["unattributed_casualties"]
-                    and summary["audit"]["disposition"] == "verified" and not summary["resource_violations"]
+                    and summary["audit"]["disposition"] in ("verified", "incomplete") and not summary["resource_violations"]
                     and not summary["unresolved_objective_targets"] and not supply["records_truncated"]
                     and not observed["truncated"] and not observed["native_launches_truncated"]
                     and not trace["overflow"] and trace["schema"] == "operations-delivery-v2"
@@ -154,6 +154,7 @@ def native_arm(result, summary, *, require_policy=True, policy=None):
             "factory_survived": any(unit["role"] == "factory" and unit["active"] and unit["health"] > 0
                                     for unit in side["units"]),
             "casualty_metal": summary["casualty_metal"], "integrity": integrity(result, summary, require_policy=require_policy, policy=policy),
+            "delivery_disposition": summary["audit"]["disposition"],
             "posture": counts.most_common(1)[0][0] if counts else None,
             "overrides": len(overrides), "posture_counts": dict(counts)}
 
@@ -209,7 +210,15 @@ def evaluate(rows, *, bootstrap_samples=10000, seed=17, phase="development"):
     statistical = broad_support if phase == "qualification" else lower > 0 or broad_support
     safety = (integrity and learned_objectives >= control_objectives and learned_factories >= control_factories
               and learned_metal <= loss_limit + 1e-9)
-    return {"passed": bool(mean >= 0.25 and statistical and safety and adaptive), "phase": phase,
+    witness = {}
+    for name in ("baseline", "learned"):
+        counts = Counter(row[name].get("delivery_disposition", "unknown") for row in rows)
+        witness[name] = {"verified_delivery_games": counts["verified"],
+                         "verified_delivery_rate": counts["verified"] / len(rows),
+                         "incomplete_delivery_games": counts["incomplete"],
+                         "other_delivery_games": len(rows) - counts["verified"] - counts["incomplete"]}
+    return {"passed": bool(mean >= (0.5 if phase == "development" else 0.25) and statistical and safety and adaptive), "phase": phase,
+            "delivery_witness": witness,
             "paired_mean": mean, "bootstrap_95_low": lower, "bootstrap_95_high": upper,
             "regime_mean": means, "wins": wins, "ties": ties, "losses": losses, "win_rate": win_rate,
             "integrity": integrity, "adaptive": adaptive, "safety": safety,

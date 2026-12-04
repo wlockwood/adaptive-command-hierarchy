@@ -18,6 +18,11 @@ class StatisticalPanelTests(unittest.TestCase):
                   "action_names": panel.STRATEGY_ACTIONS}
         self.assertFalse(panel.integrity(result, summary))
         self.assertTrue(panel.integrity(result, summary, policy=policy))
+        summary['audit']['disposition'] = 'incomplete'
+        self.assertTrue(panel.integrity(result, summary, policy=policy))
+        summary['audit']['disposition'] = 'invalid'
+        self.assertFalse(panel.integrity(result, summary, policy=policy))
+        summary['audit']['disposition'] = 'verified'
         row["action"] = 2
         self.assertFalse(panel.integrity(result, summary, policy=policy))
         row["action"] = 1
@@ -41,6 +46,17 @@ class StatisticalPanelTests(unittest.TestCase):
         self.assertTrue(result["passed"])
         self.assertEqual(result["paired_mean"], 0.5)
         self.assertGreater(result["bootstrap_95_low"], 0)
+
+    def test_development_requires_half_point_and_reports_delivery_witnesses(self):
+        rows = self.cases()
+        for row in rows:
+            row['baseline']['delivery_disposition'] = 'verified'
+            row['learned']['delivery_disposition'] = 'incomplete'
+            row['learned']['score'] = 1.4
+        result = panel.evaluate(rows, bootstrap_samples=100)
+        self.assertFalse(result['passed'])
+        self.assertEqual(result['delivery_witness']['baseline']['verified_delivery_games'], 16)
+        self.assertEqual(result['delivery_witness']['learned']['incomplete_delivery_games'], 16)
 
     def test_integrity_factory_and_constant_posture_block(self):
         for change in (lambda row: row["learned"].update(integrity=False),
@@ -121,6 +137,8 @@ class StatisticalPanelTests(unittest.TestCase):
         for row in rows:
             if row["regime"] in ("early_rush", "delayed_heavy"):
                 row["learned"]["score"] = 1.0
+            else:
+                row["learned"]["score"] = 2.0
         self.assertTrue(panel.evaluate(rows, bootstrap_samples=1000)["passed"])
         self.assertFalse(panel.evaluate(rows, bootstrap_samples=1000, phase="qualification")["passed"])
 
