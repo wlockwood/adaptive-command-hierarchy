@@ -364,6 +364,8 @@ def cross_validate(rows, hidden, seed, max_epochs, patience, interval=10,
                         opt.step()
             grid.append({'l2': l2, 'learning_rate': rate, 'chosen_epoch': chosen,
                          'stopping_epoch': curve[-1]['epoch'], 'best_loss': best, 'curve': curve})
+            print(f'CV hidden={hidden} l2={l2:g} lr={rate:g}: best epoch {chosen}, '
+                  f'stopped {curve[-1]["epoch"]}, loss {best:.6f}', flush=True)
     selected = min(grid, key=lambda row: row['best_loss'])
     return {'fold_geometries': [sorted(fold) for fold in folds], 'grid': grid,
             'selected': {key: selected[key] for key in ('l2', 'learning_rate', 'chosen_epoch', 'stopping_epoch', 'best_loss')},
