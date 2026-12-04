@@ -21,10 +21,12 @@ def grouped_folds(cases):
     for key in ('case_id', 'geometry', 'seed'):
         if len({c[key] for c in cases}) != 16:
             raise ValueError('duplicate ' + key)
-    if Counter(c['regime'] for c in cases) != {r:4 for r in REGIMES}:
+    regimes = tuple(sorted({c['regime'] for c in cases}))
+    allowed = (set(REGIMES), {'greedy_eco', 'fortified_front', 'early_rush', 'energy_crunch'})
+    if set(regimes) not in allowed or Counter(c['regime'] for c in cases) != {r:4 for r in regimes}:
         raise ValueError('four cases per regime required')
     folds=[set() for _ in range(4)]
-    for regime in REGIMES:
+    for regime in regimes:
         for i, c in enumerate(sorted((c for c in cases if c['regime']==regime), key=lambda c:c['geometry'])):
             folds[i].add(c['geometry'])
     return folds
@@ -37,10 +39,10 @@ def initialize(hidden, seed, schema='v1'):
     if hidden == 0:
         w=np.zeros((4,width)); w[np.arange(4),22+np.arange(4)]=16
         return w.ravel()
-    if hidden != 8: raise ValueError('hidden must be 0 or 8')
-    w=np.zeros((8,width)); w[np.arange(4),22+np.arange(4)]=1
-    limit=math.sqrt(6/(count+8)); w[4:,1:]=np.random.default_rng(seed).uniform(-limit,limit,(4,count))
-    v=np.zeros((4,9)); v[np.arange(4),1+np.arange(4)]=16/math.tanh(1)
+    if hidden not in (8, 16, 32): raise ValueError('unsupported hidden width')
+    w=np.zeros((hidden,width)); w[np.arange(4),22+np.arange(4)]=1
+    limit=math.sqrt(6/(count+hidden)); w[4:,1:]=np.random.default_rng(seed).uniform(-limit,limit,(hidden-4,count))
+    v=np.zeros((4,hidden+1)); v[np.arange(4),1+np.arange(4)]=16/math.tanh(1)
     return np.concatenate((w.ravel(),v.ravel()))
 
 
@@ -48,8 +50,9 @@ def logits(model,x):
     a=np.column_stack((np.ones(len(x)),x))
     width=x.shape[1]+1
     if len(model)==4*width: return a @ model.reshape(4,width).T
-    if len(model)!=8*width+36: raise ValueError('model width differs from inputs')
-    w=model[:8*width].reshape(8,width); v=model[8*width:].reshape(4,9)
+    hidden, remainder=divmod(len(model)-4,width+4)
+    if remainder or hidden not in (8,16,32): raise ValueError('model width differs from inputs')
+    w=model[:hidden*width].reshape(hidden,width); v=model[hidden*width:].reshape(4,hidden+1)
     h=np.tanh(a @ w.T)
     return np.column_stack((np.ones(len(x)),h)) @ v.T
 
@@ -61,7 +64,9 @@ def probabilities(model,x,mask):
 
 
 def export(model):
-    forms={104:('v1',0),244:('v1',8),132:('v2',0),300:('v2',8)}
+    forms={4*(count+1): (schema, 0) for schema,count in (('v1',25),('v2',32))}
+    forms.update({hidden*(count+1)+4*(hidden+1): (schema, hidden)
+                  for schema,count in (('v1',25),('v2',32)) for hidden in (8,16,32)})
     schema,hidden=forms[len(model)]
     return {'schema_version':1,'feature_schema':'ach-strategy-policy-'+schema,'input_names':list(STRATEGY_INPUTS if schema=='v1' else STRATEGY_INPUTS_V2),
             'action_names':list(STRATEGY_ACTIONS),'hidden':hidden,

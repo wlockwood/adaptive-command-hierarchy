@@ -9,7 +9,15 @@ from tools import ach_hierarchical_grounding as grounding
 from tools import ach_multiwave_census as census
 from tools import ach_multiregime_fit as fit
 from tools.ach_hierarchical_campaign import run_command
-from tools.ach_multiregime_all_pairs import ARM_NAMES
+from tools.ach_multiregime_all_pairs import ARM_NAMES, ARM_NAMES_V2, validate_scout_gate
+
+
+def capture_actors(schema):
+    identity = fit.export(fit.initialize(0, 0, schema))
+    fixed = grounding.strategy_posture_preferences(identity)
+    names = ARM_NAMES_V2 if schema == 'v2' else ARM_NAMES
+    return {'baseline': (None, None), **{name: (fixed[name], None) for name in names[1:]},
+            'identity': (identity, None)}
 
 
 def validate_schema1_parity(parity, binary_hash):
@@ -46,10 +54,22 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--schema', choices=('v1', 'v2'), default='v1')
     parser.add_argument('--binary', type=Path)
+    parser.add_argument('--manifest', type=Path)
+    parser.add_argument('--author-receipt', type=Path)
+    parser.add_argument('--out', type=Path)
+    parser.add_argument('--scout-gate', type=Path)
     args = parser.parse_args()
+    if args.schema == 'v2' and args.scout_gate is None:
+        raise ValueError('v2 training capture requires a passed scout gate')
+    if args.schema == 'v2':
+        # Do not spend the 96-game budget until a non-leaking registration
+        # proves all three panels and prior exposures are disjoint.
+        raise ValueError('v2 capture is disabled pending complete panel-disjointness preregistration')
     root = Path('E:/ach/runs/hierarchical-multiregime-unfiltered-training-20261204')
-    manifest = root / 'inputs/training.json'
-    author_receipt = census.read(root / 'receipt.json')
+    if any((args.manifest, args.author_receipt, args.out)) and not all((args.manifest, args.author_receipt, args.out)):
+        raise ValueError('custom capture requires manifest, author receipt, and new output directory')
+    manifest = args.manifest.resolve(strict=True) if args.manifest else (root / 'inputs/training.json').resolve()
+    author_receipt = census.read(args.author_receipt if args.author_receipt else root / 'receipt.json')
     cases, pins = census.load_corpus(manifest)
     if (len(cases) != 16 or pins[manifest] != author_receipt['manifest_sha256']
             or any(case['meta']['split'] != 'training' for case in cases.values())):
@@ -68,11 +88,17 @@ def main():
     pins[binary] = census.sha256(binary)
     if args.schema == 'v1' and pins[binary] != author_receipt['preview_binary_sha256']:
         raise ValueError('binary differs from preview receipt')
-    identity = fit.export(fit.initialize(0, 0, args.schema))
-    fixed = grounding.strategy_posture_preferences(identity)
-    actors = {'baseline': (None, None), **{name: (fixed[name], None) for name in ARM_NAMES[1:]},
-              'identity': (identity, None)}
-    out = root / ('native-v2' if args.schema == 'v2' else 'native'); out.mkdir(exist_ok=False)
+    actors = capture_actors(args.schema)
+    out = (args.out.resolve() if args.out else root / ('native-v2' if args.schema == 'v2' else 'native'))
+    runs = Path('E:/ach/runs').resolve()
+    if runs not in out.parents:
+        raise ValueError('capture output must be a new directory under E:/ach/runs')
+    out.mkdir(exist_ok=False)
+    if args.schema == 'v2':
+        scout_cases = validate_scout_gate(census.read(args.scout_gate), out / 'scout-audit')
+        if ({case['geometry'] for case in cases.values()} & {case['geometry'] for case in scout_cases.values()}
+                or {case['meta']['seed'] for case in cases.values()} & {case['meta']['seed'] for case in scout_cases.values()}):
+            raise ValueError('training and scout geometry or seeds overlap')
     reservation = {'schema': 'ach-strategy-unfiltered-reservation-v1', 'manifest_sha256': pins[manifest],
                    'cases': sorted(cases), 'arms': list(actors), 'binary': str(binary),
                    'binary_sha256': pins[binary], 'feature_schema': args.schema,
@@ -88,7 +114,7 @@ def main():
         expected = {'map_path': pins[case['assets']['map']], 'catalog_path': pins[case['assets']['catalog']]}
         results, native = grounding.execute_matrix(
             binary, folder / 'matrix', {name: (case['scenario'], expected)}, actors, launch,
-            ['Preregistered unfiltered training: baseline, three fixed postures and identity'],
+            ['Preregistered unfiltered training: baseline, all selected fixed postures and identity'],
             scenario_for_arm=grounding.strategy_arm,
             before_execution=lambda: census.verify_pins({binary: pins[binary], **build_pins,
                                                         **{path: pins[path] for path in case['assets'].values()}}))
@@ -119,7 +145,7 @@ def main():
     receipt = {'schema': 'ach-strategy-unfiltered-native-v1', 'manifest_sha256': pins[manifest],
                'reservation': str(out / 'reservation.json'),
                'reservation_sha256': census.sha256(out / 'reservation.json'),
-               'completed': completed, 'failed': failed, 'scheduled': 80,
+               'completed': completed, 'failed': failed, 'scheduled': len(cases) * len(actors),
                'registered': sum(len(path.read_bytes().splitlines()) for path in ledgers),
                'sealed_calls': 0, 'binary_sha256': pins[binary], 'artifacts': artifacts,
                'build_evidence': reservation['build_evidence'],

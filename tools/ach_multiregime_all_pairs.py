@@ -1,6 +1,7 @@
 """Matched fixed-posture preference loss on identity-control observations.
 
-Scores are ordered baseline, expand, reinforce, pressure. The baseline policy
+Scores are ordered baseline, expand, reinforce, pressure, and (for the new
+v2 protocol) recovery. The baseline policy
 and a fixed-posture arm can name the same action at a poll; that comparison
 has no identifiable action preference and is excluded at that poll.
 Terminal outcomes provide an off-policy preference proxy, not individual
@@ -19,8 +20,132 @@ except ModuleNotFoundError:
     from ach_multiregime_strategy import integrity
 
 ARM_NAMES = ('baseline', 'expand_economy', 'reinforce_defense', 'apply_pressure')
+ARM_NAMES_V2 = (*ARM_NAMES, 'recover_energy')
 PARITY_FIELDS = ('score', 'temporal_score', 'successful_objectives', 'casualties', 'casualty_metal',
                  'resource_violations', 'unresolved_objective_targets', 'unserved_requests')
+
+
+def validate_scout_gate(gate, audit_dir=None):
+    """Reject an absent or failing scout before any training work is authorized."""
+    if (gate.get('schema') != 'ach-strategy-scout-gate-v1'
+            or gate.get('oracle', {}).get('passed') is not True
+            or gate.get('observability_passed') is not True):
+        raise ValueError('the preregistered scout gates have not both passed')
+    from tools import strategy_regime_scout as scout
+    if scout.oracle_gate(gate['rows']) != gate['oracle']:
+        raise ValueError('scout oracle differs from all registered outcomes')
+    for key in ('manifest', 'receipt'):
+        if base.sha(gate[key]) != gate[key + '_sha256']:
+            raise ValueError('scout evidence hash mismatch')
+    receipt = base.read(gate['receipt'])
+    if (receipt['manifest_sha256'] != gate['manifest_sha256'] or receipt['scheduled'] != 48
+            or receipt['registered'] != 48 or receipt['sealed_calls'] != 0
+            or receipt['failed'] or len(receipt['completed']) != 8):
+        raise ValueError('scout native registration is incomplete')
+    from tools.run_unfiltered_strategy_training import verify_v2_build
+    build_root = Path('E:/ach/runs/hierarchical-multiregime-unfiltered-training-20261204')
+    build = base.read(build_root / 'v2-build-b/build-receipt.json')
+    binary = Path(build['binary']).resolve(strict=True)
+    if build['binary_sha256'] != receipt['binary_sha256']:
+        raise ValueError('scout binary differs from the parity-verified v2 build')
+    verify_v2_build(build_root, binary)
+    for ref in receipt['completed'].values():
+        if base.sha(ref['result']) != ref['sha256']:
+            raise ValueError('scout case result changed')
+    for name, digest in {**receipt['artifacts'], **receipt['native_ledgers']}.items():
+        if base.sha(name) != digest:
+            raise ValueError('scout native evidence changed')
+    if audit_dir is None:
+        raise ValueError('fresh scout audit output is required')
+    from tools import ach_hierarchical_grounding as grounding
+    from tools import ach_multiwave_census as census
+    from tools import ach_multiregime_strategy as panel
+    from tools import analyze_strategy_v2_observations as probe
+    manifest = Path(gate['manifest'])
+    cases, _ = census.load_corpus(manifest)
+    if set(cases) != set(receipt['completed']) or len(cases) != 8:
+        raise ValueError('scout manifest and registered results differ')
+    reservation_path = Path(gate['receipt']).parent / 'reservation.json'
+    if base.sha(reservation_path) != receipt['reservation_sha256']:
+        raise ValueError('scout reservation changed')
+    reservation = base.read(reservation_path)
+    if (reservation['manifest_sha256'] != gate['manifest_sha256'] or reservation['calls'] != 48
+            or reservation['sealed_calls'] != 0 or set(reservation['cases']) != set(cases)
+            or reservation['arms'] != list(scout.ARMS)):
+        raise ValueError('scout reservation differs from the six-arm protocol')
+    identity = base.export(base.initialize(0, 0, 'v2'))
+    actors = {'baseline': None, 'identity': identity, **base.strategy_posture_preferences(identity)}
+    rows, v1, v2 = [], [], []
+    for name in sorted(cases):
+        case = cases[name]
+        result_path = Path(receipt['completed'][name]['result'])
+        case_result = base.read(result_path)
+        if case_result['case_id'] != name or set(case_result['arms']) != set(scout.ARMS):
+            raise ValueError('scout result does not contain all six arms')
+        matrix_path = result_path.parent / 'matrix' / 'matrix.json'
+        contract_path = matrix_path.parent / 'qualification.json'
+        ledger = matrix_path.parent / 'qualification.ledger.jsonl'
+        native = case_result['native']
+        contract, matrix = base.read(contract_path), base.read(matrix_path)[name]
+        if (base.sha(contract_path) != native['qualification_sha256']
+                or base.sha(ledger) != native['native_ledger_sha256']
+                or receipt['native_ledgers'].get(str(ledger)) != base.sha(ledger)
+                or native['native_calls'] != 6 or native['opening_sha256'] != receipt['binary_sha256']
+                or contract['max_calls'] != 6 or contract['max_captures'] != 0
+                or contract['matrix_sha256'] != base.sha(matrix_path) or set(matrix) != set(scout.ARMS)):
+            raise ValueError('scout matrix contract does not bind the six games')
+        identity_hash = 14695981039346656037
+        for byte in contract_path.read_bytes():
+            identity_hash = ((identity_hash ^ byte) * 1099511628211) & ((1 << 64) - 1)
+        entries = [json.loads(line) for line in ledger.read_text(encoding='utf-8-sig').splitlines()]
+        if (len(entries) != 6 or {entry['case'] for entry in entries} != {f'{name} [{a}]' for a in scout.ARMS}
+                or any(entry.get('call') != index or entry.get('recorded_before_execution') is not True
+                       or entry.get('stage') != 'C' or entry.get('max_ticks') != 18000
+                       or entry.get('full_capture') is not False
+                       or entry.get('qualification_identity') != f'fnv1a64:{identity_hash:016x}'
+                       for index, entry in enumerate(entries, 1))):
+            raise ValueError('scout native ledger does not preregister all six games')
+        raw, reduced = {}, {}
+        for arm in scout.ARMS:
+            summary = case_result['arms'][arm]
+            raw_path = Path(summary['result'])
+            scenario_path = raw_path.parent.parent / 'scenario.json'
+            scenario = base.read(scenario_path)
+            expected = grounding.strategy_arm(case['scenario'], arm, (actors[arm], None))
+            if scenario != expected or matrix[arm]['sha256'] != base.sha(scenario_path):
+                raise ValueError('scout arm scenario does not match the preregistration')
+            verify_native_snapshots(raw_path, matrix[arm]['sha256'], native['qualification_sha256'],
+                                    case['meta']['map_sha256'], case['meta']['catalog_sha256'])
+            folder = Path(audit_dir) / name / arm
+            folder.mkdir(parents=True, exist_ok=False)
+            verify_summary(summary, grounding.summarize(raw_path, scenario, folder))
+            raw[arm] = base.read(raw_path)
+            reduced[arm] = panel.native_arm(raw[arm], summary, require_policy=arm != 'baseline', policy=actors[arm])
+        parity = identity_projection(raw['baseline']) == identity_projection(raw['identity'])
+        parity = parity and case_result['arms']['identity']['strategy_overrides'] == 0 and all(
+            case_result['arms']['baseline'][key] == case_result['arms']['identity'][key] for key in PARITY_FIELDS)
+        rows.append({'case_id': name, 'regime': case['meta']['regime'], 'family': case['meta']['family'],
+                     'identity_parity': parity, 'arms': reduced})
+        side = next(side for side in raw['identity']['sides'] if side['side'] == 0)
+        polls = [d['policy'] for d in side['macro_strategy']['decisions'] if d.get('policy')]
+        if not any(2000 <= p['tick'] < 5500 and sum(p['mask']) > 1 for p in polls):
+            raise ValueError('scout case has no early free observations')
+        if not scout.early_regime_evidence(case['meta']['regime'], polls, raw['identity']):
+            raise ValueError('scout lacks the required regime-specific early observation')
+        common = {'regime': case['meta']['regime'], 'geometry': case['geometry']}
+        v1.append({**common, 'inputs': probe.active_prefix_summary(polls, 25)})
+        v2.append({**common, 'inputs': probe.active_prefix_summary([dict(p, inputs=p['inputs_v2']) for p in polls], 32)})
+    if scout.oracle_gate(rows) != gate['oracle']:
+        raise ValueError('scout oracle is inconsistent with recomputed native evidence')
+    old, new = probe.classify_by_geometry(v1), probe.classify_by_geometry(v2)
+    old_early = probe.classify_by_geometry([dict(row, inputs=row['inputs'][:25]) for row in v1])
+    new_early = probe.classify_by_geometry([dict(row, inputs=row['inputs'][:32]) for row in v2])
+    def passes(a, b):
+        return any(b[k]['accuracy'] >= .75 and (b[k]['accuracy'] >= a[k]['accuracy'] or a[k]['accuracy'] >= .75)
+                   for k in ('centroid', 'logistic'))
+    if not passes(old, new) or not passes(old_early, new_early):
+        raise ValueError('scout observations fail the preregistered classification gates')
+    return cases
 
 
 def validate_v2_probe(probe, manifest_hash, receipt_hash):
@@ -60,7 +185,9 @@ def validate_v2_probe_protocol(probe):
 
 def validate_registration(cases, manifest_hash, reservation, receipt):
     """Fail closed if any predeclared game is missing or extra."""
-    arms = (*ARM_NAMES, 'identity')
+    registered_arms = reservation.get('arms')
+    arms = (*ARM_NAMES_V2, 'identity') if registered_arms == list(ARM_NAMES_V2) + ['identity'] else (*ARM_NAMES, 'identity')
+    calls = len(cases) * len(arms)
     if (len(cases) != 16 or len(set(cases)) != 16
             or reservation.get('schema') != 'ach-strategy-unfiltered-reservation-v1'
             or receipt.get('schema') != 'ach-strategy-unfiltered-native-v1'
@@ -69,8 +196,8 @@ def validate_registration(cases, manifest_hash, reservation, receipt):
             or sorted(reservation.get('cases', ())) != sorted(cases)
             or reservation.get('arms') != list(arms)
             or set(receipt.get('completed', {})) != set(cases)
-            or receipt.get('failed') != {} or receipt.get('scheduled') != 80
-            or receipt.get('registered') != 80
+            or receipt.get('failed') != {} or receipt.get('scheduled') != calls
+            or receipt.get('registered') != calls
             or reservation.get('sealed_calls') != 0 or receipt.get('sealed_calls') != 0):
         raise ValueError('unfiltered native registration is incomplete or inconsistent')
 
@@ -85,7 +212,7 @@ def identity_projection(raw):
     return projection
 
 
-def bind_scenarios(raw_arms, scenarios, source_scenario, map_path, catalog_path):
+def bind_scenarios(raw_arms, scenarios, source_scenario, map_path, catalog_path, arm_names=ARM_NAMES):
     """Bind each native arm to the same preregistered scenario and asset paths."""
     expected = deepcopy(source_scenario)
     expected['map_path'] = str(map_path); expected['catalog_path'] = str(catalog_path)
@@ -93,7 +220,7 @@ def bind_scenarios(raw_arms, scenarios, source_scenario, map_path, catalog_path)
     base_name = expected.pop('name')
     expected['macro_strategy_per_side'][0].pop('posture_policy', None)
     models = {}
-    for name in (*ARM_NAMES, 'identity'):
+    for name in (*arm_names, 'identity'):
         scenario = deepcopy(scenarios[name]); raw = raw_arms[name]
         if scenario.pop('name') != f'{base_name} [{name}]' or raw['name'] != f'{base_name} [{name}]':
             raise ValueError('native arm name differs from registered case')
@@ -118,9 +245,10 @@ def matched_examples(raw_arms, summaries, models):
     schema = 'v2' if feature_schema.endswith('-v2') else 'v1'
     identity = base.export(base.initialize(0, 0, schema))
     expected = base.strategy_posture_preferences(identity)
-    if models['identity'] != identity or any(models[name] != expected[name] for name in ARM_NAMES[1:]):
+    arm_names = ARM_NAMES_V2 if 'recover_energy' in summaries else ARM_NAMES
+    if models['identity'] != identity or any(models[name] != expected[name] for name in arm_names[1:]):
         raise ValueError('unexpected identity or fixed-posture checkpoint')
-    for name in (*ARM_NAMES, 'identity'):
+    for name in (*arm_names, 'identity'):
         if not integrity(raw_arms[name], summaries[name], require_policy=name != 'baseline',
                          policy=models.get(name)):
             raise ValueError('invalid native arm: ' + name)
@@ -132,7 +260,7 @@ def matched_examples(raw_arms, summaries, models):
     if (trace(raw_arms['baseline']) != trace(raw_arms['identity']) or
             identity_projection(raw_arms['baseline']) != identity_projection(raw_arms['identity'])):
         raise ValueError('identity native state differs from baseline')
-    scores = [summaries[name]['score'] for name in ARM_NAMES]
+    scores = [summaries[name]['score'] for name in arm_names]
     examples = []
     for decision in side(raw_arms['identity'])['macro_strategy']['decisions']:
         poll = decision.get('policy')
@@ -175,6 +303,7 @@ def load_cases(manifest_path, receipt_path, audit_dir=None):
         raise ValueError('reservation hash mismatch')
     reservation = base.read(reservation_path)
     validate_registration([case['case_id'] for case in cases], digest, reservation, receipt)
+    arm_names = ARM_NAMES_V2 if reservation['arms'] == list(ARM_NAMES_V2) + ['identity'] else ARM_NAMES
     if (receipt['binary_sha256'] != reservation['binary_sha256']
             or base.sha(reservation['binary']) != reservation['binary_sha256']):
         raise ValueError('native binary hash mismatch')
@@ -213,7 +342,7 @@ def load_cases(manifest_path, receipt_path, audit_dir=None):
             if case_name in ledger_by_case and ledger_by_case[case_name] != expected:
                 raise ValueError('one case spans multiple native ledgers')
             ledger_by_case[case_name] = expected
-    expected_calls = {f"{case['case_id']} [{arm}]" for case in cases for arm in (*ARM_NAMES, 'identity')}
+    expected_calls = {f"{case['case_id']} [{arm}]" for case in cases for arm in (*arm_names, 'identity')}
     if observed != expected_calls:
         raise ValueError('native ledgers do not contain every preregistered game')
     rows = []
@@ -231,24 +360,24 @@ def load_cases(manifest_path, receipt_path, audit_dir=None):
         if (result['case_id'] != case['case_id'] or result['geometry'] != case['geometry']
                 or result['seed'] != case['seed'] or result['regime'] != case['regime']
                 or result['native']['opening_sha256'] != receipt['binary_sha256']
-                or result['native']['native_calls'] != 5
+                or result['native']['native_calls'] != len(arm_names) + 1
                 or result['native']['native_ledger_sha256'] != ledger_by_case[case['case_id']]):
             raise ValueError('native case provenance mismatch')
         matrix_dir = result_path.parent / 'matrix'; qualification = matrix_dir / 'qualification.json'
         if base.sha(qualification) != result['native']['qualification_sha256']:
             raise ValueError('qualification contract hash mismatch')
         contract = base.read(qualification); matrix_path = matrix_dir / 'matrix.json'
-        if (contract['schema_version'] != 2 or contract['max_calls'] != 5 or contract['max_captures'] != 0
+        if (contract['schema_version'] != 2 or contract['max_calls'] != len(arm_names) + 1 or contract['max_captures'] != 0
                 or contract['opening_sha256'] != receipt['binary_sha256']
                 or contract['matrix_sha256'] != base.sha(matrix_path)):
             raise ValueError('native matrix hash mismatch')
         matrix = base.read(matrix_path)[case['case_id']]
-        if set(matrix) != set((*ARM_NAMES, 'identity')):
+        if set(matrix) != set((*arm_names, 'identity')):
             raise ValueError('native matrix does not contain the complete case')
-        if set(result['arms']) != set((*ARM_NAMES, 'identity')):
+        if set(result['arms']) != set((*arm_names, 'identity')):
             raise ValueError('native result does not contain all matched arms')
         raws, scenarios = {}, {}
-        for arm in (*ARM_NAMES, 'identity'):
+        for arm in (*arm_names, 'identity'):
             raw_path = Path(result['arms'][arm]['result']); scenario_path = raw_path.parent.parent / 'scenario.json'
             for path in (raw_path, scenario_path):
                 expected = receipt['artifacts'].get(str(path))
@@ -269,7 +398,7 @@ def load_cases(manifest_path, receipt_path, audit_dir=None):
             except ModuleNotFoundError:
                 from ach_hierarchical_grounding import summarize
             verify_summary(result['arms'][arm], summarize(raw_path, scenarios[arm], output))
-        models = bind_scenarios(raws, scenarios, base.read(assets['scenario']), assets['map'], assets['catalog'])
+        models = bind_scenarios(raws, scenarios, base.read(assets['scenario']), assets['map'], assets['catalog'], arm_names)
         rows.append((case, matched_examples(raws, result['arms'], models)))
     return rows, pins
 
@@ -288,18 +417,18 @@ def initialize(hidden, seed, schema='v1'):
 def pairs(data):
     x, mask, scores, weight = (data[k] for k in ('x', 'mask', 'scores', 'weight'))
     n = len(x)
-    if (x.shape not in ((n, 25), (n, 32)) or mask.shape != (n, 4) or scores.shape != (n, 4)
+    if (x.shape not in ((n, 25), (n, 32)) or mask.shape != (n, 4) or scores.shape not in ((n, 4), (n, 5))
             or weight.shape != (n,) or not np.isfinite(x).all() or not np.isfinite(scores).all()
             or not np.isfinite(weight).all() or np.any(weight < 0)
             or not np.all((x[:, 21:25] == 0) | (x[:, 21:25] == 1))
             or not np.all(x[:, 21:25].sum(axis=1) == 1)):
         raise ValueError('invalid matched observations')
-    actions = np.column_stack((np.argmax(x[:, 21:25], axis=1), np.tile([0, 1, 2], (n, 1))))
+    actions = np.column_stack((np.argmax(x[:, 21:25], axis=1), np.tile(np.arange(scores.shape[1]-1), (n, 1))))
     if mask.dtype != np.bool_ or not np.all(mask[np.arange(n), actions[:, 0]]):
         raise ValueError('baseline action must be legal in a boolean mask')
     rows, left, right, margins = [], [], [], []
-    for a in range(4):
-        for b in range(a + 1, 4):
+    for a in range(scores.shape[1]):
+        for b in range(a + 1, scores.shape[1]):
             aa, bb = actions[:, a], actions[:, b]
             eligible = (aa != bb) & mask[np.arange(n), aa] & mask[np.arange(n), bb]
             ids = np.flatnonzero(eligible)
@@ -330,7 +459,10 @@ def loss_gradient(model, data):
     if len(model) == 4 * width:
         gradient = (dz.T @ a).ravel()
     else:
-        w = model[:8*width].reshape(8, width); v = model[8*width:].reshape(4, 9)
+        hidden, remainder = divmod(len(model)-4, width+4)
+        if remainder or hidden not in (8, 16, 32):
+            raise ValueError('invalid hidden model dimensions')
+        w = model[:hidden*width].reshape(hidden, width); v = model[hidden*width:].reshape(4, hidden+1)
         h = np.tanh(a @ w.T); ha = np.column_stack((np.ones(len(x)), h))
         gradient = np.concatenate(((((dz @ v[:, 1:]) * (1 - h * h)).T @ a).ravel(), (dz.T @ ha).ravel()))
     return float(loss), gradient
@@ -343,7 +475,9 @@ def loss(model, data):
 def gradient(model, initial, data, l2):
     grad = loss_gradient(model, data)[1] + l2 * (model - initial)
     feature_count = data['x'].shape[1]
-    grad[current_indices(0 if len(model) == 4 * (feature_count + 1) else 8, feature_count)] = 0
+    width = feature_count + 1
+    hidden = 0 if len(model) == 4 * width else (len(model) - 4) // (width + 4)
+    grad[current_indices(hidden, feature_count)] = 0
     return grad
 
 
@@ -437,15 +571,19 @@ def main():
         raise ValueError('invalid bounded cross-validation settings')
     if args.schema == 'v2':
         if not args.v2_probe:
-            raise ValueError('v2 training requires the registered separability probe')
-        probe = base.read(args.v2_probe)
-        validate_v2_probe(probe, base.sha(args.manifest), base.sha(args.receipt))
-        validate_v2_probe_protocol(probe)
+            raise ValueError('v2 training requires a passed registered scout gate')
+        scout_gate = base.read(args.v2_probe)
     out.mkdir(parents=True)
+    scout_cases = validate_scout_gate(scout_gate, out / 'scout-audit') if args.schema == 'v2' else {}
     rows, hashes = load_cases(args.manifest, args.receipt, audit_dir=out / 'audit')
     expected_features = 25 if args.schema == 'v1' else 32
     if any(len(example[0]) != expected_features for _, examples in rows for example in examples):
         raise ValueError('native identity observations do not match the requested schema')
+    if args.schema == 'v2' and any(len(example[2]) != 5 for _, examples in rows for example in examples):
+        raise ValueError('v2 training requires all five matched action arms, including recovery')
+    if args.schema == 'v2' and ({case['geometry'] for case, _ in rows} & {c['geometry'] for c in scout_cases.values()}
+            or {case['seed'] for case, _ in rows} & {c['meta']['seed'] for c in scout_cases.values()}):
+        raise ValueError('training and scout geometry or seeds overlap')
     report = {'schema': 'ach-strategy-matched-all-pairs-fit-v1', 'input_sha256': hashes,
               'feature_schema': 'ach-strategy-policy-' + args.schema,
               'training_manifest': str(Path(args.manifest).resolve()),
@@ -460,7 +598,7 @@ def main():
     if args.schema == 'v2':
         report['v2_probe'] = str(Path(args.v2_probe).resolve())
         report['input_sha256'][report['v2_probe']] = base.sha(args.v2_probe)
-    for hidden in (0, 8):
+    for hidden in ((0, 16, 32) if args.schema == 'v2' else (0, 8)):
         cv = cross_validate(rows, hidden, args.seed, args.epochs, args.patience, schema=args.schema)
         report['candidates'][str(hidden)] = cv
         (out / 'fit-report.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')

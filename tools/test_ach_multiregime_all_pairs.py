@@ -7,6 +7,75 @@ from tools import ach_multiregime_all_pairs as fit
 
 
 class AllPairsTests(unittest.TestCase):
+    def test_v2_wide_models_preserve_identity_and_frozen_current_weights(self):
+        data = self.data()
+        data['x'] = np.column_stack((data['x'], np.zeros((2, 7))))
+        for hidden in (16, 32):
+            model = fit.initialize(hidden, 9, schema='v2')
+            np.testing.assert_allclose(fit.base.logits(model, data['x']), [[16, 0, 0, 0]] * 2, atol=1e-12)
+            self.assertEqual(fit.base.export(model)['hidden'], hidden)
+            index = hidden * 33 + 1
+            delta = np.zeros_like(model); delta[index] = 1e-5
+            numerical = (fit.loss(model + delta, data) - fit.loss(model - delta, data)) / 2e-5
+            self.assertAlmostEqual(fit.gradient(model, model, data, 0.01)[index], numerical, places=6)
+            trained = fit.fit(data, hidden, 9, epochs=2, l2=0.01, learning_rate=0.03, schema='v2')
+            np.testing.assert_array_equal(trained[fit.current_indices(hidden, 32)], 0)
+
+    def test_five_arm_pairs_supervise_recover_energy(self):
+        data = self.data()
+        data['scores'] = np.column_stack((data['scores'], np.full(2, 8.0)))
+        model = fit.initialize(0, 9)
+        original = fit.loss(model, data)
+        changed = dict(data, scores=data['scores'].copy())
+        changed['scores'][:, 4] = -8.0
+        self.assertNotEqual(original, fit.loss(model, changed))
+
+    def test_v2_training_capture_reserves_every_legal_action(self):
+        from tools.run_unfiltered_strategy_training import capture_actors
+        actors = capture_actors('v2')
+        self.assertEqual(list(actors), list(fit.ARM_NAMES_V2) + ['identity'])
+        self.assertEqual(actors['recover_energy'][0]['feature_schema'], 'ach-strategy-policy-v2')
+
+    def test_new_registration_requires_recovery_in_every_case(self):
+        cases = [f'case-{i}' for i in range(16)]
+        reservation = {'schema': 'ach-strategy-unfiltered-reservation-v1', 'manifest_sha256': 'hash',
+                       'cases': cases, 'arms': list(fit.ARM_NAMES_V2) + ['identity'], 'sealed_calls': 0}
+        receipt = {'schema': 'ach-strategy-unfiltered-native-v1', 'manifest_sha256': 'hash',
+                   'completed': {case: {} for case in cases}, 'failed': {}, 'scheduled': 96,
+                   'registered': 96, 'sealed_calls': 0}
+        fit.validate_registration(cases, 'hash', reservation, receipt)
+        receipt['registered'] = 95
+        with self.assertRaises(ValueError):
+            fit.validate_registration(cases, 'hash', reservation, receipt)
+
+    def test_folds_accept_new_four_regimes_without_crossing_geometry(self):
+        regimes = ('greedy_eco', 'fortified_front', 'early_rush', 'energy_crunch')
+        cases = [{'case_id': f'{r}-{i}', 'geometry': f'{r}-{i}', 'seed': j * 10 + i,
+                  'regime': r, 'split': 'training'} for j, r in enumerate(regimes) for i in range(4)]
+        folds = fit.base.grouped_folds(cases)
+        self.assertEqual(len(folds), 4)
+        self.assertEqual(len(set.union(*folds)), 16)
+
+    def test_v2_cv_runs_each_requested_width_with_five_arm_cases(self):
+        rows = []
+        for regime in ('greedy_eco', 'fortified_front', 'early_rush', 'energy_crunch'):
+            for i in range(4):
+                x = [0.0] * 32; x[21] = 1.0
+                case = {'case_id': f'{regime}-{i}', 'geometry': f'{regime}-{i}',
+                        'seed': len(rows), 'regime': regime, 'split': 'training'}
+                rows.append((case, [(x, [True] * 4, [0., 1., 2., 3., 4.])]))
+        for hidden in (0, 16, 32):
+            cv = fit.cross_validate(rows, hidden, 7, max_epochs=2, patience=1, interval=1,
+                                    l2_values=(.01,), learning_rates=(.03,), schema='v2')
+            self.assertEqual(len(cv['fold_geometries']), 4)
+            self.assertTrue(np.isfinite(cv['selected']['best_loss']))
+
+    def test_scout_gate_rejects_unpassed_oracle_before_training(self):
+        gate = {'schema': 'ach-strategy-scout-gate-v1', 'oracle': {'passed': False},
+                'observability_passed': True}
+        with self.assertRaises(ValueError):
+            fit.validate_scout_gate(gate)
+
     def data(self):
         x = np.zeros((2, 25)); x[:, 21] = 1; x[:, 17:21] = [[1, 0, 0, 0], [0, 1, 0, 0]]
         return {'x': x, 'mask': np.ones((2, 4), dtype=bool),
