@@ -136,6 +136,16 @@ class StatisticalPanelTests(unittest.TestCase):
                 rows.append({'regime': regime, 'geometry': f'{regime}-{seed}', 'inputs': vector})
         self.assertEqual(panel.regime_separability(rows)['accuracy'], 1.0)
 
+    def test_single_common_window_includes_every_case(self):
+        rows = []
+        for index, regime in enumerate(panel.REGIMES):
+            for seed in range(2):
+                vector = [0.0] * 32; vector[index] = 1.0
+                rows.append({'regime': regime, 'geometry': f'{regime}-{seed}', 'inputs': vector})
+        self.assertEqual(panel.regime_separability(rows)['accuracy'], 1.0)
+        polls = [{'tick': 4000, 'inputs': [1.0] * 32, 'mask': [True, True, False, False]}]
+        self.assertEqual(panel.trajectory_summary(polls, feature_count=32, windows=((3000, 7000),)), [1.0] * 32)
+
     def test_trajectory_requires_both_windows_and_only_free_policy_polls(self):
         def poll(tick, value, mask):
             return {"tick": tick, "inputs": [value] * 25, "mask": mask}

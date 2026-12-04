@@ -34,6 +34,30 @@ def validate_v2_probe(probe, manifest_hash, receipt_hash):
         raise ValueError('v2 leave-geometry-out separability did not reach 75% with at least two more correct cases')
 
 
+def validate_v2_probe_protocol(probe):
+    path = Path(probe['reservation'])
+    if base.sha(path) != probe['reservation_sha256']:
+        raise ValueError('v2 probe reservation changed')
+    reservation = base.read(path)
+    windows = tuple(tuple(window) for window in probe['windows'])
+    if (windows not in (((3000, 7000),), ((3000, 7000), (7000, 13000)))
+            or tuple(tuple(window) for window in reservation['windows']) != windows
+            or reservation['manifest_sha256'] != probe['manifest_sha256']
+            or reservation['receipt_sha256'] != probe['receipt_sha256']
+            or reservation['case_selection'] != 'all 16 preregistered cases; no outcome filtering'):
+        raise ValueError('v2 probe protocol differs from its reservation')
+    if len(windows) == 1:
+        prior_path = reservation.get('prior_incomplete')
+        if not prior_path or base.sha(prior_path) != reservation.get('prior_incomplete_sha256'):
+            raise ValueError('v2 amended probe has no pinned incomplete predecessor')
+        prior = base.read(prior_path)
+        if (prior.get('status') != 'incomplete' or not prior.get('failures')
+                or prior.get('v1_accuracy') is not None or prior.get('v2_accuracy') is not None
+                or prior.get('manifest_sha256') != probe['manifest_sha256']
+                or prior.get('receipt_sha256') != probe['receipt_sha256']):
+            raise ValueError('v2 predecessor does not justify the amended window')
+
+
 def validate_registration(cases, manifest_hash, reservation, receipt):
     """Fail closed if any predeclared game is missing or extra."""
     arms = (*ARM_NAMES, 'identity')
@@ -414,7 +438,9 @@ def main():
     if args.schema == 'v2':
         if not args.v2_probe:
             raise ValueError('v2 training requires the registered separability probe')
-        validate_v2_probe(base.read(args.v2_probe), base.sha(args.manifest), base.sha(args.receipt))
+        probe = base.read(args.v2_probe)
+        validate_v2_probe(probe, base.sha(args.manifest), base.sha(args.receipt))
+        validate_v2_probe_protocol(probe)
     out.mkdir(parents=True)
     rows, hashes = load_cases(args.manifest, args.receipt, audit_dir=out / 'audit')
     expected_features = 25 if args.schema == 'v1' else 32

@@ -99,10 +99,12 @@ def integrity(result, summary, *, require_policy=True, policy=None):
         return False
 
 
-def trajectory_summary(polls, *, feature_count=25):
+def trajectory_summary(polls, *, feature_count=25, windows=((3000, 7000), (7000, 13000))):
     """Summarize legal free-poll inputs in early and mid-game windows."""
     summary = []
-    for start, end in ((3000, 7000), (7000, 13000)):
+    if windows not in (((3000, 7000),), ((3000, 7000), (7000, 13000))):
+        raise ValueError('unsupported observation windows')
+    for start, end in windows:
         vectors = [row["inputs"] for row in polls if start <= row["tick"] < end
                    and sum(row["mask"]) > 1]
         if feature_count not in (25, 32) or not vectors or any(len(row) != feature_count or not all(type(value) in (int, float) and math.isfinite(value)
@@ -121,8 +123,8 @@ def regime_separability(rows, *, binary_labels=None):
         raise ValueError("binary labels must classify all four regimes into two groups")
     groups = defaultdict(list)
     width = len(rows[0]['inputs'])
-    if width not in (50, 64):
-        raise ValueError('trajectory summaries require two supported feature windows')
+    if width not in (25, 32, 50, 64):
+        raise ValueError('trajectory summaries require supported feature windows')
     for row in rows:
         vector = row["inputs"]
         if len(vector) != width or not all(type(value) in (int, float) and math.isfinite(value) for value in vector):

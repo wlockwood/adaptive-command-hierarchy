@@ -156,6 +156,12 @@ class AllPairsTests(unittest.TestCase):
         probe['v2_accuracy'] = 0.5
         with self.assertRaises(ValueError): fit.validate_v2_probe(probe, 'm', 'r')
 
+    def test_v2_probe_protocol_rejects_changed_amendment_receipt(self):
+        probe = {'reservation': 'reservation.json', 'reservation_sha256': 'expected',
+                 'manifest_sha256': 'm', 'receipt_sha256': 'r', 'windows': [[3000, 7000]]}
+        with patch.object(fit.base, 'sha', return_value='changed'):
+            with self.assertRaises(ValueError): fit.validate_v2_probe_protocol(probe)
+
     def test_v2_capture_requires_both_schema1_parity_cases(self):
         from tools.run_unfiltered_strategy_training import validate_schema1_parity
         receipt = {'binary_sha256': 'hash', 'schema1_exposed_parity_calls': 2,
