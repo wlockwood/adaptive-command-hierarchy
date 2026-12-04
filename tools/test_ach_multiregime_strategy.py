@@ -89,6 +89,16 @@ class StatisticalPanelTests(unittest.TestCase):
             row["learned"]["posture"] = "reinforce_defense"
         self.assertFalse(panel.evaluate(rows, bootstrap_samples=100)["passed"])
 
+    def test_dominant_postures_use_all_override_decisions(self):
+        rows = self.cases()
+        for row in rows:
+            row['learned']['posture_counts'] = {'reinforce_defense': 100}
+        for row in rows:
+            if row['regime'] == 'greedy_eco':
+                row['learned']['posture'] = 'apply_pressure'
+                row['learned']['posture_counts'] = {'reinforce_defense': 100, 'apply_pressure': 1}
+        self.assertFalse(panel.evaluate(rows, bootstrap_samples=100)['adaptive'])
+
     def test_duplicate_geometry_and_seed_rejected(self):
         rows = self.cases()
         rows[1]["geometry"] = rows[0]["geometry"]

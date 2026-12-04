@@ -143,7 +143,7 @@ def load_cases(manifest_path, receipt_path, audit_dir=None):
         raise ValueError('a fresh audit output directory is required')
     audit_dir = Path(audit_dir)
     pins = {str(manifest_path): digest, str(receipt_path): base.sha(receipt_path),
-            str(reservation_path): base.sha(reservation_path)}
+            str(reservation_path): base.sha(reservation_path), reservation['binary']: reservation['binary_sha256']}
     observed = set(); ledger_by_case = {}
     for filename, expected in receipt['native_ledgers'].items():
         path = Path(filename)
@@ -385,6 +385,10 @@ def main():
     out.mkdir(parents=True)
     rows, hashes = load_cases(args.manifest, args.receipt, audit_dir=out / 'audit')
     report = {'schema': 'ach-strategy-matched-all-pairs-fit-v1', 'input_sha256': hashes,
+              'training_manifest': str(Path(args.manifest).resolve()),
+              'training_receipt': str(Path(args.receipt).resolve()),
+              'trainer_sha256': base.sha(__file__),
+              'policy_primitives_sha256': base.sha(base.__file__),
               'seed': args.seed, 'max_epochs': args.epochs, 'patience': args.patience,
               'case_examples': {case['case_id']: len(examples) for case, examples in rows},
               'method': 'matched baseline-identity-state all-pairs logistic loss; off-policy outcome proxy',

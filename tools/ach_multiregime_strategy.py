@@ -241,9 +241,12 @@ def evaluate(rows, *, bootstrap_samples=10000, seed=17, phase="development"):
     learned_metal = statistics.fmean(row["learned"]["casualty_metal"] for row in rows)
     loss_limit = control_metal * (1.05 if mean >= 1.0 else 1.0)
     overrides = {row["regime"] for row in rows if row["learned"]["overrides"] > 0}
-    posture_by_regime = {regime: Counter(row["learned"]["posture"] for row in rows
-                                         if row["regime"] == regime and row["learned"]["overrides"] > 0)
-                         for regime in REGIMES}
+    posture_by_regime = {regime: Counter() for regime in REGIMES}
+    for row in rows:
+        learned = row["learned"]
+        if learned["overrides"] > 0:
+            counts = learned.get("posture_counts")
+            posture_by_regime[row["regime"]].update(counts if counts is not None else [learned["posture"]])
     dominant = {max(counts, key=lambda posture: (counts[posture], posture))
                 for counts in posture_by_regime.values() if counts}
     adaptive = len(overrides) >= 2 and len(dominant) >= 2
