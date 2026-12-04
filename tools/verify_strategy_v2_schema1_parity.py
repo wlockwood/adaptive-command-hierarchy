@@ -8,7 +8,7 @@ from tools import ach_multiwave_census as census
 
 
 def main():
-    root = Path('E:/ach/runs/hierarchical-multiregime-unfiltered-training-20261204/v2-build')
+    root = Path('E:/ach/runs/hierarchical-multiregime-unfiltered-training-20261204/v2-build-b')
     build = census.read(root / 'build-receipt.json'); binary = Path(build['binary']).resolve(strict=True)
     if census.sha256(binary) != build['binary_sha256']:
         raise ValueError('v2 binary differs from its build receipt')

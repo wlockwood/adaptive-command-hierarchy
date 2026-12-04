@@ -10,8 +10,8 @@ from tools import ach_multiwave_census as census
 
 def main():
     root = Path('E:/ach/runs/hierarchical-multiregime-unfiltered-training-20261204')
-    out = root / 'v2-build'
-    target = Path('E:/ach/cache/cargo/ach/strategy-v2-capture-20261204')
+    out = root / 'v2-build-b'
+    target = Path('E:/ach/cache/cargo/ach/strategy-v2-capture-b-20261204')
     if target.exists() or out.exists():
         raise ValueError('v2 Cargo target already exists')
     out.mkdir()
@@ -33,7 +33,7 @@ def main():
         env['RUSTFLAGS'] = (env.get('RUSTFLAGS', '') + ' --cfg ach_minibar_weapon_launch_capture').strip()
     with (out / 'build.log').open('wb') as log:
         subprocess.run(['cargo', 'build', '--release', '--locked', '--offline', '-j', '1', '--target-dir', str(target),
-                        '-p', 'ach-train', '--bin', 'ach-opening'], cwd=source, env=env,
+                        '-p', 'ach-runner', '--bin', 'ach-opening'], cwd=source, env=env,
                        stdout=log, stderr=subprocess.STDOUT, check=True, timeout=3600)
     if source_hashes() != hashes:
         raise ValueError('isolated build sources changed during compilation')

@@ -20,7 +20,7 @@ def validate_schema1_parity(parity, binary_hash):
 
 
 def verify_v2_build(root, binary):
-    build = root / 'v2-build'; receipt = census.read(build / 'build-receipt.json')
+    build = root / 'v2-build-b'; receipt = census.read(build / 'build-receipt.json')
     if (Path(receipt['binary']).resolve() != binary or census.sha256(binary) != receipt['binary_sha256']
             or census.sha256(build / 'source-hashes.json') != receipt['source_hashes_sha256']):
         raise ValueError('v2 build receipt does not match the binary and source manifest')
@@ -61,8 +61,8 @@ def main():
     build_pins = {}
     if args.schema == 'v2':
         verify_v2_build(root, binary)
-        for path in (root / 'v2-build/build-receipt.json', root / 'v2-build/source-hashes.json',
-                     root / 'v2-build/schema1-parity/receipt.json'):
+        for path in (root / 'v2-build-b/build-receipt.json', root / 'v2-build-b/source-hashes.json',
+                     root / 'v2-build-b/schema1-parity/receipt.json'):
             build_pins[path] = census.sha256(path)
         pins.update(build_pins)
     pins[binary] = census.sha256(binary)
