@@ -584,7 +584,7 @@ def score_strategy_headroom(cases, regimes):
 def strategy_posture_preferences(identity, *, minimum_tick_fraction=0., maximum_tick_fraction=1.):
     inputs = identity["input_names"]
     width = 1 + len(inputs)
-    if (identity["feature_schema"] != "ach-strategy-policy-v1" or identity["hidden"] != 0
+    if (identity["feature_schema"] not in ("ach-strategy-policy-v1", "ach-strategy-policy-v2") or identity["hidden"] != 0
             or tuple(identity["action_names"]) != STRATEGY_POSTURES
             or len(identity["parameters"]) != width * len(STRATEGY_POSTURES)):
         raise ValueError("Strategy headroom requires the linear Strategy identity actor")

@@ -23,6 +23,17 @@ PARITY_FIELDS = ('score', 'temporal_score', 'successful_objectives', 'casualties
                  'resource_violations', 'unresolved_objective_targets', 'unserved_requests')
 
 
+def validate_v2_probe(probe, manifest_hash, receipt_hash):
+    if (probe.get('schema') != 'ach-strategy-v2-separability-v1'
+            or probe.get('status') != 'passed'
+            or probe.get('manifest_sha256') != manifest_hash or probe.get('receipt_sha256') != receipt_hash
+            or not isinstance(probe.get('v1_accuracy'), (int, float))
+            or not isinstance(probe.get('v2_accuracy'), (int, float))
+            or not 0 <= probe['v1_accuracy'] <= 1 or not 0 <= probe['v2_accuracy'] <= 1
+            or probe['v2_accuracy'] < 0.75 or probe['v2_accuracy'] < probe['v1_accuracy'] + 0.125):
+        raise ValueError('v2 leave-geometry-out separability did not reach 75% with at least two more correct cases')
+
+
 def validate_registration(cases, manifest_hash, reservation, receipt):
     """Fail closed if any predeclared game is missing or extra."""
     arms = (*ARM_NAMES, 'identity')
@@ -77,7 +88,11 @@ def bind_scenarios(raw_arms, scenarios, source_scenario, map_path, catalog_path)
 
 def matched_examples(raw_arms, summaries, models):
     """Use identity polls after parity; caller must verify matched-case provenance."""
-    identity = base.export(base.initialize(0, 0))
+    feature_schema = models['identity']['feature_schema']
+    if feature_schema not in ('ach-strategy-policy-v1', 'ach-strategy-policy-v2'):
+        raise ValueError('unsupported identity schema')
+    schema = 'v2' if feature_schema.endswith('-v2') else 'v1'
+    identity = base.export(base.initialize(0, 0, schema))
     expected = base.strategy_posture_preferences(identity)
     if models['identity'] != identity or any(models[name] != expected[name] for name in ARM_NAMES[1:]):
         raise ValueError('unexpected identity or fixed-posture checkpoint')
@@ -103,7 +118,7 @@ def matched_examples(raw_arms, summaries, models):
         if (poll['action'] != baseline_action or poll['inputs'][21:25] !=
                 [int(i == baseline_action) for i in range(4)]):
             raise ValueError('identity poll does not follow the scripted action')
-        examples.append((poll['inputs'], poll['mask'], scores))
+        examples.append((poll['inputs_v2'] if schema == 'v2' else poll['inputs'], poll['mask'], scores))
     if not examples:
         raise ValueError('identity control has no free polls')
     return examples
@@ -144,6 +159,14 @@ def load_cases(manifest_path, receipt_path, audit_dir=None):
     audit_dir = Path(audit_dir)
     pins = {str(manifest_path): digest, str(receipt_path): base.sha(receipt_path),
             str(reservation_path): base.sha(reservation_path), reservation['binary']: reservation['binary_sha256']}
+    build_evidence = reservation.get('build_evidence', {})
+    if (receipt.get('build_evidence', {}) != build_evidence
+            or (reservation.get('feature_schema') == 'v2' and len(build_evidence) != 3)):
+        raise ValueError('native build evidence differs from preregistration')
+    for filename, expected in build_evidence.items():
+        if base.sha(filename) != expected:
+            raise ValueError('native build evidence changed')
+        pins[filename] = expected
     observed = set(); ledger_by_case = {}
     for filename, expected in receipt['native_ledgers'].items():
         path = Path(filename)
@@ -227,21 +250,21 @@ def load_cases(manifest_path, receipt_path, audit_dir=None):
     return rows, pins
 
 
-def current_indices(hidden):
+def current_indices(hidden, feature_count=25):
     rows = 4 if hidden == 0 else hidden
-    return np.array([row * 26 + 18 + column for row in range(rows) for column in range(4)])
+    return np.array([row * (feature_count + 1) + 18 + column for row in range(rows) for column in range(4)])
 
 
-def initialize(hidden, seed):
-    model = base.initialize(hidden, seed)
-    model[current_indices(hidden)] = 0.0
+def initialize(hidden, seed, schema='v1'):
+    model = base.initialize(hidden, seed, schema)
+    model[current_indices(hidden, 25 if schema == 'v1' else 32)] = 0.0
     return model
 
 
 def pairs(data):
     x, mask, scores, weight = (data[k] for k in ('x', 'mask', 'scores', 'weight'))
     n = len(x)
-    if (x.shape != (n, 25) or mask.shape != (n, 4) or scores.shape != (n, 4)
+    if (x.shape not in ((n, 25), (n, 32)) or mask.shape != (n, 4) or scores.shape != (n, 4)
             or weight.shape != (n,) or not np.isfinite(x).all() or not np.isfinite(scores).all()
             or not np.isfinite(weight).all() or np.any(weight < 0)
             or not np.all((x[:, 21:25] == 0) | (x[:, 21:25] == 1))
@@ -279,10 +302,11 @@ def loss_gradient(model, data):
     dz = np.zeros((len(x), 4))
     np.add.at(dz, (rows, left), derivative); np.add.at(dz, (rows, right), -derivative)
     a = np.column_stack((np.ones(len(x)), x))
-    if len(model) == 104:
+    width = x.shape[1] + 1
+    if len(model) == 4 * width:
         gradient = (dz.T @ a).ravel()
     else:
-        w = model[:208].reshape(8, 26); v = model[208:].reshape(4, 9)
+        w = model[:8*width].reshape(8, width); v = model[8*width:].reshape(4, 9)
         h = np.tanh(a @ w.T); ha = np.column_stack((np.ones(len(x)), h))
         gradient = np.concatenate(((((dz @ v[:, 1:]) * (1 - h * h)).T @ a).ravel(), (dz.T @ ha).ravel()))
     return float(loss), gradient
@@ -294,14 +318,15 @@ def loss(model, data):
 
 def gradient(model, initial, data, l2):
     grad = loss_gradient(model, data)[1] + l2 * (model - initial)
-    grad[current_indices(0 if len(model) == 104 else 8)] = 0
+    feature_count = data['x'].shape[1]
+    grad[current_indices(0 if len(model) == 4 * (feature_count + 1) else 8, feature_count)] = 0
     return grad
 
 
 class Optimizer:
-    def __init__(self, data, hidden, seed, l2, learning_rate):
+    def __init__(self, data, hidden, seed, l2, learning_rate, schema='v1'):
         self.data = data; self.l2 = l2; self.learning_rate = learning_rate
-        self.model = initialize(hidden, seed); self.initial = self.model.copy()
+        self.model = initialize(hidden, seed, schema); self.initial = self.model.copy()
         self.m = np.zeros_like(self.model); self.v = np.zeros_like(self.model); self.steps = 0
 
     def step(self):
@@ -311,8 +336,8 @@ class Optimizer:
         self.model -= self.learning_rate * (self.m / (1 - 0.9 ** step)) / (np.sqrt(self.v / (1 - 0.999 ** step)) + 1e-8)
 
 
-def fit(data, hidden, seed, epochs, l2, learning_rate):
-    optimizer = Optimizer(data, hidden, seed, l2, learning_rate)
+def fit(data, hidden, seed, epochs, l2, learning_rate, schema='v1'):
+    optimizer = Optimizer(data, hidden, seed, l2, learning_rate, schema)
     for _ in range(epochs):
         optimizer.step()
     return optimizer.model
@@ -340,14 +365,14 @@ def dataset(rows):
 
 
 def cross_validate(rows, hidden, seed, max_epochs, patience, interval=10,
-                   l2_values=(0.001, 0.01, 0.05, 0.2), learning_rates=(0.01, 0.03)):
+                   l2_values=(0.001, 0.01, 0.05, 0.2), learning_rates=(0.01, 0.03), schema='v1'):
     folds = base.grouped_folds([case for case, _ in rows])
     splits = [(dataset([row for row in rows if row[0]['geometry'] not in fold]),
                dataset([row for row in rows if row[0]['geometry'] in fold])) for fold in folds]
     grid = []
     for l2 in l2_values:
         for rate in learning_rates:
-            optimizers = [Optimizer(train, hidden, seed, l2, rate) for train, _ in splits]
+            optimizers = [Optimizer(train, hidden, seed, l2, rate, schema) for train, _ in splits]
             best = float('inf'); chosen = 0; stale = 0; curve = []
             for epoch in range(max_epochs + 1):
                 if epoch % interval == 0:
@@ -377,6 +402,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--manifest', required=True); parser.add_argument('--receipt', required=True)
     parser.add_argument('--out', required=True); parser.add_argument('--seed', type=int, default=20261204)
+    parser.add_argument('--schema', choices=('v1', 'v2'), default='v1')
+    parser.add_argument('--v2-probe')
     parser.add_argument('--epochs', type=int, default=1200); parser.add_argument('--patience', type=int, default=150)
     args = parser.parse_args()
     out = Path(args.out).resolve(); root = Path('E:/ach/runs').resolve()
@@ -384,9 +411,17 @@ def main():
         raise ValueError('output must be a new directory under E:/ach/runs')
     if not 20 <= args.epochs <= 3000 or not 10 <= args.patience < args.epochs:
         raise ValueError('invalid bounded cross-validation settings')
+    if args.schema == 'v2':
+        if not args.v2_probe:
+            raise ValueError('v2 training requires the registered separability probe')
+        validate_v2_probe(base.read(args.v2_probe), base.sha(args.manifest), base.sha(args.receipt))
     out.mkdir(parents=True)
     rows, hashes = load_cases(args.manifest, args.receipt, audit_dir=out / 'audit')
+    expected_features = 25 if args.schema == 'v1' else 32
+    if any(len(example[0]) != expected_features for _, examples in rows for example in examples):
+        raise ValueError('native identity observations do not match the requested schema')
     report = {'schema': 'ach-strategy-matched-all-pairs-fit-v1', 'input_sha256': hashes,
+              'feature_schema': 'ach-strategy-policy-' + args.schema,
               'training_manifest': str(Path(args.manifest).resolve()),
               'training_receipt': str(Path(args.receipt).resolve()),
               'trainer_sha256': base.sha(__file__),
@@ -396,8 +431,11 @@ def main():
               'method': 'matched baseline-identity-state all-pairs logistic loss; off-policy outcome proxy',
               'provenance_note': 'Native result and scenario hashes are recorded after capture; input and call registrations precede execution.',
               'candidates': {}}
+    if args.schema == 'v2':
+        report['v2_probe'] = str(Path(args.v2_probe).resolve())
+        report['input_sha256'][report['v2_probe']] = base.sha(args.v2_probe)
     for hidden in (0, 8):
-        cv = cross_validate(rows, hidden, args.seed, args.epochs, args.patience)
+        cv = cross_validate(rows, hidden, args.seed, args.epochs, args.patience, schema=args.schema)
         report['candidates'][str(hidden)] = cv
         (out / 'fit-report.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     ranked = sorted((cv['selected']['best_loss'], int(hidden), cv)
@@ -410,7 +448,7 @@ def main():
             if not cv['interior_minimum']:
                 continue
             selected = cv['selected']
-            model = fit(data, hidden, args.seed, selected['chosen_epoch'], selected['l2'], selected['learning_rate'])
+            model = fit(data, hidden, args.seed, selected['chosen_epoch'], selected['l2'], selected['learning_rate'], schema=args.schema)
             path = out / f'actor-hidden-{hidden}.json'
             path.write_text(json.dumps(base.export(model), indent=2) + '\n', encoding='utf-8')
             cv.update(path=str(path), sha256=base.sha(path))

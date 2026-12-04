@@ -21,6 +21,10 @@ STRATEGY_INPUTS = ("tick_fraction", "metal_stock_scale", "energy_stock_scale", "
                    "baseline_expand_economy", "baseline_reinforce_defense", "baseline_apply_pressure",
                    "baseline_recover_energy")
 STRATEGY_ACTIONS = ("expand_economy", "reinforce_defense", "apply_pressure", "recover_energy")
+STRATEGY_INPUTS_V2 = STRATEGY_INPUTS + (
+    "net_metal_flow_scale", "friendly_economy_count_scale", "friendly_combat_value_scale",
+    "visible_hostile_combat_scale", "visible_hostile_economy_scale", "first_contact_tick_fraction",
+    "recent_casualty_metal_scale")
 
 
 def causal_audit_valid(audit):
@@ -43,11 +47,14 @@ def valid_policy(policy):
     hidden = policy["hidden"]
     if type(hidden) is not int or not 0 <= hidden <= 256:
         return False
-    count = 4 * 26 if hidden == 0 else hidden * 26 + 4 * (hidden + 1)
+    names = {"ach-strategy-policy-v1": STRATEGY_INPUTS, "ach-strategy-policy-v2": STRATEGY_INPUTS_V2}.get(policy["feature_schema"])
+    if names is None:
+        return False
+    width = len(names) + 1
+    count = 4 * width if hidden == 0 else hidden * width + 4 * (hidden + 1)
     params = policy["parameters"]
     return (policy["schema_version"] == 1 and type(policy["schema_version"]) is int
-            and policy["feature_schema"] == "ach-strategy-policy-v1"
-            and tuple(policy["input_names"]) == STRATEGY_INPUTS
+            and tuple(policy["input_names"]) == names
             and tuple(policy["action_names"]) == STRATEGY_ACTIONS
             and isinstance(params, list) and len(params) == count and count <= 65536
             and all(type(p) in (int, float) and math.isfinite(p) for p in params))
@@ -73,6 +80,9 @@ def integrity(result, summary, *, require_policy=True, policy=None):
         legal = policy_valid and (bool(decisions) or not require_policy) and all(
             len(row["inputs"]) == 25 and all(type(value) in (int, float) and math.isfinite(value)
                                                for value in row["inputs"])
+            and (not require_policy or policy["feature_schema"] != "ach-strategy-policy-v2"
+                 or (len(row["inputs_v2"]) == 32 and row["inputs_v2"][:25] == row["inputs"]
+                     and all(type(value) in (int, float) and math.isfinite(value) for value in row["inputs_v2"])))
             and len(row["mask"]) == 4 and all(type(value) is bool for value in row["mask"])
             and type(row["action"]) is int and 0 <= row["action"] < 4 and row["mask"][row["action"]]
             for row in decisions)
@@ -89,16 +99,16 @@ def integrity(result, summary, *, require_policy=True, policy=None):
         return False
 
 
-def trajectory_summary(polls):
+def trajectory_summary(polls, *, feature_count=25):
     """Summarize legal free-poll inputs in early and mid-game windows."""
     summary = []
     for start, end in ((3000, 7000), (7000, 13000)):
         vectors = [row["inputs"] for row in polls if start <= row["tick"] < end
                    and sum(row["mask"]) > 1]
-        if not vectors or any(len(row) != 25 or not all(type(value) in (int, float) and math.isfinite(value)
+        if feature_count not in (25, 32) or not vectors or any(len(row) != feature_count or not all(type(value) in (int, float) and math.isfinite(value)
                                                          for value in row) for row in vectors):
-            raise ValueError("both windows require finite 25-feature free observations")
-        summary.extend(statistics.fmean(row[index] for row in vectors) for index in range(25))
+            raise ValueError("both windows require finite free observations of the requested schema")
+        summary.extend(statistics.fmean(row[index] for row in vectors) for index in range(feature_count))
     return summary
 
 
@@ -110,18 +120,21 @@ def regime_separability(rows, *, binary_labels=None):
                                       or set(binary_labels.values()) != {True, False}):
         raise ValueError("binary labels must classify all four regimes into two groups")
     groups = defaultdict(list)
+    width = len(rows[0]['inputs'])
+    if width not in (50, 64):
+        raise ValueError('trajectory summaries require two supported feature windows')
     for row in rows:
         vector = row["inputs"]
-        if len(vector) != 50 or not all(type(value) in (int, float) and math.isfinite(value) for value in vector):
-            raise ValueError("trajectory summaries must contain 50 finite actor-derived values")
+        if len(vector) != width or not all(type(value) in (int, float) and math.isfinite(value) for value in vector):
+            raise ValueError("trajectory summaries must contain finite actor-derived values of one schema")
         groups[row["geometry"]].append(row)
     predictions = []
     for geometry, held_out in groups.items():
         if len({row["regime"] for row in held_out}) != 1:
             raise ValueError("one geometry cannot cross regimes")
         train = [row for name, group in groups.items() if name != geometry for row in group]
-        means = [statistics.fmean(row["inputs"][i] for row in train) for i in range(50)]
-        scales = [statistics.pstdev(row["inputs"][i] for row in train) for i in range(50)]
+        means = [statistics.fmean(row["inputs"][i] for row in train) for i in range(width)]
+        scales = [statistics.pstdev(row["inputs"][i] for row in train) for i in range(width)]
         scales = [scale if scale > 1e-12 else 1.0 for scale in scales]
         centroids = {}
         for regime in REGIMES:
@@ -129,9 +142,9 @@ def regime_separability(rows, *, binary_labels=None):
             if not examples:
                 raise ValueError("every held-out fold needs all four training regimes")
             centroids[regime] = [(statistics.fmean(x[i] for x in examples) - means[i]) / scales[i]
-                                 for i in range(50)]
+                                 for i in range(width)]
         held = [(statistics.fmean(row["inputs"][i] for row in held_out) - means[i]) / scales[i]
-                for i in range(50)]
+                for i in range(width)]
         guess = min(REGIMES, key=lambda name: sum((a - b) ** 2 for a, b in zip(held, centroids[name])))
         prediction = {"geometry": geometry, "actual": held_out[0]["regime"], "predicted": guess}
         if binary_labels is not None:
@@ -139,7 +152,7 @@ def regime_separability(rows, *, binary_labels=None):
             for label in (False, True):
                 examples = [row["inputs"] for row in train if binary_labels[row["regime"]] == label]
                 binary_centroids[label] = [(statistics.fmean(x[i] for x in examples) - means[i]) / scales[i]
-                                           for i in range(50)]
+                                           for i in range(width)]
             prediction["binary_actual"] = binary_labels[held_out[0]["regime"]]
             prediction["binary_predicted"] = min((False, True), key=lambda label: sum(
                 (a - b) ** 2 for a, b in zip(held, binary_centroids[label])))

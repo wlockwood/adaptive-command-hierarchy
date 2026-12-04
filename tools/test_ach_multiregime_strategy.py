@@ -20,6 +20,14 @@ class StatisticalPanelTests(unittest.TestCase):
                   "action_names": panel.STRATEGY_ACTIONS}
         self.assertFalse(panel.integrity(result, summary))
         self.assertTrue(panel.integrity(result, summary, policy=policy))
+        v2 = {'schema_version': 1, 'hidden': 0, 'parameters': [0.0] * 132,
+              'feature_schema': 'ach-strategy-policy-v2', 'input_names': panel.STRATEGY_INPUTS_V2,
+              'action_names': panel.STRATEGY_ACTIONS}
+        row['inputs_v2'] = row['inputs'] + [0.0] * 7
+        self.assertTrue(panel.integrity(result, summary, policy=v2))
+        row['inputs_v2'][25] = float('nan')
+        self.assertFalse(panel.integrity(result, summary, policy=v2))
+        del row['inputs_v2']
         trace = result['sides'][0]['capability_supply']['observed_delivery']['source_trace']
         trace['events'].append({'tick': 1, 'kind': 'unknown', 'fact': {}})
         self.assertFalse(panel.integrity(result, summary, policy=policy))
@@ -118,6 +126,15 @@ class StatisticalPanelTests(unittest.TestCase):
         for row in features:
             row["inputs"] = [0.0] * 50
         self.assertLessEqual(panel.regime_separability(features)["accuracy"], 0.25)
+
+    def test_v2_trajectory_probe_accepts_two_32_feature_windows(self):
+        rows = []
+        for index, regime in enumerate(panel.REGIMES):
+            for seed in range(2):
+                vector = [0.0] * 64
+                vector[index] = 1.0
+                rows.append({'regime': regime, 'geometry': f'{regime}-{seed}', 'inputs': vector})
+        self.assertEqual(panel.regime_separability(rows)['accuracy'], 1.0)
 
     def test_trajectory_requires_both_windows_and_only_free_policy_polls(self):
         def poll(tick, value, mask):

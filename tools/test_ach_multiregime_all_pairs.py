@@ -38,6 +38,19 @@ class AllPairsTests(unittest.TestCase):
             np.testing.assert_array_equal(trained[indices], 0)
             np.testing.assert_array_equal(trained, fit.fit(data, hidden, 9, epochs=20, l2=0.01, learning_rate=0.03))
 
+    def test_v2_identity_and_current_posture_weights(self):
+        data = self.data(); data['x'] = np.column_stack((data['x'], np.zeros((2, 7))))
+        for hidden in (0, 8):
+            model = fit.initialize(hidden, 9, schema='v2')
+            np.testing.assert_allclose(fit.base.logits(model, data['x']), [[16, 0, 0, 0]] * 2, atol=1e-12)
+            np.testing.assert_array_equal(model[fit.current_indices(hidden, 32)], 0)
+            gradient = fit.gradient(model, model, data, 0.01)
+            delta = np.zeros_like(model); index = 0 if hidden == 0 else 264; delta[index] = 1e-5
+            self.assertAlmostEqual(gradient[index], (fit.loss(model + delta, data) - fit.loss(model - delta, data)) / 2e-5, places=6)
+            trained = fit.fit(data, hidden, 9, epochs=5, l2=0.01, learning_rate=0.03, schema='v2')
+            np.testing.assert_array_equal(trained[fit.current_indices(hidden, 32)], 0)
+            self.assertEqual(fit.base.export(trained)['feature_schema'], 'ach-strategy-policy-v2')
+
     def test_rejects_no_comparable_pairs_and_nonfinite_scores(self):
         data = self.data(); data['mask'][:] = [True, False, False, False]
         with self.assertRaises(ValueError): fit.loss(fit.initialize(0, 1), data)
@@ -85,6 +98,11 @@ class AllPairsTests(unittest.TestCase):
             del raw_arms['identity']['sides'][0]['extra_native_state']
             summaries['identity']['strategy_overrides'] = 1
             with self.assertRaises(ValueError): fit.matched_examples(raw_arms, summaries, models)
+            summaries['identity']['strategy_overrides'] = 0
+            identity_v2 = fit.base.export(fit.base.initialize(0, 0, 'v2'))
+            models = {'identity': identity_v2, **fit.base.strategy_posture_preferences(identity_v2)}
+            raw_arms['identity']['sides'][0]['macro_strategy']['decisions'][0]['policy']['inputs_v2'] = x + [0.0] * 7
+            self.assertEqual(len(fit.matched_examples(raw_arms, summaries, models)[0][0]), 32)
         data = self.data(); data['mask'][0, 0] = False
         with self.assertRaises(ValueError): fit.loss(fit.initialize(0, 1), data)
 
@@ -130,6 +148,21 @@ class AllPairsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'summary differs'):
             fit.verify_summary({'score': 2.0}, {'score': 1.0})
         fit.verify_summary({'objectives': [[1, 2]]}, {'objectives': [(1, 2)]})
+
+    def test_v2_probe_requires_improved_leave_geometry_out_separability(self):
+        probe = {'schema': 'ach-strategy-v2-separability-v1', 'status': 'passed', 'manifest_sha256': 'm',
+                 'receipt_sha256': 'r', 'v1_accuracy': 0.5, 'v2_accuracy': 0.75}
+        fit.validate_v2_probe(probe, 'm', 'r')
+        probe['v2_accuracy'] = 0.5
+        with self.assertRaises(ValueError): fit.validate_v2_probe(probe, 'm', 'r')
+
+    def test_v2_capture_requires_both_schema1_parity_cases(self):
+        from tools.run_unfiltered_strategy_training import validate_schema1_parity
+        receipt = {'binary_sha256': 'hash', 'schema1_exposed_parity_calls': 2,
+                   'sealed_qualification_calls': 0, 'legacy': [{'exact': True}, {'exact': True}]}
+        validate_schema1_parity(receipt, 'hash')
+        receipt['legacy'][1]['exact'] = False
+        with self.assertRaises(ValueError): validate_schema1_parity(receipt, 'hash')
 
 
 if __name__ == '__main__':
