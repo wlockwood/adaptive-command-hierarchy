@@ -821,6 +821,8 @@ pub struct OpeningResult {
     pub construction_trace: Option<OpeningConstructionTrace>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub release_trace: Option<ReleaseTraceReport>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strategy_diagnostic: Option<serde_json::Value>,
 }
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct OpeningReferee {
@@ -1147,6 +1149,16 @@ impl OpeningHost {
             && planner.config.feasible_supply
         {
             planner.controller.enable_multiwave_demand_only(config.multiwave_probes(side_index, MultiwaveLayer::Strategy))?;
+        }
+        if let Some((tick, action)) = config.multiwave_probes(side_index, MultiwaveLayer::StrategyFull)
+            && let Some(planner) = &mut macro_planner
+        {
+            planner.controller.enable_full_posture_probe(tick, action)?;
+        }
+        if let Some((tick, action)) = config.multiwave_probes(side_index, MultiwaveLayer::StrategyRaidDemand)
+            && let Some(planner) = &mut macro_planner
+        {
+            planner.controller.enable_raid_demand_probe(tick, action)?;
         }
         let initial_plan_len = prepared.required_initial_jobs;
         Ok(Self {
@@ -2713,7 +2725,26 @@ pub fn run_prepared_opening_with_failure_diagnostics(
         )?;
     }
     let mut commander_travel = [0.0_f64; 2];
+    let audit_tick = c.multiwave.as_ref().and_then(|config| config.strategy_audit_tick);
+    let mut strategy_diagnostic = None;
+    let mut audit_rejections = Vec::new();
+    let mut audit_rejections_overflow = false;
     for _ in 0..c.max_ticks {
+        if audit_tick == Some(Tick(w.tick)) {
+            let host_state: Vec<_> = controllers.iter().map(|controller| {
+                let host = controller.strategy();
+                let jobs = host.job_results();
+                let charges: Vec<_> = host.reservations.iter().map(|(job, reservation)|
+                    (job, reservation, host.ledger.reservation_charge(*reservation))).collect();
+                serde_json::json!({"side": host.side, "submitted":host.submitted,
+                    "jobs": jobs, "canceled": host.canceled, "epochs":host.epochs,
+                    "funding":host.ledger.funding_snapshot(AuthorizationId(1)),
+                    "reservations":charges, "missions":host.team.missions(),
+                    "intent":host.macro_planner.as_ref().and_then(|p| p.controller.intent())})
+            }).collect();
+            strategy_diagnostic = Some(serde_json::json!({"tick":w.tick,
+                "world_state_hash":format!("{:016x}", w.state_hash()),"host_state":host_state}));
+        }
         let commanders: Vec<_> = w
             .entities
             .iter()
@@ -2734,6 +2765,13 @@ pub fn run_prepared_opening_with_failure_diagnostics(
             let observation = w.observation(side as u8).map_err(err)?;
             let snapshot =
                 crate::from_observation_with_terrain(&w, &observation, known_terrain.clone())?;
+            if side == 0 && audit_tick == Some(Tick(w.tick)) && let Some(audit) = &mut strategy_diagnostic {
+                let mut contacts = snapshot.current_contacts().take(129).cloned().collect::<Vec<_>>();
+                let overflow = contacts.len() > 128;
+                contacts.truncate(128);
+                audit["actor_contacts"] = serde_json::to_value(contacts).map_err(err)?;
+                audit["contact_overflow"] = overflow.into();
+            }
             #[cfg(ach_minibar_weapon_launch_capture)]
             if c.observed_capability_delivery {
                 use super::capability_delivery_facts::{DeliveryEffectKind, DeliveryNativeEffect};
@@ -2900,6 +2938,16 @@ pub fn run_prepared_opening_with_failure_diagnostics(
             .iter()
             .filter(|d| d.result.is_err())
             .count();
+        if audit_tick.is_some() {
+            for rejection in w.action_decisions.iter().filter(|entry| entry.result.is_err()) {
+                if audit_rejections.len() < 32 {
+                    audit_rejections.push(serde_json::json!({"tick":w.tick,
+                        "decision":format!("{rejection:?}")}));
+                } else {
+                    audit_rejections_overflow = true;
+                }
+            }
+        }
         for event in &w.events {
             match event {
                 minibar::WorldEvent::CombatDamage {
@@ -3222,6 +3270,10 @@ pub fn run_prepared_opening_with_failure_diagnostics(
     }
     let release_trace =
         (!release_reports.is_empty()).then(|| ReleaseTraceReport::merge(release_reports));
+    if let Some(audit) = &mut strategy_diagnostic {
+        audit["rejections"] = audit_rejections.into();
+        audit["rejection_overflow"] = audit_rejections_overflow.into();
+    }
     let mut result = OpeningResult {
         schema_version: c.schema_version,
         name: c.name.clone(),
@@ -3237,6 +3289,7 @@ pub fn run_prepared_opening_with_failure_diagnostics(
         referee,
         construction_trace,
         release_trace,
+        strategy_diagnostic,
     };
     completed_history_capture::apply(c.completed_history_capture, &mut result);
     Ok(result)

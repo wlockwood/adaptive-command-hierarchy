@@ -352,6 +352,7 @@ fn portable_result() -> OpeningResult {
         referee: OpeningReferee::default(),
         construction_trace: None,
         release_trace: None,
+        strategy_diagnostic: None,
     }
 }
 #[test]

@@ -22,6 +22,62 @@ fn observation(tick: u64) -> StrategicInput {
 }
 
 #[test]
+fn full_posture_probe_is_exact_tick_and_retains_normal_dwell() {
+    let mut actor = StrategicController::new(StrategicOpeningConfig {
+        posture_policy: Some(strategy_policy::identity_model().unwrap()),
+        ..Default::default()
+    }).unwrap();
+    actor.enable_full_posture_probe(Tick(6000), 2).unwrap();
+    let altered = actor.decide(observation(6000)).unwrap();
+    assert_eq!(altered.policy.unwrap().action, 2);
+    assert_eq!(altered.intent.unwrap().posture, StrategicPosture::ApplyPressure);
+    assert!(actor.multiwave_demand(Tick(6000)).is_none());
+    let later = actor.decide(observation(6500)).unwrap().policy.unwrap();
+    assert_eq!(later.action, later.baseline);
+}
+
+#[test]
+fn full_posture_probe_cannot_override_an_emergency_or_seek_another_poll() {
+    let mut actor = StrategicController::new(StrategicOpeningConfig {
+        posture_policy: Some(strategy_policy::identity_model().unwrap()),
+        ..Default::default()
+    }).unwrap();
+    actor.enable_full_posture_probe(Tick(6000), 2).unwrap();
+    let mut input = observation(6000);
+    input.urgent_defense = true;
+    let forced = actor.decide(input).unwrap().policy.unwrap();
+    assert!(forced.forced());
+    assert_eq!(forced.action, forced.baseline);
+    let later = actor.decide(observation(6500)).unwrap().policy.unwrap();
+    assert_eq!(later.action, later.baseline);
+}
+
+#[test]
+fn raid_only_probe_preserves_scripted_intent_and_expires_after_300_ticks() {
+    let mut actor = StrategicController::new(StrategicOpeningConfig {
+        posture_policy: Some(strategy_policy::identity_model().unwrap()),
+        ..Default::default()
+    }).unwrap();
+    let mut control = actor.clone();
+    actor.enable_raid_demand_probe(Tick(6000), 2).unwrap();
+    let mut input = observation(6000);
+    input.defense_shortfall = Some(100.);
+    let baseline = control.decide(input.clone()).unwrap().intent.unwrap();
+    let branch = actor.decide(input).unwrap();
+    assert_eq!(branch.intent.unwrap(), baseline);
+    assert_eq!(branch.policy.unwrap().action, 2);
+    let demand = actor.multiwave_demand(Tick(6299)).unwrap();
+    assert_eq!(demand.defense_multiplier, baseline.defense_demand_multiplier);
+    assert_eq!(demand.raid_multiplier, 1.5);
+    assert!(actor.multiwave_demand(Tick(6300)).is_none());
+
+    let mut emergency = observation(6100);
+    emergency.urgent_defense = true;
+    actor.decide(emergency).unwrap();
+    assert!(actor.multiwave_demand(Tick(6100)).is_none());
+}
+
+#[test]
 fn identity_keeps_scripted_decisions_across_wave_boundaries() {
     let mut scripted = StrategicController::new(StrategicOpeningConfig::default()).unwrap();
     let mut identity = scripted.clone();

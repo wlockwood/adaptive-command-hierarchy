@@ -274,6 +274,8 @@ pub struct StrategicController {
     accounting_revision: u64,
     pending_mandatory: ResourceAmount,
     actor_observations_v2: Option<(Tick, strategy_policy::StrategyActorObservationsV2)>,
+    exact_posture_probe: Option<(Tick, usize, bool)>,
+    raid_probe_demand: Option<(Tick, f64)>,
 }
 impl StrategicController {
     pub fn new(config: StrategicOpeningConfig) -> Result<Self, CoreError> {
@@ -300,6 +302,8 @@ impl StrategicController {
             accounting_revision: 1,
             pending_mandatory: ResourceAmount::default(),
             actor_observations_v2: None,
+            exact_posture_probe: None,
+            raid_probe_demand: None,
         })
     }
     pub fn intent(&self) -> Option<&StrategicIntent> {
@@ -316,6 +320,7 @@ impl StrategicController {
     pub fn enable_multiwave_demand_only(&mut self, probe: Option<(Tick, usize)>) -> Result<(), CoreError> {
         if self.last_tick.is_some()
             || self.multiwave_demand_only.is_some()
+            || self.exact_posture_probe.is_some()
             || probe.is_some_and(|(tick, action)| {
                 action >= strategy_policy::ACTION_COUNT || multiwave_window_end(tick).is_none()
             })
@@ -330,7 +335,37 @@ impl StrategicController {
         self.multiwave_demand_only = Some(mode);
         Ok(())
     }
+    /// Instrument one exact-tick choice without changing readiness or legality.
+    pub fn enable_full_posture_probe(&mut self, tick: Tick, action: usize) -> Result<(), CoreError> {
+        self.set_exact_posture_probe(tick, action, false)
+    }
+    /// Compare one narrow raid demand choice against the full-posture probe.
+    pub fn enable_raid_demand_probe(&mut self, tick: Tick, action: usize) -> Result<(), CoreError> {
+        self.set_exact_posture_probe(tick, action, true)
+    }
+    fn set_exact_posture_probe(&mut self, tick: Tick, action: usize, raid_only: bool) -> Result<(), CoreError> {
+        if self.last_tick.is_some()
+            || self.multiwave_demand_only.is_some()
+            || self.exact_posture_probe.is_some()
+            || self.config.posture_policy.is_none()
+            || action >= strategy_policy::ACTION_COUNT
+            || multiwave_window_end(tick).is_none()
+        {
+            return Err(CoreError::InvalidInput);
+        }
+        self.exact_posture_probe = Some((tick, action, raid_only));
+        Ok(())
+    }
     pub fn multiwave_demand(&self, tick: Tick) -> Option<MultiwaveDemand> {
+        if let Some((expires, raid_multiplier)) = self.raid_probe_demand
+            && tick < expires
+        {
+            return Some(MultiwaveDemand {
+                expires,
+                defense_multiplier: self.intent.as_ref()?.defense_demand_multiplier,
+                raid_multiplier,
+            });
+        }
         self.multiwave_demand_only.as_ref()?.active(tick)
     }
     pub fn records(&self) -> &[StrategicDecision] {
@@ -484,7 +519,8 @@ impl StrategicController {
             return Err(CoreError::StaleRevision);
         }
         if !valid_input(&input)
-            || (self.multiwave_demand_only.is_some() && input.horizon != Tick(MULTIWAVE_TICKS))
+            || ((self.multiwave_demand_only.is_some() || self.exact_posture_probe.is_some())
+                && input.horizon != Tick(MULTIWAVE_TICKS))
             || (!self.config.bootstrap_economy && input.bootstrap_economy.is_some())
             || self
                 .config
@@ -503,6 +539,9 @@ impl StrategicController {
             return Err(CoreError::InvalidInput);
         }
         self.last_tick = Some(input.tick);
+        let probe = self.exact_posture_probe
+            .take_if(|(tick, _, _)| *tick <= input.tick)
+            .filter(|(tick, _, _)| *tick == input.tick);
         self.lifetime_limit = Some(input.lifetime_limit);
         self.horizon = Some(input.horizon);
         let charges = self.current_charges();
@@ -560,6 +599,7 @@ impl StrategicController {
             None
         };
         if let Some((reason, admission_reason)) = deferred {
+            self.raid_probe_demand = None;
             if let Some(mode) = &mut self.multiwave_demand_only {
                 mode.revoke();
             }
@@ -589,6 +629,9 @@ impl StrategicController {
         let emergency = input.urgent_defense
             || (candidate == StrategicPosture::RecoverEnergy
                 && input.stocks.energy <= (-input.net_energy_flow * 2.).max(1.));
+        if emergency {
+            self.raid_probe_demand = None;
+        }
         if emergency && let Some(mode) = &mut self.multiwave_demand_only {
             mode.revoke();
         }
@@ -635,8 +678,12 @@ impl StrategicController {
                         baseline: posture,
                         forced: emergency || locked || early_economy
                             || self.multiwave_demand_only.as_ref().is_some_and(|mode| !mode.can_select(input.tick)),
-                        selection: self.multiwave_demand_only.as_ref().map_or(
-                            StrategySelection::Model, |mode| mode.selection(input.tick)),
+                        selection: if let Some((_, action, _)) = probe {
+                            StrategySelection::Prefer(action)
+                        } else {
+                            self.multiwave_demand_only.as_ref().map_or(
+                                StrategySelection::Model, |mode| mode.selection(input.tick))
+                        },
                         observations_v2: self.actor_observations_v2.as_ref()
                             .filter(|(tick, _)| *tick == input.tick).map(|(_, value)| value.clone()),
                     },
@@ -655,8 +702,15 @@ impl StrategicController {
             && decision.action != decision.baseline
             && self.multiwave_demand_only.is_none()
         {
-            posture = strategy_policy::POSTURES[decision.action];
-            reason = StrategicReason::LearnedPolicy;
+            let selected = strategy_policy::POSTURES[decision.action];
+            if probe.is_some_and(|(_, _, raid_only)| raid_only) {
+                let wave_end = multiwave_window_end(input.tick).ok_or(CoreError::InvalidInput)?;
+                let expires = Tick(input.tick.0 + 300).min(wave_end);
+                self.raid_probe_demand = Some((expires, demand_multipliers(selected).1));
+            } else {
+                posture = selected;
+                reason = StrategicReason::LearnedPolicy;
+            }
         }
         let changed = self
             .intent

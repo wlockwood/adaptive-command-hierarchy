@@ -12,6 +12,8 @@ pub enum MultiwaveLayer {
     Quartermaster,
     Operations,
     Strategy,
+    StrategyFull,
+    StrategyRaidDemand,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -58,6 +60,9 @@ impl Wave2InvestmentLimits {
 pub struct MultiwaveConfig {
     pub strategy_demand_only: bool,
     pub probes: [Option<MultiwaveProbe>; 2],
+    /// Capture one pre-poll checkpoint, separate from the actor observation.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub strategy_audit_tick: Option<Tick>,
     /// Paid, independently released work outside the mandatory bootstrap.
     #[serde(skip_serializing_if = "continuations_empty")]
     pub continuations: [Vec<OpeningBuildStep>; 2],
@@ -108,6 +113,9 @@ impl OpeningConfig {
         };
         if self.schema_version != 2 {
             return Err(err("multiwave options require opening schema 2"));
+        }
+        if multiwave.strategy_audit_tick.is_some_and(|tick| tick.0 >= self.max_ticks) {
+            return Err(err("Strategy audit tick exceeds the opening horizon"));
         }
         if multiwave.strategy_demand_only
             && (!self.operations
@@ -199,6 +207,15 @@ impl OpeningConfig {
                 ),
                 MultiwaveLayer::Strategy => (
                     self.operations && feasible_supply && multiwave.strategy_demand_only,
+                    strategy_policy::ACTION_COUNT,
+                ),
+                MultiwaveLayer::StrategyFull | MultiwaveLayer::StrategyRaidDemand => (
+                    self.operations && feasible_supply && !multiwave.strategy_demand_only
+                        && multiwave.strategy_audit_tick == Some(probe.tick)
+                        && self.macro_for(side).and_then(|config| config.posture_policy.as_ref())
+                            .is_some_and(|model| {
+                                strategy_policy::identity_model_v2().is_ok_and(|identity| *model == identity)
+                            }),
                     strategy_policy::ACTION_COUNT,
                 ),
             };

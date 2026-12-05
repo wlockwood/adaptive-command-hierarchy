@@ -115,6 +115,29 @@ fn an_explicit_demand_mode_requires_at_least_one_strategy_service() {
 }
 
 #[test]
+fn full_posture_probe_requires_v2_identity_and_matching_checkpoint() {
+    let mut wire: Value = serde_json::from_str(include_str!(
+        "../../../examples/bar-opening/strategic-supply-v1/normal.json"
+    ))
+    .unwrap();
+    wire["schema_version"] = json!(2);
+    wire["max_ticks"] = json!(18000);
+    wire["multiwave"] = json!({
+        "strategy_audit_tick": 6000,
+        "probes": [{"layer": "strategy_full", "tick": 6000, "action": 1}, null]
+    });
+    assert!(!valid(&wire));
+    wire["macro_strategy_per_side"][0]["posture_policy"] =
+        json!(ach_core::strategy_policy::identity_model_v2().unwrap());
+    assert!(valid(&wire));
+    wire["multiwave"]["strategy_audit_tick"] = json!(6001);
+    assert!(!valid(&wire));
+    wire["multiwave"]["strategy_audit_tick"] = json!(6000);
+    wire["multiwave"]["strategy_demand_only"] = json!(true);
+    assert!(!valid(&wire));
+}
+
+#[test]
 fn wave2_caps_require_schema2_a_side_economy_and_bounded_increases() {
     let mut wire = fixture();
     let limits = json!({

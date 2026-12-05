@@ -130,6 +130,7 @@ fn result(a: usize, b: usize) -> OpeningResult {
         referee: OpeningReferee::default(),
         construction_trace: None,
         release_trace: None,
+        strategy_diagnostic: None,
     }
 }
 
