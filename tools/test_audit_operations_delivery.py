@@ -89,7 +89,8 @@ class OperationsDeliveryAuditTests(unittest.TestCase):
             return {"tick": when, "kind": kind, "fact": fact}
 
         mission = {"id": 1, "revision": 1}
-        binding = {"mission": mission, "request": 1, "revision": 1, "issued": 2, "expires": 10}
+        binding = {"mission": mission, "request": 1, "revision": 1, "issued": 2, "expires": 12,
+                   "requester": 2, "epoch": 1, "authorization": 1}
         price = {"metal": 25, "energy": 50}
         scope = {"unit": 4, "platoon": 1, "owner": 10, "epoch": 2, "mission": mission}
         acks = []
@@ -102,7 +103,7 @@ class OperationsDeliveryAuditTests(unittest.TestCase):
             fronts.append(event(1, "candidate", objective=kind, front=kind, target=ident, evidence="identified"))
             fronts.append(event(1, "mission", objective=kind, platoon=ident,
                                 order={"id": ident, "revision": 1, "kind": kind, "target": ident,
-                                       "issued": 1, "deadline": 11, "expires": 11}))
+                                       "issued": 1, "deadline": 12, "expires": 12}))
         events = fronts + [
             event(2, "request", binding=binding, platoon=1, shortfall=1),
             event(3, "admission", binding=binding, platoon=1, producer=3, job=1, definition="unit", cost=price),
@@ -115,7 +116,7 @@ class OperationsDeliveryAuditTests(unittest.TestCase):
         ]
         origin = {"x": 1, "z": 1}
         region = {"center": origin, "radius": 3}
-        arrival = event(9, "arrival", job=1, binding=binding, deadline=10, timing="on_time",
+        arrival = event(9, "arrival", job=1, binding=binding, deadline=12, timing="on_time",
                         ready_for_request=True,
                         assembly={"scope": scope, "tick": 9, "region": region, "position": origin})
         effect = event(10, "effect", job=1, contribution={
@@ -125,7 +126,7 @@ class OperationsDeliveryAuditTests(unittest.TestCase):
             "objective": region,
         })
         late = copy.deepcopy(arrival)
-        late["tick"] = late["fact"]["assembly"]["tick"] = 10
+        late["tick"] = late["fact"]["assembly"]["tick"] = 12
         late["fact"].update(timing="late", ready_for_request=False)
 
         def run(rows, schema=MULTIWAVE_SOURCE_SCHEMA):
@@ -146,6 +147,18 @@ class OperationsDeliveryAuditTests(unittest.TestCase):
             with self.subTest(reason=reason):
                 self.assertEqual(run(rows)["disposition"], "incomplete")
                 self.assertEqual(run(rows)["reason"], reason)
+        live_arrival = copy.deepcopy(arrival)
+        live_arrival["fact"]["deadline"] = 11
+        live_arrival["fact"]["live_request"] = {
+            "binding": dict(binding, revision=2, expires=11, authorization=999),
+            "canceled": False, "shortfall": 1, "fulfilled": False,
+        }
+        self.assertEqual(run(events + [live_arrival, effect])["disposition"], "invalid")
+        live_arrival["fact"]["live_request"]["binding"]["authorization"] = binding["authorization"]
+        self.assertEqual(run(events + [live_arrival, effect])["reason"],
+                         "missing post-effect report and decision on a paid delivery")
+        live_arrival["fact"]["live_request"]["canceled"] = True
+        self.assertEqual(run(events + [live_arrival, effect])["disposition"], "invalid")
         self.assertEqual(run(events, SCHEMA), {
             "disposition": "incomplete", "evidence_class": "opening_host_source",
             "reason": "missing post-effect report and decision on a paid delivery",

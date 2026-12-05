@@ -403,6 +403,77 @@ fn hold(host: &mut OpeningHost, s: &ActorSnapshot, index: usize) {
 }
 
 #[test]
+fn schema2_pending_work_tracks_live_request_before_release() {
+    let (mut host, snapshot) = fixture();
+    host.capability_supply = host.capability_supply.take().map(|r| r.with_observed_delivery(true).with_multiwave_delivery(true));
+    let index = one(&mut host, &snapshot);
+    let runtime = host.capability_supply.as_mut().unwrap();
+    let row = runtime.work[&index].row.clone();
+    assert!(runtime.pending_value(row.platoon) > 0.);
+    let request = runtime.requests.get_mut(&(row.platoon, row.binding.mission)).unwrap();
+    request.demand.binding.revision += 1;
+    assert!(runtime.pending_value(row.platoon) > 0.);
+    runtime.requests.get_mut(&(row.platoon, row.binding.mission)).unwrap().demand.canceled = true;
+    assert_eq!(runtime.pending_value(row.platoon), 0.);
+    let request = runtime.requests.get_mut(&(row.platoon, row.binding.mission)).unwrap();
+    request.demand.canceled = false;
+    request.demand.unmet_source_value = 0.;
+    assert_eq!(runtime.pending_value(row.platoon), 0.);
+}
+
+#[test]
+fn schema2_new_admission_uses_changed_strategy_preference() {
+    let (mut host, mut snapshot) = fixture();
+    host.income = ResourceAmount::new(1000., 1000.);
+    host.capability_supply = host.capability_supply.take().map(|r| r.with_observed_delivery(true).with_multiwave_delivery(true));
+    snapshot.contacts.push(Contact {
+        id: UnitId(250), position: snapshot.own(UnitId(1)).unwrap().position,
+        identity: Some("armlab".into()), health_fraction: Some(1.),
+        visibility: Visibility::LineOfSight, age_seconds: 0., position_error: 0.,
+    });
+    host.operations.as_mut().unwrap().update(&mut host.team, &snapshot).unwrap();
+    let mut intent = host.macro_planner.as_ref().unwrap().controller.intent().unwrap().clone();
+    intent.epoch += 1;
+    intent.revision += 1;
+    intent.defense_priority = 219;
+    intent.raid_priority = 1;
+    host.operations.as_mut().unwrap().set_strategic_intent(&mut host.team, &snapshot, &intent).unwrap();
+    snapshot.units.iter_mut().find(|unit| unit.id == UnitId(2)).unwrap().active = false;
+    let first = one(&mut host, &snapshot);
+    let row = host.capability_supply.as_ref().unwrap().work[&first].row.clone();
+    assert!(host.team.missions().iter().any(|(platoon, order, ..)| *platoon == row.platoon && order.kind == ach_core::MissionKind::Defend));
+    hold(&mut host, &snapshot, first);
+    host.bridge.register_production(ConstructionSubmission {
+        job: row.job, builder: row.offer.key.producer, definition: row.offer.key.definition.clone(),
+        deadline: row.offer.expires, proposal: ProposalId(789), sequence: 789, tick: snapshot.tick,
+    }).unwrap();
+    host.bridge.record(row.job, snapshot.tick, E::Accepted).unwrap();
+    {
+        let work = &mut host.capability_supply.as_mut().unwrap().work.get_mut(&first).unwrap().row;
+        work.sequence = Some(789);
+        work.state = CapabilityWorkState::NativeAccepted;
+    }
+    snapshot.tick = Tick(31);
+    snapshot.units.iter_mut().find(|unit| unit.id == UnitId(2)).unwrap().active = true;
+    host.team.step(&snapshot, &AdapterFeedback::default()).unwrap();
+    intent.epoch += 1;
+    intent.revision += 1;
+    intent.defense_priority = 1;
+    intent.raid_priority = 219;
+    host.operations.as_mut().unwrap().set_strategic_intent(&mut host.team, &snapshot, &intent).unwrap();
+    host.operations.as_mut().unwrap().update(&mut host.team, &snapshot).unwrap();
+    let next = host.append_capability_work(&snapshot).unwrap();
+    assert!(!next.is_empty(), "new preference must admit another job: {:?}", host.capability_supply.as_ref().unwrap().report());
+    let runtime = host.capability_supply.as_ref().unwrap();
+    assert_eq!(runtime.work[&first].row.binding, row.binding);
+    assert!(runtime.pending_value(row.platoon) > 0.);
+    let later = &runtime.work[&next[0]].row;
+    assert_ne!(later.binding.mission, row.binding.mission);
+    assert!(host.team.missions().iter().any(|(platoon, order, ..)| *platoon == later.platoon && order.kind == ach_core::MissionKind::Raid));
+    assert_eq!(later.binding, runtime.requests[&(later.platoon, later.binding.mission)].demand.binding);
+}
+
+#[test]
 fn actual_objective_advice_appends_unique_indices_without_mutating_authored_jobs() {
     let (mut h, s) = fixture();
     let before = serde_json::to_value(&h.plans).unwrap();
@@ -1008,7 +1079,7 @@ fn full_work_release_enrollment_reset_and_explicit_loss_are_distinct() {
 
 #[test]
 fn observed_delivery_keeps_purchased_force_pending_until_assembly() {
-    observed_delivery_timeline(false);
+    observed_delivery_timeline(false, false, false);
 }
 
 #[test]
@@ -1100,15 +1171,25 @@ fn operations_budget_telemetry_requires_a_complete_affordable_combat_product() {
 
 #[test]
 fn revised_request_does_not_inherit_original_purchase() {
-    observed_delivery_timeline(true);
+    observed_delivery_timeline(true, false, false);
 }
 
-fn observed_delivery_timeline(revise_before_arrival: bool) {
+#[test]
+fn schema2_preference_revision_preserves_paid_delivery() {
+    observed_delivery_timeline(true, true, false);
+}
+
+#[test]
+fn schema2_shortened_live_deadline_keeps_timely_delivery_in_feedback() {
+    observed_delivery_timeline(true, true, true);
+}
+
+fn observed_delivery_timeline(revise_before_arrival: bool, continuity: bool, shorten_deadline: bool) {
     let (mut h, mut s) = fixture();
     h.capability_supply = h
         .capability_supply
         .take()
-        .map(|runtime| runtime.with_observed_delivery(true));
+        .map(|runtime| runtime.with_observed_delivery(true).with_multiwave_delivery(continuity));
     let target = UnitId(250);
     s.contacts.push(Contact {
         id: target,
@@ -1121,7 +1202,7 @@ fn observed_delivery_timeline(revise_before_arrival: bool) {
     });
     let events = h.operations.as_mut().unwrap().update(&mut h.team, &s).unwrap();
     h.capture_operations_source(&s, &events);
-    if !revise_before_arrival {
+    if !revise_before_arrival || continuity {
         use ach_core::operations_policy::{ACTION_DEFEND_URGENT, FEATURE_COUNT, zeroed_model};
         let mut policy = zeroed_model(0).unwrap();
         policy.parameters[ACTION_DEFEND_URGENT * (FEATURE_COUNT + 1)] = 20.;
@@ -1255,10 +1336,18 @@ fn observed_delivery_timeline(revise_before_arrival: bool) {
         .as_mut()
         .unwrap()
         .sync_requests(0, s.tick, &auth, &views);
+    if shorten_deadline {
+        h.capability_supply.as_mut().unwrap().requests.get_mut(&(row.platoon, row.binding.mission)).unwrap().demand.binding.expires = Tick(50);
+    }
     assert_eq!(
         binding(&h).revision,
         row.binding.revision + u32::from(revise_before_arrival)
     );
+    if continuity {
+        let runtime = h.capability_supply.as_ref().unwrap();
+        assert!(runtime.pending_value(row.platoon) > 0.);
+        assert_eq!(runtime.work[&index].row.binding, row.binding);
+    }
     s.tick = Tick(5);
     let assembly = h.team.opening_assembly_region(row.platoon).unwrap().center;
     s.units.iter_mut().find(|u| u.id == unit).unwrap().position = assembly;
@@ -1271,7 +1360,7 @@ fn observed_delivery_timeline(revise_before_arrival: bool) {
     )
     .unwrap();
     let work = observe(&mut h, &s, index);
-    if revise_before_arrival {
+    if revise_before_arrival && !continuity {
         assert_eq!(work, CapabilityWorkState::AwaitingAssembly);
         assert_eq!(
             h.operations
@@ -1332,12 +1421,31 @@ fn observed_delivery_timeline(revise_before_arrival: bool) {
     s.tick = Tick(30);
     let step = h.team.step(&s, &AdapterFeedback::default()).unwrap();
     h.observe_purchased_delivery(&s, &AdapterFeedback::default(), &step.decision, &step.commands).unwrap();
+    if continuity {
+        h.capability_supply.as_mut().unwrap().requests.get_mut(&(row.platoon, row.binding.mission)).unwrap().demand.canceled = true;
+        s.tick = Tick(31);
+        let step = h.team.step(&s, &AdapterFeedback::default()).unwrap();
+        h.observe_purchased_delivery(&s, &AdapterFeedback::default(), &step.decision, &step.commands).unwrap();
+        let fact = &h.capability_supply.as_ref().unwrap().observed_delivery.as_ref().unwrap().latest[&row.job];
+        assert_eq!(fact.disposition, crate::opening::capability_delivery_facts::CapabilityDeliveryDisposition::HistoricalBinding);
+        assert!(!fact.ready_for_request);
+    }
+    if continuity && std::env::var_os("ACH_OPERATIONS_FULL_SYNTHETIC_TRACE").is_some() {
+        for tick in 32..=18000 {
+            s.tick = Tick(tick);
+            let step = h.team.step(&s, &AdapterFeedback::default()).unwrap();
+            h.observe_purchased_delivery(&s, &AdapterFeedback::default(), &step.decision, &step.commands).unwrap();
+        }
+    }
     let trace = h.capability_supply.as_ref().unwrap().report().observed_delivery.unwrap().source_trace.unwrap();
     assert!(!trace.overflow);
     for kind in ["candidate", "mission", "policy", "request", "admission", "payment", "production", "release", "join", "arrival", "effect", "report", "decision"] {
         assert!(trace.events.iter().any(|event| event.kind == kind), "missing {kind}");
     }
     assert!(trace.events.iter().any(|event| event.kind == "mission" && event.fact["order"]["kind"] == "raid"));
+    if continuity {
+        assert_eq!(trace.events.iter().filter(|event| event.kind == "arrival" && event.fact["job"] == row.job.0).count(), 1);
+    }
     if let Some(path) = std::env::var_os("ACH_OPERATIONS_SOURCE_TRACE") {
         std::fs::write(path, serde_json::to_vec_pretty(&trace).unwrap()).unwrap();
     }

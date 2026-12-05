@@ -731,6 +731,19 @@ def audit_source_trace(trace_bytes):
                     require(integer(fact["deadline"]) and fact["deadline"] <= min(
                         fact["binding"]["expires"], mission["deadline"], mission["expires"]),
                         "arrival deadline exceeds its request or mission")
+                    live = fact.get("live_request")
+                    if live is not None:
+                        require(schema == MULTIWAVE_SOURCE_SCHEMA, "live request requires schema 2")
+                        current, admitted = live["binding"], admission["binding"]
+                        require(all(current[key] == admitted[key] for key in
+                                    ("request", "mission", "requester", "epoch", "issued", "authorization"))
+                                and integer(current["revision"], 1)
+                                and current["revision"] >= admitted["revision"]
+                                and live["canceled"] is False
+                                and (nonnegative(live["shortfall"]) and live["shortfall"] > 0
+                                     or live["fulfilled"] is True)
+                                and fact["deadline"] == min(admitted["expires"], current["expires"]),
+                                "arrival live request or tightened deadline differs")
                     timely = release_tick <= assembly["tick"] < fact["deadline"]
                     require((fact["timing"] == "on_time") == timely and fact["ready_for_request"] is timely, "arrival timing and credit differ")
                 else:
@@ -740,6 +753,7 @@ def audit_source_trace(trace_bytes):
                     mission = missions[mission_key(arrival["binding"]["mission"])]["order"]
                     require(arrival["ready_for_request"] is True and arrival["assembly"]["tick"] < effect["tick"] <= tick
                             and effect["tick"] < min(mission["expires"], mission["deadline"])
+                            and ("live_request" not in arrival or effect["tick"] < arrival["deadline"])
                             and arrival["assembly"]["scope"]["unit"] == effect["source"]
                             and effect["target"] == pressure["id"] and pressure["identity"] is not None
                             and pressure["visibility"] in ("line_of_sight", "radar", "sonar") and pressure["age_seconds"] == 0
@@ -783,7 +797,9 @@ def audit_source_trace(trace_bytes):
                         require(mission_key(decision["current"]["mission"]) == mission == mission_key(delivery["binding"]["mission"]),
                                 "decision consumed another mission's report")
                         require(same_binding(delivery["binding"], arrival["binding"])
-                                and delivery["binding"]["expires"] == arrival["deadline"]
+                                and (delivery["binding"]["expires"] == arrival["deadline"]
+                                     or (schema == MULTIWAVE_SOURCE_SCHEMA and "live_request" in arrival))
+                                and ("live_request" not in arrival or source["observed_at"] < arrival["deadline"])
                                 and product["unit"] == release["product"]
                                 and product["producer"] == release["producer"]
                                 and product["native_sequence"] == release["sequence"]

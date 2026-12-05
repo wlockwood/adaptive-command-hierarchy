@@ -140,7 +140,27 @@ impl ObservedDeliveryRuntime {
     pub(super) fn fulfilled(&self, binding: &supply::DemandBinding) -> bool {
         self.latest
             .values()
-            .any(|fact| fact.binding == *binding && fact.ready_for_request)
+            .any(|fact| (if self.multiwave {
+                committed_request(&fact.binding, binding)
+            } else {
+                fact.binding == *binding
+            }) && fact.ready_for_request)
+    }
+
+    pub(super) fn committed_live(&self, binding: &supply::DemandBinding, request: Option<&RequestState>) -> bool {
+        if !self.multiwave {
+            return true;
+        }
+        request.is_some_and(|request| {
+            !request.demand.canceled
+                && (request.demand.unmet_source_value > 0. || self.fulfilled(binding))
+                && committed_request(binding, &request.demand.binding)
+                && self.source_tick < binding.expires.min(request.demand.binding.expires)
+        })
+    }
+
+    pub(super) fn continuity_enabled(&self) -> bool {
+        self.multiwave
     }
 
     fn track_commands(
@@ -322,7 +342,13 @@ impl ObservedDeliveryRuntime {
             };
             let binding = &work.row.binding;
             let request = runtime.requests.get(&(work.row.platoon, binding.mission));
-            let current_binding = if self.ready_for(unit, binding.mission) {
+            let current_binding = if self.multiwave {
+                request.filter(|_| self.committed_live(binding, request) && missions.iter().any(|(platoon, order, status, _)| {
+                    *platoon == work.row.platoon && !status.terminal() && order.key() == binding.mission
+                        && order.issued <= s.tick && s.tick < order.expires.min(order.deadline)
+                }))
+                    .map(|request| &request.demand.binding)
+            } else if self.ready_for(unit, binding.mission) {
                 Some(binding)
             } else {
                 request
@@ -347,6 +373,7 @@ impl ObservedDeliveryRuntime {
                 })
                 .copied();
             let fact = observe_capability_delivery(CapabilityDeliveryInput {
+                committed_work_continuity: self.multiwave,
                 snapshot: s,
                 roster: host.team.roster(),
                 binding,
@@ -392,10 +419,19 @@ impl ObservedDeliveryRuntime {
                 );
             }
             if let Some(assembly) = &fact.assembly {
-                self.source_event(s.tick, "arrival", format!("arrival:{}:{}", unit.0, assembly.scope.epoch), serde_json::json!({
+                let mut arrival = serde_json::json!({
                     "job": fact.job, "assembly": assembly, "timing": fact.arrival,
                     "ready_for_request": fact.ready_for_request, "binding": fact.binding, "deadline": fact.deadline,
-                }));
+                });
+                if self.multiwave && let Some(request) = request {
+                    arrival["live_request"] = serde_json::json!({
+                        "binding": request.demand.binding,
+                        "canceled": request.demand.canceled,
+                        "shortfall": request.demand.unmet_source_value,
+                        "fulfilled": self.fulfilled(binding),
+                    });
+                }
+                self.source_event(s.tick, "arrival", format!("arrival:{}:{}", unit.0, assembly.scope.epoch), arrival);
             }
             if let Some(contribution) = &fact.contribution {
                 self.source_event(
@@ -425,8 +461,10 @@ impl ObservedDeliveryRuntime {
                 unit,
                 if fact.ready_for_request {
                     Some(binding.mission)
-                } else {
+                } else if !self.multiwave {
                     prior.filter(|_| still_assigned)
+                } else {
+                    None
                 },
             );
             let changed = self.latest.get(&fact.job).is_none_or(|previous| {
@@ -437,7 +475,7 @@ impl ObservedDeliveryRuntime {
             });
             // Surrendering unassigned work permanently ends its original delivery
             // chain. New assignments go through the ordinary roster and reset path.
-            if self.reuse_surplus_reserve
+            if self.reuse_surplus_reserve && !self.multiwave
                 && transfer.is_none()
                 && fact.membership == DeliveryMembership::Reserve
                 && fact.disposition == CapabilityDeliveryDisposition::HistoricalBinding
@@ -790,6 +828,7 @@ impl OpeningHost {
                     &bindings,
                     &facts,
                     &candidates,
+                    delivery.multiwave,
                 )?;
                 delivery.deferred = decisions
                     .values()

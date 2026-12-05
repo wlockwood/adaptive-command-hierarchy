@@ -184,6 +184,7 @@ pub struct CapabilityDeliveryFact {
 }
 
 pub struct CapabilityDeliveryInput<'a> {
+    pub committed_work_continuity: bool,
     pub snapshot: &'a ActorSnapshot,
     pub roster: &'a Roster,
     pub binding: &'a DemandBinding,
@@ -207,6 +208,16 @@ pub struct CapabilityDeliveryInput<'a> {
 fn same_request(a: &DemandBinding, b: &DemandBinding) -> bool {
     a.request == b.request
         && a.revision == b.revision
+        && a.mission == b.mission
+        && a.requester == b.requester
+        && a.epoch == b.epoch
+        && a.issued == b.issued
+        && a.authorization == b.authorization
+}
+
+pub(super) fn committed_request(a: &DemandBinding, b: &DemandBinding) -> bool {
+    a.request == b.request
+        && a.revision <= b.revision
         && a.mission == b.mission
         && a.requester == b.requester
         && a.epoch == b.epoch
@@ -264,7 +275,11 @@ pub fn observe_capability_delivery(input: CapabilityDeliveryInput<'_>) -> Capabi
     let now = input.snapshot.tick;
     let current = input
         .current_binding
-        .filter(|binding| same_request(input.binding, binding));
+        .filter(|binding| if input.committed_work_continuity {
+            committed_request(input.binding, binding)
+        } else {
+            same_request(input.binding, binding)
+        });
     let deadline = current.map_or(input.binding.expires, |binding| {
         input.binding.expires.min(binding.expires)
     });
@@ -290,7 +305,7 @@ pub fn observe_capability_delivery(input: CapabilityDeliveryInput<'_>) -> Capabi
         request_age_ticks: now.0.saturating_sub(input.binding.issued.0),
         deadline,
         deadline_elapsed: now >= deadline,
-        binding_current: current.is_some(),
+        binding_current: current.is_some() && (!input.committed_work_continuity || now < deadline),
         release,
         release_age_ticks: release.map(|release| now.0 - release.tick.0),
         release_timely: release.map(|release| release.tick < deadline),
@@ -318,6 +333,9 @@ fn delivery_disposition(
     use CapabilityDeliveryDisposition as D;
 
     let now = fact.observed_at;
+    if input.committed_work_continuity && !fact.binding_current {
+        return D::HistoricalBinding;
+    }
     let Some(release) = fact.release else {
         return if input.expected_product.is_some() || input.release.is_some() {
             D::ReleaseUnobserved
@@ -363,18 +381,38 @@ fn delivery_disposition(
         .token(scope.unit)
         .is_some_and(|token| token.owner == scope.owner && token.epoch == scope.epoch)
     {
+        if input.committed_work_continuity {
+            fact.binding_current = false;
+            return D::HistoricalBinding;
+        }
         return D::AssignmentUnknown;
     }
     if scope.platoon != input.platoon || scope.mission != fact.binding.mission {
+        if input.committed_work_continuity {
+            fact.binding_current = false;
+            return D::HistoricalBinding;
+        }
         return D::Diverted;
     }
     let Some(mission) = input.mission else {
+        if input.committed_work_continuity {
+            fact.binding_current = false;
+            return D::HistoricalBinding;
+        }
         return D::AssignmentUnknown;
     };
     if mission.platoon != scope.platoon || mission.mission != scope.mission {
+        if input.committed_work_continuity {
+            fact.binding_current = false;
+            return D::HistoricalBinding;
+        }
         return D::Diverted;
     }
     if mission.owner != scope.owner || !(mission.issued_at <= now && now < mission.expires) {
+        if input.committed_work_continuity {
+            fact.binding_current = false;
+            return D::HistoricalBinding;
+        }
         return D::AssignmentUnknown;
     }
     if !reset_complete {
@@ -397,6 +435,10 @@ fn delivery_disposition(
                     .is_some_and(|caps| caps.contains(&Capability::GroundCombat))
         })
     {
+        if input.committed_work_continuity {
+            fact.binding_current = false;
+            return D::HistoricalBinding;
+        }
         return D::CapabilityUnverified;
     }
     let Some(region) = mission.assembly.filter(|region| region.valid()) else {

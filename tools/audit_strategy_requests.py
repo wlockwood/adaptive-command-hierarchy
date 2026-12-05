@@ -71,6 +71,9 @@ def request_audit(raw, anchor):
     return {
         "unserved_revision_count": len(revisions),
         "request_ids_with_any_unserved_revision": len({row["request"] for row in revisions}),
+        "unserved_request_ids": len({request for (request, _), rows in advice.items()
+                                     if any((row.get("raw_ready_shortfall") or 0) > 0 for row in rows)}
+                                    - {request for request, _ in ready}),
         "unserved_revisions_later_served": sum(row["later_revision_ready_tick"] is not None for row in revisions),
         "revision_outcomes": revisions, "preexisting_requests": preexisting,
     }

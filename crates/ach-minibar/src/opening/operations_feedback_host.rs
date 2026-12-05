@@ -48,6 +48,7 @@ impl DeliveryFeedbackHost {
         bindings: &BTreeMap<PlatoonId, DemandBinding>,
         delivery: &[CapabilityDeliveryFact],
         candidates: &[PlanCandidate],
+        committed_work_continuity: bool,
     ) -> Result<BTreeMap<PlatoonId, FeedbackDecision>, CoreError> {
         if snapshot.tick != decision.tick || snapshot.side != decision.side {
             return Err(CoreError::InvalidInput);
@@ -116,7 +117,7 @@ impl DeliveryFeedbackHost {
                 .get(&platoon.platoon)
                 .filter(|binding| binding.mission == order.key());
             let delivery = binding
-                .and_then(|binding| project_delivery(snapshot, platoon.platoon, binding, delivery));
+                .and_then(|binding| project_delivery(snapshot, platoon.platoon, binding, delivery, committed_work_continuity));
             let protection_needed = order.kind == MissionKind::Defend && order.target.is_some();
             if let Some(target) = order.target {
                 for event in record
@@ -191,6 +192,7 @@ fn project_delivery(
     platoon: PlatoonId,
     binding: &DemandBinding,
     facts: &[CapabilityDeliveryFact],
+    committed_work_continuity: bool,
 ) -> Option<ObservedDelivery> {
     facts
         .iter()
@@ -205,7 +207,8 @@ fn project_delivery(
                 && fact.binding.epoch == binding.epoch
                 && fact.binding.authorization == binding.authorization
                 && fact.binding.issued == binding.issued
-                && fact.deadline == binding.expires
+                && (fact.deadline == binding.expires
+                    || (committed_work_continuity && fact.deadline < binding.expires))
                 && fact.binding_current
         })
         .filter_map(|fact| {

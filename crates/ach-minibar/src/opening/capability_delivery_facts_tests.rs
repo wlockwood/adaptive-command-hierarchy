@@ -27,6 +27,7 @@ fn binding() -> DemandBinding {
 }
 
 struct Fixture {
+    continuity: bool,
     binding: DemandBinding,
     current: Option<DemandBinding>,
     snapshot: ActorSnapshot,
@@ -116,6 +117,7 @@ impl Fixture {
             }
         });
         Self {
+            continuity: false,
             current: Some(binding.clone()),
             binding,
             snapshot,
@@ -165,6 +167,7 @@ impl Fixture {
 
     fn fact(&self) -> CapabilityDeliveryFact {
         observe_capability_delivery(CapabilityDeliveryInput {
+            committed_work_continuity: self.continuity,
             snapshot: &self.snapshot,
             roster: &self.roster,
             binding: &self.binding,
@@ -184,6 +187,64 @@ impl Fixture {
             own_losses: &self.losses,
             products: &self.products,
         })
+    }
+}
+
+#[test]
+fn committed_work_keeps_admission_binding_after_preference_revision() {
+    let mut fixture = Fixture::new();
+    fixture.continuity = true;
+    fixture.current.as_mut().unwrap().revision += 1;
+    let fact = fixture.fact();
+    assert_eq!(fact.binding, fixture.binding);
+    assert!(fact.binding_current);
+    assert_eq!(fact.disposition, CapabilityDeliveryDisposition::Arrived);
+    assert!(fact.ready_for_request);
+}
+
+#[test]
+fn committed_work_rejects_changed_authority_expiry_and_capability_loss() {
+    for change in 0..10 {
+        let mut fixture = Fixture::new();
+        fixture.continuity = true;
+        let current = fixture.current.as_mut().unwrap();
+        current.revision += 1;
+        match change {
+            0 => current.request = RequestId(99),
+            1 => current.mission.revision += 1,
+            2 => current.requester = ControllerId(99),
+            3 => current.epoch += 1,
+            4 => current.authorization = AuthorizationId(99),
+            5 => current.issued = Tick(11),
+            6 => current.expires = fixture.snapshot.tick,
+            7 => fixture.products.clear(),
+            8 => current.revision = fixture.binding.revision - 1,
+            9 => fixture.current = None,
+            _ => unreachable!(),
+        }
+        let fact = fixture.fact();
+        assert_eq!(fact.disposition, CapabilityDeliveryDisposition::HistoricalBinding, "case {change}");
+        assert!(!fact.ready_for_request, "case {change}");
+    }
+}
+
+#[test]
+fn committed_work_rejects_changed_mission_or_transferred_owner() {
+    for change in 0..3 {
+        let mut fixture = Fixture::new();
+        fixture.continuity = true;
+        match change {
+            0 => fixture.mission.mission.revision += 1,
+            1 => fixture.mission.owner = ControllerId(99),
+            2 => {
+                let token = fixture.roster.token(PRODUCT).unwrap();
+                fixture.roster.transfer(PRODUCT, token, ControllerId(99), Tick(30)).unwrap();
+            }
+            _ => unreachable!(),
+        }
+        let fact = fixture.fact();
+        assert_eq!(fact.disposition, CapabilityDeliveryDisposition::HistoricalBinding, "case {change}");
+        assert!(!fact.ready_for_request);
     }
 }
 

@@ -314,7 +314,10 @@ def unserved_work(supply):
     delivered = {(row["binding"]["request"], row["binding"]["revision"])
                  for row in (supply.get("observed_delivery") or {}).get("deliveries", [])
                  if row["ready_for_request"]}
-    return {"unserved_request_ids": len({request for request, _ in refused} - {request for request, _ in delivered}),
+    positive_requests = {row["request"] for row in supply.get("records", [])
+                         if row["phase"] == "advice" and row["reasons"]
+                         and (row.get("raw_ready_shortfall") or 0) > 0}
+    return {"unserved_request_ids": len(positive_requests - {request for request, _ in delivered}),
             "unserved_revisions": len(refused - delivered)}
 
 

@@ -267,6 +267,8 @@ impl CapabilitySupplyRuntime {
                     .and_then(|d| d.latest.get(&w.row.job))
                     .is_none_or(|fact| fact.binding_current)
             })
+            .filter(|w| self.observed_delivery.as_ref().is_none_or(|delivery|
+                delivery.committed_live(&w.row.binding, self.requests.get(&(w.row.platoon, w.row.binding.mission)))))
             .map(|w| w.row.offer.nominal_source_value)
             .sum()
     }
@@ -437,7 +439,8 @@ impl CapabilitySupplyRuntime {
             r.demand.priority = view.priority;
             // Original expiry can shorten, never extend.
             r.demand.binding.expires = Tick(r.demand.binding.expires.0.min(view.expires.0));
-            r.demand.canceled = !gap.is_finite() || gap <= 0. || view.ready_shortfall.is_none();
+            let continuity_fulfilled = paid_fulfillment && self.observed_delivery.as_ref().is_some_and(|delivery| delivery.continuity_enabled());
+            r.demand.canceled = !gap.is_finite() || (gap <= 0. && !continuity_fulfilled) || view.ready_shortfall.is_none();
         }
     }
 

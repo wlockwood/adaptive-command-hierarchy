@@ -231,7 +231,7 @@ class MultiwaveCensusTests(unittest.TestCase):
         supplied = {"binding": {"request": 7, "revision": 1}, "ready_for_request": True}
 
         def refusal(request, revision):
-            return {"request": request, "revision": revision, "phase": "advice", "reasons": ["ProducerBusy"]}
+            return {"request": request, "revision": revision, "phase": "advice", "reasons": ["ProducerBusy"], "raw_ready_shortfall": 1.0}
 
         def arm(record, refusals, score):
             retention = census.unserved_work({"records": refusals, "observed_delivery": {"deliveries": [supplied]}})
@@ -252,6 +252,14 @@ class MultiwaveCensusTests(unittest.TestCase):
         self.assertTrue(worse["effective"])
         self.assertFalse(worse["eligible"])
         self.assertEqual(worse["unserved_request_ids_delta"], 1)
+
+    def test_unserved_request_ids_require_positive_advice_and_no_ready_revision(self):
+        rows = [{"request": 1, "revision": 1, "phase": "advice", "reasons": ["Busy"], "raw_ready_shortfall": 1.0},
+                {"request": 2, "revision": 1, "phase": "advice", "reasons": ["Busy"], "raw_ready_shortfall": 0.0},
+                {"request": 3, "revision": 1, "phase": "advice", "reasons": ["Busy"], "raw_ready_shortfall": 1.0}]
+        deliveries = [{"binding": {"request": 3, "revision": 2}, "ready_for_request": True}]
+        self.assertEqual(census.unserved_work({"records": rows, "observed_delivery": {"deliveries": deliveries}}),
+                         {"unserved_request_ids": 1, "unserved_revisions": 3})
 
     def test_operations_probe_requires_a_new_paid_delivered_signature(self):
         paid = {"admitted_tick": 7500, "mission_objective": "12", "mission_kind": "raid",
