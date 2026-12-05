@@ -159,6 +159,8 @@ class OperationsDeliveryAuditTests(unittest.TestCase):
                          "missing post-effect report and decision on a paid delivery")
         live_arrival["fact"]["live_request"]["canceled"] = True
         self.assertEqual(run(events + [live_arrival, effect])["disposition"], "invalid")
+        live_arrival["fact"]["live_request"].update(canceled=False, shortfall=0, fulfilled=True)
+        self.assertEqual(run(events + [live_arrival, effect])["disposition"], "invalid")
         self.assertEqual(run(events, SCHEMA), {
             "disposition": "incomplete", "evidence_class": "opening_host_source",
             "reason": "missing post-effect report and decision on a paid delivery",

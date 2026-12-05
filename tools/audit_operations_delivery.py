@@ -735,13 +735,20 @@ def audit_source_trace(trace_bytes):
                     if live is not None:
                         require(schema == MULTIWAVE_SOURCE_SCHEMA, "live request requires schema 2")
                         current, admitted = live["binding"], admission["binding"]
+                        identity_keys = ("request", "mission", "requester", "epoch", "issued", "authorization")
+                        fulfilled_proved = live["fulfilled"] is True and any(
+                            "arrival" in prior and prior["arrival"]["fact"]["ready_for_request"] is True
+                            and tick < prior["arrival"]["fact"]["deadline"]
+                            and all(prior["arrival"]["fact"]["binding"][key] == admitted[key]
+                                    for key in identity_keys)
+                            for prior in work.values())
                         require(all(current[key] == admitted[key] for key in
-                                    ("request", "mission", "requester", "epoch", "issued", "authorization"))
+                                    identity_keys)
                                 and integer(current["revision"], 1)
                                 and current["revision"] >= admitted["revision"]
                                 and live["canceled"] is False
                                 and (nonnegative(live["shortfall"]) and live["shortfall"] > 0
-                                     or live["fulfilled"] is True)
+                                     or fulfilled_proved)
                                 and fact["deadline"] == min(admitted["expires"], current["expires"]),
                                 "arrival live request or tightened deadline differs")
                     timely = release_tick <= assembly["tick"] < fact["deadline"]
