@@ -797,8 +797,9 @@ def audit_source_trace(trace_bytes):
                         require(mission_key(decision["current"]["mission"]) == mission == mission_key(delivery["binding"]["mission"]),
                                 "decision consumed another mission's report")
                         require(same_binding(delivery["binding"], arrival["binding"])
-                                and (delivery["binding"]["expires"] == arrival["deadline"]
-                                     or (schema == MULTIWAVE_SOURCE_SCHEMA and "live_request" in arrival))
+                                and (("live_request" not in arrival and delivery["binding"]["expires"] == arrival["deadline"])
+                                     or (schema == MULTIWAVE_SOURCE_SCHEMA and "live_request" in arrival
+                                         and delivery["binding"] == arrival["binding"]))
                                 and ("live_request" not in arrival or source["observed_at"] < arrival["deadline"])
                                 and product["unit"] == release["product"]
                                 and product["producer"] == release["producer"]
