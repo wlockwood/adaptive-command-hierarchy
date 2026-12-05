@@ -21,6 +21,8 @@ PARITY = RUNS / "hierarchical-multiwave-20261129/identity-parity-wave2"
 FIRST_DIAGNOSTIC = RUNS / "hierarchical-strategy-decision-20261205"
 ANCHORS = {"scout1-greedy_eco-01": 3104, "scout1-energy_crunch-01": 4821}
 FUNDED_GREEDY = {"scout1-greedy_eco-01": 3554}
+CONTRACT_ANCHORS = {"scout1-greedy_eco-01": 3554, "scout1-fortified_front-01": 3560}
+CONTRACT_FORTIFIED_IDENTITY_SHA256 = "70200a0ab8c031de02a0b7d1f390601faf4f569ef30e1d36c7fb61249a4b3af7"
 CONTROLS = ("scripted", "identity", "same_action")
 ALTERNATIVES = ("expand_economy", "apply_pressure")
 ACTION = {"same_action": 1, "expand_economy": 0, "apply_pressure": 2}
@@ -118,14 +120,16 @@ def main():
                         help="run only the preregistered Greedy Economy admission at tick 3554")
     parser.add_argument("--raid-demand", action="store_true",
                         help="run the bounded raid-demand contrast on the funded Greedy Economy case")
+    parser.add_argument("--contract-contrast", action="store_true",
+                        help="run two preregistered funded anchors with a newly built delivery contract")
     args = parser.parse_args()
-    if args.raid_demand and args.funded_greedy:
+    if sum((args.raid_demand, args.funded_greedy, args.contract_contrast)) > 1:
         parser.error("select one follow-up diagnostic")
     root = args.root.resolve()
     if RUNS.resolve() not in root.parents or (root / "reservation.json").exists():
         raise ValueError("expected a fresh diagnostic namespace under E:/ach/runs")
-    funded_anchor = args.funded_greedy or args.raid_demand
-    anchors = FUNDED_GREEDY if funded_anchor else ANCHORS
+    funded_anchor = args.funded_greedy or args.raid_demand or args.contract_contrast
+    anchors = CONTRACT_ANCHORS if args.contract_contrast else FUNDED_GREEDY if funded_anchor else ANCHORS
     alternatives = ("apply_pressure",) if args.raid_demand else ALTERNATIVES
     layer = "strategy_raid_demand" if args.raid_demand else "strategy_full"
     parity_pins = {}
@@ -143,6 +147,10 @@ def main():
     if census.sha256(binary) != build["binary_sha256"]:
         raise ValueError("native binary changed")
     build_pins = {Path(p): h for p, h in build.get("source_pins", {}).items()}
+    if args.contract_contrast:
+        identity_path = (SCOUT / "native/scout1-fortified_front-01/matrix/"
+                         "scout1-fortified_front-01/identity/native/result.json")
+        build_pins[identity_path] = CONTRACT_FORTIFIED_IDENTITY_SHA256
     census.verify_pins(build_pins)
     manifest = SCOUT / "inputs/scout.json"
     archived = census.read(SCOUT / "receipt.json")
@@ -161,7 +169,8 @@ def main():
     deadline = time.time() + 3600
     identity = fit.export(fit.initialize(0, 0, "v2"))
     census.persist(root / "reservation.json", {
-        "protocol": ("Greedy Economy bounded raid demand" if args.raid_demand
+        "protocol": ("Two-case committed-work delivery contrast" if args.contract_contrast
+                     else "Greedy Economy bounded raid demand" if args.raid_demand
                      else "Greedy Economy fixed admission anchor" if args.funded_greedy
                      else "two exposed cases, exact full-posture choice at one tick"),
         "anchors": anchors, "arms": [*CONTROLS, *alternatives], "action_indices": ACTION, "layer": layer,
