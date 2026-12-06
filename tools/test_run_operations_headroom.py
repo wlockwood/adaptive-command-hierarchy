@@ -1,6 +1,6 @@
 import unittest
 
-from tools.run_operations_headroom import first_anchor, lens, paid_after
+from tools.run_operations_headroom import first_anchor, lens, paid_after, paid_within_hold
 
 
 class OperationsHeadroomTests(unittest.TestCase):
@@ -30,6 +30,8 @@ class OperationsHeadroomTests(unittest.TestCase):
         raw = {"sides": [{"side": 0, "capability_supply": {"observed_delivery": {
             "source_trace": {"events": events}}}}]}
         self.assertEqual([r["job"] for r in paid_after(raw, 0)], [2])
+        self.assertEqual(paid_within_hold(raw, {"tick": 5})["job"], 2)
+        self.assertIsNone(paid_within_hold(raw, {"tick": 5999}))
 
 
 if __name__ == "__main__":

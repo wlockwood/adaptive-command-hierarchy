@@ -66,6 +66,14 @@ def signature(row):
             row["binding"]["mission"]["id"], row["binding"]["mission"]["revision"])
 
 
+def paid_within_hold(raw, anchor):
+    if anchor is None:
+        return None
+    tick = anchor["tick"]
+    end = min(tick + 600, 6000 if tick < 6000 else 12000 if tick < 12000 else 16500)
+    return next((job for job in paid_after(raw, tick) if job["tick"] < end), None)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, required=True)
@@ -134,7 +142,9 @@ def main():
             census.require(all(p["action"] == p["baseline"] for p in polls), "identity differs from teacher")
             anchor = first_anchor(polls)
             identities[name], raw_identity[name] = record, raw
-            report["cases"][name] = {"identity": record, "anchor": anchor}
+            report["cases"][name] = {"identity": record, "anchor": anchor,
+                                     "identity_paid_within_hold": paid_within_hold(raw, anchor),
+                                     "identity_factory_survives": bool(factories(raw))}
         for name in reservation["scripted_parity_cases"]:
             record, raw = run(name, "scripted", None, use_identity=False)
             census.require(dict(raw_identity[name], name=raw["name"]) == raw,
@@ -142,9 +152,11 @@ def main():
             report["cases"][name]["scripted"] = record
             report["cases"][name]["scripted_identity_exact"] = True
         census.persist(root / "preflight.json", report)
-        missing = [name for name in cases if report["cases"][name]["anchor"] is None]
+        missing = [name for name in cases if report["cases"][name]["anchor"] is None
+                   or report["cases"][name]["identity_paid_within_hold"] is None
+                   or not report["cases"][name]["identity_factory_survives"]]
         if missing:
-            report.update(status="preflight_failed", reason="no qualifying anchor", missing_cases=missing)
+            report.update(status="preflight_failed", reason="first qualifying anchor, paid work within its hold, or factory survival missing", missing_cases=missing)
             return
         plan = []
         for name in sorted(cases):
