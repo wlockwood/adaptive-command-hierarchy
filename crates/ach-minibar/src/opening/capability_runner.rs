@@ -7,6 +7,30 @@ const MAX_JOBS: usize = 24;
 const MAX_PLAN: usize = 64;
 const MAX_RECORDS: usize = 256;
 const POLL_TICKS: u64 = 30;
+const MAX_FACTORY_READY_POLLS: u32 = 128;
+
+#[derive(Clone, Default)]
+struct FactoryReadyWake {
+    previous: BTreeSet<UnitId>,
+    issued: u32,
+    omitted: u64,
+}
+
+impl FactoryReadyWake {
+    fn observe(&mut self, ready: BTreeSet<UnitId>) -> bool {
+        let entered = ready.iter().any(|unit| !self.previous.contains(unit));
+        self.previous = ready;
+        if entered && self.issued < MAX_FACTORY_READY_POLLS {
+            self.issued += 1;
+            true
+        } else {
+            if entered {
+                self.omitted = self.omitted.saturating_add(1);
+            }
+            false
+        }
+    }
+}
 
 fn multiwave_budget_available(
     lifetime: Option<ResourceAmount>,
@@ -99,6 +123,10 @@ pub struct CapabilitySupplyReport {
     pub omitted_objectives: u64,
     pub last_advisor_error: Option<supply::SupplyReason>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub factory_ready_wakes: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub factory_ready_wakes_omitted: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub observed_delivery: Option<observed_delivery::ObservedDeliveryReport>,
 }
 #[derive(Clone)]
@@ -114,6 +142,7 @@ struct BoundWork {
 }
 #[derive(Clone)]
 pub(super) struct CapabilitySupplyRuntime {
+    factory_ready_wake: Option<FactoryReadyWake>,
     products: Vec<supply::ProductRequirements>,
     catalog_revision: u64,
     requests: BTreeMap<(PlatoonId, MissionKey), RequestState>,
@@ -206,6 +235,7 @@ impl CapabilitySupplyRuntime {
     }
     pub(super) fn new(products: Vec<supply::ProductRequirements>, catalog_revision: u64) -> Self {
         Self {
+            factory_ready_wake: None,
             products,
             catalog_revision,
             requests: BTreeMap::new(),
@@ -230,6 +260,10 @@ impl CapabilitySupplyRuntime {
         }
         Ok(self)
     }
+    pub(super) fn with_factory_ready_poll(mut self, enabled: bool) -> Self {
+        self.factory_ready_wake = enabled.then(FactoryReadyWake::default);
+        self
+    }
     pub(super) fn report(&self) -> CapabilitySupplyReport {
         CapabilitySupplyReport {
             catalog_revision: self.catalog_revision,
@@ -239,6 +273,8 @@ impl CapabilitySupplyRuntime {
             capture_record_limit: (self.record_limit != MAX_RECORDS).then_some(self.record_limit),
             omitted_objectives: self.omitted,
             last_advisor_error: self.last_error,
+            factory_ready_wakes: self.factory_ready_wake.as_ref().map(|wake| wake.issued),
+            factory_ready_wakes_omitted: self.factory_ready_wake.as_ref().map(|wake| wake.omitted),
             observed_delivery: self.observed_delivery.as_ref().map(|runtime| runtime.report()),
         }
     }
@@ -531,6 +567,49 @@ impl CapabilitySupplyRuntime {
 }
 
 impl OpeningHost {
+    pub(super) fn wake_operations_for_factory_ready(&mut self, s: &ActorSnapshot) {
+        if !self.operations.as_ref().is_some_and(|operations| operations.captures_multiwave_polls())
+            || !self.capability_supply.as_ref().is_some_and(|runtime| runtime.factory_ready_wake.is_some())
+        {
+            return;
+        }
+        let mut runtime = self.capability_supply.take().expect("checked above");
+        // Refresh existing work before testing producer availability, so a
+        // completed job no longer quarantines its own factory at this tick.
+        runtime.observe(self, s);
+        let lifetime = self.ledger.authorization(AuthorizationId(1)).and_then(|authorization| {
+            let used = self.ledger.used(authorization.id);
+            (s.tick < authorization.expires && authorization.limit.valid()
+                && used.valid() && authorization.limit.covers(used))
+                .then(|| authorization.limit.minus(used))
+        });
+        let category = self.capability_military_remaining(s.tick);
+        let active: BTreeSet<_> = s.units.iter()
+            .filter(|unit| unit.active && unit.health > 0.)
+            .map(|unit| unit.definition.as_str()).collect();
+        let mut ready = BTreeSet::new();
+        for producer in self.capability_producers(s) {
+            if producer.idle != Some(true) || runtime.quarantined_producer(producer.unit, None) {
+                continue;
+            }
+            let Ok(products) = runtime.relevant_products(s, std::slice::from_ref(&producer)) else { continue };
+            let costs: Vec<_> = products.iter().filter(|product| {
+                product.capabilities.as_ref().is_some_and(|caps| caps.contains(&supply::Capability::GroundCombat))
+                    && product.required_active_definitions.as_ref().is_some_and(|required|
+                        required.iter().all(|name| active.contains(name.as_str())))
+            }).filter_map(|product| s.profiles.get(&product.definition))
+                .filter(|profile| profile.role == UnitRole::Combat)
+                .map(|profile| profile.cost).collect();
+            if multiwave_budget_available(lifetime, category, &costs) {
+                ready.insert(producer.unit);
+            }
+        }
+        let wake = runtime.factory_ready_wake.as_mut().expect("checked above").observe(ready);
+        self.capability_supply = Some(runtime);
+        if wake && let Some(operations) = &mut self.operations {
+            operations.request_surplus_poll(s.tick);
+        }
+    }
     pub(super) fn refresh_operations_policy_supply(&mut self, s: &ActorSnapshot) {
         if self.capability_supply.is_none()
             || !self

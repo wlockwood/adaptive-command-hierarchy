@@ -1135,6 +1135,8 @@ impl OpeningHost {
                 capability_runner::CapabilitySupplyRuntime::new(products, revision)
                     .with_observed_delivery(config.observed_capability_delivery)
                     .with_multiwave_delivery(multiwave)
+                    .with_factory_ready_poll(multiwave && config.multiwave.as_ref()
+                        .is_some_and(|options| options.factory_ready_operations_poll))
                     .with_surplus_reuse(config.reuse_surplus_reserve)
                     .with_surplus_operations_poll(config.poll_operations_on_surplus)
                     .with_capture_limit(config.capture_capability_supply_records)?,
@@ -1335,6 +1337,7 @@ impl OpeningHost {
             }
         }
         self.observe_purchased_delivery(&s, &feedback, &step.decision, &step.commands)?;
+        self.wake_operations_for_factory_ready(&s);
         if let Some(detail) = release_lane_error {
             step.decision.operations.push(DecisionEvent {
                 tier: Tier::Operations,

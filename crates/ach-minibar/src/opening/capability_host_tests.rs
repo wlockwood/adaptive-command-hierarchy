@@ -1154,6 +1154,140 @@ fn operations_poll_reports_when_all_military_producers_are_unavailable() {
 }
 
 #[test]
+fn factory_ready_wake_only_fires_on_a_new_ready_producer() {
+    let mut wake = FactoryReadyWake::default();
+    assert!(!wake.observe(BTreeSet::new()));
+    assert!(wake.observe(BTreeSet::from([UnitId(1)])));
+    assert!(!wake.observe(BTreeSet::from([UnitId(1)])));
+    assert!(wake.observe(BTreeSet::from([UnitId(1), UnitId(2)])));
+    assert!(!wake.observe(BTreeSet::new()));
+    assert!(wake.observe(BTreeSet::from([UnitId(1)])));
+    let mut bounded = FactoryReadyWake::default();
+    for _ in 0..MAX_FACTORY_READY_POLLS {
+        assert!(bounded.observe(BTreeSet::from([UnitId(1)])));
+        assert!(!bounded.observe(BTreeSet::new()));
+    }
+    assert!(!bounded.observe(BTreeSet::from([UnitId(1)])));
+    assert_eq!(bounded.omitted, 1);
+}
+
+#[test]
+fn factory_ready_transition_wakes_operations_without_changing_identity() {
+    let (mut host, mut snapshot) = fixture();
+    host.capability_supply = host.capability_supply.take().map(|r| r.with_factory_ready_poll(true));
+    let operations = host.operations.as_mut().unwrap();
+    operations.set_learned_policy(ach_core::operations_policy::identity_model().unwrap()).unwrap();
+    operations.configure_multiwave_probe(None).unwrap();
+    host.clearing_exits.extend([UnitId(1), UnitId(2)]);
+    host.wake_operations_for_factory_ready(&snapshot);
+    host.refresh_operations_policy_supply(&snapshot);
+    host.operations.as_mut().unwrap().update(&mut host.team, &snapshot).unwrap();
+    snapshot.tick = Tick(2);
+    host.team.step(&snapshot, &AdapterFeedback::default()).unwrap();
+    host.clearing_exits.remove(&UnitId(1));
+    host.wake_operations_for_factory_ready(&snapshot);
+    assert!(host.operations.as_ref().unwrap().learned_poll_due(snapshot.tick));
+    host.refresh_operations_policy_supply(&snapshot);
+    host.operations.as_mut().unwrap().update(&mut host.team, &snapshot).unwrap();
+    let polls = host.operations.as_ref().unwrap().multiwave_polls();
+    assert_eq!(polls.len(), 2);
+    assert_eq!(polls[1].producer_free, Some(true));
+    assert!(polls.iter().all(|poll| poll.action == poll.baseline));
+    snapshot.tick = Tick(3);
+    host.wake_operations_for_factory_ready(&snapshot);
+    assert!(!host.operations.as_ref().unwrap().learned_poll_due(snapshot.tick));
+}
+
+#[test]
+fn factory_ready_wake_requires_a_fundable_combat_product() {
+    let (mut host, mut snapshot) = fixture();
+    host.capability_supply = host.capability_supply.take().map(|r| r.with_factory_ready_poll(true));
+    let operations = host.operations.as_mut().unwrap();
+    operations.set_learned_policy(ach_core::operations_policy::identity_model().unwrap()).unwrap();
+    operations.configure_multiwave_probe(None).unwrap();
+    host.clearing_exits.extend([UnitId(1), UnitId(2)]);
+    host.wake_operations_for_factory_ready(&snapshot);
+    host.refresh_operations_policy_supply(&snapshot);
+    host.operations.as_mut().unwrap().update(&mut host.team, &snapshot).unwrap();
+    let cost = snapshot.profiles["armpw"].cost;
+    snapshot.profiles.get_mut("armpw").unwrap().cost = ResourceAmount::new(1e9, 1e9);
+    snapshot.tick = Tick(2);
+    host.team.step(&snapshot, &AdapterFeedback::default()).unwrap();
+    host.clearing_exits.remove(&UnitId(1));
+    host.wake_operations_for_factory_ready(&snapshot);
+    assert!(!host.operations.as_ref().unwrap().learned_poll_due(snapshot.tick));
+    snapshot.profiles.get_mut("armpw").unwrap().cost = cost;
+    snapshot.tick = Tick(3);
+    host.team.step(&snapshot, &AdapterFeedback::default()).unwrap();
+    host.wake_operations_for_factory_ready(&snapshot);
+    assert!(host.operations.as_ref().unwrap().learned_poll_due(snapshot.tick));
+    let report = host.capability_supply.as_ref().unwrap().report();
+    assert_eq!(report.factory_ready_wakes, Some(1));
+    assert_eq!(report.factory_ready_wakes_omitted, Some(0));
+}
+
+#[test]
+fn factory_ready_override_redirects_only_new_uncommitted_work() {
+    use ach_core::operations_policy::{ACTION_DEFEND_SECONDARY, FEATURE_COUNT, zeroed_model};
+    let (mut host, mut snapshot) = fixture();
+    host.income = ResourceAmount::new(1000., 1000.);
+    host.capability_supply = host.capability_supply.take().map(|r| r.with_observed_delivery(true)
+        .with_multiwave_delivery(true).with_factory_ready_poll(true));
+    let mut third = snapshot.units.iter().find(|unit| unit.id == UnitId(2)).unwrap().clone();
+    third.id = UnitId(3);
+    third.position.x += 150.;
+    snapshot.units.push(third);
+    snapshot.tick = Tick(2);
+    host.team.step(&snapshot, &AdapterFeedback::default()).unwrap();
+    host.operations.as_mut().unwrap().update(&mut host.team, &snapshot).unwrap();
+    host.clearing_exits.extend([UnitId(2), UnitId(3)]);
+    let first = one(&mut host, &snapshot);
+    let original = host.capability_supply.as_ref().unwrap().work[&first].row.clone();
+    hold(&mut host, &snapshot, first);
+    let already_paid = host.ledger.used(AuthorizationId(1));
+    host.bridge.register_production(ConstructionSubmission {
+        job: original.job, builder: original.offer.key.producer, definition: original.offer.key.definition.clone(),
+        deadline: original.offer.expires, proposal: ProposalId(789), sequence: 789, tick: snapshot.tick,
+    }).unwrap();
+    host.bridge.record(original.job, snapshot.tick, E::Accepted).unwrap();
+    {
+        let work = &mut host.capability_supply.as_mut().unwrap().work.get_mut(&first).unwrap().row;
+        work.sequence = Some(789);
+        work.state = CapabilityWorkState::NativeAccepted;
+    }
+    let mut policy = zeroed_model(0).unwrap();
+    policy.parameters[ACTION_DEFEND_SECONDARY * (FEATURE_COUNT + 1)] = 20.;
+    let operations = host.operations.as_mut().unwrap();
+    operations.set_learned_policy(policy).unwrap();
+    operations.configure_multiwave_probe(None).unwrap();
+    snapshot.tick = Tick(31);
+    host.team.step(&snapshot, &AdapterFeedback::default()).unwrap();
+    host.wake_operations_for_factory_ready(&snapshot);
+    host.refresh_operations_policy_supply(&snapshot);
+    host.operations.as_mut().unwrap().update(&mut host.team, &snapshot).unwrap();
+    snapshot.tick = Tick(32);
+    host.clearing_exits.remove(&UnitId(2));
+    host.team.step(&snapshot, &AdapterFeedback::default()).unwrap();
+    host.wake_operations_for_factory_ready(&snapshot);
+    assert!(host.operations.as_ref().unwrap().learned_poll_due(snapshot.tick));
+    host.refresh_operations_policy_supply(&snapshot);
+    host.operations.as_mut().unwrap().update(&mut host.team, &snapshot).unwrap();
+    let poll = host.operations.as_ref().unwrap().multiwave_polls().last().unwrap();
+    assert_eq!(poll.action, ACTION_DEFEND_SECONDARY, "factory wake poll: {poll:?}; projection: {:?}",
+        host.operations.as_ref().unwrap().project_candidates(&host.team, &snapshot).unwrap().candidates);
+    assert_ne!(poll.action, poll.baseline);
+    let selected_scope = host.learned_supply_scope(&snapshot).unwrap();
+    let next = host.append_capability_work(&snapshot).unwrap();
+    assert!(!next.is_empty(), "factory-ready selection must admit new work");
+    let runtime = host.capability_supply.as_ref().unwrap();
+    assert_eq!(runtime.work[&first].row.binding, original.binding);
+    assert_eq!(host.ledger.used(AuthorizationId(1)), already_paid);
+    assert!(runtime.pending_value(original.platoon) > 0.);
+    assert_ne!(runtime.work[&next[0]].row.platoon, original.platoon);
+    assert!(selected_scope.contains(&runtime.work[&next[0]].row.binding.mission));
+}
+
+#[test]
 fn operations_budget_telemetry_requires_a_complete_affordable_combat_product() {
     let (_, snapshot) = fixture();
     let cost = snapshot.profiles["armpw"].cost;
@@ -1189,7 +1323,8 @@ fn observed_delivery_timeline(revise_before_arrival: bool, continuity: bool, sho
     h.capability_supply = h
         .capability_supply
         .take()
-        .map(|runtime| runtime.with_observed_delivery(true).with_multiwave_delivery(continuity));
+        .map(|runtime| runtime.with_observed_delivery(true).with_multiwave_delivery(continuity)
+            .with_factory_ready_poll(continuity));
     let target = UnitId(250);
     s.contacts.push(Contact {
         id: target,
@@ -1207,6 +1342,10 @@ fn observed_delivery_timeline(revise_before_arrival: bool, continuity: bool, sho
         let mut policy = zeroed_model(0).unwrap();
         policy.parameters[ACTION_DEFEND_URGENT * (FEATURE_COUNT + 1)] = 20.;
         h.operations.as_mut().unwrap().set_learned_policy(policy).unwrap();
+        if continuity {
+            h.operations.as_mut().unwrap().configure_multiwave_probe(None).unwrap();
+            h.wake_operations_for_factory_ready(&s);
+        }
         h.refresh_operations_policy_supply(&s);
         let events = h.operations.as_mut().unwrap().update(&mut h.team, &s).unwrap();
         h.capture_operations_source(&s, &events);
@@ -1318,11 +1457,11 @@ fn observed_delivery_timeline(revise_before_arrival: bool, continuity: bool, sho
             .binding
             .clone()
     };
-    h.operations
-        .as_mut()
-        .unwrap()
-        .update(&mut h.team, &s)
-        .unwrap();
+    if continuity {
+        h.wake_operations_for_factory_ready(&s);
+        h.refresh_operations_policy_supply(&s);
+    }
+    h.operations.as_mut().unwrap().update(&mut h.team, &s).unwrap();
     let mut views = h.capability_views(&s).unwrap();
     if revise_before_arrival {
         views
@@ -1444,6 +1583,7 @@ fn observed_delivery_timeline(revise_before_arrival: bool, continuity: bool, sho
     }
     assert!(trace.events.iter().any(|event| event.kind == "mission" && event.fact["order"]["kind"] == "raid"));
     if continuity {
+        assert!(h.capability_supply.as_ref().unwrap().report().factory_ready_wakes.unwrap() > 0);
         assert_eq!(trace.events.iter().filter(|event| event.kind == "arrival" && event.fact["job"] == row.job.0).count(), 1);
     }
     if let Some(path) = std::env::var_os("ACH_OPERATIONS_SOURCE_TRACE") {

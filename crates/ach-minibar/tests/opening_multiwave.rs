@@ -43,6 +43,25 @@ fn schema_one_preserves_wire_and_rejects_multiwave_options() {
 }
 
 #[test]
+fn factory_ready_operations_poll_requires_opt_in_schema_two_delivery() {
+    let mut wire: Value = serde_json::from_str(include_str!(
+        "../../../examples/bar-opening/strategic-supply-v1/normal.json"
+    )).unwrap();
+    wire["multiwave"] = json!({"factory_ready_operations_poll": true});
+    assert!(!valid(&wire));
+    wire["schema_version"] = json!(2);
+    wire["max_ticks"] = json!(18000);
+    wire["observed_capability_delivery"] = json!(true);
+    assert!(valid(&wire));
+    wire["multiwave"]["factory_ready_operations_poll"] = json!(false);
+    let config: OpeningConfig = serde_json::from_value(wire.clone()).unwrap();
+    assert!(serde_json::to_value(config).unwrap()["multiwave"].get("factory_ready_operations_poll").is_none());
+    wire["multiwave"]["factory_ready_operations_poll"] = json!(true);
+    wire["observed_capability_delivery"] = json!(false);
+    assert!(!valid(&wire));
+}
+
+#[test]
 fn probes_reject_unavailable_layers_actions_and_ticks() {
     let mut wire = fixture();
     wire["schema_version"] = json!(2);

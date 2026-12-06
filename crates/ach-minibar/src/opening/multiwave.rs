@@ -59,6 +59,9 @@ impl Wave2InvestmentLimits {
 #[serde(default, deny_unknown_fields)]
 pub struct MultiwaveConfig {
     pub strategy_demand_only: bool,
+    /// Wake Operations on a newly available, funded combat factory.
+    #[serde(skip_serializing_if = "is_false")]
+    pub factory_ready_operations_poll: bool,
     pub probes: [Option<MultiwaveProbe>; 2],
     /// Capture one pre-poll checkpoint, separate from the actor observation.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -113,6 +116,12 @@ impl OpeningConfig {
         };
         if self.schema_version != 2 {
             return Err(err("multiwave options require opening schema 2"));
+        }
+        if multiwave.factory_ready_operations_poll
+            && (!self.operations || !self.observed_capability_delivery
+                || !(0..2).any(|side| self.macro_for(side).is_some_and(|config| config.feasible_supply)))
+        {
+            return Err(err("factory-ready Operations polls require Operations and observed feasible supply"));
         }
         if multiwave.strategy_audit_tick.is_some_and(|tick| tick.0 >= self.max_ticks) {
             return Err(err("Strategy audit tick exceeds the opening horizon"));
