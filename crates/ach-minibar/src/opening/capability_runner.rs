@@ -41,7 +41,8 @@ fn multiwave_budget_available(
         return false;
     };
     lifetime.valid() && category.valid() && costs.iter().any(|cost| {
-        cost.valid() && lifetime.covers(*cost) && category.covers(*cost)
+        cost.valid() && *cost != ResourceAmount::default()
+            && lifetime.covers(*cost) && category.covers(*cost)
     })
 }
 #[path = "whole_job_factory_batch.rs"]

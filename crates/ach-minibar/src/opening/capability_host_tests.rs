@@ -1301,6 +1301,9 @@ fn operations_budget_telemetry_requires_a_complete_affordable_combat_product() {
     assert!(!multiwave_budget_available(Some(enough), Some(short_energy), &products));
     assert!(!multiwave_budget_available(None, Some(enough), &products));
     assert!(!multiwave_budget_available(Some(enough), Some(enough), &[]));
+    assert!(!multiwave_budget_available(Some(enough), Some(enough), &[ResourceAmount::default()]));
+    assert!(!multiwave_budget_available(Some(ResourceAmount::default()), Some(ResourceAmount::default()),
+        &[ResourceAmount::default()]));
 }
 
 #[test]
