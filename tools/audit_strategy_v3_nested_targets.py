@@ -61,7 +61,7 @@ def main():
     known = {norm(row[0]) for row in db.execute('SELECT path FROM files')}
     db.close()
     for receipt in ('shared-input-discovery-v1.json', 'minibar-junction-discovery-v1.json',
-                    'repository-examples-discovery-v1.json'):
+                    'repository-examples-discovery-v1.json', 'repository-roots-discovery-v1.json'):
         known.update(norm(name) for name in json.loads((out / receipt).read_bytes())['pins'])
     audit = json.loads((out / 'historic-7z-reference-pass-v1.json').read_bytes())
     index = {}
