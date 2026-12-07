@@ -28,6 +28,7 @@ def file_sha(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--limit', type=int, default=0)
+    parser.add_argument('--output', type=Path)
     args = parser.parse_args()
     if args.limit < 0:
         raise ValueError('negative archive limit')
@@ -76,7 +77,8 @@ def main():
                     if sha(case_raw) != expected['sha256']:
                         raise ValueError('archive case differs from ancestry metadata')
                     case = json.loads(case_raw)
-                    if case.get('seed') != expected['simulator_seed']:
+                    if (case.get('seed') != expected['simulator_seed']
+                            or row.get('generation_seed') != expected['generation_seed']):
                         raise ValueError('archive seed differs from ancestry metadata')
                     map_name = posixpath.normpath(str(PurePosixPath(case_name).parent / case['map_path']))
                     if (map_name.startswith('../') or not map_name.startswith('inputs/')
@@ -98,7 +100,10 @@ def main():
               'overlaps': overlaps, 'ancestry_sha256': sha(raw), 'preflight_sha256': sha(preflight_raw),
               'limited': bool(args.limit), 'inventory_complete': False,
               'limitation': 'Archived generated inputs only; missing per-rollout overrides remain unknown.'}
-    output = out / ('case-archive-audit-benchmark.json' if args.limit else 'case-archive-audit-v1.json')
+    output = (args.output if args.output is not None else
+              out / ('case-archive-audit-benchmark.json' if args.limit else 'case-archive-audit-v1.json')).resolve()
+    if out.resolve() not in output.parents:
+        raise ValueError('archive audit output must be in the run directory')
     with output.open('x', encoding='utf-8') as stream:
         json.dump(result, stream, indent=2)
     print('Audited', len(bundles), 'archives;', cases, 'cases;', len(errors), 'unresolved;',
