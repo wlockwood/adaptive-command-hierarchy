@@ -87,9 +87,79 @@ pub(super) fn actor_counts(snapshot: &ActorSnapshot, catalog: &WorldCatalog) -> 
     (friendly_economy, friendly_combat, hostile_combat, hostile_economy)
 }
 
+/// Counts are derived only from current identified contacts with disclosed profiles.
+#[derive(Default)]
+pub(super) struct HostileCountsV3 {
+    pub turrets: u32,
+    pub mobile_combat: u32,
+    pub commander_seen: bool,
+    pub economy: u32,
+}
+
+pub(super) fn hostile_counts_v3(snapshot: &ActorSnapshot, catalog: &WorldCatalog) -> HostileCountsV3 {
+    let mut counts = HostileCountsV3::default();
+    for contact in snapshot.current_contacts() {
+        let Some(name) = contact.identity.as_ref() else { continue };
+        let Some(profile) = snapshot.profiles.get(name) else { continue };
+        let Some((_, definition)) = catalog.get_by_name(name) else { continue };
+        let facts = &definition.strategic;
+        if facts.armor_class.eq_ignore_ascii_case("commanders") {
+            counts.commander_seen = true;
+            continue;
+        }
+        let armed = profile.damage > 0. || profile.combat.nominal_dps > 0.;
+        if facts.is_building && armed {
+            counts.turrets += 1;
+        }
+        if facts.is_mobile && armed {
+            counts.mobile_combat += 1;
+        }
+        if facts.is_building && (facts.extracts_metal > 0. || facts.metal_make > 0.
+            || facts.energy_make > 0. || facts.energy_upkeep < 0.
+            || facts.wind_generator > 0. || facts.tidal_generator > 0.) {
+            counts.economy += 1;
+        }
+    }
+    counts
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ach_core::{Contact, Point2, Visibility};
+
+    #[test]
+    fn typed_hostiles_exclude_armed_commander_and_stale_or_anonymous_contacts() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/bar-opening/wind-inputs/catalog.json");
+        let catalog = WorldCatalog::new(minibar::catalog::load_catalog(&path).unwrap()
+            .units.into_values().collect()).unwrap();
+        let mut snapshot = ActorSnapshot::empty(0, Tick(20), Point2::new(2048., 2048.));
+        for name in ["armcom", "armllt", "armpw", "armmex", "armwin"] {
+            let definition = catalog.get_by_name(name).unwrap().1;
+            snapshot.profiles.insert(name.into(), crate::observation::profile(definition));
+        }
+        let contact = |id, identity: Option<&str>, visibility| Contact {
+            id: UnitId(id), position: Point2::new(100., 100.),
+            identity: identity.map(str::to_owned), health_fraction: Some(1.),
+            visibility, age_seconds: 0., position_error: 0.,
+        };
+        snapshot.contacts.push(contact(1, Some("armcom"), Visibility::LineOfSight));
+        let counts = hostile_counts_v3(&snapshot, &catalog);
+        assert_eq!((counts.turrets, counts.mobile_combat, counts.commander_seen, counts.economy), (0, 0, true, 0));
+        snapshot.contacts.extend([
+            contact(2, Some("armllt"), Visibility::LineOfSight),
+            contact(3, Some("armpw"), Visibility::Radar),
+            contact(4, Some("armmex"), Visibility::LineOfSight),
+            contact(5, Some("armllt"), Visibility::Remembered),
+            contact(6, None, Visibility::Radar),
+            contact(7, Some("armwin"), Visibility::LineOfSight),
+        ]);
+        let counts = hostile_counts_v3(&snapshot, &catalog);
+        assert_eq!((counts.turrets, counts.mobile_combat, counts.commander_seen, counts.economy), (1, 1, true, 2));
+        snapshot.profiles.remove("armpw");
+        assert_eq!(hostile_counts_v3(&snapshot, &catalog).mobile_combat, 0);
+    }
 
     #[test]
     fn only_previously_owned_destroyed_units_enter_the_recent_loss_window() {

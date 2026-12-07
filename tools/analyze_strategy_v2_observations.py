@@ -13,7 +13,7 @@ from tools import ach_multiregime_strategy as panel
 
 def active_prefix_summary(polls, feature_count):
     """Summarize free polls, falling back to the available prefix per window."""
-    if feature_count not in (25, 32):
+    if feature_count not in (25, 32, 37):
         raise ValueError('unsupported feature width')
     free = sorted((row for row in polls if sum(row['mask']) > 1), key=lambda row: row['tick'])
     if not free or any(len(row['inputs']) != feature_count or

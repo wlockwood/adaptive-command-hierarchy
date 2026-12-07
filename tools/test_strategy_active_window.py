@@ -4,6 +4,16 @@ from tools import analyze_strategy_v2_observations as probe
 
 
 class ActiveWindowTests(unittest.TestCase):
+    def test_v3_prefix_uses_only_finite_free_polls_before_cutoff(self):
+        polls = [{'tick': t, 'inputs': [float(t)] * 37, 'mask': mask}
+                 for t, mask in ((2100, [True, True, False, False, False]),
+                                 (6800, [True, True, False, False, False]),
+                                 (14000, [True, True, False, False, False]))]
+        summary = probe.active_prefix_summary(polls, 37)
+        self.assertEqual(summary[:37], [2100.0] * 37)
+        self.assertEqual(summary[37:74], [6800.0] * 37)
+        self.assertEqual(summary[74:], [4700.0] * 37)
+
     def test_short_game_uses_available_observations_without_dropping_case(self):
         polls = [{'tick': t, 'inputs': [float(t)] * 25, 'mask': [True, True, False, False]}
                  for t in (2100, 5000, 6800)]

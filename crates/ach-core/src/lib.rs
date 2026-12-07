@@ -61,6 +61,7 @@ pub mod outpost_outcome;
 pub mod opening;
 pub mod strategic_opening;
 pub mod strategy_policy;
+pub mod strategy_policy_v3;
 pub mod opening_policy;
 pub mod opening_temporal;
 
