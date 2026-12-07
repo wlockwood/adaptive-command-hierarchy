@@ -84,6 +84,7 @@ pub(super) struct OpeningStrategicRuntime {
     pub(super) config: macro_core::StrategicOpeningConfig,
     funding: Option<funding_runner::CashFundingRuntime>,
     pub(super) bootstrap_ready: bool,
+    pub(super) reactive_opponent: Option<(super::super::reactive_opponent::Style, u64)>,
     pub(super) bootstrap_economy: Option<macro_core::BootstrapEconomyInput>,
     bootstrap_blocker: Option<String>,
     pub(super) jobs: BTreeMap<JobId, StrategicJob>,
@@ -115,6 +116,7 @@ impl OpeningStrategicRuntime {
                 .transpose()?,
             config,
             bootstrap_ready: false,
+            reactive_opponent: None,
             bootstrap_economy: None,
             bootstrap_blocker: None,
             jobs: BTreeMap::new(),
@@ -641,6 +643,10 @@ impl OpeningHost {
             } else {
                 runtime.controller.set_actor_observations_v2(snapshot.tick, observations)?;
             }
+        }
+        if runtime.bootstrap_ready && let Some((style, seed)) = runtime.reactive_opponent {
+            let action = super::super::reactive_opponent::choose(style, seed, snapshot);
+            runtime.controller.set_reactive_selection(snapshot.tick, action)?;
         }
         let decision = runtime.controller.decide(macro_core::StrategicInput {
             tick: snapshot.tick,

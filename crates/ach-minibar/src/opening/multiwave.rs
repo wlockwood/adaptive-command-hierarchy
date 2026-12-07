@@ -59,6 +59,9 @@ impl Wave2InvestmentLimits {
 #[serde(default, deny_unknown_fields)]
 pub struct MultiwaveConfig {
     pub strategy_demand_only: bool,
+    /// Schema 3 only: control side 1 from its own actor-visible snapshot.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reactive_opponent: Option<super::super::reactive_opponent::Style>,
     /// Wake Operations on a newly available, funded combat factory.
     #[serde(skip_serializing_if = "is_false")]
     pub factory_ready_operations_poll: bool,
@@ -79,6 +82,21 @@ fn continuations_empty(continuations: &[Vec<OpeningBuildStep>; 2]) -> bool {
 
 fn wave2_limits_empty(limits: &[Option<Wave2InvestmentLimits>; 2]) -> bool {
     limits.iter().all(Option::is_none)
+}
+
+#[cfg(test)]
+mod reactive_config_tests {
+    use super::*;
+    #[test]
+    fn legacy_multiwave_omits_reactive_style() {
+        let legacy = MultiwaveConfig::default();
+        assert!(legacy.reactive_opponent.is_none());
+        assert!(serde_json::to_value(legacy).unwrap().get("reactive_opponent").is_none());
+        let config: MultiwaveConfig = serde_json::from_value(serde_json::json!({
+            "reactive_opponent": "early_raider"
+        })).unwrap();
+        assert_eq!(config.reactive_opponent, Some(super::super::super::reactive_opponent::Style::EarlyRaider));
+    }
 }
 
 impl OpeningConfig {
@@ -112,10 +130,26 @@ impl OpeningConfig {
 
     pub(super) fn validate_multiwave(&self) -> Result<(), AdapterError> {
         let Some(multiwave) = &self.multiwave else {
+            if self.schema_version == 3 {
+                return Err(err("schema 3 requires a reactive opponent configuration"));
+            }
             return Ok(());
         };
-        if self.schema_version != 2 {
+        if !matches!(self.schema_version, 2 | 3) {
             return Err(err("multiwave options require opening schema 2"));
+        }
+        if self.schema_version == 3 {
+            if multiwave.reactive_opponent.is_none()
+                || !self.macro_for(1).is_some_and(|config| config.doctrine_actuation
+                    && config.feasible_supply && config.posture_policy.as_ref().is_some_and(|model|
+                        model.feature_schema == ach_core::strategy_policy_v3::SCHEMA))
+                || multiwave.strategy_demand_only
+                || !multiwave.continuations[1].is_empty()
+            {
+                return Err(err("schema 3 requires a v3 feasible-supply reactive opponent on side 1"));
+            }
+        } else if multiwave.reactive_opponent.is_some() {
+            return Err(err("reactive opponents require opening schema 3"));
         }
         if multiwave.factory_ready_operations_poll
             && (!self.operations || !self.observed_capability_delivery

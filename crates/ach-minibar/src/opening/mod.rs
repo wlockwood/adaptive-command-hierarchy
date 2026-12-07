@@ -2,6 +2,8 @@
 mod bridge;
 pub use bridge::*;
 mod runner;
+mod reactive_opponent;
+pub use reactive_opponent::Style as ReactiveOpponentStyle;
 pub use runner::*;
 mod qualification;
 pub use qualification::*;

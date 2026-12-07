@@ -11,6 +11,26 @@ fn config() -> OpeningConfig {
 }
 
 #[test]
+fn reactive_opponent_is_schema_3_only_and_forbids_scripted_continuations() {
+    let mut c = config();
+    let mut multiwave = MultiwaveConfig::default();
+    multiwave.reactive_opponent = Some(crate::opening::ReactiveOpponentStyle::EarlyRaider);
+    c.multiwave = Some(multiwave);
+    c.schema_version = 2;
+    assert!(c.validate_multiwave().is_err());
+    c.schema_version = 3;
+    assert!(c.validate_multiwave().is_err());
+    c.macro_strategy_per_side = Some([None, Some(ach_core::strategic_opening::StrategicOpeningConfig {
+        doctrine_actuation: true, feasible_supply: true,
+        posture_policy: Some(ach_core::strategy_policy_v3::identity_model().unwrap()),
+        ..Default::default()
+    })]);
+    assert!(c.validate_multiwave().is_ok());
+    c.multiwave.as_mut().unwrap().continuations[1].push(c.plans[1][0].clone());
+    assert!(c.validate_multiwave().is_err());
+}
+
+#[test]
 fn prepared_hosts_resolve_only_their_own_economy_and_keep_fixed_opponent_queue() {
     for risk in [false, true] {
         let mut config = config();

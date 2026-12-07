@@ -381,7 +381,7 @@ impl OpeningConfig {
         for side in 0..2 {
             if let Some(config) = self.macro_for(side) {
                 config.validate().map_err(err)?;
-                if config.doctrine_actuation && self.schema_version != 2 {
+                if config.doctrine_actuation && !matches!(self.schema_version, 2 | 3) {
                     return Err(err("doctrine actuation requires opening schema 2"));
                 }
                 if config.doctrine_actuation && !config.feasible_supply {
@@ -463,7 +463,7 @@ impl OpeningConfig {
                         "side{side} investment policy requires adaptive economy"
                     ))
                 })?;
-                if self.schema_version == 2 {
+                if matches!(self.schema_version, 2 | 3) {
                     self.validate_multiwave_investment_bound(cfg.interval_ticks, refill_allowance)?;
                 } else if self.builder_scheduling.event_driven_refill {
                     // Periodic upper bound PLUS the declared allowance, checked.
@@ -517,7 +517,7 @@ impl OpeningConfig {
         }
         let horizon_valid = match self.schema_version {
             1 => (1..=9000).contains(&self.max_ticks),
-            2 => self.max_ticks == strategic_opening::MULTIWAVE_TICKS,
+            2 | 3 => self.max_ticks == strategic_opening::MULTIWAVE_TICKS,
             _ => false,
         };
         if !horizon_valid
@@ -569,7 +569,7 @@ impl OpeningConfig {
                 "opening Operations needs native combat, explicit scout definitions and per-tick team observation",
             ));
         }
-        let step_deadline_limit = if self.schema_version == 2 { strategic_opening::MULTIWAVE_TICKS } else { 9000 };
+        let step_deadline_limit = if matches!(self.schema_version, 2 | 3) { strategic_opening::MULTIWAVE_TICKS } else { 9000 };
         for side in 0..2 {
             let continuations = self.multiwave_continuations(side);
             if self.starts[side].definition.trim().is_empty()
@@ -1068,7 +1068,7 @@ impl OpeningHost {
             operations_interval: 30,
             budget: ResourceAmount::default(),
         })?;
-        let multiwave = config.schema_version == 2;
+        let multiwave = matches!(config.schema_version, 2 | 3);
         let mut operations = if config.operations {
             Some(
                 OpeningOperations::new(
@@ -1155,6 +1155,11 @@ impl OpeningHost {
         };
         let mut macro_planner = config.macro_for(side_index).cloned()
             .map(strategic_runner::OpeningStrategicRuntime::new).transpose()?;
+        if config.schema_version == 3 && side == 1 && let Some(planner) = &mut macro_planner {
+            planner.reactive_opponent = config.multiwave.as_ref()
+                .and_then(|options| options.reactive_opponent)
+                .map(|style| (style, config.seed));
+        }
         if config.multiwave.as_ref().is_some_and(|config| config.strategy_demand_only)
             && let Some(planner) = &mut macro_planner
             && planner.config.feasible_supply
@@ -2899,7 +2904,7 @@ pub fn run_prepared_opening_with_failure_diagnostics(
                 .iter()
                 .map(|(id, u)| (UnitId(id.to_raw()), u.owner, u.role)),
         );
-        let factory_starts = (c.schema_version == 2 && c.combat_simulation)
+        let factory_starts = (matches!(c.schema_version, 2 | 3) && c.combat_simulation)
             .then(|| destruction_accounting::starting_factories(&w));
         w.step();
         if let Some(starts) = factory_starts.filter(|starts| !starts.is_empty())
@@ -3043,7 +3048,7 @@ pub fn run_prepared_opening_with_failure_diagnostics(
                 ));
             let mut release_events: Vec<ach_core::opening::ConstructionEvent> = Vec::new();
             for event in host.bridge.drain_events() {
-                if c.schema_version == 2
+                if matches!(c.schema_version, 2 | 3)
                     && matches!(event.kind, E::Progress { spent, .. } if spent != ResourceAmount::default())
                     && let Some(operations) = &mut host.operations
                 {

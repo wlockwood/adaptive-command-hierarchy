@@ -1,6 +1,74 @@
 use ach_core::strategy_policy_v3::{identity_model, anchored_model, typed_features, doctrine, validate_model, INPUT_NAMES, ACTION_NAMES};
 
 #[test]
+fn reactive_selection_requires_v3_and_is_bound_to_a_tick() {
+    use ach_core::{Tick, strategic_opening::{StrategicController, StrategicOpeningConfig}};
+    let mut legacy = StrategicController::new(StrategicOpeningConfig::default()).unwrap();
+    assert!(legacy.set_reactive_selection(Tick(0), 1).is_err());
+    let mut v3 = StrategicController::new(StrategicOpeningConfig {
+        doctrine_actuation: true, posture_policy: Some(identity_model().unwrap()), ..Default::default()
+    }).unwrap();
+    assert!(v3.set_reactive_selection(Tick(0), 5).is_err());
+    assert!(v3.set_reactive_selection(Tick(0), 1).is_ok());
+}
+
+#[test]
+fn reactive_selection_actuates_a_legal_doctrine() {
+    use ach_core::{ResourceAmount, Tick, strategic_opening::*, strategy_policy::StrategyActorObservationsV2};
+    use ach_core::strategy_policy_v3::StrategyActorObservationsV3;
+    let mut actor = StrategicController::new(StrategicOpeningConfig {
+        doctrine_actuation: true, posture_policy: Some(identity_model().unwrap()), ..Default::default()
+    }).unwrap();
+    actor.set_actor_observations_v3(Tick(0), StrategyActorObservationsV3 {
+        v2: StrategyActorObservationsV2 { net_metal_flow: 2., friendly_economy_count: 1,
+            friendly_combat_value: 100., visible_hostile_combat_count: 1,
+            visible_hostile_economy_count: 0, first_contact_tick: Some(Tick(0)),
+            recent_casualty_metal: 0. }, turrets: 0, mobile_combat: 1, commander_seen: false,
+    }).unwrap();
+    actor.set_reactive_selection(Tick(0), 1).unwrap();
+    let decision = actor.decide(StrategicInput {
+        tick: Tick(0), horizon: Tick(9000), stocks: ResourceAmount::new(130., 550.),
+        net_energy_flow: 4., lifetime_limit: ResourceAmount::new(3000., 15000.),
+        lifetime_used: ResourceAmount::new(900., 6000.), baseline_charge: Some(ResourceAmount::new(900., 6000.)),
+        category_charges: Some(CategoryAmounts::default()), bootstrap_ready: true, bootstrap_economy: None,
+        defense_shortfall: Some(0.), raid_shortfall: Some(0.), visible_opportunity: true,
+        urgent_defense: false, anonymous_contacts: 0,
+    }).unwrap();
+    let policy = decision.policy.unwrap();
+    assert!(policy.mask[1]);
+    assert_eq!(policy.action, 1);
+    assert!(policy.applies_doctrine);
+    assert_eq!(decision.intent.unwrap().doctrine_action, Some(1));
+}
+
+#[test]
+fn reactive_preference_cannot_bypass_the_visible_target_mask() {
+    use ach_core::{ResourceAmount, Tick, strategic_opening::*, strategy_policy::StrategyActorObservationsV2};
+    use ach_core::strategy_policy_v3::StrategyActorObservationsV3;
+    let mut actor = StrategicController::new(StrategicOpeningConfig {
+        doctrine_actuation: true, posture_policy: Some(identity_model().unwrap()), ..Default::default()
+    }).unwrap();
+    actor.set_actor_observations_v3(Tick(0), StrategyActorObservationsV3 {
+        v2: StrategyActorObservationsV2 { net_metal_flow: 2., friendly_economy_count: 1,
+            friendly_combat_value: 100., visible_hostile_combat_count: 0,
+            visible_hostile_economy_count: 0, first_contact_tick: None, recent_casualty_metal: 0. },
+        turrets: 0, mobile_combat: 0, commander_seen: false,
+    }).unwrap();
+    actor.set_reactive_selection(Tick(0), 2).unwrap();
+    let decision = actor.decide(StrategicInput {
+        tick: Tick(0), horizon: Tick(9000), stocks: ResourceAmount::new(130., 550.),
+        net_energy_flow: 4., lifetime_limit: ResourceAmount::new(3000., 15000.),
+        lifetime_used: ResourceAmount::new(900., 6000.), baseline_charge: Some(ResourceAmount::new(900., 6000.)),
+        category_charges: Some(CategoryAmounts::default()), bootstrap_ready: true, bootstrap_economy: None,
+        defense_shortfall: Some(0.), raid_shortfall: Some(0.), visible_opportunity: false,
+        urgent_defense: false, anonymous_contacts: 0,
+    }).unwrap();
+    let policy = decision.policy.unwrap();
+    assert!(!policy.mask[2]);
+    assert_ne!(policy.action, 2);
+}
+
+#[test]
 fn v3_identity_reproduces_each_baseline_anchor() {
     let model = identity_model().unwrap();
     assert_eq!(model.action_names, ACTION_NAMES);

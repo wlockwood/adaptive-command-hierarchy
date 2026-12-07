@@ -298,6 +298,7 @@ pub struct StrategicController {
     actor_observations_v2: Option<(Tick, strategy_policy::StrategyActorObservationsV2)>,
     actor_observations_v3: Option<(Tick, crate::strategy_policy_v3::StrategyActorObservationsV3)>,
     active_doctrine: Option<usize>,
+    reactive_selection: Option<(Tick, usize)>,
     exact_posture_probe: Option<(Tick, usize, bool)>,
     raid_probe_demand: Option<(Tick, f64)>,
 }
@@ -328,6 +329,7 @@ impl StrategicController {
             actor_observations_v2: None,
             actor_observations_v3: None,
             active_doctrine: None,
+            reactive_selection: None,
             exact_posture_probe: None,
             raid_probe_demand: None,
         })
@@ -336,6 +338,19 @@ impl StrategicController {
         self.intent.as_ref()
     }
     pub fn active_doctrine(&self) -> Option<usize> { self.intent.as_ref()?.doctrine_action }
+    /// Supply a single actor-derived preference for this decision tick. Existing
+    /// masks, emergency handling and admission checks remain authoritative.
+    pub fn set_reactive_selection(&mut self, tick: Tick, action: usize) -> Result<(), CoreError> {
+        if action >= 5 || self.last_tick.is_some_and(|last| tick < last)
+            || !self.config.doctrine_actuation
+            || !self.config.posture_policy.as_ref().is_some_and(|model|
+                model.feature_schema == crate::strategy_policy_v3::SCHEMA)
+        {
+            return Err(CoreError::InvalidInput);
+        }
+        self.reactive_selection = Some((tick, action));
+        Ok(())
+    }
     /// Bind actor-visible v2 observations to this exact decision tick.
     pub fn set_actor_observations_v2(&mut self, tick: Tick, observations: strategy_policy::StrategyActorObservationsV2) -> Result<(), CoreError> {
         observations.validate(tick)?;
@@ -574,6 +589,10 @@ impl StrategicController {
         let probe = self.exact_posture_probe
             .take_if(|(tick, _, _)| *tick <= input.tick)
             .filter(|(tick, _, _)| *tick == input.tick);
+        let reactive = self.reactive_selection
+            .take_if(|(tick, _)| *tick <= input.tick)
+            .filter(|(tick, _)| *tick == input.tick)
+            .map(|(_, action)| action);
         self.lifetime_limit = Some(input.lifetime_limit);
         self.horizon = Some(input.horizon);
         let charges = self.current_charges();
@@ -710,7 +729,9 @@ impl StrategicController {
                         baseline: posture,
                         forced: emergency || locked || early_economy
                             || self.multiwave_demand_only.as_ref().is_some_and(|mode| !mode.can_select(input.tick)),
-                        selection: if let Some((_, action, _)) = probe {
+                        selection: if let Some(action) = reactive {
+                            StrategySelection::Prefer(action)
+                        } else if let Some((_, action, _)) = probe {
                             StrategySelection::Prefer(action)
                         } else {
                             self.multiwave_demand_only.as_ref().map_or(
@@ -734,8 +755,8 @@ impl StrategicController {
         };
         let previous_doctrine = self.active_doctrine;
         let apply_v3 = self.config.doctrine_actuation && !locked && !early_economy
-            && self.config.posture_policy.as_ref().is_some_and(|model|
-                crate::strategy_policy_v3::anchored_model(model.hidden).is_ok_and(|identity| *model != identity));
+            && ((reactive.is_some() && !emergency) || self.config.posture_policy.as_ref().is_some_and(|model|
+                crate::strategy_policy_v3::anchored_model(model.hidden).is_ok_and(|identity| *model != identity)));
         if let Some(decision) = &mut policy
             && (decision.action != decision.baseline || apply_v3)
             && self.multiwave_demand_only.is_none()
