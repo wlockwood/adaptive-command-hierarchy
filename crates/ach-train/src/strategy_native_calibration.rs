@@ -133,10 +133,12 @@ impl NativeChoice {
             tick: self.tick,
             inputs: self.inputs,
             inputs_v2: None,
-            logits,
-            mask: self.mask,
+            inputs_v3: None,
+            logits: logits.to_vec(),
+            mask: self.mask.to_vec(),
             action,
             baseline: self.baseline,
+            applies_doctrine: false,
             log_probability: probabilities[action].max(f32::MIN_POSITIVE).ln(),
         })
     }

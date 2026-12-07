@@ -381,6 +381,15 @@ impl OpeningConfig {
         for side in 0..2 {
             if let Some(config) = self.macro_for(side) {
                 config.validate().map_err(err)?;
+                if config.doctrine_actuation && self.schema_version != 2 {
+                    return Err(err("doctrine actuation requires opening schema 2"));
+                }
+                if config.doctrine_actuation && !config.feasible_supply {
+                    return Err(err("doctrine actuation requires feasible factory supply"));
+                }
+                if config.doctrine_actuation && self.multiwave.as_ref().is_some_and(|options| options.strategy_demand_only) {
+                    return Err(err("doctrine actuation cannot use demand-only Strategy mode"));
+                }
                 if config
                     .cash_backed_authorization
                     .as_ref()

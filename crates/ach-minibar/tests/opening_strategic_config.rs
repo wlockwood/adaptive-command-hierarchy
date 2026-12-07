@@ -76,3 +76,44 @@ fn macro_rejects_malformed_config_and_unscoped_investment_selector() {
     let config: OpeningConfig = serde_json::from_value(wire).unwrap();
     assert!(config.validate().is_err());
 }
+
+#[test]
+fn doctrine_actuation_is_not_accepted_by_schema_one() {
+    let mut wire = scoped();
+    wire["macro_strategy_per_side"][0]["doctrine_actuation"] = json!(true);
+    wire["macro_strategy_per_side"][0]["posture_policy"] =
+        serde_json::to_value(ach_core::strategy_policy_v3::identity_model().unwrap()).unwrap();
+    let config: OpeningConfig = serde_json::from_value(wire).unwrap();
+    assert!(config.validate().is_err());
+}
+
+#[test]
+fn doctrine_actuation_requires_a_real_factory_supply_path() {
+    let mut wire = scoped();
+    wire["schema_version"] = json!(2);
+    wire["max_ticks"] = json!(18000);
+    wire["macro_strategy_per_side"][0]["doctrine_actuation"] = json!(true);
+    wire["macro_strategy_per_side"][0]["posture_policy"] =
+        serde_json::to_value(ach_core::strategy_policy_v3::identity_model().unwrap()).unwrap();
+    let config: OpeningConfig = serde_json::from_value(wire.clone()).unwrap();
+    assert!(config.validate().is_err());
+    wire["macro_strategy_per_side"][0]["feasible_supply"] = json!(true);
+    wire["continued_production"] = json!(true);
+    let config: OpeningConfig = serde_json::from_value(wire).unwrap();
+    assert!(config.validate().is_ok());
+}
+
+#[test]
+fn doctrine_actuation_rejects_demand_only_mode() {
+    let mut wire = scoped();
+    wire["schema_version"] = json!(2);
+    wire["max_ticks"] = json!(18000);
+    wire["continued_production"] = json!(true);
+    wire["macro_strategy_per_side"][0]["feasible_supply"] = json!(true);
+    wire["macro_strategy_per_side"][0]["doctrine_actuation"] = json!(true);
+    wire["macro_strategy_per_side"][0]["posture_policy"] =
+        serde_json::to_value(ach_core::strategy_policy_v3::identity_model().unwrap()).unwrap();
+    wire["multiwave"] = json!({"strategy_demand_only":true});
+    let config: OpeningConfig = serde_json::from_value(wire).unwrap();
+    assert!(config.validate().is_err());
+}

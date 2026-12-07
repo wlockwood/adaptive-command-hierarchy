@@ -71,6 +71,19 @@ fn v1_policy_telemetry_does_not_gain_v2_fields() {
     assert_eq!(serialized["inputs"].as_array().unwrap().len(), 25);
 }
 
+#[test]
+fn legacy_policy_telemetry_rejects_non_four_action_arrays() {
+    let mut actor = controller(Some(identity_model().unwrap()));
+    let decision = actor.decide(observation(0)).unwrap().policy.unwrap();
+    let mut value = serde_json::to_value(decision).unwrap();
+    value["mask"].as_array_mut().unwrap().push(serde_json::json!(false));
+    assert!(serde_json::from_value::<StrategyPolicyDecision>(value).is_err());
+    let decision = controller(Some(identity_model().unwrap())).decide(observation(0)).unwrap().policy.unwrap();
+    let mut value = serde_json::to_value(decision).unwrap();
+    value["applies_doctrine"] = serde_json::json!(false);
+    assert!(serde_json::from_value::<StrategyPolicyDecision>(value).is_err());
+}
+
 fn controller(posture_policy: Option<DensePolicy>) -> StrategicController {
     StrategicController::new(StrategicOpeningConfig {
         posture_policy,

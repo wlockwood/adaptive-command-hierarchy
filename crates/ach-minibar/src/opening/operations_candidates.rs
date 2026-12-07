@@ -1305,6 +1305,7 @@ mod tests {
             raid_priority: raid,
             defense_demand_multiplier: defense_mult,
             raid_demand_multiplier: raid_mult,
+            doctrine_action: None,
             caps: CategoryAmounts::default(),
         }
     }

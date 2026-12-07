@@ -35,6 +35,9 @@ pub struct StrategicOpeningConfig {
     pub bootstrap_economy: bool,
     #[serde(skip_serializing_if = "supply_disabled")]
     pub whole_job_allocation: bool,
+    /// Opt-in versioned doctrine actuation; the MiniBAR host restricts this to schema 2.
+    #[serde(skip_serializing_if = "supply_disabled")]
+    pub doctrine_actuation: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cash_backed_authorization: Option<crate::budget_funding::CashBackedAuthorizationConfig>,
     /// Optional greedy posture selector, scoped to this Strategy controller.
@@ -52,6 +55,7 @@ impl Default for StrategicOpeningConfig {
             selective_commitment: false,
             bootstrap_economy: false,
             whole_job_allocation: false,
+            doctrine_actuation: false,
             cash_backed_authorization: None,
             posture_policy: None,
         }
@@ -66,7 +70,15 @@ impl StrategicOpeningConfig {
             funding.validate()?;
         }
         if let Some(model) = &self.posture_policy {
-            strategy_policy::validate_model(model)?;
+            if model.feature_schema == crate::strategy_policy_v3::SCHEMA {
+                if !self.doctrine_actuation { return Err(CoreError::InvalidInput); }
+                crate::strategy_policy_v3::validate_model(model)?;
+            } else {
+                if self.doctrine_actuation { return Err(CoreError::InvalidInput); }
+                strategy_policy::validate_model(model)?;
+            }
+        } else if self.doctrine_actuation {
+            return Err(CoreError::InvalidInput);
         }
         if !(1..=9000).contains(&self.decision_interval_ticks)
             || self.minimum_posture_hold_ticks > 90000
@@ -86,6 +98,7 @@ pub enum StrategicPosture {
     ReinforceDefense,
     ApplyPressure,
     RecoverEnergy,
+    SiegePush,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -173,6 +186,8 @@ pub struct StrategicIntent {
     pub raid_priority: u8,
     pub defense_demand_multiplier: f64,
     pub raid_demand_multiplier: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doctrine_action: Option<usize>,
     pub caps: CategoryAmounts,
 }
 impl StrategicIntent {
@@ -185,6 +200,7 @@ impl StrategicIntent {
             || self.defense_demand_multiplier <= 0.
             || !self.raid_demand_multiplier.is_finite()
             || self.raid_demand_multiplier <= 0.
+            || self.doctrine_action.is_some_and(|action| doctrine_posture(action) != Some(self.posture))
             || !self.caps.economy.valid()
             || !self.caps.military.valid()
         {
@@ -195,6 +211,12 @@ impl StrategicIntent {
         }
         Ok(())
     }
+}
+
+fn doctrine_posture(action: usize) -> Option<StrategicPosture> {
+    [StrategicPosture::ExpandEconomy, StrategicPosture::ReinforceDefense,
+     StrategicPosture::ApplyPressure, StrategicPosture::SiegePush,
+     StrategicPosture::RecoverEnergy].get(action).copied()
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -274,6 +296,8 @@ pub struct StrategicController {
     accounting_revision: u64,
     pending_mandatory: ResourceAmount,
     actor_observations_v2: Option<(Tick, strategy_policy::StrategyActorObservationsV2)>,
+    actor_observations_v3: Option<(Tick, crate::strategy_policy_v3::StrategyActorObservationsV3)>,
+    active_doctrine: Option<usize>,
     exact_posture_probe: Option<(Tick, usize, bool)>,
     raid_probe_demand: Option<(Tick, f64)>,
 }
@@ -302,6 +326,8 @@ impl StrategicController {
             accounting_revision: 1,
             pending_mandatory: ResourceAmount::default(),
             actor_observations_v2: None,
+            actor_observations_v3: None,
+            active_doctrine: None,
             exact_posture_probe: None,
             raid_probe_demand: None,
         })
@@ -309,16 +335,22 @@ impl StrategicController {
     pub fn intent(&self) -> Option<&StrategicIntent> {
         self.intent.as_ref()
     }
+    pub fn active_doctrine(&self) -> Option<usize> { self.intent.as_ref()?.doctrine_action }
     /// Bind actor-visible v2 observations to this exact decision tick.
     pub fn set_actor_observations_v2(&mut self, tick: Tick, observations: strategy_policy::StrategyActorObservationsV2) -> Result<(), CoreError> {
         observations.validate(tick)?;
         self.actor_observations_v2 = Some((tick, observations));
         Ok(())
     }
+    pub fn set_actor_observations_v3(&mut self, tick: Tick, observations: crate::strategy_policy_v3::StrategyActorObservationsV3) -> Result<(), CoreError> {
+        observations.v2.validate(tick)?;
+        self.actor_observations_v3 = Some((tick, observations));
+        Ok(())
+    }
     /// Keep budget caps, priorities, and posture scripted. Only Operations
     /// may consume the bounded demand projection returned by this controller.
     pub fn enable_multiwave_demand_only(&mut self, probe: Option<(Tick, usize)>) -> Result<(), CoreError> {
-        if self.last_tick.is_some()
+        if self.config.doctrine_actuation || self.last_tick.is_some()
             || self.multiwave_demand_only.is_some()
             || self.exact_posture_probe.is_some()
             || probe.is_some_and(|(tick, action)| {
@@ -344,7 +376,7 @@ impl StrategicController {
         self.set_exact_posture_probe(tick, action, true)
     }
     fn set_exact_posture_probe(&mut self, tick: Tick, action: usize, raid_only: bool) -> Result<(), CoreError> {
-        if self.last_tick.is_some()
+        if self.config.doctrine_actuation || self.last_tick.is_some()
             || self.multiwave_demand_only.is_some()
             || self.exact_posture_probe.is_some()
             || self.config.posture_policy.is_none()
@@ -686,23 +718,33 @@ impl StrategicController {
                         },
                         observations_v2: self.actor_observations_v2.as_ref()
                             .filter(|(tick, _)| *tick == input.tick).map(|(_, value)| value.clone()),
+                        observations_v3: self.actor_observations_v3.as_ref()
+                            .filter(|(tick, _)| *tick == input.tick).map(|(_, value)| value.clone()),
                     },
                     sample,
                 )
             })
             .transpose();
-        let policy = match policy {
+        let mut policy = match policy {
             Ok(decision) => decision,
             Err(error) => {
                 self.blocked = Some(AdmissionReason::InvalidInput);
                 return Err(error);
             }
         };
-        if let Some(decision) = &policy
-            && decision.action != decision.baseline
+        let previous_doctrine = self.active_doctrine;
+        let apply_v3 = self.config.doctrine_actuation && !locked && !early_economy
+            && self.config.posture_policy.as_ref().is_some_and(|model|
+                crate::strategy_policy_v3::anchored_model(model.hidden).is_ok_and(|identity| *model != identity));
+        if let Some(decision) = &mut policy
+            && (decision.action != decision.baseline || apply_v3)
             && self.multiwave_demand_only.is_none()
         {
-            let selected = strategy_policy::POSTURES[decision.action];
+            let selected = if self.config.doctrine_actuation {
+                decision.applies_doctrine = true;
+                self.active_doctrine = Some(decision.action);
+                doctrine_posture(decision.action).ok_or(CoreError::InvalidInput)?
+            } else { strategy_policy::POSTURES[decision.action] };
             if probe.is_some_and(|(_, _, raid_only)| raid_only) {
                 let wave_end = multiwave_window_end(input.tick).ok_or(CoreError::InvalidInput)?;
                 let expires = Tick(input.tick.0 + 300).min(wave_end);
@@ -712,10 +754,14 @@ impl StrategicController {
                 reason = StrategicReason::LearnedPolicy;
             }
         }
+        if self.config.doctrine_actuation && !locked
+            && policy.as_ref().is_some_and(|decision| !decision.applies_doctrine) {
+            self.active_doctrine = None;
+        }
         let changed = self
             .intent
             .as_ref()
-            .is_none_or(|old| old.posture != posture);
+            .is_none_or(|old| old.posture != posture || previous_doctrine != self.active_doctrine);
         let epoch = self.intent.as_ref().map_or(Ok(1), |old| {
             old.epoch.checked_add(1).ok_or(CoreError::InvalidInput)
         })?;
@@ -730,8 +776,18 @@ impl StrategicController {
             StrategicPosture::ReinforceDefense => (0.25, 200, 100),
             StrategicPosture::ApplyPressure => (0.25, 140, 180),
             StrategicPosture::RecoverEnergy => (1., 180, 60),
+            StrategicPosture::SiegePush => (0.25, 140, 180),
         };
-        let (defense_demand_multiplier, raid_demand_multiplier) = demand_multipliers(posture);
+        let (mut economy_share, mut defense_priority, mut raid_priority) = (economy_share, defense_priority, raid_priority);
+        let (mut defense_demand_multiplier, mut raid_demand_multiplier) = demand_multipliers(posture);
+        if let Some(action) = self.active_doctrine {
+            let doctrine = crate::strategy_policy_v3::doctrine(action)?;
+            economy_share = doctrine.economy_share;
+            defense_priority = doctrine.defense_priority;
+            raid_priority = doctrine.raid_priority;
+            defense_demand_multiplier = doctrine.defense_multiplier;
+            raid_demand_multiplier = doctrine.raid_multiplier;
+        }
         let caps = CategoryAmounts {
             economy: charges.economy.plus(free.scale(if early_economy {
                 1.
@@ -761,6 +817,7 @@ impl StrategicController {
             raid_priority,
             defense_demand_multiplier,
             raid_demand_multiplier,
+            doctrine_action: self.active_doctrine,
             caps,
         });
         if let (Some(mode), Some(decision)) = (&mut self.multiwave_demand_only, &policy) {
@@ -1144,7 +1201,7 @@ impl StrategicController {
         }
         let priorities = match intent.posture {
             StrategicPosture::ExpandEconomy | StrategicPosture::RecoverEnergy => [2, 1],
-            StrategicPosture::ReinforceDefense | StrategicPosture::ApplyPressure => [1, 2],
+            StrategicPosture::ReinforceDefense | StrategicPosture::ApplyPressure | StrategicPosture::SiegePush => [1, 2],
         };
         Ok(AllocationInput {
             enabled: true,

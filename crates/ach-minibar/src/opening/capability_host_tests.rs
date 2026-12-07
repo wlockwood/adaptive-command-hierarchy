@@ -384,6 +384,89 @@ fn one(host: &mut OpeningHost, s: &ActorSnapshot) -> usize {
     );
     indices[0]
 }
+
+fn doctrine_fixture(action: usize) -> (OpeningHost, ActorSnapshot) {
+    use ach_core::strategic_opening::{StrategicInput, StrategicOpeningConfig, CategoryAmounts};
+    use ach_core::strategy_policy::StrategyActorObservationsV2;
+    use ach_core::strategy_policy_v3::StrategyActorObservationsV3;
+    let (mut host, mut snapshot) = fixture();
+    snapshot.profiles.get_mut("armlab").unwrap().build_options = vec!["armpw".into(), "armrock".into(), "armwar".into()];
+    for name in ["armrock", "armwar"] {
+        host.capability_supply.as_mut().unwrap().products.push(supply::ProductRequirements {
+            definition: name.into(), capabilities: Some(vec![supply::Capability::GroundCombat]),
+            capability_ranges: vec![(supply::Capability::GroundCombat, snapshot.profiles[name].range)],
+            required_active_definitions: Some(vec![]),
+        });
+    }
+    let mut model = ach_core::strategy_policy_v3::identity_model().unwrap();
+    model.parameters[action * (ach_core::strategy_policy_v3::INPUT_NAMES.len() + 1)] = 64.;
+    let mut parent = super::super::strategic_runner::OpeningStrategicRuntime::new(StrategicOpeningConfig {
+        doctrine_actuation: true, posture_policy: Some(model), ..Default::default()
+    }).unwrap();
+    parent.controller.set_actor_observations_v3(snapshot.tick, StrategyActorObservationsV3 {
+        v2: StrategyActorObservationsV2 { net_metal_flow: 1., friendly_economy_count: 1,
+            friendly_combat_value: 0., visible_hostile_combat_count: 1, visible_hostile_economy_count: 0,
+            first_contact_tick: Some(snapshot.tick), recent_casualty_metal: 0. },
+        turrets: 1, mobile_combat: 0, commander_seen: false,
+    }).unwrap();
+    let used = host.ledger.used(AuthorizationId(1));
+    parent.controller.decide(StrategicInput {
+        tick: snapshot.tick, horizon: host.limit, stocks: snapshot.resources, net_energy_flow: 10.,
+        lifetime_limit: host.ledger_limit, lifetime_used: used, baseline_charge: Some(used),
+        category_charges: Some(CategoryAmounts::default()), bootstrap_ready: true, bootstrap_economy: None,
+        defense_shortfall: Some(0.), raid_shortfall: Some(0.), visible_opportunity: true,
+        urgent_defense: false, anonymous_contacts: 0,
+    }).unwrap();
+    assert_eq!(parent.controller.active_doctrine(), Some(action));
+    parent.bootstrap_ready = true;
+    host.macro_planner = Some(parent);
+    (host, snapshot)
+}
+
+#[test]
+fn active_siege_doctrine_selects_a_real_rocket_factory_offer() {
+    let (mut host, snapshot) = doctrine_fixture(3);
+    let index = one(&mut host, &snapshot);
+    assert_eq!(host.plans[index].definition, "armrock");
+}
+
+#[test]
+fn five_doctrines_produce_distinct_operations_factory_and_quartermaster_traces() {
+    let mut traces = BTreeSet::new();
+    for action in 0..5 {
+        let (mut host, snapshot) = doctrine_fixture(action);
+        let parent = host.macro_planner.as_ref().unwrap();
+        let intent = parent.controller.intent().unwrap();
+        let priorities = (intent.defense_priority, intent.raid_priority);
+        let index = one(&mut host, &snapshot);
+        let product = host.plans[index].definition.clone();
+        if action == 2 { assert_eq!(product, "armpw"); }
+        if action == 3 { assert_eq!(product, "armrock"); }
+        if action == 1 { assert!(product == "armwar" || product == "armpw"); }
+        let offers: Vec<_> = ["armllt", "armmex", "armsolar"].into_iter().map(|definition|
+            crate::opening::EconomicConstructionOffer {
+                builder: UnitId(1), definition: definition.into(), kind: OpeningStepKind::Build,
+                position: Point2::new(800., 800.), facing: BuildFacing::South,
+                source_cost: ResourceAmount::new(50., 200.), urgency: 1, expected_return: 1.,
+                travel_seconds: 1., reason: "test".into(), node_binding: None,
+                site: crate::opening::ConstructionSiteAssessment {
+                    status: crate::opening::ConstructionSiteStatus::HomeClear,
+                    route: vec![Point2::new(800., 800.)], travel_seconds: 1., escort_value: 0.,
+                },
+            }).collect();
+        let forecast = crate::opening::EconomicForecast {
+            stocks: snapshot.resources, capacity: ResourceAmount::new(10000., 10000.),
+            income: ResourceAmount::new(2., 50.), upkeep: ResourceAmount::default(),
+            committed: ResourceAmount::default(), remaining_authorization: host.ledger_limit,
+            expected_wind: 0., wind_allowed: false,
+        };
+        let choice = host.choose_investment_offer(&snapshot, &forecast, &offers, &BTreeSet::new()).unwrap().unwrap();
+        let construction = offers[choice].definition.clone();
+        assert_eq!(construction, ["armmex", "armllt", "armmex", "armmex", "armsolar"][action]);
+        traces.insert((priorities, product, construction));
+    }
+    assert_eq!(traces.len(), 5);
+}
 fn hold(host: &mut OpeningHost, s: &ActorSnapshot, index: usize) {
     let w = &host.capability_supply.as_ref().unwrap().work[&index];
     host.ledger

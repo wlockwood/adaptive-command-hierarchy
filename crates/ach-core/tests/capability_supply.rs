@@ -1,6 +1,17 @@
 use ach_core::{capability_supply::*, *};
 use ach_core::opening_policy::CashFlow;
 
+#[test]
+fn preferred_factory_product_respects_legal_and_affordable_offers() {
+    let mut fixture = Fixture::new();
+    fixture.category = Some(ResourceAmount::new(151., 10000.));
+    let report = enumerate_supply_preferred(&fixture.context(), &fixture.demands, &["rocket", "pawn"]);
+    assert_eq!(report.decisions[0].recommended.as_ref().unwrap().definition, "rocket");
+    fixture.category = Some(ResourceAmount::new(60., 10000.));
+    let report = enumerate_supply_preferred(&fixture.context(), &fixture.demands, &["rocket", "pawn"]);
+    assert_eq!(report.decisions[0].recommended.as_ref().unwrap().definition, "pawn");
+}
+
 struct Fixture {
     s: ActorSnapshot,
     roster: Roster,

@@ -111,7 +111,7 @@ pub(super) fn hostile_counts_v3(snapshot: &ActorSnapshot, catalog: &WorldCatalog
         if facts.is_building && armed {
             counts.turrets += 1;
         }
-        if facts.is_mobile && armed {
+        if facts.is_mobile && profile.role == UnitRole::Combat && armed {
             counts.mobile_combat += 1;
         }
         if facts.is_building && (facts.extracts_metal > 0. || facts.metal_make > 0.
@@ -135,7 +135,7 @@ mod tests {
         let catalog = WorldCatalog::new(minibar::catalog::load_catalog(&path).unwrap()
             .units.into_values().collect()).unwrap();
         let mut snapshot = ActorSnapshot::empty(0, Tick(20), Point2::new(2048., 2048.));
-        for name in ["armcom", "armllt", "armpw", "armmex", "armwin"] {
+        for name in ["armcom", "armllt", "armpw", "armmex", "armwin", "armck"] {
             let definition = catalog.get_by_name(name).unwrap().1;
             snapshot.profiles.insert(name.into(), crate::observation::profile(definition));
         }
@@ -155,6 +155,8 @@ mod tests {
             contact(6, None, Visibility::Radar),
             contact(7, Some("armwin"), Visibility::LineOfSight),
         ]);
+        snapshot.profiles.get_mut("armck").unwrap().damage = 10.;
+        snapshot.contacts.push(contact(8, Some("armck"), Visibility::LineOfSight));
         let counts = hostile_counts_v3(&snapshot, &catalog);
         assert_eq!((counts.turrets, counts.mobile_combat, counts.commander_seen, counts.economy), (1, 1, true, 2));
         snapshot.profiles.remove("armpw");

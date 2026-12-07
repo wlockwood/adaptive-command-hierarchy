@@ -72,6 +72,7 @@ pub(super) fn demand_multipliers(posture: StrategicPosture) -> (f64, f64) {
         StrategicPosture::ExpandEconomy => (1., 0.5),
         StrategicPosture::ReinforceDefense => (1.5, 0.5),
         StrategicPosture::ApplyPressure => (1., 1.5),
+        StrategicPosture::SiegePush => (1., 1.5),
         StrategicPosture::RecoverEnergy => (1., 0.25),
     }
 }

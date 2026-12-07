@@ -83,7 +83,7 @@ pub(super) struct OpeningStrategicRuntime {
     pub(super) controller: macro_core::StrategicController,
     pub(super) config: macro_core::StrategicOpeningConfig,
     funding: Option<funding_runner::CashFundingRuntime>,
-    bootstrap_ready: bool,
+    pub(super) bootstrap_ready: bool,
     pub(super) bootstrap_economy: Option<macro_core::BootstrapEconomyInput>,
     bootstrap_blocker: Option<String>,
     pub(super) jobs: BTreeMap<JobId, StrategicJob>,
@@ -137,7 +137,8 @@ impl OpeningStrategicRuntime {
         })
     }
     pub(super) fn capture_v2_own_losses(&mut self, world: &World, side: u8) {
-        if !self.config.posture_policy.as_ref().is_some_and(|model| model.feature_schema == ach_core::strategy_policy::STRATEGY_POLICY_SCHEMA_V2) {
+        if !self.config.posture_policy.as_ref().is_some_and(|model| matches!(model.feature_schema.as_str(),
+            ach_core::strategy_policy::STRATEGY_POLICY_SCHEMA_V2 | ach_core::strategy_policy_v3::SCHEMA)) {
             return;
         }
         // The tracker sees only own-unit identities and costs; other sides'
@@ -341,7 +342,9 @@ impl OpeningHost {
         snapshot: &ActorSnapshot,
         runtime: &mut OpeningStrategicRuntime,
     ) -> Result<Vec<DecisionEvent>, AdapterError> {
-        let v2_enabled = runtime.config.posture_policy.as_ref().is_some_and(|model|
+        let v3_enabled = runtime.config.posture_policy.as_ref().is_some_and(|model|
+            model.feature_schema == ach_core::strategy_policy_v3::SCHEMA);
+        let v2_enabled = v3_enabled || runtime.config.posture_policy.as_ref().is_some_and(|model|
             model.feature_schema == ach_core::strategy_policy::STRATEGY_POLICY_SCHEMA_V2);
         if v2_enabled {
             let own: Vec<_> = snapshot.units.iter().filter_map(|unit|
@@ -618,7 +621,7 @@ impl OpeningHost {
             let (friendly_economy_count, friendly_combat_value,
                  visible_hostile_combat_count, visible_hostile_economy_count) =
                 strategy_observation_v2::actor_counts(snapshot, &self.siting.catalog);
-            runtime.controller.set_actor_observations_v2(snapshot.tick, ach_core::strategy_policy::StrategyActorObservationsV2 {
+            let mut observations = ach_core::strategy_policy::StrategyActorObservationsV2 {
                 net_metal_flow: self.income.metal - spend_rate,
                 friendly_economy_count,
                 friendly_combat_value,
@@ -626,7 +629,18 @@ impl OpeningHost {
                 visible_hostile_economy_count,
                 first_contact_tick: runtime.v2_first_contact,
                 recent_casualty_metal: runtime.v2_losses.recent_metal(snapshot.tick),
-            })?;
+            };
+            if v3_enabled {
+                let typed = strategy_observation_v2::hostile_counts_v3(snapshot, &self.siting.catalog);
+                observations.visible_hostile_economy_count = typed.economy;
+                runtime.controller.set_actor_observations_v3(snapshot.tick,
+                    ach_core::strategy_policy_v3::StrategyActorObservationsV3 {
+                        v2: observations, turrets: typed.turrets, mobile_combat: typed.mobile_combat,
+                        commander_seen: typed.commander_seen,
+                    })?;
+            } else {
+                runtime.controller.set_actor_observations_v2(snapshot.tick, observations)?;
+            }
         }
         let decision = runtime.controller.decide(macro_core::StrategicInput {
             tick: snapshot.tick,

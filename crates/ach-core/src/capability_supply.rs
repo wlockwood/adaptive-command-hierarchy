@@ -512,18 +512,30 @@ fn candidates(
 /// Alternatives are individually feasible; only recommendations share a shadow
 /// pool. Neither alternatives nor recommendations reserve or deliver anything.
 pub fn enumerate_supply(c: &SupplyContext<'_>, demands: &[SupplyDemand]) -> SupplyReport {
-    enumerate_supply_inner(c, demands, false)
+    enumerate_supply_inner(c, demands, false, &[])
+}
+/// Apply preference only to already feasible alternatives before shadow allocation.
+pub fn enumerate_supply_preferred(c: &SupplyContext<'_>, demands: &[SupplyDemand], preference: &[&str]) -> SupplyReport {
+    enumerate_supply_inner(c, demands, false, preference)
 }
 /// Actual original non-money pass, with complete vectors and original ordering.
 /// It does not create legal offers or recommend spending. Finish money once over
 /// these cached candidates; never call enumeration again for the same frame.
 pub fn prepare_supply(c: &SupplyContext<'_>, demands: &[SupplyDemand]) -> SupplyReport {
-    enumerate_supply_inner(c, demands, true)
+    enumerate_supply_inner(c, demands, true, &[])
+}
+/// Reorder a prepared non-money report before its ordinary money and shadow checks.
+pub fn prefer_supply_report(report: &mut SupplyReport, preference: &[&str]) {
+    for decision in &mut report.decisions {
+        decision.offers.sort_by_key(|offer| preference.iter().position(|name| *name == offer.key.definition)
+            .unwrap_or(preference.len()));
+    }
 }
 fn enumerate_supply_inner(
     c: &SupplyContext<'_>,
     demands: &[SupplyDemand],
     qualified_only: bool,
+    preference: &[&str],
 ) -> SupplyReport {
     let mut report = SupplyReport {
         schema: SUPPLY_SCHEMA.into(),
@@ -590,6 +602,10 @@ fn enumerate_supply_inner(
     let mut claimed = BTreeSet::new();
     for d in ordered {
         let mut decision = candidates(c, d, free, category, qualified_only);
+        if !preference.is_empty() {
+            decision.offers.sort_by_key(|offer| preference.iter().position(|name| *name == offer.key.definition)
+                .unwrap_or(preference.len()));
+        }
         if qualified_only {
             report.decisions.push(decision);
             continue;

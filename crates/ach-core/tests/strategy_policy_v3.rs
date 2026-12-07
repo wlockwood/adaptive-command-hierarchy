@@ -67,4 +67,118 @@ fn v3_model_validation_rejects_misordered_or_legacy_schemas() {
     assert!(validate_model(&model).is_err());
     let legacy = ach_core::strategy_policy::identity_model_v2().unwrap();
     assert!(validate_model(&legacy).is_err());
+    let mut model = identity_model().unwrap();
+    model.parameters[18] = 0.1;
+    assert!(validate_model(&model).is_err());
+}
+
+#[test]
+fn v3_identity_preserves_scripted_controller_and_requires_current_observations() {
+    use ach_core::{ResourceAmount, Tick, strategic_opening::*, strategy_policy::StrategyActorObservationsV2};
+    use ach_core::strategy_policy_v3::StrategyActorObservationsV3;
+    let mut scripted = StrategicController::new(StrategicOpeningConfig::default()).unwrap();
+    let mut actor = StrategicController::new(StrategicOpeningConfig {
+        doctrine_actuation: true, posture_policy: Some(identity_model().unwrap()),
+        ..Default::default()
+    }).unwrap();
+    for tick in [0, 150, 300, 450] {
+        let input = StrategicInput {
+            tick: Tick(tick), horizon: Tick(9000), stocks: ResourceAmount::new(130., 550.),
+            net_energy_flow: 4., lifetime_limit: ResourceAmount::new(3000., 15000.),
+            lifetime_used: ResourceAmount::new(900., 6000.),
+            baseline_charge: Some(ResourceAmount::new(900., 6000.)),
+            category_charges: Some(CategoryAmounts::default()), bootstrap_ready: true,
+            bootstrap_economy: None, defense_shortfall: Some(0.), raid_shortfall: Some(0.),
+            visible_opportunity: true, urgent_defense: false, anonymous_contacts: 0,
+        };
+        actor.set_actor_observations_v3(Tick(tick), StrategyActorObservationsV3 {
+            v2: StrategyActorObservationsV2 { net_metal_flow: 2., friendly_economy_count: 1,
+                friendly_combat_value: 100., visible_hostile_combat_count: 1,
+                visible_hostile_economy_count: 0, first_contact_tick: Some(Tick(0)),
+                recent_casualty_metal: 0. },
+            turrets: 0, mobile_combat: 0, commander_seen: true,
+        }).unwrap();
+        let expected = scripted.decide(input.clone()).unwrap();
+        let mut actual = actor.decide(input).unwrap();
+        let policy = actual.policy.take().unwrap();
+        assert_eq!(policy.action, policy.baseline);
+        assert!(!policy.applies_doctrine);
+        assert_eq!(policy.mask.len(), 5);
+        assert_eq!(policy.inputs_v3.as_ref().unwrap()[34], 1.);
+        let encoded = serde_json::to_vec(&policy).unwrap();
+        assert_eq!(serde_json::from_slice::<ach_core::strategy_policy::StrategyPolicyDecision>(&encoded).unwrap(), policy);
+        assert_eq!(expected, actual);
+    }
+}
+
+#[test]
+fn v3_overrides_apply_requested_doctrine_and_energy_preserves_military_capacity() {
+    use ach_core::{ResourceAmount, Tick, strategic_opening::*, strategy_policy::StrategyActorObservationsV2};
+    use ach_core::strategy_policy_v3::StrategyActorObservationsV3;
+    for action in 0..5 {
+        let mut model = identity_model().unwrap();
+        model.parameters[action * (INPUT_NAMES.len() + 1)] = 64.;
+        let mut actor = StrategicController::new(StrategicOpeningConfig {
+            doctrine_actuation: true, posture_policy: Some(model), ..Default::default()
+        }).unwrap();
+        actor.set_actor_observations_v3(Tick(0), StrategyActorObservationsV3 {
+            v2: StrategyActorObservationsV2 { net_metal_flow: 2., friendly_economy_count: 1,
+                friendly_combat_value: 100., visible_hostile_combat_count: 1,
+                visible_hostile_economy_count: 0, first_contact_tick: Some(Tick(0)),
+                recent_casualty_metal: 0. },
+            turrets: 1, mobile_combat: 0, commander_seen: false,
+        }).unwrap();
+        let input = StrategicInput {
+            tick: Tick(0), horizon: Tick(9000), stocks: ResourceAmount::new(130., 550.),
+            net_energy_flow: 4., lifetime_limit: ResourceAmount::new(3000., 15000.),
+            lifetime_used: ResourceAmount::new(900., 6000.),
+            baseline_charge: Some(ResourceAmount::new(900., 6000.)),
+            category_charges: Some(CategoryAmounts::default()), bootstrap_ready: true,
+            bootstrap_economy: None, defense_shortfall: Some(if action == 1 { 50. } else { 0. }),
+            raid_shortfall: Some(0.), visible_opportunity: true, urgent_defense: false, anonymous_contacts: 0,
+        };
+        let result = actor.decide(input).unwrap();
+        let policy = result.policy.unwrap();
+        assert_eq!(policy.action, action);
+        assert!(policy.applies_doctrine);
+        assert_eq!(actor.active_doctrine(), Some(action));
+        let intent = result.intent.unwrap();
+        assert_eq!(intent.doctrine_action, Some(action));
+        let profile = doctrine(action).unwrap();
+        assert_eq!((intent.defense_priority, intent.raid_priority), (profile.defense_priority, profile.raid_priority));
+        assert_eq!((intent.defense_demand_multiplier, intent.raid_demand_multiplier),
+                   (profile.defense_multiplier, profile.raid_multiplier));
+        assert!((intent.caps.military.metal - 2100. * profile.military_share).abs() < 1e-8);
+    }
+}
+
+#[test]
+fn v3_nonidentity_emergencies_apply_forced_defense_or_energy_doctrine() {
+    use ach_core::{ResourceAmount, Tick, strategic_opening::*, strategy_policy::StrategyActorObservationsV2};
+    use ach_core::strategy_policy_v3::StrategyActorObservationsV3;
+    for urgent in [false, true] {
+        let mut model = identity_model().unwrap();
+        model.parameters[0] = 1.;
+        let mut actor = StrategicController::new(StrategicOpeningConfig {
+            doctrine_actuation: true, posture_policy: Some(model), ..Default::default()
+        }).unwrap();
+        actor.set_actor_observations_v3(Tick(0), StrategyActorObservationsV3 {
+            v2: StrategyActorObservationsV2 { net_metal_flow: 0., friendly_economy_count: 0,
+                friendly_combat_value: 0., visible_hostile_combat_count: 0,
+                visible_hostile_economy_count: 0, first_contact_tick: None, recent_casualty_metal: 0. },
+            turrets: 0, mobile_combat: 0, commander_seen: false,
+        }).unwrap();
+        let result = actor.decide(StrategicInput {
+            tick: Tick(0), horizon: Tick(9000), stocks: ResourceAmount::new(100., 1.),
+            net_energy_flow: -10., lifetime_limit: ResourceAmount::new(1000., 10000.),
+            lifetime_used: ResourceAmount::default(), baseline_charge: Some(ResourceAmount::default()),
+            category_charges: Some(CategoryAmounts::default()), bootstrap_ready: true, bootstrap_economy: None,
+            defense_shortfall: Some(0.), raid_shortfall: Some(0.), visible_opportunity: false,
+            urgent_defense: urgent, anonymous_contacts: 0,
+        }).unwrap();
+        let expected = if urgent { 1 } else { 4 };
+        assert_eq!(actor.active_doctrine(), Some(expected));
+        assert!(result.policy.unwrap().applies_doctrine);
+        if !urgent { assert!((result.intent.unwrap().caps.military.metal - 350.).abs() < 1e-8); }
+    }
 }

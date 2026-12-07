@@ -911,7 +911,11 @@ impl OpeningHost {
             observed_at: s.tick,
             catalog_revision: runtime.catalog_revision,
         };
-        let report = supply::prepare_supply(&context, &demands);
+        let mut report = supply::prepare_supply(&context, &demands);
+        if let Some(action) = self.macro_planner.as_ref().and_then(|runtime| runtime.controller.active_doctrine()) {
+            let profile = ach_core::strategy_policy_v3::doctrine(action)?;
+            supply::prefer_supply_report(&mut report, profile.factory_preference);
+        }
         runtime.last_error = report.error;
         let complete = producer_scan_complete && runtime.omitted == omitted_before;
         Ok(Some(PreparedCapabilityFrame {
@@ -1122,7 +1126,13 @@ impl OpeningHost {
                 observed_at: s.tick,
                 catalog_revision: runtime.catalog_revision,
             };
-            let report = supply::enumerate_supply(&context, &demands);
+            let report = if let Some(action) = self.macro_planner.as_ref()
+                .and_then(|parent| parent.controller.active_doctrine()) {
+                let profile = ach_core::strategy_policy_v3::doctrine(action)?;
+                supply::enumerate_supply_preferred(&context, &demands, profile.factory_preference)
+            } else {
+                supply::enumerate_supply(&context, &demands)
+            };
             runtime.last_error = report.error;
             let mut appended = vec![];
             for decision in report.decisions {

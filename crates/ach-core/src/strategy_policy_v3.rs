@@ -1,6 +1,14 @@
 //! Versioned five-doctrine policy primitives. Runtime wiring is separate.
 use crate::{CoreError, policy::DensePolicy};
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct StrategyActorObservationsV3 {
+    pub v2: crate::strategy_policy::StrategyActorObservationsV2,
+    pub turrets: u32,
+    pub mobile_combat: u32,
+    pub commander_seen: bool,
+}
+
 pub const SCHEMA: &str = "ach-strategy-policy-v3";
 pub const ACTION_NAMES: [&str; 5] = [
     "eco_boom", "fortify_defense", "raider_pressure", "siege_push", "energy_stabilize",
@@ -94,6 +102,12 @@ pub fn validate_model(model: &DensePolicy) -> Result<(), CoreError> {
     if model.feature_schema != SCHEMA || model.input_names != INPUT_NAMES
         || model.action_names != ACTION_NAMES || !matches!(model.hidden, 0 | 16 | 32) {
         return Err(CoreError::UnsupportedSchema);
+    }
+    let rows = if model.hidden == 0 { ACTION_NAMES.len() } else { model.hidden };
+    let width = INPUT_NAMES.len() + 1;
+    if (0..rows).any(|row| [17, 18, 19, 20, 35].into_iter()
+        .any(|feature| model.parameters[row * width + 1 + feature] != 0.)) {
+        return Err(CoreError::InvalidInput);
     }
     Ok(())
 }

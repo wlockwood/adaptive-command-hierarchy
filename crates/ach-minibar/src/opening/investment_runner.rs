@@ -115,6 +115,13 @@ impl InvestmentRuntime {
     }
 }
 
+fn doctrine_offer_index(offers: &[crate::opening::EconomicConstructionOffer], action: usize) -> Option<usize> {
+    let profile = ach_core::strategy_policy_v3::doctrine(action).ok()?;
+    profile.construction_preference.iter().find_map(|definition|
+        offers.iter().position(|offer| offer.definition == *definition))
+        .or_else(|| (!offers.is_empty()).then_some(0))
+}
+
 impl OpeningHost {
     pub(super) fn choose_investment_offer(
         &mut self,
@@ -123,8 +130,10 @@ impl OpeningHost {
         offers: &[crate::opening::EconomicConstructionOffer],
         busy: &BTreeSet<UnitId>,
     ) -> Result<Option<usize>, AdapterError> {
+        let doctrine_choice = self.macro_planner.as_ref().and_then(|runtime| runtime.controller.active_doctrine())
+            .and_then(|action| doctrine_offer_index(offers, action));
         let Some(config) = self.investment.config.as_ref() else {
-            return Ok((!offers.is_empty()).then_some(0));
+            return Ok(doctrine_choice.or_else(|| (!offers.is_empty()).then_some(0)));
         };
         let decision_limit = if self.investment.multiwave {
             super::multiwave::INVESTMENT_RECORD_LIMIT
@@ -256,8 +265,23 @@ impl OpeningHost {
                     &mut self.investment.rng)?;
             }
         }
+        if let Some(index) = doctrine_choice {
+            let action = policy::InvestmentClass::from_definition(&offers[index].definition)
+                .ok_or_else(|| err("unsupported doctrine investment offer"))?.action();
+            if row.mask[action] {
+                let mut logits = [0.; policy::ACTION_COUNT];
+                logits[action] = 1.;
+                row = policy::decide_with_logits(&context, &logits, PolicyBehavior::Greedy,
+                    &mut self.investment.rng)?;
+            }
+        }
         let index = if row.action == policy::ACTION_DEFER {
             None
+        } else if doctrine_choice.is_some_and(|index| {
+            policy::InvestmentClass::from_definition(&offers[index].definition)
+                .is_some_and(|class| class.action() == row.action)
+        }) {
+            doctrine_choice
         } else {
             Some(
                 offers
@@ -349,6 +373,48 @@ mod tests {
                 escort_value: 0.,
             },
         }
+    }
+    #[test]
+    fn doctrine_selects_among_existing_legal_construction_offers() {
+        let offers = vec![offer("armllt"), offer("armmex"), offer("armsolar")];
+        assert_eq!(doctrine_offer_index(&offers, 0), Some(1));
+        assert_eq!(doctrine_offer_index(&offers, 1), Some(0));
+        assert_eq!(doctrine_offer_index(&offers, 4), Some(2));
+        assert_eq!(doctrine_offer_index(&offers[1..], 1), Some(0));
+        assert_eq!(doctrine_offer_index(&[], 0), None);
+    }
+    #[test]
+    fn doctrine_choice_reaches_the_real_teacher_hook_and_records_the_selected_job() {
+        use ach_core::strategic_opening::{StrategicInput, StrategicOpeningConfig, CategoryAmounts};
+        use ach_core::strategy_policy::StrategyActorObservationsV2;
+        use ach_core::strategy_policy_v3::StrategyActorObservationsV3;
+        let mut host = host(true);
+        let mut snapshot = ActorSnapshot::empty(0, Tick(2070), Point2::new(4096., 4096.));
+        snapshot.resources = forecast().stocks;
+        let mut model = ach_core::strategy_policy_v3::identity_model().unwrap();
+        model.parameters[4 * (ach_core::strategy_policy_v3::INPUT_NAMES.len() + 1)] = 64.;
+        let mut parent = super::super::strategic_runner::OpeningStrategicRuntime::new(StrategicOpeningConfig {
+            doctrine_actuation: true, posture_policy: Some(model), ..Default::default()
+        }).unwrap();
+        parent.controller.set_actor_observations_v3(snapshot.tick, StrategyActorObservationsV3 {
+            v2: StrategyActorObservationsV2 { net_metal_flow: 1., friendly_economy_count: 1,
+                friendly_combat_value: 0., visible_hostile_combat_count: 0, visible_hostile_economy_count: 0,
+                first_contact_tick: None, recent_casualty_metal: 0. },
+            turrets: 0, mobile_combat: 0, commander_seen: false,
+        }).unwrap();
+        parent.controller.decide(StrategicInput {
+            tick: snapshot.tick, horizon: Tick(9000), stocks: snapshot.resources, net_energy_flow: 1.,
+            lifetime_limit: ResourceAmount::new(3000., 15000.), lifetime_used: ResourceAmount::default(),
+            baseline_charge: Some(ResourceAmount::default()), category_charges: Some(CategoryAmounts::default()),
+            bootstrap_ready: true, bootstrap_economy: None, defense_shortfall: Some(0.), raid_shortfall: Some(0.),
+            visible_opportunity: false, urgent_defense: false, anonymous_contacts: 0,
+        }).unwrap();
+        host.macro_planner = Some(parent);
+        let offers = vec![offer("armmex"), offer("armwin"), offer("armsolar")];
+        let selected = host.choose_investment_offer(&snapshot, &forecast(), &offers, &BTreeSet::new()).unwrap();
+        assert_eq!(selected, Some(2));
+        host.investment.attach_job(JobId(42));
+        assert_eq!(host.investment.decisions.last().unwrap().job, Some(JobId(42)));
     }
     #[test]
     fn teacher_hook_preserves_actual_baseline_order_and_records_masks_and_job() {

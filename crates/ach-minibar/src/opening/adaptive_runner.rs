@@ -2,6 +2,9 @@
 use super::*;
 use ach_core::build_priority::*;
 
+fn doctrine_power_override(doctrine: Option<usize>, existing: Option<bool>) -> Option<bool> {
+    if doctrine == Some(4) { Some(true) } else { existing }
+}
 
 pub(super) struct PreparedEconomicPrefix {
     pub(super) cfg: super::super::AdaptiveEconomyConfig,
@@ -476,6 +479,8 @@ impl OpeningHost {
             else {self.resource_coupled_power_forecasts_omitted = self.resource_coupled_power_forecasts_omitted.saturating_add(1);}
             suppress.then_some(false)
         } else { None };
+        let power_override = doctrine_power_override(self.macro_planner.as_ref()
+            .and_then(|runtime| runtime.controller.active_doctrine()), power_override);
         let losses = self.lost_sites.values().cloned().collect::<Vec<_>>();
         let eligible_nodes = cfg.observed_expansion_sites.then(|| {
             self.siting
@@ -630,7 +635,9 @@ impl OpeningHost {
             if egress.allowed {
                 legal.push(offer);
                 ordinary_parent.push(ordinary_allowed);
-                if !whole_job && !self.investment.enabled() {
+                let doctrine_active = self.macro_planner.as_ref()
+                    .is_some_and(|runtime| runtime.controller.active_doctrine().is_some());
+                if !whole_job && !self.investment.enabled() && !doctrine_active {
                     break;
                 }
             }
@@ -1444,6 +1451,13 @@ impl OpeningHost {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn energy_doctrine_requests_power_even_when_normal_forecast_suppresses_it() {
+        assert_eq!(doctrine_power_override(Some(4), Some(false)), Some(true));
+        assert_eq!(doctrine_power_override(Some(1), Some(false)), Some(false));
+        assert_eq!(doctrine_power_override(None, None), None);
+    }
     fn host() -> OpeningHost {
         let root =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/bar-opening/expansion");

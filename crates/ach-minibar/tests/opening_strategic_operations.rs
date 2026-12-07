@@ -164,6 +164,7 @@ fn intent(defense_first: bool) -> StrategicIntent {
         raid_priority: if defense_first { 80 } else { 200 },
         defense_demand_multiplier: 1.,
         raid_demand_multiplier: 1.,
+        doctrine_action: None,
         caps: CategoryAmounts::default(),
     }
 }
