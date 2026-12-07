@@ -15,6 +15,16 @@ from tools.strategy_v3_preregistration import geometry_identity
 
 
 class DiscoveryTests(unittest.TestCase):
+    def test_nested_case_discovery_preserves_case_references(self):
+        from tools.audit_strategy_v3_nested_cases import inspect
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'report.json'
+            path.write_text(json.dumps({'report': {'cases': [{'map': 'other.json'}]}}))
+            result, error = inspect(str(path), path.stat().st_size, path.stat().st_mtime_ns)
+            self.assertIsNone(error)
+            self.assertEqual(result['nested_cases'], 1)
+            self.assertEqual(result['references'], [{'field': 'map', 'reference': 'other.json'}])
+
     def test_large_legacy_replay_requires_root_dimensions_and_schema(self):
         head = b'{\n  "decisions": ['
         tail = b']\n  ],\n  "map_size": {"x": 3072, "z": 1536},\n  "name": "case",\n  "schema_version": 1,\n  "seed": 31\n}'
