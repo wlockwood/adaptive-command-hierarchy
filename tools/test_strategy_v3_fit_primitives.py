@@ -66,6 +66,9 @@ class V3FitTests(unittest.TestCase):
         self.assertEqual(set(selected['architectures']), {0, 16, 32})
         self.assertEqual(selected['selected_hidden'], min(
             selected['architectures'], key=lambda h: selected['architectures'][h]['selected']['best_loss']))
+        checkpoint = v3.fit_selected(rows, selected, seed=3)
+        self.assertEqual(checkpoint['hidden'], selected['selected_hidden'])
+        self.assertTrue(np.all(np.asarray(checkpoint['parameters'])[v3.current_indices(checkpoint['hidden'])] == 0))
 
     def test_dataset_refuses_case_without_a_comparable_pair(self):
         x = [0.] * 37; x[21] = 1.

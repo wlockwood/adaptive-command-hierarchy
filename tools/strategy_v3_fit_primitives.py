@@ -56,6 +56,19 @@ def export(model):
             'hidden': hidden, 'parameters': model.tolist()}
 
 
+def fixed_preferences(identity):
+    from tools.strategy_v3_scout_gate import DOCTRINES
+    expected = export(initialize(0, 0))
+    if identity != expected:
+        raise ValueError('v3 fixed arms require the exact linear identity')
+    actors = {}
+    for action, name in enumerate(DOCTRINES):
+        parameters = identity['parameters'].copy()
+        parameters[action * (INPUTS + 1)] = 64.
+        actors[name] = dict(identity, parameters=parameters)
+    return actors
+
+
 def logits(model, x):
     hidden = _dimensions(model)
     if x.ndim != 2 or x.shape[1] != INPUTS or not np.isfinite(x).all():
@@ -203,3 +216,22 @@ def select_architecture(rows, seed, max_epochs, patience, interval=10,
                      for hidden in (0, 16, 32)}
     winner = min(architectures, key=lambda hidden: architectures[hidden]['selected']['best_loss'])
     return {'architectures': architectures, 'selected_hidden': winner}
+
+
+def fit_selected(rows, selection, seed):
+    """Fit only the CV winner on audited training examples and export it."""
+    architectures = selection['architectures']
+    if set(architectures) != {0, 16, 32}:
+        raise ValueError('selection must contain all three v3 architectures')
+    winner = min(architectures, key=lambda hidden: architectures[hidden]['selected']['best_loss'])
+    if selection['selected_hidden'] != winner:
+        raise ValueError('selected architecture does not match cross-validation')
+    chosen = architectures[winner]['selected']
+    epochs, l2, rate = chosen['chosen_epoch'], chosen['l2'], chosen['learning_rate']
+    if (type(epochs) is not int or epochs < 0 or l2 not in (.001, .01, .05, .2)
+            or rate not in (.01, .03)):
+        raise ValueError('invalid selected training settings')
+    optimizer = Optimizer(dataset(rows), winner, seed, l2, rate)
+    for _ in range(epochs):
+        optimizer.step()
+    return export(optimizer.model)

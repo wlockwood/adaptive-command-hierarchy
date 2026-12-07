@@ -7,6 +7,35 @@ from tools import ach_multiregime_all_pairs as fit
 
 
 class AllPairsTests(unittest.TestCase):
+    def test_v3_scout_audit_refuses_a_claim_without_fresh_audit_output(self):
+        with self.assertRaises(ValueError):
+            fit.audit_v3_scout_gate({'schema': 'ach-strategy-v3-scout-gate-v1',
+                                     'oracle': {'passed': True},
+                                     'observability': {'passed': True}}, None)
+
+    def test_v3_fit_selects_one_actor_only_from_complete_balanced_training_rows(self):
+        from tools.strategy_v3_scout_gate import REGIMES
+        rows = []
+        for regime_index, regime in enumerate(REGIMES):
+            for variant in range(4):
+                n = regime_index * 4 + variant
+                features = [0.] * 37; features[21] = 1.; features[32] = regime_index / 4
+                case = {'case_id': str(n), 'geometry': str(n), 'seed': n,
+                        'split': 'training', 'regime': regime}
+                rows.append((case, [(features, [True] * 5, [0., 0., 1., 2., 3., 4.])]))
+        result, actor = fit.fit_v3_rows(rows, 3, 2, 2, interval=1,
+                                        l2_values=(.01,), learning_rates=(.01,))
+        self.assertEqual(actor['hidden'], result['selected_hidden'])
+        self.assertEqual(set(result['architectures']), {0, 16, 32})
+        with self.assertRaises(ValueError):
+            fit.fit_v3_rows(rows[:-1], 3, 2, 2, interval=1)
+
+    def test_v3_capture_actor_set_has_five_fixed_doctrines_and_identity(self):
+        from tools.run_unfiltered_strategy_training import capture_actors
+        actors = capture_actors('v3')
+        self.assertEqual(set(actors), set(fit.ARM_NAMES_V3) | {'identity'})
+        self.assertIsNone(actors['baseline'][0])
+        self.assertEqual(actors['identity'][0]['feature_schema'], 'ach-strategy-policy-v3')
     def test_v2_wide_models_preserve_identity_and_frozen_current_weights(self):
         data = self.data()
         data['x'] = np.column_stack((data['x'], np.zeros((2, 7))))
@@ -175,6 +204,23 @@ class AllPairsTests(unittest.TestCase):
         data = self.data(); data['mask'][0, 0] = False
         with self.assertRaises(ValueError): fit.loss(fit.initialize(0, 1), data)
 
+    def test_v3_matched_examples_include_all_six_scores_and_identity_polls(self):
+        from tools import strategy_v3_fit_primitives as v3
+        identity = v3.export(v3.initialize(0, 0))
+        models = {'identity': identity, **v3.fixed_preferences(identity)}
+        x = [0.] * 37; x[21] = 1.
+        poll = {'inputs': x[:25], 'inputs_v3': x, 'mask': [True] * 5, 'action': 0, 'baseline': 0}
+        raw = {'sides': [{'side': 0, 'macro_strategy': {'decisions': [{'policy': poll}]},
+                          'capability_supply': {'observed_delivery': {'source_trace': {'events': []}}}}]}
+        summaries = {name: {key: [] for key in fit.PARITY_FIELDS} for name in fit.ARM_NAMES_V3}
+        for i, name in enumerate(fit.ARM_NAMES_V3): summaries[name]['score'] = float(i)
+        summaries['identity'] = dict(summaries['baseline'], strategy_overrides=0)
+        raw_arms = {name: deepcopy(raw) for name in (*fit.ARM_NAMES_V3, 'identity')}
+        with patch.object(fit, 'integrity', return_value=True):
+            examples = fit.matched_examples(raw_arms, summaries, models)
+        self.assertEqual(examples[0][0], x)
+        self.assertEqual(examples[0][2], [0., 1., 2., 3., 4., 5.])
+
     def test_arm_scenarios_are_bound_to_one_registered_case(self):
         source = {'name': 'case', 'seed': 9, 'map_path': 'map.json', 'catalog_path': 'catalog.json',
                   'macro_strategy_per_side': [{}, None]}
@@ -188,6 +234,25 @@ class AllPairsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             fit.bind_scenarios(raws, scenarios, source, 'pinned-map', 'pinned-catalog')
 
+    def test_v3_scenarios_require_the_opt_in_flag_on_each_actor(self):
+        from tools import strategy_v3_fit_primitives as v3
+        source = {'name': 'case', 'seed': 9, 'map_path': 'map.json', 'catalog_path': 'catalog.json',
+                  'macro_strategy_per_side': [{}, None]}
+        identity = v3.export(v3.initialize(0, 0))
+        actors = {'baseline': None, 'identity': identity, **v3.fixed_preferences(identity)}
+        scenarios, raws = {}, {}
+        for name in (*fit.ARM_NAMES_V3, 'identity'):
+            scenario = deepcopy(source)
+            scenario.update(name=f'case [{name}]', map_path='pinned-map', catalog_path='pinned-catalog',
+                            operations_policy_per_side=[None, None])
+            if actors[name] is not None:
+                scenario['macro_strategy_per_side'][0].update(posture_policy=actors[name], doctrine_actuation=True)
+            scenarios[name] = scenario; raws[name] = {'name': scenario['name'], 'seed': 9}
+        fit.bind_scenarios(raws, scenarios, source, 'pinned-map', 'pinned-catalog', fit.ARM_NAMES_V3)
+        scenarios['siege_push']['macro_strategy_per_side'][0]['doctrine_actuation'] = False
+        with self.assertRaises(ValueError):
+            fit.bind_scenarios(raws, scenarios, source, 'pinned-map', 'pinned-catalog', fit.ARM_NAMES_V3)
+
     def test_registration_requires_every_predeclared_arm_and_case(self):
         cases = [f'case-{i}' for i in range(16)]
         reservation = {'schema': 'ach-strategy-unfiltered-reservation-v1', 'manifest_sha256': 'hash',
@@ -197,6 +262,17 @@ class AllPairsTests(unittest.TestCase):
                    'registered': 80, 'sealed_calls': 0}
         fit.validate_registration(cases, 'hash', reservation, receipt)
         del receipt['completed'][cases[0]]
+        with self.assertRaises(ValueError): fit.validate_registration(cases, 'hash', reservation, receipt)
+
+    def test_v3_registration_requires_all_seven_arms_for_every_case(self):
+        cases = [f'case-{i}' for i in range(16)]
+        reservation = {'schema': 'ach-strategy-unfiltered-reservation-v1', 'manifest_sha256': 'hash',
+                       'cases': cases, 'arms': list(fit.ARM_NAMES_V3) + ['identity'], 'sealed_calls': 0}
+        receipt = {'schema': 'ach-strategy-unfiltered-native-v1', 'manifest_sha256': 'hash',
+                   'completed': {case: {} for case in cases}, 'failed': {}, 'scheduled': 112,
+                   'registered': 112, 'sealed_calls': 0}
+        fit.validate_registration(cases, 'hash', reservation, receipt)
+        receipt['registered'] -= 1
         with self.assertRaises(ValueError): fit.validate_registration(cases, 'hash', reservation, receipt)
 
     def test_loader_rejects_changed_reservation_before_reading_games(self):

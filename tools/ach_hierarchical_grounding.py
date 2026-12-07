@@ -434,7 +434,7 @@ def summarize(result_path, scenario, output):
                 operations_choices=sum(sum(event["mask"]) > 1 for event in policy_events),
                 investment_choices=sum(sum(event["mask"]) > 1 for event in side.get("investment_decisions", [])),
                 strategy_choices=sum(sum(event["mask"]) > 1 for event in postures),
-                strategy_overrides=sum(event["action"] != event["baseline"] for event in postures),
+                strategy_overrides=sum(event["action"] != event["baseline"] or event.get("applies_doctrine", False) for event in postures),
                 strategy_records_truncated=macro.get("records_truncated", False),
                 audit=audit, result=str(result_path))
 
@@ -510,6 +510,8 @@ def strategy_arm(frozen, arm, actors):
     if side is None or side.get("posture_policy") is not None:
         raise ValueError("Strategy evaluation requires a scripted side-0 macro controller")
     trained = dict(side, posture_policy=strategy) if strategy is not None else side
+    if strategy is not None and strategy.get('feature_schema') == 'ach-strategy-policy-v3':
+        trained['doctrine_actuation'] = True
     return dict(frozen, name=f"{frozen['name']} [{arm}]",
                 macro_strategy_per_side=[trained, opponent],
                 operations_policy_per_side=[operations, None], temporal_scoring=TEMPORAL_SCORING)

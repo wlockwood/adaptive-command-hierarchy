@@ -9,6 +9,14 @@ from tools import ach_hierarchical_grounding as grounding
 
 
 class StrategyGroundingTests(unittest.TestCase):
+    def test_v3_strategy_arm_opts_in_without_changing_baseline(self):
+        from tools import strategy_v3_fit_primitives as v3
+        scenario = {'name': 'case', 'macro_strategy_per_side': [{'assignment': 'economy_first'}, None]}
+        model = v3.export(v3.initialize(0, 0))
+        baseline = grounding.strategy_arm(scenario, 'baseline', (None, None))
+        active = grounding.strategy_arm(scenario, 'identity', (model, None))
+        self.assertNotIn('doctrine_actuation', baseline['macro_strategy_per_side'][0])
+        self.assertTrue(active['macro_strategy_per_side'][0]['doctrine_actuation'])
     def row(self):
         return {
             arm: dict(score=score, audit={"disposition": "verified"}, casualties=0,

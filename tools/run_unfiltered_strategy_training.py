@@ -13,6 +13,12 @@ from tools.ach_multiregime_all_pairs import ARM_NAMES, ARM_NAMES_V2, validate_sc
 
 
 def capture_actors(schema):
+    if schema == 'v3':
+        from tools import strategy_v3_fit_primitives as v3
+        identity = v3.export(v3.initialize(0, 0))
+        return {'baseline': (None, None),
+                **{name: (actor, None) for name, actor in v3.fixed_preferences(identity).items()},
+                'identity': (identity, None)}
     identity = fit.export(fit.initialize(0, 0, schema))
     fixed = grounding.strategy_posture_preferences(identity)
     names = ARM_NAMES_V2 if schema == 'v2' else ARM_NAMES

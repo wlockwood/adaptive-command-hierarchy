@@ -21,6 +21,7 @@ except ModuleNotFoundError:
 
 ARM_NAMES = ('baseline', 'expand_economy', 'reinforce_defense', 'apply_pressure')
 ARM_NAMES_V2 = (*ARM_NAMES, 'recover_energy')
+ARM_NAMES_V3 = ('baseline', 'eco_boom', 'fortify_defense', 'raider_pressure', 'siege_push', 'energy_stabilize')
 PARITY_FIELDS = ('score', 'temporal_score', 'successful_objectives', 'casualties', 'casualty_metal',
                  'resource_violations', 'unresolved_objective_targets', 'unserved_requests')
 
@@ -148,6 +149,107 @@ def validate_scout_gate(gate, audit_dir=None):
     return cases
 
 
+def audit_v3_scout_gate(gate, audit_dir):
+    """Recompute a complete v3 scout; this alone never authorizes training."""
+    from tools import ach_hierarchical_grounding as grounding
+    from tools import ach_multiwave_census as census
+    from tools import ach_multiregime_strategy as panel
+    from tools import strategy_v3_fit_primitives as v3
+    from tools import strategy_v3_observability as observability
+    from tools import strategy_v3_scout_gate as scout
+
+    if gate.get('schema') != 'ach-strategy-v3-scout-gate-v1' or audit_dir is None:
+        raise ValueError('a fresh v3 scout audit is required')
+    for key in ('manifest', 'receipt'):
+        if base.sha(gate[key]) != gate[key + '_sha256']:
+            raise ValueError('v3 scout evidence changed')
+    receipt = base.read(gate['receipt'])
+    if (receipt['manifest_sha256'] != gate['manifest_sha256'] or receipt['scheduled'] != 56
+            or receipt['registered'] != 56 or receipt['sealed_calls'] != 0
+            or receipt['failed'] or len(receipt['completed']) != 8):
+        raise ValueError('v3 scout native registration is incomplete')
+    for name, digest in {**receipt['artifacts'], **receipt['native_ledgers']}.items():
+        if base.sha(name) != digest:
+            raise ValueError('v3 scout native evidence changed')
+    manifest = Path(gate['manifest']); cases, pins = census.load_corpus(manifest)
+    if set(cases) != set(receipt['completed']) or len(cases) != 8:
+        raise ValueError('v3 scout manifest and registered cases differ')
+    reservation_path = Path(gate['receipt']).parent / 'reservation.json'
+    if base.sha(reservation_path) != receipt['reservation_sha256']:
+        raise ValueError('v3 scout reservation changed')
+    reservation = base.read(reservation_path)
+    if (reservation['manifest_sha256'] != gate['manifest_sha256'] or reservation['calls'] != 56
+            or reservation['sealed_calls'] != 0 or len(reservation['cases']) != 8
+            or set(reservation['cases']) != set(cases)
+            or reservation['arms'] != list(scout.ARMS)):
+        raise ValueError('v3 scout reservation does not bind all seven arms')
+    identity = v3.export(v3.initialize(0, 0))
+    actors = {'baseline': None, 'identity': identity, **v3.fixed_preferences(identity)}
+    rows, observations = [], []
+    for name in sorted(cases):
+        case = cases[name]; ref = receipt['completed'][name]
+        if base.sha(ref['result']) != ref['sha256']:
+            raise ValueError('v3 scout result changed')
+        result_path = Path(ref['result']); result = base.read(result_path)
+        if result['case_id'] != name or set(result['arms']) != set(scout.ARMS):
+            raise ValueError('v3 scout case does not contain all seven arms')
+        matrix_path = result_path.parent / 'matrix/matrix.json'
+        contract_path = matrix_path.parent / 'qualification.json'
+        ledger = matrix_path.parent / 'qualification.ledger.jsonl'
+        native = result['native']; contract = base.read(contract_path); matrix = base.read(matrix_path)[name]
+        if (base.sha(contract_path) != native['qualification_sha256']
+                or base.sha(ledger) != native['native_ledger_sha256']
+                or receipt['native_ledgers'].get(str(ledger)) != base.sha(ledger)
+                or native['native_calls'] != 7 or native['opening_sha256'] != receipt['binary_sha256']
+                or contract['max_calls'] != 7 or contract['max_captures'] != 0
+                or contract['matrix_sha256'] != base.sha(matrix_path) or set(matrix) != set(scout.ARMS)):
+            raise ValueError('v3 scout matrix contract does not bind seven games')
+        identity_hash = 14695981039346656037
+        for byte in contract_path.read_bytes():
+            identity_hash = ((identity_hash ^ byte) * 1099511628211) & ((1 << 64) - 1)
+        entries = [json.loads(line) for line in ledger.read_text(encoding='utf-8-sig').splitlines()]
+        if (len(entries) != 7 or {entry['case'] for entry in entries} != {f'{name} [{a}]' for a in scout.ARMS}
+                or any(entry.get('call') != index or entry.get('recorded_before_execution') is not True
+                       or entry.get('stage') != 'C' or entry.get('max_ticks') != 18000
+                       or entry.get('full_capture') is not False
+                       or entry.get('qualification_identity') != f'fnv1a64:{identity_hash:016x}'
+                       for index, entry in enumerate(entries, 1))):
+            raise ValueError('v3 scout ledger does not preregister seven games')
+        raw, reduced = {}, {}
+        for arm in scout.ARMS:
+            summary = result['arms'][arm]; raw_path = Path(summary['result'])
+            scenario_path = raw_path.parent.parent / 'scenario.json'; scenario = base.read(scenario_path)
+            if any(receipt['artifacts'].get(str(path)) != base.sha(path) for path in (raw_path, scenario_path)):
+                raise ValueError('v3 scout arm is not bound to its native receipt')
+            expected = grounding.strategy_arm(case['scenario'], arm, (actors[arm], None))
+            if scenario != expected or matrix[arm]['sha256'] != base.sha(scenario_path):
+                raise ValueError('v3 scout arm differs from its registered scenario')
+            verify_native_snapshots(raw_path, matrix[arm]['sha256'], native['qualification_sha256'],
+                                    case['meta']['map_sha256'], case['meta']['catalog_sha256'])
+            folder = Path(audit_dir) / name / arm; folder.mkdir(parents=True, exist_ok=False)
+            verify_summary(summary, grounding.summarize(raw_path, scenario, folder))
+            raw[arm] = base.read(raw_path)
+            reduced[arm] = panel.native_arm(raw[arm], summary, require_policy=arm != 'baseline',
+                                            policy=actors[arm], require_verified=True)
+        parity = (identity_projection(raw['baseline']) == identity_projection(raw['identity'])
+                  and result['arms']['identity']['strategy_overrides'] == 0
+                  and all(result['arms']['baseline'][key] == result['arms']['identity'][key]
+                          for key in PARITY_FIELDS))
+        rows.append({'case_id': name, 'regime': case['meta']['regime'], 'family': case['meta']['family'],
+                     'identity_parity': parity, 'arms': reduced})
+        side = next(side for side in raw['identity']['sides'] if side['side'] == 0)
+        observations.append({'case_id': name, 'regime': case['meta']['regime'], 'geometry': case['geometry'],
+                             'polls': [decision['policy'] for decision in side['macro_strategy']['decisions']
+                                       if decision.get('policy')]})
+    census.verify_pins(pins)
+    oracle = scout.oracle_gate(rows); observed = observability.evaluate(observations)
+    if not oracle['passed'] or not observed['passed']:
+        raise ValueError('recomputed v3 scout oracle or observability gate failed')
+    if oracle != gate['oracle'] or observed != gate['observability']:
+        raise ValueError('v3 scout gate differs from recomputed native evidence')
+    return cases
+
+
 def validate_v2_probe(probe, manifest_hash, receipt_hash):
     if (probe.get('schema') != 'ach-strategy-v2-separability-v1'
             or probe.get('status') != 'passed'
@@ -186,7 +288,9 @@ def validate_v2_probe_protocol(probe):
 def validate_registration(cases, manifest_hash, reservation, receipt):
     """Fail closed if any predeclared game is missing or extra."""
     registered_arms = reservation.get('arms')
-    arms = (*ARM_NAMES_V2, 'identity') if registered_arms == list(ARM_NAMES_V2) + ['identity'] else (*ARM_NAMES, 'identity')
+    arms = ((*ARM_NAMES_V3, 'identity') if registered_arms == list(ARM_NAMES_V3) + ['identity']
+            else (*ARM_NAMES_V2, 'identity') if registered_arms == list(ARM_NAMES_V2) + ['identity']
+            else (*ARM_NAMES, 'identity'))
     calls = len(cases) * len(arms)
     if (len(cases) != 16 or len(set(cases)) != 16
             or reservation.get('schema') != 'ach-strategy-unfiltered-reservation-v1'
@@ -227,6 +331,9 @@ def bind_scenarios(raw_arms, scenarios, source_scenario, map_path, catalog_path,
         if raw['seed'] != expected['seed']:
             raise ValueError('native arm seed differs from registered case')
         model = scenario['macro_strategy_per_side'][0].pop('posture_policy', None)
+        if model is not None and model.get('feature_schema') == 'ach-strategy-policy-v3':
+            if scenario['macro_strategy_per_side'][0].pop('doctrine_actuation', None) is not True:
+                raise ValueError('v3 actor lacks doctrine actuation')
         if scenario != expected:
             raise ValueError('native arm scenario differs from registered case')
         if name == 'baseline':
@@ -240,17 +347,23 @@ def bind_scenarios(raw_arms, scenarios, source_scenario, map_path, catalog_path,
 def matched_examples(raw_arms, summaries, models):
     """Use identity polls after parity; caller must verify matched-case provenance."""
     feature_schema = models['identity']['feature_schema']
-    if feature_schema not in ('ach-strategy-policy-v1', 'ach-strategy-policy-v2'):
+    if feature_schema not in ('ach-strategy-policy-v1', 'ach-strategy-policy-v2', 'ach-strategy-policy-v3'):
         raise ValueError('unsupported identity schema')
-    schema = 'v2' if feature_schema.endswith('-v2') else 'v1'
-    identity = base.export(base.initialize(0, 0, schema))
-    expected = base.strategy_posture_preferences(identity)
-    arm_names = ARM_NAMES_V2 if 'recover_energy' in summaries else ARM_NAMES
+    schema = feature_schema[-2:]
+    if schema == 'v3':
+        from tools import strategy_v3_fit_primitives as v3
+        identity = v3.export(v3.initialize(0, 0))
+        expected = v3.fixed_preferences(identity)
+        arm_names = ARM_NAMES_V3
+    else:
+        identity = base.export(base.initialize(0, 0, schema))
+        expected = base.strategy_posture_preferences(identity)
+        arm_names = ARM_NAMES_V2 if 'recover_energy' in summaries else ARM_NAMES
     if models['identity'] != identity or any(models[name] != expected[name] for name in arm_names[1:]):
         raise ValueError('unexpected identity or fixed-posture checkpoint')
     for name in (*arm_names, 'identity'):
         if not integrity(raw_arms[name], summaries[name], require_policy=name != 'baseline',
-                         policy=models.get(name)):
+                         policy=models.get(name), **({'require_verified': True} if schema == 'v3' else {})):
             raise ValueError('invalid native arm: ' + name)
     baseline, control = summaries['baseline'], summaries['identity']
     if any(baseline[field] != control[field] for field in PARITY_FIELDS) or control['strategy_overrides'] != 0:
@@ -267,10 +380,14 @@ def matched_examples(raw_arms, summaries, models):
         if not poll or sum(poll['mask']) < 2:
             continue
         baseline_action = poll['baseline']
-        if (poll['action'] != baseline_action or poll['inputs'][21:25] !=
-                [int(i == baseline_action) for i in range(4)]):
+        anchors = ([poll['inputs_v3'][i] for i in (21, 22, 23, 36, 24)]
+                   if schema == 'v3' else poll['inputs'][21:25])
+        if (poll['action'] != baseline_action or anchors !=
+                [int(i == baseline_action) for i in range(5 if schema == 'v3' else 4)]
+                or poll.get('applies_doctrine', False)):
             raise ValueError('identity poll does not follow the scripted action')
-        examples.append((poll['inputs_v2'] if schema == 'v2' else poll['inputs'], poll['mask'], scores))
+        examples.append((poll['inputs_v3'] if schema == 'v3' else
+                         poll['inputs_v2'] if schema == 'v2' else poll['inputs'], poll['mask'], scores))
     if not examples:
         raise ValueError('identity control has no free polls')
     return examples
@@ -303,7 +420,8 @@ def load_cases(manifest_path, receipt_path, audit_dir=None):
         raise ValueError('reservation hash mismatch')
     reservation = base.read(reservation_path)
     validate_registration([case['case_id'] for case in cases], digest, reservation, receipt)
-    arm_names = ARM_NAMES_V2 if reservation['arms'] == list(ARM_NAMES_V2) + ['identity'] else ARM_NAMES
+    arm_names = (ARM_NAMES_V3 if reservation['arms'] == list(ARM_NAMES_V3) + ['identity']
+                 else ARM_NAMES_V2 if reservation['arms'] == list(ARM_NAMES_V2) + ['identity'] else ARM_NAMES)
     if (receipt['binary_sha256'] != reservation['binary_sha256']
             or base.sha(reservation['binary']) != reservation['binary_sha256']):
         raise ValueError('native binary hash mismatch')
@@ -401,6 +519,27 @@ def load_cases(manifest_path, receipt_path, audit_dir=None):
         models = bind_scenarios(raws, scenarios, base.read(assets['scenario']), assets['map'], assets['catalog'], arm_names)
         rows.append((case, matched_examples(raws, result['arms'], models)))
     return rows, pins
+
+
+def fit_v3_rows(rows, seed, max_epochs, patience, interval=10,
+                l2_values=(.001, .01, .05, .2), learning_rates=(.01, .03)):
+    """Fit the single grouped-CV winner from already audited training rows.
+
+    The caller must establish the scout and panel preregistration gates first;
+    this numerical helper neither opens panels nor authorizes their use.
+    """
+    from collections import Counter
+    from tools import strategy_v3_fit_primitives as v3
+    from tools.strategy_v3_scout_gate import REGIMES
+    if (len(rows) != 16 or len({case['case_id'] for case, _ in rows}) != 16
+            or len({case['geometry'] for case, _ in rows}) != 16
+            or len({case['seed'] for case, _ in rows}) != 16
+            or Counter(case['regime'] for case, _ in rows) != Counter({r: 4 for r in REGIMES})
+            or any(case['split'] != 'training' for case, _ in rows)):
+        raise ValueError('v3 fitting requires the complete balanced training panel')
+    selection = v3.select_architecture(rows, seed, max_epochs, patience, interval,
+                                       l2_values, learning_rates)
+    return selection, v3.fit_selected(rows, selection, seed)
 
 
 def current_indices(hidden, feature_count=25):

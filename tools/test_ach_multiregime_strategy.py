@@ -4,6 +4,37 @@ from tools import ach_multiregime_strategy as panel
 
 
 class StatisticalPanelTests(unittest.TestCase):
+    def test_v3_policy_validation_is_five_action_and_exact_schema(self):
+        from tools import strategy_v3_fit_primitives as v3
+        policy = v3.export(v3.initialize(0, 3))
+        self.assertTrue(panel.valid_policy(policy))
+        policy['parameters'][18] = 0.1
+        self.assertFalse(panel.valid_policy(policy))
+        policy['parameters'][18] = 0.0
+        policy['action_names'][3] = 'apply_pressure'
+        self.assertFalse(panel.valid_policy(policy))
+
+    def test_v3_same_baseline_doctrine_counts_as_override(self):
+        from unittest.mock import patch
+        row = {'action': 3, 'baseline': 3, 'applies_doctrine': True, 'inputs_v3': [0.] * 37,
+               'mask': [True] * 5}
+        result = {'sides': [{'side': 0, 'units': [], 'macro_strategy': {'decisions': [{'policy': row}]}}]}
+        summary = {'score': 2., 'successful_objectives': [], 'casualty_metal': 0.,
+                   'audit': {'disposition': 'verified'}}
+        with patch.object(panel, 'integrity', return_value=True):
+            arm = panel.native_arm(result, summary)
+        self.assertEqual(arm['overrides'], 1)
+        self.assertIsNone(arm['posture'])
+        row['baseline'] = 0
+        with patch.object(panel, 'integrity', return_value=True):
+            arm = panel.native_arm(result, summary)
+        self.assertEqual(arm['posture'], 'siege_push')
+        row['mask'] = [False, False, False, True, False]
+        with patch.object(panel, 'integrity', return_value=True):
+            arm = panel.native_arm(result, summary)
+        self.assertEqual(arm['overrides'], 1)
+        self.assertIsNone(arm['posture'])
+
     def test_integrity_requires_native_evidence_and_legal_strategy_inputs(self):
         row = {"tick": 7000, "inputs": [0.0] * 25, "mask": [True, True, False, False], "action": 1}
         result = {"schema_version": 2, "ticks": 18000, "rejected_actions": 0,
@@ -20,6 +51,7 @@ class StatisticalPanelTests(unittest.TestCase):
                   "action_names": panel.STRATEGY_ACTIONS}
         self.assertFalse(panel.integrity(result, summary))
         self.assertTrue(panel.integrity(result, summary, policy=policy))
+        self.assertFalse(panel.integrity(result, summary, policy=policy, require_verified=True))
         v2 = {'schema_version': 1, 'hidden': 0, 'parameters': [0.0] * 132,
               'feature_schema': 'ach-strategy-policy-v2', 'input_names': panel.STRATEGY_INPUTS_V2,
               'action_names': panel.STRATEGY_ACTIONS}

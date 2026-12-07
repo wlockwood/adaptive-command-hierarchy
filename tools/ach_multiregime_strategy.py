@@ -25,6 +25,10 @@ STRATEGY_INPUTS_V2 = STRATEGY_INPUTS + (
     "net_metal_flow_scale", "friendly_economy_count_scale", "friendly_combat_value_scale",
     "visible_hostile_combat_scale", "visible_hostile_economy_scale", "first_contact_tick_fraction",
     "recent_casualty_metal_scale")
+STRATEGY_INPUTS_V3 = STRATEGY_INPUTS_V2 + (
+    "visible_hostile_turrets_scale", "visible_hostile_mobile_combat_scale",
+    "visible_hostile_commander_seen", "current_siege_push", "baseline_siege_push")
+STRATEGY_ACTIONS_V3 = ("eco_boom", "fortify_defense", "raider_pressure", "siege_push", "energy_stabilize")
 
 
 def causal_audit_valid(audit):
@@ -47,20 +51,30 @@ def valid_policy(policy):
     hidden = policy["hidden"]
     if type(hidden) is not int or not 0 <= hidden <= 256:
         return False
-    names = {"ach-strategy-policy-v1": STRATEGY_INPUTS, "ach-strategy-policy-v2": STRATEGY_INPUTS_V2}.get(policy["feature_schema"])
+    names = {"ach-strategy-policy-v1": STRATEGY_INPUTS, "ach-strategy-policy-v2": STRATEGY_INPUTS_V2,
+             "ach-strategy-policy-v3": STRATEGY_INPUTS_V3}.get(policy["feature_schema"])
     if names is None:
         return False
+    v3 = policy["feature_schema"] == "ach-strategy-policy-v3"
+    if v3 and hidden not in (0, 16, 32):
+        return False
+    actions = STRATEGY_ACTIONS_V3 if v3 else STRATEGY_ACTIONS
     width = len(names) + 1
-    count = 4 * width if hidden == 0 else hidden * width + 4 * (hidden + 1)
+    count = len(actions) * width if hidden == 0 else hidden * width + len(actions) * (hidden + 1)
     params = policy["parameters"]
-    return (policy["schema_version"] == 1 and type(policy["schema_version"]) is int
+    valid = (policy["schema_version"] == 1 and type(policy["schema_version"]) is int
             and tuple(policy["input_names"]) == names
-            and tuple(policy["action_names"]) == STRATEGY_ACTIONS
+            and tuple(policy["action_names"]) == actions
             and isinstance(params, list) and len(params) == count and count <= 65536
             and all(type(p) in (int, float) and math.isfinite(p) for p in params))
+    if not valid or not v3:
+        return valid
+    rows = len(actions) if hidden == 0 else hidden
+    return all(params[row * width + 1 + feature] == 0.0
+               for row in range(rows) for feature in (17, 18, 19, 20, 35))
 
 
-def integrity(result, summary, *, require_policy=True, policy=None):
+def integrity(result, summary, *, require_policy=True, policy=None, require_verified=False):
     try:
         side = next(row for row in result["sides"] if row["side"] == 0)
         supply = side["capability_supply"]
@@ -69,6 +83,7 @@ def integrity(result, summary, *, require_policy=True, policy=None):
         macro = side["macro_strategy"]
         decisions = [row["policy"] for row in macro["decisions"] if row.get("policy")]
         policy_valid = not require_policy or valid_policy(policy)
+        v3 = require_policy and isinstance(policy, dict) and policy.get("feature_schema") == "ach-strategy-policy-v3"
         audit = summary["audit"]
         if not causal_audit_valid(audit):
             return False
@@ -77,14 +92,20 @@ def integrity(result, summary, *, require_policy=True, policy=None):
         actual_audit = audit_source_trace(json.dumps(trace, allow_nan=False).encode("utf-8"))
         if actual_audit["disposition"] != audit["disposition"]:
             return False
+        if (v3 or require_verified) and (summary["audit"]["disposition"] != "verified"
+                                         or actual_audit["disposition"] != "verified"):
+            return False
         legal = policy_valid and (bool(decisions) or not require_policy) and all(
             len(row["inputs"]) == 25 and all(type(value) in (int, float) and math.isfinite(value)
                                                for value in row["inputs"])
             and (not require_policy or policy["feature_schema"] != "ach-strategy-policy-v2"
                  or (len(row["inputs_v2"]) == 32 and row["inputs_v2"][:25] == row["inputs"]
                      and all(type(value) in (int, float) and math.isfinite(value) for value in row["inputs_v2"])))
-            and len(row["mask"]) == 4 and all(type(value) is bool for value in row["mask"])
-            and type(row["action"]) is int and 0 <= row["action"] < 4 and row["mask"][row["action"]]
+            and (not v3 or (len(row["inputs_v3"]) == 37 and row["inputs_v3"][:25] == row["inputs"]
+                 and all(type(value) in (int, float) and math.isfinite(value) for value in row["inputs_v3"])
+                 and type(row.get("applies_doctrine", False)) is bool))
+            and len(row["mask"]) == (5 if v3 else 4) and all(type(value) is bool for value in row["mask"])
+            and type(row["action"]) is int and 0 <= row["action"] < (5 if v3 else 4) and row["mask"][row["action"]]
             for row in decisions)
         return bool(result["schema_version"] == 2 and result["ticks"] == 18000
                     and result["rejected_actions"] == 0 and not result["referee"]["unattributed_casualties"]
@@ -198,18 +219,20 @@ def fixed_posture_oracle(rows):
                            and objectives[1] >= objectives[0])}
 
 
-def native_arm(result, summary, *, require_policy=True, policy=None):
+def native_arm(result, summary, *, require_policy=True, policy=None, require_verified=False):
     """Reduce a native result and its verified audit summary to panel measurements."""
     side = next(row for row in result["sides"] if row["side"] == 0)
     policies = [row["policy"] for row in side["macro_strategy"]["decisions"] if row.get("policy")]
-    overrides = [row for row in policies if row["action"] != row["baseline"]]
-    names = ("expand_economy", "reinforce_defense", "apply_pressure", "recover_energy")
+    overrides = [row for row in policies if row["action"] != row["baseline"] or row.get("applies_doctrine", False)]
+    names = STRATEGY_ACTIONS_V3 if any(row.get("inputs_v3") is not None for row in policies) else STRATEGY_ACTIONS
     counts = Counter(names[row["action"]] for row in overrides if type(row["action"]) is int
-                     and 0 <= row["action"] < len(names))
+                     and 0 <= row["action"] < len(names)
+                     and (not row.get("inputs_v3") or (sum(row["mask"]) > 1
+                          and row["action"] != row["baseline"])))
     return {"score": summary["score"], "objectives": len(summary["successful_objectives"]),
             "factory_survived": any(unit["role"] == "factory" and unit["active"] and unit["health"] > 0
                                     for unit in side["units"]),
-            "casualty_metal": summary["casualty_metal"], "integrity": integrity(result, summary, require_policy=require_policy, policy=policy),
+            "casualty_metal": summary["casualty_metal"], "integrity": integrity(result, summary, require_policy=require_policy, policy=policy, require_verified=require_verified),
             "delivery_disposition": summary["audit"]["disposition"],
             "posture": counts.most_common(1)[0][0] if counts else None,
             "overrides": len(overrides), "posture_counts": dict(counts)}
