@@ -31,6 +31,13 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(list(structured_references(data)),
                          [{'field': 'scenario.path', 'reference': 'inputs/case.json'}])
 
+    def test_map_reference_formats_do_not_confuse_hashes_with_files(self):
+        from tools.audit_strategy_v3_map_reference_formats import category
+        self.assertEqual(category('a' * 64), 'hash')
+        self.assertEqual(category('maps/arena.json'), 'json')
+        self.assertEqual(category('maps/arena.bin'), 'other')
+        self.assertEqual(category('arena'), 'symbolic')
+
     def test_large_legacy_replay_requires_root_dimensions_and_schema(self):
         head = b'{\n  "decisions": ['
         tail = b']\n  ],\n  "map_size": {"x": 3072, "z": 1536},\n  "name": "case",\n  "schema_version": 1,\n  "seed": 31\n}'
