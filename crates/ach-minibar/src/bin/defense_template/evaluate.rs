@@ -757,7 +757,15 @@ fn validate_map(c: &Config, map: &CompiledMap, catalog: &WorldCatalog) -> Result
         let (_, d) = catalog
             .get_by_name(&p.definition)
             .ok_or_else(|| format!("unknown defense {}", p.definition))?;
-        if !d.strategic.is_building || d.strategic.is_mobile || d.strategic.extracts_metal > 0.0 {
+        if d.strategic.is_mobile && c.allow_mobile_defenders {
+            let class = d.strategic.movement_class.as_ref().ok_or("mobile defender lacks movement class")?;
+            if d.movement.max_speed <= 0.0 || map.movement_layer(class).is_none() || !inside(p.position)
+                || !map.to_tactical_terrain(class, 16.0).map_err(|e| e.to_string())?
+                    .is_passable_with_radius(vec(p.position), d.movement.radius)
+            {
+                return Err("mobile defender requires its exact movement layer and body clearance".into());
+            }
+        } else if !d.strategic.is_building || d.strategic.is_mobile || d.strategic.extracts_metal > 0.0 {
             return Err("defenders must be static defenses; extractors use protected_nodes".into());
         }
     }

@@ -49,6 +49,9 @@ pub struct Config {
     pub extractor_radius: Option<f32>,
     pub protected_nodes: Vec<usize>,
     pub defenders: Vec<Placement>,
+    /// Controlled combat calibration only; the legacy harness accepts static defenses.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub allow_mobile_defenders: bool,
     pub attackers: Vec<Placement>,
     pub attack_goal: [f32; 2],
     pub mission: Mission,
@@ -163,6 +166,15 @@ mod tests {
         assert!(c.validate().is_ok());
         c.attackers.clear();
         assert!(c.validate().is_err());
+    }
+    #[test]
+    fn mobile_defenders_require_explicit_opt_in() {
+        let default = config();
+        assert!(!default.allow_mobile_defenders);
+        let mut value = serde_json::to_value(default).unwrap();
+        value["allow_mobile_defenders"] = serde_json::json!(true);
+        let opted_in: Config = serde_json::from_value(value).unwrap();
+        assert!(opted_in.allow_mobile_defenders);
     }
     #[test]
     fn campaign_capacity_accepts_512_entities_and_rejects_513() {
