@@ -1,5 +1,6 @@
 """Detect added, removed, or changed loose JSON since the discovery snapshot."""
 import hashlib
+import argparse
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,11 @@ from tools.audit_strategy_v3_case_archives import file_sha
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output', default='inventory-snapshot-check-v1.json')
+    args = parser.parse_args()
+    if Path(args.output).name != args.output or not args.output.endswith('.json'):
+        raise ValueError('output must be a JSON filename in the run directory')
     root = Path('E:/ach/runs').resolve(); out = root / 'hierarchical-strategy-v3-20261206'
     source = out / 'other-manifest-discovery-v5.sqlite'; before = file_sha(source)
     db = sqlite3.connect(f'file:{source.as_posix()}?mode=ro', uri=True)
@@ -51,7 +57,7 @@ def main():
               'reparse_paths_match': sorted(set(skipped)) == prior['skipped_reparse_paths'],
               'inventory_complete': False,
               'limitation': 'Size and modification time detect routine changes; this is not a content rehash.'}
-    with (out / 'inventory-snapshot-check-v1.json').open('x', encoding='utf-8') as stream:
+    with (out / args.output).open('x', encoding='utf-8') as stream:
         json.dump(result, stream, indent=2)
     print('Snapshot:', len(added), 'added,', len(changed), 'changed,', len(result['removed']), 'removed', flush=True)
 

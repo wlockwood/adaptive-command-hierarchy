@@ -4,6 +4,7 @@ import json
 import ntpath
 from pathlib import Path
 import sqlite3
+from tools.audit_strategy_v3_case_archives import file_sha
 
 
 def sha(path):
@@ -48,6 +49,26 @@ def main():
         if name in candidates and candidates[name] != candidate:
             raise ValueError('nested discovery sources disagree')
         candidates[name] = candidate
+    cache_receipts, cache_databases = {}, {}
+    cache_stems = ('cargo-cache', 'worktree-history', 'nested-target', 'review-target', 'review-cache')
+    replay_path = out / 'review-cache-replay-audit-v1.json'
+    replay = json.loads(replay_path.read_bytes())
+    if replay['unresolved']:
+        raise ValueError('review-cache replay audit has unresolved entries')
+    for stem in cache_stems:
+        receipt_path = out / (stem + '-discovery-v1.json')
+        receipt = json.loads(receipt_path.read_bytes()); cache_receipts[str(receipt_path)] = sha(receipt_path)
+        if receipt['errors'] and (stem != 'review-cache' or set(receipt['errors']) != set(replay['resolved'])):
+            raise ValueError('cache discovery has unresolved errors')
+        for name, candidate in receipt['candidates'].items():
+            base = candidate['base'] or {}
+            if base.get('seed_hits') or base.get('structural_hits') or candidate['legacy']:
+                raise ValueError('cache contains a possible scout seed or geometry match')
+            nested = candidate['nested']
+            if nested:
+                if name in candidates and candidates[name] != nested:
+                    raise ValueError('nested case discovery receipts disagree')
+                candidates[name] = nested
     for filename, digest in root_cases.items():
         if filename in candidates:
             continue
@@ -60,6 +81,17 @@ def main():
     db = sqlite3.connect(f'file:{(out / "other-manifest-discovery-v5.sqlite").as_posix()}?mode=ro', uri=True)
     known = {norm(row[0]) for row in db.execute('SELECT path FROM files')}
     db.close()
+    for stem in cache_stems:
+        database = out / (stem + '-discovery-v1.sqlite')
+        cache_databases[str(database)] = file_sha(database)
+        db = sqlite3.connect(f'file:{database.as_posix()}?mode=ro', uri=True)
+        receipt = json.loads((out / (stem + '-discovery-v1.json')).read_bytes())
+        if db.execute('SELECT count(*) FROM files').fetchone()[0] != receipt['files']:
+            raise ValueError('cache database and receipt differ')
+        known.update(norm(row[0]) for row in db.execute('SELECT path FROM files'))
+        db.close()
+        if file_sha(database) != cache_databases[str(database)]:
+            raise ValueError('cache database changed during reference audit')
     for receipt in ('shared-input-discovery-v1.json', 'minibar-junction-discovery-v1.json',
                     'repository-examples-discovery-v1.json', 'repository-roots-discovery-v1.json'):
         known.update(norm(name) for name in json.loads((out / receipt).read_bytes())['pins'])
@@ -106,6 +138,8 @@ def main():
             (resolved if targets else missing).setdefault(filename, []).append(record)
     result = {'source_sha256': sha(source), 'external_source_sha256': sha(external_source),
               'root_case_receipt_sha256': sha(root_receipt),
+              'cache_receipts': cache_receipts, 'cache_databases': cache_databases,
+              'review_replay_receipt_sha256': sha(replay_path),
               'resolved': resolved, 'unresolved': missing,
               'target_pins': pins, 'inventory_complete': False,
               'limitation': 'References outside audited roots and missing paths remain unresolved.'}

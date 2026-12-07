@@ -48,12 +48,12 @@ def main():
         for item in objects(value):
             for field in fields & item.keys():
                 ref = item[field]
-                if isinstance(ref, str) and ref.lower().endswith(('.json', '.zip', '.7z')):
+                if isinstance(ref, str):
                     references.setdefault(name, []).append({'field': field, 'reference': ref})
         return result
 
     archive.inspect_json = inspect
-    suffix = f'benchmark-{args.limit}' if args.limit else 'v1'
+    suffix = f'benchmark-v2-{args.limit}' if args.limit else 'v2'
     target = out / f'historic-7z-reference-pass-{suffix}.json'
     sys.argv = [sys.argv[0], '--output', str(target)]
     if args.limit:
