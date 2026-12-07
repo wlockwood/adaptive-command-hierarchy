@@ -7,6 +7,12 @@ from tools import ach_multiregime_all_pairs as fit
 
 
 class AllPairsTests(unittest.TestCase):
+    def test_v3_no_go_never_passes_the_training_gate(self):
+        for oracle, observed in ((False, True), (True, False), (False, False)):
+            with self.assertRaises(ValueError):
+                fit.require_v3_scout_pass({'passed': oracle}, {'passed': observed})
+        fit.require_v3_scout_pass({'passed': True}, {'passed': True})
+
     def test_v3_scout_audit_refuses_a_claim_without_fresh_audit_output(self):
         with self.assertRaises(ValueError):
             fit.audit_v3_scout_gate({'schema': 'ach-strategy-v3-scout-gate-v1',

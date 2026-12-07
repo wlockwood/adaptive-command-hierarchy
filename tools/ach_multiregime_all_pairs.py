@@ -149,8 +149,14 @@ def validate_scout_gate(gate, audit_dir=None):
     return cases
 
 
-def audit_v3_scout_gate(gate, audit_dir):
-    """Recompute a complete v3 scout; this alone never authorizes training."""
+def require_v3_scout_pass(oracle, observed):
+    """Reject a failed scout before any training is authorized."""
+    if not oracle['passed'] or not observed['passed']:
+        raise ValueError('recomputed v3 scout oracle or observability gate failed')
+
+
+def audit_v3_scout_evidence(gate, audit_dir):
+    """Recompute all v3 scout evidence for forensic review, including a NO-GO."""
     from tools import ach_hierarchical_grounding as grounding
     from tools import ach_multiwave_census as census
     from tools import ach_multiregime_strategy as panel
@@ -243,10 +249,15 @@ def audit_v3_scout_gate(gate, audit_dir):
                                        if decision.get('policy')]})
     census.verify_pins(pins)
     oracle = scout.oracle_gate(rows); observed = observability.evaluate(observations)
-    if not oracle['passed'] or not observed['passed']:
-        raise ValueError('recomputed v3 scout oracle or observability gate failed')
     if oracle != gate['oracle'] or observed != gate['observability']:
         raise ValueError('v3 scout gate differs from recomputed native evidence')
+    return cases, oracle, observed
+
+
+def audit_v3_scout_gate(gate, audit_dir):
+    """Require a passing, fully recomputed scout before authorizing training."""
+    cases, oracle, observed = audit_v3_scout_evidence(gate, audit_dir)
+    require_v3_scout_pass(oracle, observed)
     return cases
 
 
