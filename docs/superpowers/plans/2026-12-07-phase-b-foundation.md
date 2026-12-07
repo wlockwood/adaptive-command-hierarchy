@@ -22,7 +22,7 @@
 - [x] Test and implement a controlled physical combat harness, preregister the combat and delivery matrix, then run and report the bounded measurements including uncertainty and censoring.
 - [x] Test and implement schema 3 configuration, bootstrap separation, and seeded opponent decisions based only on that opponent's own snapshot.
 - [ ] Pass the four-style native smoke with deterministic replay, identity parity, integrity checks and measured throughput. Matrices v6 and v7 completed, but neither met every doctrine and causal-delivery gate; their failed receipts are retained.
-- [ ] Run locked offline Rust and focused Python checks, verify all 93 protected hashes, clean only disposable task caches, and commit scoped changes on main.
+- [x] Run locked offline Rust and focused Python checks, verify all 93 protected hashes, clean only disposable task caches, and commit the scoped implementation on main.
 
 ## Execution rulings
 
