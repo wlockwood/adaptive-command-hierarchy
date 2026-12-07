@@ -7,10 +7,65 @@ from unittest.mock import patch
 
 from tools import strategy_v3_discover_json as discovery
 from tools.audit_strategy_v3_large_replays import location_signature
+from tools.audit_strategy_v3_all_replays import empty_test_fixture, legacy_replay_dimensions
+from tools.strategy_v3_legacy_map import find_matching_dimensions
+from tools.audit_strategy_v3_7z_archives import inspect_json, large_replay_identity
+from tools.audit_strategy_v3_legacy_maps import inspect as inspect_legacy
 from tools.strategy_v3_preregistration import geometry_identity
 
 
 class DiscoveryTests(unittest.TestCase):
+    def test_large_legacy_replay_requires_root_dimensions_and_schema(self):
+        head = b'{\n  "decisions": ['
+        tail = b']\n  ],\n  "map_size": {"x": 3072, "z": 1536},\n  "name": "case",\n  "schema_version": 1,\n  "seed": 31\n}'
+        kind, replay = large_replay_identity(head, tail)
+        self.assertEqual(kind, 'legacy')
+        self.assertEqual(replay['map_size'], {'x': 3072, 'z': 1536})
+        with self.assertRaises(ValueError):
+            large_replay_identity(head, tail.replace(b'  "map_size"', b'    "map_size"'))
+
+    def test_legacy_map_requires_full_followup_when_dimensions_match(self):
+        world = {'map_size': [4096, 4096], 'metal_spots': [], 'terrain': {}}
+        self.assertEqual(find_matching_dimensions({'world': world}, {(4096, 4096)}), {(4096, 4096)})
+        self.assertEqual(find_matching_dimensions(world, {(3072, 1536)}), set())
+        world['map_size'][0] = float('nan')
+        with self.assertRaises(ValueError):
+            find_matching_dimensions(world, {(4096, 4096)})
+
+    def test_archived_legacy_map_with_matching_dimensions_fails_closed(self):
+        world = {'map_size': [4096, 4096], 'metal_spots': [], 'terrain': {}}
+        with self.assertRaises(ValueError):
+            inspect_json(json.dumps(world).encode(), 'legacy-map.json', re.compile(rb'999'),
+                         set(), {(4096, 4096, ())})
+
+    def test_loose_legacy_scan_detects_dimensions_and_checks_expected_hash(self):
+        world = {'map_size': [4096, 4096], 'metal_spots': [], 'terrain': {}}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'map.json'; path.write_text(json.dumps(world))
+            stat = path.stat()
+            digest, matches, error = inspect_legacy(path, stat.st_size, stat.st_mtime_ns, {(4096, 4096)})
+            self.assertIsNone(error)
+            self.assertEqual(matches, [(4096, 4096)])
+            _, _, error = inspect_legacy(path, stat.st_size, stat.st_mtime_ns, {(4096, 4096)}, '0' * 64)
+            self.assertIsNotNone(error)
+
+    def test_empty_fixture_requires_zero_native_calls_and_consistent_results(self):
+        replay = {'schema_version': 1, 'capture_mode': 'live_native_pass', 'opening': {},
+                  'frames': [], 'seed': '1', 'final_tick': 10}
+        result = {'sides': [], 'referee': {}, 'seed': 1, 'ticks': 10}
+        self.assertTrue(empty_test_fixture(replay, result, {'native_calls': 0}))
+        self.assertFalse(empty_test_fixture(replay, result, {'native_calls': 1}))
+
+    def test_legacy_replay_dimensions_require_matching_configuration(self):
+        replay = {'schema_version': 1, 'map_size': {'x': 1024, 'z': 512}}
+        manifest = {'configuration': {'map_size': {'x': 1024, 'z': 512}}}
+        legacy_replay_dimensions(replay, manifest, {(4096, 4096)})
+        with self.assertRaises(ValueError):
+            legacy_replay_dimensions(replay, manifest, {(1024, 512)})
+        manifest['configuration']['map_size']['x'] = 999
+        with self.assertRaises(ValueError):
+            legacy_replay_dimensions(replay, manifest, {(4096, 4096)})
+
     def test_replay_location_signature_ignores_yield_but_not_positions(self):
         first = {'width': 100, 'depth': 100, 'metal_nodes': [{'x': 1, 'z': 2, 'yield_value': 5}]}
         second = {'width': 100, 'depth': 100, 'metal_nodes': [{'x': 1, 'z': 2, 'yield_value': 9}]}

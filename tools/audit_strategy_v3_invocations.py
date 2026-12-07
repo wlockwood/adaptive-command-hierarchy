@@ -3,6 +3,7 @@
 This checks recorded inputs only. It cannot establish unrecorded native seed
 derivations or authorize a scout or training run.
 """
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -17,6 +18,9 @@ def sha(data):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output', type=Path)
+    args = parser.parse_args()
     root = Path('E:/ach/runs').resolve(); out = root / 'hierarchical-strategy-v3-20261206'
     preflight_path = out / 'scout-layout-preflight-v1.json'; preflight_raw = preflight_path.read_bytes()
     scout = json.loads(preflight_raw)['cases']; seeds = {row['seed'] for row in scout}
@@ -52,7 +56,8 @@ def main():
         for row in json.loads(manifest_raw)['cases']:
             path = original.parent.parent / 'cases' / original.stem / Path(row['file'])
             archived[str(path).casefold()] = row
-    campaigns = ('hybrid-training-20261029T071530260550Z', 'hybrid-training-20261030T055956484738Z',
+    campaigns = ('hybrid-training-20261027T060951418299Z', 'hybrid-training-20261028T045757038550Z',
+                 'hybrid-training-20261029T071530260550Z', 'hybrid-training-20261030T055956484738Z',
                  'hybrid-training-20261031T064441800615Z', 'ach-1135/native-1', 'ach-1135/native-2',
                  'ach-1173/cohort-qualification')
     pins, failures, overlaps, reports, scenario_cache = {}, {}, [], {}, {}
@@ -171,7 +176,9 @@ def main():
     for path, digest in pins.items():
         if sha(Path(path).read_bytes()) != digest:
             raise ValueError(f'invocation evidence changed: {path}')
-    output = out / 'invocation-audit-v1.json'
+    output = (args.output if args.output is not None else out / 'invocation-audit-v1.json').resolve()
+    if out not in output.parents:
+        raise ValueError('invocation audit output must be in the run directory')
     with output.open('x', encoding='utf-8') as stream:
         json.dump({'campaigns': reports, 'pins': pins, 'unresolved': failures, 'overlaps': overlaps,
                    'preflight_sha256': sha(preflight_raw), 'ancestry_sha256': sha(ancestry_raw),
