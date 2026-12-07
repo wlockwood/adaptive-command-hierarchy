@@ -758,6 +758,14 @@ impl OpeningHost {
                     .into_iter()
                     .filter(|(_, _, status, _)| !status.terminal())
                     .filter_map(|(platoon, order, _, _)| {
+                        if self.delivery_feedback.schema3_committed_continuity() {
+                            return runtime.requests.get(&(platoon, order.key()))
+                                .filter(|request| !request.demand.canceled
+                                    && (request.demand.unmet_source_value > 0.
+                                        || delivery.fulfilled(&request.demand.binding))
+                                    && s.tick < request.demand.binding.expires)
+                                .map(|request| (platoon, request.demand.binding.clone()));
+                        }
                         let prior = self.delivery_feedback.current_binding(platoon, order.key());
                         let binding_compatible = |b: &supply::DemandBinding| {
                             prior.is_none_or(|p| {

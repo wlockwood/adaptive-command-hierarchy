@@ -104,6 +104,77 @@ fn candidate(id: MissionId) -> PlanCandidate {
 }
 
 #[test]
+fn schema3_continuity_keeps_the_original_paid_binding_under_a_live_newer_revision() {
+    let order = order();
+    let admitted = binding();
+    let mut live = admitted.clone();
+    live.revision += 2;
+    live.expires = Tick(30);
+    let delivery = ObservedDelivery {
+        binding: admitted.clone(), observed_at: Tick(10), sequence: 2,
+        outcome: DeliveryOutcome::Arrived,
+        product: Some(DeliveryProduct { job: JobId(2), producer: UnitId(12), unit: UnitId(21),
+            native_sequence: 17, released_at: Tick(4), arrived_at: Some(Tick(8)) }),
+    };
+    let mut poll = input(&order, 10);
+    poll.binding = Some(&live);
+    poll.delivery = Some(&delivery);
+
+    let mut legacy = OperationsFeedback::new(scope(), ContinuityConfig::default()).unwrap();
+    let strict = legacy.evaluate(poll).unwrap();
+    assert!(strict.delivery_rejected);
+    assert!(strict.delivery.is_none());
+
+    let mut schema3 = OperationsFeedback::new(scope(), ContinuityConfig::default()).unwrap()
+        .with_committed_delivery_continuity();
+    let accepted = schema3.evaluate(poll).unwrap();
+    assert!(!accepted.delivery_rejected);
+    assert_eq!(accepted.binding, Some(live.clone()));
+    assert_eq!(accepted.delivery, Some(delivery.clone()));
+
+    // Schema 3 does not reuse a past fact without a current actor observation.
+    poll.now = Tick(11);
+    poll.delivery = None;
+    let stale = schema3.evaluate(poll).unwrap();
+    assert!(stale.delivery.is_none());
+
+    // The host no longer supplies a current binding after cancellation.
+    poll.now = Tick(12);
+    poll.binding = None;
+    let canceled = schema3.evaluate(poll).unwrap();
+    assert!(canceled.delivery.is_none());
+}
+
+#[test]
+fn schema3_continuity_rejects_unrelated_future_or_expired_bindings() {
+    let order = order();
+    let admitted = binding();
+    let mut live = admitted.clone();
+    live.revision += 1;
+    live.expires = Tick(30);
+    let delivery = ObservedDelivery {
+        binding: admitted.clone(), observed_at: Tick(10), sequence: 2,
+        outcome: DeliveryOutcome::Arrived,
+        product: Some(DeliveryProduct { job: JobId(2), producer: UnitId(12), unit: UnitId(21),
+            native_sequence: 17, released_at: Tick(4), arrived_at: Some(Tick(8)) }),
+    };
+    for (now, altered) in [
+        (10, { let mut d = delivery.clone(); d.binding.request = RequestId(99); d }),
+        (10, { let mut d = delivery.clone(); d.binding.revision = live.revision + 1; d }),
+        (30, { let mut d = delivery.clone(); d.observed_at = live.expires; d }),
+    ] {
+        let mut feedback = OperationsFeedback::new(scope(), ContinuityConfig::default()).unwrap()
+            .with_committed_delivery_continuity();
+        let mut poll = input(&order, now);
+        poll.binding = Some(&live);
+        poll.delivery = Some(&altered);
+        let decision = feedback.evaluate(poll).unwrap();
+        assert!(decision.delivery_rejected);
+        assert!(decision.delivery.is_none());
+    }
+}
+
+#[test]
 fn successful_delivery_and_noisy_candidate_keep_useful_commitment() {
     let mut feedback = OperationsFeedback::new(scope(), ContinuityConfig::default()).unwrap();
     let order = order();

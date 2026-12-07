@@ -1285,7 +1285,8 @@ impl OpeningHost {
             bounded_builder_escape: config.bounded_builder_escape.then(super::bounded_builder_escape::Runtime::default),
             safe_power_siting: prepared.bootstrap_jobs.iter().any(|p| matches!(&p.siting,Some(OpeningSitePolicy::SafePower{..}))).then(mandatory_power_siting::Runtime::default),
             capability_supply,
-            delivery_feedback: Default::default(),
+            delivery_feedback: operations_feedback_host::DeliveryFeedbackHost::default()
+                .with_schema3_committed_continuity(config.schema_version == 3),
             delivery_native_effects: Vec::new(),
             delivery_native_truncated: false,
             whole_job: Default::default(),

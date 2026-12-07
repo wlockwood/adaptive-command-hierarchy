@@ -180,6 +180,7 @@ pub struct OperationsFeedback {
     report: Option<ObservedReport>,
     binding: Option<DemandBinding>,
     delivery: Option<ObservedDelivery>,
+    committed_delivery_continuity: bool,
     pending: Option<PendingCancel>,
     cancel_dispatch: Option<ObservedCancelDispatch>,
     cancel_ack: Option<ObservedCancelAck>,
@@ -196,6 +197,7 @@ impl OperationsFeedback {
             report: None,
             binding: None,
             delivery: None,
+            committed_delivery_continuity: false,
             pending: None,
             cancel_dispatch: None,
             cancel_ack: None,
@@ -204,6 +206,17 @@ impl OperationsFeedback {
 
     pub fn current_binding(&self) -> Option<&DemandBinding> {
         self.binding.as_ref()
+    }
+
+    pub(super) fn current_delivery(&self) -> Option<&ObservedDelivery> {
+        self.delivery.as_ref()
+    }
+
+    /// Schema 3 may carry a physically witnessed paid product across a newer
+    /// live revision of the same request, without rewriting its provenance.
+    pub(super) fn with_committed_delivery_continuity(mut self) -> Self {
+        self.committed_delivery_continuity = true;
+        self
     }
 
     pub fn evaluate(&mut self, input: FeedbackInput<'_>) -> Result<FeedbackDecision, CoreError> {
@@ -234,12 +247,20 @@ impl OperationsFeedback {
             .binding
             .filter(|binding| self.valid_binding(input, binding));
         let binding = input.binding.and(new_binding.or(self.binding.as_ref()));
-        let prior_delivery = self
-            .delivery
-            .as_ref()
+        let prior_delivery = (!self.committed_delivery_continuity)
+            .then_some(self.delivery.as_ref())
+            .flatten()
             .filter(|fact| Some(&fact.binding) == binding);
         let new_delivery = input.delivery.filter(|fact| {
-            Some(&fact.binding) == new_binding
+            (if self.committed_delivery_continuity {
+                new_binding.is_some_and(|live| {
+                        super::capability_delivery_facts::committed_request(&fact.binding, live)
+                            && fact.observed_at == input.now
+                            && input.now < fact.binding.expires.min(live.expires)
+                    })
+            } else {
+                Some(&fact.binding) == new_binding
+            })
                 && fact.observed_at >= fact.binding.issued
                 && fact.observed_at <= input.now
                 && (fact.outcome != DeliveryOutcome::Arrived

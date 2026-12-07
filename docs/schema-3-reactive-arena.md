@@ -8,4 +8,6 @@ The side 1 `plans` array is the mandatory bootstrap. Keep it short enough to fin
 
 The controller reads the opponent's own stocks and current visible contacts, plus the configured seed. Remembered contacts and hidden world state do not enter its choice. It may choose energy stabilization when stocks are low or siege in response to a visible armed structure. An unidentified radar contact is not treated as a known enemy unit type.
 
+In schema 3, a paid delivery may remain associated with a newer live revision of the same request. Feedback requires a fresh actor-visible delivery fact, matching request identity, an uncanceled current request, and the tighter deadline. The delivered product retains its original admitted binding for audit. Passive combat-capture history does not choose which delivery the actor sees. Legacy schemas retain their original feedback path.
+
 Schema 3 is an experimental foundation. Smoke receipts must separately establish identity parity, repeatability, native action integrity, and the causal delivery audit for the exact binary and scenarios being evaluated; a passed preview or a unit test is not a native qualification.

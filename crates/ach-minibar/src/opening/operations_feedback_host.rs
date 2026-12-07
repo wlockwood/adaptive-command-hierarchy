@@ -2,7 +2,7 @@
 
 use super::super::{
     OpeningOperations,
-    capability_delivery_facts::{CapabilityDeliveryDisposition, CapabilityDeliveryFact},
+    capability_delivery_facts::{CapabilityDeliveryDisposition, CapabilityDeliveryFact, committed_request},
     operations_feedback::{
         DeliveryOutcome, DeliveryProduct, FeedbackDecision, FeedbackInput, FeedbackScope,
         ObservedDelivery, ObservedReport, ObservedTarget, OperationsFeedback, ReportSource,
@@ -13,7 +13,7 @@ use ach_core::capability_supply::DemandBinding;
 use ach_core::evidence::EvidenceBook;
 use ach_core::operations_continuity::PlanCandidate;
 use ach_core::team::{TeamAssignmentState, TeamDecision};
-use ach_core::{ActorSnapshot, CoreError, MissionKey, MissionKind, PlatoonId, ResourceAmount};
+use ach_core::{ActorSnapshot, CoreError, JobId, MissionKey, MissionKind, PlatoonId, ResourceAmount};
 use std::collections::{BTreeMap, BTreeSet};
 
 struct LiveFeedback {
@@ -26,9 +26,18 @@ struct LiveFeedback {
 pub(super) struct DeliveryFeedbackHost {
     live: BTreeMap<PlatoonId, LiveFeedback>,
     next_context: u64,
+    schema3_committed_continuity: bool,
 }
 
 impl DeliveryFeedbackHost {
+    pub(super) fn with_schema3_committed_continuity(mut self, enabled: bool) -> Self {
+        self.schema3_committed_continuity = enabled;
+        self
+    }
+
+    pub(super) fn schema3_committed_continuity(&self) -> bool {
+        self.schema3_committed_continuity
+    }
     pub(super) fn current_binding(
         &self,
         platoon: PlatoonId,
@@ -81,11 +90,17 @@ impl DeliveryFeedbackHost {
                     owner: order.recipient,
                     owner_epoch: self.next_context,
                 };
+                let adapter = OperationsFeedback::new(scope, Default::default())?;
+                let adapter = if self.schema3_committed_continuity {
+                    adapter.with_committed_delivery_continuity()
+                } else {
+                    adapter
+                };
                 self.live.insert(
                     platoon.platoon,
                     LiveFeedback {
                         scope,
-                        adapter: OperationsFeedback::new(scope, Default::default())?,
+                        adapter,
                         target_losses: EvidenceBook::default(),
                     },
                 );
@@ -116,8 +131,11 @@ impl DeliveryFeedbackHost {
             let binding = bindings
                 .get(&platoon.platoon)
                 .filter(|binding| binding.mission == order.key());
+            let preferred_job = self.schema3_committed_continuity.then(|| live.adapter.current_delivery()
+                .and_then(|fact| fact.product.map(|product| product.job))).flatten();
             let delivery = binding
-                .and_then(|binding| project_delivery(snapshot, platoon.platoon, binding, delivery, committed_work_continuity));
+                .and_then(|binding| project_delivery(snapshot, platoon.platoon, binding, delivery,
+                    committed_work_continuity, self.schema3_committed_continuity, preferred_job));
             let protection_needed = order.kind == MissionKind::Defend && order.target.is_some();
             if let Some(target) = order.target {
                 for event in record
@@ -193,6 +211,8 @@ fn project_delivery(
     binding: &DemandBinding,
     facts: &[CapabilityDeliveryFact],
     committed_work_continuity: bool,
+    schema3_committed_continuity: bool,
+    preferred_job: Option<JobId>,
 ) -> Option<ObservedDelivery> {
     facts
         .iter()
@@ -200,13 +220,19 @@ fn project_delivery(
             fact.side == snapshot.side
                 && fact.observed_at == snapshot.tick
                 && fact.platoon == platoon
-                && fact.binding.request == binding.request
-                && fact.binding.revision == binding.revision
-                && fact.binding.mission == binding.mission
-                && fact.binding.requester == binding.requester
-                && fact.binding.epoch == binding.epoch
-                && fact.binding.authorization == binding.authorization
-                && fact.binding.issued == binding.issued
+                && if schema3_committed_continuity {
+                    committed_request(&fact.binding, binding)
+                        && fact.deadline == fact.binding.expires.min(binding.expires)
+                        && snapshot.tick < fact.deadline
+                } else {
+                    fact.binding.request == binding.request
+                        && fact.binding.revision == binding.revision
+                        && fact.binding.mission == binding.mission
+                        && fact.binding.requester == binding.requester
+                        && fact.binding.epoch == binding.epoch
+                        && fact.binding.authorization == binding.authorization
+                        && fact.binding.issued == binding.issued
+                }
                 && (fact.deadline == binding.expires
                     || (committed_work_continuity && fact.deadline < binding.expires))
                 && fact.binding_current
@@ -235,9 +261,10 @@ fn project_delivery(
                 return None;
             }
             Some((
-                (rank, fact.contribution.is_some(), fact.job),
+                (rank, !schema3_committed_continuity && fact.contribution.is_some(),
+                    schema3_committed_continuity && preferred_job == Some(fact.job), fact.job),
                 ObservedDelivery {
-                    binding: binding.clone(),
+                    binding: if schema3_committed_continuity { fact.binding.clone() } else { binding.clone() },
                     observed_at: fact.observed_at,
                     sequence: fact.observed_at.0,
                     outcome,
@@ -247,4 +274,69 @@ fn project_delivery(
         })
         .max_by_key(|(key, _)| *key)
         .map(|(_, delivery)| delivery)
+}
+
+#[cfg(test)]
+mod schema3_projection_tests {
+    use super::*;
+    use crate::opening::capability_delivery_facts::{
+        CapabilityDeliveryDisposition, CapabilityDeliveryFact, DeliveryArrival, DeliveryAssembly,
+        DeliveryContribution, DeliveryEffectKind, DeliveryLoss, DeliveryMembership, DeliveryNativeEffect,
+        DeliveryRelease, DeliveryScope,
+    };
+    use ach_core::{AuthorizationId, Contact, ControllerId, JobId, MissionId, Point2, Region, RequestId, Tick, UnitId, Visibility};
+    use ach_core::opening::ConstructionId;
+
+    #[test]
+    fn only_schema3_projects_the_original_paid_binding_across_a_live_revision() {
+        let snapshot = ActorSnapshot::empty(1, Tick(10), Point2::new(100., 100.));
+        let mission = MissionKey { id: MissionId(2), revision: 1 };
+        let admitted = DemandBinding { request: RequestId(3), revision: 3, mission,
+            requester: ControllerId(4), epoch: 1, issued: Tick(1), expires: Tick(40),
+            authorization: AuthorizationId(5) };
+        let mut live = admitted.clone();
+        live.revision = 5;
+        live.expires = Tick(30);
+        let unit = UnitId(21);
+        let job = JobId(7);
+        let scope = DeliveryScope { unit, platoon: PlatoonId(1), mission, owner: ControllerId(6), epoch: 2 };
+        let fact = CapabilityDeliveryFact {
+            side: 1, binding: admitted.clone(), platoon: PlatoonId(1), job, producer: UnitId(12),
+            sequence: Some(17), expected_product: Some(unit), definition: "armpw".into(),
+            observed_at: Tick(10), request_age_ticks: 9, deadline: Tick(30), deadline_elapsed: false,
+            binding_current: true,
+            release: Some(DeliveryRelease { side: 1, job, project: ConstructionId(8), producer: UnitId(12),
+                sequence: 17, product: unit, tick: Tick(4) }),
+            release_age_ticks: Some(6), release_timely: Some(true), membership: DeliveryMembership::Unknown,
+            mission: None, reset_acknowledgements: None, handoff_at: None,
+            assembly: Some(DeliveryAssembly { scope, tick: Tick(8),
+                region: Region { center: Point2::new(5., 5.), radius: 10. }, position: Point2::new(5., 5.) }),
+            arrival: DeliveryArrival::OnTime, loss: DeliveryLoss::Present,
+            disposition: CapabilityDeliveryDisposition::Arrived, ready_for_request: true,
+            native_effect: None, contribution: None,
+        };
+        let preferred = Some(job);
+        assert!(project_delivery(&snapshot, PlatoonId(1), &live, &[fact.clone()], true, false, preferred).is_none());
+        let projected = project_delivery(&snapshot, PlatoonId(1), &live, &[fact.clone()], true, true, preferred).unwrap();
+        assert_eq!(projected.binding, admitted);
+        assert_eq!(projected.product.unwrap().job, job);
+        let mut other = fact.clone();
+        other.job = JobId(8);
+        other.release.as_mut().unwrap().job = other.job;
+        other.contribution = Some(DeliveryContribution {
+            native: DeliveryNativeEffect { event_sequence: 0, tick: Tick(10), source: unit,
+                target: UnitId(22), kind: DeliveryEffectKind::Launch },
+            pressure: Contact { id: UnitId(22), position: Point2::new(6., 6.), identity: None,
+                health_fraction: None, visibility: Visibility::Radar, age_seconds: 0., position_error: 0. },
+            objective: Region { center: Point2::new(5., 5.), radius: 10. },
+        });
+        assert_eq!(project_delivery(&snapshot, PlatoonId(1), &live, &[fact.clone(), other], true, true, preferred)
+            .unwrap().product.unwrap().job, job);
+        let mut canceled = fact.clone();
+        canceled.binding_current = false;
+        assert!(project_delivery(&snapshot, PlatoonId(1), &live, &[canceled], true, true, preferred).is_none());
+        let mut expired = fact;
+        expired.deadline = Tick(10);
+        assert!(project_delivery(&snapshot, PlatoonId(1), &live, &[expired], true, true, preferred).is_none());
+    }
 }
