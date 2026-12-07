@@ -37,9 +37,17 @@ def main():
     source = out / 'nested-case-discovery-v1.json'; data = json.loads(source.read_bytes())
     if data['errors']:
         raise ValueError('nested discovery has unresolved errors')
+    external_source = out / 'nested-external-discovery-v1.json'
+    external = json.loads(external_source.read_bytes())
+    if external['errors']:
+        raise ValueError('external nested discovery has unresolved errors')
     root_receipt = out / 'external-case-refs-audit-v2.json'
     root_cases = json.loads(root_receipt.read_bytes())['candidate_pins']
     candidates = dict(data['candidates'])
+    for name, candidate in external['candidates'].items():
+        if name in candidates and candidates[name] != candidate:
+            raise ValueError('nested discovery sources disagree')
+        candidates[name] = candidate
     for filename, digest in root_cases.items():
         if filename in candidates:
             continue
@@ -96,7 +104,8 @@ def main():
                         pins[str(actual)] = sha(actual); targets.append('live:' + str(actual))
             record = dict(entry, targets=targets)
             (resolved if targets else missing).setdefault(filename, []).append(record)
-    result = {'source_sha256': sha(source), 'root_case_receipt_sha256': sha(root_receipt),
+    result = {'source_sha256': sha(source), 'external_source_sha256': sha(external_source),
+              'root_case_receipt_sha256': sha(root_receipt),
               'resolved': resolved, 'unresolved': missing,
               'target_pins': pins, 'inventory_complete': False,
               'limitation': 'References outside audited roots and missing paths remain unresolved.'}

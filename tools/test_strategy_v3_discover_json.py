@@ -25,6 +25,12 @@ class DiscoveryTests(unittest.TestCase):
             self.assertEqual(result['nested_cases'], 1)
             self.assertEqual(result['references'], [{'field': 'map', 'reference': 'other.json'}])
 
+    def test_structured_scenario_path_is_included_in_reference_audit(self):
+        from tools.audit_strategy_v3_nested_targets import structured_references
+        data = {'cases': [{'scenario': {'path': 'inputs/case.json', 'sha256': 'a' * 64}}]}
+        self.assertEqual(list(structured_references(data)),
+                         [{'field': 'scenario.path', 'reference': 'inputs/case.json'}])
+
     def test_large_legacy_replay_requires_root_dimensions_and_schema(self):
         head = b'{\n  "decisions": ['
         tail = b']\n  ],\n  "map_size": {"x": 3072, "z": 1536},\n  "name": "case",\n  "schema_version": 1,\n  "seed": 31\n}'
