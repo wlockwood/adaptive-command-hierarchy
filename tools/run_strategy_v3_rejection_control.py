@@ -51,10 +51,14 @@ def main():
     raw = census.read(path)
     rejected = [{'side': side['side'], 'job': job} for side in raw['sides']
                 for job in side['jobs'] if job['state'] == 'rejected']
+    target_site = [job for side in raw['sides'] if side['side'] == 0 for job in side['jobs']
+                   if job.get('definition') == 'armmex'
+                   and job.get('requested_position') == {'x': 1408.0, 'z': 1440.0}]
     census.verify_pins({binary: receipt['binary_sha256'], **pins})
     census.persist(out / 'receipt.json', {'reservation_sha256': census.sha256(out / 'reservation.json'),
         'result': str(path), 'result_sha256': census.sha256(path), 'native': native,
         'rejected_actions': raw['rejected_actions'], 'rejected_jobs': rejected,
+        'prior_failure_site_jobs': target_site,
         'sealed_calls': 0, 'scout_games': 0,
         'limitation': 'One exposed control cannot establish the fresh scout gate or prove a collision cause.'})
     print('Diagnostic completed;', raw['rejected_actions'], 'rejected actions.', flush=True)
