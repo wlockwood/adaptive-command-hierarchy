@@ -10,7 +10,7 @@ def sha(path):
 
 
 def map_references(value):
-    keys = {'map', 'map_path', 'map_file'}; stack = [value]
+    keys = {'map', 'map_path', 'map_file', 'scenario', 'scenario_path', 'source_study', 'file'}; stack = [value]
     while stack:
         item = stack.pop()
         if isinstance(item, dict):
@@ -54,22 +54,21 @@ def main():
         if hashlib.sha256(raw).hexdigest() != digest: raise ValueError('case metadata changed')
         for key, reference in map_references(json.loads(raw.decode('utf-8-sig'))):
             kind = category(reference); counts[kind] += 1
-            if kind in ('symbolic', 'other'):
+            if kind == 'other' or (kind == 'symbolic' and key in ('map', 'map_path', 'map_file')):
                 unusual.setdefault(name, []).append({'field': key, 'reference': reference, 'kind': kind})
     archived = out / 'historic-7z-references-v2.json'; records = json.loads(archived.read_bytes())
     receipt_pins[str(archived)] = sha(archived)
     for name, entries in records['references'].items():
         for entry in entries:
-            if entry['field'] not in ('map', 'map_path', 'map_file'): continue
             kind = category(entry['reference']); counts[kind] += 1
-            if kind in ('symbolic', 'other'):
+            if kind == 'other' or (kind == 'symbolic' and entry['field'] in ('map', 'map_path', 'map_file')):
                 unusual.setdefault(name, []).append(dict(entry, kind=kind))
     result = {'document_pins': pins, 'receipt_pins': receipt_pins, 'counts': counts,
               'unusual': unusual, 'inventory_complete': False,
               'limitation': 'Unusual map references need explicit provenance and format review.'}
     with (out / 'map-reference-formats-v1.json').open('x', encoding='utf-8') as stream:
         json.dump(result, stream, indent=2)
-    print('Map references:', counts, 'in', len(unusual), 'documents needing review', flush=True)
+    print('Map and archived input references:', counts, 'in', len(unusual), 'documents needing review', flush=True)
 
 
 if __name__ == '__main__':

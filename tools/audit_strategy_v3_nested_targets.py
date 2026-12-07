@@ -58,6 +58,8 @@ def main():
     for stem in cache_stems:
         receipt_path = out / (stem + '-discovery-v1.json')
         receipt = json.loads(receipt_path.read_bytes()); cache_receipts[str(receipt_path)] = sha(receipt_path)
+        if receipt['preflight_sha256'] != sha(out / 'scout-layout-preflight-v1.json'):
+            raise ValueError('cache discovery uses a different scout preflight')
         if receipt['errors'] and (stem != 'review-cache' or set(receipt['errors']) != set(replay['resolved'])):
             raise ValueError('cache discovery has unresolved errors')
         for name, candidate in receipt['candidates'].items():
@@ -84,11 +86,28 @@ def main():
     for stem in cache_stems:
         database = out / (stem + '-discovery-v1.sqlite')
         cache_databases[str(database)] = file_sha(database)
+        if stem == 'review-cache' and (cache_databases[str(database)] != replay['database_sha256']
+                or cache_receipts[str(out / (stem + '-discovery-v1.json'))] != replay['review_receipt_sha256']):
+            raise ValueError('review replay evidence refers to a different inventory')
         db = sqlite3.connect(f'file:{database.as_posix()}?mode=ro', uri=True)
         receipt = json.loads((out / (stem + '-discovery-v1.json')).read_bytes())
         if db.execute('SELECT count(*) FROM files').fetchone()[0] != receipt['files']:
             raise ValueError('cache database and receipt differ')
-        known.update(norm(row[0]) for row in db.execute('SELECT path FROM files'))
+        seen_candidates, seen_errors = set(), set()
+        for name, base, nested, legacy, error in db.execute('SELECT path,base,nested,legacy,error FROM files'):
+            known.add(norm(name))
+            if base is not None or nested is not None or legacy != '[]':
+                actual = {'base': json.loads(base) if base else None,
+                          'nested': json.loads(nested) if nested else None, 'legacy': json.loads(legacy)}
+                if receipt['candidates'].get(name) != actual:
+                    raise ValueError('cache candidate differs from its discovery database')
+                seen_candidates.add(name)
+            if error is not None:
+                if receipt['errors'].get(name) != error:
+                    raise ValueError('cache error differs from its discovery database')
+                seen_errors.add(name)
+        if seen_candidates != set(receipt['candidates']) or seen_errors != set(receipt['errors']):
+            raise ValueError('cache receipt omits database records')
         db.close()
         if file_sha(database) != cache_databases[str(database)]:
             raise ValueError('cache database changed during reference audit')
